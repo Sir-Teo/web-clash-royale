@@ -1,5 +1,75 @@
 import { test, expect } from "@playwright/test";
 import { expectedEffects } from "./native-assets";
+import { replaySeekValue } from "./audio-helpers";
+import type { Replay } from "../../src/game/engine";
+
+test("replay visibly resumes a stunned attack and hits the new target under rules 64", async ({ page }) => {
+  const deck: Replay["deck"] = ["musketeer", "knight", "goblins", "archers", "giant", "golem", "zap", "freeze"];
+  const replay: Replay = {
+    version: 64,
+    rulesFamily: "origin",
+    mode: "classic",
+    seed: 26,
+    deck,
+    enemyDeck: deck,
+    duration: 540,
+    actions: [
+      { tick: 420, team: "blue", card: "musketeer", x: 4, y: 18 },
+      { tick: 420, team: "red", card: "giant", x: 4, y: 12 },
+      { tick: 459, team: "red", card: "zap", x: 4, y: 18 },
+      { tick: 465, team: "red", card: "knight", x: 4, y: 14 },
+    ],
+  };
+  await page.addInitScript((recording) => {
+    localStorage.setItem("browser-royale.profile.v1", JSON.stringify({
+      version: 1,
+      seenTutorial: true,
+      sound: false,
+      history: [64, 63].map((version) => ({
+        id: version,
+        date: "2026-10-22T12:00:00Z",
+        mode: "classic",
+        winner: "draw",
+        crowns: [0, 0],
+        replay: { ...recording, version },
+      })),
+    }));
+  }, replay);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  const state = () => page.evaluate(() => {
+    const { state } = (window as Window & { __arena?: { state: {
+      time: number;
+      rulesVersion: number;
+      projectileArtwork: { visible: boolean }[];
+      units: { card: string; hp: number }[];
+    } } }).__arena!;
+    return {
+      tick: Math.round(state.time * 30),
+      version: state.rulesVersion,
+      shots: state.projectileArtwork.filter((shot) => shot.visible).length,
+      knightHp: state.units.find((unit) => unit.card === "knight")?.hp,
+    };
+  });
+  for (const [index, version] of [64, 63].entries()) {
+    await page.getByRole("button", { name: "Battle log", exact: true }).click();
+    await page.locator(`[data-replay="${index}"]`).click();
+    await page.getByRole("button", { name: "Pause replay", exact: true }).click();
+    const seek = page.getByRole("slider", { name: "Replay timeline" });
+    for (const [tick, shots] of [[481, 0], [482, version === 64 ? 1 : 0], [495, version === 63 ? 1 : 0]]) {
+      await seek.fill(replaySeekValue((tick + 0.25) * 100 / replay.duration));
+      await expect.poll(state, { timeout: 30000 }).toEqual({
+        tick,
+        version,
+        shots,
+        knightHp: version === 64 && tick === 495 ? 1448 : 1666,
+      });
+    }
+    await page.locator("#replay-exit").click();
+  }
+  expect(errors).toEqual([]);
+});
 
 test("native attack clocks release real Mortar projectiles at the predicted steps on both teams", async ({
   page,

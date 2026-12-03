@@ -4,6 +4,7 @@ import { comparePrimaryTargets } from "./primary-score";
 import { primaryCandidateVisible } from "./primary-geometry";
 import { CARD_MAP, type CardId } from "./cards";
 import { combatTraits } from "./combat";
+import { freezeTargetWasHit } from "./freeze";
 import { deploymentRadius, deploymentTime } from "./deployment";
 import type { AreaEffect, Entity, Point, Team } from "./engine";
 import iceWizard from "./ice-wizard-data.json" with { type: "json" };
@@ -80,7 +81,8 @@ export function meleeInterceptTarget(
           area.card === "freeze" &&
           area.team !== threat.team &&
           area.remaining > 0 &&
-          distance(area, threat) < area.radius + threat.radius,
+          (freezeTargetWasHit(area, threat.id) ??
+            distance(area, threat) < area.radius + threat.radius),
       )
       .map((area) => area.remaining),
   );

@@ -34,7 +34,7 @@ describe("native Rage rules", () => {
     expect(hash(manifest.output.path)).toBe(manifest.output.sha256);
     expect(rage).toMatchObject({
       cost: 2, radius: 5, duration: 6, areaHitInterval: 0.3,
-      buffDuration: 2, capBuffToAreaTime: true, targets: "friendlyTroops",
+      buffDuration: 2, capBuffToAreaTime: true, targets: "friendlyTroopsAndStructures",
       hitSpeedMultiplier: 1.35, speedMultiplier: 1.35,
       spawnSpeedMultiplier: 1.35, audioPitchMultiplier: 1.25,
     });
@@ -59,7 +59,7 @@ describe("native Rage rules", () => {
     expect(rageFilterFrame(50 / 30)).toBe(0);
   });
 
-  it("speeds only friendly troops, including later entrants, and expires with the area", () => {
+  it("speeds friendly bodies, including later entrants, and expires with the area", () => {
     const battle = match();
     battle.players.blue.hand[0] = "knight";
     expect(battle.play("blue", 0, 4, 22).ok).toBe(true);
@@ -83,7 +83,8 @@ describe("native Rage rules", () => {
     expect(knight.cooldown).toBeCloseTo(1 - STEP * rage.hitSpeedMultiplier);
     expect(knight.y).toBeLessThan(y);
     expect(enemy.rage).toBeUndefined();
-    expect(battle.entities.some((e) => e.kind === "tower" && e.rage)).toBe(false);
+    expect(battle.entities.filter((e) => e.kind === "tower" && e.rage)
+      .map((e) => [e.team, e.lane])).toEqual([["blue", "left"]]);
     enemy.active = false;
     enemy.y = knight.y - 0.5;
     knight.cooldown = 0;
@@ -114,7 +115,10 @@ describe("native Rage rules", () => {
     entrant.active = false;
     for (let i = 0; i < 10; i++) battle.step();
     expect(entrant.rage).toBeDefined();
-    for (let i = 0; i < 180; i++) battle.step();
+    while (battle.tick < 254) battle.step();
+    expect(battle.areas[0]?.remaining).toBeCloseTo(STEP);
+    expect(entrant.rage).toBeDefined();
+    battle.step();
     expect(battle.areas).toHaveLength(0);
     expect(entrant.rage).toBeUndefined();
   });
@@ -139,6 +143,20 @@ describe("native Rage rules", () => {
     const replay = new Battle({ replay: battle.exportReplay() });
     while (replay.tick < battle.tick) replay.step();
     expect(replay.areas[0]).toMatchObject({ card: "rage", x: 4, y: 22 });
+  });
+
+  it("replays the archived base duration before rules 66", () => {
+    const battle = new Battle({ seed: 1, ai: false, deck });
+    const hand = battle.players.blue.hand;
+    expect(battle.play("blue", hand.indexOf("rage"), 4, 25.5).ok).toBe(true);
+    for (let i = 0; i < 180; i++) battle.step();
+    const earlier = new Battle({ replay: { ...battle.exportReplay(), version: 65 } });
+    while (earlier.tick < battle.tick) earlier.step();
+    expect(earlier.areas).toEqual([]);
+    expect(battle.areas[0]?.remaining).toBeCloseTo(2.5);
+    const tower = (b: Battle) => b.entities.find((e) => e.team === "blue" && e.lane === "left");
+    expect(tower(battle)?.rage).toBeDefined();
+    expect(tower(earlier)?.rage).toBeUndefined();
   });
 
   it("accepts Rage through the direct browser peer host for both players", () => {

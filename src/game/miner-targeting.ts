@@ -140,6 +140,7 @@ export function minerTarget(context: MinerContext): MinerTarget | undefined {
             (area) =>
               area.team !== team &&
               area.remaining >= travel &&
+              !area.freezeOnCast &&
               [
                 "freeze",
                 "poison",

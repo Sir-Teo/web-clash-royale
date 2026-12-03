@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { Battle, STEP, other } from "../src/game/engine";
-import type { Entity, Replay, Team } from "../src/game/engine";
+import type { EngineOptions, Entity, Replay, Team } from "../src/game/engine";
 import combatV4 from "./fixtures/combat-v4-replay.json";
 
-function setup() {
-  const b = new Battle({ seed: 12, ai: false });
+function setup(options: EngineOptions = {}) {
+  const b = new Battle({ seed: 12, ai: false, ...options });
   for (const tower of b.entities) tower.active = false;
   return b;
 }
@@ -30,6 +30,69 @@ const awards = (b: Battle, team: Team) =>
     .map((e) => e.value!);
 
 describe("tower victory resolution", () => {
+  it.each([
+    ["standard", 7200],
+    ["friendly", 10800],
+  ] as const)("ends a %s crown tie at tick %i without an HP tiebreaker", (pacing, deadline) => {
+    const b = setup({ pacing });
+    const damaged = tower(b, "blue", false);
+    damaged.hp -= 1;
+    b.tick = 3598;
+    b.players.blue.elixir = 0;
+    b.step();
+    expect(b.players.blue.elixir).toBeCloseTo(STEP / 2.8);
+    b.step();
+    expect(b.players.blue.elixir).toBeCloseTo(3 * STEP / 2.8);
+    b.tick = 5399;
+    b.step();
+    expect(b.remaining).toBe((deadline - 5400) * STEP);
+    for (const tick of pacing === "friendly" ? [7199, deadline - 2] : [deadline - 2]) {
+      b.tick = tick;
+      b.players.blue.elixir = 0;
+      b.step();
+      expect(b.multiplier).toBe(2);
+      expect(b.players.blue.elixir).toBeCloseTo(2 * STEP / 2.8);
+      expect(b.phase).toBe("overtime");
+    }
+    expect(b.winner).toBeNull();
+    b.step();
+    expect(b.tick).toBe(deadline);
+    expect(b.winner).toBe("draw");
+    expect(b.remaining).toBe(0);
+    expect(damaged.hp).toBe(damaged.maxHp - 1);
+    b.step();
+    expect(b.tick).toBe(deadline);
+  });
+
+  it("counts a friendly sudden-death crown on the last playable step", () => {
+    const b = setup({ pacing: "friendly" });
+    b.tick = 10799;
+    lethalZap(b, tower(b, "red", false));
+    b.step();
+    expect(b.tick).toBe(10800);
+    expect(b.winner).toBe("blue");
+    expect(b.reason).toBe("Sudden death");
+  });
+
+  it.each([
+    { version: 58, mode: "classic" },
+    { version: 59, mode: "classic" },
+    { version: 59, mode: "double" },
+    { version: 59, mode: "training" },
+  ] as const)("retains untagged $mode rules $version overtime and HP result", ({ version, mode }) => {
+    const b = setup({ replay: { ...setup().exportReplay(), version, mode, duration: 9000 } });
+    b.tick = 7199;
+    b.step();
+    expect(b.phase).toBe("triple");
+    expect(b.multiplier).toBe(3);
+    expect(b.remaining).toBe(60);
+    expect(b.winner).toBeNull();
+    b.tick = 8999;
+    tower(b, "blue", false).hp -= 1;
+    b.step();
+    expect([b.winner, b.reason]).toEqual(["red", "Tiebreaker"]);
+  });
+
   it.each([true, false])(
     "caps rewards at three with King-first impact %s",
     (kingFirst) => {

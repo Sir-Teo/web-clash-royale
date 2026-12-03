@@ -35,7 +35,7 @@ describe("archived Lumberjack", () => {
     expect(combatAudioPlan("lumberjack", "death-impact", 9).length).toBeGreaterThan(0);
   });
 
-  it("drops one bottle, then Rages friendly ground and flying troops only", () => {
+  it("drops one bottle, then Rages friendly troops and structures", () => {
     const battle = new Battle({ seed: 53, ai: false,
       deck: ["lumberjack", ...STARTER_DECK.filter((id) => id !== "arrows")],
     });
@@ -57,10 +57,13 @@ describe("archived Lumberjack", () => {
     for (let i = 0; i < 20 && !battle.areas.some((a) => a.card === "rage"); i++) battle.step();
     const area = battle.areas.find((a) => a.card === "rage")!;
     expect(area).toMatchObject({ team: "blue", x: 4, y: 21,
-      radius: 5, duration: 7.5 });
+      radius: 5, duration: 8.5 });
     expect(battle.events.some((e) => e.effect === "bottle:lumberjack")).toBe(true);
     battle.step();
     expect(battle.areas.filter((a) => a.card === "rage")).toHaveLength(1);
+    expect(battle.entities.find((e) =>
+      e.team === "blue" && e.lane === "left",
+    )?.rage?.remaining).toBeGreaterThan(0);
     expect(battle.events.filter((e) => e.effect === "bottle:lumberjack")).toHaveLength(1);
     expect(battle.audioEvents.some((e) => e.profile === "lumberjack" && e.phase === "death-impact")).toBe(true);
     const guest = perspective(snapshot(battle), "red");
@@ -84,5 +87,31 @@ describe("archived Lumberjack", () => {
     expect(flying.rage?.remaining).toBeGreaterThan(0);
     expect(enemy.rage).toBeUndefined();
     expect(battle.areas.find((a) => a.id === area.id)?.remaining).toBeGreaterThan(7);
+  });
+
+  it("keeps a level-11 death bottle active past the base lifetime without changing older replays", () => {
+    const deck = ["lumberjack", "rage", "freeze", "knight", "giant", "goblins", "musketeer", "archers"];
+    const battle = new Battle({ seed: 1, ai: false, deck, enemyDeck: deck });
+    expect(battle.play("blue", battle.players.blue.hand.indexOf("lumberjack"), 4, 18).ok).toBe(true);
+    const seek = (b: Battle, tick: number) => {
+      while (b.tick < tick) b.step();
+    };
+    const area = (b: Battle) => b.areas.find((a) => a.card === "rage");
+    seek(battle, 358);
+    const born = battle.tick;
+    expect(area(battle)).toMatchObject({ duration: 8.5, remaining: 8.5 });
+    seek(battle, born + 225);
+    expect(area(battle)?.remaining).toBeCloseTo(1);
+    const replay = battle.exportReplay();
+    const legacy = new Battle({ replay: { ...replay, version: 65 } });
+    seek(legacy, born);
+    expect(area(legacy)).toMatchObject({ duration: 7.5, remaining: 7.5 });
+    seek(legacy, replay.duration);
+    expect(area(legacy)).toBeUndefined();
+    const restored = new Battle({ replay });
+    seek(restored, replay.duration);
+    expect(snapshot(restored)).toEqual(snapshot(battle));
+    seek(battle, born + 255);
+    expect(area(battle)).toBeUndefined();
   });
 });

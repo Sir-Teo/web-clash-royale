@@ -1,6 +1,7 @@
 import type { CardId } from "../game/cards";
 import type { EmoteKind, QuickChatKind } from "../game/emotes";
 import type { CombatAudioEvent } from "../game/combat-audio-events";
+import type { MatchPacing } from "../game/match-pacing";
 import type {
   BattleEvent,
   AreaEffect,
@@ -11,9 +12,9 @@ import type {
   Replay,
   Team,
 } from "../game/engine";
-export const PROTOCOL = 2;
+export const PROTOCOL = 10;
 // A peer must understand the current card rules and snapshot fields.
-export const PEER_PROTOCOL = 5;
+export const PEER_PROTOCOL = 13;
 export const RECONNECT_MS = 30_000;
 export type RoomPhase = "waiting" | "countdown" | "playing" | "finished";
 export interface RoomState {
@@ -32,6 +33,7 @@ export interface RoomState {
 }
 export interface BattleSnapshot {
   tick: number;
+  pacing?: MatchPacing;
   nativeTowerLayout?: true;
   nativeArmyFormation?: true;
   nativeGroupFormation?: true;

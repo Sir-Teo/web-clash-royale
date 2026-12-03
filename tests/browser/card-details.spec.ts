@@ -221,14 +221,14 @@ test("spell details describe their actual damage, allegiance and timed effects",
       "rage",
       {
         "Speed boost": "+35%",
-        Duration: "6 s",
+        Duration: "8.5 s",
         Linger: "Up to 2 s",
-        Targets: "Friendly air & ground troops",
+        Targets: "Friendly troops & structures",
       },
     ],
     [
       "freeze",
-      { Effect: "Freeze", Duration: "4 s", "Hidden Tesla": "Affected" },
+      { Effect: "Freeze", Duration: "5.5 s", "Hidden Tesla": "Affected" },
     ],
     [
       "poison",

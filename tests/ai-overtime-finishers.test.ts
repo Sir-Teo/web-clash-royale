@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { Battle, type Projectile } from "../src/game/engine";
+import { Battle, type EngineOptions, type Projectile } from "../src/game/engine";
 import { createMatchFinisher } from "../src/game/match-finisher";
 
-function setup(tick = 6000) {
-  const battle = new Battle({ seed: 12, ai: false });
+function setup(tick = 6000, pacing?: EngineOptions["pacing"]) {
+  const battle = new Battle({ seed: 12, ai: false, pacing });
   battle.tick = tick;
   for (const e of battle.entities) e.active = false;
   const king = battle.entities.find((e) => e.team === "red" && e.king)!;
@@ -51,6 +51,8 @@ const forecast = (battle: Battle, team: "red" | "blue" = "red") =>
     battle.areas,
     { blue: battle.players.blue.crowns, red: battle.players.red.crowns },
     battle.remaining,
+    true,
+    !battle.pacing,
   );
 
 describe("AI overtime finishers", () => {
@@ -111,6 +113,24 @@ describe("AI overtime finishers", () => {
     expect(battle.winner).toBe("red");
     expect(battle.reason).toBe("Tiebreaker");
     expect(princess.hp).toBe(23);
+  });
+
+  it("only credits a lethal spell that can arrive by the archived deadline", () => {
+    const { battle, princess } = setup(7195, "standard");
+    princess.hp = 100;
+    let race = forecast(battle);
+    expect(race.baseline).toEqual({ winner: "draw", step: 5 });
+    expect(race.outcomeAt("zap", princess)).toEqual(race.baseline);
+    princess.hp = 50;
+    race = forecast(battle);
+    expect(race.outcomeAt("zap", princess)).toEqual({ winner: "red", step: 5 });
+    battle.tick++;
+    race = forecast(battle);
+    expect(race.outcomeAt("zap", princess)).toEqual({ winner: "draw", step: 4 });
+    expect(battle.play("red", 1, princess.x, princess.y).ok).toBe(true);
+    finish(battle);
+    expect(battle.winner).toBe("draw");
+    expect(princess.hp).toBe(50);
   });
 
   it("treats a simultaneous Princess trade as survival, then continues playing", () => {

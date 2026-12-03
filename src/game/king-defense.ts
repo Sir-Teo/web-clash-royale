@@ -1,6 +1,8 @@
 import { CARD_MAP } from "./cards";
+import { canPauseAttack } from "./attack-stun";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
 import { attackFlight } from "./attack-flight";
+import { leveledAreaDuration } from "./combat";
 import { kingDeathStep, towerDamageForecast } from "./king-damage";
 import {
   projectileDamagePackets,
@@ -8,7 +10,6 @@ import {
 } from "./projectile-impacts";
 import { projectTornadoWindup, type WindupProjection } from "./tornado-pull";
 import miner from "./miner-data.json" with { type: "json" };
-import freeze from "./freeze-data.json" with { type: "json" };
 import { infernoKingPackets } from "./inferno-forecast";
 import { createWindupHealth } from "./windup-health";
 import tornado from "./tornado-data.json" with { type: "json" };
@@ -27,6 +28,7 @@ export function pendingKingPackets(
   const release = projection.releaseStep;
   if (release === undefined || !attacker.pendingAttack) return [];
   const actor = { ...attacker, ...projection.position };
+  primary = projection.retarget ?? primary;
   const damage =
     attacker.card === "miner"
       ? Math.round(
@@ -38,9 +40,17 @@ export function pendingKingPackets(
     return [primary, extra].filter((victim) => victim?.id === king.id)
       .map(() => ({ step: release, damage, phase: 0.75, born: 0, order }));
   }
-  const flight = attackFlight(actor, king);
-  if (!flight) return [{ step: release, damage, phase: 0.75, born: 0, order }];
+  const targetsKing = primary.id === king.id;
+  const splash = !targetsKing && actor.card !== "tower" ? (CARD_MAP[actor.card].splash ?? 0) : 0;
+  const flight = attackFlight(actor, primary);
+  if (!flight) {
+    if (!targetsKing && (!splash ||
+        Math.hypot(actor.x - king.x, actor.y - king.y) > splash + king.radius))
+      return [];
+    return [{ step: release, damage, phase: 0.75, born: 0, order }];
+  }
   const rolling = actor.card === "bowler" || actor.card === "executioner";
+  if (!targetsKing && !rolling && !splash) return [];
   const shot: Projectile = {
     id: -1,
     team: actor.team,
@@ -49,17 +59,17 @@ export function pendingKingPackets(
     y: rolling ? actor.y : flight.start.y,
     tx: flight.end.x,
     ty: flight.end.y,
-    target: rolling ? null : king.id,
+    target: rolling ? null : primary.id,
     damage,
     remaining: flight.duration,
     duration: flight.duration,
-    splash: 0,
+    splash: rolling ? 0 : splash,
     air: true,
     style: actor.card,
     stun: 0,
     flight: flight.start,
     speed: flight.speed,
-    homing: !rolling,
+    homing: !rolling && targetsKing,
     rollHits: [],
   };
   return projectileDamagePackets(king, [shot]).map((packet) => ({
@@ -120,7 +130,7 @@ export function createKingDefense(
           attacker.hp <= 0 ||
           !attacker.active ||
           attacker.deploy > 0 ||
-          attacker.stun > 0 ||
+          (attacker.stun > 0 && !canPauseAttack(attacker)) ||
           attacker.dash ||
           (attacker.deploy <= 0 && attacker.burrow?.phase === "hidden")
         )
@@ -131,13 +141,14 @@ export function createKingDefense(
           attacker.inferno?.target === king.id &&
           attacker.target === king.id;
         const nativeElectro = attacker.card === "electro-wizard" && attacker.nativeExtraTargets;
-        const target = nativeElectro
+        const needsPrimary = nativeElectro || pending?.retargetedByStun;
+        const target = needsPrimary
           ? entities.find((entity) => entity.id === pending?.target && entity.hp > 0)
           : king;
         if (
           !channel &&
           (!pending ||
-            (!nativeElectro && pending.target !== king.id) ||
+            (!needsPrimary && pending.target !== king.id) ||
             !target ||
             pending.damage <= 0 ||
             pending.remaining > 1)
@@ -150,6 +161,7 @@ export function createKingDefense(
           areas,
           undefined,
           health,
+          entities,
         );
         const order = projectiles.length + index;
         return [
@@ -208,6 +220,7 @@ export function createKingDefense(
     ? attempts.filter((a) => a.packets.some((p) => p.step <= baseline))
     : [];
   const cache = new Map<string, KingDefenseResult>();
+  const freezeDuration = leveledAreaDuration("freeze", version);
   const evaluate = (
     card: "freeze" | "tornado",
     point: Point,
@@ -225,8 +238,9 @@ export function createKingDefense(
               x: point.x,
               y: point.y,
               radius: CARD_MAP.freeze.radius!,
-              duration: freeze.duration,
-              remaining: freeze.duration,
+              duration: freezeDuration,
+              remaining: freezeDuration,
+              ...(version >= 63 ? { freezeOnCast: true as const } : {}),
             },
           ]
         : areas;
@@ -250,6 +264,7 @@ export function createKingDefense(
               clouds,
               card === "tornado" ? point : undefined,
               health,
+              entities,
             ),
             a.order,
             entities,

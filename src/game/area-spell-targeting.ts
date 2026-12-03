@@ -4,6 +4,7 @@ import { poisonTickDamage } from "./poison-damage";
 import type { AreaEffect, Entity, Projectile, Team } from "./engine";
 import poison from "./poison-data.json" with { type: "json" };
 import { supportSpellTarget } from "./support-spell-targeting";
+import { freezeTargetWasHit } from "./freeze";
 import { tornadoSpellTarget } from "./tornado-targeting";
 import {
   createKingDefense,
@@ -42,7 +43,7 @@ const covered = (
       a.card === card &&
       a.team === team &&
       a.remaining > remaining &&
-      spellContains(a, e, a.radius + e.radius),
+      (freezeTargetWasHit(a, e.id) ?? spellContains(a, e, a.radius + e.radius)),
   );
 const near = (a: Entity, b: Entity, extra = 0) =>
   spellContains(a, b, a.range + a.radius + b.radius + extra);
@@ -117,7 +118,7 @@ export function areaSpellTarget(
             a.team !== team &&
             a.card === "freeze" &&
             a.remaining > 0.5 &&
-            spellContains(a, e, a.radius + e.radius),
+            (freezeTargetWasHit(a, e.id) ?? spellContains(a, e, a.radius + e.radius)),
         )
       )
         continue;
@@ -136,17 +137,15 @@ export function areaSpellTarget(
     }
   } else if (card === "freeze") {
     for (const e of enemies) {
+      const urgentKingAttacker = kingThreats.has(e.id);
       if (
         e.deploy > 0 ||
         !!e.dash ||
-        e.stun > 0.3 ||
+        (e.stun > 0.3 && !urgentKingAttacker) ||
         covered(e, "freeze", team, areas, 0.3) ||
         (e.kind === "tower" && !e.active)
       )
         continue;
-      // Freeze cancels a windup before combat resolves. Released projectiles
-      // and attacks already cancelled by stun cannot justify this override.
-      const urgentKingAttacker = kingThreats.has(e.id);
       const support = friends
         .filter(
           (friend) =>

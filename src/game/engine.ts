@@ -8,6 +8,7 @@ import { distantTarget, spawnLane, type NativeLane } from "./distant-targets";
 import { attackRadius, minimumAttackDistance, NATIVE_RANGE_RADIUS_FACTOR } from "./attack-range";
 import { areaRandom, areaRandomSeed } from "./area-random";
 import { acquisitionSight, nativeSightRange } from "./sight-range";
+import { canPauseAttack, hasOrdinaryStunPause, resumeAttackTarget } from "./attack-stun";
 import { electroExtraTarget } from "./electro-bolts";
 import { advanceSummonClock, summonProfile, type SummonProfile } from "./summon-clock";
 import { balloonBombProfile } from "./balloon-bomb";
@@ -18,9 +19,10 @@ import { LOCAL_REPLAY_CARDS } from "./replay-family";
 import { Battle as LegacyLocalBattle, type EngineOptions as LegacyLocalOptions } from "./legacy-local-engine";
 import { CARD_MAP, LEGACY_BALLOON_STATS, LEGACY_BUILDING_STATS, LEGACY_CARD_SPLASH, LEGACY_CARD_STATS, LEGACY_CARD_VITALS, STARTER_DECK } from "./cards";
 import type { CardId } from "./cards";
-import { clonePosition, deploymentPositions, deploymentTime, deploymentVisualDelay, goblinGangCharacter } from "./deployment";
+import { clonePosition, cloneShield, deploymentPositions, deploymentTime, deploymentVisualDelay, goblinGangCharacter } from "./deployment";
 import { deploymentYBounds } from "./placement-bounds";
 import { sparkyLoadRate } from "./sparky-preload";
+import { freezeTargetWasHit } from "./freeze";
 import { hasPendingRange, pendingAttackInRange } from "./pending-range";
 import { targetLossMode, type TargetLossMode } from "./target-loss";
 import { hasProjectileMuzzle, projectileMuzzleHeight } from "./projectile-muzzle";
@@ -45,6 +47,14 @@ import { createKingDefense } from "./king-defense";
 import { attackFlight } from "./attack-flight";
 import { launchedKingDeadline } from "./king-damage";
 import { createMatchFinisher, MATCH_DAMAGE_HORIZON } from "./match-finisher";
+import {
+  battleEndTime,
+  DOUBLE_ELIXIR_AT,
+  REGULATION_SECONDS,
+  TRIPLE_ELIXIR_AT,
+  validMatchPacing,
+  type MatchPacing,
+} from "./match-pacing";
 import { selectLightningTarget } from "./lightning-strikes";
 import { hasFriendlyLightning } from "./lightning-followup";
 import { tornadoPull } from "./tornado-pull";
@@ -58,6 +68,8 @@ import {
   ARROWS_WAVE_GAP,
   KING_ACTIVATION_TIME,
   HEAL_PER_TICK,
+  leveledAreaDuration,
+  rageIncludes,
 } from "./combat";
 import { towerSites } from "./arena-layout";
 import { audioProfile } from "./combat-audio-events";
@@ -135,6 +147,9 @@ export interface Entity extends Point {
   nativeExtraTargets?: true;
   /** Rules 28: shared native integer attack-clock deltas. */
   nativeAttackClock?: true;
+  /** Rules 64: pause ordinary attacks and reselect the target on recovery. */
+  nativeStunPause?: true;
+  attackPausedByStun?: true;
   /** Rules 29: nearby candidate ordering by adjusted squared center distance. */
   nativePrimaryScore?: true;
   /** Rules 30: source primary sight, class extensions and clipping. */
@@ -233,7 +248,14 @@ export interface Entity extends Point {
   /** Rules 21: next child within a serial summon wave. */
   spawnIndex?: number;
   spawnBurst?: number;
-  pendingAttack?: { target: number; remaining: number; damage: number; lastPoint?: Point; recovery?: BanditRecoveryClock };
+  pendingAttack?: {
+    target: number;
+    remaining: number;
+    damage: number;
+    lastPoint?: Point;
+    recovery?: BanditRecoveryClock;
+    retargetedByStun?: true;
+  };
   burrow?: {
     exposure: number;
     idle: number;
@@ -289,6 +311,8 @@ export interface AreaEffect extends Point {
   hitAt?: number;
   damageAt?: number;
   struck?: number[];
+  freezeOnCast?: true;
+  rageAffectsStructures?: true;
   /** Rules 24: Graveyard spawns retain their own deterministic random stream. */
   spawnRandomState?: number;
 }
@@ -312,9 +336,10 @@ export interface Action extends Point {
 export interface Replay {
   perspective?: Team;
   rulesFamily?: "local" | "origin";
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56;
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 60 | 61 | 62 | 63 | 64 | 65 | 66;
   seed: number;
   mode: Mode;
+  pacing?: MatchPacing;
   deck: CardId[];
   enemyDeck: CardId[];
   actions: Action[];
@@ -330,6 +355,7 @@ export interface PlayerState {
 export interface EngineOptions {
   seed?: number;
   mode?: Mode;
+  pacing?: MatchPacing;
   deck?: CardId[];
   enemyDeck?: CardId[];
   replay?: Replay;
@@ -337,6 +363,7 @@ export interface EngineOptions {
 }
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
+const initialSparkyCooldown = (deploy: number) => sparky.sourceLoadTime + deploy;
 export function entityVisualHeight(e: Pick<Entity, "card" | "air">): number {
   if (!e.air) return 0.2;
   return flyingHeights[e.card as keyof typeof flyingHeights]?.flyingHeight ?? 2.2;
@@ -356,6 +383,7 @@ export class Battle {
   readonly enemyDeck: CardId[];
   readonly rulesFamily: "local" | "origin" = "origin";
   readonly rulesVersion: Replay["version"];
+  pacing?: MatchPacing;
   /** Rules 31 world layout; snapshots also preserve older hosts' policy. */
   nativeTowerLayout?: true;
   /** Rules 34 formation/preview policy, also carried by authoritative snapshots. */
@@ -389,6 +417,7 @@ export class Battle {
   private replayIndex = 0;
   // Reusable per-step indexes and scratch buffers (cleared after step()).
   private stepActive = false;
+  private stepPositionsDirty = false;
   private stepHasOverflowId = false;
   private stepHasBurrow = false;
   private stepHasScoreBias = false;
@@ -440,7 +469,7 @@ export class Battle {
     const r = options.replay;
     if (r?.actions.some((action) => !isPlayableCard(action.card)))
       throw new Error("Replay contains an unplayable card.");
-    this.rulesVersion = r?.version ?? 56;
+    this.rulesVersion = r?.version ?? 66;
     this.nativeTowerLayout = this.rulesVersion >= 31 ? true : undefined;
     this.nativeArmyFormation = this.rulesVersion >= 34 ? true : undefined;
     this.nativeGroupFormation = this.rulesVersion >= 35 ? true : undefined;
@@ -448,6 +477,10 @@ export class Battle {
     this.seed = r?.seed ?? options.seed ?? Date.now() % 2147483647;
     this.randomState = this.seed || 1;
     this.mode = r?.mode ?? options.mode ?? "classic";
+    const pacing = r ? r.pacing : options.pacing;
+    if (!validMatchPacing(pacing, this.mode, this.rulesVersion))
+      throw new Error("Archived match pacing requires Classic mode and rules 59 or later.");
+    this.pacing = pacing;
     this.deck = [...(r?.deck ?? options.deck ?? STARTER_DECK)];
     this.enemyDeck = [
       ...(r?.enemyDeck ??
@@ -506,27 +539,26 @@ export class Battle {
     return this.tick * STEP;
   }
   get phase() {
-    return this.time >= 240
+    const time = this.time;
+    return !this.pacing && time >= TRIPLE_ELIXIR_AT
       ? "triple"
-      : this.time >= 180
+      : time >= REGULATION_SECONDS
         ? "overtime"
-        : this.time >= 120
+        : time >= DOUBLE_ELIXIR_AT
           ? "double"
           : "normal";
   }
   get multiplier() {
-    return this.mode === "double"
-      ? this.time >= 240
-        ? 3
-        : 2
-      : this.time >= 240
-        ? 3
-        : this.time >= 120
-          ? 2
-          : 1;
+    const time = this.time;
+    if (!this.pacing && time >= TRIPLE_ELIXIR_AT) return 3;
+    return this.mode === "double" || time >= DOUBLE_ELIXIR_AT ? 2 : 1;
   }
   get remaining() {
-    return Math.max(0, (this.time >= 180 ? 300 : 180) - this.time);
+    const time = this.time;
+    const deadline = time >= REGULATION_SECONDS
+      ? battleEndTime(this.pacing)
+      : REGULATION_SECONDS;
+    return Math.max(0, deadline - time);
   }
   private makeTower(
     team: Team,
@@ -557,6 +589,7 @@ export class Battle {
       ...(this.rulesVersion >= 24 ? { rangeRadiusFactor: NATIVE_RANGE_RADIUS_FACTOR } : {}),
       ...(this.rulesVersion >= 25 ? { sightRange: nativeSightRange({ card: "tower", king, radius }) } : {}),
       ...(this.rulesVersion >= 28 ? { nativeAttackClock: true as const } : {}),
+      ...(this.rulesVersion >= 64 ? { nativeStunPause: true as const } : {}),
       ...(this.rulesVersion >= 38 && hasPendingRange("tower", king) ? { nativePendingRange: true as const } : {}),
       ...(this.rulesVersion >= 40 && hasProjectileMuzzle("tower", king) ? { nativeProjectileMuzzle: true as const } : {}),
       ...(this.rulesVersion >= 43 ? { nativeProjectileStep: true as const } : {}),
@@ -780,6 +813,9 @@ export class Battle {
                     : id === "graveyard"
                       ? graveyard
                       : clone;
+        const duration = id === "freeze" || id === "rage"
+          ? leveledAreaDuration(id, this.rulesVersion)
+          : rules.duration;
         this.areas.push({
           id: this.nextId++,
           team,
@@ -787,8 +823,14 @@ export class Battle {
           x,
           y,
           radius: rules.radius,
-          duration: rules.duration,
-          remaining: rules.duration,
+          duration,
+          remaining: duration,
+          ...(id === "freeze" && this.rulesVersion >= 63
+            ? { freezeOnCast: true }
+            : {}),
+          ...(id === "rage" && this.rulesVersion >= 60
+            ? { rageAffectsStructures: true }
+            : {}),
           ...(id === "lightning"
             ? { hitAt: lightning.strikeInterval, struck: [] }
             : id === "tornado"
@@ -913,16 +955,21 @@ export class Battle {
     }
     return { ok: true, reason: "" };
   }
-  private spawn(id: CardId, team: Team, x: number, y: number, audio = true, deploy = 1, visualDelay = 0, laneHintX?: number) {
+  private spawnChild(parent: Entity, id: CardId, x: number, y: number, audio: boolean, deploy: number) {
+    this.spawn(id, parent.team, x, y, audio, deploy, 0, undefined,
+      this.rulesVersion >= 61 && parent.clone === true);
+  }
+  private spawn(id: CardId, team: Team, x: number, y: number, audio = true, deploy = 1, visualDelay = 0, laneHintX?: number, cloned = false) {
     const c = CARD_MAP[id];
     const stats = this.rulesVersion < 7 ? LEGACY_CARD_STATS[id] ?? c : c;
     const legacyBuilding = this.rulesVersion < 8 ? LEGACY_BUILDING_STATS[id] : undefined;
     const legacyVitals = this.rulesVersion < 9 ? LEGACY_CARD_VITALS[id] : undefined;
     const legacyBalloon = this.rulesVersion < 10 && id === "balloon"
       ? LEGACY_BALLOON_STATS : undefined;
-    const hp = legacyVitals?.hp ?? c.hp;
+    const hp = cloned ? 1 : legacyVitals?.hp ?? c.hp;
     const initialSummon = this.rulesVersion >= 21 ? summonProfile(id) : undefined;
-    const shield = cardShieldHitpoints(id);
+    const baseShield = cardShieldHitpoints(id);
+    const shield = cloned ? Math.min(1, baseShield) : baseShield;
     const legacyRadius = c.kind === "building" ? 0.8 :
       hp > 3000 ? 0.55 : c.count > 2 ? 0.25 : 0.37;
     const radius = this.rulesVersion >= 15
@@ -939,6 +986,7 @@ export class Battle {
       hp,
       maxHp: hp,
       ...(shield ? { shield, maxShield: shield } : {}),
+      ...(cloned ? { clone: true } : {}),
       radius,
       ...(this.rulesVersion >= 24 ? { rangeRadiusFactor: NATIVE_RANGE_RADIUS_FACTOR } : {}),
       ...(this.rulesVersion >= 25 ? { sightRange: nativeSightRange({ card: id, radius }) } : {}),
@@ -961,13 +1009,14 @@ export class Battle {
       ...(this.rulesVersion >= 55 && id === "bandit" ? { nativeBanditOrdinary: true as const } : {}),
       ...(this.rulesVersion >= 56 && id === "bandit" ? { nativeBanditTargetReset: true as const } : {}),
       ...(this.rulesVersion >= 28 ? { nativeAttackClock: true as const } : {}),
+      ...(this.rulesVersion >= 64 && hasOrdinaryStunPause(id) ? { nativeStunPause: true as const } : {}),
       ...(this.rulesVersion >= 29 ? { nativePrimaryScore: true as const } : {}),
       ...(this.rulesVersion >= 30 ? { nativePrimaryGeometry: true as const } : {}),
       ...(this.rulesVersion >= 32 ? { nativeDistantTargets: true as const, nativeLane: spawnLane(x, laneHintX) } : {}),
       air: !!c.air,
       damage: legacyBalloon?.damage ?? legacyVitals?.damage ?? c.damage,
       range: legacyBalloon?.range ?? stats.range,
-      cooldown: id === "sparky" ? sparky.sourceLoadTime + deploy : 0.4,
+      cooldown: id === "sparky" ? initialSparkyCooldown(deploy) : 0.4,
       interval: legacyBalloon?.interval ?? legacyBuilding?.interval ?? stats.interval,
       speed: id === "balloon" && this.rulesVersion < 13
         ? LEGACY_CARD_STATS.balloon!.speed : stats.speed,
@@ -1148,6 +1197,7 @@ export class Battle {
   }
   private beginStepIndex() {
     this.stepActive = true;
+    this.stepPositionsDirty = false;
     const entities = this.entities;
     const len = entities.length;
     if (len > this.entityTeamSlot.length) {
@@ -1236,6 +1286,7 @@ export class Battle {
       this.redX[i] = e.x;
       this.redY[i] = e.y;
     }
+    this.stepPositionsDirty = false;
   }
   private endStepIndex() {
     this.stepActive = false;
@@ -1361,38 +1412,21 @@ export class Battle {
           (this.mode === "training" ? 2.5 : 1.1) + this.random() * 1.3;
       }
     }
-    const beforeTime = this.tick * STEP;
-    const beforePhase =
-      beforeTime >= 240
-        ? "triple"
-        : beforeTime >= 180
-          ? "overtime"
-          : beforeTime >= 120
-            ? "double"
-            : "normal";
+    const beforePhase = this.phase;
     this.tick++;
-    const now = this.tick * STEP;
-    const mult =
-      this.mode === "double"
-        ? now >= 240
-          ? 3
-          : 2
-        : now >= 240
-          ? 3
-          : now >= 120
-            ? 2
-            : 1;
-    const elixirGain = (STEP / 2.8) * mult;
+    const now = this.time;
+    const elixirGain = (STEP / 2.8) * this.multiplier;
     this.players.blue.elixir = Math.min(10, this.players.blue.elixir + elixirGain);
     this.players.red.elixir = Math.min(10, this.players.red.elixir + elixirGain);
+    // The native manager admits objects before any component can spawn one.
+    const snapshotBeforeAreas = this.rulesVersion >= 57;
+    const entityCount = snapshotBeforeAreas ? this.entities.length : undefined;
+    const projectileCount = snapshotBeforeAreas ? this.projectiles.length : undefined;
     this.beginStepIndex();
     try {
-      if (this.areas.length > 0 || this.stepHasBuffed) {
-        this.updateAreas();
-        if (this.areas.length > 0) this.refreshStepPositions();
-      }
+      if (this.stepHasBuffed) this.updateAreas();
       if (this.rulesVersion === 1) this.updateLegacyCombat();
-      else this.updateCombat();
+      else this.updateCombat(entityCount, projectileCount);
       if (this.rulesVersion >= 5) this.resolveKingLosses();
       this.separate();
     } finally {
@@ -1405,44 +1439,42 @@ export class Battle {
       if (entity.hp > 0) entities[liveCount++] = entity;
     }
     entities.length = liveCount;
-    const afterPhase =
-      now >= 240
-        ? "triple"
-        : now >= 180
-          ? "overtime"
-          : now >= 120
-            ? "double"
-            : "normal";
-    if (beforePhase !== afterPhase) this.emit("phase", "blue", 9, 16);
+    if (beforePhase !== this.phase) this.emit("phase", "blue", 9, 16);
     if (
-      now >= 180 &&
+      now >= REGULATION_SECONDS &&
       this.players.blue.crowns !== this.players.red.crowns
     )
       this.finish(
         this.players.blue.crowns > this.players.red.crowns ? "blue" : "red",
-        this.rulesVersion >= 5 && now > 180
+        this.rulesVersion >= 5 && now > REGULATION_SECONDS
           ? "Sudden death"
           : "More crowns",
       );
-    if (now >= 300 && !this.winner) {
-      const lowest = (team: Team) =>
-        Math.min(
-          ...this.entities
-            .filter((e) => e.team === team && e.kind === "tower")
-            .map((e) => e.hp),
+    if (!this.winner && now >= battleEndTime(this.pacing)) {
+      if (this.pacing) this.finish("draw", "Time expired");
+      else {
+        const lowest = (team: Team) =>
+          Math.min(
+            ...this.entities
+              .filter((e) => e.team === team && e.kind === "tower")
+              .map((e) => e.hp),
+          );
+        const blue = lowest("blue"),
+          red = lowest("red");
+        this.finish(
+          Math.abs(blue - red) < 0.01 ? "draw" : blue > red ? "blue" : "red",
+          "Tiebreaker",
         );
-      const blue = lowest("blue"),
-        red = lowest("red");
-      this.finish(
-        Math.abs(blue - red) < 0.01 ? "draw" : blue > red ? "blue" : "red",
-        "Tiebreaker",
-      );
+      }
     }
     // Consume actions accepted between steps at the final recorded tick.
     if (this.tick === this.replayDuration) this.applyReplayActions();
   }
   private updateAreas() {
-    for (const area of this.areas) {
+    // A death can append a cloud while another area is taking its turn.
+    const areaLimit = this.rulesVersion >= 58 ? this.areas.length : Infinity;
+    for (let i = 0; i < this.areas.length && i < areaLimit; i++) {
+      const area = this.areas[i];
       const age = area.duration - area.remaining;
       if (area.card === "ice-golem") {
         for (const entity of this.entities) {
@@ -1473,7 +1505,12 @@ export class Battle {
           // The archived area selects friendly troops but does not retain the
           // native clone offset. Keep a small forward separation in this arena.
           const { x, y } = clonePosition(entity, area, area.team);
-          this.addEntity({
+          const shield = this.rulesVersion >= 61 ? cloneShield(entity.shield) : 0;
+          const resetSparky = this.rulesVersion >= 62 && entity.card === "sparky";
+          // Remove only the short stun maintained by a captured Freeze.
+          const resetFreeze = entity.stun > 0 && entity.stun <= STEP * 2 &&
+            this.areas.some((cloud) => freezeTargetWasHit(cloud, entity.id));
+          const copy: Entity = {
             ...structuredClone(entity),
             ...(entity.nativeDistantTargets ? { nativeLane: spawnLane(x, undefined, entity.nativeDistantMirrored) } : {}),
             id: this.nextId++,
@@ -1481,22 +1518,33 @@ export class Battle {
             y,
             hp: 1,
             maxHp: 1,
-            shield: 0,
-            maxShield: 0,
+            shield,
+            maxShield: shield,
             target: null,
             age: 0,
             deploy: clone.buffDuration,
-            cooldown: 0.4,
+            cooldown: resetSparky ? initialSparkyCooldown(clone.buffDuration) : 0.4,
             attack: 0,
             move: 0,
             ...(entity.chargeDistance !== undefined ? { chargeDistance: 0 } : {}),
+            ...(resetSparky ? { sparkyCharge: 0 } : {}),
+            ...(this.rulesVersion >= 62 && entity.inferno ? { inferno: undefined } : {}),
+            ...(resetFreeze ? { stun: 0 } : {}),
             pendingAttack: undefined,
             clone: true,
-          });
+          };
+          if (entity.attackPausedByStun) delete copy.attackPausedByStun;
           // A new copy has no projectile-spawn ordinal of its own.
-          if (this.rulesVersion >= 29) delete this.entities.at(-1)!.targetScoreBias;
-          if (this.rulesVersion >= 41) delete this.entities.at(-1)!.volleyRandomState;
-          if (entity.nativeBanditCadence) delete this.entities.at(-1)!.banditRecovery;
+          if (this.rulesVersion >= 29) delete copy.targetScoreBias;
+          if (this.rulesVersion >= 41) delete copy.volleyRandomState;
+          if (entity.nativeBanditCadence) delete copy.banditRecovery;
+          if (this.rulesVersion >= 65 && entity.card === "bandit") {
+            delete copy.dashCharge;
+            delete copy.dash;
+            delete copy.dashReentry;
+            delete copy.dashCooldown;
+          }
+          this.addEntity(copy);
           this.emit("deploy", area.team, x, y, entity.card, 0, {
             effect: "clone-appear",
           });
@@ -1556,7 +1604,7 @@ export class Battle {
             if (target.hp > 0 && !target.dash) {
               target.stun = Math.max(target.stun, lightning.stunDuration);
               target.move = 0;
-              this.cancelAttack(target);
+              this.interruptAttackForStun(target);
             }
             this.emit(
               "hit",
@@ -1583,25 +1631,45 @@ export class Battle {
         if (damage)
           area.damageAt =
             (area.damageAt ?? tornado.damageInterval) + tornado.damageInterval;
-        for (const entity of this.entities) {
-          if (
-            entity.hp <= 0 ||
-            entity.team === area.team ||
-            entity.kind !== "troop" ||
-            this.isHidden(entity) ||
-            dist(entity, area) >= area.radius + entity.radius
-          )
-            continue;
-          if (pull) {
-            if (entity.nativeBanditStartup) entity.dashAttraction = tornado.buffDuration;
-            const position = tornadoPull(entity, area);
-            if (position) {
-              entity.x = position.x;
-              entity.y = position.y;
-              entity.move = 0;
+        if (pull || damage) {
+          for (const entity of this.entities) {
+            if (
+              entity.hp <= 0 ||
+              entity.team === area.team ||
+              entity.kind !== "troop" ||
+              this.isHidden(entity) ||
+              dist(entity, area) >= area.radius + entity.radius
+            )
+              continue;
+            if (pull) {
+              if (entity.nativeBanditStartup) entity.dashAttraction = tornado.buffDuration;
+              const position = tornadoPull(entity, area);
+              if (position) {
+                entity.x = position.x;
+                entity.y = position.y;
+                entity.move = 0;
+                this.stepPositionsDirty = true;
+              }
             }
+            if (damage) this.hurt(entity, CARD_MAP.tornado.damage);
           }
-          if (damage) this.hurt(entity, CARD_MAP.tornado.damage);
+        }
+        area.remaining = Math.max(0, area.remaining - STEP);
+        if (area.remaining < 1e-8) area.remaining = 0;
+        continue;
+      }
+      if (area.freezeOnCast) {
+        if (!area.struck) {
+          area.struck = [];
+          for (const entity of this.entities)
+            if (entity.hp > 0 && entity.team !== area.team && !entity.dash &&
+                dist(entity, area) < area.radius + entity.radius)
+              area.struck.push(entity.id);
+        }
+        for (const id of area.struck) {
+          const entity = this.findEntity(id);
+          if (entity && entity.hp > 0)
+            entity.stun = Math.max(entity.stun, STEP * 2);
         }
         area.remaining = Math.max(0, area.remaining - STEP);
         if (area.remaining < 1e-8) area.remaining = 0;
@@ -1617,33 +1685,36 @@ export class Battle {
             : area.card === "heal"
               ? heal.areaHitInterval
             : rage.areaHitInterval);
-      for (const entity of this.entities) {
-        if (
-          entity.hp <= 0 ||
-          (area.card === "rage" || area.card === "heal"
-            ? entity.team !== area.team || entity.kind !== "troop"
-            : entity.team === area.team) ||
-          (periodic && !areaHit) ||
-          (area.card === "poison" && this.isHidden(entity)) ||
-          dist(entity, area) >= area.radius + entity.radius
-        )
-          continue;
-        if (area.card === "freeze" && !entity.dash)
-          entity.stun = Math.max(entity.stun, STEP * 2);
-        else if (area.card === "poison")
-          entity.poison ??= { remaining: 0, elapsed: 0 };
-        if (area.card === "poison" && entity.poison)
-          entity.poison.remaining = poison.buffDuration;
-        if (area.card === "heal") {
-          entity.heal ??= { remaining: 0, elapsed: 0 };
-          entity.heal.remaining = heal.buffDuration;
-        }
-        if (area.card === "rage") {
-          entity.rage ??= { remaining: 0 };
-          entity.rage.remaining = Math.max(
-            entity.rage.remaining,
-            Math.min(rage.buffDuration, area.remaining),
-          );
+      if (!periodic || areaHit) {
+        for (const entity of this.entities) {
+          if (
+            entity.hp <= 0 ||
+            (area.card === "rage"
+              ? !rageIncludes(entity, area)
+              : area.card === "heal"
+                ? entity.team !== area.team || entity.kind !== "troop"
+                : entity.team === area.team) ||
+            (area.card === "poison" && this.isHidden(entity)) ||
+            dist(entity, area) >= area.radius + entity.radius
+          )
+            continue;
+          if (area.card === "freeze" && !entity.dash)
+            entity.stun = Math.max(entity.stun, STEP * 2);
+          else if (area.card === "poison")
+            entity.poison ??= { remaining: 0, elapsed: 0 };
+          if (area.card === "poison" && entity.poison)
+            entity.poison.remaining = poison.buffDuration;
+          if (area.card === "heal") {
+            entity.heal ??= { remaining: 0, elapsed: 0 };
+            entity.heal.remaining = heal.buffDuration;
+          }
+          if (area.card === "rage") {
+            entity.rage ??= { remaining: 0 };
+            entity.rage.remaining = Math.max(
+              entity.rage.remaining,
+              Math.min(rage.buffDuration, area.remaining),
+            );
+          }
         }
       }
       area.remaining = Math.max(0, area.remaining - STEP);
@@ -1991,6 +2062,8 @@ export class Battle {
         1e-6;
       let bestBound = maxReach;
       if (this.stepActive && !buildingsOnly) {
+        // Death blasts and area pulls can move other bodies between scans.
+        if (this.stepPositionsDirty) this.refreshStepPositions();
         const xs = isBlue ? this.redX : this.blueX;
         const ys = isBlue ? this.redY : this.blueY;
         const rs = isBlue ? this.redR : this.blueR;
@@ -2174,10 +2247,18 @@ export class Battle {
   private cancelAttack(e: Entity) {
     this.cancelAudio(e);
     e.pendingAttack = undefined;
+    if (e.attackPausedByStun) delete e.attackPausedByStun;
     if (e.banditRecovery) e.banditRecovery = undefined;
     e.inferno = undefined;
     e.attack = 0;
     e.cooldown = 0;
+  }
+  private interruptAttackForStun(e: Entity) {
+    if (!canPauseAttack(e)) this.cancelAttack(e);
+    else if (!e.attackPausedByStun && (e.pendingAttack || e.cooldown > 0 || e.attack > 0)) {
+      this.cancelAudio(e);
+      e.attackPausedByStun = true;
+    }
   }
   private isHidden(e: Entity) {
     return e.deploy <= 0 && e.burrow?.phase === "hidden";
@@ -2226,14 +2307,11 @@ export class Battle {
     }
     return false;
   }
-  private updateCombat() {
-    // Native managers snapshot objects before attack components run. Shots
-    // created in combat wait one step; spells already present still advance.
-    const projectileCount =
-      this.rulesVersion >= 43 ? this.projectiles.length : -1;
-    const entityCount = this.entities.length;
+  private updateCombat(
+    entityCount = this.entities.length,
+    projectileCount = this.projectiles.length,
+  ) {
     const rulesVersion = this.rulesVersion;
-    const hasBuffed = this.stepHasBuffed;
     const hasSummoner = this.stepHasSummoner;
     const hasBandit = this.stepHasBandit;
     const hasSparky = this.stepHasSparky;
@@ -2244,8 +2322,8 @@ export class Battle {
       if (e.hp <= 0) continue;
       const isBandit = hasBandit && e.card === "bandit";
       const isSparky = hasSparky && e.card === "sparky";
-      const raged = hasBuffed && !!e.rage;
-      const slowed = hasBuffed && !!e.slow;
+      const raged = !!e.rage;
+      const slowed = !!e.slow;
       if (
         rulesVersion >= 19 &&
         e.kind === "troop" &&
@@ -2260,13 +2338,15 @@ export class Battle {
               (e.card === "inferno-tower" || e.card === "inferno-dragon")
             ? infernoAttackRate(raged, slowed)
             : attackClockRate(e, raged, slowed);
+      const nextStun = e.stun > 0 ? Math.max(0, e.stun - STEP) : e.stun;
+      const paused = nextStun > 0 && canPauseAttack(e);
       e.age += STEP;
-      if (e.attack > 0) {
+      if (!paused && e.attack > 0) {
         const nextAttack = e.attack - STEP * hitSpeed;
         e.attack = nextAttack > 0 ? nextAttack : 0;
       }
       const cooldownBefore = e.cooldown;
-      if (cooldownBefore > 0) {
+      if (!paused && cooldownBefore > 0) {
         const cooldownRate =
           isSparky && e.nativeSparkyPreload && !e.pendingAttack
             ? sparkyLoadRate(e, false, hitSpeed)
@@ -2282,10 +2362,7 @@ export class Battle {
           if (e.dashAttraction <= 1e-8) e.dashAttraction = undefined;
         }
       }
-      if (e.stun > 0) {
-        const nextStun = e.stun - STEP;
-        e.stun = nextStun > 0 ? nextStun : 0;
-      }
+      if (e.stun > 0) e.stun = nextStun;
       const summoner =
         hasSummoner && rulesVersion >= 21 ? summonProfile(e.card) : undefined;
       if (e.deploy > 0) {
@@ -2316,7 +2393,7 @@ export class Battle {
         continue;
       }
       if (e.stun > 0) {
-        this.cancelAttack(e);
+        this.interruptAttackForStun(e);
         if (isSparky) {
           e.sparkyCharge = 0;
           e.cooldown = sparky.sourceLoadTime;
@@ -2337,7 +2414,12 @@ export class Battle {
       }
       if (e.kind === "building") {
         if (e.card === "elixir-collector") {
-          e.spawnTimer -= STEP;
+          const productionStep = rulesVersion >= 60
+            ? STEP *
+              (raged ? rage.spawnSpeedMultiplier : 1) *
+              (slowed ? iceWizard.spawnSpeedMultiplier : 1)
+            : STEP;
+          e.spawnTimer -= productionStep;
           if (e.spawnTimer <= 1e-8) {
             e.spawnTimer += elixirCollector.generateInterval;
             e.attack = (elixirCollector.frames - elixirCollector.actionFrame - 1) /
@@ -2470,6 +2552,19 @@ export class Battle {
       }
       if (isBandit && e.nativeBanditTargetReset) this.syncBanditReference(e);
       let banditCycleReleased = false;
+      if (e.attackPausedByStun) {
+        delete e.attackPausedByStun;
+        const pending = e.pendingAttack;
+        e.target = null;
+        if (pending) {
+          const target = resumeAttackTarget(e, e.team === "blue" ? this.redEntities : this.blueEntities);
+          if (target) {
+            e.target = target.id;
+            if (pending.target !== target.id) pending.retargetedByStun = true;
+            pending.target = target.id;
+          } else this.cancelAttack(e);
+        }
+      }
       if (e.pendingAttack) {
         const pending = e.pendingAttack;
         const previous = this.findEntity(pending.target);
@@ -2603,7 +2698,7 @@ export class Battle {
         this.syncStepPosition(e, entityIdx);
       }
     }
-    this.updateProjectiles(projectileCount >= 0 ? projectileCount : this.projectiles.length);
+    this.updateProjectiles(rulesVersion >= 43 ? projectileCount : this.projectiles.length);
   }
   private retainBanditRecovery(e: Entity, clock: BanditRecoveryClock, removed: boolean) {
     this.cancelAttack(e);
@@ -2771,7 +2866,7 @@ export class Battle {
         if (e.card === "furnace") deploy = furnace.spiritDeployTime;
         if (e.card === "barbarian-hut") deploy = barbarianHut.unitDeployTime;
       }
-      this.spawn(profile.child as CardId, e.team, x, y, true, deploy);
+      this.spawnChild(e, profile.child as CardId, x, y, true, deploy);
     }
   }
   private updateInferno(e: Entity, hitSpeed: number) {
@@ -2829,7 +2924,7 @@ export class Battle {
       this.hurt(target, projectileCrownDamage("zap", target, damage, 0.4));
       if (target.hp > 0 && !target.dash) {
         target.stun = Math.max(target.stun, electroWizard.deployZap.stun);
-        this.cancelAttack(target);
+        this.interruptAttackForStun(target);
         target.move = 0;
       }
     }
@@ -2928,7 +3023,7 @@ export class Battle {
           this.hurt(victim, damage);
           if (victim.hp > 0 && !victim.dash) {
             victim.stun = Math.max(victim.stun, electroWizard.stun);
-            this.cancelAttack(victim);
+            this.interruptAttackForStun(victim);
             victim.move = 0;
           }
           this.emit("hit", e.team, victim.x, victim.y, "electro-wizard", damage, {
@@ -2958,7 +3053,7 @@ export class Battle {
         this.hurt(victim, damage);
         if (victim.hp > 0 && !victim.dash) {
           victim.stun = Math.max(victim.stun, electroWizard.stun);
-          this.cancelAttack(victim);
+          this.interruptAttackForStun(victim);
           victim.move = 0;
         }
         this.emit("hit", e.team, victim.x, victim.y, "electro-wizard", damage, {
@@ -3146,12 +3241,14 @@ export class Battle {
       if (p.style === "rage-bottle") {
         if (p.remaining <= 1e-8) {
           p.remaining = 0;
+          const duration = leveledAreaDuration("lumberjack", this.rulesVersion);
           this.areas.push({
             id: this.nextId++, team: p.team, card: "rage",
             x: p.tx, y: p.ty,
             radius: lumberjack.deathBottle.radius,
-            duration: lumberjack.deathBottle.duration,
-            remaining: lumberjack.deathBottle.duration,
+            duration,
+            remaining: duration,
+            ...(this.rulesVersion >= 60 ? { rageAffectsStructures: true } : {}),
           });
           this.emit("hit", p.team, p.tx, p.ty, "lumberjack", 0,
             { effect: "bottle:lumberjack" });
@@ -3364,7 +3461,7 @@ export class Battle {
           if (e.hp <= 0) continue;
           if (p.stun && !e.dash) {
             e.stun = Math.max(e.stun, p.stun);
-            this.cancelAttack(e);
+            this.interruptAttackForStun(e);
             resetMovement(e);
           }
           if (p.slow) {
@@ -3442,6 +3539,7 @@ export class Battle {
       y = e.y < 16 ? 14.8 : 17.2;
     e.x = x;
     e.y = y;
+    this.stepPositionsDirty = true;
     this.cancelAttack(e);
     resetMovement(e);
   }
@@ -3743,7 +3841,7 @@ export class Battle {
       if (e.card === "golem")
         for (let i = 0; i < golem.golem.deathSpawn.count; i++) {
           const side = i - (golem.golem.deathSpawn.count - 1) / 2;
-          this.spawn("golemite", e.team,
+          this.spawnChild(e, "golemite",
             clamp(e.x + side * golem.golem.deathSpawn.radius, 0.6, 17.4),
             clamp(e.y, 0.8, 31.2), true, golem.golemite.sourceDeployTime);
         }
@@ -3752,7 +3850,7 @@ export class Battle {
       for (let i = 0; i < lavaHound.hound.deathSpawn.count; i++) {
         const angle = (i * Math.PI * 2) / lavaHound.hound.deathSpawn.count;
         const radius = lavaHound.hound.deathSpawn.radius;
-        this.spawn("lava-pup", e.team,
+        this.spawnChild(e, "lava-pup",
           clamp(e.x + Math.cos(angle) * radius, 0.6, 17.4),
           clamp(e.y + Math.sin(angle) * radius, 0.8, 31.2),
           true, lavaHound.pup.sourceDeployTime);
@@ -3761,8 +3859,8 @@ export class Battle {
       this.emitAudio("death-spawn", e.team, "battle-ram", e.id);
       for (let i = 0; i < battleRam.deathSpawnCount; i++) {
         const side = i - (battleRam.deathSpawnCount - 1) / 2;
-        this.spawn(
-          "barbarians", e.team,
+        this.spawnChild(
+          e, "barbarians",
           clamp(e.x + side * battleRam.deathSpawnRadius, 0.6, 17.4),
           clamp(e.y, 0.8, 31.2), false, battleRam.deathSpawnDeployTime,
         );
@@ -3786,8 +3884,8 @@ export class Battle {
       for (let i = 0; i < nightWitch.deathSpawn.count; i++) {
         const angle = (i * 360 / nightWitch.deathSpawn.count +
           nightWitch.deathSpawn.angleShift) * Math.PI / 180;
-        this.spawn(
-          "bats", e.team,
+        this.spawnChild(
+          e, "bats",
           clamp(e.x + Math.cos(angle) * nightWitch.deathSpawn.radius, 0.6, 17.4),
           clamp(e.y + Math.sin(angle) * nightWitch.deathSpawn.radius, 0.8, 31.2),
           false, deploymentTime("bats", this.rulesVersion),
@@ -3840,7 +3938,7 @@ export class Battle {
         this.activateKing(king);
       if (this.rulesVersion < 5) {
         if (e.king) this.finish(enemy, "King Tower destroyed");
-        else if (this.time >= 180) this.finish(enemy, "Sudden death");
+        else if (this.time >= REGULATION_SECONDS) this.finish(enemy, "Sudden death");
       }
     }
   }
@@ -3871,7 +3969,7 @@ export class Battle {
       ? launchedKingDeadline("red", this.entities, this.projectiles, this.areas)
       : Infinity;
     const finisher =
-      (this.time >= 180 ||
+      (this.time >= REGULATION_SECONDS ||
         this.remaining <= MATCH_DAMAGE_HORIZON ||
         hasFriendlyLightning("red", this.areas)) &&
       affordable.some(
@@ -3885,7 +3983,8 @@ export class Battle {
             this.areas,
             { blue: this.players.blue.crowns, red: this.players.red.crowns },
             this.remaining,
-            this.time >= 180,
+            this.time >= REGULATION_SECONDS,
+            !this.pacing,
           )
         : undefined;
     const kingDefense = affordable.some(
@@ -4008,13 +4107,13 @@ export class Battle {
     if (!threat && p.elixir < 6 && this.mode !== "training" && !hasSpellTarget)
       return;
     const reinforcement = !threat ? spawnerPlan({
-      team: "red", cards: hand, remaining: this.remaining, overtime: this.time >= 180,
+      team: "red", cards: hand, remaining: this.remaining, overtime: this.time >= REGULATION_SECONDS,
       entities: this.entities, projectiles: this.projectiles, areas: this.areas,
       legal: (card, point) => this.canPlace("red", card, point.x, point.y).ok,
     }) : undefined;
     const currentPlacementPolicy = this.rulesVersion >= 56;
     const siege = !threat && currentPlacementPolicy ? siegePlan({
-      team: "red", cards: hand, remaining: this.remaining, overtime: this.time >= 180,
+      team: "red", cards: hand, remaining: this.remaining, overtime: this.time >= REGULATION_SECONDS,
       entities: this.entities, projectiles: this.projectiles, areas: this.areas,
       legal: (card, point) => this.canPlace("red", card, point.x, point.y).ok,
     }) : undefined;
@@ -4037,7 +4136,7 @@ export class Battle {
         .filter((a) => a.played === "elixir-collector")
         .map((a) => [a.id, collectorTarget({
           team: "red", elixir: p.elixir, cost: a.cost!, remaining: this.remaining,
-          overtime: this.time >= 180, entities: this.entities,
+          overtime: this.time >= REGULATION_SECONDS, entities: this.entities,
           projectiles: this.projectiles, areas: this.areas,
           legal: (point) => this.canPlace("red", a.played, point.x, point.y).ok,
         })]),
@@ -4197,6 +4296,7 @@ export class Battle {
       version: this.rulesVersion,
       seed: this.seed,
       mode: this.mode,
+      ...(this.pacing ? { pacing: this.pacing } : {}),
       deck: [...this.deck],
       enemyDeck: [...this.enemyDeck],
       actions: this.actions.map((a) => ({ ...a })),

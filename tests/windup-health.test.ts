@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  Battle,
+  Battle, STEP,
   type Point,
   type Projectile,
   type Team,
@@ -370,7 +370,7 @@ describe("known attacker health before a King attack", () => {
     expect(s.king.hp).toBe(100);
   });
 
-  it.each(["stun", "knockback", "slow"] as const)(
+  it.each(["knockback", "slow"] as const)(
     "applies nonlethal projectile %s before a later release",
     (control) => {
       const s = setup();
@@ -387,6 +387,74 @@ describe("known attacker health before a King attack", () => {
       }
     },
   );
+
+  it("extends a paused windup through repeated projectile stuns without restarting it", () => {
+    const s = setup();
+    s.shot(2, 1, { style: "zap", stun: 0.5 });
+    s.shot(10, 1, { style: "zap", stun: 0.5 });
+    expect(s.project().releaseStep).toBe(29);
+    s.step(2);
+    expect(s.attacker.pendingAttack?.remaining).toBeCloseTo(0.2 - 2 * STEP);
+    expect(s.project().releaseStep).toBe(27);
+    s.verifyFatal();
+  });
+
+  it("processes a nonlethal Lightning strike before a same-frame release", () => {
+    const s = setup();
+    s.attacker.hp = s.attacker.maxHp = 3000;
+    s.attacker.pendingAttack!.remaining = 0.5;
+    s.battle.players.red.hand[0] = "lightning";
+    s.battle.players.red.elixir = 6;
+    expect(s.battle.play("red", 0, s.attacker.x, s.attacker.y).ok).toBe(true);
+    expect(s.project().releaseStep).toBe(30);
+    s.verifyFatal();
+  });
+
+  it("distinguishes a Freeze delay beyond the forecast horizon from cancellation", () => {
+    const s = setup();
+    s.battle.players.red.hand[0] = "freeze";
+    s.battle.players.red.elixir = 4;
+    expect(s.battle.play("red", 0, s.attacker.x, s.attacker.y).ok).toBe(true);
+    expect(s.project()).not.toHaveProperty("releaseStep");
+    expect(s.project()).not.toHaveProperty("cancelledStep");
+    s.step(120);
+    expect(s.attacker.pendingAttack?.remaining).toBe(0.2);
+    expect(s.project().releaseStep).toBe(51);
+    s.step(45);
+    expect(s.attacker.pendingAttack?.remaining).toBe(0.2);
+    expect(s.project().releaseStep).toBe(6);
+    s.verifyFatal();
+  });
+
+  it("drops the suspended attack if no target is reachable on recovery", () => {
+    const s = setup();
+    s.attacker.stun = 0.1;
+    s.step(1);
+    expect(s.attacker.pendingAttack?.target).toBe(s.king.id);
+    Object.assign(s.attacker, { x: 2, y: 16 });
+    expect(s.project().cancelledStep).toBe(3);
+    s.step(3);
+    expect(s.attacker.pendingAttack).toBeUndefined();
+    expect(s.battle.projectiles).toHaveLength(0);
+    expect(s.king.hp).toBe(100);
+  });
+
+  it.each([
+    { card: "valkyrie", distance: 2, hit: 21 },
+    { card: "bomber", distance: 4, hit: 31 },
+  ] as const)("accounts for $card splash reaching the King after retargeting", ({ card, distance, hit }) => {
+    const s = setup(card);
+    s.attacker.y = s.king.y + distance;
+    s.attacker.stun = 0.5;
+    s.battle.players.red.hand[0] = "knight";
+    expect(s.battle.play("red", 0, 9.75, 5.25).ok).toBe(true);
+    const knight = s.battle.entities.find((e) => e.card === "knight")!;
+    expect(s.forecast().baseline).toBe(hit);
+    s.step(16);
+    expect(s.attacker.pendingAttack?.target).toBe(knight.id);
+    expect(s.forecast().baseline).toBe(hit - 16);
+    s.verifyFatal(hit - 16);
+  });
 
   it("ignores knockback for an immune attacker", () => {
     const s = setup("giant");

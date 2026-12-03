@@ -40,7 +40,7 @@ describe("individual replay files", () => {
             readFileSync(`tests/fixtures/combat-v${v}-replay.json`, "utf8"),
           ).replay,
       ),
-      ...[19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56].map(version => ({ ...new Battle({ seed: 42, ai: false }).exportReplay(), version: version as Replay["version"] })),
+      ...[19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66].map(version => ({ ...new Battle({ seed: 42, ai: false }).exportReplay(), version: version as Replay["version"] })),
     ];
     for (const replay of replays) {
       const original = record(replay),
@@ -76,6 +76,51 @@ describe("individual replay files", () => {
     expect(restored.record.replay.actions).toEqual(replay.actions);
     expect(restored.record.crowns).toEqual(original.crowns);
   });
+  it.each([
+    ["standard", 7200],
+    ["friendly", 10800],
+  ] as const)(
+    "rebuilds a full %s draw with unequal tower HP from a shared file",
+    (pacing, deadline) => {
+      const live = new Battle({ seed: 42, ai: false, pacing });
+      const slot = live.players.blue.hand.findIndex((id) => id === "fireball" || id === "arrows");
+      const target = live.entities.find((e) => e.kind === "tower" && e.team === "red" && !e.king)!;
+      expect(live.play("blue", slot, target.x, target.y).ok).toBe(true);
+      while (!live.winner) live.step();
+      expect(live.tick).toBe(deadline);
+      expect(target.hp).toBeLessThan(target.maxHp);
+      const original: RecordEntry = {
+        ...record(live.exportReplay()),
+        winner: "draw",
+        crowns: [0, 0],
+        opponentType: pacing === "friendly" ? "friend" : "ai",
+      };
+      const text = exportReplayFile(original, "Sender King");
+      const imported = importReplayFile(text).record.replay;
+      expect(imported.pacing).toBe(pacing);
+      const rebuilt = new Battle({ replay: imported });
+      while (rebuilt.tick < imported.duration && !rebuilt.winner) rebuilt.step();
+      expect([rebuilt.tick, rebuilt.winner, rebuilt.reason]).toEqual([
+        deadline, "draw", live.reason,
+      ]);
+      expect(rebuilt.actions).toEqual(live.actions);
+      expect(rebuilt.entities).toEqual(live.entities);
+      const tooLong = JSON.parse(text);
+      tooLong.match.replay.duration++;
+      expect(() => importReplayFile(JSON.stringify(tooLong))).toThrow(/invalid/i);
+    },
+  );
+  it("rejects archived pacing on older rules and non-Classic recordings", () => {
+    const p = payload();
+    p.match.replay.pacing = "friendly";
+    expect(() => importReplayFile(JSON.stringify(p))).toThrow(/invalid/i);
+    p.match.replay.version = 59;
+    p.match.mode = p.match.replay.mode = "double";
+    expect(() => importReplayFile(JSON.stringify(p))).toThrow(/invalid/i);
+    p.match.mode = p.match.replay.mode = "classic";
+    p.match.replay.pacing = "unknown";
+    expect(() => importReplayFile(JSON.stringify(p))).toThrow(/invalid/i);
+  });
   it("rejects unrelated files, future formats and malformed JSON", () => {
     for (const text of [
       "not json",
@@ -92,7 +137,7 @@ describe("individual replay files", () => {
     p.version = 2;
     expect(() => importReplayFile(JSON.stringify(p))).toThrow(/replay/i);
     p.version = 1;
-    p.match.replay.version = 57;
+    p.match.replay.version = 67;
     expect(() => importReplayFile(JSON.stringify(p))).toThrow(/invalid/i);
   });
   it("bounds file bytes, names and recording duration", () => {

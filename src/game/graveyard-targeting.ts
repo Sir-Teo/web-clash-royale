@@ -135,6 +135,7 @@ export function graveyardPlan(
           (area) =>
             area.team !== team &&
             area.remaining >= graveyard.spawnInitialDelay &&
+            !area.freezeOnCast &&
             [
               "freeze",
               "poison",

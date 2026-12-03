@@ -212,6 +212,16 @@ it.each(["poison", "freeze", "graveyard", "lightning"] as const)(
   },
 );
 
+it("ignores an already resolved Freeze for a building that has not been placed", () => {
+  const battle = setup();
+  const first = collectorTarget(context(battle))!;
+  const area = { ...cloud("freeze", "blue", first.x, first.y), freezeOnCast: true as const };
+  battle.areas.push(area);
+  expect(collectorTarget(context(battle))).not.toEqual(first);
+  battle.areas[0].struck = [];
+  expect(collectorTarget(context(battle))).toEqual(first);
+});
+
 it("mirrors the policy exactly without changing entities, projectiles, areas or RNG", () => {
   const battle = setup();
   battle.projectiles.push(blast("blue", 1.5, 1.5));

@@ -1,4 +1,5 @@
 import { CARD_MAP } from "./cards";
+import { canPauseAttack } from "./attack-stun";
 import { COMBAT_STEP, HEAL_PER_TICK, combatTraits } from "./combat";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
 import {
@@ -24,6 +25,7 @@ import {
 import heal from "./heal-data.json" with { type: "json" };
 import poison from "./poison-data.json" with { type: "json" };
 import tornado from "./tornado-data.json" with { type: "json" };
+import lightningData from "./lightning-data.json" with { type: "json" };
 
 /** Same area/status/projectile ordering for health traces and final windup
  * survival. Raw packets let Lightning rank all potential targets together. */
@@ -82,7 +84,7 @@ function healthProjection(
   const result: WindupHealthFrame[] = [];
   for (const [index, frame] of frames.entries()) {
     const step = index + 1;
-    let beforeInterrupt = false;
+    let beforeStun = 0;
     areas.forEach((area, areaIndex) => {
       if (area.remaining <= 0) return;
       const position = frame.areaPositions[areaIndex];
@@ -95,7 +97,7 @@ function healthProjection(
         for (const hit of strikes) {
           if (hit.step !== step || hit.order !== areaIndex || hp <= 0) continue;
           hurt(hit.damage);
-          if (hp > 0 && !attacker.dash && !hidden) beforeInterrupt = true;
+          if (hp > 0 && !attacker.dash && !hidden) beforeStun = lightningData.stunDuration;
         }
       }
       if (
@@ -190,6 +192,7 @@ function healthProjection(
       );
     const beforeAlive = hp > 0;
     let interrupt = false,
+      afterStun = 0,
       slow = 0;
     while (cursor < packets.length && packets[cursor].step === step) {
       const packet = packets[cursor++];
@@ -203,19 +206,16 @@ function healthProjection(
         shot.style === "log-launch" ||
         shot.style === "bowler" ||
         (shot.splash > 0 && !!shot.knockback);
-      if (
-        (shot.splash > 0 && !!shot.stun) ||
-        (push &&
-          attacker.kind === "troop" &&
-          !combatTraits(attacker).ignoresKnockback)
-      )
+      if (push && attacker.kind === "troop" && !combatTraits(attacker).ignoresKnockback)
         interrupt = true;
+      if (shot.splash > 0 && shot.stun) afterStun = Math.max(afterStun, shot.stun);
       if (shot.splash > 0 && shot.slow) slow = Math.max(slow, shot.slow);
     }
     result.push({
       beforeAlive,
-      beforeInterrupt,
+      ...(beforeStun > 0 ? { beforeStun } : {}),
       afterAlive: hp > 0,
+      ...(afterStun > 0 ? { afterStun } : {}),
       interrupt,
       slow,
     });
@@ -373,39 +373,40 @@ export function createWindupHealth(
     ).statuses;
     if (!areas.some((a) => a.card === "lightning" && a.team !== attacker.team))
       return baseline;
-    const target = entities.find(
-      (e) => e.id === attacker.pendingAttack?.target,
-    );
-    const attempt = target
-      ? resolveWindup(attacker, target, frames, baseline)
-      : undefined;
-    const through =
-      attempt?.releaseStep ?? attempt?.cancelledStep ?? frames.length;
-    const nearby = areas.some(
-      (area, index) =>
-        area.card === "lightning" &&
-        area.team !== attacker.team &&
-        lightningStrikeSteps(area).some(
-          (step) =>
-            step <= through &&
-            Math.hypot(
-              frames[step - 1].areaPositions[index].x - area.x,
-              frames[step - 1].areaPositions[index].y - area.y,
-            ) <
-              area.radius + attacker.radius,
-        ),
-    );
-    if (!nearby) return baseline;
-    const strikes =
-      lightning(areas, through, proposedIndex).get(attacker.id) ?? [];
-    return healthProjection(
-      attacker,
-      frames,
-      areas,
-      projectiles,
-      entities,
-      strikes,
-    ).statuses;
+    const target = entities.find((e) => e.id === attacker.pendingAttack?.target);
+    const windupEnd = (statuses: readonly WindupHealthFrame[]) => {
+      const attempt = target
+        ? resolveWindup(attacker, target, frames, statuses, entities) : undefined;
+      return attempt?.releaseStep ?? attempt?.cancelledStep ?? frames.length;
+    };
+    let statuses = baseline;
+    let previous = 0, through = windupEnd(statuses);
+    while (through > previous) {
+      const nearby = areas.some(
+        (area, index) =>
+          area.card === "lightning" &&
+          area.team !== attacker.team &&
+          lightningStrikeSteps(area).some(
+            (step) =>
+              step > previous && step <= through &&
+              Math.hypot(
+                frames[step - 1].areaPositions[index].x - area.x,
+                frames[step - 1].areaPositions[index].y - area.y,
+              ) <
+                area.radius + attacker.radius,
+          ),
+      );
+      if (!nearby) break;
+      const strikes = lightning(areas, through, proposedIndex).get(attacker.id) ?? [];
+      statuses = healthProjection(
+        attacker, frames, areas, projectiles, entities, strikes,
+      ).statuses;
+      if (!canPauseAttack(attacker) || through >= frames.length || !strikes.length) break;
+      // Only a new delay can expose the current windup to another pulse.
+      previous = through;
+      through = windupEnd(statuses);
+    }
+    return statuses;
   };
   return Object.assign(evaluate, { lightning, projectLightning, survival });
 }

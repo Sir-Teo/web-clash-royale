@@ -10,7 +10,7 @@ import {
 } from "../src/network/protocol";
 import { STARTER_DECK, PRESETS, CARD_MAP } from "../src/game/cards";
 import { Battle, STEP, type Team } from "../src/game/engine";
-import { snapshot } from "../src/network/perspective";
+import { applySnapshot, snapshot } from "../src/network/perspective";
 const host: PeerPlayer = { name: "King", deck: [...STARTER_DECK] };
 const guest: PeerPlayer = { name: "Queen", deck: [...PRESETS[2].deck] };
 const next: PeerPlayer = { name: "New King", deck: [...PRESETS[1].deck] };
@@ -185,6 +185,31 @@ describe("waiting peer loadouts", () => {
     expect(snapshot(rebuilt)).toEqual(snapshot(game.battle!));
     expect(rebuilt.audioEvents).toEqual(game.battle!.audioEvents);
   });
+  it("keeps the guest clock and final recording on the host's Classic friend deadline", () => {
+    const { game, events } = match();
+    start(game);
+    for (let i = 0; i < 120; i++) game.advance(STEP);
+    const guestView = new Battle({ ai: false, seed: 1 });
+    const state = () => events
+      .filter(({ team }) => team === "red")
+      .map(({ message }) => message)
+      .filter((message) => message.type === "state")
+      .at(-1)!;
+    game.battle!.tick = 8999;
+    events.length = 0;
+    for (let i = 0; i < 4; i++) game.advance(STEP);
+    applySnapshot(guestView, state().state, "red");
+    expect(guestView.pacing).toBe("friendly");
+    expect(guestView.multiplier).toBe(2);
+    expect(guestView.remaining).toBeCloseTo(60 - 3 * STEP);
+    expect(guestView.winner).toBeNull();
+    game.battle!.tick = 10799;
+    game.advance(STEP);
+    expect(game.room.phase).toBe("finished");
+    expect(state().replay).toMatchObject({ pacing: "friendly", duration: 10800 });
+    applySnapshot(guestView, state().state, "red");
+    expect([guestView.winner, guestView.remaining]).toEqual(["draw", 0]);
+  });
 });
 
 afterEach(() => {
@@ -284,7 +309,7 @@ describe("confirmed peer client loadouts", () => {
     expect(send).not.toHaveBeenCalled();
     expect(c.loadout).toEqual(host);
   });
-  it.each([undefined, 1, 2, 3, PEER_PROTOCOL + 1])(
+  it.each([undefined, 1, 2, 3, PEER_PROTOCOL - 1, PEER_PROTOCOL + 1])(
     "rejects incompatible peer welcome version %s with an update action",
     (version) => {
       const c = client();

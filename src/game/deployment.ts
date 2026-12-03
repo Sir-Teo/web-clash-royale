@@ -35,6 +35,7 @@ export function clonePosition(entity: Point, center: Point, team: Team): Point {
     ),
   };
 }
+export const cloneShield = (shield: number | undefined) => (shield ?? 0) > 0 ? 1 : 0;
 export const deploymentRadius = (id: CardId) =>
   (collisionRadii.cards as Record<string, number>)[id];
 /** Native mixed groups select the child before collision/edge adjustment. */

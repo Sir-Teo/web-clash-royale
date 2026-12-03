@@ -2,9 +2,11 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CARD_MAP, CARDS, STARTER_DECK } from "../src/game/cards";
-import { Battle } from "../src/game/engine";
+import { Battle, STEP } from "../src/game/engine";
 import type { Entity } from "../src/game/engine";
 import { combatAudioPlan } from "../src/game/combat-audio";
+import { primaryCandidateVisible } from "../src/game/primary-geometry";
+import { acquisitionSight } from "../src/game/sight-range";
 import { perspective, snapshot } from "../src/network/perspective";
 import { deathAudioPlan } from "../src/game/death-audio";
 import { deathEffect, destructionPlan } from "../src/render/destruction";
@@ -116,5 +118,29 @@ describe("archived Golem and Golemites", () => {
     expect(children[1].hp).toBe(CARD_MAP.golemite.hp);
     expect(game.events.filter((e) => e.type === "death" && e.card === "golemite"))
       .toHaveLength(1);
+  });
+
+  it("uses the position after a Golem death blast for a later same-step target scan", () => {
+    const { game, golem } = gameWithGolem();
+    const killer = opponent(game, "knight", 4, 20);
+    const pushed = opponent(game, "knight", 4, 19.6);
+    game.players.blue.hand[0] = "cannon";
+    game.players.blue.elixir = 10;
+    expect(game.play("blue", 0, 9, 22).ok).toBe(true);
+    const observer = game.entities.find((e) => e.card === "cannon")!;
+    observer.deploy = 0;
+    observer.x = pushed.x;
+    observer.y = pushed.y + acquisitionSight(observer) + pushed.radius - 0.1;
+    expect(primaryCandidateVisible(observer, pushed)).toBe(true);
+    golem.active = false;
+    golem.hp = 1;
+    killer.active = true;
+    killer.pendingAttack = { target: golem.id, remaining: STEP, damage: 1 };
+
+    game.step();
+
+    expect(golem.hp).toBe(0);
+    expect(primaryCandidateVisible(observer, pushed)).toBe(false);
+    expect(observer.target).toBeNull();
   });
 });

@@ -6,11 +6,17 @@ import {
 } from "./native";
 export { textureMatrix } from "./native";
 import type { Mode } from "../game/engine";
+import {
+  battleEndTime,
+  REGULATION_SECONDS,
+  type MatchPacing,
+} from "../game/match-pacing";
 
 export interface BattleTiming {
   time: number;
   winner: string | null;
   mode: Mode;
+  pacing?: MatchPacing;
 }
 export type AnnouncementName =
   | "print_endTimer"
@@ -23,60 +29,66 @@ export interface Announcement {
   frame: number;
   overrides: Record<string, string>;
 }
+const phaseDeadline = (overtime: boolean, pacing?: MatchPacing) =>
+  overtime ? battleEndTime(pacing) : REGULATION_SECONDS;
+const frameAt = (time: number, start: number) =>
+  Math.floor((time - start) * 30 + 1e-6);
+
 export function battleClock(b: BattleTiming) {
-  const overtime = b.time >= 180 && !(b.winner && b.time === 180);
-  return { overtime, remaining: Math.max(0, (overtime ? 300 : 180) - b.time) };
+  const overtime =
+    b.time >= REGULATION_SECONDS && !(b.winner && b.time === REGULATION_SECONDS);
+  return { overtime, remaining: Math.max(0, phaseDeadline(overtime, b.pacing) - b.time) };
 }
 export function announcementAt(b: BattleTiming): Announcement | null {
   if (b.winner) return null;
-  const remaining = battleClock(b).remaining;
-  if (remaining > 0 && remaining <= 12) {
+  const { overtime, remaining } = battleClock(b);
+  if (remaining <= 0) return null;
+  if (remaining <= 12) {
     const frame =
       remaining > 10
         ? Math.min(58, Math.floor((12 - remaining) * 30 + 1e-6))
         : Math.min(356, 59 + Math.floor((10 - remaining) * 30 + 1e-6));
     return { name: "print_endTimer", frame, overrides: {} };
   }
-  const phase =
-    b.time >= 270
-      ? 270
-      : b.time >= 240
-        ? 240
-        : b.time >= 180
-          ? 180
-          : b.time >= 150
-            ? 150
-            : b.time >= 120
-              ? 120
-              : 0;
-  if (!phase) return null;
-  const frame = Math.floor((b.time - phase) * 30 + 1e-6);
-  if (phase === 180)
-    return frame < 139
-      ? { name: "print_extra_time", frame, overrides: { TID_60S: "+120s" } }
-      : null;
-  if (phase === 150 || phase === 270)
+  const deadline = phaseDeadline(overtime, b.pacing);
+  if (remaining <= 30) {
+    const frame = frameAt(b.time, deadline - 30);
     return frame < 80
       ? { name: "print_30secondsLeft", frame, overrides: {} }
       : null;
-  const alreadyDouble = phase === 120 && b.mode === "double";
+  }
+  const lastMinute = deadline - 60;
+  if (overtime && (b.time < lastMinute || lastMinute === REGULATION_SECONDS)) {
+    const frame = frameAt(b.time, REGULATION_SECONDS);
+    const duration = deadline - REGULATION_SECONDS;
+    return frame < 139
+      ? {
+          name: "print_extra_time",
+          frame,
+          overrides: duration === 60 ? {} : { TID_60S: `+${duration}s` },
+        }
+      : null;
+  }
+  if (b.time < lastMinute) return null;
+  const frame = frameAt(b.time, lastMinute);
+  const alreadyDouble = overtime ? b.pacing !== undefined : b.mode === "double";
   return frame < (alreadyDouble ? 71 : 148)
     ? {
         name: alreadyDouble
           ? "print_60secondsLeft_overtime"
           : "print_60secondsLeft",
         frame,
-        overrides: phase === 240 ? { TID_X2_ELIXIR: "X3 Elixir" } : {},
+        overrides: overtime && !alreadyDouble ? { TID_X2_ELIXIR: "X3 Elixir" } : {},
       }
     : null;
 }
 export function timingCue(before: number | null, b: BattleTiming) {
   if (before === null || b.winner || b.time <= before || b.time - before > 0.5)
     return null;
-  if (before < 180 && b.time >= 180) return "sound_extra_time_jingle";
-  const remaining = battleClock(b).remaining;
+  const { overtime, remaining } = battleClock(b);
+  if (before < REGULATION_SECONDS && overtime) return "sound_extra_time_jingle";
   const number = Math.ceil(remaining - 1e-8);
-  const previous = Math.ceil((b.time < 180 ? 180 : 300) - before - 1e-8);
+  const previous = Math.ceil(phaseDeadline(overtime, b.pacing) - before - 1e-8);
   return number >= 1 && number <= 10 && number !== previous
     ? `Countdown_${number}`
     : null;

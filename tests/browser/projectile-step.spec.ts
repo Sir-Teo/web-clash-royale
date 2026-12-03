@@ -18,9 +18,10 @@ test("new shots render at their muzzle for one tick and keep historical timing",
     await expect.poll(async () => (await state()).tick).toBe(before + 1);
   };
   const traces = [];
-  for (const version of [42, 43]) {
+  for (const version of [42, 59]) {
+    const holdsAtMuzzle = version >= 43;
     await page.goto(
-      `/tests/fixtures/combat.html?scene=projectile-muzzle&rules=${version}`,
+      `/tests/fixtures/combat.html?scene=projectile-muzzle${holdsAtMuzzle ? "" : "&rules=42"}`,
     );
     await expect(page.locator("#status")).toContainText(
       `${expectedEffects} effects`,
@@ -47,13 +48,13 @@ test("new shots render at their muzzle for one tick and keep historical timing",
       expect(launched.version).toBe(version);
       for (const body of launched.bodies) {
         expect(body.release.tick).toBe(launched.tick);
-        expect(body.stepPolicy).toBe(version === 43);
+        expect(body.stepPolicy).toBe(holdsAtMuzzle);
         expect(body.shots).toHaveLength(card === "princess" ? 5 : 1);
         expect(body.victimHp).toBe(1e6);
         for (const p of body.shots) {
           expect(p.native).toBe(true);
-          expect(p.elapsed).toBe(version === 43 ? 0 : 1 / 30);
-          if (version === 43) {
+          expect(p.elapsed).toBe(holdsAtMuzzle ? 0 : 1 / 30);
+          if (holdsAtMuzzle) {
             expect(p.flight).toEqual({ x: p.x, y: p.y });
             expect(p.remaining).toBe(p.duration);
           }
@@ -63,7 +64,7 @@ test("new shots render at their muzzle for one tick and keep historical timing",
       await expect
         .poll(async () => (await state()).bodies)
         .toEqual(launched.bodies);
-      if (version === 43 && card === "princess")
+      if (holdsAtMuzzle && card === "princess")
         await page.screenshot({
           path: info.outputPath("newborn-princess-shots.png"),
           timeout: 15000,

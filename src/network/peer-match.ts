@@ -194,6 +194,7 @@ export class PeerMatch {
         this.battle = new Battle({
           ai: false,
           mode: this.room.mode,
+          pacing: this.room.mode === "classic" ? "friendly" : undefined,
           seed: this.seed,
           deck: this.players.blue!.deck,
           enemyDeck: this.players.red.deck,

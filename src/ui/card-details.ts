@@ -7,8 +7,8 @@ import {
   cardShieldHitpoints,
   FIREBALL_KNOCKBACK,
   HEAL_PER_TICK,
+  leveledAreaDuration,
 } from "../game/combat";
-import freeze from "../game/freeze-data.json" with { type: "json" };
 import poison from "../game/poison-data.json" with { type: "json" };
 import rage from "../game/rage-data.json" with { type: "json" };
 import rocket from "../game/rocket-data.json" with { type: "json" };
@@ -198,7 +198,7 @@ export function cardDetails(id: CardId): { stats: CardStat[]; note?: string } {
         stat("Deploy delay", seconds(clone.buffDuration), "timer"),
         cost,
       ],
-      note: "Copies troop combat stats with one hitpoint and no shield. Buildings and existing clones are unaffected.",
+      note: "Intact shields and troops spawned by copies also have one hitpoint. Buildings and existing clones are unaffected.",
     };
   if (id === "goblin-barrel")
     return {
@@ -271,7 +271,7 @@ export function cardDetails(id: CardId): { stats: CardStat[]; note?: string } {
     return {
       stats: [
         stat("Effect", "Freeze", "timer"),
-        stat("Duration", seconds(freeze.duration), "timer"),
+        stat("Duration", seconds(leveledAreaDuration(id)), "timer"),
         radius,
         targets,
         stat("Hidden Tesla", "Affected", "crosshair"),
@@ -287,13 +287,13 @@ export function cardDetails(id: CardId): { stats: CardStat[]; note?: string } {
           `+${number((rage.speedMultiplier - 1) * 100)}%`,
           "timer",
         ),
-        stat("Duration", seconds(rage.duration), "timer"),
+        stat("Duration", seconds(leveledAreaDuration(id)), "timer"),
         stat("Linger", `Up to ${seconds(rage.buffDuration)}`, "timer"),
         radius,
-        stat("Targets", "Friendly air & ground troops", "crosshair"),
+        stat("Targets", "Friendly troops & structures", "crosshair"),
         cost,
       ],
-      note: "Boosts troop movement, attacks and spawning. Buildings and Crown Towers are unaffected. The boost ends when the area expires.",
+      note: "Boosts troop movement, allied attacks and building production. Does not reach hidden Tesla. The boost ends when the area expires.",
     };
   if (id === "poison") {
     const dps = c.damage / poison.damageInterval;
@@ -372,6 +372,7 @@ export function cardDetails(id: CardId): { stats: CardStat[]; note?: string } {
     inferno ? "Damage is per hit. Stage times use the attack clock: Rage accelerates the ramp and slow delays it. Stun, losing range or changing targets resets the beam." : "",
     id === "witch" ? "The first Skeleton wave starts as deployment finishes. Skeletons appear separately at the listed spacing. Rage and slow affect the spawn clock. Spawn hitpoints and damage are per Skeleton." : "",
     id === "balloon" ? "Drops a timed bomb where it is destroyed. The bomb damages nearby enemy air and ground troops and buildings. Its normal attack targets buildings." : "",
+    id === "lumberjack" ? "Drops a Rage bottle on death that boosts nearby friendly troops and structures." : "",
     id === "giant-skeleton" ? "Drops a timed bomb where it is destroyed. The bomb damages nearby enemy air and ground units and buildings, knocking back eligible troops. Its normal attack targets ground enemies." : "",
   ]
     .filter(Boolean)
@@ -425,6 +426,7 @@ export function cardDetails(id: CardId): { stats: CardStat[]; note?: string } {
         stat("Bomb targets", deathBomb.air ? "Air & ground" : "Ground", "crosshair"),
         ...(deathBomb.knockback ? [stat("Bomb knockback", tiles(deathBomb.knockback), "scan")] : []),
       ] : []),
+      ...(id === "lumberjack" ? [stat("Death Rage duration", seconds(leveledAreaDuration(id)), "timer")] : []),
       ...(id === "witch" && wave && summoned ? [
         stat("Deploy time", seconds(deploymentTime(id)), "timer"),
         stat("Spawns", quantity(wave.count, "Skeleton"), "users"),

@@ -154,10 +154,10 @@ it("retains existing cancellation and projectile ordering around the first recov
   const { b, bandit, target } = landed(); b.step();
   const count = projectTornadoWindup(bandit, target, []).releaseStep!;
   const frames = Array.from({ length: count }, () => ({ position: { x: bandit.x, y: bandit.y }, stun: 0, boost: 0, slow: 0 }));
-  const statuses = frames.map(() => ({ beforeAlive: true, beforeInterrupt: false, afterAlive: true, interrupt: false, slow: 0 }));
+  const statuses = frames.map(() => ({ beforeAlive: true, beforeStun: 0, afterAlive: true, interrupt: false, slow: 0 }));
   statuses[count - 1].interrupt = true;
   expect(resolveWindup(bandit, target, frames, statuses).releaseStep).toBe(count);
-  statuses[count - 1].beforeInterrupt = true;
+  statuses[count - 1].beforeStun = 0.5;
   expect(resolveWindup(bandit, target, frames, statuses).cancelledStep).toBe(count);
 });
 

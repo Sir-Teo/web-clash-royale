@@ -33,6 +33,8 @@ if (
   bottle.DeathEffect !== "rage_bottle_explode" ||
   bottle.BlueExportName !== "rage_bottle_fall" ||
   area?.LifeDuration !== "7500" || area.Radius !== "5000" ||
+  area.LifeDurationIncreasePerLevel !== "500" ||
+  area.LifeDurationIncreaseAfterTournamentCap !== area.LifeDurationIncreasePerLevel ||
   area.HitSpeed !== "300" || area.Buff !== "Rage" ||
   area.BuffTime !== "2000" || area.CapBuffTimeToAreaEffectTime !== "TRUE" ||
   area.OnlyOwnTroops !== "TRUE" || area.HitsGround !== "TRUE" ||
@@ -62,6 +64,7 @@ const output = Buffer.from(JSON.stringify({
     impactEffect: bottle.DeathEffect,
     area: bottle.DeathAreaEffect,
     duration: Number(area.LifeDuration) / 1000,
+    durationPerLevel: Number(area.LifeDurationIncreasePerLevel) / 1000,
     radius: Number(area.Radius) / 1000,
     hitInterval: Number(area.HitSpeed) / 1000,
     buffTime: Number(area.BuffTime) / 1000,

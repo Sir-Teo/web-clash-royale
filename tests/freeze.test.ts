@@ -15,12 +15,30 @@ import {
 } from "../src/network/perspective";
 import { PeerMatch } from "../src/network/peer-match";
 import type { ServerMessage } from "../src/network/protocol";
+import { projectAreaFrames } from "../src/game/tornado-pull";
 
 const sha256 = (path: string) =>
   createHash("sha256").update(readFileSync(path)).digest("hex");
 
 function freezeDeck() {
   return ["freeze", ...STARTER_DECK.filter((id) => id !== "arrows")];
+}
+
+function recordedFreeze() {
+  const deck = ["freeze", "tornado", "knight", "clone", "giant", "goblins", "musketeer", "archers"];
+  const match = new Battle({ seed: 80, ai: false, deck, enemyDeck: deck });
+  advance(match, 174);
+  expect(match.play("red", match.players.red.hand.indexOf("knight"), 4, 11).ok).toBe(true);
+  expect(match.play("blue", match.players.blue.hand.indexOf("freeze"), 4, 11).ok).toBe(true);
+  advance(match, 175);
+  const knight = match.entities.find((e) => e.card === "knight")!;
+  expect(knight.stun).toBeGreaterThan(0);
+  return { match, knight };
+}
+
+function advance(match: Battle, tick: number) {
+  for (let i = match.tick; i < tick; i++) match.step();
+  expect(match.tick).toBe(tick);
 }
 
 describe("native Freeze card", () => {
@@ -81,7 +99,7 @@ describe("native Freeze card", () => {
       expect(clips[name].frames).toHaveLength(390);
   });
 
-  it("freezes enemies already inside and those entering later, then releases them", () => {
+  it("freezes enemies already inside, including hidden Tesla, but not late deployments", () => {
     const battle = new Battle({ seed: 7, ai: false, deck: freezeDeck() });
     for (const tower of battle.entities) tower.active = false;
     battle.players.red.hand[0] = "knight";
@@ -109,7 +127,7 @@ describe("native Freeze card", () => {
         x: 9,
         y: 10,
         radius: 3,
-        remaining: 4,
+        remaining: 5.5,
       }),
     ]);
     for (let i = 0; i < 60; i++) battle.step();
@@ -117,7 +135,6 @@ describe("native Freeze card", () => {
     expect(enemy.stun).toBeGreaterThan(0);
     expect(hidden.burrow?.phase).toBe("hidden");
     expect(hidden.stun).toBeGreaterThan(0);
-    // A unit entering halfway through the area must freeze too.
     battle.players.red.hand[0] = "goblins";
     battle.players.red.elixir = 10;
     expect(battle.play("red", 0, 11.5, 10).ok).toBe(true);
@@ -126,12 +143,63 @@ describe("native Freeze card", () => {
     )!;
     late.deploy = 0;
     battle.step();
-    expect(late.stun).toBeGreaterThan(0);
+    expect(late.stun).toBe(0);
     while (battle.areas.length) battle.step();
-    expect(battle.time).toBeCloseTo(4);
+    expect(battle.time).toBeCloseTo(5.5);
     battle.step();
     expect(enemy.stun).toBe(0);
     expect(late.stun).toBe(0);
+  });
+
+  it("does not freeze a Clone or a normal troop deployed after activation", () => {
+    const { match, knight } = recordedFreeze();
+    expect(match.play("red", match.players.red.hand.indexOf("clone"), 4, 11).ok).toBe(true);
+    advance(match, 176);
+    const copy = match.entities.find((e) => e.clone)!;
+    expect(copy.stun).toBe(0);
+    advance(match, 255);
+    expect(match.play("red", match.players.red.hand.indexOf("goblins"), 5, 11).ok).toBe(true);
+    advance(match, 289);
+
+    expect(knight.stun).toBeGreaterThan(0);
+    const late = match.entities.find((e) => e.card === "goblins")!;
+    expect(late.deploy).toBeLessThanOrEqual(0);
+    expect(late.stun).toBe(0);
+    expect(copy.stun).toBe(0);
+
+    const old = new Battle({ replay: { ...match.exportReplay(), version: 62 } });
+    advance(old, 289);
+    for (const id of [copy.id, late.id])
+      expect(old.entities.find((e) => e.id === id)?.stun).toBeGreaterThan(0);
+    const replay = new Battle({ replay: match.exportReplay() });
+    advance(replay, 289);
+    expect(snapshot(replay)).toEqual(snapshot(match));
+    expect(replay.audioEvents).toEqual(match.audioEvents);
+  });
+
+  it("keeps a captured Knight frozen outside the radius after a Tornado pull", () => {
+    const { match, knight } = recordedFreeze();
+    expect(match.play("blue", match.players.blue.hand.indexOf("tornado"), 4, 6).ok).toBe(true);
+    const frames = projectAreaFrames(knight, match.areas, 120);
+    advance(match, 260);
+    const freezeArea = match.areas.find((a) => a.card === "freeze")!;
+    expect(Math.hypot(knight.x - freezeArea.x, knight.y - freezeArea.y))
+      .toBeGreaterThan(freezeArea.radius + knight.radius);
+    expect(knight.stun).toBeGreaterThan(0);
+    expect(frames[84].stun).toBe(knight.stun);
+    const rotated = perspective(snapshot(match), "red");
+    expect(rotated.areas?.find((a) => a.card === "freeze")?.struck).toContain(knight.id);
+
+    const old = new Battle({ replay: { ...match.exportReplay(), version: 62 } });
+    advance(old, 260);
+    expect(old.entities.find((e) => e.id === knight.id)?.stun).toBe(0);
+    const baseDuration = new Battle({ replay: { ...match.exportReplay(), version: 65, duration: 340 } });
+    advance(baseDuration, 295);
+    expect(baseDuration.entities.find((e) => e.id === knight.id)?.stun).toBe(0);
+    advance(match, 338);
+    expect(knight.stun).toBeGreaterThan(0);
+    advance(match, 340);
+    expect(knight.stun).toBe(0);
   });
 
   it("rotates active areas for the guest and replays their lifetime", () => {
@@ -154,7 +222,7 @@ describe("native Freeze card", () => {
       x: 14,
       y: 10,
     });
-    expect(guest.areas?.[0].remaining).toBeCloseTo(2);
+    expect(guest.areas?.[0].remaining).toBeCloseTo(3.5);
     const guestBattle = new Battle({ seed: 99, ai: false });
     applySnapshot(guestBattle, host, "red");
     expect(guestBattle.areas).toEqual(guest.areas);

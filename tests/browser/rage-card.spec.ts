@@ -65,9 +65,13 @@ test("Rage can be added to a deck and cast through the real battle controls", as
     .toBe(1);
   await expect
     .poll(() =>
-      page.evaluate(() => (window as any).__arena.state.rageStructures.length),
+      page.evaluate(() =>
+        (window as any).__arena.state.rageStructures.some(
+          (structure: { parts: number }) => structure.parts >= 2,
+        ),
+      ),
     )
-    .toBe(0);
+    .toBe(true);
   await page.getByRole("button", { name: "Pause battle", exact: true }).click();
   const held = await page.evaluate(
     () => (window as any).__arena.state.rageAreas,

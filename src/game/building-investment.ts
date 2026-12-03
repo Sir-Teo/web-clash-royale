@@ -1,4 +1,5 @@
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
+import { freezeCastComplete } from "./freeze";
 
 /** Include the opposite river bank before a push enters the defended half. */
 export function approachingBuildingThreat(
@@ -39,6 +40,7 @@ export function buildingSpellDanger(
       (area) =>
         area.team !== team &&
         area.remaining > 0 &&
+        !freezeCastComplete(area) &&
         ["freeze", "poison", "graveyard", "lightning"].includes(area.card) &&
         distance(area) <= area.radius + radius,
     )

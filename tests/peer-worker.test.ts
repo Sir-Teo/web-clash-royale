@@ -12,6 +12,7 @@ afterEach(() => {
 });
 
 it("retains a coherent snapshot while the UI has not acknowledged the previous one", async () => {
+  vi.resetModules();
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] });
   const scope = { onmessage: (_event: { data: PeerHostCommand }) => {} };
   const delivered: { team: string; message: ServerMessage }[] = [];

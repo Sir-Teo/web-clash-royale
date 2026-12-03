@@ -2,7 +2,8 @@ import { attackReach, minimumAttackDistance } from "./attack-range";
 import { aiBodyValue } from "./ai-body-value";
 import { CARD_MAP } from "./cards";
 import { combatTraits, HEAL_PER_TICK } from "./combat";
-import { clonePosition } from "./deployment";
+import { clonePosition, cloneShield } from "./deployment";
+import { freezeCastComplete, freezeTargetWasHit } from "./freeze";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
 import heal from "./heal-data.json" with { type: "json" };
 import clone from "./clone-data.json" with { type: "json" };
@@ -147,7 +148,7 @@ function cloneValue(
   const copy = {
     ...entity,
     ...clonePosition(entity, center, entity.team),
-    shield: 0,
+    shield: cloneShield(entity.shield),
   };
   if (
     areas.some((area) => {
@@ -169,7 +170,8 @@ function cloneValue(
       return (
         area.card === "poison" ||
         area.card === "tornado" ||
-        (area.card === "freeze" && area.remaining > clone.buffDuration)
+        (area.card === "freeze" && !freezeCastComplete(area) &&
+          area.remaining > clone.buffDuration)
       );
     })
   )
@@ -196,7 +198,8 @@ function cloneValue(
           area.card === "freeze" &&
           area.team === entity.team &&
           area.remaining > clone.buffDuration &&
-          spellContains(area, enemy, area.radius + enemy.radius),
+          (freezeTargetWasHit(area, enemy.id) ??
+            spellContains(area, enemy, area.radius + enemy.radius)),
       )
     )
       return false;

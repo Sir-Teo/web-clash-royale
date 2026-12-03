@@ -8,6 +8,7 @@ import {
 import { deploymentYBounds } from "./placement-bounds";
 import { attackReach, NATIVE_RANGE_RADIUS_FACTOR } from "./attack-range";
 import { approachingBuildingThreat } from "./building-investment";
+import { freezeCastComplete } from "./freeze";
 
 export const isArmyCard = (card: CardId) =>
   card === "golem" || card === "lava-hound" || card === "three-musketeers";
@@ -131,6 +132,7 @@ export function armyPlan(context: ArmyContext): ArmyPlan | undefined {
                   (area) =>
                     area.team !== team &&
                     area.remaining > 0 &&
+                    !freezeCastComplete(area) &&
                     [
                       "freeze",
                       "poison",

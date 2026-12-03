@@ -12,15 +12,21 @@ test("native Rage colors friendly troops on both teams and clears with its area"
   const node = page.locator("#destruction");
   const areas = async () => JSON.parse((await node.getAttribute("data-rage-areas"))!);
   const filter = async () => JSON.parse((await node.getAttribute("data-rage-filter"))!);
+  const state = async () => JSON.parse((await node.getAttribute("data-state"))!);
   await page.locator("#rage-cast").click();
   await page.locator("#step").click();
   await expect.poll(async () => (await areas()).length).toBe(2);
   await expect.poll(async () => (await filter()).length).toBe(4);
   expect((await areas()).map((area: { team: string }) => area.team)).toEqual(["blue", "red"]);
   expect((await filter()).every((actor: { applied: boolean }) => actor.applied)).toBe(true);
-  await expect.poll(async () => JSON.parse((await node.getAttribute("data-state"))!).particles).toBeGreaterThan(0);
+  await expect.poll(async () => (await state()).particles).toBeGreaterThan(0);
   await page.screenshot({ path: info.outputPath("native-rage-active.png"), fullPage: true });
   for (let i = 0; i < 6; i++) await page.locator("#second").click();
+  await expect.poll(async () => Object.keys((await state()).clips)
+    .some((clip) => clip.startsWith("Death_purple_sparkle"))).toBe(true);
+  for (let i = 0; i < 2; i++) await page.locator("#second").click();
+  await expect.poll(async () => (await areas()).length).toBe(2);
+  await page.locator("#second").click();
   await expect.poll(async () => (await areas()).length).toBe(0);
   await expect.poll(async () => (await filter()).length).toBe(0);
   await page.locator("#reset").click();

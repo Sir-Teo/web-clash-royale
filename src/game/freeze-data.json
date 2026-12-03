@@ -5,6 +5,7 @@
   "rarity": "Epic",
   "radius": 3,
   "duration": 4,
+  "durationPerLevel": 0.3,
   "buffDuration": 4,
   "targets": "enemy",
   "hitsGround": true,

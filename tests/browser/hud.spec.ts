@@ -10,6 +10,59 @@ const replay = JSON.parse(
   readFileSync("tests/fixtures/combat-v4-replay.json", "utf8"),
 ).replay;
 
+for (const [pacing, seconds, overtime, seekPercent, clock] of [
+  ["standard", 240, 1, 75.4, "1:00"],
+  ["friendly", 360, 3, 50.2, "3:00"],
+] as const) {
+  test(`rules 59 ${pacing} replay uses its own overtime clock and elixir badge`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(
+      (recording) => localStorage.setItem(
+        "browser-royale.profile.v1",
+        JSON.stringify({
+          version: 1,
+          sound: false,
+          seenTutorial: true,
+          history: [{
+            id: 1,
+            date: "2026-10-22T12:00:00Z",
+            mode: "classic",
+            winner: "draw",
+            crowns: [0, 0],
+            replay: recording,
+          }],
+        }),
+      ),
+      { ...replay, version: 59, pacing, duration: seconds * 30, actions: [] },
+    );
+    await page.goto("/");
+    await page.getByRole("button", { name: "Battle log", exact: true }).click();
+    await page.locator('[data-replay="0"]').click();
+    await page.getByRole("button", { name: "Pause replay", exact: true }).click();
+    const seek = page.getByRole("slider", { name: "Replay timeline" });
+    const timer = page.locator(".native-timer-art");
+    const notice = page.locator("#battle-announcements");
+    await seek.fill(String(seekPercent));
+    await expect(timer.locator("text")).toHaveText([clock, "Overtime"], { timeout: 30000 });
+    await expect(page.getByRole("timer")).toHaveAttribute("aria-label", `Overtime: ${clock}`);
+    await expect(notice).toHaveAttribute("data-clip", "print_extra_time");
+    await expect(page.locator("#elixir-rate text")).toHaveText("x2");
+    await seek.fill((183 * 100 / seconds).toFixed(2));
+    await expect(notice).toHaveAttribute("aria-label", `+${overtime * 60}s Extra Time`);
+    if (pacing === "friendly") {
+      await seek.fill("83.5");
+      await expect(timer.locator("text")).toHaveText(["1:00", "Overtime"]);
+      await expect(notice).toHaveAttribute("aria-label", "60 Seconds Left");
+      await expect(page.locator("#elixir-rate text")).toHaveText("x2");
+    }
+    await seek.fill("100");
+    await expect(timer.locator("text")).toHaveText(["0:00", "Overtime"]);
+    await expect.poll(() => page.evaluate(() => (window as any).__arena.state.winner)).toBe("draw");
+    expect(errors).toEqual([]);
+  });
+}
+
 test("native timer transitions and independent crown awards freeze and reset correctly", async ({
   page,
 }, info) => {

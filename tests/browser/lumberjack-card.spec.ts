@@ -1,11 +1,13 @@
 import { test, expect } from "@playwright/test";
 import { expectedEffects } from "./native-assets";
+import { waitForCombatScene } from "./combat-ready";
 
 test("Lumberjack drops the native bottle and leaves a friendly Rage area", async ({ page }, info) => {
   test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/tests/fixtures/combat.html");
+  await waitForCombatScene(page);
   await page.locator("#scenario").selectOption("lumberjack");
   await expect(page.locator("#status")).toContainText(`${expectedEffects} effects`, { timeout: 60000 });
   const data = async () => JSON.parse((await page.locator("#destruction").getAttribute("data-lumberjack"))!);
@@ -31,6 +33,8 @@ test("Lumberjack drops the native bottle and leaves a friendly Rage area", async
   expect((await data()).enemies).toEqual([{ card: "knight", raged: false }]);
   await page.screenshot({ path: info.outputPath("lumberjack-rage.png"), fullPage: true });
   for (let i = 0; i < 8; i++) await page.locator("#second").click();
+  await expect.poll(async () => (await data()).areas.length).toBe(1);
+  await page.locator("#second").click();
   await expect.poll(async () => (await data()).areas.length).toBe(0);
   expect(errors).toEqual([]);
 });

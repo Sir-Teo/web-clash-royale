@@ -255,8 +255,8 @@ it("keeps rules-42 release-frame motion and impact timing", () => {
   expect(attackHitSteps(fresh.actor, fresh.victim)).toBe(hit + 1);
 });
 
-it("advances a spell already present at the start of combat", () => {
-  const b = match();
+it.each([43, 58] as const)("advances a spell already present at step start in rules %s", (version) => {
+  const b = match(version);
   b.players.blue.hand[0] = "fireball";
   b.players.blue.elixir = 10;
   expect(b.play("blue", 0, 5, 10).ok).toBe(true);
@@ -266,9 +266,9 @@ it("advances a spell already present at the start of combat", () => {
   expect(shot.elapsed).toBe(STEP);
 });
 
-it("defers a combat death bomb while preserving a pre-combat death bomb's first update", () => {
+it("defers a combat death bottle while advancing one created before step start", () => {
   for (const duringCombat of [false, true]) {
-    const { b, actor, victim } = scene("knight", "blue");
+    const { b, actor, victim } = scene("knight", "blue", 58);
     // Lumberjack's death creates a timed projectile without a direct shot.
     victim.card = "lumberjack";
     victim.hp = 1;
@@ -281,6 +281,53 @@ it("defers a combat death bomb while preserving a pre-combat death bomb's first 
     b.step();
     expect(bottle.elapsed).toBe(duringCombat ? STEP : STEP * 2);
   }
+});
+
+it("defers a Poison-born Rage bottle without changing older replay timing", () => {
+  const deck: CardId[] = [
+    "lumberjack",
+    "poison",
+    "fireball",
+    "giant",
+    "knight",
+    "goblins",
+    "archers",
+    "cannon",
+  ];
+  const b = new Battle({ seed: 37, ai: false, deck, enemyDeck: deck });
+  const bottleAge = (battle: Battle) =>
+    battle.projectiles.find((p) => p.style === "rage-bottle")?.elapsed;
+  expect(b.play("red", b.players.red.hand.indexOf("lumberjack"), 4, 10).ok).toBe(true);
+  while (b.tick < 30) b.step();
+  expect(b.play("blue", b.players.blue.hand.indexOf("poison"), 4, 20).ok).toBe(true);
+  while (b.tick < 277) b.step();
+  expect(bottleAge(b)).toBeUndefined();
+  b.step();
+  expect(b.entities.some((e) => e.card === "lumberjack")).toBe(false);
+  expect(bottleAge(b)).toBe(0);
+
+  const recorded = b.exportReplay();
+  const replay = new Battle({ replay: recorded });
+  const earlier = new Battle({ replay: { ...recorded, version: 56 } });
+  while (replay.tick < recorded.duration) {
+    replay.step();
+    earlier.step();
+  }
+  expect(snapshot(replay)).toEqual(snapshot(b));
+  expect(bottleAge(earlier)).toBe(STEP);
+
+  b.step();
+  earlier.step();
+  expect(bottleAge(b)).toBe(STEP);
+
+  while (b.tick < 292) {
+    b.step();
+    earlier.step();
+  }
+  expect(earlier.areas.some((area) => area.card === "rage")).toBe(true);
+  expect(b.areas.some((area) => area.card === "rage")).toBe(false);
+  b.step();
+  expect(b.areas.some((area) => area.card === "rage")).toBe(true);
 });
 
 for (const card of ["musketeer", "bowler", "executioner", "knight"] as const)

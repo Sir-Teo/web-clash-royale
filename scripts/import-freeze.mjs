@@ -19,8 +19,15 @@ if (
   spell.AreaEffectObject !== "Freeze" ||
   area.Radius !== "3000" ||
   area.LifeDuration !== "4000" ||
+  area.LifeDurationIncreasePerLevel !== "300" ||
+  area.LifeDurationIncreaseAfterTournamentCap !== area.LifeDurationIncreasePerLevel ||
   area.Buff !== "Freeze" ||
-  area.BuffTime !== "4000" ||
+  area.BuffTime !== area.LifeDuration ||
+  area.BuffTimeIncreasePerLevel !== area.LifeDurationIncreasePerLevel ||
+  area.BuffTimeIncreaseAfterTournamentCap !== area.LifeDurationIncreaseAfterTournamentCap ||
+  area.HitSpeed ||
+  area.ControlsBuff ||
+  area.CapBuffTimeToAreaEffectTime ||
   area.OnlyEnemies !== "TRUE" ||
   area.AffectsHidden !== "TRUE" ||
   area.HitsGround !== "TRUE" ||
@@ -36,6 +43,7 @@ const source = {
   rarity: spell.Rarity,
   radius: Number(area.Radius) / 1000,
   duration: Number(area.LifeDuration) / 1000,
+  durationPerLevel: Number(area.LifeDurationIncreasePerLevel) / 1000,
   buffDuration: Number(area.BuffTime) / 1000,
   targets: "enemy",
   hitsGround: true,

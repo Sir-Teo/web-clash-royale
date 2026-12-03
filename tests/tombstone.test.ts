@@ -87,6 +87,48 @@ describe("archived Tombstone", () => {
     expect(spawned(battle)).toBe(4);
   });
 
+  it("defers the first troop update after a Lightning death in new matches only", () => {
+    const decks = [
+      "tombstone",
+      "lightning",
+      "fireball",
+      "giant",
+      "knight",
+      "goblins",
+      "archers",
+      "cannon",
+    ];
+    const battle = new Battle({ seed: 37, ai: false, deck: decks, enemyDeck: decks });
+    expect(battle.play("red", battle.players.red.hand.indexOf("tombstone"), 4, 12).ok).toBe(true);
+    const stone = battle.entities.find((e) => e.card === "tombstone")!;
+    battle.step();
+    expect(stone.age).toBe(STEP);
+    while (battle.tick < 85) battle.step();
+    expect(battle.play("blue", battle.players.blue.hand.indexOf("lightning"), 4, 12).ok).toBe(true);
+    while (battle.tick < 99) battle.step();
+    const existing = new Set(skeletons(battle, "red").map((entity) => entity.id));
+    const children = (world: Battle) => skeletons(world, "red")
+      .filter((entity) => !existing.has(entity.id))
+      .map(({ age, deploy }) => ({ age, deploy }));
+    expect(stone.hp).toBeGreaterThan(0);
+    battle.step();
+    expect(stone.hp).toBe(0);
+    expect(children(battle)).toEqual(Array(4).fill({ age: 0, deploy: 1 }));
+
+    battle.step();
+    expect(children(battle)).toEqual(Array(4).fill({ age: STEP, deploy: 1 - STEP }));
+    const recorded = battle.exportReplay();
+    const replay = new Battle({ replay: recorded });
+    const earlier = new Battle({ replay: { ...recorded, version: 56 } });
+    while (replay.tick < 100) {
+      replay.step();
+      earlier.step();
+    }
+    expect(children(earlier)).toEqual(Array(4).fill({ age: STEP, deploy: 1 - STEP }));
+    replay.step();
+    expect(snapshot(replay)).toEqual(snapshot(battle));
+  });
+
   it("releases four on natural expiry and stops its periodic cycle", () => {
     const { battle, stone } = deployed();
     for (let i = 0; i < Math.ceil(42 / STEP); i++) battle.step();

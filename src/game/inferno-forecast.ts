@@ -46,7 +46,7 @@ export function infernoKingPackets(
     const status = statuses[index];
     shotSlow = Math.max(0, shotSlow - COMBAT_STEP);
     if (
-      (status && (!status.beforeAlive || status.beforeInterrupt)) ||
+      (status && (!status.beforeAlive || status.beforeStun)) ||
       frame.stun > 0 ||
       Math.hypot(frame.position.x - king.x, frame.position.y - king.y) >
         attackReach(attacker, king)
@@ -87,7 +87,7 @@ export function infernoKingPackets(
       });
     }
     // Projectiles update after Combat, so a pulse on this frame still lands.
-    if (status && (!status.afterAlive || status.interrupt)) break;
+    if (status && (!status.afterAlive || status.interrupt || status.afterStun)) break;
     shotSlow = Math.max(shotSlow, status?.slow ?? 0);
   }
   return packets;

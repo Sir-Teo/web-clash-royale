@@ -1,13 +1,15 @@
 import type { NativeData, Part } from "./native";
 import { battleClock, type BattleTiming } from "./announcements";
+import { REGULATION_SECONDS } from "../game/match-pacing";
 export interface HudData extends NativeData {
   crowns: Record<string, string>;
 }
 export type CrownCounts = { blue: number; red: number };
 export function hudClock(b: BattleTiming, reducedMotion = false) {
   const { overtime, remaining } = battleClock(b);
-  const age = b.time - 180;
+  const age = b.time - REGULATION_SECONDS;
   const outgoing = overtime && !reducedMotion && age < 0.5;
+  const remainingSeconds = Math.ceil(remaining);
   return {
     name: !overtime || outgoing ? "HUD_topRight" : "HUD_topRight_overtime",
     frame: !overtime
@@ -17,7 +19,8 @@ export function hudClock(b: BattleTiming, reducedMotion = false) {
         : outgoing
           ? Math.min(14, Math.floor(age * 30 + 1e-6))
           : Math.min(14, Math.floor((age - 0.5) * 30 + 1e-6)),
-    seconds: outgoing ? 0 : Math.ceil(remaining),
+    seconds: outgoing ? 0 : remainingSeconds,
+    remainingSeconds,
     overtime,
   };
 }

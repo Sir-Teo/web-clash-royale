@@ -277,6 +277,7 @@ export function attachRooms(
         r.battle = new Battle({
           ai: false,
           mode: r.mode,
+          pacing: r.mode === "classic" ? "friendly" : undefined,
           seed: randomInt(1, 2147483647),
           deck: r.players.find((p) => p.team === "blue")!.deck,
           enemyDeck: r.players.find((p) => p.team === "red")!.deck,

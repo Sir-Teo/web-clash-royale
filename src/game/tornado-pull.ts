@@ -1,8 +1,10 @@
 import { advanceBanditRecovery, banditOrdinaryCommitted } from "./bandit-recovery";
 import { attackReach, minimumAttackDistance } from "./attack-range";
 import { attackClockDelta, attackClockRate } from "./attack-clock";
+import { canPauseAttack, resumeAttackTarget } from "./attack-stun";
 import { pendingAttackInRange } from "./pending-range";
-import { COMBAT_STEP } from "./combat";
+import { COMBAT_STEP, rageIncludes } from "./combat";
+import { freezeTargetWasHit } from "./freeze";
 import type { AreaEffect, Entity, Point } from "./engine";
 import tornado from "./tornado-data.json" with { type: "json" };
 import rage from "./rage-data.json" with { type: "json" };
@@ -35,6 +37,7 @@ export interface WindupProjection {
   position: Point;
   cancelledStep?: number;
   releaseStep?: number;
+  retarget?: Entity;
 }
 export interface WindupFrame {
   position: Point;
@@ -45,8 +48,9 @@ export interface WindupFrame {
 }
 export interface WindupHealthFrame {
   beforeAlive: boolean;
-  beforeInterrupt?: boolean;
+  beforeStun?: number;
   afterAlive: boolean;
+  afterStun?: number;
   interrupt: boolean;
   slow: number;
 }
@@ -86,16 +90,15 @@ export function projectAreaFrames(
         !body.dash
       )
         slow = Math.max(slow, iceGolem.slowDuration);
-      if (
-        cloud.card === "freeze" &&
-        cloud.team !== body.team &&
-        inside &&
-        !body.dash
-      )
-        stun = Math.max(stun, COMBAT_STEP * 2);
+      if (cloud.card === "freeze") {
+        const hit = freezeTargetWasHit(cloud, body.id) ??
+          (cloud.team !== body.team && inside && !body.dash);
+        if (cloud.freezeOnCast && !cloud.struck) cloud.struck = hit ? [body.id] : [];
+        if (hit) stun = Math.max(stun, COMBAT_STEP * 2);
+      }
       if (cloud.card === "rage" && age + 1e-8 >= (cloud.hitAt ?? 0)) {
         cloud.hitAt = (cloud.hitAt ?? 0) + rage.areaHitInterval;
-        if (cloud.team === body.team && inside && body.kind === "troop")
+        if (inside && rageIncludes(body, cloud))
           boost = Math.max(boost, Math.min(rage.buffDuration, cloud.remaining));
       }
       if (cloud.card === "tornado" && age + 1e-8 >= (cloud.hitAt ?? 0)) {
@@ -165,11 +168,11 @@ export function projectTornadoWindup(
   areas: readonly AreaEffect[],
   proposed?: Point,
   health?: WindupHealthEvaluator,
+  candidates?: readonly Entity[],
 ): WindupProjection {
-  let position = { x: attacker.x, y: attacker.y };
-  if (!attacker.pendingAttack) return { position };
+  if (!attacker.pendingAttack) return { position: { x: attacker.x, y: attacker.y } };
   const clouds = currentAttackAreas(target, areas, proposed);
-  let remaining = attacker.pendingAttack.remaining;
+  const remaining = attacker.pendingAttack.remaining;
   const limit = health && !attacker.pendingAttack.recovery
     ? Math.min(
         60,
@@ -181,29 +184,34 @@ export function projectTornadoWindup(
         ),
       )
     : 60;
-  const frames = projectAreaFrames(attacker, clouds, limit);
-  return resolveWindup(
-    attacker,
-    target,
-    frames,
-    health?.(
+  const project = (steps: number) => {
+    const frames = projectAreaFrames(attacker, clouds, steps);
+    return resolveWindup(
       attacker,
+      target,
       frames,
-      clouds,
-      proposed ? clouds.length - 1 : undefined,
-    ),
-  );
+      health?.(attacker, frames, clouds, proposed ? clouds.length - 1 : undefined),
+      candidates,
+    );
+  };
+  const forecast = project(limit);
+  return limit < 60 && canPauseAttack(attacker) &&
+    forecast.releaseStep === undefined && forecast.cancelledStep === undefined
+    ? project(60) : forecast;
 }
 
 /** Resolve only the current windup against prepared control and health frames. */
 export function resolveWindup(
   attacker: Entity,
-  target: Entity,
+  initialTarget: Entity,
   frames: readonly WindupFrame[],
   statuses?: readonly WindupHealthFrame[],
+  candidates: readonly Entity[] = [initialTarget],
 ): WindupProjection {
   let position = { x: attacker.x, y: attacker.y };
   if (!attacker.pendingAttack) return { position };
+  const canPause = canPauseAttack(attacker);
+  let target = initialTarget, paused = !!attacker.attackPausedByStun, impactStun = 0;
   let remaining = attacker.pendingAttack.remaining;
   const recovery = attacker.pendingAttack.recovery ? { ...attacker.pendingAttack.recovery } : undefined;
   let shotSlow = 0;
@@ -216,26 +224,40 @@ export function resolveWindup(
     if (projected) {
       projected.x = position.x;
       projected.y = position.y;
+      projected.pendingAttack.target = target.id;
       projected.pendingAttack.remaining = remaining;
     }
     shotSlow = Math.max(0, shotSlow - COMBAT_STEP);
-    if (
-      (status && (!status.beforeAlive || status.beforeInterrupt)) ||
-      frame.stun > 0 ||
-      (!(attacker.nativeBanditTransitions && banditOrdinaryCommitted(recovery)) &&
-        (projected ? !pendingAttackInRange(projected, target) :
-          distance(position, target) > attackReach(attacker, target))) ||
-      (attacker.minimumRange !== undefined &&
-        distance(position, target) < minimumAttackDistance(attacker, target))
-    )
+    impactStun = Math.max(0, Math.max(impactStun, status?.beforeStun ?? 0) - COMBAT_STEP);
+    if ((status && !status.beforeAlive) ||
+        (!canPause && (frame.stun > 0 || status?.beforeStun)))
       return { position, cancelledStep: step };
-    const delta = attackClockDelta(attacker, COMBAT_STEP, frame.boost >= 1e-8,
-      Math.max(frame.slow, shotSlow) >= 1e-8);
-    remaining -= delta;
-    const released = recovery ? advanceBanditRecovery(recovery, COMBAT_STEP, delta / COMBAT_STEP) : remaining <= 1e-8;
-    if (released) return { position, releaseStep: step };
-    if (status && (!status.afterAlive || status.interrupt))
+    if (canPause && (frame.stun > 0 || impactStun > 0)) paused = true;
+    else {
+      if (paused) {
+        const fresh = resumeAttackTarget(projected ?? { ...attacker, ...position }, candidates);
+        if (!fresh) return { position, cancelledStep: step };
+        target = fresh;
+        paused = false;
+      }
+      if (
+        (!(attacker.nativeBanditTransitions && banditOrdinaryCommitted(recovery)) &&
+          (projected ? !pendingAttackInRange(projected, target) :
+            distance(position, target) > attackReach(attacker, target))) ||
+        (attacker.minimumRange !== undefined &&
+          distance(position, target) < minimumAttackDistance(attacker, target))
+      )
+        return { position, cancelledStep: step };
+      const delta = attackClockDelta(attacker, COMBAT_STEP, frame.boost >= 1e-8,
+        Math.max(frame.slow, shotSlow) >= 1e-8);
+      remaining -= delta;
+      const released = recovery ? advanceBanditRecovery(recovery, COMBAT_STEP, delta / COMBAT_STEP) : remaining <= 1e-8;
+      if (released)
+        return { position, releaseStep: step, ...(target !== initialTarget ? { retarget: target } : {}) };
+    }
+    if (status && (!status.afterAlive || status.interrupt || (!canPause && status.afterStun)))
       return { position, cancelledStep: step };
+    impactStun = Math.max(impactStun, status?.afterStun ?? 0);
     shotSlow = Math.max(shotSlow, status?.slow ?? 0);
   }
   return { position };

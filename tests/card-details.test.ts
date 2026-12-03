@@ -355,10 +355,10 @@ describe("current card detail stats", () => {
       "Speed boost": "+35%",
       Duration: `${battle.areas[0].duration} s`,
       Linger: "Up to 2 s",
-      Targets: "Friendly air & ground troops",
+      Targets: "Friendly troops & structures",
     });
     expect(cardDetails("rage").note).toContain("ends when the area expires");
-    expect(cardDetails("rage").note).toContain("Buildings and Crown Towers are unaffected");
+    expect(cardDetails("rage").note).toContain("Does not reach hidden Tesla");
     expect(rows("rage")).not.toHaveProperty("Damage");
   });
 

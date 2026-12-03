@@ -137,6 +137,7 @@ export function barrelTarget(context: BarrelContext): BarrelTarget | undefined {
             (area) =>
               area.team !== team &&
               area.remaining >= travel &&
+              !area.freezeOnCast &&
               [
                 "freeze",
                 "poison",

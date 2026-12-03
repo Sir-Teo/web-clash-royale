@@ -71,6 +71,7 @@ export function importReplayFile(text: string): SharedReplay {
       "rulesFamily",
       "seed",
       "mode",
+      "pacing",
       "deck",
       "enemyDeck",
       "actions",
@@ -126,6 +127,7 @@ export function exportReplayFile(
     rulesFamily: r.rulesFamily ?? "origin",
     seed: r.seed,
     mode: r.mode,
+    ...(r.pacing !== undefined ? { pacing: r.pacing } : {}),
     deck: [...r.deck],
     enemyDeck: [...r.enemyDeck],
     actions: r.actions.map(({ tick, team, card, x, y }) => ({

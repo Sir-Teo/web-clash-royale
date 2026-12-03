@@ -225,13 +225,15 @@ describe("authoritative multiplayer", () => {
     b.send({ type: "surrender" });
     const final = await a.wait("state", (m) => !!m.state.winner);
     expect(final.state.winner).toBe("blue");
+    expect(final.state.pacing).toBe("friendly");
+    expect(final.replay?.pacing).toBe("friendly");
     expect(final.replay?.actions.map((a) => a.team)).toEqual(["blue", "red"]);
   });
   it("requires both players ready, enforces version and deck, and frees waiting seats", async () => {
     const url = await server();
     const a = await peer(url),
       b = await peer(url);
-    a.send({ type: "create", ...identity, version: 0, mode: "classic" });
+    a.send({ type: "create", ...identity, version: PROTOCOL - 1, mode: "classic" });
     expect((await a.wait("error")).fatal).toBe(true);
     a.send({
       type: "create",

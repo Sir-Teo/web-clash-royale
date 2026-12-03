@@ -124,9 +124,11 @@ describe("native Graveyard spell", () => {
     expect(births(match)).toHaveLength(1);
     const first = match.entities.find((e) => e.card === "skeletons")!;
     expect(first.team).toBe("blue");
-    expect(first.deploy).toBeCloseTo(0.4 - STEP);
+    expect(first.deploy).toBe(0.4);
     expect(Math.hypot(first.x - 9, first.y - 16)).toBeLessThanOrEqual(5);
-    for (let i = 0; i < 255; i++) match.step();
+    match.step();
+    expect(first.deploy).toBeCloseTo(0.4 - STEP);
+    for (let i = 0; i < 254; i++) match.step();
     expect(births(match)).toHaveLength(17);
     expect(match.areas).toHaveLength(0);
     expect(

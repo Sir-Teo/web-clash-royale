@@ -4,10 +4,38 @@ import heal from "./heal-data.json" with { type: "json" };
 import rocket from "./rocket-data.json" with { type: "json" };
 import guards from "./guards-data.json" with { type: "json" };
 import darkPrince from "./dark-prince-data.json" with { type: "json" };
+import freeze from "./freeze-data.json" with { type: "json" };
+import rage from "./rage-data.json" with { type: "json" };
+import lumberjack from "./lumberjack-data.json" with { type: "json" };
 import type { CardId } from "./cards";
-import type { Entity, Point, Team } from "./engine";
+import type { AreaEffect, Entity, Point, Team } from "./engine";
 
 export const COMBAT_STEP = 1 / 30;
+export const LEVEL_DURATION_RULES = 66;
+
+export function leveledAreaDuration(
+  card: "freeze" | "rage" | "lumberjack",
+  rulesVersion = LEVEL_DURATION_RULES,
+) {
+  const rules = card === "freeze" ? freeze : card === "rage" ? rage : lumberjack.deathBottle;
+  // The normalized roster is level 11; Epic starts at 6 and Legendary at 9.
+  const upgrades = card === "lumberjack" ? 11 - 9 : 11 - 6;
+  return rulesVersion >= LEVEL_DURATION_RULES
+    ? rules.duration + upgrades * rules.durationPerLevel
+    : rules.duration;
+}
+
+export function rageIncludes(
+  body: Entity,
+  area: Pick<AreaEffect, "team" | "rageAffectsStructures">,
+) {
+  return (
+    body.team === area.team &&
+    (body.kind === "troop" ||
+      (area.rageAffectsStructures === true &&
+        !(body.deploy <= 0 && body.burrow?.phase === "hidden")))
+  );
+}
 
 export interface CombatTraits {
   source: string;

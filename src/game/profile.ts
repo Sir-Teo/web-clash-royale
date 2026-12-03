@@ -1,6 +1,8 @@
 import { isPlayableCard } from "./playable-cards";
 import { CARDS, STARTER_DECK } from "./cards";
 import { LOCAL_REPLAY_CARDS, migrateLocalRecord } from "./replay-family";
+import { COMBAT_STEP } from "./combat";
+import { battleEndTime, validMatchPacing } from "./match-pacing";
 import type { CardId } from "./cards";
 import type { Battle, Mode, Replay } from "./engine";
 export interface RecordEntry {
@@ -137,12 +139,13 @@ export function validRecordEntry(value: unknown): value is RecordEntry {
     (r.replay?.rulesFamily !== "local" || r.replay.version <= 5) &&
     Number.isInteger(r.replay?.version) &&
     r.replay.version >= 1 &&
-    r.replay.version <= 56 &&
+    r.replay.version <= 66 &&
     Number.isSafeInteger(r.replay.seed) &&
     r.replay.mode === r.mode &&
+    validMatchPacing(r.replay.pacing, r.replay.mode, r.replay.version) &&
     Number.isInteger(r.replay.duration) &&
     r.replay.duration >= 0 &&
-    r.replay.duration <= 9000 &&
+    r.replay.duration <= Math.round(battleEndTime(r.replay.pacing) / COMBAT_STEP) &&
     validDeck(r.replay.deck) &&
     validDeck(r.replay.enemyDeck) &&
     (r.replay.rulesFamily !== "local" ||

@@ -294,11 +294,10 @@ describe("combined pending King damage", () => {
     });
   });
 
-  it("does not invent pending hits from inactive, deploying, stunned, dashing or cancelled attackers", () => {
+  it("does not invent pending hits from inactive, deploying, dashing or cancelled attackers", () => {
     const { spawn, forecast } = setup();
     spawn("lumberjack").active = false;
     spawn("lumberjack").deploy = 1;
-    spawn("lumberjack").stun = 1;
     spawn("lumberjack").dash = {} as any;
     spawn("lumberjack").pendingAttack = undefined;
     expect(forecast().attempts).toEqual([]);

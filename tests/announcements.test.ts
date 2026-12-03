@@ -113,6 +113,31 @@ describe("native battle announcements", () => {
     expect(announcementAt(timing(270.5))?.name).toBe("print_30secondsLeft");
   });
 
+  it.each([
+    ["standard", 60],
+    ["friendly", 180],
+  ] as const)("times %s notices and sound to %is overtime", (pacing, seconds) => {
+    const at = (time: number) => ({ ...timing(time), pacing });
+    const end = 180 + seconds;
+    expect(battleClock(at(180))).toEqual({ overtime: true, remaining: seconds });
+    expect(announcementAt(at(180))).toEqual({
+      name: "print_extra_time",
+      frame: 0,
+      overrides: seconds === 60 ? {} : { TID_60S: "+180s" },
+    });
+    expect(announcementAt(at(240))).toBeNull();
+    if (pacing === "friendly")
+      expect(announcementAt(at(300))).toEqual({
+        name: "print_60secondsLeft_overtime",
+        frame: 0,
+        overrides: {},
+      });
+    expect(announcementAt(at(end - 30))?.name).toBe("print_30secondsLeft");
+    expect(announcementAt(at(end - 10))).toEqual(announcementAt(timing(170)));
+    expect(timingCue(end - 10 - 1 / 30, at(end - 10))).toBe("Countdown_10");
+    expect(announcementAt({ ...at(end), winner: "draw" })).toBeNull();
+  });
+
   it("does not show overtime or reset the clock when regulation already has a winner", () => {
     const b = new Battle({ ai: false, seed: 1 });
     b.players.blue.crowns = 1;

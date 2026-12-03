@@ -366,21 +366,37 @@ describe("friendly Heal and Clone AI", () => {
     ).toBeDefined();
   });
 
-  it("does not create one-hitpoint copies in an incoming area blast or copy the original shield", () => {
+  it("counts the copy's intact shield against one blast but not two", () => {
     const push = unit(50, "dark-prince", { shield: 200, maxShield: 200 });
     const blast = shot(push);
+    expect(areaSpellTarget("clone", "red", [push], [], [blast])).toBeDefined();
     expect(
-      areaSpellTarget("clone", "red", [push], [], [blast]),
+      areaSpellTarget("clone", "red", [push], [], [blast, { ...blast, id: 101, remaining: 0.2 }]),
+    ).toBeUndefined();
+    const broken = { ...push, shield: 0 };
+    expect(
+      areaSpellTarget("clone", "red", [broken], [], [blast]),
     ).toBeUndefined();
     expect(
       areaSpellTarget(
         "clone",
         "red",
-        [push],
+        [broken],
         [],
         [{ ...blast, splash: 0, target: push.id }],
       ),
     ).toBeDefined();
+
+    const b = new Battle({ ai: false });
+    for (const tower of b.entities) tower.active = false;
+    b.entities.push(push);
+    b.projectiles.push(blast);
+    b.players.red.hand = ["clone", "pekka", "pekka", "pekka"];
+    b.players.red.elixir = 3;
+    think(b);
+    expect(b.actions.at(-1)?.card).toBe("clone");
+    for (let i = 0; i < 5; i++) b.step();
+    expect(b.entities.find((e) => e.clone)).toMatchObject({ hp: 1, shield: 0 });
   });
 
   it("considers Clone's actual separation when only one side can survive a damage cloud", () => {
@@ -521,7 +537,7 @@ describe("friendly Heal and Clone AI", () => {
       expect(snapshot(replay)).toEqual(snapshot(battle));
       expect(replay.audioEvents).toEqual(battle.audioEvents);
       expect(replay.exportReplay()).toMatchObject({
-        version: 56,
+        version: 66,
         rulesFamily: "origin",
       });
     });

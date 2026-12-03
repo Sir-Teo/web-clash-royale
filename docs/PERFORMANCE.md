@@ -124,6 +124,12 @@ Add `--selection` for ten cycles of selecting/deselecting Skeletons. The probe t
 
 Add `--idle` to inspect three seconds of an active battle without selecting a card. The probe temporarily counts the native hand's exact DOM query and restores the original query method afterward. A production Chromium baseline performs 34 full-hand scans during 18 rendered frames; the guarded run performs 15 during 19 frames. Both construct no SVGs, retain the same hand and 384 mounted descendants, and report no page errors. The guard removes the extra animation-loop scan when no reveal is visible, and skips duplicate scans at the same simulation time. HUD refreshes still update costs, selection and labels. These are avoided query/check counts; the small frame-count difference in software rendering is not evidence of a physical-device speedup.
 
+The combat position index refreshes only when a target scan needs it after a Tornado pull or knockback. Status clocks read the current actor's buffs so an Ice Golem's death slow takes effect for later attacks in the same step. The ordinary movement path still updates just the moving actor's index slot.
+
+Rage, Poison and Heal scan for targets only when their next area pulse is due. Area lifetimes and already-applied status clocks continue on every simulation step. With overlapping Rage and Poison across 240 steps on a six-tower board, instrumentation counted 576 area-phase HP reads instead of 2,784; per-step snapshots and audio were identical. This measures avoided work, not a frame-rate or device-latency improvement.
+
+Tornado skips target scans on steps with neither a pull nor a damage pulse. Two staggered, overlapping Tornadoes used 244 area-phase distance calculations instead of 306 across a 240-step recording. Before and after the change, per-step snapshots, combat events and audio matched exactly within each tested rules version (1, 61 and 62).
+
 ## Native evidence harness
 
 The shared Unicorn harness caches accepted instruction-range decisions, defers unused stack reads and registers fixed callbacks at their handled addresses. The global instruction gate remains active for every instruction, with the same pinned binary, memory protections, instruction budgets and contextual callback checks. Only declared range extension is exposed; accepted addresses remain valid, and rejected addresses are not cached.

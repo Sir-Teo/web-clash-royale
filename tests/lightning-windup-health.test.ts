@@ -135,21 +135,37 @@ describe("Lightning before a current King windup", () => {
   );
 
   it.each([false, true])(
-    "cancels a surviving windup even when Lightning only breaks a shield (%s)",
+    "delays a surviving windup even when Lightning only breaks a shield (%s)",
     (shield) => {
       const s = setup();
       s.attacker.hp = s.attacker.maxHp;
       if (!shield) Object.assign(s.attacker, { hp: 2000, maxHp: 2000 });
       if (shield) s.attacker.shield = 1;
       s.bolt();
-      expect(s.forecast().baseline).toBe(Infinity);
-      expect(s.project().cancelledStep).toBe(3);
-      s.step(6);
+      expect(s.forecast().baseline).toBe(21);
+      expect(s.project().releaseStep).toBe(21);
+      s.step(20);
       expect(s.attacker.hp).toBeGreaterThan(0);
-      expect(s.attacker.pendingAttack).toBeUndefined();
+      expect(s.attacker.pendingAttack).toBeDefined();
       expect(s.king.hp).toBe(100);
+      s.step(1);
+      expect(s.battle.winner).toBe(s.enemy);
     },
   );
+
+  it("includes a second strike that only arrives before the delayed release", () => {
+    const s = setup();
+    s.attacker.shield = 1;
+    s.bolt(3);
+    s.bolt(11);
+    expect(s.project().cancelledStep).toBe(11);
+    expect(s.forecast().baseline).toBe(Infinity);
+    s.step(10);
+    expect(s.attacker.pendingAttack).toBeDefined();
+    s.step(1);
+    expect(s.attacker.hp).toBe(0);
+    expect(s.king.hp).toBe(100);
+  });
 
   it.each([3, 6, 7])(
     "preserves Lightning-before-Combat order on step %i",
@@ -365,7 +381,7 @@ describe("Lightning before a current King windup", () => {
 
   it.each([
     { card: "lumberjack", castAt: 60, defend: false },
-    { card: "dark-prince", castAt: 60, defend: false },
+    { card: "dark-prince", castAt: 60, defend: true },
     { card: "lumberjack", castAt: 70, defend: true },
   ] as const)(
     "the ordinary AI timer respects real $card Lightning timing ($castAt)",

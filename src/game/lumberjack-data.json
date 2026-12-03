@@ -16,6 +16,7 @@
     "impactEffect": "rage_bottle_explode",
     "area": "BarbarianRage",
     "duration": 7.5,
+    "durationPerLevel": 0.5,
     "radius": 5,
     "hitInterval": 0.3,
     "buffTime": 2,

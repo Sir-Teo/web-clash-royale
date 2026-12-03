@@ -28,11 +28,13 @@ describe("portable progress backups", () => {
     profile.activeDeck = 2;
     profile.deck = [...profile.decks[2]];
     profile.emotesMuted = true;
-    const battle = new Battle({ seed: 42, ai: false, deck: profile.deck });
+    const battle = new Battle({ seed: 42, ai: false, deck: profile.deck, pacing: "friendly" });
+    battle.tick = 10800;
     battle.finish("blue", "Victory");
     recordBattle(profile, battle, {
       opponent: "Sky Captain",
-      opponentType: "ai",
+      opponentType: "friend",
+      friendly: true,
     });
     for (const fixture of [legacy, combatV2, combatV3, combatV4])
       profile.history.push({
@@ -43,7 +45,7 @@ describe("portable progress backups", () => {
     const restored = importProgress(exportProgress(profile));
     expect(restored).toEqual(profile);
     expect(restored.history.map((entry) => entry.replay.version)).toEqual([
-      56, 1, 2, 3, 4,
+      66, 1, 2, 3, 4,
     ]);
     expect(localStorage.setItem).not.toHaveBeenCalled();
     restored.deck[0] = "knight";

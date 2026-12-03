@@ -30,6 +30,7 @@ export function createMatchFinisher(
   crowns: Readonly<Record<Team, number>>,
   remaining: number,
   overtime = true,
+  hpTiebreaker = true,
 ) {
   const enemy = team === "red" ? "blue" : "red";
   // Include the final clock only when it falls within the damage horizon.
@@ -110,6 +111,10 @@ export function createMatchFinisher(
         break;
       }
       if (overtime && step === clock) {
+        if (!hpTiebreaker) {
+          result = { winner: "draw", step };
+          break;
+        }
         const lowest = (side: Team) =>
           Math.min(
             ...towers.flatMap((t, i) =>

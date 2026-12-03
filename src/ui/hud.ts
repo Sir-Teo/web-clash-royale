@@ -85,7 +85,7 @@ export class NativeBattleHud {
     if (!this.data) return;
     const clock = hudClock(b, this.motion.matches),
       text = hudTimeText(clock.seconds);
-    const timerSignature = `${clock.name}:${clock.frame}:${text}`;
+    const timerSignature = `${clock.name}:${clock.frame}:${text}:${clock.remainingSeconds}`;
     if (this.signatures.get(this.timerArt) !== timerSignature) {
       renderRetainedNativeFrame(
         this.timerArt,
@@ -111,7 +111,7 @@ export class NativeBattleHud {
       this.timer.setAttribute("role", "timer");
       this.timer.setAttribute(
         "aria-label",
-        `${clock.overtime ? "Overtime" : "Time left"}: ${hudTimeText(Math.ceil(Math.max(0, (clock.overtime ? 300 : 180) - b.time)))}`,
+        `${clock.overtime ? "Overtime" : "Time left"}: ${hudTimeText(clock.remainingSeconds)}`,
       );
       this.signatures.set(this.timerArt, timerSignature);
     }

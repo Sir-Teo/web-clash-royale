@@ -2,9 +2,10 @@ import { sendPeerCommand } from "./helpers/peer-command";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { Battle, STEP } from "../src/game/engine";
-import { CARD_MAP, STARTER_DECK } from "../src/game/cards";
+import { Battle, STEP, type Team } from "../src/game/engine";
+import { CARD_MAP, STARTER_DECK, type CardId } from "../src/game/cards";
 import rules from "../src/game/clone-data.json";
+import sparky from "../src/game/sparky-data.json";
 import colors from "../src/render/clone-filter-data.json";
 import audio from "../src/game/combat-audio-data.json";
 import effects from "../src/render/destruction-data.json";
@@ -48,6 +49,29 @@ function troop(
     entity.active = false;
   }
   return created;
+}
+
+function recordedBattle(
+  seed: number,
+  deck: CardId[] = ["guards", "clone", "witch", "lava-hound", "golem", "night-witch", "battle-ram", "knight"],
+  enemyDeck: CardId[] = ["fireball", "zap", "arrows", "rocket", "giant", "knight", "musketeer", "archers"],
+) {
+  const match = new Battle({
+    seed,
+    ai: false,
+    deck,
+    enemyDeck,
+  });
+  return {
+    match,
+    play(team: Team, card: CardId, x: number, y: number) {
+      expect(match.play(team, match.players[team].hand.indexOf(card), x, y).ok).toBe(true);
+    },
+  };
+}
+function advance(match: Battle, tick: number) {
+  for (let i = match.tick; i < tick; i++) match.step();
+  expect(match.tick).toBe(tick);
 }
 
 describe("native Clone spell", () => {
@@ -141,6 +165,223 @@ describe("native Clone spell", () => {
     );
     for (let i = 0; i < 32; i++) match.step();
     expect(match.areas).toHaveLength(0);
+  });
+
+  it("copies intact Guards' shields with one hitpoint and absorbs an entire Zap packet", () => {
+    const { match, play } = recordedBattle(57);
+    play("blue", "guards", 4, 30);
+    advance(match, 86);
+    play("blue", "clone", 4, 27);
+    advance(match, 87);
+    const copies = match.entities.filter((e) => e.clone);
+    expect(copies).toHaveLength(3);
+    for (const copy of copies)
+      expect(copy).toMatchObject({ card: "guards", hp: 1, shield: 1, maxShield: 1 });
+    expect(perspective(snapshot(match), "red").entities.filter((e) => e.clone)
+      .map((e) => ({ team: e.team, shield: e.shield })))
+      .toEqual(Array(3).fill({ team: "red", shield: 1 }));
+
+    play("red", "zap", 4, 27);
+    advance(match, 92);
+    expect(match.entities.filter((e) => e.clone).map((e) => [e.hp, e.shield]))
+      .toEqual([[1, 0], [1, 0], [1, 0]]);
+    const earlier = new Battle({ replay: { ...match.exportReplay(), version: 60 } });
+    advance(earlier, 92);
+    expect(earlier.entities.some((e) => e.clone)).toBe(false);
+
+    play("red", "arrows", 4, 26);
+    advance(match, 148);
+    expect(match.entities.some((e) => e.clone)).toBe(false);
+    const replay = new Battle({ replay: match.exportReplay() });
+    advance(replay, 148);
+    expect(snapshot(replay)).toEqual(snapshot(match));
+    expect(replay.audioEvents).toEqual(match.audioEvents);
+  });
+
+  it("does not restore shields that Fireball already broke on the original Guards", () => {
+    const { match, play } = recordedBattle(45);
+    play("blue", "guards", 4, 30);
+    play("red", "fireball", 4, 28);
+    advance(match, 86);
+    expect(match.entities.filter((e) => e.card === "guards").map((e) => e.shield))
+      .toEqual([0, 0, 0]);
+    play("blue", "clone", 4, 26);
+    advance(match, 87);
+    expect(match.entities.filter((e) => e.clone).map((e) => [e.hp, e.shield, e.maxShield]))
+      .toEqual([[1, 0, 0], [1, 0, 0], [1, 0, 0]]);
+  });
+
+  it.each([
+    { when: "charging", tick: 466, field: "dashCharge", oldTravel: [506] },
+    { when: "dashing", tick: 482, field: "dash", oldTravel: [] },
+    { when: "recovering", tick: 489, field: "dashReentry", oldTravel: [] },
+  ] as const)("starts a fresh Bandit when cloning an original that is $when", ({ tick, field, oldTravel }) => {
+    const deck: CardId[] = ["bandit", "clone", "knight", "goblins", "giant", "golem", "musketeer", "archers"];
+    const { match, play } = recordedBattle(52, deck, deck);
+    advance(match, 420);
+    play("blue", "bandit", 4, 18);
+    play("red", "giant", 4, 12);
+    advance(match, tick);
+    const original = match.entities.find((e) => e.card === "bandit")!;
+    expect(original[field]).toBeDefined();
+    play("blue", "clone", original.x, original.y);
+    advance(match, tick + 1);
+    const copy = match.entities.find((e) => e.card === "bandit" && e.clone)!;
+    expect(copy).toMatchObject({ hp: 1, deploy: rules.buffDuration, target: null });
+    expect(copy.dashCharge).toBeUndefined();
+    expect(copy.dash).toBeUndefined();
+    expect(copy.dashReentry).toBeUndefined();
+    expect(copy.dashCooldown).toBeUndefined();
+
+    const saved = structuredClone(snapshot(match));
+    const guest = new Battle({ seed: 52, ai: false, deck });
+    applySnapshot(guest, saved, "red");
+    const rotated = perspective(saved, "red");
+    expect(guest.entities.find((e) => e.id === original.id)?.[field])
+      .toEqual(rotated.entities.find((e) => e.id === original.id)?.[field]);
+    expect(guest.entities.find((e) => e.id === copy.id)?.[field]).toBeUndefined();
+
+    const dashTicks = (battle: Battle, actor: number, phase: "dash-start" | "dash-travel" | "dash-end") =>
+      battle.audioEvents.filter((e) => e.actor === actor && e.phase === phase)
+        .map((e) => Math.round(e.time / STEP));
+    advance(match, 528);
+    expect(dashTicks(match, original.id, "dash-start")).toEqual([452]);
+    expect(dashTicks(match, original.id, "dash-travel")).toEqual([480]);
+    expect(dashTicks(match, original.id, "dash-end")).toEqual([489]);
+    expect(dashTicks(match, copy.id, "dash-start")).toEqual(tick === 466 ? [494] : []);
+    expect(dashTicks(match, copy.id, "dash-travel")).toEqual(tick === 466 ? [522] : []);
+    expect(dashTicks(match, copy.id, "dash-end")).toEqual(tick === 466 ? [527] : []);
+
+    const historical = new Battle({ replay: { ...match.exportReplay(), version: 64 } });
+    advance(historical, tick + 1);
+    expect(historical.entities.find((e) => e.clone)?.[field]).toBeDefined();
+    advance(historical, 528);
+    expect(dashTicks(historical, original.id, "dash-travel")).toEqual([480]);
+    expect(dashTicks(historical, copy.id, "dash-travel")).toEqual(oldTravel);
+    expect(dashTicks(historical, copy.id, "dash-end")).toEqual(tick < 489 ? [512] : []);
+    const replay = new Battle({ replay: match.exportReplay() });
+    advance(replay, 528);
+    expect(snapshot(replay)).toEqual(snapshot(match));
+    expect(replay.audioEvents).toEqual(match.audioEvents);
+  });
+
+  it("gives a cloned Lava Hound's death-spawned Pups one hitpoint and keeps older recordings", () => {
+    const { match, play } = recordedBattle(38);
+    advance(match, 172);
+    play("blue", "lava-hound", 4, 30);
+    advance(match, 423);
+    play("blue", "clone", 4, 24.5);
+    advance(match, 424);
+    play("red", "arrows", 4, 23);
+    advance(match, 473);
+    const pups = (battle: Battle) => battle.entities.filter((e) => e.card === "lava-pup");
+    expect(pups(match)).toHaveLength(6);
+    for (const pup of pups(match))
+      expect(pup).toMatchObject({ clone: true, hp: 1, maxHp: 1 });
+    expect(match.entities.some((e) => e.card === "lava-hound" && !e.clone)).toBe(true);
+
+    const replay = new Battle({ replay: match.exportReplay() });
+    const earlier = new Battle({ replay: { ...match.exportReplay(), version: 60 } });
+    advance(replay, 473);
+    advance(earlier, 473);
+    expect(snapshot(replay)).toEqual(snapshot(match));
+    expect(pups(earlier)).toHaveLength(6);
+    expect(pups(earlier).every((e) => !e.clone && e.hp === CARD_MAP["lava-pup"].hp))
+      .toBe(true);
+  });
+
+  it("gives summoned Bats one hitpoint even after a Night Witch's Clone area has expired", () => {
+    const { match, play } = recordedBattle(36);
+    play("blue", "night-witch", 4, 30);
+    advance(match, 171);
+    play("blue", "clone", 4.7, 26.4);
+    advance(match, 202);
+    expect(match.areas).toHaveLength(0);
+    const copy = match.entities.find((e) => e.card === "night-witch" && e.clone)!;
+    const present = new Set(match.entities.map((e) => e.id));
+    advance(match, 203);
+    expect(match.audioEvents).toContainEqual(
+      expect.objectContaining({ phase: "summon", actor: copy.id, time: match.time }),
+    );
+    const born = match.entities.filter((e) => !present.has(e.id));
+    expect(born).toHaveLength(2);
+    for (const bat of born)
+      expect(bat).toMatchObject({ card: "bats", clone: true, hp: 1, maxHp: 1 });
+    expect(match.entities.some((e) => e.card === "bats" && !e.clone && e.hp === CARD_MAP.bats.hp))
+      .toBe(true);
+  });
+
+  it("makes a Sparky copy load a fresh shot without spending the original's charge", () => {
+    const { match, play } = recordedBattle(
+      2,
+      ["sparky", "inferno-dragon", "clone", "guards", "giant", "golem", "night-witch", "knight"],
+      ["giant", "golem", "zap", "arrows", "fireball", "rocket", "musketeer", "archers"],
+    );
+    advance(match, 85);
+    play("blue", "sparky", 4, 28);
+    advance(match, 339);
+    const original = match.entities.find((e) => e.card === "sparky")!;
+    expect(original.sparkyCharge).toBe(sparky.sourceLoadTime);
+    play("blue", "clone", 4, 25);
+    play("red", "giant", 4, 14);
+    advance(match, 340);
+    const copy = match.entities.find((e) => e.card === "sparky" && e.clone)!;
+    expect(original.sparkyCharge).toBe(sparky.sourceLoadTime);
+    expect(copy).toMatchObject({
+      sparkyCharge: 0,
+      cooldown: sparky.sourceLoadTime + rules.buffDuration,
+      deploy: rules.buffDuration,
+    });
+
+    advance(match, 515);
+    const earlier = new Battle({ replay: { ...match.exportReplay(), version: 61 } });
+    advance(earlier, 515);
+    const firstLaunch = (b: Battle, actor: number) =>
+      b.audioEvents.find((e) => e.phase === "launch" && e.actor === actor)?.time;
+    expect(firstLaunch(match, original.id)).toBeCloseTo(460 * STEP, 8);
+    expect(firstLaunch(earlier, original.id)).toBeCloseTo(460 * STEP, 8);
+    expect(firstLaunch(earlier, copy.id)).toBeCloseTo(474 * STEP, 8);
+    expect(firstLaunch(match, copy.id)).toBeCloseTo(514 * STEP, 8);
+  });
+
+  it("starts a fresh Inferno beam on the same target without resetting the original's ramp", () => {
+    const { match, play } = recordedBattle(
+      48,
+      ["clone", "inferno-dragon", "sparky", "guards", "giant", "golem", "night-witch", "knight"],
+      ["giant", "golem", "cannon", "x-bow", "tesla", "elixir-collector", "tombstone", "archers"],
+    );
+    advance(match, 255);
+    play("red", "golem", 4, 14);
+    play("blue", "inferno-dragon", 4, 24);
+    advance(match, 525);
+    const original = match.entities.find((e) => e.card === "inferno-dragon")!;
+    const target = match.entities.find((e) => e.card === "golem")!;
+    expect(original.inferno).toMatchObject({ target: target.id, stage: 2 });
+    play("blue", "clone", 4, 20.5);
+    advance(match, 526);
+    const copy = match.entities.find((e) => e.card === "inferno-dragon" && e.clone)!;
+    expect(copy.inferno).toBeUndefined();
+    expect(original.inferno?.stage).toBe(2);
+    advance(match, 568);
+    expect(copy.inferno).toMatchObject({ target: target.id, stage: 0 });
+    expect(original.inferno?.stage).toBe(2);
+
+    const earlier = new Battle({ replay: { ...match.exportReplay(), version: 61 } });
+    advance(earlier, 568);
+    expect(earlier.entities.find((e) => e.id === copy.id)?.inferno)
+      .toMatchObject({ target: target.id, stage: 2 });
+    const copyDamage = (b: Battle) => {
+      const impact = b.audioEvents.find((e) => e.actor === copy.id && e.phase === "impact");
+      return b.events.find((e) =>
+        e.time === impact?.time && e.type === "hit" && e.card === "inferno-dragon"
+      )?.value;
+    };
+    expect(copyDamage(match)).toBe(36);
+    expect(copyDamage(earlier)).toBe(424);
+    const replay = new Battle({ replay: match.exportReplay() });
+    advance(replay, 568);
+    expect(snapshot(replay)).toEqual(snapshot(match));
+    expect(replay.audioEvents).toEqual(match.audioEvents);
   });
 
   it("accepts the Clone command in a direct peer match", () => {

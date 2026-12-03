@@ -1,5 +1,6 @@
 import * as T from "three";
 import { Battle, entityVisualHeight } from "../game/engine";
+import { LEVEL_DURATION_RULES } from "../game/combat";
 import { deploymentYBounds } from "../game/placement-bounds";
 import type { Entity, Point, Team } from "../game/engine";
 import { CARD_MAP } from "../game/cards";
@@ -1603,13 +1604,14 @@ export class Arena {
           event.team,
           eventAge,
         );
-        for (const [index, offset] of [0, 3].entries())
+        const cycles = b.rulesVersion >= LEVEL_DURATION_RULES ? 3 : 2;
+        for (let index = 0; index < cycles; index++)
           this.destruction.burst(
             "rage-loop",
             origin,
             b.seed ^ event.id ^ Math.imul(index, 0x9e3779b9),
             event.team,
-            eventAge - offset,
+            eventAge - index * 3,
           );
       }
       if (event.type === "spell" && event.card === "tornado")

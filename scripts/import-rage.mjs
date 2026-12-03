@@ -12,14 +12,21 @@ const [spells, areas, buffs] = bytes.map((input) => csvRows(input.toString()));
 const spell = spells.find((row) => row.Name === "Rage");
 const area = areas.find((row) => row.Name === spell?.AreaEffectObject);
 const buff = buffs.find((row) => row.Name === area?.Buff);
+const bottleArea = areas.find((row) => row.Name === "BarbarianRage");
+const includesExposedStructures = (row) =>
+  row?.OnlyOwnTroops === "TRUE" &&
+  !row.IgnoreBuildings && !row.AffectsHidden && !row.NoEffectToCrownTowers;
 if (
   !spell || !area || !buff ||
   spell.IconFile !== "rage" || spell.Rarity !== "Epic" ||
   spell.ManaCost !== "2" || spell.OnlyOwnTroops !== "true" ||
   area.LifeDuration !== "6000" || area.Radius !== "5000" ||
+  area.LifeDurationIncreasePerLevel !== "500" ||
+  area.LifeDurationIncreaseAfterTournamentCap !== area.LifeDurationIncreasePerLevel ||
   area.HitSpeed !== "300" || area.BuffTime !== "2000" ||
   area.CapBuffTimeToAreaEffectTime !== "TRUE" ||
-  area.OnlyOwnTroops !== "TRUE" ||
+  !includesExposedStructures(area) || !includesExposedStructures(bottleArea) ||
+  bottleArea?.Buff !== buff.Name || buff.NoEffectToCrownTowers ||
   area.HitsGround !== "TRUE" || area.HitsAir !== "TRUE" ||
   buff.HitSpeedMultiplier !== "135" ||
   buff.SpeedMultiplier !== "135" ||
@@ -35,10 +42,11 @@ const source = {
   rarity: spell.Rarity,
   radius: Number(area.Radius) / 1000,
   duration: Number(area.LifeDuration) / 1000,
+  durationPerLevel: Number(area.LifeDurationIncreasePerLevel) / 1000,
   areaHitInterval: Number(area.HitSpeed) / 1000,
   buffDuration: Number(area.BuffTime) / 1000,
   capBuffToAreaTime: true,
-  targets: "friendlyTroops",
+  targets: "friendlyTroopsAndStructures",
   hitsGround: true,
   hitsAir: true,
   hitSpeedMultiplier: Number(buff.HitSpeedMultiplier) / 100,

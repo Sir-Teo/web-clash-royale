@@ -1,5 +1,64 @@
 import { test, expect } from "@playwright/test";
 import { expectedEffects } from "./native-assets";
+import type { Replay } from "../../src/game/engine";
+
+test("saved replays render a fresh Clone beam only under rules 62", async ({ page }) => {
+  const replay: Replay = {
+    version: 62,
+    rulesFamily: "origin",
+    mode: "classic",
+    seed: 48,
+    deck: ["clone", "inferno-dragon", "sparky", "guards", "giant", "golem", "night-witch", "knight"],
+    enemyDeck: ["giant", "golem", "cannon", "x-bow", "tesla", "elixir-collector", "tombstone", "archers"],
+    duration: 568,
+    actions: [
+      { tick: 255, team: "red", card: "golem", x: 4, y: 14 },
+      { tick: 255, team: "blue", card: "inferno-dragon", x: 4, y: 24 },
+      { tick: 525, team: "blue", card: "clone", x: 4, y: 20.5 },
+    ],
+  };
+  await page.addInitScript(
+    (recording) => localStorage.setItem("browser-royale.profile.v1", JSON.stringify({
+      version: 1,
+      seenTutorial: true,
+      sound: false,
+      history: [62, 61].map((version) => ({
+        id: version,
+        date: "2026-10-22T12:00:00Z",
+        mode: "classic",
+        winner: "draw",
+        crowns: [0, 0],
+        replay: { ...recording, version },
+      })),
+    })),
+    replay,
+  );
+  await page.goto("/");
+  for (const [index, version, stage, beam] of [
+    [0, 62, 0, "inferno_dragon_beam"],
+    [1, 61, 2, "inferno_dragon_beam2"],
+  ] as const) {
+    await page.getByRole("button", { name: "Battle log", exact: true }).click();
+    await page.locator(`[data-replay="${index}"]`).click();
+    await page.getByRole("button", { name: "Pause replay", exact: true }).click();
+    await page.getByRole("slider", { name: "Replay timeline" }).fill("100");
+    await expect.poll(() => page.evaluate(() => {
+      const state = (window as any).__arena.state;
+      const copyId = state.cloneFilter.find((copy: { applied: boolean }) => copy.applied)?.id;
+      const beams = state.infernoBeams as { id: number; stage: number; beam: string }[];
+      return {
+        version: state.rulesVersion,
+        copy: beams.find((item) => item.id === copyId),
+        original: beams.find((item) => item.id !== copyId),
+      };
+    })).toMatchObject({
+      version,
+      copy: { stage, beam },
+      original: { stage: 2, beam: "inferno_dragon_beam2" },
+    });
+    await page.locator("#replay-exit").click();
+  }
+});
 
 for (const card of ["inferno-tower", "inferno-dragon"] as const)
   test(`${card} renders buff-adjusted clock stages on both teams`, async ({
@@ -58,7 +117,7 @@ for (const card of ["inferno-tower", "inferno-dragon"] as const)
     const check = async (seconds: number) => {
       const current = await state(),
         visual = await beams();
-      expect(current.version).toBe(56);
+      expect(current.version).toBe(66);
       expect(current.time).toBe(seconds);
       expect(current.bodies).toHaveLength(8);
       expect(visual).toHaveLength(8);

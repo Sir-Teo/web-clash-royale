@@ -13,6 +13,7 @@ import { attackClockDelta, attackClockRate } from "../src/game/attack-clock";
 import { createKingDefense } from "../src/game/king-defense";
 import { fatalKingWindups } from "./helpers/fatal-king-windups";
 import { projectTornadoWindup } from "../src/game/tornado-pull";
+import { createWindupHealth } from "../src/game/windup-health";
 import { perspective, snapshot } from "../src/network/perspective";
 import native from "../reference/client/first-attacks-native-trace.json";
 import historical from "./fixtures/attack-clock-rules27-golden.json";
@@ -55,6 +56,67 @@ function buff(entity: Entity, mode: Mode) {
   if (mode === "rage" || mode === "both") entity.rage = { remaining: 10 };
   if (mode === "slow" || mode === "both") entity.slow = { remaining: 10 };
 }
+
+it.each([
+  { zap: false, intercept: false, release: 467, aim: "giant" },
+  { zap: true, intercept: false, release: 482, aim: "giant" },
+  { zap: true, intercept: true, release: 482, aim: "knight" },
+])("replays ordinary windup progress (Zap: $zap, new target: $intercept)", ({ zap, intercept, release, aim }) => {
+  const deck: CardId[] = ["musketeer", "knight", "goblins", "archers", "giant", "golem", "zap", "freeze"];
+  const match = new Battle({ seed: 26, ai: false, deck, enemyDeck: deck });
+  const advance = (b: Battle, tick: number) => {
+    while (b.tick < tick) b.step();
+  };
+  const play = (team: Team, card: CardId, x: number, y: number) =>
+    expect(match.play(team, match.players[team].hand.indexOf(card), x, y).ok).toBe(true);
+  advance(match, 420);
+  play("blue", "musketeer", 4, 18);
+  play("red", "giant", 4, 12);
+  advance(match, 459);
+  const actor = match.entities.find((e) => e.card === "musketeer")!;
+  const giant = match.entities.find((e) => e.card === "giant")!;
+  expect(actor.pendingAttack?.target).toBe(giant.id);
+  if (zap) {
+    play("red", "zap", 4, 18);
+    advance(match, 464);
+    expect(actor.stun).toBe(0.5);
+    expect(actor.pendingAttack?.remaining).toBeCloseTo(0.1);
+    const attack = actor.attack, cooldown = actor.cooldown;
+    advance(match, 465);
+    if (intercept) play("red", "knight", 4, 14);
+    const projection = projectTornadoWindup(actor, giant, match.areas, undefined,
+      createWindupHealth(match.projectiles, match.entities), match.entities);
+    expect(projection.releaseStep).toBe(release - match.tick);
+    expect((projection.retarget ?? giant).card).toBe(aim);
+    advance(match, 479);
+    expect(actor.attack).toBe(attack);
+    expect(actor.cooldown).toBe(cooldown);
+    expect(actor.pendingAttack?.remaining).toBeCloseTo(0.1);
+  }
+  const bullet = (b: Battle) => b.projectiles.find((p) => p.source === actor.id);
+  advance(match, release - 1);
+  expect(bullet(match)).toBeUndefined();
+  advance(match, release);
+  expect(bullet(match)?.target).toBe(match.entities.find((e) => e.card === aim)?.id);
+  const sounds = match.audioEvents.filter((e) => e.actor === actor.id);
+  expect(sounds.filter((e) => e.phase === "attack")).toHaveLength(1);
+  expect(sounds.filter((e) => e.phase === "cancel")).toHaveLength(zap ? 1 : 0);
+  expect(sounds.filter((e) => e.phase === "launch").map((e) => e.time)).toEqual([release * STEP]);
+
+  const replay = new Battle({ replay: match.exportReplay() });
+  advance(replay, release);
+  expect(snapshot(replay)).toEqual(snapshot(match));
+  expect(replay.audioEvents).toEqual(match.audioEvents);
+  if (zap) {
+    const historical = new Battle({ replay: { ...match.exportReplay(), version: 63 } });
+    advance(historical, 464);
+    expect(historical.entities.find((e) => e.id === actor.id)?.pendingAttack).toBeUndefined();
+    advance(historical, 494);
+    expect(bullet(historical)).toBeUndefined();
+    advance(historical, 495);
+    expect(bullet(historical)?.target).toBe(giant.id);
+  }
+});
 
 it("pins the native shared-clock evidence and all source/derived hashes", () => {
   const manifest = JSON.parse(

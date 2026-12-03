@@ -326,7 +326,7 @@ describe("AI emergency Freeze defense", () => {
       { y: 12 },
       { active: false },
       { deploy: 1 },
-      { stun: 0.1 },
+      { stun: 0.1, nativeStunPause: undefined },
       {
         pendingAttack: {
           target: battle.entities[0].id,
@@ -358,6 +358,14 @@ describe("AI emergency Freeze defense", () => {
         ],
       ),
     ).toBeUndefined();
+  });
+
+  it("can extend a short stun to stop a pending fatal attack from resuming", () => {
+    const { king, attacker } = setup();
+    attacker.stun = 0.4;
+    expect(areaSpellTarget("freeze", "red", [king, attacker])).toMatchObject({
+      protectsKing: true,
+    });
   });
 
   it("keeps a faster winning King hit ahead of emergency protection", () => {

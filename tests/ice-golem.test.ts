@@ -5,7 +5,7 @@ import { CARD_MAP, CARDS, STARTER_DECK } from "../src/game/cards";
 import { combatTraits } from "../src/game/combat";
 import { combatAudioPlan } from "../src/game/combat-audio";
 import { deathAudioPlan } from "../src/game/death-audio";
-import { Battle } from "../src/game/engine";
+import { Battle, STEP } from "../src/game/engine";
 import type { CardId } from "../src/game/cards";
 import type { Entity, Team } from "../src/game/engine";
 import { perspective, snapshot } from "../src/network/perspective";
@@ -104,5 +104,91 @@ describe("archived Ice Golem", () => {
     expect(knight.slow?.remaining).toBeGreaterThan(1.5);
     for (let i = 0; i < 60; i++) battle.step();
     expect(knight.slow).toBeUndefined();
+  });
+
+  it("slows a later attacker on the same step the Ice Golem dies", () => {
+    const { battle, golem } = game();
+    const killer = opponent(battle, "knight", "red", 4, 20);
+    const slowed = opponent(battle, "knight", "red", 5, 20);
+    const target = opponent(battle, "knight", "blue", 6, 20);
+    golem.active = false;
+    golem.hp = 1;
+    killer.active = true;
+    killer.pendingAttack = { target: golem.id, remaining: STEP, damage: 1 };
+    slowed.active = true;
+    slowed.pendingAttack = { target: target.id, remaining: STEP, damage: 100 };
+    const initialHp = target.hp;
+
+    battle.step();
+
+    expect(golem.hp).toBe(0);
+    expect(slowed.slow?.remaining).toBe(rules.slowDuration);
+    expect(target.hp).toBe(initialHp);
+    expect(slowed.pendingAttack?.target).toBe(target.id);
+
+    battle.step();
+
+    expect(target.hp).toBe(initialHp - 100);
+  });
+
+  it("starts a Lightning-born death cloud at full lifetime and keeps rules-57 replays", () => {
+    const deck: CardId[] = [
+      "ice-golem",
+      "lightning",
+      "fireball",
+      "giant",
+      "knight",
+      "goblins",
+      "archers",
+      "cannon",
+    ];
+    const battle = new Battle({ seed: 37, ai: false, deck, enemyDeck: deck });
+    const remaining = (world: Battle) =>
+      world.areas.find((area) => area.card === "ice-golem")?.remaining;
+    expect(battle.play("red", battle.players.red.hand.indexOf("ice-golem"), 4, 12).ok).toBe(true);
+    while (battle.tick < 85) battle.step();
+    expect(battle.play("blue", battle.players.blue.hand.indexOf("lightning"), 4, 12).ok).toBe(true);
+    while (battle.tick < 99) battle.step();
+    expect(remaining(battle)).toBeUndefined();
+    battle.step();
+    expect(battle.entities.some((e) => e.card === "ice-golem")).toBe(false);
+    expect(remaining(battle)).toBe(rules.deathAreaDuration);
+
+    const record = battle.exportReplay();
+    const current = new Battle({ replay: record });
+    const earlier = new Battle({ replay: { ...record, version: 57 } });
+    for (let tick = 0; tick < record.duration; tick++) {
+      current.step();
+      earlier.step();
+    }
+    expect(snapshot(current)).toEqual(snapshot(battle));
+    expect(remaining(earlier)).toBe(rules.deathAreaDuration - STEP);
+    battle.step();
+    earlier.step();
+    expect(remaining(battle)).toBe(rules.deathAreaDuration - STEP);
+    while (battle.tick < 159) {
+      battle.step();
+      earlier.step();
+    }
+    expect(remaining(battle)).toBeGreaterThan(0);
+    expect(remaining(earlier)).toBeUndefined();
+    battle.step();
+    expect(remaining(battle)).toBeUndefined();
+  });
+
+  it("starts a Fireball-born cloud with the same full lifetime", () => {
+    const { battle, golem } = game();
+    golem.hp = 1;
+    golem.active = false;
+    battle.players.red.hand[0] = "fireball";
+    expect(battle.play("red", 0, golem.x, golem.y).ok).toBe(true);
+
+    while (golem.hp > 0 && battle.tick < 120) battle.step();
+
+    expect(golem.hp).toBe(0);
+    const cloud = battle.areas.find((area) => area.card === "ice-golem");
+    expect(cloud?.remaining).toBe(rules.deathAreaDuration);
+    battle.step();
+    expect(cloud?.remaining).toBe(rules.deathAreaDuration - STEP);
   });
 });

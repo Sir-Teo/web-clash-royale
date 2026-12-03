@@ -1036,7 +1036,7 @@ const originalCards: Card[] = [
     0,
     0,
     1,
-    "Speeds up friendly troops' movement, attacks and summoning inside its area.",
+    "Boosts friendly troop movement, attacks, and building production.",
     {
       kind: "spell",
       rarity: "Epic",
