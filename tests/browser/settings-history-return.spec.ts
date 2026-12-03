@@ -199,3 +199,61 @@ test("direct replay returns to the same recording after newer saved results shif
     current,
   );
 });
+
+test("returning to the battle log after rotation keeps the selected recording visible", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.addInitScript(
+    ({ key, profile }) => localStorage.setItem(key, JSON.stringify(profile)),
+    { key, profile },
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "Battle log", exact: true }).click();
+  await page.locator("#history-search").fill("Focus Rival");
+  await page.locator("#history-result").selectOption("draw");
+  const saved = await page.evaluate((key) => localStorage.getItem(key), key);
+  const opener = page.getByRole("button", {
+    name: "View battle details against Focus Rival 8",
+    exact: true,
+  });
+  await opener.click();
+  await expect(page.locator(".match-result span")).toHaveText(
+    "vs Focus Rival 8",
+  );
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator("#match-log").press("Enter");
+  await expect(page.locator("#history-search")).toHaveValue("Focus Rival");
+  await expect(page.locator("#history-result")).toHaveValue("draw");
+  await expect(opener).toBeFocused();
+  await expect(opener).toBeInViewport({ ratio: 0.99 });
+  const outlineVisible = await opener.evaluate((button) => {
+    if (!button.matches(":focus-visible")) return false;
+    const style = getComputedStyle(button);
+    const outset =
+      parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+    const { top, bottom, left, right } = button.getBoundingClientRect();
+    return [".history-list", ".modal"].every((selector) => {
+      const container = button.closest(selector)!;
+      const clip = container.getBoundingClientRect();
+      const clipTop = clip.top + container.clientTop;
+      const clipLeft = clip.left + container.clientLeft;
+      return (
+        top - outset >= clipTop &&
+        bottom + outset <= clipTop + container.clientHeight &&
+        left - outset >= clipLeft &&
+        right + outset <= clipLeft + container.clientWidth
+      );
+    });
+  });
+  expect(outlineVisible, "keyboard focus ring is inside both scrollports").toBe(
+    true,
+  );
+  await page.screenshot({
+    path: info.outputPath("battle-log-rotated-return.png"),
+    animations: "disabled",
+  });
+  expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBe(
+    saved,
+  );
+});

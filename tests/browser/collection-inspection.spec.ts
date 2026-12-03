@@ -165,6 +165,49 @@ const collectionIds = (page: Page) =>
       cards.map((card) => (card as HTMLElement).dataset.collection),
     );
 
+test("card inspection restores both scroll positions and keeps the card above Done after rotation", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  const before = await saved(page);
+  await page.locator('[data-nav="cards"]').click();
+  await page.getByLabel("Sort cards", { exact: true }).selectOption("rarity");
+  const dialog = page.getByRole("dialog");
+  const card = page.locator('[data-collection="wizard"]');
+  await card.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  const position = () =>
+    dialog.evaluate((element) => ({
+      panel: element.scrollTop,
+      grid: element.querySelector("#collection-grid")!.scrollTop,
+    }));
+  const scroll = await position();
+  expect(scroll.panel, "dialog is scrolled").toBeGreaterThan(0);
+  expect(scroll.grid, "collection grid is scrolled").toBeGreaterThan(0);
+  await card.press("Enter");
+  await page.locator("#card-back").press("Enter");
+  await expect(card).toBeFocused();
+  await expect(card).toBeInViewport({ ratio: 0.99 });
+  expect(await position()).toEqual(scroll);
+  await card.press("Enter");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator("#card-back").press("Enter");
+  await expect(card).toBeFocused();
+  await expect(card).toBeInViewport({ ratio: 0.99 });
+  const outline = await card.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+  });
+  const box = (await card.boundingBox())!;
+  const footer = (await page.locator(".builder-footer").boundingBox())!;
+  expect(outline).toBeGreaterThan(0);
+  expect(box.y + box.height + outline).toBeLessThanOrEqual(footer.y);
+  expect(await saved(page)).toBe(before);
+  await page.screenshot({
+    path: info.outputPath("collection-rotated-return.png"),
+    animations: "disabled",
+  });
+});
+
 test("rarity sorting groups matching cards and survives inspection and a temporary trial without saving", async ({
   page,
 }, info) => {

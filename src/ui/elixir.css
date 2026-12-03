@@ -100,12 +100,17 @@
   pointer-events: none;
 }
 .match-timer {
+  --elixir-rate-width: 34px;
+  --elixir-rate-gap: 4px;
   position: relative;
+}
+.match-timer:has(> #elixir-rate:not(.hidden)) {
+  margin-left: calc(var(--elixir-rate-width) + var(--elixir-rate-gap));
 }
 .match-timer #elixir-rate {
   position: absolute;
-  right: calc(100% + 4px);
+  right: calc(100% + var(--elixir-rate-gap));
   top: 5px;
-  width: 34px;
+  width: var(--elixir-rate-width);
   height: 38px;
 }

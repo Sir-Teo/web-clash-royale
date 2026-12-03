@@ -193,7 +193,9 @@ test("restoring graphics preserves a manually paused solo battle and its resume 
 
 test("a paused red-side replay survives real graphics recovery without changing progress or speed", async ({
   page,
-}) => {
+}, info) => {
+  const compact = info.project.name !== "desktop";
+  if (compact) await page.setViewportSize({ width: 400, height: 320 });
   const replay = JSON.parse(
     readFileSync("tests/fixtures/combat-v4-replay.json", "utf8"),
   ).replay;
@@ -217,6 +219,36 @@ test("a paused red-side replay survives real graphics recovery without changing 
   await page.locator("#replay-speed").click();
   const frozen = await state(page);
   await lose(page);
+  const notice = page.locator("#graphics-warning");
+  await expect(notice).toContainText("Replay paused");
+  if (compact) {
+    for (const viewport of [
+      { width: 400, height: 320 },
+      { width: 320, height: 300 },
+      { width: 320, height: 568 },
+    ]) {
+      await page.setViewportSize(viewport);
+      const clearance = await notice.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const arena = element.parentElement!.getBoundingClientRect();
+        return Math.min(
+          box.left - arena.left,
+          arena.right - box.right,
+          box.top - arena.top,
+          arena.bottom - box.bottom,
+        );
+      });
+      expect(
+        clearance,
+        `${viewport.width} × ${viewport.height}`,
+      ).toBeGreaterThanOrEqual(8);
+      await notice.screenshot({
+        path: info.outputPath(
+          `replay-recovery-${viewport.width}x${viewport.height}.png`,
+        ),
+      });
+    }
+  }
   await freeze(page);
   await restore(page);
   expect((await state(page)).paused).toBe(true);

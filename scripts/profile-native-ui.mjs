@@ -18,8 +18,11 @@ try {
     document.querySelector("#status")?.textContent.includes("8 native clips"),
   );
   const result = await page.evaluate(async () => {
-    const { renderNativeFrame, renderRetainedNativeFrame } =
-      await import("/src/ui/native.ts");
+    const {
+      freezeNativeArtwork,
+      renderNativeFrame,
+      renderRetainedNativeFrame,
+    } = await import("/src/ui/native.ts");
     const { hudView } = await import("/src/ui/hud-data.ts");
     const { endView } = await import("/src/ui/ending-data.ts");
     const [elixir, intro, hud, ending] = await Promise.all(
@@ -27,6 +30,7 @@ try {
         fetch(`/assets/ui/${name}/${name}.json`).then((r) => r.json()),
       ),
     );
+    for (const data of [elixir, intro, hud, ending]) freezeNativeArtwork(data);
     const view = (data, clip, frame) => ({ data, clip, frame });
     const end = {
       names: { blue: "Player", red: "Opponent" },

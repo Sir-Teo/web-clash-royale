@@ -39,7 +39,7 @@ export class ModalFocus {
     private fallback: () => HTMLElement | null,
   ) {}
 
-  render(key: string, draw: () => void) {
+  render(key: string, draw: () => void, opener?: HTMLElement) {
     const renderId = ++this.renderId;
     const active =
       document.activeElement instanceof HTMLElement &&
@@ -61,8 +61,9 @@ export class ModalFocus {
           }
         : null;
     if (!this.key) {
-      this.opener = active;
-      this.openerIdentity = identity(active);
+      // WebKit does not always focus a button when it is clicked.
+      this.opener = opener ?? active;
+      this.openerIdentity = identity(this.opener);
       this.previousInert = this.background.map((element) => element.inert);
       for (const element of this.background) element.inert = true;
     }

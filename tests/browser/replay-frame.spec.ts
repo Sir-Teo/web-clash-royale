@@ -233,3 +233,26 @@ test("zero-duration replay frame controls retain its final-boundary command", as
     raw,
   );
 });
+
+test("the timeline arrow keys advance one tick when 1% is less than a tick", async ({
+  page,
+}) => {
+  await openReplay(page, "blue", { ...replay, duration: 50, actions: [] });
+  const slider = page.getByRole("slider", { name: "Replay timeline" });
+  await slider.press("Home");
+  await slider.press("ArrowRight");
+  await expect(slider).toHaveValue("2");
+  expect((await state(page)).time).toBeCloseTo(1 / 30, 9);
+  await expect(page.locator("#replay-frame-feedback")).toHaveText(
+    "Paused at frame 1 of 50.",
+  );
+  await slider.press("ArrowDown");
+  await expect(slider).toHaveValue("0");
+  expect((await state(page)).time).toBe(0);
+  await slider.press("End");
+  await expect(slider).toHaveValue("100");
+  await slider.press("ArrowLeft");
+  await expect(slider).toHaveValue("98");
+  expect((await state(page)).time).toBeCloseTo(49 / 30, 9);
+  await expect(page.getByRole("button", { name: "Resume replay" })).toBeVisible();
+});

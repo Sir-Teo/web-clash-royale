@@ -134,11 +134,22 @@
   background: #ffffff15;
   flex: 1;
 }
-.room-error {
+.room-error,
+.peer-form-error {
   color: #ffc17d;
   font-size: 13px;
+}
+.room-error {
   min-height: 20px;
   margin: 12px 0;
+}
+.peer-form-error:not(:empty) {
+  margin: 8px 0 0;
+  scroll-margin-block: 8px;
+}
+#peer-join-form,
+#peer-accept-form {
+  scroll-margin-block: 8px;
 }
 #room-ready,
 #create-room {
@@ -156,11 +167,10 @@
 }
 .connection-status {
   position: absolute;
-  z-index: 9;
   left: 50%;
-  top: 76px;
+  top: calc(100% + 6px);
   transform: translateX(-50%);
-  pointer-events: none;
+  width: max-content;
   max-width: 75%;
   background: #102b3de0;
   color: #c9ebdf;
@@ -168,6 +178,7 @@
   border-radius: 12px;
   padding: 4px 9px;
   font-size: 9px;
+  line-height: 1.35;
   font-weight: 800;
   text-align: center;
 }
@@ -191,23 +202,28 @@
   .room-join button {
     padding: 10px;
   }
-  .connection-status {
-    top: 64px;
-    font-size: 8px;
-  }
 }
 @media (orientation: landscape) and (max-height: 540px) {
   .friend-button {
     min-height: 44px;
     margin-top: 4px;
   }
+}
+@media (max-width: 720px), (orientation: landscape) and (max-height: 540px) {
   .connection-status {
-    top: 52px;
+    /* Reserve the crown column on either side of the centered badge. */
+    max-width: min(75%, calc(100% - 88px));
+    font-size: 11px;
   }
 }
 
 .room-error:empty {
   display: none;
+}
+#peer-room-error:empty {
+  display: block;
+  min-height: 0;
+  margin: 0;
 }
 body.in-battle {
   overflow-anchor: none;
@@ -253,6 +269,15 @@ body.in-battle {
   word-break: break-all;
   margin: 6px 0 12px;
   text-transform: none;
+}
+.peer-sharing {
+  scroll-margin-block: 8px;
+}
+#peer-share-status:not(:empty) {
+  margin-top: 8px;
+  color: #c6d5e6;
+  font-size: 13px;
+  line-height: 1.5;
 }
 .peer-share-actions {
   display: grid;

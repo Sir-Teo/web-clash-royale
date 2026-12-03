@@ -373,6 +373,8 @@ test("an adopted deck invalidates older builder undo without changing foreign sa
     decks: [edited.decks[0], edited.decks[1], shared],
   });
   await page.locator("#deck-code-back").click();
+  await expect(page.locator("#deck-codes")).toBeFocused();
+  await expect(page.locator("#deck-codes")).toBeInViewport({ ratio: 0.99 });
   await expect(page.locator("#deck-undo")).toBeDisabled();
   await expect(page.locator("#deck-redo")).toBeDisabled();
   await expect(page.locator("#deck-edit-status")).toContainText(

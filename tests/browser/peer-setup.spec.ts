@@ -123,6 +123,7 @@ for (const role of ["host", "guest"] as const) {
   test(`a stalled ${role} preparation returns to an actionable invite screen`, async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 320, height: 300 });
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const saved = await init(page, "prepare");
@@ -136,9 +137,11 @@ for (const role of ["host", "guest"] as const) {
       "Preparing your connection",
     );
     await page.clock.fastForward(6000);
-    await expect(page.locator(".room-error")).toContainText(
+    const feedback = page.locator(".room-error");
+    await expect(feedback).toContainText(
       "Preparing the connection took too long",
     );
+    await expect(feedback).toBeInViewport({ ratio: 0.99 });
     await retry(page, saved);
     expect(errors).toEqual([]);
   });

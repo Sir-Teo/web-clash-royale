@@ -54,31 +54,54 @@
   font-size: 12px;
   line-height: 1.6;
 }
-.practice-search {
+.practice-matchup {
   margin-bottom: 18px;
 }
+.practice-search {
+  margin-bottom: 12px;
+}
+.practice-search-heading,
+.practice-search-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 8px;
+}
+.practice-search-heading {
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.practice-search-heading .field-label {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.3px;
+}
 .practice-search .name-input {
+  min-width: 0;
+  min-height: 44px;
   font-size: 16px;
   margin-bottom: 0;
 }
-.practice-search > p,
-.practice-search-status p {
+#practice-search-count,
+#practice-search-help {
   color: #a9bdd3;
   font-size: 12px;
-  line-height: 1.6;
-  margin: 8px 0;
+  line-height: 1.4;
+  margin: 0;
 }
-.practice-search-status {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+#practice-search-help {
+  margin: 8px 0 16px;
 }
-.practice-search-status .text-button {
+.practice-search-controls .text-button {
   flex-shrink: 0;
+  min-width: 44px;
   min-height: 44px;
+  padding-inline: 5px;
 }
-.practice-search-status .text-button[hidden] {
+.practice-search-controls .text-button[hidden] {
+  display: none;
+}
+#practice-search::-webkit-search-cancel-button {
   display: none;
 }
 #practice-opponent-preview {
@@ -122,6 +145,12 @@
   height: 16px;
   pointer-events: none;
 }
+.practice-matchup > .practice-choice {
+  margin-bottom: 0;
+}
+#practice-opponent {
+  text-overflow: ellipsis;
+}
 .practice-deck-note {
   color: #a9bdd3;
   font-size: 12px;
@@ -143,5 +172,110 @@
 @media (max-width: 600px) {
   .practice-choice select {
     font-size: 16px;
+  }
+}
+@media (max-width: 720px), (orientation: landscape) and (max-height: 540px) {
+  .modal:has(> .practice-footer) {
+    --practice-pad-inline: 14px;
+    --practice-pad-block: 8px;
+    container: practice-setup / inline-size;
+    max-height: 100%;
+    padding: var(--practice-pad-block) var(--practice-pad-inline);
+    scroll-padding-block: 8px 68px;
+  }
+  .modal:has(> .practice-footer) .modal-heading {
+    gap: 8px;
+    margin-bottom: 5px;
+  }
+  .modal:has(> .practice-footer) .modal-heading h2 {
+    margin-top: 2px;
+    font-size: clamp(18px, 4vw, 25px);
+  }
+  .modal:has(> .practice-footer) .close-modal {
+    width: 44px;
+    height: 44px;
+  }
+  .practice-intro {
+    margin-bottom: 6px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .practice-search {
+    margin-bottom: 6px;
+  }
+  .practice-matchup {
+    margin-bottom: 24px;
+  }
+  .practice-search-heading {
+    margin-bottom: 3px;
+  }
+  #practice-search-count,
+  .practice-matchup > .practice-choice {
+    line-height: 16px;
+  }
+  .practice-matchup > .practice-choice > span {
+    margin-top: 3px;
+  }
+  .practice-search .name-input {
+    padding: 7px 10px;
+  }
+  .match-details-actions.practice-footer {
+    position: sticky;
+    z-index: 4;
+    bottom: calc(-1 * var(--practice-pad-block));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    margin-inline: calc(-1 * var(--practice-pad-inline));
+    padding: 7px var(--practice-pad-inline) 8px;
+    border-top: 1px solid #ffffff0c;
+    background: #1a2a42;
+  }
+  .match-details-actions.practice-footer button {
+    min-width: 44px;
+    padding: 5px 10px;
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  #practice-back {
+    justify-self: start;
+    padding-inline: 5px;
+    text-align: left;
+  }
+  #start-practice {
+    gap: 6px;
+    white-space: nowrap;
+  }
+}
+@container practice-setup (min-width: 470px) {
+  .practice-matchup,
+  .practice-setup-options {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(250px, 1fr);
+    align-items: start;
+    column-gap: 14px;
+  }
+  .practice-matchup {
+    margin-bottom: 10px;
+  }
+  .practice-search,
+  .practice-setup-options .practice-pace {
+    margin: 0;
+  }
+  .practice-setup-options .practice-pace {
+    grid-area: 1 / 1 / span 2;
+  }
+  .practice-setup-options .practice-choice {
+    margin-bottom: 16px;
+    line-height: 16px;
+  }
+  .practice-setup-options .practice-choice > span {
+    margin-top: 3px;
+  }
+  .practice-setup-options #practice-speed-note {
+    margin: 0;
+    color: #a9bdd3;
+    font-size: 12px;
+    line-height: 1.6;
   }
 }

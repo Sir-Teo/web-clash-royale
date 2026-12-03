@@ -147,8 +147,13 @@ test("daily saved results review the newest exact opening across date changes wi
     await page.getByRole("dialog").evaluate((dialog) => dialog.scrollTop),
   ).toBeCloseTo(scroll, 0);
   expect(await saved(page)).toBe(raw);
+  await page.clock.setFixedTime(new Date("2020-02-29T12:00:00Z"));
   await page.locator("#daily-practice-day").fill("");
   await expect(review).toBeDisabled();
+  await page.locator("#daily-today").press("Enter");
+  await expect(page.locator("#daily-practice-day")).toHaveValue("2020-02-29");
+  await expect(review).toBeEnabled();
+  await expect(summary).toContainText("1 win · 1 loss · 0 draws");
   await page.locator("#daily-practice-day").fill("2020-03-01");
   await expect(review).toBeEnabled();
   await expect(summary).toContainText("0 wins · 0 losses · 1 draw");

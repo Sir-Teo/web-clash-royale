@@ -61,7 +61,7 @@ test("native timer transitions and independent crown awards freeze and reset cor
   expect(errors).toEqual([]);
 });
 
-test("replay timer, elixir badge and crown counters fit six phone sizes without paused writes", async ({
+test("replay HUD and tray fit compact screens without paused writes", async ({
   page,
 }, info) => {
   const errors: string[] = [];
@@ -81,6 +81,8 @@ test("replay timer, elixir badge and crown counters fit six phone sizes without 
               mode: "classic",
               winner: "draw",
               crowns: [0, 0],
+              playerName: "WWWWWWWWWWWWWWWWWW",
+              opponent: "WWWWWWWWWWWWWWWWWW",
               replay,
             },
           ],
@@ -117,6 +119,9 @@ test("replay timer, elixir badge and crown counters fit six phone sizes without 
           { width: 360, height: 640 },
           { width: 375, height: 667 },
           { width: 390, height: 844 },
+          { width: 420, height: 320 },
+          { width: 480, height: 320 },
+          { width: 568, height: 320 },
           { width: 667, height: 375 },
           { width: 844, height: 390 },
         ];
@@ -149,10 +154,44 @@ test("replay timer, elixir badge and crown counters fit six phone sizes without 
         }),
       )
       .toBe(true);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const box = (selector: string) =>
+              document.querySelector(selector)!.getBoundingClientRect();
+            const name = box(".match-top .competitor b"),
+              timer = box(".native-timer-ready"),
+              rate = box("#elixir-rate"),
+              score = box(".native-score-ready"),
+              tools = box(".battle-tools"),
+              hand = box(".hand-row"),
+              elixir = box("#elixir-hud"),
+              tray = box("#battle-tray"),
+              controls = box(".replay-controls");
+            const clearance = {
+              timerWidth: timer.width - 84,
+              nameToRate: rate.left - name.right,
+              timerToScore: score.top - timer.bottom,
+              scoreToTools: tools.top - score.bottom,
+              trayTopToHand: hand.top - tray.top,
+              handToElixir: elixir.top - hand.bottom,
+              elixirToTrayBottom: tray.bottom - elixir.bottom,
+              trayToControls: controls.top - tray.bottom,
+            };
+            return Object.fromEntries(
+              Object.entries(clearance).filter(([, gap]) => gap < -0.5),
+            );
+          }),
+        { message: `HUD clearance at ${size.width} × ${size.height}` },
+      )
+      .toEqual({});
     const scores = await page
       .locator(".native-score-art text")
       .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
-    for (const h of scores) expect(h).toBeGreaterThan(15);
+    for (const h of scores)
+      expect(h, `crown digit height at ${size.width} × ${size.height}`)
+        .toBeGreaterThan(15);
     const digits = await timer.locator("text").first().boundingBox();
     expect(digits!.height).toBeGreaterThan(20);
     expect(
@@ -171,17 +210,18 @@ test("replay timer, elixir badge and crown counters fit six phone sizes without 
   }
   await expect
     .poll(() =>
-      page.locator(".match-top").evaluate(
-        (e) =>
+      page.locator(".match-top, .replay-controls").evaluateAll(
+        (elements) =>
           new Promise<number>((resolve) => {
             let count = 0;
             const o = new MutationObserver((r) => (count += r.length));
-            o.observe(e, {
-              subtree: true,
-              attributes: true,
-              childList: true,
-              characterData: true,
-            });
+            for (const element of elements)
+              o.observe(element, {
+                subtree: true,
+                attributes: true,
+                childList: true,
+                characterData: true,
+              });
             setTimeout(() => {
               o.disconnect();
               resolve(count);
@@ -348,12 +388,13 @@ test("live replay crown flights reach native counter artwork and seeking clears 
   expect(errors).toEqual([]);
 });
 
-test("unavailable native HUD retains the timer and crown fallback", async ({
+test("unavailable native HUD retains the timer, crowns and standard-rate layout", async ({
   page,
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("**/assets/ui/hud/hud.json", (r) => r.abort());
+  await page.route("**/assets/ui/elixir/elixir.json", (r) => r.abort());
   await page.goto("/");
   await page.locator("#battle-button").click();
   await expect(page.locator("#hand .game-card").first()).toBeEnabled({
@@ -364,5 +405,7 @@ test("unavailable native HUD retains the timer and crown fallback", async ({
   await expect(page.locator("#match-clock")).toBeVisible();
   await expect(page.locator("#red-crowns")).toBeVisible();
   await expect(page.locator("#blue-crowns")).toHaveText("0");
+  await expect(page.locator("#elixir-hud")).not.toHaveClass(/native-ready/);
+  await expect(page.locator("#elixir-rate")).toBeHidden();
   expect(errors).toEqual([]);
 });

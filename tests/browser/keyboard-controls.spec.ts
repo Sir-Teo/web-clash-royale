@@ -158,6 +158,7 @@ for (const target of ["button", "arena"] as const)
 
 test("held battle shortcuts act once and focused emote buttons keep native Space activation", async ({
   page,
+  browserName,
 }) => {
   await page.locator("#battle-button").click();
   await expect
@@ -187,9 +188,18 @@ test("held battle shortcuts act once and focused emote buttons keep native Space
   await emotes.focus();
   await page.keyboard.press("Space");
   await expect(emotes).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    page.getByRole("button", { name: "Send King laugh" }),
+  ).toBeFocused();
+  // WebKit's default macOS tab behavior skips buttons unless Option is held.
+  await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
+  await expect(
+    page.getByRole("button", { name: "Send King thumbs up" }),
+  ).toBeFocused();
   expect((await state(page)).paused).toBe(false);
   await page.keyboard.press("Escape");
   await expect(emotes).toHaveAttribute("aria-expanded", "false");
+  await expect(emotes).toBeFocused();
   expect((await state(page)).paused).toBe(false);
   await page.locator("#arena-settings").click();
   await expect(page.getByRole("dialog")).toBeVisible();

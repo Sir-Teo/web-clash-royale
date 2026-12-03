@@ -164,6 +164,8 @@ export class Arena {
   private riverBlock: T.Mesh;
   private deployment: DeploymentPreview;
   private placementFeedback: HTMLDivElement;
+  private placementFeedbackX = NaN;
+  private placementFeedbackY = NaN;
   private placement: {
     card: CardId;
     point: Point | null;
@@ -882,7 +884,11 @@ export class Arena {
     if (!width || !height) return;
     this.width = width;
     this.height = height;
+    this.placementFeedback.style.setProperty("--placement-width", `${width}px`);
+    this.placementFeedback.style.setProperty("--placement-height", `${height}px`);
     this.renderer.setSize(width, height, false);
+    // Three rounds the viewport but floors the canvas size; use the backbuffer bounds.
+    this.renderer.setRenderTarget(null);
     const ratio = width / height;
     const h = Math.max(34, 24 / ratio),
       w = h * ratio;
@@ -897,7 +903,10 @@ export class Arena {
   adaptResolution(fps: number, active: boolean) {
     const current = this.renderer.getPixelRatio();
     const target = this.quality.sample(fps, active, current);
-    if (target !== current) this.renderer.setPixelRatio(target);
+    if (target !== current) {
+      this.renderer.setPixelRatio(target);
+      this.renderer.setRenderTarget(null);
+    }
   }
   get targetFps() {
     return this.quality.targetFps;
@@ -1006,26 +1015,24 @@ export class Arena {
       : reason || "Cannot deploy here";
     if (this.placementFeedback.textContent !== feedback)
       this.placementFeedback.textContent = feedback;
-    this.positionPlacementFeedback();
   }
   private positionPlacementFeedback() {
-    const point = this.placement?.point;
-    if (!point) return;
-    const p = this.screen(
+    const placement = this.placement;
+    if (!placement?.point) return;
+    const { card, point } = placement;
+    const { x, y } = this.screen(
       point.x,
       point.y,
-      CARD_MAP[this.placement!.card].air
-        ? entityVisualHeight({ card: this.placement!.card, air: true }) + 3.2
-        : 3.2,
+      CARD_MAP[card].air ? entityVisualHeight({ card, air: true }) + 3.2 : 3.2,
     );
-    const x = T.MathUtils.clamp(p.x, 92, Math.max(92, this.width - 92));
-    const labelHeight = this.placementFeedback.offsetHeight;
-    const y = T.MathUtils.clamp(
-      p.y,
-      labelHeight + 8,
-      Math.max(labelHeight + 8, this.height - 12),
-    );
-    this.placementFeedback.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
+    if (x !== this.placementFeedbackX) {
+      this.placementFeedbackX = x;
+      this.placementFeedback.style.setProperty("--placement-x", `${x}px`);
+    }
+    if (y !== this.placementFeedbackY) {
+      this.placementFeedbackY = y;
+      this.placementFeedback.style.setProperty("--placement-y", `${y}px`);
+    }
   }
   render(dt: number, time: number, effectDelta = dt) {
     if (this.destroyed || this.contextLost) return;

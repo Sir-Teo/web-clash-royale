@@ -39,12 +39,17 @@ export class DeckEditHistory {
     this.future = [];
     this.current = copyDeckSelection(selection);
   }
+  matches(selection: DeckSelection) {
+    return (
+      this.current !== null && signature(selection) === signature(this.current)
+    );
+  }
   sync(selection: DeckSelection) {
     if (!this.current) {
       this.reset(selection);
       return false;
     }
-    if (signature(selection) === signature(this.current)) return false;
+    if (this.matches(selection)) return false;
     this.reset(selection);
     return true;
   }

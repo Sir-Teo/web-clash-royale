@@ -1,9 +1,3 @@
-.builder-sharing {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin: 16px 0;
-}
 .builder-sharing p,
 .deck-codes p {
   color: #a9bdd3;
@@ -29,9 +23,20 @@
 .deck-codes button {
   min-height: 44px;
 }
+.deck-code-copy {
+  scroll-margin-block: 8px;
+}
+.deck-code-copy p:not(:empty) {
+  margin-top: 8px;
+}
 .deck-codes #deck-code-error {
   color: #ffb5b5;
   overflow-wrap: anywhere;
+  margin-top: 8px;
+  scroll-margin-block-end: 10px;
+}
+#shared-deck-preview {
+  scroll-margin-block-start: 14px;
 }
 .deck-codes .match-copy-target {
   margin-top: 18px;
@@ -68,11 +73,6 @@
   justify-content: flex-end;
 }
 @media (max-width: 600px) {
-  .builder-sharing {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 0;
-  }
   .deck-code-text {
     font-size: 16px;
   }

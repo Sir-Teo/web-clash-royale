@@ -110,7 +110,7 @@ test("open dialogs make the background inert and retain native Tab order", async
   await expect(page.locator('[data-nav="cards"]')).toBeFocused();
 });
 
-test("an invalid invite redraw preserves the focused text and selection", async ({
+test("an invalid invite preserves the focused text and selection", async ({
   page,
 }) => {
   const friend = page.locator("#friend-button");
@@ -123,7 +123,7 @@ test("an invalid invite redraw preserves the focused text and selection", async 
   await page
     .locator("#peer-join-form")
     .evaluate((form: HTMLFormElement) => form.requestSubmit());
-  await expect(page.locator(".room-error")).not.toBeEmpty();
+  await expect(page.locator("#peer-invite-error")).not.toBeEmpty();
   await expect(field).toBeFocused();
   await expect(field).toHaveValue("invalid invite code");
   expect(

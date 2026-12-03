@@ -1,5 +1,6 @@
 import { CARD_MAP } from "../../src/game/cards";
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
+import sharp from "sharp";
 const number = (value: number) => new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(value);
 const deck = [
   "rage",
@@ -29,6 +30,184 @@ test.beforeEach(async ({ page }) => {
   );
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__arena);
+});
+
+const compactCard = { width: 320, height: 300 };
+const shortLandscape = { width: 844, height: 390 };
+
+async function resizeCard(page: Page, size: typeof compactCard) {
+  await page.setViewportSize(size);
+  await page.waitForFunction(
+    ({ width, height }) =>
+      matchMedia(`(width: ${width}px) and (height: ${height}px)`).matches,
+    size,
+  );
+  await page.evaluate(
+    () =>
+      new Promise<void>((ready) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => ready())),
+      ),
+  );
+}
+
+function cardActionBounds(action: Locator) {
+  return action.evaluate((button) => {
+    const box = button.getBoundingClientRect();
+    const panel = button.closest(".modal")!;
+    const viewport = panel.getBoundingClientRect();
+    const footer = panel.querySelector(".card-detail-footer");
+    const bottom =
+      footer && !footer.contains(button)
+        ? footer.getBoundingClientRect().top
+        : viewport.bottom;
+    return {
+      width: box.width,
+      height: box.height,
+      clearance: bottom - box.bottom,
+      hit: button.contains(
+        document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2),
+      ),
+    };
+  });
+}
+
+test("compact card details fit the portrait and first stat row above their action", async ({
+  page,
+}, info) => {
+  const measurements = [];
+  for (const size of [
+    compactCard,
+    { width: 320, height: 568 },
+    { width: 568, height: 320 },
+    shortLandscape,
+  ]) {
+    await resizeCard(page, size);
+    await page.locator('#deck-preview [data-card-info="poison"]').click();
+    const panel = page.getByRole("dialog", { name: "Poison" });
+    await expect(panel.locator(".detail-art.native-card-ready")).toHaveCount(1, {
+      timeout: 30000,
+    });
+    await page.evaluate(() => document.fonts.ready);
+    const layout = await panel.evaluate((element) => {
+      const rect = (selector: string) =>
+        element.querySelector(selector)!.getBoundingClientRect();
+      const svg = element.querySelector<SVGSVGElement>(".detail-art svg")!;
+      const { a, b, c, d } = svg.getScreenCTM()!;
+      const rows = [...element.querySelectorAll("[data-card-stat]")].map((row) =>
+        row.getBoundingClientRect(),
+      );
+      return {
+        scroll: element.scrollTop,
+        overflow: element.scrollWidth - element.clientWidth,
+        headerBottom: rect(".modal-heading").bottom,
+        closeHeight: rect(".close-modal").height,
+        portraitTop: rect(".detail-art svg").top,
+        portraitBottom: rect(".detail-art svg").bottom,
+        descriptionBottom: rect(".level-pill").bottom,
+        statTop: rows[0].top,
+        statBottom: Math.max(
+          ...rows.filter(({ top }) => top === rows[0].top).map(({ bottom }) => bottom),
+        ),
+        artScale: Math.hypot(a, b) / Math.hypot(c, d),
+        actionTop: rect(".card-detail-footer, #card-edit-deck").top,
+      };
+    });
+    const action = panel.getByRole("button", { name: "Open deck builder" });
+    const bounds = await cardActionBounds(action);
+    measurements.push({ size, ...layout, action: bounds });
+    const label = `${size.width}x${size.height}`;
+    await page.screenshot({
+      path: info.outputPath(`card-details-${label}.png`),
+      animations: "disabled",
+    });
+    expect.soft(layout.scroll, label).toBe(0);
+    expect.soft(layout.overflow, label).toBe(0);
+    expect.soft(layout.closeHeight, label).toBeGreaterThanOrEqual(44);
+    expect
+      .soft(layout.portraitTop, label)
+      .toBeGreaterThanOrEqual(layout.headerBottom);
+    expect
+      .soft(layout.statTop, label)
+      .toBeGreaterThanOrEqual(Math.max(layout.portraitBottom, layout.descriptionBottom));
+    expect.soft(layout.statBottom, label).toBeLessThanOrEqual(layout.actionTop - 4);
+    expect.soft(layout.artScale, label).toBeCloseTo(1, 4);
+    expect
+      .soft(Math.min(bounds.width, bounds.height), label)
+      .toBeGreaterThanOrEqual(44);
+    expect.soft(bounds.clearance, label).toBeGreaterThanOrEqual(4);
+    expect.soft(bounds.hit, label).toBe(true);
+    await panel.getByRole("button", { name: "Close dialog" }).press("Escape");
+  }
+  await info.attach("card-details-layouts", {
+    body: JSON.stringify(measurements, null, 2),
+    contentType: "application/json",
+  });
+});
+
+test("the compact inspector keeps Back available and restores its art and focus from a card trial", async ({
+  page,
+}, info) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await resizeCard(page, compactCard);
+  const before = await page.evaluate((key) => localStorage.getItem(key), key);
+  await page.locator('[data-nav="cards"]').press("Enter");
+  await page.locator("#card-search").fill("Goblin Gang");
+  const opener = page.locator('[data-collection="goblin-gang"]');
+  await opener.press("Enter");
+  const panel = page.getByRole("dialog", { name: "Goblin Gang", exact: true });
+  await expect(panel.locator(".detail-art.native-card-ready")).toHaveCount(1, {
+    timeout: 30000,
+  });
+  await expect(
+    panel.locator('[data-card-stat="Spear Goblin targets"] b'),
+  ).toHaveText("Air & ground");
+  const originalArt = await panel.locator(".detail-art svg").elementHandle();
+  const trial = panel.getByRole("button", { name: "Try Goblin Gang in practice" });
+  const back = panel.getByRole("button", { name: "Back to collection" });
+  expect.soft((await cardActionBounds(back)).hit).toBe(true);
+  await page.evaluate(() => document.fonts.ready);
+  await page.mouse.move(0, 0);
+  await page.keyboard.press("Tab");
+  await expect(trial).toBeFocused();
+  await expect.soft
+    .poll(async () => (await cardActionBounds(trial)).clearance)
+    .toBeGreaterThanOrEqual(4);
+  const scroll = await panel.evaluate((element) => element.scrollTop);
+  const capture = async (label: string) =>
+    sharp(
+      await panel.screenshot({
+        path: info.outputPath(`card-trial-${label}.png`),
+        animations: "disabled",
+        style: "#arena-canvas canvas, #toast { visibility: hidden !important; }",
+      }),
+    )
+      .ensureAlpha()
+      .raw()
+      .toBuffer();
+  const initialPixels = await capture("before");
+  await trial.press("Enter");
+  await expect(page.locator("[data-trial-slot]")).toHaveCount(8);
+  await page.getByRole("button", { name: "Back to card details" }).press("Enter");
+  await expect(trial).toBeFocused();
+  expect(await panel.evaluate((element) => element.scrollTop)).toBe(scroll);
+  expect((await capture("after")).equals(initialPixels)).toBe(true);
+
+  await trial.press("Enter");
+  await resizeCard(page, shortLandscape);
+  await page.getByRole("button", { name: "Back to card details" }).press("Enter");
+  await expect(trial).toBeFocused();
+  await expect
+    .poll(async () => (await cardActionBounds(trial)).clearance)
+    .toBeGreaterThanOrEqual(4);
+  expect(await originalArt!.evaluate((svg) => svg.isConnected)).toBe(true);
+  const box = (await back.boundingBox())!;
+  expect((await cardActionBounds(back)).hit).toBe(true);
+  if (info.project.use.hasTouch)
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  else await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(opener).toBeFocused();
+  await expect(page.locator("#card-search")).toHaveValue("Goblin Gang");
+  expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBe(before);
 });
 
 test("spell details describe their actual damage, allegiance and timed effects", async ({

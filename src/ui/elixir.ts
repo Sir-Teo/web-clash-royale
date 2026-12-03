@@ -1,5 +1,6 @@
 import { preloadNativeImages } from "./native-assets";
 import {
+  freezeNativeArtwork,
   renderNativeFrame,
   renderRetainedNativeFrame,
   type NativeData,
@@ -108,6 +109,7 @@ export class NativeElixir {
         document.fonts.load('40px "Supercell Magic"'),
         preloadNativeImages(data, options.path),
       ]);
+      freezeNativeArtwork(data);
       this.data = data;
       renderNativeFrame(
         this.bar,
@@ -241,6 +243,7 @@ export class NativeElixir {
       selectedCost !== null && value < selectedCost,
     );
     setAttribute(this.host, "data-cost", String(selectedCost ?? 0));
+    this.rate.classList.toggle("hidden", multiplier === 1);
     if (!this.data) {
       setText(this.rate, `${multiplier}×`);
       return;
@@ -348,7 +351,6 @@ export class NativeElixir {
         { "icon/txt": `-${spend.cost}` },
       );
     });
-    this.rate.classList.toggle("hidden", multiplier === 1);
     if (multiplier > 1)
       this.clip(
         this.rate,
@@ -362,4 +364,4 @@ export class NativeElixir {
     setAttribute(this.bar, "aria-label", `${integer} elixir`);
   }
 }
-export const elixirMarkup = `<div class="elixir-hud" id="elixir-hud" role="meter" aria-label="Elixir" aria-valuemin="0" aria-valuemax="10" aria-valuenow="5"><span id="elixir-number">5</span><div class="elixir-art" aria-hidden="true"></div><div class="elixir-glints" aria-hidden="true"><div class="elixir-tip hidden"></div><div class="elixir-flow hidden"></div></div><div class="elixir-requirement hidden" aria-hidden="true"></div><div class="elixir-gain hidden" aria-hidden="true"></div><div class="elixir-floats" aria-hidden="true"></div><div class="elixir-warning hidden" aria-hidden="true"></div><div id="elixir-rate" class="native-elixir-rate" aria-label="Elixir regeneration"></div></div>`;
+export const elixirMarkup = `<div class="elixir-hud" id="elixir-hud" role="meter" aria-label="Elixir" aria-valuemin="0" aria-valuemax="10" aria-valuenow="5"><span id="elixir-number">5</span><div class="elixir-art" aria-hidden="true"></div><div class="elixir-glints" aria-hidden="true"><div class="elixir-tip hidden"></div><div class="elixir-flow hidden"></div></div><div class="elixir-requirement hidden" aria-hidden="true"></div><div class="elixir-gain hidden" aria-hidden="true"></div><div class="elixir-floats" aria-hidden="true"></div><div class="elixir-warning hidden" aria-hidden="true"></div><div id="elixir-rate" class="native-elixir-rate hidden" aria-label="Elixir regeneration"></div></div>`;

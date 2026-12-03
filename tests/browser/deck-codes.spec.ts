@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import sharp from "sharp";
 import { STARTER_DECK, PRESETS } from "../../src/game/cards";
 import { expectedCards } from "./native-assets";
 const key = "browser-royale.profile.v1";
@@ -314,6 +315,7 @@ test("rejects invalid codes, hides stale previews and keeps phone controls and f
 test("offers manual selection when clipboard APIs are unavailable", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 320, height: 300 });
   await page.evaluate(() => {
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
@@ -330,11 +332,12 @@ test("offers manual selection when clipboard APIs are unavailable", async ({
   await page
     .getByRole("button", { name: "Copy deck code", exact: true })
     .click();
-  await expect(page.locator("#deck-code-copy-status")).toHaveText(
-    "Select and copy the code above.",
-  );
+  const status = page.locator("#deck-code-copy-status");
+  await expect(status).toHaveText("Select and copy the code above.");
   const text = page.getByLabel("YOUR CURRENT DECK", { exact: true });
   await expect(text).toBeFocused();
+  await expect(text).toBeInViewport({ ratio: 1 });
+  await expect(status).toBeInViewport({ ratio: 1 });
   expect(
     await text.evaluate((e) => {
       const t = e as HTMLTextAreaElement;
@@ -346,6 +349,125 @@ test("offers manual selection when clipboard APIs are unavailable", async ({
     (await text.inputValue()).length,
   ]);
   expect(await saved(page)).toBe(before);
+});
+
+test("validating a code reveals the error or the deck before its adoption action", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 320, height: 300 });
+  const before = await saved(page);
+  await open(page);
+  const input = page.locator("#shared-deck-code");
+  const submit = page.getByRole("button", {
+    name: "Preview deck",
+    exact: true,
+  });
+  await input.fill("not a deck code");
+  await submit.evaluate((button) => button.scrollIntoView({ block: "end" }));
+  await submit.press("Enter");
+  const error = page.getByRole("alert");
+  await expect(error).toBeInViewport({ ratio: 0.99 });
+  await expect(submit).toBeFocused();
+  await expect(submit).toBeInViewport({ ratio: 0.99 });
+  await expect(input).toHaveAccessibleDescription(/starting with BRA-DECK-1/);
+  await page.screenshot({
+    path: info.outputPath("compact-code-error.png"),
+    animations: "disabled",
+  });
+  await input.fill(code);
+  await expect(input).not.toHaveAttribute("aria-invalid", "true");
+  await submit.press("Enter");
+  const heading = page.getByRole("heading", {
+    name: "Shared deck",
+    exact: true,
+  });
+  const cards = page.locator("[data-code-card]");
+  await expect(heading).toBeInViewport({ ratio: 0.99 });
+  await expect(cards.first()).toBeFocused();
+  await expect(cards.first()).toBeInViewport({ ratio: 0.99 });
+  await expect(page.locator("#use-code-deck")).not.toBeInViewport();
+  await page.screenshot({
+    path: info.outputPath("compact-shared-code-preview.png"),
+    animations: "disabled",
+  });
+  await page.keyboard.press("Tab");
+  await expect(cards.nth(1)).toBeFocused();
+  expect(await saved(page)).toBe(before);
+});
+
+test("previewing without adoption returns to the original builder at the same scroll position", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const before = await saved(page);
+  await page.locator('[data-nav="cards"]').click();
+  const dialog = page.getByRole("dialog");
+  const opener = page.locator("#deck-codes");
+  const original = await opener.elementHandle();
+  await page.locator("#card-search").fill("ice spirit");
+  await expect(
+    dialog.locator("[data-edit-slot].native-card-ready"),
+  ).toHaveCount(8);
+  await expect(
+    dialog.locator("[data-collection].native-card-ready"),
+  ).toHaveCount(1);
+  await page.mouse.move(0, 0);
+  await page.keyboard.press("Shift+Tab");
+  await expect(opener).toBeFocused();
+  await opener.evaluate((button) => button.scrollIntoView({ block: "center" }));
+  await dialog.evaluate(() => document.fonts.ready.then(() => undefined));
+  const capture = async (label: string) =>
+    sharp(
+      await dialog.screenshot({
+        path: info.outputPath(`builder-${label}-code.png`),
+        animations: "disabled",
+        style:
+          ".modal-backdrop { background: #0b1521 !important; backdrop-filter: none !important; }",
+      }),
+    )
+      .ensureAlpha()
+      .raw()
+      .toBuffer();
+  const reference = await capture("before");
+  const scroll = await dialog.evaluate((element) => element.scrollTop);
+  expect(scroll).toBeGreaterThan(0);
+  await opener.press("Enter");
+  await preview(page);
+  await page.mouse.move(0, 0);
+  await page.locator("#deck-code-back").press("Enter");
+  await expect(opener).toBeFocused();
+  await expect(opener).toBeInViewport({ ratio: 0.99 });
+  expect(await dialog.evaluate((element) => element.scrollTop)).toBe(scroll);
+  expect(
+    await opener.evaluate((element, node) => element === node, original),
+  ).toBe(true);
+  expect((await capture("after")).equals(reference)).toBe(true);
+  await opener.press("Enter");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator("#deck-code-back").press("Enter");
+  await expect(opener).toBeFocused();
+  await expect(opener).toBeInViewport({ ratio: 0.99 });
+  const outline = await opener.evaluate((button) => {
+    const style = getComputedStyle(button);
+    const outset =
+      parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    const bounds = button.getBoundingClientRect();
+    return button.matches(":focus-visible")
+      ? { right: bounds.right + outset, bottom: bounds.bottom + outset }
+      : null;
+  });
+  expect(outline).not.toBeNull();
+  const note = (await page.locator(".builder-sharing p").boundingBox())!;
+  const footer = (await page.locator(".builder-footer").boundingBox())!;
+  expect(outline!.right).toBeLessThanOrEqual(note.x);
+  expect(outline!.bottom).toBeLessThanOrEqual(footer.y);
+  await expect(page.locator("#card-search")).toHaveValue("ice spirit");
+  expect(await saved(page)).toBe(before);
+  await page.screenshot({
+    path: info.outputPath("builder-return-after-rotation.png"),
+    animations: "disabled",
+  });
 });
 
 test("keeps adoption and Undo available when browser storage refuses writes", async ({
@@ -499,6 +621,8 @@ test("practices the shared code with the active deck, repeats it and preserves s
     "Restart replay",
   );
   await page.locator("#replay-exit").click();
+  await expect(page.locator("#watch-replay")).toBeFocused();
+  await page.locator("#return-home").click();
   await expect(page.locator("#mode-name")).toHaveText("Double elixir");
   await open(page);
   await expect(page.locator("#current-deck-code")).toHaveValue(

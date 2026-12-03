@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
+import sharp from "sharp";
 import { STARTER_DECK, PRESETS } from "../../src/game/cards";
 import type { Profile } from "../../src/game/profile";
 import { expectedCards } from "./native-assets";
@@ -55,6 +56,200 @@ test.beforeEach(async ({ page }, info) => {
       { timeout: 60000 },
     )
     .toBe(expectedCards);
+});
+
+test("the compact card trial fits all replacement slots and restores its original pixels", async ({
+  page,
+}, info) => {
+  const short = { width: 320, height: 300 };
+  const landscape = { width: 568, height: 320 };
+  async function resize(size: typeof short) {
+    await page.setViewportSize(size);
+    await page.waitForFunction(
+      ({ width, height }) =>
+        matchMedia(`(width: ${width}px) and (height: ${height}px)`).matches,
+      size,
+    );
+    await page.evaluate(
+      () =>
+        new Promise<void>((ready) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => ready())),
+        ),
+    );
+  }
+  await resize(short);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const before = await saved(page);
+  await activate(page, page.locator('[data-nav="cards"]'));
+  await page.locator("#card-search").fill("Three Musketeers");
+  await activate(page, page.locator('[data-collection="three-musketeers"]'));
+  await activate(page, page.locator("#try-card-practice"));
+  const picker = page.getByRole("dialog");
+  const slots = picker.locator("[data-trial-slot]");
+  const back = picker.getByRole("button", { name: "Back to card details" });
+  await expect(slots.and(page.locator(".native-card-ready"))).toHaveCount(8);
+  await page.evaluate(() => document.fonts.ready);
+  const sizes = [
+    short,
+    { width: 320, height: 568 },
+    { width: 457, height: 300 },
+    { width: 458, height: 300 },
+    landscape,
+    { width: 844, height: 390 },
+  ];
+  const measurements = [];
+  for (const size of sizes) {
+    await resize(size);
+    const layout = await picker.evaluate((panel) => {
+      const bounds = panel.getBoundingClientRect();
+      const note = panel
+        .querySelector("#card-trial-note")!
+        .getBoundingClientRect();
+      const close = panel
+        .querySelector(".close-modal")!
+        .getBoundingClientRect();
+      const back = panel
+        .querySelector("#card-trial-back")!
+        .getBoundingClientRect();
+      const controls = [
+        ...panel.querySelectorAll(
+          "[data-trial-slot], .close-modal, #card-trial-back",
+        ),
+      ].map((control) => {
+        const box = control.getBoundingClientRect();
+        return {
+          width: box.width,
+          height: box.height,
+          hit: control.contains(
+            document.elementFromPoint(
+              box.x + box.width / 2,
+              box.y + box.height / 2,
+            ),
+          ),
+        };
+      });
+      const cards = [
+        ...panel.querySelectorAll<HTMLButtonElement>("[data-trial-slot]"),
+      ].map((card) => {
+        const box = card.getBoundingClientRect();
+        const { a, b, c, d } = card.querySelector("svg")!.getScreenCTM()!;
+        return {
+          top: box.top,
+          bottom: box.bottom,
+          scale: Math.hypot(a, b) / Math.hypot(c, d),
+        };
+      });
+      return {
+        scroll: panel.scrollTop,
+        overflow: panel.scrollWidth - panel.clientWidth,
+        verticalScroll: panel.scrollHeight - panel.clientHeight,
+        headerClearance:
+          note.top -
+          Math.max(
+            close.bottom,
+            panel.querySelector("h2")!.getBoundingClientRect().bottom,
+          ),
+        noteClearance: cards[0].top - note.bottom,
+        cardRows: new Set(cards.map(({ top }) => top)).size,
+        backClearance:
+          back.top - Math.max(...cards.map(({ bottom }) => bottom)),
+        footerClearance: bounds.bottom - back.bottom,
+        controls,
+        cards,
+      };
+    });
+    measurements.push({ size, ...layout });
+    const label = `${size.width}x${size.height}`;
+    await page.screenshot({
+      path: info.outputPath(`card-trial-${label}.png`),
+      animations: "disabled",
+    });
+    expect.soft(layout.scroll, label).toBe(0);
+    expect.soft(layout.overflow, label).toBe(0);
+    expect.soft(layout.verticalScroll, label).toBe(0);
+    expect.soft(layout.headerClearance, label).toBeGreaterThanOrEqual(4);
+    expect.soft(layout.noteClearance, label).toBeGreaterThanOrEqual(5);
+    expect.soft(layout.cardRows, label).toBe(size.width < 458 ? 2 : 1);
+    expect.soft(layout.backClearance, label).toBeGreaterThanOrEqual(8);
+    expect.soft(layout.footerClearance, label).toBeGreaterThanOrEqual(5);
+    for (const { width, height, hit } of layout.controls) {
+      expect.soft(Math.min(width, height), label).toBeGreaterThanOrEqual(44);
+      expect.soft(hit, label).toBe(true);
+    }
+    for (const { scale } of layout.cards)
+      expect.soft(scale, label).toBeCloseTo(1, 4);
+  }
+  await info.attach("card-trial-layouts", {
+    body: JSON.stringify(measurements, null, 2),
+    contentType: "application/json",
+  });
+
+  await resize(short);
+  const last = slots.last();
+  await page.mouse.move(0, 0);
+  await picker.getByRole("button", { name: "Close dialog" }).focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(back).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(last).toBeFocused();
+  const art = await slots.locator("svg").elementHandles();
+  const pose = () =>
+    picker.evaluate((panel) => ({
+      scroll: panel.scrollTop,
+      boxes: [
+        panel,
+        ...panel.querySelectorAll(
+          "h2, #card-trial-note, [data-trial-slot], #card-trial-back",
+        ),
+      ].map((element) => element.getBoundingClientRect().toJSON()),
+    }));
+  const capture = async (label: string) =>
+    sharp(
+      await picker.screenshot({
+        path: info.outputPath(`card-trial-${label}.png`),
+        animations: "disabled",
+        style:
+          ".modal-backdrop { background: #101d2d !important; backdrop-filter: none !important; }",
+      }),
+    )
+      .ensureAlpha()
+      .raw()
+      .toBuffer();
+  const initialPose = await pose();
+  const initialPixels = await capture("before");
+  await last.press("Enter");
+  await expect(
+    page.locator('[data-practice-side="yours"] [data-practice-card]').last(),
+  ).toHaveAttribute("data-native-card", "three-musketeers");
+  await page.getByRole("button", { name: "Back to card trial" }).press("Enter");
+  await expect(last).toBeFocused();
+  expect(await pose()).toEqual(initialPose);
+  expect((await capture("after")).equals(initialPixels)).toBe(true);
+  expect(await picker.evaluate((panel) => panel.scrollTop)).toBe(0);
+
+  const { x, y, width, height } = (await last.boundingBox())!;
+  if (info.project.use.hasTouch)
+    await page.touchscreen.tap(x + width / 2, y + height / 2);
+  else await page.mouse.click(x + width / 2, y + height / 2);
+  await expect(page.locator("#practice-deck")).toHaveValue("previous");
+  await resize(landscape);
+  await page.getByRole("button", { name: "Back to card trial" }).press("Enter");
+  await expect(last).toBeFocused();
+  expect(await ids(slots)).toEqual(STARTER_DECK);
+  expect(
+    await page.evaluate(
+      (nodes) => nodes.every((node) => node.isConnected),
+      art,
+    ),
+  ).toBe(true);
+  const rotated = (await last.boundingBox())!;
+  const footer = (await back.boundingBox())!;
+  expect(rotated.y + rotated.height + 5).toBeLessThanOrEqual(footer.y);
+  await page.keyboard.press("Tab");
+  await expect(back).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#try-card-practice")).toBeFocused();
+  expect(await saved(page)).toBe(before);
 });
 
 test("a new card uses a temporary replacement and retains navigation, practice choices and captured decks", async ({

@@ -4,6 +4,7 @@ import {
   expect as baseExpect,
   type Page,
 } from "@playwright/test";
+import sharp from "sharp";
 import {
   STARTER_DECK,
   PRESETS,
@@ -195,6 +196,8 @@ for (const reverse of [false, true])
       await page.keyboard.press("Alt+ArrowRight");
       await page.locator("#deck-done").click();
       await name(page, "Blue Final");
+      await page.setViewportSize({ width: 844, height: 390 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
       await page.locator("#friend-button").click();
       const deck = [...PRESETS[1].deck];
       [deck[0], deck[1]] = [deck[1], deck[0]];
@@ -214,11 +217,118 @@ for (const reverse of [false, true])
         });
       await page.locator("#room-ready").click();
       await expect(page.locator("#room-ready")).toHaveText("Cancel ready");
-      await page.locator("[data-peer-card]").first().click();
-      await page
-        .getByRole("button", { name: "Back to friend lobby", exact: true })
-        .click();
+      const dialog = page.getByRole("dialog");
+      const cards = page.locator("[data-peer-card]");
+      const card = cards.last();
+      const back = page.getByRole("button", { name: "Back to friend lobby" });
+      await expect(
+        page.locator("[data-peer-card].native-card-ready"),
+      ).toHaveCount(8);
+      await dialog.evaluate(() => document.fonts.ready.then(() => undefined));
+      await page.mouse.move(0, 0);
+      await card.scrollIntoViewIfNeeded();
+      await card.press("Tab");
+      await page.keyboard.press("Shift+Tab");
+      await expect(card).toBeFocused();
+      await expect(page.locator("#toast")).not.toHaveClass(/visible/);
+      const original = await cards.elementHandles();
+      const art = card.locator(".native-card-art");
+      const markup = await art.innerHTML();
+      const artBounds = await art.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        const panel = element.closest(".modal")!.getBoundingClientRect();
+        return {
+          left: Math.floor(bounds.left - panel.left),
+          top: Math.floor(bounds.top - panel.top),
+          right: Math.ceil(bounds.right - panel.left),
+          bottom: Math.ceil(bounds.bottom - panel.top),
+        };
+      });
+      const scroll = await dialog.evaluate((element) => element.scrollTop);
+      expect(scroll).toBeGreaterThan(0);
+      const capture = async (label: string) =>
+        sharp(
+          await dialog.screenshot({
+            path: info.outputPath(`peer-deck-${label}.png`),
+            animations: "disabled",
+            style:
+              ".modal-backdrop { background: #0b1521 !important; backdrop-filter: none !important; }",
+          }),
+        ).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      const reference = await capture("before");
+      await card.press("Enter");
+      await back.press("Enter");
+      await expect(card).toBeFocused();
+      expect(await dialog.evaluate((element) => element.scrollTop)).toBe(scroll);
+      expect(
+        await cards.evaluateAll(
+          (elements, nodes) =>
+            elements.length === nodes.length &&
+            elements.every((element, index) => element === nodes[index]),
+          original,
+        ),
+      ).toBe(true);
+      expect(await art.innerHTML()).toBe(markup);
+      const restored = await capture("after");
+      expect(restored.info).toEqual(reference.info);
+      const touchChromium =
+        info.project.name !== "desktop" &&
+        (browserName === "chromium" || reverse);
+      if (!touchChromium) expect(restored.data.equals(reference.data)).toBe(true);
+      else {
+        // Rendering the enlarged portrait can change Chromium's raster of that
+        // same SVG. Layout, focus outline and the other portraits must be exact.
+        const { width, channels } = restored.info;
+        let changedArt = 0;
+        let changedOutside = 0;
+        for (let i = 0; i < restored.data.length; i += channels) {
+          if (restored.data.readUInt32LE(i) === reference.data.readUInt32LE(i))
+            continue;
+          const x = (i / channels) % width;
+          const y = Math.floor(i / channels / width);
+          if (
+            x >= artBounds.left &&
+            x < artBounds.right &&
+            y >= artBounds.top &&
+            y < artBounds.bottom
+          ) changedArt++;
+          else changedOutside++;
+        }
+        expect(changedOutside).toBe(0);
+        expect(changedArt).toBeLessThanOrEqual(1500);
+      }
       await expect(page.locator("#room-ready")).toHaveText("Cancel ready");
+      await card.press("Enter");
+      await page.setViewportSize({ width: 320, height: 568 });
+      // A room packet can arrive while the player is still reading the card.
+      await close(friend);
+      await name(friend, "Red Final");
+      await friend.locator("#friend-button").click();
+      await expect(friend.locator(".room-players")).toContainText("Red Final");
+      await back.press("Enter");
+      await expect(card).toBeFocused();
+      await expect(card).toBeInViewport({ ratio: 0.99 });
+      expect(
+        await card.evaluate((element) => {
+          const bounds = element.getBoundingClientRect();
+          const panel = element.closest(".modal")!.getBoundingClientRect();
+          const style = getComputedStyle(element);
+          const outset =
+            parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+          return (
+            element.matches(":focus-visible") &&
+            bounds.top - outset >= panel.top &&
+            bounds.bottom + outset <= panel.bottom
+          );
+        }),
+      ).toBe(true);
+      await expect(page.locator(".room-players")).toContainText("Red Final");
+      await expect(page.locator("#room-ready")).toHaveText("Ready for battle");
+      await page.screenshot({
+        path: info.outputPath("peer-deck-rotated.png"),
+        animations: "disabled",
+      });
+      await page.locator("#room-ready").click();
       await friend.locator("#room-ready").click();
       for (const p of [page, friend])
         await expect
@@ -230,7 +340,7 @@ for (const reverse of [false, true])
         "Blue Final",
       );
       await expect(friend.locator(".match-bottom .player-name")).toHaveText(
-        "Red Later",
+        "Red Final",
       );
       await expect(friend.locator(".competitor.enemy b")).toHaveText(
         "Blue Final",
@@ -255,6 +365,75 @@ for (const reverse of [false, true])
       await expect
         .poll(async () => (await state(page)).intro.blocking)
         .toBe(false);
+      const setGuestHidden = (hidden: boolean) =>
+        friend.evaluate((hidden) => {
+          Object.defineProperty(document, "hidden", {
+            configurable: true,
+            value: hidden,
+          });
+          document.dispatchEvent(new Event("visibilitychange"));
+        }, hidden);
+      const status = page
+        .getByRole("status")
+        .and(page.locator("#connection-status"));
+      await setGuestHidden(true);
+      await expect(status).toHaveText("Battle paused · return to both game tabs");
+      const pausedTime = (await state(page)).time;
+      for (const viewport of [
+        { width: 320, height: 568 },
+        { width: 320, height: 300 },
+        { width: 568, height: 320 },
+        { width: 400, height: 320 },
+        { width: 844, height: 390 },
+      ]) {
+        await page.setViewportSize(viewport);
+        const size = `${viewport.width}x${viewport.height}`;
+        const layout = await status.evaluate((notice) => {
+          const box = notice.getBoundingClientRect();
+          const bounds = (selector: string) =>
+            document.querySelector(selector)!.getBoundingClientRect();
+          const stage = bounds("#arena-stage");
+          const timer = bounds(".match-timer");
+          const crowns = bounds(".match-crowns");
+          return {
+            inside:
+              box.left >= stage.left + 6 &&
+              box.right <= stage.right - 6 &&
+              box.top >= stage.top + 6 &&
+              box.bottom <= stage.bottom - 6,
+            timerGap: box.top - timer.bottom,
+            crownsGap: crowns.left - box.right,
+            fontSize: parseFloat(getComputedStyle(notice).fontSize),
+          };
+        });
+        expect(layout.inside, size).toBe(true);
+        expect(layout.timerGap, size).toBeGreaterThanOrEqual(6);
+        expect(layout.crownsGap, size).toBeGreaterThanOrEqual(6);
+        expect(layout.fontSize, size).toBeGreaterThanOrEqual(11);
+        if (viewport.width === 400) {
+          await page.locator("#arena-settings").click();
+          await page.getByRole("button", { name: "Save settings" }).click();
+          const toast = page.locator("#toast");
+          await expect(toast).toHaveText("Settings saved.");
+          await expect(toast).toHaveCSS("opacity", "1");
+          const box = (await toast.boundingBox())!;
+          expect(box.y + box.height).toBeLessThan(
+            (await page.locator(".match-timer").boundingBox())!.y,
+          );
+          await expect(status).toHaveText("Battle paused · return to both game tabs");
+          await page.screenshot({
+            path: info.outputPath("compact-peer-paused.png"),
+            animations: "disabled",
+          });
+        }
+      }
+      expect((await state(page)).time).toBe(pausedTime);
+      await expect(page.locator("#connection-warning")).toBeHidden();
+      await setGuestHidden(false);
+      await expect(status).toContainText("FRIENDLY");
+      await expect
+        .poll(async () => (await state(page)).time)
+        .toBeGreaterThan(pausedTime);
       const hand = await state(page);
       const slot = hand.hand.findIndex(
         (id: CardId) =>
@@ -275,10 +454,10 @@ for (const reverse of [false, true])
       expect(red.replay.deck).toEqual(deck);
       expect(red.replay.enemyDeck).toEqual(STARTER_DECK);
       expect(red.replay.perspective).toBe("red");
-      expect(blue.opponent).toBe("Red Later");
+      expect(blue.opponent).toBe("Red Final");
       expect(red.opponent).toBe("Blue Final");
       expect(blue.playerName).toBe("Blue Final");
-      expect(red.playerName).toBe("Red Later");
+      expect(red.playerName).toBe("Red Final");
       expect(blue.replay.actions).toHaveLength(1);
       expect(errors).toEqual([]);
     } finally {

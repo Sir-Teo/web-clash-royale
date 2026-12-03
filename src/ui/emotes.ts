@@ -19,7 +19,12 @@ import {
   selectorPanelBox,
   type EmoteData,
 } from "./emote-data";
-import { renderNativeFrame } from "./native";
+import { setAttribute, setText } from "./dom";
+import {
+  freezeNativeArtwork,
+  renderNativeFrame,
+  renderRetainedNativeFrame,
+} from "./native";
 import "./emotes.css";
 
 const path = `${import.meta.env.BASE_URL}assets/ui/emotes`;
@@ -41,6 +46,8 @@ export class NativeEmotes {
   private bubbles: Record<Team, HTMLElement>;
   private menu: HTMLElement;
   private muteButton: HTMLButtonElement;
+  private reactionButtons: HTMLButtonElement[];
+  private reactionsDisabled = false;
   private signatures: Partial<Record<Team, string>> = {};
   private stops: Partial<Record<Team, () => void>> = {};
   private voices: Partial<Record<EmoteKind, number>> = {};
@@ -54,38 +61,46 @@ export class NativeEmotes {
   ) {
     this.muted = muted;
     host.classList.add("native-emotes");
-    host.innerHTML = `<div class="native-emote-bubble blue hidden" role="img"></div><div class="native-emote-bubble red hidden" role="img"></div><div id="emote-selector" class="emote-selector hidden" role="group" aria-label="King emotes"><span class="emote-panel-art" aria-hidden="true"></span><div class="emote-options">${EMOTES.map((kind) => `<button type="button" data-emote="${kind}" aria-label="Send ${EMOTE_LABELS[kind]}"><span class="emote-option-art">${fallback[kind]}</span></button>`).join("")}</div><div class="quick-chat-options">${QUICK_CHATS.map((kind) => `<button type="button" data-quick-chat="${kind}" aria-label="Send ${QUICK_CHAT_LABELS[kind]}"><span class="quick-chat-art">${QUICK_CHAT_LABELS[kind]}</span></button>`).join("")}</div><button class="emote-mute" type="button"><span class="emote-mute-art" aria-hidden="true"></span><span class="emote-mute-label"></span></button></div>`;
+    host.innerHTML = `<div class="native-emote-bubble blue hidden" role="img"></div><div class="native-emote-bubble red hidden" role="img"></div><div id="emote-selector" class="emote-selector hidden" role="group" aria-label="King emotes"><span class="emote-panel-art" aria-hidden="true"></span><div class="emote-selector-content"><div class="emote-options">${EMOTES.map((kind) => `<button type="button" data-emote="${kind}" aria-label="Send ${EMOTE_LABELS[kind]}"><span class="emote-option-art">${fallback[kind]}</span></button>`).join("")}</div><div class="quick-chat-options">${QUICK_CHATS.map((kind) => `<button type="button" data-quick-chat="${kind}" aria-label="Send ${QUICK_CHAT_LABELS[kind]}"><span class="quick-chat-art">${QUICK_CHAT_LABELS[kind]}</span></button>`).join("")}</div><button class="emote-mute" type="button"><span class="emote-mute-art" aria-hidden="true"></span><span class="emote-mute-label"></span></button></div></div>`;
     this.bubbles = {
       blue: host.querySelector(".blue")!,
       red: host.querySelector(".red")!,
     };
     this.menu = host.querySelector(".emote-selector")!;
     this.muteButton = host.querySelector(".emote-mute")!;
+    this.reactionButtons = Array.from(
+      this.menu.querySelectorAll<HTMLButtonElement>(
+        "[data-emote],[data-quick-chat]",
+      ),
+    );
     button.setAttribute("aria-label", "King emotes");
     button.setAttribute("aria-controls", "emote-selector");
     button.setAttribute("aria-expanded", "false");
-    button.onclick = () => this.setOpen(!this.open);
-    host
-      .querySelectorAll<HTMLButtonElement>("[data-emote],[data-quick-chat]")
-      .forEach((b) => {
-        b.onclick = () => {
-          if (
-            !this.available ||
-            this.muted ||
-            performance.now() < this.nextSend
+    button.onclick = (event) => {
+      this.setOpen(!this.open);
+      if (this.open && event.detail === 0)
+        (
+          this.reactionButtons.find((control) => !control.disabled) ??
+          this.muteButton
+        ).focus();
+    };
+    for (const control of this.reactionButtons) {
+      control.onclick = () => {
+        if (!this.available || this.muted || performance.now() < this.nextSend)
+          return;
+        if (
+          this.onSend(
+            (control.dataset.emote ??
+              control.dataset.quickChat) as ReactionKind,
           )
-            return;
-          if (
-            this.onSend(
-              (b.dataset.emote ?? b.dataset.quickChat) as ReactionKind,
-            )
-          ) {
-            this.nextSend = performance.now() + EMOTE_COOLDOWN * 1000;
-            this.setOpen(false);
-            this.button.focus({ preventScroll: true });
-          }
-        };
-      });
+        ) {
+          this.nextSend = performance.now() + EMOTE_COOLDOWN * 1000;
+          this.setOpen(false);
+          this.syncReactionButtons();
+          this.button.focus({ preventScroll: true });
+        }
+      };
+    }
     this.muteButton.onclick = () => this.setMuted(!this.muted);
     document.addEventListener("pointerdown", (e) => {
       if (
@@ -134,6 +149,7 @@ export class NativeEmotes {
         document.fonts.load('22px "SC CCBackBeat"').catch(() => {}),
         preloadNativeImages(data, path),
       ]);
+      freezeNativeArtwork(data);
       this.data = data;
       renderNativeFrame(
         this.button,
@@ -235,6 +251,7 @@ export class NativeEmotes {
     this.muted = muted;
     if (muted) this.clear();
     this.refreshMute();
+    this.syncReactionButtons();
     if (notify) this.onMute(muted);
   }
   show(team: Team, kind: ReactionKind) {
@@ -282,15 +299,16 @@ export class NativeEmotes {
     this.available = available;
     if (this.button.disabled === available) this.button.disabled = !available;
     if (!available && this.open) this.setOpen(false);
-    this.menu
-      .querySelectorAll<HTMLButtonElement>("[data-emote],[data-quick-chat]")
-      .forEach((b) => {
-        const disabled =
-          !available || this.muted || performance.now() < this.nextSend;
-        if (b.disabled !== disabled) b.disabled = disabled;
-      });
+    if (this.nextSend && performance.now() >= this.nextSend) this.nextSend = 0;
+    this.syncReactionButtons();
     this.clock.advance(delta);
     this.render();
+  }
+  private syncReactionButtons() {
+    const disabled = !this.available || this.muted || this.nextSend !== 0;
+    if (disabled === this.reactionsDisabled) return;
+    this.reactionsDisabled = disabled;
+    for (const control of this.reactionButtons) control.disabled = disabled;
   }
   private render() {
     for (const team of ["blue", "red"] as const) {
@@ -306,9 +324,10 @@ export class NativeEmotes {
       this.signatures[team] = signature;
       host.classList.toggle("native-emote-ready", !!this.data);
       const chat = !isEmote(frame.kind);
+      const ariaLabel = `${team === "blue" ? "You" : "Opponent"}: ${reactionLabel(frame.kind)}`;
       host.classList.toggle("native-quick-chat", chat);
       if (this.data)
-        renderNativeFrame(
+        renderRetainedNativeFrame(
           host,
           emoteView(
             this.data,
@@ -322,6 +341,7 @@ export class NativeEmotes {
           chat ? { "bubble/txt": reactionLabel(frame.kind) } : {},
           {
             path,
+            ariaLabel,
             viewBox: chat
               ? team === "blue"
                 ? "-160 -120 365 170"
@@ -337,17 +357,18 @@ export class NativeEmotes {
             sliceOverlap: { 218: 0.08 },
           },
         );
-      else
-        host.textContent = isEmote(frame.kind)
-          ? fallback[frame.kind]
-          : reactionLabel(frame.kind);
-      host.setAttribute(
-        "aria-label",
-        `${team === "blue" ? "You" : "Opponent"}: ${reactionLabel(frame.kind)}`,
-      );
-      host.dataset.kind = frame.kind;
-      host.dataset.frame = String(frame.bubble);
-      host.dataset.expression = String(frame.expression);
+      else {
+        setText(
+          host,
+          isEmote(frame.kind)
+            ? fallback[frame.kind]
+            : reactionLabel(frame.kind),
+        );
+        setAttribute(host, "aria-label", ariaLabel);
+      }
+      setAttribute(host, "data-kind", frame.kind);
+      setAttribute(host, "data-frame", String(frame.bubble));
+      setAttribute(host, "data-expression", String(frame.expression));
     }
   }
 }

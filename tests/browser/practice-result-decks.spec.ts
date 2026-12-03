@@ -80,8 +80,8 @@ async function checkDecks(page: Page) {
 test("practice results retain their captured decks through newer progress, adoption and Undo", async ({
   page,
 }, info) => {
-  if (info.project.name !== "desktop")
-    await page.setViewportSize({ width: 320, height: 740 });
+  const compact = info.project.name !== "desktop";
+  if (compact) await page.setViewportSize({ width: 320, height: 568 });
   await finishPractice(page);
   const finished = JSON.parse((await saved(page))!) as Profile;
   expect(finished.history).toHaveLength(1);
@@ -121,7 +121,11 @@ test("practice results retain their captured decks through newer progress, adopt
   );
   const raw = await saved(page);
   const view = page.locator("#practice-result-decks");
+  await view.focus();
   await view.scrollIntoViewIfNeeded();
+  const dialog = page.getByRole("dialog");
+  const resultDialog = await dialog.elementHandle();
+  const resultScroll = await dialog.evaluate((element) => element.scrollTop);
   expect((await view.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await page.screenshot({
     path: info.outputPath("practice-result-decks.png"),
@@ -136,6 +140,19 @@ test("practice results retain their captured decks through newer progress, adopt
     page.locator('[data-match-side="yours"] .match-deck-heading p'),
   ).toHaveText("Trial Student");
   expect(await saved(page)).toBe(raw);
+  if (compact) await page.setViewportSize({ width: 400, height: 320 });
+  const card = page
+    .locator('[data-match-side="opponent"] [data-match-card]')
+    .last();
+  await card.focus();
+  await card.scrollIntoViewIfNeeded();
+  const decksScroll = await dialog.evaluate((element) => element.scrollTop);
+  await card.press("Enter");
+  await page.locator("#card-back").click();
+  await expect(card).toBeFocused();
+  expect(await dialog.evaluate((element) => element.scrollTop)).toBe(
+    decksScroll,
+  );
   await page.locator("#match-deck-slot").selectOption("2");
   await page.locator('[data-use-match-deck="yours"]').click();
   await expect(page.locator(".match-deck-status")).toContainText(
@@ -153,6 +170,28 @@ test("practice results retain their captured decks through newer progress, adopt
   expect(JSON.parse((await saved(page))!)).toEqual(adopted);
   await page.locator("#undo-match-deck").click();
   expect(JSON.parse((await saved(page))!)).toEqual(latest);
+  if (compact) await page.setViewportSize({ width: 320, height: 568 });
+  const back = dialog.getByRole("button", {
+    name: "Back to result",
+    exact: true,
+  });
+  await expect(back).toBeVisible();
+  await back.scrollIntoViewIfNeeded();
+  expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await back.click();
+  await expect(view).toBeFocused();
+  expect(
+    await dialog.evaluate(
+      (element, original) => element === original,
+      resultDialog,
+    ),
+  ).toBe(true);
+  expect(await dialog.evaluate((element) => element.scrollTop)).toBe(
+    resultScroll,
+  );
+  expect(JSON.parse((await saved(page))!)).toEqual(latest);
+  await view.click();
+  await page.locator("#match-deck-slot").selectOption("2");
   await page.locator('[data-use-match-deck="yours"]').click();
   await page.reload();
   await expect(page.locator('[data-deck="2"]')).toHaveClass(/active/);

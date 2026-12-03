@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
+import sharp from "sharp";
 import {
   CARD_MAP,
   PRESETS,
@@ -41,6 +42,29 @@ const choose = (page: Page) =>
   page.getByRole("combobox", { name: "Practice opponent", exact: true });
 const chooseDeck = (page: Page) =>
   page.getByRole("combobox", { name: "Your practice deck", exact: true });
+async function resizePractice(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await page.waitForFunction(
+    ({ width, height }) =>
+      matchMedia(`(width: ${width}px) and (height: ${height}px)`).matches,
+    { width, height },
+  );
+  await page.evaluate(
+    () =>
+      new Promise<void>((ready) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => ready())),
+      ),
+  );
+}
+async function activatePracticeControl(
+  page: Page,
+  target: Locator,
+  touch: boolean,
+) {
+  const { x, y, width, height } = (await target.boundingBox())!;
+  if (touch) await page.touchscreen.tap(x + width / 2, y + height / 2);
+  else await page.mouse.click(x + width / 2, y + height / 2);
+}
 async function open(page: Page) {
   await page.locator(".mode-select").click();
   await page
@@ -72,6 +96,183 @@ test.beforeEach(async ({ page }) => {
   await expect
     .poll(async () => (await state(page))?.loadedCards, { timeout: 60000 })
     .toBe(expectedCards);
+});
+
+test("compact practice setup keeps the opponent search and match actions on the first screen", async ({
+  page,
+}, info) => {
+  const touch = !!info.project.use.hasTouch;
+  const layouts = [];
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await resizePractice(page, 320, 300);
+  await open(page);
+  await page.evaluate(() => document.fonts.ready);
+  const panel = page.getByRole("dialog");
+  const search = panel.getByRole("searchbox", { name: "Find a matchup" });
+  const count = panel.locator("#practice-search-count");
+  const start = panel.getByRole("button", { name: "Start practice" });
+  const clear = panel.getByRole("button", {
+    name: "Clear search",
+    exact: true,
+  });
+  const readLayout = () =>
+    panel.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const footer = element.querySelector<HTMLElement>(
+        ".practice-footer, .match-details-actions",
+      )!;
+      const read = (selector: string) => {
+        const target = element.querySelector<HTMLElement>(selector)!;
+        const rect = target.getBoundingClientRect();
+        const style = getComputedStyle(target);
+        const outline =
+          style.outlineStyle === "none"
+            ? 0
+            : parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+        return {
+          width: rect.width,
+          height: rect.height,
+          top: rect.top,
+          bottom: rect.bottom,
+          clearance:
+            (footer.contains(target)
+              ? box.bottom
+              : footer.getBoundingClientRect().top) -
+            rect.bottom -
+            outline,
+          hit: target.contains(
+            document.elementFromPoint(
+              rect.x + rect.width / 2,
+              rect.y + rect.height / 2,
+            ),
+          ),
+        };
+      };
+      return {
+        scroll: element.scrollTop,
+        overflow: element.scrollWidth - element.clientWidth,
+        panelTop: box.top,
+        panelBottom: box.bottom,
+        close: read(".close-modal"),
+        search: read("#practice-search"),
+        count: read("#practice-search-count"),
+        clear: read("#clear-practice-search"),
+        opponent: read("#practice-opponent"),
+        pace: read("#practice-pace"),
+        speed: read("#practice-speed"),
+        back: read("#practice-back"),
+        start: read("#start-practice"),
+      };
+    });
+  for (const [width, height] of [
+    [320, 300],
+    [320, 568],
+    [519, 320],
+    [520, 320],
+    [568, 320],
+    [844, 390],
+  ]) {
+    await resizePractice(page, width, height);
+    const label = `${width}x${height}`;
+    const layout = await readLayout();
+    layouts.push({ label, ...layout });
+    expect.soft(layout.scroll, label).toBe(0);
+    expect.soft(layout.overflow, label).toBe(0);
+    for (const target of [
+      layout.close,
+      layout.search,
+      layout.opponent,
+      layout.back,
+      layout.start,
+    ]) {
+      expect.soft(target.hit, label).toBe(true);
+      expect
+        .soft(Math.min(target.width, target.height), label)
+        .toBeGreaterThanOrEqual(44);
+      expect.soft(target.clearance, label).toBeGreaterThanOrEqual(4);
+    }
+    expect.soft(layout.count.clearance, label).toBeGreaterThanOrEqual(4);
+    if (width >= 520) {
+      expect.soft(layout.opponent.top, label).toBe(layout.search.top);
+      expect.soft(layout.pace.top, label).toBe(layout.speed.top);
+      for (const control of [layout.pace, layout.speed]) {
+        expect.soft(control.height, label).toBeGreaterThanOrEqual(44);
+        expect.soft(control.clearance, label).toBeGreaterThanOrEqual(4);
+        expect.soft(control.hit, label).toBe(true);
+      }
+    } else {
+      expect
+        .soft(layout.opponent.top, label)
+        .toBeGreaterThan(layout.search.bottom);
+    }
+    await page.screenshot({
+      path: info.outputPath(`practice-setup-${label}.png`),
+      animations: "disabled",
+    });
+  }
+  await info.attach("practice-first-fold", {
+    body: JSON.stringify(layouts, null, 2),
+    contentType: "application/json",
+  });
+  await resizePractice(page, 320, 300);
+  await page.keyboard.press("Tab");
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(choose(page)).toBeFocused();
+  expect
+    .soft((await readLayout()).opponent.clearance)
+    .toBeGreaterThanOrEqual(0);
+  await page.keyboard.press("Shift+Tab");
+  await expect(search).toBeFocused();
+  await search.fill("no matching card trial");
+  await expect(count).toContainText("No opponents match");
+  await expect(start).toBeDisabled();
+  const empty = await readLayout();
+  expect.soft(empty.search.clearance).toBeGreaterThanOrEqual(4);
+  expect.soft(empty.count.clearance).toBeGreaterThanOrEqual(4);
+  expect.soft(empty.clear.hit).toBe(true);
+  expect.soft(empty.clear.height).toBeGreaterThanOrEqual(44);
+  expect.soft(empty.start.hit).toBe(true);
+  await info.attach("practice-no-match", {
+    body: JSON.stringify(empty),
+    contentType: "application/json",
+  });
+  await page.screenshot({
+    path: info.outputPath("practice-setup-no-match.png"),
+    animations: "disabled",
+  });
+  await activatePracticeControl(page, clear, touch);
+  await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
+  await expect(start).toBeEnabled();
+  const options = await choose(page).locator("option").elementHandles();
+  await choose(page).selectOption("8");
+  expect(
+    await page.evaluate(
+      (nodes) => nodes.every((node) => node.isConnected),
+      options,
+    ),
+  ).toBe(true);
+  await resizePractice(page, 520, 320);
+  await panel
+    .getByRole("combobox", { name: "Practice pace" })
+    .selectOption("double");
+  await panel
+    .getByRole("combobox", { name: "Practice speed" })
+    .selectOption("2");
+  await resizePractice(page, 320, 300);
+  await expect(start).toBeEnabled();
+  await activatePracticeControl(page, start, touch);
+  await expect(page.locator(".competitor.enemy b")).toHaveText(
+    SOLO_OPPONENTS[8].name,
+  );
+  await expect(page.locator(".competitor.enemy div > span")).toContainText(
+    "Double elixir",
+  );
+  expect(await state(page)).toMatchObject({
+    enemyDeck: SOLO_OPPONENTS[8].deck,
+    speed: 2,
+  });
 });
 
 test("previews curated and saved opponent decks and returns from card inspection with the same selection", async ({
@@ -189,6 +390,135 @@ test("previews curated and saved opponent decks and returns from card inspection
   expect(errors).toEqual([]);
 });
 
+test("returning from an opponent card after rotation keeps the selected matchup and card in view", async ({
+  page,
+}, info) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await resizePractice(page, 844, 390);
+  const before = await saved(page);
+  await open(page);
+  await chooseDeck(page).selectOption("0");
+  const query = SOLO_OPPONENTS[8].name;
+  await page.locator("#practice-search").fill(query);
+  await choose(page).selectOption("8");
+  const card = page.locator('[data-practice-card="opponent-7"]');
+  const panel = page.getByRole("dialog", {
+    name: "Choose a practice opponent",
+  });
+  await panel.evaluate((element) => (element.scrollTop = element.scrollHeight));
+  await card.focus();
+  await page.mouse.move(0, 0);
+  await page.keyboard.press("Shift");
+  const art = await panel
+    .locator("[data-practice-card] .native-card-art svg")
+    .elementHandles();
+  expect(art).toHaveLength(16);
+  const readGeometry = () =>
+    panel.evaluate((element) => ({
+      scroll: element.scrollTop,
+      box: element.getBoundingClientRect().toJSON(),
+      cards: Array.from(
+        element.querySelectorAll("[data-practice-card] .native-card-art svg"),
+        (svg) => svg.getBoundingClientRect().toJSON(),
+      ),
+    }));
+  const geometry = await readGeometry();
+  const backdrop = await page.addStyleTag({
+    content: ".modal-backdrop { background: #101d2d; backdrop-filter: none; }",
+  });
+  const capture = async (label: string) => {
+    await panel.evaluate(
+      () =>
+        new Promise<void>((ready) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => ready())),
+        ),
+    );
+    return sharp(
+      await panel.screenshot({
+        path: info.outputPath(`practice-picker-${label}.png`),
+        animations: "disabled",
+      }),
+    )
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+  };
+  await page.evaluate(() => document.fonts.ready);
+  const pixels = await capture("before");
+  const original = await card.elementHandle();
+  await card.press("Enter");
+  await expect(page.locator("#modal-title")).toHaveText(
+    CARD_MAP[SOLO_OPPONENTS[8].deck[7]].name,
+  );
+  await page.locator("#card-back").press("Enter");
+  await expect(card).toBeFocused();
+  expect(await readGeometry()).toEqual(geometry);
+  const after = await capture("after");
+  expect(after.info).toEqual(pixels.info);
+  let changedPixels = 0;
+  let maxChannelDelta = 0;
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    let delta = 0;
+    for (let channel = 0; channel < 4; channel++)
+      delta = Math.max(
+        delta,
+        Math.abs(pixels.data[i + channel] - after.data[i + channel]),
+      );
+    if (delta) changedPixels++;
+    maxChannelDelta = Math.max(maxChannelDelta, delta);
+  }
+  await info.attach("practice-return-pixels", {
+    body: JSON.stringify({
+      width: pixels.info.width,
+      height: pixels.info.height,
+      changedPixels,
+      maxChannelDelta,
+    }),
+    contentType: "application/json",
+  });
+  // Chromium can round a few clipped SVG edge pixels differently on reattach.
+  const webkit = info.project.use.browserName === "webkit";
+  expect(changedPixels).toBeLessThanOrEqual(webkit ? 0 : 32);
+  expect(maxChannelDelta).toBeLessThanOrEqual(webkit ? 0 : 16);
+  await backdrop.evaluate((style) => style.remove());
+  await card.press("Enter");
+  await resizePractice(page, 320, 568);
+  await page.locator("#card-back").press("Enter");
+  await expect(card).toBeFocused();
+  await expect(card).toBeInViewport({ ratio: 0.99 });
+  expect(
+    await card.evaluate((element, opener) => element === opener, original),
+  ).toBe(true);
+  expect(
+    await page.evaluate(
+      (nodes) => nodes.every((node) => node.isConnected),
+      art,
+    ),
+  ).toBe(true);
+  const clearance = await card.evaluate((element) => {
+    const footer = element
+      .closest(".modal")!
+      .querySelector(".practice-footer, .match-details-actions")!;
+    const style = getComputedStyle(element);
+    const outline =
+      parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    return (
+      footer.getBoundingClientRect().top -
+      element.getBoundingClientRect().bottom -
+      outline
+    );
+  });
+  expect(clearance).toBeGreaterThanOrEqual(0);
+  await expect(page.locator("#practice-search")).toHaveValue(query);
+  await expect(choose(page)).toHaveValue("8");
+  await expect(chooseDeck(page)).toHaveValue("0");
+  expect(await saved(page)).toEqual(before);
+  await page.screenshot({
+    path: info.outputPath("practice-opponent-rotated-return.png"),
+    animations: "disabled",
+  });
+});
+
 test("starts the selected practice, saves reward-free replays and repeats the same opponent", async ({
   page,
 }) => {
@@ -289,6 +619,10 @@ test("starts the selected practice, saves reward-free replays and repeats the sa
     "Restart replay",
   );
   await page.locator("#replay-exit").click();
+  await expect(page.locator("#watch-replay")).toBeFocused();
+  await page
+    .getByRole("button", { name: "Back to arena", exact: true })
+    .click();
   await expect(page.locator("#mode-name")).toHaveText("Double elixir");
   await open(page);
   await expect(chooseDeck(page)).toHaveValue(String(before.activeDeck));

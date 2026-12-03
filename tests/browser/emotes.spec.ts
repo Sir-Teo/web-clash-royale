@@ -1,4 +1,5 @@
 import { test, expect, type Locator } from "@playwright/test";
+import sharp from "sharp";
 import { QUICK_CHATS, QUICK_CHAT_LABELS } from "../../src/game/emotes";
 const state = (page: any) =>
   page.evaluate(() => (window as any).__arena?.state);
@@ -75,8 +76,14 @@ test("native emotes preserve both bubbles, four expressions, manual frames and r
   const held = await blue.innerHTML();
   await page.waitForTimeout(150);
   expect(await blue.innerHTML()).toBe(held);
+  const original = await blue.locator("svg").elementHandle();
   await page.getByRole("button", { name: "Step frame", exact: true }).click();
   await expect(blue).toHaveAttribute("data-frame", "61");
+  expect(
+    await blue
+      .locator("svg")
+      .evaluate((svg, previous) => svg === previous, original),
+  ).toBe(true);
   await page.screenshot({
     path: `test-results/${info.project.name}-native-emotes.png`,
     fullPage: true,
@@ -106,6 +113,106 @@ test("native emotes preserve both bubbles, four expressions, manual frames and r
   await expect(red).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+test("retained King reactions and quick chat match rebuilt native frames", async ({
+  page,
+}) => {
+  await page.goto("/tests/fixtures/emotes.html");
+  await expect(page.locator("#status")).toContainText("17 native clips");
+  await page.getByRole("button", { name: "Show player", exact: true }).click();
+  await page.locator("#time").fill("1");
+  const bubble = page.locator(".native-emote-bubble.blue");
+  await expect(bubble).toHaveAttribute("data-frame", "60");
+  const before = await bubble.screenshot({ animations: "disabled" });
+
+  const difference = await page.evaluate(async () => {
+    const nativeModule = "/src/ui/native.ts";
+    const dataModule = "/src/ui/emote-data.ts";
+    const gameModule = "/src/game/emotes.ts";
+    const {
+      renderNativeFrame,
+      renderRetainedNativeFrame,
+      freezeNativeArtwork,
+    } = await import(nativeModule);
+    const { EmoteClock, EMOTE_DURATION, QUICK_CHAT_DURATION, emoteView } =
+      await import(dataModule);
+    const { EMOTES, QUICK_CHATS, isEmote, reactionLabel } = await import(
+      gameModule
+    );
+    const path = "/assets/ui/emotes";
+    const data = await fetch(`${path}/emotes.json`).then((r) => r.json());
+    freezeNativeArtwork(data);
+    for (const team of ["blue", "red"] as const) {
+      for (const kind of [...EMOTES, ...QUICK_CHATS]) {
+        const chat = !isEmote(kind);
+        const options = {
+          path,
+          viewBox: chat
+            ? team === "blue"
+              ? "-160 -120 365 170"
+              : "-180 -70 365 125"
+            : team === "blue"
+              ? "-85 -155 290 220"
+              : "-175 -100 260 175",
+          prefix: `emote-${team}`,
+          font: '"SC CCBackBeat",sans-serif',
+          fit: true,
+          sliceOverlap: { 218: 0.08 },
+          ariaLabel: `${team === "blue" ? "You" : "Opponent"}: ${reactionLabel(kind)}`,
+        };
+        const reference = document.createElement("div");
+        const retained = document.createElement("div");
+        const clock = new EmoteClock();
+        clock.show(team, kind);
+        const frames = Math.round(
+          60 * (chat ? QUICK_CHAT_DURATION : EMOTE_DURATION),
+        );
+        const overrides = chat ? { "bubble/txt": reactionLabel(kind) } : {};
+        for (let frame = 0; frame < frames; frame++) {
+          clock.active[team]!.time = frame / 60;
+          const current = clock.frame(team)!;
+          const view = emoteView(
+            data,
+            team,
+            kind,
+            current.bubble,
+            current.expression,
+          );
+          renderNativeFrame(reference, view, "display", 0, overrides, options);
+          renderRetainedNativeFrame(
+            retained,
+            view,
+            "display",
+            0,
+            overrides,
+            options,
+          );
+          if (
+            reference.innerHTML !== retained.innerHTML ||
+            reference.getAttribute("aria-label") !==
+              retained.getAttribute("aria-label")
+          )
+            return `${team}:${kind}:${frame}`;
+          if (team === "blue" && kind === "laugh" && frame === 60)
+            renderNativeFrame(
+              document.querySelector(".native-emote-bubble.blue")!,
+              view,
+              "display",
+              0,
+              overrides,
+              options,
+            );
+        }
+      }
+    }
+    return null;
+  });
+  expect(difference).toBeNull();
+  const after = await bubble.screenshot({ animations: "disabled" });
+  const pixels = (png: Buffer) => sharp(png).ensureAlpha().raw().toBuffer();
+  expect((await pixels(after)).equals(await pixels(before))).toBe(true);
+});
+
 test("native quick chat renders every phrase on both sides with the archived font", async ({
   page,
 }, info) => {
@@ -296,4 +403,71 @@ test("missing native emote assets retain working text reactions", async ({
   await page.getByRole("button", { name: "Mute emotes", exact: true }).click();
   await expect(page.locator(".native-emote-bubble.blue")).toBeHidden();
   await expect(page.locator(".native-emote-bubble.red")).toBeHidden();
+});
+
+test("the compact battle picker keeps its art and touch targets inside the arena", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.goto("/");
+  await page.locator("#battle-button").click();
+  const toggle = page.locator("#emote-button"),
+    menu = page.locator(".emote-selector");
+  await expect(page.locator(".emote-panel-art > svg")).toHaveCount(1, {
+    timeout: 30000,
+  });
+  await expect(toggle).toBeEnabled({ timeout: 15000 });
+  for (const { width, height } of [
+    { width: 320, height: 568 },
+    { width: 568, height: 320 },
+    { width: 400, height: 320 },
+    { width: 600, height: 300 },
+  ]) {
+    await page.setViewportSize({ width, height });
+    await toggle.click();
+    await expect(menu).toBeVisible();
+    expect(
+      await menu.evaluate((panel) => {
+        const art = panel
+          .querySelector(".emote-panel-art")!
+          .getBoundingClientRect();
+        const arena = panel.closest(".arena-stage")!.getBoundingClientRect();
+        const tools = document
+          .querySelector(".battle-tools")!
+          .getBoundingClientRect();
+        const clearance = {
+          top: art.top - arena.top,
+          bottom: tools.top - art.bottom,
+          left: art.left - arena.left,
+          right: arena.right - art.right,
+        };
+        return Object.fromEntries(
+          Object.entries(clearance).filter(([, gap]) => gap < -0.5),
+        );
+      }),
+      `emote panel clearance at ${width} × ${height}`,
+    ).toEqual({});
+    for (const button of await menu.getByRole("button").all()) {
+      await button.scrollIntoViewIfNeeded();
+      expect(
+        await button.evaluate((element) => {
+          const r = element.getBoundingClientRect();
+          return (
+            r.width >= 44 &&
+            r.height >= 44 &&
+            [r.left + 2, r.right - 2].every((x) =>
+              [r.top + 2, r.bottom - 2].every((y) =>
+                element.contains(document.elementFromPoint(x, y)),
+              ),
+            )
+          );
+        }),
+        `${width} × ${height}: ${await button.getAttribute("aria-label")}`,
+      ).toBe(true);
+    }
+    await page.keyboard.press("Escape");
+    await expect(toggle).toBeFocused();
+    await expect(menu).toBeHidden();
+  }
 });

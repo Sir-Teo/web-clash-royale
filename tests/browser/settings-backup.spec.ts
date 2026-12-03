@@ -25,7 +25,7 @@ const initial: Profile = {
   seenTutorial: true,
 };
 
-test("cancelling backup previews retains draft settings, their controls and the original scroll position", async ({
+test("cancelling backup previews retains draft settings and keeps the Restore opener visible after rotation", async ({
   page,
 }, info) => {
   test.setTimeout(120000);
@@ -87,7 +87,8 @@ test("cancelling backup previews retains draft settings, their controls and the 
     await restore.scrollIntoViewIfNeeded();
     const scroll = await page.getByRole("dialog").evaluate((e) => e.scrollTop);
     const chooserEvent = page.waitForEvent("filechooser");
-    if (info.project.name === "desktop") await restore.click();
+    if (attempt === 1) await restore.press("Enter");
+    else if (info.project.name === "desktop") await restore.click();
     else await restore.tap();
     const chooser = await chooserEvent;
     expect(await page.locator("#progress-file").inputValue()).toBe("");
@@ -100,9 +101,15 @@ test("cancelling backup previews retains draft settings, their controls and the 
       (value) => (window as any).__setSettingsFullscreen(value),
       attempt === 0,
     );
-    await page
-      .getByRole("button", { name: "Keep current progress", exact: true })
-      .click();
+    const cancel = page.getByRole("button", {
+      name: "Keep current progress",
+      exact: true,
+    });
+    if (attempt === 0) await cancel.click();
+    else {
+      await page.setViewportSize({ width: 844, height: 390 });
+      await cancel.press("Enter");
+    }
     await expect(name).toHaveValue("Draft Inspector");
     await expect(sound).toBeChecked();
     await expect(music).toBeChecked();
@@ -119,11 +126,17 @@ test("cancelling backup previews retains draft settings, their controls and the 
         originalRestore,
       ),
     ).toBe(true);
-    expect(
-      Math.abs(
-        (await page.getByRole("dialog").evaluate((e) => e.scrollTop)) - scroll,
-      ),
-    ).toBeLessThanOrEqual(1);
+    if (attempt === 0)
+      expect(
+        await page.getByRole("dialog").evaluate((e) => e.scrollTop),
+      ).toBeCloseTo(scroll, 0);
+    else {
+      await expect(restore).toBeInViewport({ ratio: 0.99 });
+      await page.screenshot({
+        path: info.outputPath("settings-backup-rotated-return.png"),
+        animations: "disabled",
+      });
+    }
     await expect(page.locator("#fullscreen")).toHaveAttribute(
       "aria-pressed",
       String(attempt === 0),
@@ -133,6 +146,8 @@ test("cancelling backup previews retains draft settings, their controls and the 
       before,
     );
   }
+  if (info.project.name !== "desktop")
+    await page.setViewportSize({ width: 320, height: 740 });
   await page.getByRole("dialog").evaluate((e) => {
     e.scrollTop = 0;
   });

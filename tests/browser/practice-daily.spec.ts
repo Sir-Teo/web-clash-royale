@@ -130,6 +130,62 @@ test("daily preview keeps UTC decks, speed and native Back focus without changin
   });
 });
 
+test("daily date controls align on compact screens and reselecting Today retains both decks", async ({
+  page,
+}, info) => {
+  await page.clock.setFixedTime(new Date("2026-11-18T12:00:00Z"));
+  const before = await saved(page);
+  const expected = await openDaily(page);
+  await page.locator("#practice-speed").selectOption("0.5");
+  const date = page.locator("#daily-practice-day");
+  const today = page.locator("#daily-today");
+  const cards = page.locator("[data-daily-card]");
+  const original = await cards.elementHandles();
+  expect(original).toHaveLength(16);
+  for (const viewport of [
+    { width: 320, height: 300 },
+    { width: 568, height: 320 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await date.scrollIntoViewIfNeeded();
+    const field = (await date.boundingBox())!;
+    const button = (await today.boundingBox())!;
+    expect(Math.abs(field.y - button.y)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(field.y + field.height - button.y - button.height),
+    ).toBeLessThanOrEqual(1);
+    expect(field.height).toBeGreaterThanOrEqual(44);
+    expect(button.height).toBeGreaterThanOrEqual(44);
+    expect(button.x - (field.x + field.width)).toBeGreaterThanOrEqual(8);
+    await expect(date).toBeInViewport({ ratio: 0.99 });
+    await expect(today).toBeInViewport({ ratio: 0.99 });
+    await page.screenshot({
+      path: info.outputPath(`daily-date-controls-${viewport.width}.png`),
+      animations: "disabled",
+    });
+  }
+  await today.press("Enter");
+  await expect(today).toBeFocused();
+  await expect(date).toHaveValue(expected.day);
+  await date.fill("");
+  await expect(page.locator("#start-daily-practice")).toBeDisabled();
+  await today.press("Enter");
+  await expect(date).toHaveValue(expected.day);
+  await expect(page.locator("#daily-date-error")).toBeHidden();
+  await expect(page.locator("#start-daily-practice")).toBeEnabled();
+  expect(
+    await cards.evaluateAll(
+      (elements, nodes) =>
+        elements.length === nodes.length &&
+        elements.every((element, index) => element === nodes[index]),
+      original,
+    ),
+  ).toBe(true);
+  await expect(page.locator("#practice-speed")).toHaveValue("0.5");
+  expect(await saved(page)).toBe(before);
+});
+
 test("daily practice repeats its captured opening through result replay and retains decks when changing matchup", async ({
   page,
 }) => {

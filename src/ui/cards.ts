@@ -78,6 +78,7 @@ export class NativeCards {
     }
   }
   hydrate(root: ParentNode = document) {
+    if (!this.data) return;
     root
       .querySelectorAll<HTMLElement>("[data-native-card]")
       .forEach((e) =>

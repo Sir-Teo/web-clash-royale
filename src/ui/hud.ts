@@ -1,5 +1,5 @@
 import { preloadNativeImages } from "./native-assets";
-import { renderRetainedNativeFrame } from "./native";
+import { freezeNativeArtwork, renderRetainedNativeFrame } from "./native";
 import type { BattleTiming } from "./announcements";
 import {
   CrownFeedback,
@@ -58,6 +58,7 @@ export class NativeBattleHud {
         document.fonts.load('28px "Supercell Magic"'),
         preloadNativeImages(data, `${import.meta.env.BASE_URL}assets/ui/hud`),
       ]);
+      freezeNativeArtwork(data);
       this.data = data;
     } catch (error) {
       console.warn(

@@ -27,6 +27,84 @@ test.beforeEach(async ({ page }) => {
     .toBe(expectedCards);
 });
 
+test("keeps lobby Help and About readable and returns to their openers", async ({
+  page,
+}, info) => {
+  const before = await saved(page);
+  const dialog = page.getByRole("dialog");
+  const close = page.getByRole("button", { name: "Close dialog" });
+  const open = async (id: string) => {
+    const opener = page.locator(id);
+    expect((await opener.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    if (info.project.use.hasTouch) await opener.tap();
+    else await opener.click();
+    return opener;
+  };
+  const fit = async () => {
+    await expect(close).toBeInViewport({ ratio: 1 });
+    expect(
+      await dialog.evaluate((panel) => panel.scrollWidth <= panel.clientWidth),
+    ).toBe(true);
+    const bounds = (await close.boundingBox())!;
+    expect(bounds.width).toBeGreaterThanOrEqual(44);
+    expect(bounds.height).toBeGreaterThanOrEqual(44);
+  };
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  const help = await open("#how-to-play");
+  await expect(dialog).toHaveAccessibleName("Your first crown starts here.");
+  for (const viewport of [
+    { width: 844, height: 390 },
+    { width: 320, height: 300 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await fit();
+    const instructions = dialog.locator(".help-steps p").first();
+    expect(
+      await instructions.evaluate((e) => parseFloat(getComputedStyle(e).fontSize)),
+    ).toBeGreaterThanOrEqual(13);
+    expect(
+      await dialog.locator(".keyboard-help").evaluate((e) =>
+        parseFloat(getComputedStyle(e).fontSize),
+      ),
+    ).toBeGreaterThanOrEqual(11);
+  }
+  const done = dialog.getByRole("button", { name: "Ready for the arena" });
+  expect((await done.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await close.press("Tab");
+  await expect(done).toBeFocused();
+  await expect(done).toBeInViewport({ ratio: 1 });
+  await done.press("Enter");
+  await expect(help).toBeFocused();
+
+  await page.setViewportSize({ width: 320, height: 300 });
+  const about = await open("#about-button");
+  await expect(dialog).toHaveAccessibleName("Made for the love of the game.");
+  await fit();
+  await dialog.screenshot({
+    path: info.outputPath("compact-about.png"),
+    animations: "disabled",
+  });
+  expect(
+    await dialog.locator(".about-content p").first().evaluate((e) =>
+      parseFloat(getComputedStyle(e).fontSize),
+    ),
+  ).toBeGreaterThanOrEqual(13);
+  expect(
+    await dialog.locator(".about-content small").evaluate((e) =>
+      parseFloat(getComputedStyle(e).fontSize),
+    ),
+  ).toBeGreaterThanOrEqual(11);
+  const attribution = dialog.getByRole("link", { name: /RoyaleAPI/ });
+  await close.press("Tab");
+  await expect(attribution).toBeFocused();
+  await expect(attribution).toBeInViewport({ ratio: 1 });
+  await attribution.press("Escape");
+  await expect(about).toBeFocused();
+  expect(await saved(page)).toBe(before);
+});
+
 test("opens help from phone settings and restores unsaved controls and focus", async ({
   page,
 }, info) => {

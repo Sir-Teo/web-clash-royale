@@ -301,21 +301,54 @@ test("static browsers exchange invites, fight, pause together and replay without
   }
 });
 
-test("invalid invites stay recoverable and phone connection forms fit", async ({
+test("compact invite and reply errors stay beside the focused action", async ({
   page,
 }, info) => {
+  await page.setViewportSize({ width: 320, height: 300 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await init(page, "King");
-  await page.locator("#peer-invite").fill("CR1.not-a-valid-invite");
-  await page.getByRole("button", { name: "Join friend", exact: true }).click();
-  await expect(page.locator(".room-error")).toContainText("incomplete");
-  await expect(
-    page.getByRole("button", { name: "Create an invite", exact: true }),
-  ).toBeEnabled();
-  if (info.project.name !== "desktop")
-    await page.setViewportSize({ width: 844, height: 390 });
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
+  const dialog = page.getByRole("dialog");
+  for (const [fieldId, label] of [
+    ["peer-invite", "Join friend"],
+    ["peer-reply", "Connect friend"],
+  ] as const) {
+    const field = page.locator(`#${fieldId}`);
+    const action = page.getByRole("button", { name: label, exact: true });
+    await field.fill("CR1.not-a-valid-invite");
+    const original = await field.elementHandle();
+    await action.press("Enter");
+    const feedback = dialog
+      .getByRole("status")
+      .filter({ hasText: "incomplete" });
+    await expect(feedback).toBeInViewport({ ratio: 0.99 });
+    await expect(action).toBeFocused();
+    await expect(action).toBeInViewport({ ratio: 0.99 });
+    await expect(field).toBeInViewport({ ratio: 0.99 });
+    await expect(dialog.locator(`label[for="${fieldId}"]`)).toBeInViewport({
+      ratio: 0.99,
+    });
+    expect(
+      await field.evaluate((element, node) => element === node, original),
+    ).toBe(true);
+    await expect(field).toHaveValue("CR1.not-a-valid-invite");
+    await expect(field).toHaveAccessibleDescription(/incomplete/);
+    expect(
+      await dialog.evaluate(
+        (element) => element.scrollWidth <= element.clientWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: info.outputPath(`${fieldId}-error.png`),
+      animations: "disabled",
+    });
+    await field.fill("CR1.corrected");
+    await expect(feedback).toHaveCount(0);
+    await expect(field).not.toHaveAccessibleDescription(/incomplete/);
+    if (fieldId === "peer-invite") {
+      await page.locator("#create-peer").click();
+      await expect(page.locator("#peer-share")).toHaveValue(/^CR1\./, {
+        timeout: 20000,
+      });
+    }
+  }
 });

@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { build } from "esbuild";
 import { pathToFileURL } from "node:url";
 import { readFileSync } from "node:fs";
+import sharp from "sharp";
 import type { Replay } from "../../src/game/engine";
 import { expectedCards } from "./native-assets";
 let rules: typeof import("../../src/game/engine");
@@ -27,6 +28,205 @@ test.beforeAll(async ({}, info) => {
   });
   rules = await import(pathToFileURL(file).href);
 });
+
+test("the replay timeline paints the actual seek position and stays usable at compact sizes", async ({
+  page,
+}, info) => {
+  const duration = 1800;
+  const compact = { width: 320, height: 300 };
+  await page.setViewportSize(compact);
+  await page.addInitScript(
+    ({ key, replay, duration }) => {
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          version: 1,
+          sound: false,
+          music: false,
+          seenTutorial: true,
+          history: [
+            {
+              id: 1,
+              date: "2026-10-25T00:00:00Z",
+              winner: "draw",
+              crowns: [0, 0],
+              mode: replay.mode,
+              replay: { ...replay, actions: [], duration },
+            },
+          ],
+        }),
+      );
+    },
+    { key, replay, duration },
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "Battle log", exact: true }).click();
+  await page.locator("[data-replay]").click();
+  await page.getByRole("button", { name: "Pause replay", exact: true }).click();
+  const slider = page.getByRole("slider", { name: "Replay timeline" });
+  const timeline = page.locator(".replay-timeline");
+  await expect(page.locator("#elixir-hud")).toHaveClass(/native-ready/);
+  await page.evaluate(() => document.fonts.ready);
+
+  await slider.press("Home");
+  await slider.press("ArrowRight");
+  await expect.poll(async () => (await state(page)).time).toBeCloseTo(1 / 30, 9);
+  await expect(slider).toBeFocused();
+  await expect(slider).toHaveAccessibleDescription(/arrow keys step one frame/);
+  await expect(timeline).toHaveCSS("outline-width", "3px");
+  await expect(timeline).toHaveCSS("outline-offset", "-3px");
+  await slider.press("Home");
+  await slider.press("PageUp");
+  await expect.poll(async () => (await state(page)).time).toBeCloseTo(6, 9);
+
+  await page.mouse.move(0, 0);
+  const capture = async (label: string, percent: number) => {
+    const png = await timeline.screenshot({
+      path: info.outputPath(`replay-timeline-${label}.png`),
+      animations: "disabled",
+    });
+    const { data, info: pixels } = await sharp(png)
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const rgb = (x: number, y: number) => {
+      const offset = (y * pixels.width + x) * pixels.channels;
+      return [...data.subarray(offset, offset + 3)];
+    };
+    const trackY = pixels.height / 2;
+    const filled = [233, 182, 77];
+    const empty = [97, 118, 148];
+    expect(rgb(24, trackY)).toEqual(percent ? filled : empty);
+    expect(rgb(pixels.width - 24, trackY)).toEqual(
+      percent === 100 ? filled : empty,
+    );
+    const thumbX =
+      percent === 0
+        ? 8
+        : percent === 100
+          ? pixels.width - 8
+          : Math.round(pixels.width / 2);
+    expect(rgb(thumbX, trackY - 5)).toEqual([255, 208, 92]);
+    const colors = new Set<string>();
+    for (let i = 0; i < data.length; i += 3)
+      colors.add(data.toString("hex", i, i + 3));
+    expect([...colors].sort(), `${label} palette`).toEqual(
+      ["122039", "617694", "db9a36", "e9b64d", "ffd05c", "fff0b0"].filter(
+        (color) => (percent !== 0 || color !== "e9b64d") &&
+          (percent !== 100 || color !== "617694"),
+      ),
+    );
+    return data;
+  };
+  for (const [percent, elapsed] of [
+    [0, "0:00"],
+    [50, "0:30"],
+  ] as const) {
+    if (percent === 0) await slider.press("Home");
+    else await slider.fill(String(percent));
+    await expect(slider).toHaveAttribute("aria-valuetext", `${elapsed} of 1:00`);
+    await slider.evaluate((input) => (input as HTMLInputElement).blur());
+    await capture(String(percent), percent);
+  }
+  await slider.press("End");
+  await expect(slider).toHaveAttribute(
+    "aria-valuetext",
+    "1:00 of 1:00, replay complete",
+  );
+  await slider.evaluate((input) => (input as HTMLInputElement).blur());
+  const endPixels = await capture("100", 100);
+
+  const resize = async (viewport: { width: number; height: number }) => {
+    await page.setViewportSize(viewport);
+    await page.waitForFunction(
+      ({ width, height }) => innerWidth === width && innerHeight === height,
+      viewport,
+    );
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+  };
+  for (const viewport of [
+    compact,
+    { width: 419, height: 320 },
+    { width: 420, height: 300 },
+    { width: 420, height: 320 },
+    { width: 459, height: 320 },
+    { width: 460, height: 300 },
+    { width: 460, height: 320 },
+    { width: 568, height: 300 },
+    { width: 568, height: 320 },
+    { width: 320, height: 568 },
+  ]) {
+    await resize(viewport);
+    const { width, height } = (await slider.boundingBox())!;
+    expect(width).toBeGreaterThanOrEqual(44);
+    expect(height).toBeGreaterThanOrEqual(44);
+    const layout = await slider.evaluate((input) => {
+      const box = (selector: string) =>
+        document.querySelector(selector)!.getBoundingClientRect();
+      const seek = input.getBoundingClientRect();
+      const clock = document.querySelector<HTMLElement>("#replay-clock")!;
+      const actions = box(".replay-actions");
+      const footer = box(".replay-controls");
+      const tray = box("#battle-tray");
+      const hand = box(".hand-row");
+      const meter = box("#elixir-hud");
+      return {
+        clockFits: clock.clientWidth - clock.scrollWidth,
+        clockToSeek: seek.left - clock.getBoundingClientRect().right - 4,
+        seekToActions: Math.max(
+          actions.left - seek.right,
+          actions.top - seek.bottom,
+        ),
+        trayToHand: hand.top - tray.top,
+        handToMeter: meter.top - hand.bottom,
+        meterToFooter: footer.top - meter.bottom,
+      };
+    });
+    expect(
+      Object.fromEntries(Object.entries(layout).filter(([, gap]) => gap < 0)),
+      `${viewport.width}×${viewport.height}`,
+    ).toEqual({});
+    await expect(slider).toHaveValue("100");
+  }
+  await resize(compact);
+  expect((await capture("100-rotated", 100)).equals(endPixels)).toBe(true);
+
+  await slider.press("Home");
+  const { x, y, width, height } = (await slider.boundingBox())!;
+  if (info.project.name === "desktop")
+    await page.mouse.click(x + width * 0.7, y + height - 3);
+  else await page.touchscreen.tap(x + width * 0.7, y + height - 3);
+  await expect.poll(async () => (await state(page)).time).toBeGreaterThan(40);
+  expect((await state(page)).time).toBeLessThan(45);
+  await expect(page.getByRole("button", { name: "Resume replay" })).toBeVisible();
+
+  await slider.fill("50");
+  await slider.evaluate((input) => (input as HTMLInputElement).blur());
+  for (const viewport of [
+    { width: 419, height: 320 },
+    { width: 1441, height: 900 },
+  ]) {
+    await resize(viewport);
+    await capture(`50-${viewport.width}`, 50);
+  }
+
+  if (info.project.name === "desktop") {
+    await page.emulateMedia({ forcedColors: "active" });
+    await expect(slider).toHaveCSS("opacity", "1");
+    await expect(timeline).toHaveCSS("outline-style", "none");
+    await slider.press("End");
+    await expect(slider).toHaveValue("100");
+    await expect(
+      page.getByRole("button", { name: "Restart replay" }),
+    ).toBeVisible();
+  }
+});
+
 for (const viewer of ["blue", "red"] as const)
   test(`${viewer} replay skips preserve canonical state, playback controls and phone layout`, async ({
     page,
@@ -142,12 +342,12 @@ for (const viewer of ["blue", "red"] as const)
     await check(900);
     await back.click();
     await check(600);
-    // The range retains its native fine-grained keyboard step.
+    // Focused arrows step one tick and never trigger the global shortcuts.
     await seek.focus();
     await page.keyboard.press("ArrowRight");
-    expect((await state(page)).time).toBeLessThan(20.1);
+    await check(601);
     await page.keyboard.press("Shift+ArrowRight");
-    expect((await state(page)).time).toBeLessThan(20.5);
+    await check(602);
     await canvas.focus();
     await page.keyboard.press("Home");
     await forward.click();
@@ -216,9 +416,11 @@ for (const viewer of ["blue", "red"] as const)
     await forward.click();
     await check(600);
     if (viewer === "blue") {
+      const plays = page.locator("#replay-plays");
       for (const size of [
         { width: 320, height: 568 },
         { width: 390, height: 844 },
+        { width: 400, height: 320 },
         { width: 568, height: 320 },
         { width: 667, height: 375 },
         { width: 844, height: 390 },
@@ -251,6 +453,42 @@ for (const viewer of ["blue", "red"] as const)
             expect(b.h, b.id).toBeGreaterThanOrEqual(44);
           }
         }
+        await plays.focus();
+        await expect(plays).toBeFocused();
+        expect(
+          await page.locator(".replay-controls").evaluate((footer) => {
+            const box = (selector: string) =>
+              footer.querySelector(selector)!.getBoundingClientRect();
+            const panel = footer.getBoundingClientRect();
+            const position = box(".replay-position");
+            const actions = box(".replay-actions");
+            const outline = footer.querySelector(".replay-plays")!;
+            const style = getComputedStyle(outline);
+            const margin =
+              parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+            const jump = outline.getBoundingClientRect();
+            const meter = document
+              .querySelector("#elixir-hud")!
+              .getBoundingClientRect();
+            return {
+              separateRowsOrColumns:
+                position.right <= actions.left ||
+                position.bottom <= actions.top,
+              focusRingInside:
+                style.outlineStyle !== "none" &&
+                jump.left - margin >= panel.left &&
+                jump.top - margin >= panel.top &&
+                jump.right + margin <= panel.right &&
+                jump.bottom + margin <= panel.bottom,
+              meterAboveControls: meter.bottom <= panel.top,
+            };
+          }),
+          `${size.width} × ${size.height}`,
+        ).toEqual({
+          separateRowsOrColumns: true,
+          focusRingInside: true,
+          meterAboveControls: true,
+        });
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBe(size.width);

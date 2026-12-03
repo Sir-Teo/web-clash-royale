@@ -1,20 +1,19 @@
-.match-bottom .competitor {
-  flex: 1;
+.match-top,
+.match-bottom {
+  gap: 8px;
+}
+.competitor,
+.competitor > div {
   min-width: 0;
 }
-.match-bottom .competitor > div {
-  min-width: 0;
-}
-.match-bottom .competitor b,
-.match-bottom .competitor div > span {
+.competitor b,
+.competitor div > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.match-bottom .mini-shield,
+.competitor .mini-shield,
+.match-top .match-timer,
 .match-bottom .battle-tools {
   flex-shrink: 0;
-}
-.match-bottom .battle-tools {
-  margin-left: 8px;
 }

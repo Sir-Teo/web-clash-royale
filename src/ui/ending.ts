@@ -1,6 +1,10 @@
 import { preloadNativeImages } from "./native-assets";
 import { EndClock, endView, type EndResult } from "./ending-data";
-import { renderRetainedNativeFrame, type NativeData } from "./native";
+import {
+  freezeNativeArtwork,
+  renderRetainedNativeFrame,
+  type NativeData,
+} from "./native";
 export class NativeEnding {
   readonly clock = new EndClock();
   private data: NativeData | null = null;
@@ -40,6 +44,7 @@ export class NativeEnding {
         document.fonts.load('59px "Supercell Magic"'),
         preloadNativeImages(data, `${import.meta.env.BASE_URL}assets/ui/ending`),
       ]);
+      freezeNativeArtwork(data);
       this.data = data;
     } catch (error) {
       console.warn("Native ending assets unavailable", error);

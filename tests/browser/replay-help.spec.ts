@@ -124,17 +124,19 @@ for (const originallyPaused of [false, true]) {
           .getByRole("dialog")
           .evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
       ).toBe(true);
+      expect(
+        await page
+          .locator(".help-steps p")
+          .first()
+          .evaluate((e) => parseFloat(getComputedStyle(e).fontSize)),
+      ).toBeGreaterThanOrEqual(13);
+      expect(
+        await shortcuts.evaluate((e) =>
+          parseFloat(getComputedStyle(e).fontSize),
+        ),
+      ).toBeGreaterThanOrEqual(11);
     }
     await page.setViewportSize({ width: 320, height: 740 });
-    expect(
-      await page
-        .locator(".help-steps p")
-        .first()
-        .evaluate((e) => parseFloat(getComputedStyle(e).fontSize)),
-    ).toBeGreaterThanOrEqual(13);
-    expect(
-      await shortcuts.evaluate((e) => parseFloat(getComputedStyle(e).fontSize)),
-    ).toBeGreaterThanOrEqual(11);
     await page.getByRole("dialog").evaluate((e) => {
       e.scrollTop = 0;
     });

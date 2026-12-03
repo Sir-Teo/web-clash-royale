@@ -1,7 +1,11 @@
 import { preloadNativeImages } from "./native-assets";
 import type { Mode } from "../game/engine";
 import settings from "./intro-settings.json";
-import { renderRetainedNativeFrame, type NativeData } from "./native";
+import {
+  freezeNativeArtwork,
+  renderRetainedNativeFrame,
+  type NativeData,
+} from "./native";
 
 export const INTRO_ACTION_TIME = settings.actionFrame / settings.fps;
 export const INTRO_DURATION = settings.frames / settings.fps;
@@ -69,6 +73,7 @@ export class NativeIntro {
         document.fonts.load('40px "Supercell Magic"'),
         preloadNativeImages(data, `${import.meta.env.BASE_URL}assets/ui/intro`),
       ]);
+      freezeNativeArtwork(data);
       this.data = data;
       this.signature = "";
     } catch (error) {

@@ -64,6 +64,8 @@ for (const practice of [false, true])
     await expect
       .poll(async () => (await state()).intro.blocking, { timeout: 15000 })
       .toBe(false);
+    if (info.project.name !== "desktop")
+      await page.setViewportSize({ width: 568, height: 320 });
     await page
       .getByRole("button", { name: "Pause battle", exact: true })
       .click();
@@ -72,6 +74,12 @@ for (const practice of [false, true])
       name: "Inspect battle deck",
       exact: true,
     });
+    await inspect.scrollIntoViewIfNeeded();
+    const dialog = page.getByRole("dialog");
+    const originalPause = await dialog.elementHandle();
+    const pauseScroll = await dialog.evaluate((element) => element.scrollTop);
+    if (practice && info.project.name !== "desktop")
+      expect(pauseScroll).toBeGreaterThan(0);
     if (info.project.name === "desktop") {
       await inspect.focus();
       await inspect.press("Enter");
@@ -171,7 +179,16 @@ for (const practice of [false, true])
       .getByRole("button", { name: "Back to pause menu", exact: true })
       .click();
     await expect(page.locator("#modal-title")).toHaveText("Battle paused");
-    await expect(page.locator("#resume-button")).toBeFocused();
+    await expect(inspect).toBeFocused();
+    expect(
+      await dialog.evaluate(
+        (element, original) => ({
+          retained: element === original,
+          scroll: element.scrollTop,
+        }),
+        originalPause,
+      ),
+    ).toEqual({ retained: true, scroll: pauseScroll });
     expect((await state()).paused).toBe(true);
     await expect(
       page.getByRole("button", { name: "Restart practice", exact: true }),

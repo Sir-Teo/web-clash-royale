@@ -172,6 +172,46 @@ for (const viewer of ["blue", "red"] as const)
       jumped.tick,
     );
 
+    if (viewer === "blue") {
+      // Hold the seek until after resize, without holding the game's frame loop.
+      await slider.evaluate((element) => {
+        const schedule = window.requestAnimationFrame;
+        try {
+          window.requestAnimationFrame = (apply) => {
+            window.addEventListener(
+              "apply-pending-test-seek",
+              () => schedule.call(window, apply),
+              { once: true },
+            );
+            return schedule.call(window, () => {});
+          };
+          element.dispatchEvent(
+            new PointerEvent("pointerdown", {
+              bubbles: true,
+              pointerId: 11,
+            }),
+          );
+          (element as HTMLInputElement).value = "50";
+          element.dispatchEvent(new Event("input", { bubbles: true }));
+        } finally {
+          window.requestAnimationFrame = schedule;
+        }
+      });
+      await page.setViewportSize({ width: 420, height: 320 });
+      await page.waitForFunction(() => innerWidth === 420 && innerHeight === 320);
+      expect((await state(page)).time).toBe(jumped.time);
+      await page.evaluate(() =>
+        window.dispatchEvent(new Event("apply-pending-test-seek")),
+      );
+      await expect.poll(async () => (await state(page)).time).toBe(expected.time);
+      await page.evaluate(() =>
+        window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 11 })),
+      );
+      expect(
+        await slider.evaluate((input) => (input as HTMLInputElement).valueAsNumber),
+      ).toBeCloseTo((expected.tick / replay.duration) * 100, 9);
+    }
+
     await slider.fill("100");
     await expect(
       page.getByRole("button", { name: "Restart replay", exact: true }),
@@ -193,7 +233,7 @@ for (const viewer of ["blue", "red"] as const)
     expect((await state(page)).time).toBe(0);
     expect((await state(page)).winner).toBeNull();
     expect(await page.evaluate(() => (window as any).__scrubSteps)).toBe(0);
-    await expect(page.locator("#replay-speed")).toHaveText("1×");
+    await expect(page.locator("#replay-speed")).toHaveText("2×");
 
     await page.evaluate(() => {
       (window as any).__scrubSteps = 0;

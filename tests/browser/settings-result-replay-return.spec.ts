@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import sharp from "sharp";
 import { STARTER_DECK, PRESETS } from "../../src/game/cards";
 import { SOLO_OPPONENTS } from "../../src/game/opponents";
 import { expectedCards } from "./native-assets";
@@ -43,8 +44,8 @@ for (const practice of [false, true])
         decks: [STARTER_DECK, PRESETS[1].deck, PRESETS[2].deck],
       },
     );
-    if (info.project.name !== "desktop")
-      await page.setViewportSize({ width: 320, height: 740 });
+    const compact = { width: 568, height: 320 };
+    if (info.project.name !== "desktop") await page.setViewportSize(compact);
     await page.goto("/");
     await expect
       .poll(
@@ -74,11 +75,28 @@ for (const practice of [false, true])
     const after = JSON.parse(saved!);
     expect(after.history).toHaveLength(1);
     const watch = page.locator("#watch-replay");
+    const dialog = page.getByRole("dialog");
+    await page.mouse.move(0, 0);
+    await watch.focus();
     await watch.scrollIntoViewIfNeeded();
-    const scroll = await page
-      .locator(".modal")
-      .evaluate((element) => element.scrollTop);
-    await watch.click();
+    const resultView = await dialog.elementHandle();
+    const capture = async (label: string) => {
+      await page.mouse.move(0, 0);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      const png = await dialog.screenshot({
+        path: info.outputPath(`${label}.png`),
+        animations: "disabled",
+        style:
+          ".modal-backdrop { background: #0b1521 !important; backdrop-filter: none !important; }",
+      });
+      return sharp(png).ensureAlpha().raw().toBuffer();
+    };
+    await watch.press("Tab");
+    await watch.focus();
+    const scroll = await dialog.evaluate((element) => element.scrollTop);
+    if (info.project.name !== "desktop") expect(scroll).toBeGreaterThan(0);
+    const resultBefore = await capture("battle-result-before");
+    await watch.press("Enter");
     await expect(page.locator("#replay-exit")).toHaveAttribute(
       "aria-label",
       "Back to result",
@@ -97,16 +115,31 @@ for (const practice of [false, true])
     await expect(page.locator("#replay-speed")).toHaveText("2×");
     await page.locator("#replay-side").click();
     await page.locator("#replay-seek").fill("100");
+    if (info.project.name !== "desktop") {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await expect(page.locator("#replay-exit")).toBeVisible();
+      await page.setViewportSize(compact);
+    }
     await page.locator("#replay-exit").click();
     await expect(page.locator("#modal-title")).toHaveText("A crown to chase.");
     await expect(watch).toBeFocused();
     expect(
       Math.abs(
-        (await page
-          .locator(".modal")
-          .evaluate((element) => element.scrollTop)) - scroll,
+        (await dialog.evaluate((element) => element.scrollTop)) - scroll,
       ),
     ).toBeLessThanOrEqual(2);
+    expect(
+      await dialog.evaluate(
+        (element, original) => element === original,
+        resultView,
+      ),
+    ).toBe(true);
+    // The result is restored over the lobby, so compare only the dialog.
+    await page.keyboard.press("Tab");
+    await watch.focus();
+    expect((await capture("battle-result-restored")).equals(resultBefore)).toBe(
+      true,
+    );
     await expect(page.locator("#rematch")).toHaveText(
       practice ? "Practice again" : "Battle again",
     );

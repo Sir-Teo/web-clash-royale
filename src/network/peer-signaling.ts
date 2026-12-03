@@ -41,7 +41,7 @@ export function decodeSignal(input: string): PeerSignal {
     return s;
   } catch {
     throw new Error(
-      "This invite is incomplete or from another game version. Ask for a new one.",
+      "This code is incomplete or from another game version. Ask for a new one.",
     );
   }
 }

@@ -40,11 +40,13 @@
   white-space: nowrap;
 }
 .match-crowns.native-score-ready {
+  --score-art-height: 166.25px;
+  --score-top-clearance: 73px;
   right: 3px;
   top: 50%;
   transform: translateY(-50%);
   width: 50px;
-  height: 166.25px;
+  height: var(--score-art-height);
   padding: 0;
   border: 0;
   background: none;
@@ -58,7 +60,18 @@
   overflow: visible;
 }
 .in-battle .match-crowns.native-score-ready {
-  top: 50%;
+  /* Keep the native midpoint where there is room between the timer and tools. */
+  --score-bottom-clearance: 54px;
+  --score-height: min(
+    var(--score-art-height),
+    100% - var(--score-top-clearance) - var(--score-bottom-clearance)
+  );
+  top: clamp(
+    var(--score-top-clearance) + var(--score-height) / 2,
+    50%,
+    100% - var(--score-bottom-clearance) - var(--score-height) / 2
+  );
+  height: var(--score-height);
 }
 @media (max-width: 480px) {
   .match-timer.native-timer-ready {
@@ -66,9 +79,10 @@
     height: 52.5px;
   }
   .match-crowns.native-score-ready {
+    --score-art-height: 146.3px;
+    --score-top-clearance: 65px;
     right: 0;
     width: 44px;
-    height: 146.3px;
   }
 }
 @media (orientation: landscape) and (max-height: 540px) {
@@ -77,9 +91,10 @@
     height: 52.5px;
   }
   .match-crowns.native-score-ready {
+    --score-art-height: 115.5px;
+    --score-top-clearance: 63px;
     right: 3px;
     width: 44px;
-    height: 115.5px;
   }
 }
 

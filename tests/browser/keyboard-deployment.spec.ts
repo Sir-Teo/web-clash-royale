@@ -113,6 +113,55 @@ test("keyboard targeting previews a troop, records the chosen tile and deploys o
   expect(errors).toEqual([]);
 });
 
+test("placement feedback stays inside a rotating arena without measuring the label each frame", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 320, height: 300 });
+  await select(page, "knight");
+  const label = page.locator(".placement-feedback");
+  await expect(label).toHaveText("Knight · Level 11");
+  await label.evaluate((element) => {
+    const height = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      "offsetHeight",
+    )!.get!;
+    let reads = 0;
+    Object.defineProperty(element, "offsetHeight", {
+      get() {
+        element.setAttribute("data-height-reads", String(++reads));
+        return height.call(element);
+      },
+    });
+  });
+  const expectContained = async () => {
+    await expect
+      .poll(() =>
+        label.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          const arena = element.parentElement!.getBoundingClientRect();
+          return Math.min(
+            box.left - arena.left,
+            arena.right - box.right,
+            box.top - arena.top,
+            arena.bottom - box.bottom,
+          );
+        }),
+      )
+      .toBeGreaterThanOrEqual(7.5);
+  };
+  await expectContained();
+  for (let i = 0; i < 5; i++) await page.keyboard.press("Shift+ArrowRight");
+  for (let i = 0; i < 9; i++) await page.keyboard.press("Shift+ArrowUp");
+  await expect(label).toHaveClass(/invalid/);
+  await expect(label).toContainText("your side");
+  await expectContained();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expectContained();
+  expect((await state(page)).placement.point).toEqual({ x: 17.5, y: 6 });
+  await expect(label).not.toHaveAttribute("data-height-reads", /\d+/);
+});
+
 test("keyboard placement retains elixir, territory and occupied-tile checks and stops while paused", async ({
   page,
 }) => {

@@ -1,5 +1,9 @@
 import { preloadNativeImages } from "./native-assets";
-import { renderRetainedNativeFrame, type NativeData } from "./native";
+import {
+  freezeNativeArtwork,
+  renderRetainedNativeFrame,
+  type NativeData,
+} from "./native";
 export { textureMatrix } from "./native";
 import type { Mode } from "../game/engine";
 
@@ -108,6 +112,7 @@ export class NativeAnnouncements {
         document.fonts.load('40px "Supercell Magic"'),
         preloadNativeImages(data, `${import.meta.env.BASE_URL}assets/ui`),
       ]);
+      freezeNativeArtwork(data);
       this.data = data;
       this.signature = "";
     } catch (error) {

@@ -123,6 +123,49 @@ test("swaps saved and curated sources with retained pace and focus, clearing res
   await expect(own(page)).toHaveValue("curated:7");
   await expect(enemy(page)).toHaveValue("19");
   expect(await saved(page)).toEqual(before);
+
+  await page.setViewportSize({ width: 320, height: 300 });
+  const speed = page.getByRole("combobox", {
+    name: "Practice speed",
+    exact: true,
+  });
+  await speed.selectOption("2");
+  await page.locator("#practice-search").fill("no such matchup");
+  const random = page.getByRole("button", {
+    name: "Random matchup",
+    exact: true,
+  });
+  const controls = await page
+    .locator(
+      "#practice-deck, #practice-opponent, #practice-speed, #random-practice-matchup, #swap-practice-decks",
+    )
+    .elementHandles();
+  await random.evaluate((button) => button.scrollIntoView({ block: "center" }));
+  if (info.project.use.hasTouch) await random.tap();
+  else await random.click();
+  await expect(random).toBeFocused();
+  await expect(swap(page)).toBeEnabled();
+  await expect(own(page)).toHaveValue("curated:0");
+  await expect(enemy(page)).toHaveValue("1");
+  await expect(pace(page)).toHaveValue("double");
+  await expect(speed).toHaveValue("2");
+  expect(await cards(page, "yours")).toEqual(SOLO_OPPONENTS[0].deck);
+  expect(await cards(page, "opponent")).toEqual(SOLO_OPPONENTS[1].deck);
+  expect(
+    await page.evaluate(
+      (nodes) => nodes.every((node) => node.isConnected),
+      controls,
+    ),
+  ).toBe(true);
+  expect(
+    await random.evaluate((button) => {
+      const { x, y, width, height } = button.getBoundingClientRect();
+      return button.contains(
+        document.elementFromPoint(x + width / 2, y + height / 2),
+      );
+    }),
+  ).toBe(true);
+  expect(await saved(page)).toEqual(before);
 });
 
 test("plays the swapped roles and retains their identities when changing the next matchup", async ({

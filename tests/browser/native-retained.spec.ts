@@ -14,10 +14,15 @@ test("retained elixir frames match rebuilt SVG through forward and backward play
   await ready(page);
   const result = await page.evaluate(async () => {
     const path = "/src/ui/native.ts";
-    const { renderNativeFrame, renderRetainedNativeFrame } = await import(path);
+    const {
+      freezeNativeArtwork,
+      renderNativeFrame,
+      renderRetainedNativeFrame,
+    } = await import(path);
     const data = await fetch("/assets/ui/elixir/elixir.json").then((r) =>
       r.json(),
     );
+    freezeNativeArtwork(data);
     let frames = 0,
       reused = 0;
     const mismatches: string[] = [];
@@ -197,6 +202,67 @@ test("retained frames rebuild for edited artwork, text, options and replaced hos
   ]);
 });
 
+test("retained artwork rebuilds when identical shapes use different slice overlaps", async ({
+  page,
+}) => {
+  await ready(page);
+  const result = await page.evaluate(async () => {
+    const path = "/src/ui/native.ts";
+    const {
+      freezeNativeArtwork,
+      renderNativeFrame,
+      renderRetainedNativeFrame,
+    } = await import(path);
+    const shape = {
+      file: "elixir.png",
+      width: 10,
+      height: 10,
+      xy: [
+        [0, 0],
+        [10, 0],
+        [10, 10],
+        [0, 10],
+      ],
+      uv: [
+        [0, 0],
+        [10, 0],
+        [10, 10],
+        [0, 10],
+      ],
+    };
+    const part = {
+      shape: 1,
+      matrix: [1, 0, 0, 1, 0, 0],
+      color: [0, 0, 0, 255, 255, 255, 255, 255],
+    };
+    const data = {
+      shapes: { 1: shape, 2: shape },
+      texts: {},
+      translations: {},
+      audio: {},
+      clips: { demo: { fps: 30, frames: [[part], [{ ...part, shape: 2 }]] } },
+    };
+    freezeNativeArtwork(data);
+    const options = {
+      path: "/assets/ui/elixir",
+      prefix: "overlap",
+      viewBox: "0 0 10 10",
+      sliceOverlap: { 1: 0, 2: 0.25 },
+    };
+    const retained = document.createElement("div"),
+      reference = document.createElement("div");
+    renderRetainedNativeFrame(retained, data, "demo", 0, {}, options);
+    const original = retained.firstElementChild;
+    renderRetainedNativeFrame(retained, data, "demo", 1, {}, options);
+    renderNativeFrame(reference, data, "demo", 1, {}, options);
+    return {
+      rebuilt: original !== retained.firstElementChild,
+      matches: retained.innerHTML === reference.innerHTML,
+    };
+  });
+  expect(result).toEqual({ rebuilt: true, matches: true });
+});
+
 test("retained introductions, notices, crowns and endings match their full native timelines", async ({
   page,
 }) => {
@@ -206,19 +272,23 @@ test("retained introductions, notices, crowns and endings match their full nativ
     const nativePath = "/src/ui/native.ts",
       hudPath = "/src/ui/hud-data.ts",
       endingPath = "/src/ui/ending-data.ts";
-    const { renderNativeFrame, renderRetainedNativeFrame } = await import(
-      nativePath
-    );
+    const {
+      freezeNativeArtwork,
+      renderNativeFrame,
+      renderRetainedNativeFrame,
+    } = await import(nativePath);
     const { hudView } = await import(hudPath);
     const { endView } = await import(endingPath);
     let frames = 0,
       reused = 0;
     const mismatches: string[] = [];
     const loaded: Record<string, any> = {};
-    for (const name of ["intro", "hud", "ending", "announcements"])
+    for (const name of ["intro", "hud", "ending", "announcements"]) {
       loaded[name] = await fetch(
         `/assets/ui/${name === "announcements" ? name : name + "/" + name}.json`,
       ).then((r) => r.json());
+      freezeNativeArtwork(loaded[name]);
+    }
     function compareSequence(
       name: string,
       views: { data: any; clip: string; frame: number }[],
@@ -327,10 +397,15 @@ test("updated native filters and text reproduce rebuilt pixels", async ({
   await page.setViewportSize({ width: 390, height: 1000 });
   await page.evaluate(async () => {
     const path = "/src/ui/native.ts";
-    const { renderNativeFrame, renderRetainedNativeFrame } = await import(path);
+    const {
+      freezeNativeArtwork,
+      renderNativeFrame,
+      renderRetainedNativeFrame,
+    } = await import(path);
     const data = await fetch("/assets/ui/elixir/elixir.json").then((r) =>
       r.json(),
     );
+    freezeNativeArtwork(data);
     const overlay = document.createElement("div");
     overlay.id = "native-comparison";
     Object.assign(overlay.style, {

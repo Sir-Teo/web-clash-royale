@@ -1,8 +1,7 @@
 .card-trial-action {
   margin: 18px 0;
 }
-.card-trial-action > button,
-#card-trial-back {
+.card-trial-action > button {
   min-height: 44px;
   width: 100%;
 }
@@ -12,6 +11,102 @@
   font-size: 12px;
   line-height: 1.5;
 }
+.card-trial-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 14px;
+}
+.card-trial-footer .deck-composition {
+  margin: 0;
+}
 #card-trial-back {
-  margin-top: 18px;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding-inline: 12px;
+}
+@media (max-width: 720px), (orientation: landscape) and (max-height: 540px) {
+  .modal:has(> .card-trial) {
+    max-height: 100%;
+    max-width: 646px;
+    padding: 9px 14px;
+  }
+  .modal:has(> .card-trial) .modal-heading {
+    gap: 8px;
+    margin-bottom: 5px;
+  }
+  .modal:has(> .card-trial) .modal-heading h2 {
+    margin-top: 2px;
+    font-size: clamp(20px, 4vw, 25px);
+  }
+  .modal:has(> .card-trial) .close-modal {
+    width: 44px;
+    height: 44px;
+  }
+  .card-trial {
+    --trial-card-width: 56px;
+    container: card-trial / inline-size;
+  }
+  .card-trial > .room-note {
+    margin: 0 0 9px;
+    color: #b7c8da;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .card-trial .match-deck-grid {
+    justify-content: center;
+    gap: 8px;
+    max-width: calc(4 * var(--trial-card-width) + 24px);
+    margin-inline: auto;
+  }
+  .card-trial .match-deck-grid .game-card {
+    flex-basis: min(var(--trial-card-width), calc((100% - 24px) / 4));
+    width: auto;
+    min-height: 44px;
+    aspect-ratio: 142 / 177;
+  }
+  .card-trial .game-card:hover {
+    transform: none;
+  }
+  .card-trial-footer {
+    margin-top: 10px;
+  }
+}
+@media (max-height: 340px) {
+  .modal:has(> .card-trial) {
+    padding-block: 7px;
+  }
+  .modal:has(> .card-trial) .modal-heading {
+    margin-bottom: 4px;
+  }
+  .card-trial {
+    --trial-card-width: 52px;
+  }
+  .card-trial > .room-note {
+    margin-bottom: 6px;
+  }
+  .card-trial .match-deck-grid {
+    row-gap: 6px;
+  }
+  .card-trial-footer {
+    margin-top: 8px;
+  }
+  #card-trial-back {
+    padding-block: 10px;
+  }
+}
+@container card-trial (min-width: 408px) {
+  .card-trial .match-deck-grid {
+    max-width: none;
+  }
+  .card-trial .match-deck-grid .game-card {
+    flex-basis: min(70px, calc((100% - 56px) / 8));
+  }
+}
+@media (hover: none) {
+  .card-trial .game-card:hover {
+    filter: none;
+    transform: none;
+  }
 }

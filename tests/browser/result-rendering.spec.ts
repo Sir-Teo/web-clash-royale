@@ -6,7 +6,7 @@ import {
 } from "./native-assets";
 
 test.use({ serviceWorkers: "block" });
-test.setTimeout(150000);
+test.describe.configure({ timeout: 150000 });
 const key = "browser-royale.profile.v1";
 const state = (page: Page) =>
   page.evaluate(() => (window as any).__arena?.state ?? {});
@@ -18,24 +18,37 @@ const game = (s: any) => ({
   actions: s.actions,
   winner: s.winner,
 });
-const pixels = (page: Page) =>
+const pixels = (page: Page, path?: string) =>
   page.locator("#arena-canvas canvas").screenshot({
+    path,
     style: "#modal-root, #toast { visibility: hidden !important; }",
     animations: "disabled",
   });
-async function result(page: Page) {
+const framebuffer = (page: Page) =>
+  page.locator("#arena-canvas canvas").evaluate((canvas: HTMLCanvasElement) => {
+    const gl = canvas.getContext("webgl2")!;
+    return {
+      buffer: [gl.drawingBufferWidth, gl.drawingBufferHeight],
+      viewport: Array.from(gl.getParameter(gl.VIEWPORT) as Int32Array).slice(2),
+    };
+  });
+async function result(page: Page, victory = false) {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.addInitScript((key) => {
-    localStorage.setItem(
-      key,
-      JSON.stringify({
-        version: 1,
-        seenTutorial: true,
-        sound: false,
-        music: false,
-      }),
-    );
-  }, key);
+  await page.addInitScript(
+    ({ key, victory }) => {
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          version: 1,
+          seenTutorial: true,
+          sound: false,
+          music: false,
+          wins: victory ? 4 : 0,
+        }),
+      );
+    },
+    { key, victory },
+  );
   await page.goto("/");
   await expect
     .poll(
@@ -52,12 +65,32 @@ async function result(page: Page) {
       { timeout: 90000 },
     )
     .toEqual([expectedAnimations, expectedCards, expectedEffects, 5, false]);
+  if (victory)
+    await page.evaluate(async () => {
+      const path = "/src/game/engine.ts";
+      const { Battle } = (await import(
+        path
+      )) as typeof import("../../src/game/engine");
+      const step = Battle.prototype.step;
+      Battle.prototype.step = function (this: InstanceType<typeof Battle>) {
+        step.call(this);
+        Battle.prototype.step = step;
+        this.players.blue.crowns = 3;
+        this.finish("blue", "King Tower destroyed");
+      };
+    });
   await page.locator("#battle-button").click();
   await expect
     .poll(async () => (await state(page)).intro.blocking, { timeout: 30000 })
     .toBe(false);
-  await page.getByRole("button", { name: "Pause battle", exact: true }).click();
-  await page.getByRole("button", { name: "Leave battle", exact: true }).click();
+  if (!victory) {
+    await page
+      .getByRole("button", { name: "Pause battle", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Leave battle", exact: true })
+      .click();
+  }
   await expect(page.locator("#return-home")).toBeVisible({ timeout: 20000 });
   await page.evaluate(
     () =>
@@ -79,6 +112,49 @@ async function quiet(page: Page) {
   expect(after.frameLoopRunning).toBe(true);
   return after;
 }
+
+test("ranked victory fits all three rewards and result actions on compact phones", async ({
+  page,
+}, info) => {
+  test.skip(
+    !!process.env.ARENA_PRODUCTION,
+    "Uses a deterministic development battle outcome",
+  );
+  await page.setViewportSize({ width: 320, height: 568 });
+  await result(page, true);
+  const dialog = page.getByRole("dialog", { name: "Victory is yours!" });
+  const rewards = dialog.locator(".result-rewards");
+  const chest = rewards.getByRole("img", { name: "magical chest" });
+  await expect(rewards.locator(":scope > div")).toHaveCount(3);
+  await expect(chest).toBeVisible();
+  await chest.evaluate((element: HTMLImageElement) => element.decode());
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 568, height: 320 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect
+      .poll(() =>
+        rewards.evaluate((row) => {
+          const area = row.getBoundingClientRect();
+          return [...row.children].map((cell) => {
+            const box = cell.getBoundingClientRect();
+            return box.left >= area.left - 0.5 && box.right <= area.right + 0.5;
+          });
+        }),
+      )
+      .toEqual([true, true, true]);
+    for (const action of ["Battle again", "Watch replay", "Back to arena"]) {
+      const button = dialog.getByRole("button", { name: action, exact: true });
+      await button.scrollIntoViewIfNeeded();
+      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await rewards.scrollIntoViewIfNeeded();
+    await rewards.screenshot({
+      path: info.outputPath(`victory-rewards-${viewport.width}.png`),
+    });
+  }
+});
 
 test("the result dialog retains its arena and redraws on page restoration, reduced motion and resize", async ({
   page,
@@ -139,11 +215,21 @@ test("the result dialog retains its arena and redraws on page restoration, reduc
 
 test("a result survives WebGL recovery, then Battle again starts a live arena", async ({
   page,
-}) => {
+}, info) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  if (info.project.name !== "desktop")
+    await page.setViewportSize({ width: 568, height: 320 });
   await result(page);
+  const watch = page.locator("#watch-replay");
+  const retry = page.getByRole("button", { name: "Battle again", exact: true });
+  const notice = page.getByRole("dialog").locator("#result-graphics-note");
+  await expect(notice).toBeHidden();
   const held = await quiet(page);
+  const before = await pixels(page, info.outputPath("result-arena-before.png"));
+  const buffer = await framebuffer(page);
+  await watch.focus();
+  await expect(watch).toBeFocused();
   const saved = await page.evaluate((key) => localStorage.getItem(key), key);
   expect(
     await page.locator("#arena-canvas canvas").evaluate((element) => {
@@ -158,6 +244,34 @@ test("a result survives WebGL recovery, then Battle again starts a live arena", 
   await expect
     .poll(async () => (await state(page)).graphicsAvailable)
     .toBe(false);
+  await expect(notice).toContainText("Graphics interrupted");
+  await expect(watch).toBeDisabled();
+  await expect(retry).toBeDisabled();
+  await expect(watch).toBeFocused();
+  await expect(page.locator("#return-home")).toBeEnabled();
+  await watch.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.locator(".replay-controls")).toBeHidden();
+  if (info.project.name !== "desktop") {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await notice.scrollIntoViewIfNeeded();
+    expect(
+      await notice.evaluate((element) => {
+        const { left, right, top, bottom } = element.getBoundingClientRect();
+        const dialog = element.closest(".modal")!.getBoundingClientRect();
+        return (
+          left >= dialog.left &&
+          right <= dialog.right &&
+          top >= dialog.top &&
+          bottom <= dialog.bottom
+        );
+      }),
+    ).toBe(true);
+    await page.setViewportSize({ width: 568, height: 320 });
+  }
+  await notice.screenshot({
+    path: info.outputPath("result-recovery-notice.png"),
+  });
   expect(game(await state(page))).toEqual(game(held));
   await page.evaluate(() => (window as any).__resultContext.restoreContext());
   await expect
@@ -166,11 +280,22 @@ test("a result survives WebGL recovery, then Battle again starts a live arena", 
   const restored = await quiet(page);
   expect(game(restored)).toEqual(game(held));
   expect(restored.destruction.time).toBe(held.destruction.time);
+  await expect(notice).toBeHidden();
+  await expect(watch).toBeEnabled();
+  await expect(watch).toBeFocused();
+  expect(await framebuffer(page)).toEqual(buffer);
+  expect(buffer.viewport).toEqual(buffer.buffer);
+  expect(
+    (await pixels(page, info.outputPath("result-arena-restored.png"))).equals(
+      before,
+    ),
+    "restored result arena pixels",
+  ).toBe(true);
   await expect(page.locator("#return-home")).toBeVisible();
   expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBe(
     saved,
   );
-  await page.getByRole("button", { name: "Battle again", exact: true }).click();
+  await retry.click();
   await expect.poll(async () => (await state(page)).winner).toBeNull();
   await expect
     .poll(async () => (await state(page)).renderedFrames)

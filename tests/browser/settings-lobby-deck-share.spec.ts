@@ -137,14 +137,16 @@ test("shares an unsaved session deck with manual copy and ignores a late clipboa
   expect(attempts).toBeGreaterThan(0);
   const sessionDeck: CardId[] = [...reversed];
   sessionDeck[0] = "knight";
+  await page.setViewportSize({ width: 320, height: 300 });
   const share = page.locator("#share-deck");
   await share.click();
   const field = page.locator("#battle-deck-code-value");
   await expect(field).toHaveValue(encodeDeckCode(sessionDeck));
   await page.locator("#copy-battle-deck-code").click();
-  await expect(page.locator("#battle-code-status")).toHaveText(
-    "Select and copy the code above.",
-  );
+  const status = page.locator("#battle-code-status");
+  await expect(status).toHaveText("Select and copy the code above.");
+  await expect(status).toBeInViewport({ ratio: 1 });
+  await expect(field).toBeInViewport({ ratio: 1 });
   await expect(field).toBeFocused();
   expect(
     await field.evaluate((e: HTMLTextAreaElement) => [

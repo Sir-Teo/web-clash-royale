@@ -120,6 +120,7 @@ export function renderNativeFrame(
     path: string;
     viewBox: string;
     prefix: string;
+    ariaLabel?: string;
     fit?: boolean;
     omit?: string[];
     bind?: boolean;
@@ -188,17 +189,58 @@ export function renderNativeFrame(
     )
     .join("");
   host.innerHTML = `<svg viewBox="${options.viewBox}" aria-hidden="true"${options.stretch ? ' preserveAspectRatio="none"' : ""}>${options.transform ? `<g transform="${options.transform}">${content}</g>` : content}</svg>`;
-  host.setAttribute("aria-label", labels.join(" ") || "Battle introduction");
+  setAttribute(
+    host,
+    "aria-label",
+    options.ariaLabel ?? (labels.join(" ") || "Battle introduction"),
+  );
 }
 
 type FrameOptions = Parameters<typeof renderNativeFrame>[5];
 interface RetainedFrame {
   signature: string;
+  artwork: string[];
   label: string;
   update: ((part: Part) => void)[];
 }
 // Removed SVGs release their cached bindings along with the detached tree.
 const retainedFrames = new WeakMap<Element, RetainedFrame>();
+const frozenArtwork = new WeakMap<Shape | TextStyle, string | null>();
+
+/** Freeze loaded geometry and styles without freezing the surrounding views. */
+export function freezeNativeArtwork(data: NativeData) {
+  const freezeShape = (shape: Shape) => {
+    if (frozenArtwork.has(shape)) return;
+    for (const points of [shape.xy, shape.uv]) {
+      // Compound shapes have their geometry in polygons, not on the parent.
+      if (!points) continue;
+      for (const point of points) Object.freeze(point);
+      Object.freeze(points);
+    }
+    if (shape.polygons) {
+      for (const polygon of shape.polygons) freezeShape(polygon);
+      Object.freeze(shape.polygons);
+    }
+    Object.freeze(shape);
+    frozenArtwork.set(shape, null);
+  };
+  for (const shape of Object.values(data.shapes)) freezeShape(shape);
+  for (const style of Object.values(data.texts)) {
+    if (frozenArtwork.has(style)) continue;
+    Object.freeze(style.bounds);
+    Object.freeze(style);
+    frozenArtwork.set(style, null);
+  }
+}
+
+function artworkKey(art: Shape | TextStyle) {
+  const cached = frozenArtwork.get(art);
+  if (cached != null) return cached;
+  const key = JSON.stringify(art);
+  if (cached === null) frozenArtwork.set(art, key);
+  return key;
+}
+
 const tinted = (part: Part) =>
   !(
     part.color.slice(0, 3).every((n) => n === 0) &&
@@ -269,8 +311,15 @@ export function renderRetainedNativeFrame(
     if (text === "") return [];
     return [{ part, index, text }];
   });
-  // Include geometry values, rather than object identity: native layout code
-  // can change points, UVs, files or text styles in place between calls.
+  // Compare artwork separately so large geometry keys are not serialized into
+  // the frame signature again. Unfrozen artwork is still checked by value.
+  const artwork = parts.map(({ part }) =>
+    artworkKey(
+      part.text !== undefined
+        ? data.texts[part.text]
+        : data.shapes[part.shape!],
+    ),
+  );
   const signature = JSON.stringify([
     name,
     options,
@@ -278,10 +327,8 @@ export function renderRetainedNativeFrame(
       index,
       part.binding,
       text,
-      part.text !== undefined
-        ? data.texts[part.text]
-        : data.shapes[part.shape!],
       part.text !== undefined ? null : tinted(part),
+      part.text !== undefined ? 0 : (options.sliceOverlap?.[part.shape!] ?? 0),
     ]),
   ]);
   const current = host.firstElementChild;
@@ -289,7 +336,8 @@ export function renderRetainedNativeFrame(
   if (
     retained &&
     retained.signature === signature &&
-    host.childNodes.length === 1
+    host.childNodes.length === 1 &&
+    artwork.every((key, index) => key === retained.artwork[index])
   ) {
     for (let i = 0; i < parts.length; i++) retained.update[i](parts[i].part);
     setAttribute(host, "aria-label", retained.label);
@@ -300,6 +348,7 @@ export function renderRetainedNativeFrame(
   const root = options.transform ? svg.firstElementChild! : svg;
   retainedFrames.set(svg, {
     signature,
+    artwork,
     label: host.getAttribute("aria-label")!,
     update: parts.map(({ part }, index) =>
       retainPart(

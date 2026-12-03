@@ -57,7 +57,7 @@ import "./ui/elixir.css";
 import { NativeCards, nativeCardArt } from "./ui/cards";
 import "./ui/cards.css";
 import {
-  createIcons,
+  createElement,
   Crown,
   Swords,
   Layers2,
@@ -90,6 +90,7 @@ import {
   PackageOpen,
   Plus,
   Check,
+  CalendarDays,
   RotateCcw,
   RotateCw,
   Target,
@@ -106,52 +107,53 @@ import {
   MonitorX,
 } from "lucide";
 const icons = {
-  Crown,
-  Swords,
-  Layers2,
-  Copy,
-  History,
-  Coins,
-  Volume2,
-  VolumeX,
-  Shield,
-  Pencil,
-  Trophy,
-  LockKeyhole,
-  HardDriveDownload,
-  Upload,
-  ChevronDown,
-  Settings2,
-  ChevronRight,
-  ShieldCheck,
-  Smile,
-  Pause,
-  Play,
-  ArrowUpRight,
-  ScrollText,
-  Droplet,
-  Timer,
-  ArrowRight,
-  ArrowLeftRight,
-  ExternalLink,
-  X,
-  PackageOpen,
-  Plus,
-  Check,
-  RotateCcw,
-  RotateCw,
-  Target,
-  CircleCheck,
-  Heart,
-  Scan,
-  Crosshair,
-  Users,
-  Search,
-  Equal,
-  Music2,
-  Maximize,
-  Expand,
-  MonitorX,
+  crown: Crown,
+  swords: Swords,
+  "layers-2": Layers2,
+  copy: Copy,
+  history: History,
+  coins: Coins,
+  "volume-2": Volume2,
+  "volume-x": VolumeX,
+  shield: Shield,
+  pencil: Pencil,
+  trophy: Trophy,
+  "lock-keyhole": LockKeyhole,
+  "hard-drive-download": HardDriveDownload,
+  upload: Upload,
+  "chevron-down": ChevronDown,
+  "settings-2": Settings2,
+  "chevron-right": ChevronRight,
+  "shield-check": ShieldCheck,
+  smile: Smile,
+  pause: Pause,
+  play: Play,
+  "arrow-up-right": ArrowUpRight,
+  "scroll-text": ScrollText,
+  droplet: Droplet,
+  timer: Timer,
+  "arrow-right": ArrowRight,
+  "arrow-left-right": ArrowLeftRight,
+  "external-link": ExternalLink,
+  x: X,
+  "package-open": PackageOpen,
+  plus: Plus,
+  check: Check,
+  "calendar-days": CalendarDays,
+  "rotate-ccw": RotateCcw,
+  "rotate-cw": RotateCw,
+  target: Target,
+  "circle-check": CircleCheck,
+  heart: Heart,
+  scan: Scan,
+  crosshair: Crosshair,
+  users: Users,
+  search: Search,
+  equal: Equal,
+  "music-2": Music2,
+  maximize: Maximize,
+  expand: Expand,
+  "monitor-x": MonitorX,
 };
 import { Arena } from "./render/arena";
 import {
@@ -233,8 +235,24 @@ import { setAttribute, setText } from "./ui/dom";
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) =>
   document.querySelector<T>(s)!;
-const icon = (name: string, cls = "") =>
-  `<i data-lucide="${name}" class="${cls}"></i>`;
+const iconMarkup = new Map<keyof typeof icons, string>();
+function icon(name: keyof typeof icons) {
+  const cached = iconMarkup.get(name);
+  if (cached !== undefined) return cached;
+  const [tag, attrs, children] = icons[name];
+  const markup = createElement([
+    tag,
+    {
+      ...attrs,
+      "data-lucide": name,
+      "stroke-width": 1.8,
+      class: `lucide lucide-${name}`,
+    },
+    children,
+  ]).outerHTML;
+  iconMarkup.set(name, markup);
+  return markup;
+}
 const esc = (s: string) =>
   s.replace(
     /[&<>"']/g,
@@ -338,6 +356,7 @@ let historyReturn: {
   panel: number;
   list: number;
   focus: string;
+  viewport: string;
 } | null = null;
 // Rows belong to their builder grid, including during a read-only inspection.
 const collectionRows = new WeakMap<HTMLElement, Map<CardId, HTMLDivElement>>();
@@ -379,31 +398,34 @@ $("#app").innerHTML = `
     <div class="local-save">${icon("hard-drive-download")}<div><b>YOUR PROGRESS, SAVED</b><span>Stored on this browser</span></div><i></i></div>
    </aside>
    <main class="arena-panel">
-    <div class="arena-heading"><div><span class="eyebrow">ARENA 1</span><h1>Goblin Stadium</h1></div><button class="mode-select">${icon("swords")}<span id="mode-name">Classic 1v1</span>${icon("chevron-down")}</button><button class="icon-button hidden" id="replay-side" aria-label="View opponent side" aria-pressed="false" aria-controls="arena-canvas" title="View opponent side">${icon("arrow-left-right")}</button><button class="icon-button" id="arena-settings" aria-label="Battle settings">${icon("settings-2")}</button></div>
+    <div class="arena-heading"><div><span class="eyebrow">ARENA 1</span><h1>Goblin Stadium</h1></div><button class="mode-select" aria-haspopup="dialog" aria-labelledby="mode-label mode-name">${icon("swords")}<span id="mode-label" class="sr-only">Battle mode:</span><span id="mode-name">Classic 1v1</span>${icon("chevron-down")}</button><button class="icon-button hidden" id="replay-side" aria-label="View opponent side" aria-pressed="false" aria-controls="arena-canvas" title="View opponent side">${icon("arrow-left-right")}</button><button class="icon-button" id="arena-settings" aria-label="Battle settings">${icon("settings-2")}</button></div>
     <div class="arena-stage" id="arena-stage"><div class="arena-vignette"></div><div class="arena-canvas" id="arena-canvas"></div><p class="keyboard-deployment-a11y" id="keyboard-deployment-instructions">Battle controls: keys 1 through 4 select a card. Arrow keys aim in half-tile steps. Hold Shift for two-tile steps. Enter deploys. Escape cancels a selection or pauses. Space pauses. M toggles sound effects. Question mark opens controls. Tab leaves the battlefield.</p><p class="keyboard-deployment-a11y" id="keyboard-deployment-status" role="status" aria-live="polite" aria-atomic="true"></p>
      <div class="arena-corner top-left"></div><div class="arena-corner bottom-right"></div>
      <div class="lobby-badge"><span class="live-dot"></span> THE ARENA IS YOURS</div>
      <div class="lobby-bottom"><div class="battle-button-wrap"><span class="battle-flare"></span><button id="battle-button" class="battle-button">${icon("swords")} BATTLE ${icon("chevron-right")}</button></div><button id="friend-button" class="friend-button">${icon("users")} Play with a friend</button><span class="battle-caption">${icon("shield-check")} Level 11 cards <span>·</span> Offline AI opponent</span></div>
-     <div class="match-top hidden"><div class="competitor enemy"><span class="mini-shield red">${icon("shield")}</span><div><b>Royal Trainer</b><span>Training guild</span></div></div><div class="match-timer"><span id="phase-label">TIME LEFT</span><b id="match-clock">3:00</b></div></div>
+     <div class="match-top hidden"><div class="competitor enemy"><span class="mini-shield red">${icon("shield")}</span><div><b>Royal Trainer</b><span>Training guild</span></div></div><div class="match-timer"><span id="phase-label">TIME LEFT</span><b id="match-clock">3:00</b></div><div id="connection-status" class="connection-status hidden" role="status"></div></div>
      <div class="match-crowns hidden"><div class="red">${icon("crown")}<b id="red-crowns">0</b></div><span>:</span><div class="blue"><b id="blue-crowns">0</b>${icon("crown")}</div></div>
      <div class="match-bottom hidden"><div class="competitor"><span class="mini-shield blue">${icon("shield")}</span><div><b class="player-name">${esc(profile.name)}</b><span>Browser kingdom</span></div></div><div class="battle-tools"><button id="battle-sound-button" class="small-icon" aria-label="${profile.sound ? "Mute sound effects" : "Enable sound effects"}" aria-keyshortcuts="m" title="Sound effects (M)">${icon(profile.sound ? "volume-2" : "volume-x")}</button><button id="emote-button" class="small-icon" aria-label="King emotes">${icon("smile")}</button><button id="pause-button" class="small-icon" aria-label="Pause battle">${icon("pause")}</button></div></div>
-     <div id="connection-status" class="connection-status hidden" role="status"></div><div id="deploy-hint" class="deploy-hint hidden">Select a card to deploy</div>
+     <div id="deploy-hint" class="deploy-hint hidden">Select a card to deploy</div>
      <div class="battle-announcements hidden" id="battle-announcements" role="img" aria-label="Battle announcement"></div>
      <div class="battle-intro hidden" id="battle-intro" role="img" aria-label="Battle introduction"></div>
      <section class="battle-ending hidden" id="battle-ending" aria-label="Battle ended"></section>
      <div id="emote-layer"></div><div id="connection-warning"></div><p id="graphics-warning" class="graphics-warning" role="status" aria-live="polite" aria-atomic="true" hidden></p>
     </div>
-    <div id="lobby-footer" class="chest-tray"><div class="chest-heading"><span>VICTORY CHESTS</span><b id="chest-count">0 / 4</b></div><div class="chest-slots" id="chest-slots"></div></div>
+    <div id="lobby-footer" class="chest-tray"><div class="chest-heading"><h3 id="chest-title" tabindex="-1">Victory chests</h3><b id="chest-count">0 / 4</b></div><div class="chest-slots" id="chest-slots"></div></div>
     <div id="battle-tray" class="battle-tray hidden"><div class="hand-row"><div class="next-card"><span>NEXT</span><div class="next-card-picture" data-native-card="" data-card-variant="thumbnail"><img id="next-card-img" alt="Next card"/>${nativeCardArt}</div><div class="native-next-cost" data-native-card="" data-card-variant="cost"><b id="next-card-cost"></b>${nativeCardArt}</div></div><div class="hand" id="hand"></div></div><div class="elixir-row">${elixirMarkup}</div><div class="tray-caption"><span id="hand-caption">Select a card, then tap your side of the arena</span><span><kbd>1</kbd>–<kbd>4</kbd> SELECT</span></div></div>
-    <div class="replay-controls hidden" role="group" aria-label="Replay controls"><div class="replay-position"><span id="replay-clock">0:00 / 0:00</span><input id="replay-seek" aria-label="Replay timeline" aria-describedby="replay-keyboard-help" type="range" min="0" max="100" step="0.01" value="0"/></div><div class="replay-actions"><button id="replay-back" class="icon-button replay-jump" aria-label="Back 10 seconds" title="Back 10 seconds (Left arrow)">${icon("rotate-ccw")}<span>10</span></button><button id="replay-play" class="icon-button" aria-label="Pause replay">${icon("pause")}</button><button id="replay-forward" class="icon-button replay-jump" aria-label="Forward 10 seconds" title="Forward 10 seconds (Right arrow)">${icon("rotate-cw")}<span>10</span></button><button id="replay-speed" class="text-button" aria-label="Playback speed: 1×">1×</button><label class="text-button replay-plays" title="Jump to a recorded card play"><span aria-hidden="true">Plays</span><select id="replay-plays" aria-label="Card plays"><option value="">No recorded plays</option></select></label><button id="replay-exit" class="text-button">Exit</button></div><span id="replay-frame-feedback" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></span><span id="replay-keyboard-help" class="sr-only">Outside controls: Left or Right arrow skips ten seconds; hold Shift for one-second steps. Home goes to the beginning and End to the end. Square brackets jump to the previous or next card play. Comma and Period step back or forward one frame and pause playback. Minus slows playback; Plus or Equals speeds it up. M toggles sound effects. Space pauses, resumes or restarts a completed replay. Question mark opens controls. Keys 1 through 4 inspect hand cards. Tab to a hand card and press Enter or Space to inspect its current stats.</span></div>
+    <div class="replay-controls hidden" role="group" aria-label="Replay controls"><div class="replay-position"><span id="replay-clock">0:00 / 0:00</span><div class="replay-timeline"><input id="replay-seek" aria-label="Replay timeline" aria-describedby="replay-timeline-help replay-keyboard-help" type="range" min="0" max="100" step="any" value="0"/></div></div><div class="replay-actions"><button id="replay-back" class="icon-button replay-jump" aria-label="Back 10 seconds" title="Back 10 seconds (Left arrow)">${icon("rotate-ccw")}<span>10</span></button><button id="replay-play" class="icon-button" aria-label="Pause replay">${icon("pause")}</button><button id="replay-forward" class="icon-button replay-jump" aria-label="Forward 10 seconds" title="Forward 10 seconds (Right arrow)">${icon("rotate-cw")}<span>10</span></button><button id="replay-speed" class="text-button" aria-label="Playback speed: 1×">1×</button><label class="text-button replay-plays" title="Jump to a recorded card play"><span aria-hidden="true">Plays</span><select id="replay-plays" aria-label="Card plays"><option value="">No recorded plays</option></select></label><button id="replay-exit" class="text-button">Exit</button></div><span id="replay-frame-feedback" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></span><span id="replay-timeline-help" class="sr-only">On the timeline, arrow keys step one frame without changing playback state.</span><span id="replay-keyboard-help" class="sr-only">Outside controls: Left or Right arrow skips ten seconds; hold Shift for one-second steps. Home goes to the beginning and End to the end. Square brackets jump to the previous or next card play. Comma and Period step back or forward one frame and pause playback. Minus slows playback; Plus or Equals speeds it up. M toggles sound effects. Space pauses, resumes or restarts a completed replay. Question mark opens controls. Keys 1 through 4 inspect hand cards. Tab to a hand card and press Enter or Space to inspect its current stats.</span></div>
    </main>
-   <aside class="right-sidebar"><section class="deck-panel panel"><div class="section-heading"><div><span class="eyebrow">YOUR WINNING EIGHT</span><h3>Battle deck</h3></div><span class="deck-number">01</span></div><div class="deck-tabs" id="deck-tabs"></div><div class="deck-grid" id="deck-preview"></div><div class="deck-summary"><span><i class="tiny-drop"></i> Average elixir <b id="average-elixir">3.5</b></span><span>8 / 8</span></div><button id="edit-deck" class="secondary-button">${icon("layers-2")} Edit deck ${icon("arrow-up-right")}</button><button id="share-deck" class="secondary-button" aria-label="Share battle deck code">${icon("copy")} Share code</button></section>
+   <aside class="right-sidebar"><section class="deck-panel panel"><div class="section-heading"><div><span class="eyebrow">YOUR WINNING EIGHT</span><h3>Battle deck</h3></div><span class="deck-number">01</span></div><div class="deck-tabs" id="deck-tabs" role="group" aria-label="Saved battle decks"></div><div class="deck-grid" id="deck-preview"></div><div class="deck-summary"><span><i class="tiny-drop"></i> Average elixir <b id="average-elixir">3.5</b></span><span>8 / 8</span></div><div class="deck-actions"><button id="edit-deck" class="secondary-button">${icon("layers-2")} Edit deck ${icon("arrow-up-right")}</button><button id="share-deck" class="secondary-button" aria-label="Share battle deck code">${icon("copy")} Share code</button></div></section>
     <section class="battle-brief panel"><div class="section-heading"><h3>Battle brief</h3>${icon("scroll-text")}</div><div class="brief-item"><span>${icon("crown")}</span><div><b>Take the crown</b><p>Destroy more towers. Take the King Tower for an instant win.</p></div></div><div class="brief-item"><span class="purple">${icon("droplet")}</span><div><b>Spend wisely</b><p>Elixir refills over time. Save some to defend your side.</p></div></div><div class="brief-item"><span class="blue">${icon("timer")}</span><div><b>Three minutes. One winner.</b><p>Tied? Two-minute sudden death. Elixir speeds up as time runs out.</p></div></div><button id="how-to-play" class="text-button">How to play ${icon("arrow-right")}</button></section>
    </aside>
   </div>
   <footer class="app-footer"><span><i></i> BUILT FOR THE BROWSER. MADE FOR THE CROWN.</span><button id="about-button">Independent fan project ${icon("external-link")}</button><span class="fps-label">WEB ARENA · v0.1</span></footer>
  </div><div id="modal-root"></div><div class="toast" id="toast" role="status"></div><div id="drag-card" class="drag-card hidden"></div>`;
 
+const replayTimeline = $(".replay-timeline");
+const replaySeek = $<HTMLInputElement>("#replay-seek");
+let paintedReplayProgress = 0;
 const nativeCards = new NativeCards();
 const updateHost = document.createElement("aside");
 updateHost.className = "offline-update";
@@ -482,10 +504,6 @@ announcements.onCue = (file, volume) => {
   if (graphicsAvailable) audio.play(file, volume);
 };
 
-function refreshIcons() {
-  nativeCards.hydrate();
-  createIcons({ icons, attrs: { "stroke-width": 1.8 } });
-}
 function toast(message: string, announce = true) {
   $("#toast").setAttribute("aria-hidden", String(!announce));
   $("#toast").textContent = message;
@@ -498,13 +516,17 @@ function toast(message: string, announce = true) {
 }
 function syncGraphicsStatus() {
   const warning = $("#graphics-warning");
+  const resultOpen = modalKey === "result";
   const message =
     screen === "lobby"
       ? "Graphics interrupted. Waiting for the arena to recover. Reload if it does not recover."
-      : multiplayer && !peerNetwork
-        ? "Graphics interrupted. Online battle continues. Recover graphics or surrender."
-        : "Graphics interrupted. Battle paused while the arena recovers. Reload if it does not recover.";
-  if (warning.hidden !== graphicsAvailable) warning.hidden = graphicsAvailable;
+      : screen === "replay"
+        ? "Graphics interrupted. Replay paused until the arena recovers."
+        : multiplayer && !peerNetwork
+          ? "Graphics interrupted. Online battle continues. Recover graphics or surrender."
+          : "Graphics interrupted. Battle paused while the arena recovers. Reload if it does not recover.";
+  const hideWarning = graphicsAvailable || resultOpen;
+  if (warning.hidden !== hideWarning) warning.hidden = hideWarning;
   if (warning.textContent !== message) warning.textContent = message;
   const battleButton = $<HTMLButtonElement>("#battle-button");
   if (battleButton.disabled !== !graphicsAvailable)
@@ -518,6 +540,32 @@ function syncGraphicsStatus() {
   const restart = document.querySelector<HTMLButtonElement>("#restart-practice");
   if (restart && restart.disabled !== !graphicsAvailable)
     restart.disabled = !graphicsAvailable;
+  if (resultOpen) {
+    const notice = $("#result-graphics-note");
+    if (notice.hidden !== graphicsAvailable) {
+      notice.hidden = graphicsAvailable;
+      setText(
+        notice,
+        graphicsAvailable
+          ? ""
+          : multiplayer
+            ? "Graphics interrupted. Wait for the arena to recover before watching the replay."
+            : "Graphics interrupted. Wait for the arena to recover before retrying or watching the replay.",
+      );
+      for (const control of multiplayer
+        ? ["#watch-replay"]
+        : ["#watch-replay", "#rematch"]) {
+        const button = $(control);
+        if (graphicsAvailable) {
+          button.removeAttribute("aria-disabled");
+          button.removeAttribute("aria-describedby");
+        } else {
+          setAttribute(button, "aria-disabled", "true");
+          setAttribute(button, "aria-describedby", notice.id);
+        }
+      }
+    }
+  }
   if (resume) {
     if (resume.disabled !== !graphicsAvailable)
       resume.disabled = !graphicsAvailable;
@@ -537,7 +585,13 @@ function syncGraphicsStatus() {
     }
   }
 }
-function modal(title: string, body: string, key = "generic", wide = false) {
+function modal(
+  title: string,
+  body: string,
+  key = "generic",
+  wide = false,
+  opener?: HTMLElement,
+) {
   if (
     !multiplayer &&
     !modalKey &&
@@ -551,11 +605,16 @@ function modal(title: string, body: string, key = "generic", wide = false) {
     audio.stopEffects();
   }
   modalKey = key;
-  modalFocus.render(key, () => {
-    $("#modal-root").innerHTML =
-      `<div class="modal-backdrop"><section class="modal ${wide ? "wide" : ""}" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-heading"><div><span class="eyebrow">BROWSER ARENA</span><h2 id="modal-title">${title}</h2></div><button class="icon-button close-modal" aria-label="Close dialog">${icon("x")}</button></div>${body}</section></div>`;
-  });
-  refreshIcons();
+  const root = $("#modal-root");
+  modalFocus.render(
+    key,
+    () => {
+      root.innerHTML =
+        `<div class="modal-backdrop"><section class="modal ${wide ? "wide" : ""}" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-heading"><div><span class="eyebrow">BROWSER ARENA</span><h2 id="modal-title">${title}</h2></div><button class="icon-button close-modal" aria-label="Close dialog">${icon("x")}</button></div>${body}</section></div>`;
+    },
+    opener,
+  );
+  nativeCards.hydrate(root);
   $(".close-modal").addEventListener("click", closeModal);
   $(".modal-backdrop").addEventListener("click", (e) => {
     if (e.target === $(".modal-backdrop")) closeModal();
@@ -563,14 +622,21 @@ function modal(title: string, body: string, key = "generic", wide = false) {
   syncGraphicsStatus();
 }
 function closeModal() {
+  const revealDeck = screen === "lobby" && !!modalKey;
   const wasResult = modalKey === "result";
   const wasPause = modalKey === "pause";
+  const wasChest = modalKey === "chest";
   modalKey = "";
   if (screen === "lobby") {
     practiceSetupBack = null;
     queueMicrotask(syncIdleProfile);
   }
   modalFocus.close();
+  if (revealDeck) revealLobbyDeckControl(document.activeElement);
+  if (wasChest)
+    document.activeElement
+      ?.closest(".chest-tray button, #chest-title")
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
   if (modalPausedBattle || wasPause) {
     modalPausedBattle = false;
     paused = false;
@@ -585,18 +651,36 @@ function closeModal() {
   if (screen === "battle" && !paused)
     arena.renderer.domElement.focus({ preventScroll: true });
 }
-function returnToModal(opener: HTMLElement) {
+function revealLobbyDeckControl(target: Element | null) {
+  if (!target?.matches(".deck-panel button")) return;
+  const { top, bottom } = target.getBoundingClientRect();
+  const nav = $(".primary-nav");
+  const visibleBottom =
+    getComputedStyle(nav).position === "fixed"
+      ? nav.getBoundingClientRect().top
+      : document.documentElement.clientHeight;
+  if (top < 8 || bottom > visibleBottom - 8)
+    target.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+const modalViewport = () => `${window.innerWidth}x${window.innerHeight}`;
+
+function returnToModal(opener: HTMLElement, nestedScroller?: HTMLElement) {
   const key = modalKey;
   const view = $("#modal-root").firstElementChild!;
   const panel = view.querySelector<HTMLElement>(".modal")!;
   const scroll = panel.scrollTop;
+  const nestedScroll = nestedScroller?.scrollTop ?? 0;
+  const viewport = modalViewport();
   return () => {
     modalKey = key;
     modalFocus.render(key, () => $("#modal-root").replaceChildren(view));
     nativeCards.hydrate(view);
     syncGraphicsStatus();
     panel.scrollTop = scroll;
+    if (nestedScroller) nestedScroller.scrollTop = nestedScroll;
     opener.focus({ preventScroll: true });
+    if (viewport !== modalViewport())
+      opener.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
 }
 function refreshProfile() {
@@ -617,18 +701,22 @@ function refreshProfile() {
   $("#road-progress").style.width =
     `${Math.min(100, (profile.trophies / 300) * 100)}%`;
   $("#road-count").textContent = `${Math.min(profile.trophies, 300)} / 300`;
-  $("#chest-count").textContent = `${profile.chests.length} / 4`;
-  $("#chest-slots").innerHTML = Array.from({ length: 4 }, (_, i) => {
-    const type = profile.chests[i];
-    return type
-      ? `<button class="chest-slot filled ${type}" data-chest="${i}"><img src="${import.meta.env.BASE_URL}assets/chests/${type}.png" alt="${type} chest"/><span>OPEN CHEST</span><b>${type}</b></button>`
-      : `<div class="chest-slot empty">${icon(i === 0 ? "package-open" : "plus")}<b>${i === 0 ? "Win a battle" : "Empty slot"}</b><span>${i === 0 ? "Earn your next chest" : "Ready for a reward"}</span></div>`;
-  }).join("");
-  document
-    .querySelectorAll<HTMLButtonElement>("[data-chest]")
-    .forEach((e) => (e.onclick = () => claimChest(Number(e.dataset.chest))));
+  const slots = $("#chest-slots");
+  const chestTypes = profile.chests.join(",");
+  if (slots.dataset.chestTypes !== chestTypes) {
+    slots.dataset.chestTypes = chestTypes;
+    setText($("#chest-count"), `${profile.chests.length} / 4`);
+    slots.innerHTML = Array.from({ length: 4 }, (_, i) => {
+      const type = profile.chests[i];
+      return type
+        ? `<button class="chest-slot filled ${type}" data-chest="${i}" aria-label="Open ${type} chest"><img src="${import.meta.env.BASE_URL}assets/chests/${type}.png" alt=""/><span>Open chest</span><b>${type}</b></button>`
+        : `<div class="chest-slot empty">${icon(i === 0 ? "package-open" : "plus")}<b>${i === 0 ? "Win a battle" : "Empty slot"}</b><span>${i === 0 ? "Earn your next chest" : "Ready for a reward"}</span></div>`;
+    }).join("");
+    slots
+      .querySelectorAll<HTMLButtonElement>("[data-chest]")
+      .forEach((e) => (e.onclick = () => claimChest(Number(e.dataset.chest))));
+  }
   refreshDeck();
-  refreshIcons();
 }
 function applyProfilePreferences() {
   audio.setEnabled(profile.sound);
@@ -651,7 +739,7 @@ function syncIdleProfile() {
     document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
-  const attribute = ["data-deck", "data-card-info", "data-chest"].find((name) =>
+  const attribute = ["data-deck", "data-card-info"].find((name) =>
     active?.hasAttribute(name),
   );
   const selector = active?.id
@@ -663,51 +751,96 @@ function syncIdleProfile() {
   applyProfilePreferences();
   refreshProfile();
   if (active && !active.isConnected) {
+    if (active.dataset.chest !== undefined) {
+      const target = chestReturnTarget(Number(active.dataset.chest));
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "nearest", inline: "nearest" });
+      return;
+    }
     const replacement = selector
       ? document.querySelector<HTMLElement>(selector)
       : null;
     (replacement ?? $("#battle-button")).focus({ preventScroll: true });
+    revealLobbyDeckControl(replacement);
   }
 }
 function refreshDeck() {
-  $("#deck-tabs").innerHTML =
-    profile.decks
-      .map(
-        (_, i) =>
-          `<button class="${i === profile.activeDeck ? "active" : ""}" data-deck="${i}" ${screen !== "lobby" ? "disabled" : ""}>${i + 1}</button>`,
-      )
-      .join("") +
-    `<span>${PRESETS.find((preset) => profile.deck.every((id) => preset.deck.includes(id)))?.name ?? "Custom deck"}</span>`;
-  document.querySelectorAll<HTMLButtonElement>("[data-deck]").forEach(
-    (e) =>
-      (e.onclick = () => {
-        if (screen !== "lobby") return;
-        if (!selectSavedDeck(profile, Number(e.dataset.deck))) return;
-        peerNetwork?.updatePlayer({ name: profile.name, deck: profile.deck });
-        applyProfilePreferences();
-        refreshProfile();
-        $(`[data-deck="${profile.activeDeck}"]`).focus({ preventScroll: true });
-        audio.play("button_click_02");
-      }),
-  );
-  $("#deck-preview").innerHTML = profile.deck
-    .map((id) => cardHTML(id, `data-card-info="${id}"`))
-    .join("");
-  $("#average-elixir").textContent = deckAverageCostLabel(profile.deck);
-  $(".deck-number").textContent = `0${profile.activeDeck + 1}`;
-  document
-    .querySelectorAll<HTMLButtonElement>("[data-card-info]")
-    .forEach((e) => (e.onclick = () => showCard(e.dataset.cardInfo as CardId)));
+  const tabs = $("#deck-tabs");
+  const disabled = screen !== "lobby";
+  const deckName =
+    PRESETS.find((preset) => profile.deck.every((id) => preset.deck.includes(id)))
+      ?.name ?? "Custom deck";
+  const tabKey = String(profile.decks.length);
+  if (tabs.dataset.deckTabs !== tabKey) {
+    tabs.dataset.deckTabs = tabKey;
+    tabs.innerHTML =
+      profile.decks
+        .map(
+          (_, i) =>
+            `<button data-deck="${i}" aria-label="Battle deck ${i + 1}">${i + 1}</button>`,
+        )
+        .join("") + "<span></span>";
+    tabs.querySelectorAll<HTMLButtonElement>("[data-deck]").forEach(
+      (e) =>
+        (e.onclick = () => {
+          if (screen !== "lobby") return;
+          if (!selectSavedDeck(profile, Number(e.dataset.deck))) return;
+          peerNetwork?.updatePlayer({ name: profile.name, deck: profile.deck });
+          applyProfilePreferences();
+          refreshProfile();
+          e.focus({ preventScroll: true });
+          revealLobbyDeckControl(e);
+          audio.play("button_click_02");
+        }),
+    );
+  }
+  tabs.querySelectorAll<HTMLButtonElement>("[data-deck]").forEach((button) => {
+    const active = Number(button.dataset.deck) === profile.activeDeck;
+    if (button.classList.contains("active") !== active)
+      button.classList.toggle("active", active);
+    setAttribute(button, "aria-pressed", String(active));
+    if (button.disabled !== disabled) button.disabled = disabled;
+  });
+  setText(tabs.querySelector("span")!, deckName);
+  const preview = $("#deck-preview");
+  const deckKey = profile.deck.join(",");
+  if (preview.dataset.deckCards !== deckKey) {
+    preview.dataset.deckCards = deckKey;
+    preview.innerHTML = profile.deck
+      .map((id) => cardHTML(id, `data-card-info="${id}"`))
+      .join("");
+    preview
+      .querySelectorAll<HTMLButtonElement>("[data-card-info]")
+      .forEach((e) => {
+        e.onclick = () =>
+          showCard(e.dataset.cardInfo as CardId, undefined, undefined, {
+            opener: e,
+          });
+      });
+    nativeCards.hydrate(preview);
+  }
+  setText($("#average-elixir"), deckAverageCostLabel(profile.deck));
+  setText($(".deck-number"), `0${profile.activeDeck + 1}`);
   ($("#edit-deck") as HTMLButtonElement).disabled = screen !== "lobby";
   ($("#share-deck") as HTMLButtonElement).disabled = screen !== "lobby";
-  refreshIcons();
+}
+function chestReturnTarget(index: number) {
+  const nextIndex = Math.min(index, profile.chests.length - 1);
+  return (
+    $("#chest-slots").querySelector<HTMLButtonElement>(
+      `[data-chest="${nextIndex}"]`,
+    ) ?? $("#chest-title")
+  );
 }
 function claimChest(index: number) {
   const result = claimSavedChest(profile, index);
   applyProfilePreferences();
   refreshProfile();
+  const returnTarget = chestReturnTarget(index);
   if (result.status === "changed") {
     toast("Chest slots changed in another tab. Choose a current chest.");
+    returnTarget.focus({ preventScroll: true });
+    returnTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
     return;
   }
   const reward = result.reward;
@@ -715,8 +848,10 @@ function claimChest(index: number) {
   audio.play("gold_chest_open_01");
   modal(
     "Victory tastes golden.",
-    `<div class="chest-reward"><div class="reward-rays"></div><img class="reward-chest" src="${import.meta.env.BASE_URL}assets/chests/${reward.type}.png" alt="Opened ${reward.type} chest"/><h3>${reward.type} chest</h3><p>A little something for your next victory.</p><div class="reward-items"><span>${icon("coins")}<b>+${reward.gold}</b><small>GOLD</small></span><span>${icon("crown")}<b>Well played!</b><small>REWARD CLAIMED</small></span></div><button class="primary-button" id="claim-done">Collect rewards ${icon("check")}</button></div>`,
+    `<div class="chest-reward"><div class="reward-art"><div class="reward-rays"></div><img class="reward-chest" src="${import.meta.env.BASE_URL}assets/chests/${reward.type}.png" alt=""/></div><div class="reward-copy"><h3>${reward.type} chest</h3><p>A little something for your next victory.</p></div><div class="reward-items"><span>${icon("coins")}<b>+${reward.gold}</b><small>Gold</small></span><span>${icon("crown")}<b>Well played!</b><small>Reward claimed</small></span></div><button class="primary-button" id="claim-done">Collect rewards ${icon("check")}</button></div>`,
     "chest",
+    false,
+    returnTarget,
   );
   $("#claim-done").onclick = closeModal;
 }
@@ -742,6 +877,7 @@ function enterLobby(keepPeerConnection: boolean) {
   $("#connection-status").classList.add("hidden");
   $("#pause-button").setAttribute("aria-label", "Pause battle");
   screen = "lobby";
+  setAttribute(arena.renderer.domElement, "tabindex", "-1");
   syncKeyboardArena();
   selected = -1;
   paused = false;
@@ -833,6 +969,7 @@ function startBattle(
         }
       : null;
   screen = "battle";
+  setAttribute(arena.renderer.domElement, "tabindex", "0");
   paused = false;
   speed = practiceMatch ? practiceSpeed : 1;
   audio.setRate(speed);
@@ -1002,18 +1139,22 @@ function updateBattleUI(force = false) {
   if (screen === "replay" && replayData) {
     if (!paused) setText($("#replay-frame-feedback"), "");
     text("#hand-caption", "Tap a hand card or press 1–4 to inspect");
-    const position = `${clock(battle.time)} / ${clock(replayData.duration * STEP)}`;
-    text("#replay-clock", position);
+    const elapsed = clock(battle.time);
+    const duration = clock(replayData.duration * STEP);
+    const complete = replayComplete(battle, replayData);
+    text("#replay-clock", `${elapsed} / ${duration}`);
     setAttribute(
-      $("#replay-seek"),
+      replaySeek,
       "aria-valuetext",
-      `${clock(battle.time)} of ${clock(replayData.duration * STEP)}${replayComplete(battle, replayData) ? ", replay complete" : ""}`,
+      `${elapsed} of ${duration}${complete ? ", replay complete" : ""}`,
     );
-    ($("#replay-seek") as HTMLInputElement).value = String(
-      replayComplete(battle, replayData)
-        ? 100
-        : (battle.tick / Math.max(1, replayData.duration)) * 100,
-    );
+    const progress = complete ? 1 : battle.tick / Math.max(1, replayData.duration);
+    const percent = progress * 100;
+    if (replaySeek.valueAsNumber !== percent) replaySeek.valueAsNumber = percent;
+    if (paintedReplayProgress !== progress) {
+      paintedReplayProgress = progress;
+      replayTimeline.style.setProperty("--replay-progress", String(progress));
+    }
   }
   if (screen === "battle" && battle.winner && !resultShown) showResult();
   if (screen === "replay" && replayData && replayComplete(battle, replayData)) {
@@ -1273,7 +1414,8 @@ function showBattlePause() {
   $("#resume-button").onclick = closeModal;
   $("#pause-help").onclick = () =>
     showHelp(returnToModal($("#pause-help")), "Back to pause menu");
-  $("#inspect-battle-deck").onclick = () => showBattleDeck();
+  const inspectDeck = $("#inspect-battle-deck");
+  inspectDeck.onclick = () => showBattleDeck(returnToModal(inspectDeck));
   if (practiceMatch) {
     const practice = practiceMatch;
     bindPracticeSpeed();
@@ -1297,7 +1439,7 @@ function showBattlePause() {
   };
   $(graphicsAvailable ? "#resume-button" : "#surrender-button").focus();
 }
-function showBattleDeck(side: "yours" | "opponent" = "yours") {
+function showBattleDeck(back: () => void, side: "yours" | "opponent" = "yours") {
   if (screen !== "battle" || multiplayer || !paused || battle.winner) return;
   const opponent = side === "opponent" && !!practiceMatch;
   const deck = opponent ? battle.enemyDeck : battle.deck;
@@ -1307,7 +1449,7 @@ function showBattleDeck(side: "yours" | "opponent" = "yours") {
     `<p class="room-note">${practiceMatch ? "The starting cards captured for this practice." : "Your starting cards for this battle."} Inspecting them leaves the battle paused.</p>${practiceMatch ? `<label class="practice-choice" for="battle-inspect-side">Deck to inspect<span><select id="battle-inspect-side"><option value="yours" ${opponent ? "" : "selected"}>Your battle deck</option><option value="opponent" ${opponent ? "selected" : ""}>Opponent practice deck</option></select>${icon("chevron-down")}</span></label>` : ""}<section class="match-deck-panel" aria-label="${opponent ? "Opponent starting practice deck" : "Your starting battle deck"}"><div class="match-deck-heading"><h3>${esc(opponent ? opponentName : battlePlayerName)}</h3><span><i class="tiny-drop"></i> ${deckAverageCostLabel(deck)} average</span></div>${deckCompositionHTML(deck)}<div class="match-deck-grid">${deck.map((id, index) => cardHTML(id, `data-battle-card="${index}"`)).join("")}</div></section><div class="match-details-actions"><button class="text-button" id="battle-deck-code">${icon("copy")} Share deck code</button><button class="secondary-button" id="battle-deck-back">${icon("arrow-right")} Back to pause menu</button></div>`,
     "battle-deck",
   );
-  $("#battle-deck-back").onclick = showBattlePause;
+  $("#battle-deck-back").onclick = back;
   const share = $("#battle-deck-code");
   share.onclick = () => showDeckCode(deck, title, returnToModal(share));
   const select = document.querySelector<HTMLSelectElement>(
@@ -1316,7 +1458,7 @@ function showBattleDeck(side: "yours" | "opponent" = "yours") {
   if (select)
     select.onchange = () => {
       if (select.value === "yours" || select.value === "opponent")
-        showBattleDeck(select.value);
+        showBattleDeck(back, select.value);
     };
   document
     .querySelectorAll<HTMLButtonElement>("[data-battle-card]")
@@ -1335,28 +1477,31 @@ function showDeckCode(
   title: string,
   onBack: () => void,
   backLabel = "Back to deck inspection",
+  opener?: HTMLElement,
 ) {
   modal(
     `${esc(title)} code`,
-    `<div class="deck-codes"><p id="battle-code-note">Share these eight cards. Paste the code into Cards → Deck codes to preview or try them.</p><label class="field-label" for="battle-deck-code-value">Deck code</label><textarea class="name-input deck-code-text" id="battle-deck-code-value" readonly rows="4" spellcheck="false" aria-describedby="battle-code-note">${esc(encodeDeckCode(deck))}</textarea><button class="secondary-button" id="copy-battle-deck-code">Copy deck code</button><p id="battle-code-status" role="status" aria-live="polite"></p><div class="deck-code-footer"><button class="text-button" id="battle-code-back">${esc(backLabel)}</button></div></div>`,
+    `<div class="deck-codes"><p id="battle-code-note">Share these eight cards. Paste the code into Cards → Deck codes to preview or try them.</p><div class="deck-code-copy"><label class="field-label" for="battle-deck-code-value">Deck code</label><textarea class="name-input deck-code-text" id="battle-deck-code-value" readonly rows="4" spellcheck="false" aria-describedby="battle-code-note">${esc(encodeDeckCode(deck))}</textarea><button class="secondary-button" id="copy-battle-deck-code">Copy deck code</button><p id="battle-code-status" role="status" aria-live="polite"></p></div><div class="deck-code-footer"><button class="text-button" id="battle-code-back">${esc(backLabel)}</button></div></div>`,
     "battle-deck-code",
+    false,
+    opener,
   );
-  const field = $<HTMLTextAreaElement>("#battle-deck-code-value");
-  const copy = $("#copy-battle-deck-code");
-  copy.onclick = async () => {
-    const copied = await copyTextValue(field);
-    if (document.querySelector("#battle-deck-code-value") !== field) return;
-    $("#battle-code-status").textContent = copied
-      ? "Deck code copied."
-      : "Select and copy the code above.";
-    if (copied) copy.focus();
-  };
+  bindDeckCodeCopy(
+    "#battle-deck-code-value",
+    "#copy-battle-deck-code",
+    "#battle-code-status",
+  );
   $("#battle-code-back").onclick = onBack;
 }
-function deckCompositionHTML(deck: readonly CardId[]) {
+function deckCompositionLabel(deck: readonly CardId[]) {
   const counts = { troop: 0, spell: 0, building: 0 };
   for (const id of deck) counts[CARD_MAP[id].kind]++;
-  return `<p class="deck-composition">${Object.entries(counts).map(([kind, count]) => `${count} ${kind}${count === 1 ? "" : "s"}`).join(" · ")}</p>`;
+  return Object.entries(counts)
+    .map(([kind, count]) => `${count} ${kind}${count === 1 ? "" : "s"}`)
+    .join(" · ");
+}
+function deckCompositionHTML(deck: readonly CardId[]) {
+  return `<p class="deck-composition">${deckCompositionLabel(deck)}</p>`;
 }
 function deckCodeButton(side: "yours" | "opponent") {
   return `<button class="text-button" data-share-deck-code="${side}" aria-label="Share ${side === "yours" ? "player" : "opponent"} deck code">${icon("copy")} Share deck code</button>`;
@@ -1398,7 +1543,6 @@ function syncReplayControl() {
         ? "Resume replay"
         : "Pause replay",
   );
-  refreshIcons();
 }
 function showResult() {
   deathAudio.reset();
@@ -1457,7 +1601,7 @@ function showResult() {
           : win
             ? "Victory is yours!"
             : "A crown to chase.",
-        `<div class="result-content ${win ? "victory" : "defeat"}"><div class="result-crown">${icon("crown")}</div><span class="eyebrow">${esc(battle.reason)}</span><div class="result-score"><span class="blue">${icon("crown")} ${battle.players.blue.crowns}</span><b>–</b><span class="red">${battle.players.red.crowns} ${icon("crown")}</span></div><p>${win ? "Your kingdom stands tall. Well played." : draw ? "An even battle. A rematch awaits." : "Every great king learns from a battle."}</p><div class="result-rewards"><div>${icon("trophy")}<b>${reward.trophies > 0 ? "+" : ""}${reward.trophies}</b><small>TROPHIES</small></div><div>${icon("coins")}<b>+${reward.gold}</b><small>GOLD</small></div>${reward.chest ? `<div><img src="${import.meta.env.BASE_URL}assets/chests/${reward.chest}.png" alt="${reward.chest} chest"/><b>+1</b><small>${reward.chest.toUpperCase()} CHEST</small></div>` : ""}</div>${completedPractice ? `<p class="practice-result-note">Practice AI · no trophies or rewards</p>` : ""}${wasMultiplayer && peerNetwork ? `<p id="rematch-status" role="status"></p>` : ""}<button class="primary-button" id="rematch">${icon("swords")} ${completedPractice ? "Practice again" : "Battle again"}</button>${completedPractice ? `<button class="secondary-button practice-change-matchup" id="change-practice-matchup">${icon("target")} Change practice matchup</button>` : ""}${practiceRecord ? `<button class="secondary-button practice-change-matchup" id="practice-result-decks">${icon("layers-2")} View practice decks</button>` : ""}<div class="result-links"><button class="text-button" id="watch-replay">${icon("play")} Watch replay</button><button class="text-button" id="return-home">Back to arena ${icon("arrow-right")}</button></div></div>`,
+        `<div class="result-content ${win ? "victory" : "defeat"}"><div class="result-crown">${icon("crown")}</div><span class="eyebrow">${esc(battle.reason)}</span><div class="result-score"><span class="blue">${icon("crown")} ${battle.players.blue.crowns}</span><b>–</b><span class="red">${battle.players.red.crowns} ${icon("crown")}</span></div><p>${win ? "Your kingdom stands tall. Well played." : draw ? "An even battle. A rematch awaits." : "Every great king learns from a battle."}</p><div class="result-rewards"><div>${icon("trophy")}<b>${reward.trophies > 0 ? "+" : ""}${reward.trophies}</b><small>TROPHIES</small></div><div>${icon("coins")}<b>+${reward.gold}</b><small>GOLD</small></div>${reward.chest ? `<div><img src="${import.meta.env.BASE_URL}assets/chests/${reward.chest}.png" alt="${reward.chest} chest"/><b>+1</b><small>${reward.chest.toUpperCase()} CHEST</small></div>` : ""}</div>${completedPractice ? `<p class="practice-result-note">Practice AI · no trophies or rewards</p>` : ""}${wasMultiplayer && peerNetwork ? `<p id="rematch-status" role="status"></p>` : ""}<p id="result-graphics-note" role="status" hidden></p><button class="primary-button" id="rematch">${icon("swords")} ${completedPractice ? "Practice again" : "Battle again"}</button>${completedPractice ? `<button class="secondary-button practice-change-matchup" id="change-practice-matchup">${icon("target")} Change practice matchup</button>` : ""}${practiceRecord ? `<button class="secondary-button practice-change-matchup" id="practice-result-decks">${icon("layers-2")} View practice decks</button>` : ""}<div class="result-links"><button class="text-button" id="watch-replay">${icon("play")} Watch replay</button><button class="text-button" id="return-home">Back to arena ${icon("arrow-right")}</button></div></div>`,
         "result",
       );
       if (wasMultiplayer)
@@ -1481,7 +1625,8 @@ function showResult() {
             lobby();
             showMultiplayer();
           }
-        } else startBattle(false, completedPractice, completedPractice?.openingSeed);
+        } else if (graphicsAvailable)
+          startBattle(false, completedPractice, completedPractice?.openingSeed);
       };
       syncPeerRematch();
       if (completedPractice)
@@ -1489,12 +1634,13 @@ function showResult() {
           changePracticeMatchup(completedPractice);
       if (practiceRecord)
         $("#practice-result-decks").onclick = () => {
+          const backToResult = returnToModal($("#practice-result-decks"));
           lobby();
-          showMatchDetails(-1, { record: practiceRecord });
+          showMatchDetails(-1, { record: practiceRecord, backToResult });
         };
       $("#return-home").onclick = lobby;
       $("#watch-replay").onclick = () => {
-        if (!completedRecord) return;
+        if (!completedRecord || !graphicsAvailable) return;
         if (wasMultiplayer) playReplay(completedRecord);
         else watchPreviewReplay(completedRecord, $("#watch-replay"), "Back to result");
       };
@@ -1554,6 +1700,7 @@ function playReplay(
         : "Training guild";
   closeModal();
   screen = "replay";
+  setAttribute(arena.renderer.domElement, "tabindex", "0");
   replayRecord = record;
   replayReturn = returnTo;
   const replay = setReplayView(record, playerName, opponentView);
@@ -1591,7 +1738,6 @@ function playReplay(
   matchHud.reset(arena.effectTime, crownCounts());
   updateBattleUI(true);
   audio.startMusic(battle.time);
-  refreshIcons();
 }
 function watchPreviewReplay(
   record: RecordEntry,
@@ -1641,7 +1787,7 @@ function showReplayCard(
   showCard(id, back, backLabel);
   const label = (play: ReplayPlay | undefined) =>
     play ? ` · ${clock(play.tick * STEP)}` : "";
-  $("#card-back").insertAdjacentHTML(
+  $(".card-detail-footer").insertAdjacentHTML(
     "beforebegin",
     `<section class="replay-card-plays" aria-label="Recorded card plays"><p id="replay-card-play-summary">${side === "viewed" ? "Viewed side" : "Opponent"} · ${plays.length ? `${plays.length} recorded ${plays.length === 1 ? "play" : "plays"}` : "Not played in this recording"}</p><small>Jumps pause at the selected play.</small>${plays.length > 1 ? `<label class="practice-choice" for="replay-card-play-picker">Jump to a recorded play<span><select id="replay-card-play-picker" aria-describedby="replay-card-play-summary"><option value="">Choose a play</option>${plays.map((play, index) => `<option value="${play.tick}">Play ${index + 1} · ${clock(play.tick * STEP)}</option>`).join("")}</select>${icon("chevron-down")}</span></label>` : ""}<div><button class="secondary-button" id="replay-card-previous" ${previous ? "" : "disabled"}>Previous play${label(previous)}</button><button class="secondary-button" id="replay-card-next" ${next ? "" : "disabled"}>Next play${label(next)}</button></div></section>`,
   );
@@ -1667,7 +1813,6 @@ function showReplayCard(
   }
   $("#replay-card-previous").onclick = () => jump(previous);
   $("#replay-card-next").onclick = () => jump(next);
-  refreshIcons();
 }
 function inspectReplayCard(slot: number) {
   if (screen !== "replay" || !graphicsAvailable || modalKey) return;
@@ -1887,17 +2032,71 @@ function showMultiplayer(code = "") {
 }
 let peerDraft = new URLSearchParams(location.hash.slice(1)).get("battle") ?? "";
 let peerReply = "";
-async function peerAction(action: () => Promise<void>) {
+function setPeerFormError(field: HTMLTextAreaElement, message: string) {
+  const feedback = $<HTMLElement>(`#${field.id}-error`);
+  setText(feedback, message);
+  if (message) {
+    field.setAttribute("aria-describedby", feedback.id);
+    const form = field.form;
+    const panel = form?.closest(".modal");
+    const target =
+      form && panel && form.offsetHeight <= panel.clientHeight
+        ? form
+        : feedback;
+    target.scrollIntoView({ block: "nearest", inline: "nearest" });
+  } else field.removeAttribute("aria-describedby");
+}
+async function peerAction(
+  action: () => Promise<void>,
+  field?: HTMLTextAreaElement,
+) {
   roomError = "";
+  setText($("#peer-room-error"), "");
+  const submitted = field?.value;
   try {
     await action();
   } catch (error) {
-    roomError =
+    const message =
       error instanceof Error
         ? error.message
         : "Could not connect. Try a new invite.";
-    if (screen === "lobby" && modalKey === "room") showPeerMultiplayer();
+    if (screen === "lobby" && modalKey === "room") {
+      const current = field
+        ? document.querySelector<HTMLTextAreaElement>(`#${field.id}`)
+        : null;
+      if (current) {
+        if (current.value !== submitted) return;
+        if (current !== field)
+          current.form
+            ?.querySelector<HTMLButtonElement>('button[type="submit"]')
+            ?.focus();
+        setPeerFormError(current, message);
+        return;
+      }
+      const notice = $("#peer-room-error");
+      setText(notice, message);
+      notice.scrollIntoView({ block: "nearest" });
+    }
+    roomError = message;
   }
+}
+function bindPeerForm(
+  id: "peer-invite" | "peer-reply",
+  remember: (draft: string) => void,
+  submit: (draft: string) => Promise<void>,
+) {
+  const field = document.querySelector<HTMLTextAreaElement>(`#${id}`);
+  if (!field?.form) return;
+  field.oninput = () => {
+    remember(field.value);
+    setPeerFormError(field, "");
+  };
+  field.form.onsubmit = (event) => {
+    event.preventDefault();
+    const draft = field.value;
+    remember(draft);
+    void peerAction(() => submit(draft), field);
+  };
 }
 function legacyCopyValue(value: string) {
   const field = document.createElement("textarea");
@@ -1917,7 +2116,11 @@ function legacyCopyValue(value: string) {
   field.remove();
   return copied;
 }
-async function copyTextValue(field: HTMLTextAreaElement) {
+async function copyTextValue(
+  field: HTMLTextAreaElement,
+  trigger: HTMLButtonElement,
+) {
+  trigger.focus({ preventScroll: true });
   if (navigator.clipboard?.writeText)
     try {
       await navigator.clipboard.writeText(field.value);
@@ -1925,12 +2128,37 @@ async function copyTextValue(field: HTMLTextAreaElement) {
     } catch {
       // Some browsers expose the API but reject it on an HTTP LAN origin.
     }
-  // A delayed permission rejection must not move focus out of a newer view.
-  if (!field.isConnected) return false;
-  if (legacyCopyValue(field.value)) return true;
+  // Only a copy action that still owns focus can change the selection.
+  if (!field.isConnected || document.activeElement !== trigger) return false;
+  if (legacyCopyValue(field.value)) {
+    trigger.focus({ preventScroll: true });
+    return true;
+  }
   field.focus();
   field.select();
   return false;
+}
+function bindDeckCodeCopy(
+  fieldSelector: string,
+  buttonSelector: string,
+  statusSelector: string,
+) {
+  const field = $<HTMLTextAreaElement>(fieldSelector);
+  const copy = $<HTMLButtonElement>(buttonSelector);
+  const status = $(statusSelector);
+  copy.onclick = async () => {
+    const copied = await copyTextValue(field, copy);
+    if (!status.isConnected) return;
+    setText(
+      status,
+      copied ? "Deck code copied." : "Select and copy the code above.",
+    );
+    if (document.activeElement === field || document.activeElement === copy)
+      status.parentElement?.scrollIntoView({
+        block: "nearest",
+        inline: "nearest",
+      });
+  };
 }
 function showPeerMultiplayer() {
   const peer = peerNetwork!;
@@ -1953,26 +2181,20 @@ function showPeerMultiplayer() {
         ? peer.signal
         : signalLink(peer.signal)
       : peer.signal;
-    content = `<div class="room-banner">${icon("users")}<span>${hosting ? "1. Send your invite" : "2. Send your reply"}</span></div><p class="room-note">${hosting ? (localHost ? "On the other phone, open this game at your computer's Wi-Fi address, then paste this invite code." : "Send this invite to your friend. They can open it or paste it into Play with a friend.") : "Send this reply back to the player who invited you. Keep this tab open while they paste it."}</p><label class="field-label" for="peer-share">${hosting ? (localHost ? "INVITE CODE" : "INVITE LINK") : "CONNECTION REPLY"}</label><textarea id="peer-share" class="name-input peer-code" readonly rows="2" spellcheck="false">${esc(shareValue)}</textarea><div class="peer-share-actions"><button class="secondary-button" id="copy-peer">${hosting ? "Copy invite" : "Copy reply"}</button>${typeof navigator.share === "function" ? `<button class="secondary-button" id="share-peer">${hosting ? "Share invite" : "Share reply"}</button>` : ""}</div>${hosting ? `<div class="room-divider">2. CONNECT YOUR FRIEND</div><form id="peer-accept-form"><label class="field-label" for="peer-reply">PASTE THEIR REPLY</label><textarea id="peer-reply" class="name-input peer-code" rows="2" placeholder="CR1.…" spellcheck="false" required>${esc(peerReply)}</textarea><button class="primary-button" type="submit">Connect friend</button></form>` : '<p class="room-note" role="status">Waiting for your friend to connect…</p>'}`;
+    content = `<div class="room-banner">${icon("users")}<span>${hosting ? "1. Send your invite" : "2. Send your reply"}</span></div><p class="room-note">${hosting ? (localHost ? "On the other phone, open this game at your computer's Wi-Fi address, then paste this invite code." : "Send this invite to your friend. They can open it or paste it into Play with a friend.") : "Send this reply back to the player who invited you. Keep this tab open while they paste it."}</p><div class="peer-sharing"><label class="field-label" for="peer-share">${hosting ? (localHost ? "INVITE CODE" : "INVITE LINK") : "CONNECTION REPLY"}</label><textarea id="peer-share" class="name-input peer-code" readonly rows="2" spellcheck="false">${esc(shareValue)}</textarea><div class="peer-share-actions"><button class="secondary-button" id="copy-peer">${hosting ? "Copy invite" : "Copy reply"}</button>${typeof navigator.share === "function" ? `<button class="secondary-button" id="share-peer">${hosting ? "Share invite" : "Share reply"}</button>` : ""}</div><p id="peer-share-status" role="status"></p></div>${hosting ? `<div class="room-divider">2. CONNECT YOUR FRIEND</div><form id="peer-accept-form"><label class="field-label" for="peer-reply">PASTE THEIR REPLY</label><textarea id="peer-reply" class="name-input peer-code" rows="2" placeholder="CR1.…" spellcheck="false" required>${esc(peerReply)}</textarea><button class="primary-button" type="submit">Connect friend</button><p class="peer-form-error" id="peer-reply-error" role="status"></p></form>` : '<p class="room-note" role="status">Waiting for your friend to connect…</p>'}`;
   } else {
-    content = `<div class="room-banner">${icon("users")}<span>Two players. One crown.</span></div><p class="room-note">Play directly between two browsers on Wi-Fi or online. Create an invite, then exchange one reply to connect.</p><button class="primary-button" id="create-peer">Create an invite</button><div class="room-divider">OR JOIN A FRIEND</div><form id="peer-join-form"><label class="field-label" for="peer-invite">PASTE THEIR INVITE</label><textarea id="peer-invite" class="name-input peer-code" rows="2" placeholder="Invite link or CR1.…" spellcheck="false" required>${esc(peerDraft)}</textarea><button class="secondary-button" type="submit">Join friend</button></form>`;
+    content = `<div class="room-banner">${icon("users")}<span>Two players. One crown.</span></div><p class="room-note">Play directly between two browsers on Wi-Fi or online. Create an invite, then exchange one reply to connect.</p><button class="primary-button" id="create-peer">Create an invite</button><div class="room-divider">OR JOIN A FRIEND</div><form id="peer-join-form"><label class="field-label" for="peer-invite">PASTE THEIR INVITE</label><textarea id="peer-invite" class="name-input peer-code" rows="2" placeholder="Invite link or CR1.…" spellcheck="false" required>${esc(peerDraft)}</textarea><button class="secondary-button" type="submit">Join friend</button><p class="peer-form-error" id="peer-invite-error" role="status"></p></form>`;
   }
   modal(
     "Play with a friend",
-    `${content}<p class="room-error" role="status">${esc(roomError)}</p>${footnote}${peer.setup !== "idle" ? '<button id="cancel-peer" class="text-button">Leave connection</button>' : ""}`,
+    `<p class="room-error" id="peer-room-error" role="status">${esc(roomError)}</p>${content}${footnote}${peer.setup !== "idle" ? '<button id="cancel-peer" class="text-button">Leave connection</button>' : ""}`,
     "room",
+    false,
+    $("#friend-button"),
   );
   const player = () => ({ name: profile.name, deck: profile.deck });
-  document
-    .querySelectorAll<HTMLButtonElement>("[data-peer-card]")
-    .forEach((button) => {
-      button.onclick = () =>
-        showCard(
-          button.dataset.peerCard as CardId,
-          showPeerMultiplayer,
-          "Back to friend lobby",
-        );
-    });
+  const deck = document.querySelector<HTMLElement>(".room-deck");
+  if (deck) bindPeerRoomCards(deck);
   document
     .querySelector<HTMLButtonElement>("#create-peer")
     ?.addEventListener("click", () => {
@@ -1981,54 +2203,67 @@ function showPeerMultiplayer() {
         peer.offer(player(), mode === "double" ? "double" : "classic"),
       );
     });
-  document
-    .querySelector<HTMLTextAreaElement>("#peer-invite")
-    ?.addEventListener("input", (e) => {
-      peerDraft = (e.target as HTMLTextAreaElement).value;
-    });
-  document
-    .querySelector<HTMLTextAreaElement>("#peer-reply")
-    ?.addEventListener("input", (e) => {
-      peerReply = (e.target as HTMLTextAreaElement).value;
-    });
-  document
-    .querySelector<HTMLFormElement>("#peer-join-form")
-    ?.addEventListener("submit", (e) => {
-      e.preventDefault();
-      void peerAction(() => peer.answer(peerDraft, player()));
-    });
-  document
-    .querySelector<HTMLFormElement>("#peer-accept-form")
-    ?.addEventListener("submit", (e) => {
-      e.preventDefault();
-      void peerAction(() => peer.accept(peerReply));
-    });
-  document
-    .querySelector<HTMLButtonElement>("#copy-peer")
-    ?.addEventListener("click", async () => {
-      const field = $<HTMLTextAreaElement>("#peer-share");
-      toast(
-        (await copyTextValue(field))
+  bindPeerForm(
+    "peer-invite",
+    (draft) => (peerDraft = draft),
+    (draft) => peer.answer(draft, player()),
+  );
+  bindPeerForm(
+    "peer-reply",
+    (draft) => (peerReply = draft),
+    (draft) => peer.accept(draft),
+  );
+  const sharing = document.querySelector<HTMLElement>(".peer-sharing");
+  if (sharing) {
+    const field = $<HTMLTextAreaElement>("#peer-share");
+    const copy = $<HTMLButtonElement>("#copy-peer");
+    const status = $("#peer-share-status");
+    let shareAction = 0;
+    const report = (action: number, trigger: HTMLElement, message: string) => {
+      if (action !== shareAction || !sharing.isConnected) return;
+      setText(status, message);
+      if (document.activeElement === trigger || document.activeElement === field)
+        sharing.scrollIntoView({ block: "nearest", inline: "nearest" });
+    };
+    copy.onclick = async () => {
+      const action = ++shareAction;
+      const copied = await copyTextValue(field, copy);
+      report(
+        action,
+        copy,
+        copied
           ? "Copied. Send it to your friend."
-          : "Selected. Use your browser’s Copy action.",
+          : document.activeElement === field
+            ? "Selected. Use your browser’s Copy action."
+            : "Select and copy the text above.",
       );
-    });
-  document
-    .querySelector<HTMLButtonElement>("#share-peer")
-    ?.addEventListener("click", async () => {
-      const value = $<HTMLTextAreaElement>("#peer-share").value;
-      try {
-        await navigator.share(
-          value.startsWith("http")
-            ? { title: "Clash Royale browser battle", url: value }
-            : { title: "Clash Royale browser battle", text: value },
-        );
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError")
-          return;
-        toast("Could not share. Copy the invite instead.");
-      }
-    });
+    };
+    const share = document.querySelector<HTMLButtonElement>("#share-peer");
+    if (share)
+      share.onclick = async () => {
+        const action = ++shareAction;
+        share.focus({ preventScroll: true });
+        setText(status, "");
+        const value = field.value;
+        try {
+          await navigator.share(
+            value.startsWith("http")
+              ? { title: "Clash Royale browser battle", url: value }
+              : { title: "Clash Royale browser battle", text: value },
+          );
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError")
+            return;
+          report(
+            action,
+            share,
+            peer.setup === "offer"
+              ? "Could not share. Copy the invite instead."
+              : "Could not share. Copy the reply instead.",
+          );
+        }
+      };
+  }
   document
     .querySelector<HTMLButtonElement>("#cancel-peer")
     ?.addEventListener("click", () => {
@@ -2052,6 +2287,42 @@ function showPeerMultiplayer() {
       peer.send({ type: "ready", ready });
     });
 }
+function bindPeerRoomCards(deck: HTMLElement) {
+  deck.querySelectorAll<HTMLButtonElement>("[data-peer-card]").forEach((button) => {
+    button.onclick = () => {
+      const id = button.dataset.peerCard as CardId;
+      const current = peerNetwork!.room;
+      const restore = returnToModal(button);
+      showCard(
+        id,
+        () => {
+          const room = peerNetwork!.room;
+          if (
+            !room ||
+            room.code !== current?.code ||
+            room.matchId !== current.matchId ||
+            room.phase !== "waiting"
+          ) {
+            showPeerMultiplayer();
+            return;
+          }
+          restore();
+          if (!refreshPeerRoom()) {
+            showPeerMultiplayer();
+            return;
+          }
+          if (!button.isConnected) {
+            const replacement =
+              deck.querySelector<HTMLElement>(`[data-peer-card="${id}"]`) ??
+              $(".close-modal");
+            replacement.focus();
+          }
+        },
+        "Back to friend lobby",
+      );
+    };
+  });
+}
 // Room packets can arrive while a friend presses Ready. Keep the button node
 // and its click listener in place so a simultaneous status update cannot drop
 // that press between pointer-down and click (notably across Chrome/WebKit).
@@ -2061,6 +2332,7 @@ function refreshPeerRoom() {
   const ready = document.querySelector<HTMLButtonElement>("#room-ready");
   const list = document.querySelector<HTMLElement>(".room-players");
   if (!peer || !room || !ready || !list) return false;
+  setText($("#peer-room-error"), roomError || connectionStatus);
   const rows = room.players.map((player) => ({
     player,
     row: list.querySelector<HTMLElement>(`.room-player.${player.team}`),
@@ -2071,33 +2343,29 @@ function refreshPeerRoom() {
     const status = row!.querySelector<HTMLElement>("div > span");
     const symbol = row!.lastElementChild;
     if (!name || !status || !symbol) return false;
-    name.textContent = player.name;
-    status.textContent = player.ready ? "Ready for battle" : "Preparing deck";
-    symbol.outerHTML = icon(player.ready ? "check" : "swords");
+    setText(name, player.name);
+    setText(status, player.ready ? "Ready for battle" : "Preparing deck");
+    const readyIcon = player.ready ? "check" : "swords";
+    if (symbol.getAttribute("data-lucide") !== readyIcon)
+      symbol.outerHTML = icon(readyIcon);
   }
-  ready.textContent = room.players.find((player) => player.team === peer.team)
-    ?.ready
-    ? "Cancel ready"
-    : "Ready for battle";
-  ready.disabled = !graphicsAvailable || !peer.connected;
+  setText(
+    ready,
+    room.players.find((player) => player.team === peer.team)?.ready
+      ? "Cancel ready"
+      : "Ready for battle",
+  );
+  const disabled = !graphicsAvailable || !peer.connected;
+  if (ready.disabled !== disabled) ready.disabled = disabled;
   const deck = document.querySelector<HTMLElement>(".room-deck");
   const loadout = peer.loadout;
   if (loadout && deck && deck.dataset.peerDeck !== loadout.deck.join(",")) {
     deck.dataset.peerDeck = loadout.deck.join(",");
     deck.querySelector<HTMLElement>(".match-deck-grid")!.innerHTML =
       loadout.deck.map((id) => cardHTML(id, `data-peer-card="${id}"`)).join("");
-    deck
-      .querySelectorAll<HTMLButtonElement>("[data-peer-card]")
-      .forEach((button) => {
-        button.onclick = () =>
-          showCard(
-            button.dataset.peerCard as CardId,
-            showPeerMultiplayer,
-            "Back to friend lobby",
-          );
-      });
+    bindPeerRoomCards(deck);
+    nativeCards.hydrate(deck);
   }
-  refreshIcons();
   syncGraphicsStatus();
   return true;
 }
@@ -2223,22 +2491,67 @@ network.onMessage = (message) => {
 
 function showModes() {
   if (screen !== "lobby") return;
+  const choices = [
+    { id: "classic", glyph: "swords", copy: "Win trophies and chests." },
+    { id: "double", glyph: "droplet", copy: "Double elixir from the start." },
+    { id: "training", glyph: "target", copy: "Relaxed AI. No trophy risk." },
+  ] as const;
+  const option = (
+    id: string,
+    title: string,
+    copy: string,
+    glyph: keyof typeof icons,
+    attributes: string,
+    current = false,
+  ) =>
+    `<button id="${id}" class="mode-option" ${attributes} aria-describedby="${id}-copy"><span class="mode-icon" aria-hidden="true">${icon(glyph)}</span><strong id="${id}-title" class="mode-option-title">${title}</strong><span id="${id}-copy" class="mode-option-copy">${copy}</span><span class="mode-option-marker" aria-hidden="true">${icon(current ? "circle-check" : "chevron-right")}</span></button>`;
   modal(
     "Choose your battle",
-    `<div class="mode-list">${(["classic", "double", "training"] as Mode[]).map((m) => `<button class="mode-option ${m === mode ? "chosen" : ""}" data-mode="${m}"><span class="mode-icon">${icon(m === "double" ? "droplet" : m === "training" ? "target" : "swords")}</span><div><h3>${modeNames[m]}</h3><p>${m === "classic" ? "The classic arena experience. Earn trophies and victory chests." : m === "double" ? "Double elixir from the start. Bigger pushes, faster battles." : "A relaxed AI opponent. Practice new cards without risking trophies."}</p></div>${icon(m === mode ? "circle-check" : "chevron-right")}</button>`).join("")}<button class="mode-option" id="choose-practice-opponent" aria-label="Choose a practice opponent"><span class="mode-icon">${icon("layers-2")}</span><div><h3>Practice a deck</h3><p>Choose from ${SOLO_OPPONENTS.length} opponents and inspect their starting cards.</p></div>${icon("chevron-right")}</button><button class="mode-option" id="choose-daily-practice"><span class="mode-icon">${icon("target")}</span><div><h3>Daily practice</h3><p>Fixed decks and opening for today. Classic pace, no rewards.</p></div>${icon("chevron-right")}</button></div>`,
+    `<div class="mode-list">${choices
+      .map(({ id, copy, glyph }) =>
+        option(
+          `mode-${id}`,
+          modeNames[id],
+          copy,
+          glyph,
+          `data-mode="${id}" aria-labelledby="mode-${id}-title"${id === mode ? ' aria-current="true"' : ""}`,
+          id === mode,
+        ),
+      )
+      .join("")}${option(
+      "choose-practice-opponent",
+      "Practice a deck",
+      "Pick both starting decks.",
+      "layers-2",
+      'aria-label="Choose a practice opponent" aria-haspopup="dialog"',
+    )}${option(
+      "choose-daily-practice",
+      "Daily practice",
+      "Fixed decks. No rewards.",
+      "calendar-days",
+      'aria-labelledby="choose-daily-practice-title" aria-haspopup="dialog"',
+    )}</div>`,
     "modes",
+    false,
+    $(".mode-select"),
   );
-  $("#choose-practice-opponent").onclick = showPracticeOpponents;
-  $("#choose-daily-practice").onclick = () => showDailyPractice($("#choose-daily-practice"));
-  document.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach(
-    (e) =>
-      (e.onclick = () => {
-        mode = e.dataset.mode as Mode;
-        $("#mode-name").textContent = modeNames[mode];
-        closeModal();
-        audio.play("button_click_02");
-      }),
-  );
+  const practice = $("#choose-practice-opponent");
+  practice.onclick = () => {
+    practiceSetupBack = {
+      label: "Back to battle modes",
+      restore: returnToModal(practice),
+    };
+    showPracticeOpponents();
+  };
+  const daily = $("#choose-daily-practice");
+  daily.onclick = () => showDailyPractice(daily);
+  for (const { id } of choices)
+    $(`[data-mode="${id}"]`).onclick = () => {
+      mode = id;
+      $("#mode-name").textContent = modeNames[mode];
+      closeModal();
+      audio.play("button_click_02");
+    };
 }
 function showDailyPractice(
   opener: HTMLElement,
@@ -2266,7 +2579,7 @@ function showDailyPractice(
   };
   modal(
     "Daily practice",
-    `<div class="daily-date-controls"><div><label class="field-label" for="daily-practice-day">UTC date</label><input class="name-input" type="date" id="daily-practice-day" value="${challenge.day}" min="0001-01-01" max="9999-12-31" required aria-describedby="daily-date-error daily-practice-note"/></div><button class="secondary-button" id="daily-today">Today</button></div><p id="daily-date-error" role="alert" hidden></p><p class="room-note" id="daily-practice-note">${note()}</p><div class="match-decks" id="daily-practice-decks" data-daily-day="${challenge.day}">${panels()}</div>${practiceSpeedHTML()}<div class="practice-record" id="daily-practice-record" role="status" aria-live="polite" aria-atomic="true"><p></p><small>From your current battle log.</small></div><button class="secondary-button practice-review" id="review-daily-practice" hidden>${icon("play")} Review latest attempt</button><div class="match-details-actions"><button class="text-button" id="daily-practice-back">${esc(backLabel)}</button><button class="primary-button" id="start-daily-practice" aria-describedby="daily-practice-note">${icon("target")} Start daily practice</button></div>`,
+    `<div class="daily-date-controls"><label class="field-label" for="daily-practice-day">UTC date</label><input class="name-input" type="date" id="daily-practice-day" value="${challenge.day}" min="0001-01-01" max="9999-12-31" required aria-describedby="daily-date-error daily-practice-note"/><button class="secondary-button" id="daily-today">Today</button></div><p id="daily-date-error" role="alert" hidden></p><p class="room-note" id="daily-practice-note">${note()}</p><div class="match-decks" id="daily-practice-decks" data-daily-day="${challenge.day}">${panels()}</div>${practiceSpeedHTML()}<div class="practice-record" id="daily-practice-record" role="status" aria-live="polite" aria-atomic="true"><p></p><small>From your current battle log.</small></div><button class="secondary-button practice-review" id="review-daily-practice" hidden>${icon("play")} Review latest attempt</button><div class="match-details-actions"><button class="text-button" id="daily-practice-back">${esc(backLabel)}</button><button class="primary-button" id="start-daily-practice" aria-describedby="daily-practice-note">${icon("target")} Start daily practice</button></div>`,
     "daily-practice",
     true,
   );
@@ -2301,13 +2614,18 @@ function showDailyPractice(
       });
   }
   function updateDaily(date: Date) {
-    challenge = dailyPractice(date);
-    if (dateField.value !== challenge.day) dateField.value = challenge.day;
-    dateField.removeAttribute("aria-invalid");
+    const next = dailyPractice(date);
+    if (dateField.value !== next.day) dateField.value = next.day;
     const error = $("#daily-date-error");
-    error.textContent = "";
-    error.hidden = true;
-    start.disabled = false;
+    if (!error.hidden) {
+      dateField.removeAttribute("aria-invalid");
+      error.textContent = "";
+      error.hidden = true;
+      start.disabled = false;
+      review.disabled = false;
+    }
+    if (next.day === challenge.day) return;
+    challenge = next;
     $("#daily-practice-note").innerHTML = note();
     const decks = $("#daily-practice-decks");
     decks.dataset.dailyDay = challenge.day;
@@ -2315,7 +2633,6 @@ function showDailyPractice(
     nativeCards.hydrate(decks);
     bindCards();
     updateRecord();
-    refreshIcons();
   }
   dateField.onchange = () => {
     const selected = dateField.valueAsDate;
@@ -2408,14 +2725,13 @@ function showPracticeOpponents() {
   );
   const roster = practiceRoster(savedDecks, practicePreviousDeck);
   const choices = practiceDeckChoices(savedDecks, practicePreviousDeck);
-  const playerChoice =
+  let playerChoice =
     choices.find(
       (choice) =>
         choice.value === (practiceDeckChoice ?? String(profile.activeDeck)),
     ) ?? choices[profile.activeDeck];
-  const yourDeck = playerChoice.deck;
   let opponent = roster[practiceOpponentIndex] ?? roster[0];
-  let matchingOpponents = practiceOpponents(practiceOpponentSearch, roster);
+  let matchingOpponents: ReturnType<typeof practiceOpponents> = [];
   const groupFor = (choice: {
     savedSlot?: number;
     previous?: true;
@@ -2438,50 +2754,70 @@ function showPracticeOpponents() {
         : "";
     })
     .join("");
+  const cardStrip = (side: "yours" | "opponent", deck: readonly CardId[]) =>
+    deck
+      .map((id, index) => cardHTML(id, `data-practice-card="${side}-${index}"`))
+      .join("");
+  const average = (deck: readonly CardId[]) =>
+    `${deckAverageCostLabel(deck)} average`;
   const deckPanel = (side: "yours" | "opponent", deck: readonly CardId[]) =>
-    `<section class="match-deck-panel" data-practice-side="${side}" aria-label="${side === "yours" ? "Your practice deck" : "Practice opponent deck"}"><div class="match-deck-heading"><div><h3>${side === "yours" ? "Your practice deck" : "Opponent deck"}</h3><p>${esc(side === "yours" ? playerChoice.name : opponent.name)}</p></div><span><i class="tiny-drop"></i> ${deckAverageCostLabel([...deck])} average</span></div>${side === "yours" ? `<label class="practice-choice" for="practice-deck">Your practice deck<span><select id="practice-deck" aria-describedby="practice-deck-note">${playerOptions}</select>${icon("chevron-down")}</span></label>` : ""}${deckCompositionHTML(deck)}<div class="match-deck-grid">${deck.map((id, index) => cardHTML(id, `data-practice-card="${side}-${index}"`)).join("")}</div>${deckCodeButton(side)}</section>`;
+    `<section class="match-deck-panel" data-practice-side="${side}" aria-label="${side === "yours" ? "Your practice deck" : "Practice opponent deck"}"><div class="match-deck-heading"><div><h3>${side === "yours" ? "Your practice deck" : "Opponent deck"}</h3><p>${esc(side === "yours" ? playerChoice.name : opponent.name)}</p></div><span><i class="tiny-drop"></i> <span class="practice-deck-average">${average(deck)}</span></span></div>${side === "yours" ? `<label class="practice-choice" for="practice-deck">Your practice deck<span><select id="practice-deck" aria-describedby="practice-deck-note">${playerOptions}</select>${icon("chevron-down")}</span></label>` : ""}${deckCompositionHTML(deck)}<div class="match-deck-grid">${cardStrip(side, deck)}</div>${deckCodeButton(side)}</section>`;
   modal(
     "Choose a practice opponent",
-    `<p class="practice-intro" id="practice-opponent-note">Choose saved or curated decks for both sides at your chosen pace. No trophies or rewards.</p><div class="practice-search"><label class="field-label" for="practice-search">Find a matchup</label><input type="search" class="name-input" id="practice-search" placeholder="Opponent, style or card" maxlength="100" autocomplete="off" aria-describedby="practice-search-help" value="${esc(practiceOpponentSearch)}"/><p id="practice-search-help">Search names, play styles or cards. Multiple words narrow the decks.</p><div class="practice-search-status"><p id="practice-search-count" role="status" aria-live="polite" aria-atomic="true"></p><button class="text-button" id="clear-practice-search">Clear search</button></div></div><label class="practice-choice">Practice opponent<span><select id="practice-opponent" aria-describedby="practice-opponent-note practice-search-count"></select>${icon("chevron-down")}</span></label>${practiceOptionsHTML()}<div class="practice-record" id="practice-record" role="status" aria-live="polite" aria-atomic="true"><p></p><small>From your current battle log.</small></div><button class="secondary-button practice-review" id="review-practice" aria-describedby="practice-record" hidden>${icon("play")} Review latest practice</button><div class="practice-swap"><div class="practice-swap-actions"><button class="secondary-button" id="random-practice-matchup" aria-describedby="practice-swap-help">${icon("swords")} Random matchup</button><button class="secondary-button" id="swap-practice-decks" aria-describedby="practice-swap-help">${icon("arrow-left-right")} Swap decks</button></div><p id="practice-swap-help">Random matchup chooses two different curated decks. Swap tries the matchup from the other side. Both clear the opponent search.</p></div><div class="match-decks">${deckPanel("yours", yourDeck)}<div id="practice-opponent-preview"></div></div><p class="practice-deck-note" id="practice-deck-note">Tap a card to inspect it. Your practice deck applies to this matchup and Practice again; your active battle deck stays the same. Edit saved decks in Cards.</p><div class="match-details-actions"><button class="text-button" id="practice-back">${esc(practiceSetupBack?.label ?? "Back to battle modes")}</button><button class="primary-button" id="start-practice" aria-describedby="practice-opponent-note practice-search-count">${icon("target")} Start practice</button></div>`,
+    `<p class="practice-intro" id="practice-opponent-note">Choose decks and pace. No trophies or rewards.</p>
+    <div class="practice-matchup">
+      <div class="practice-search">
+        <div class="practice-search-heading"><label class="field-label" for="practice-search">Find a matchup</label><p id="practice-search-count" role="status" aria-live="polite" aria-atomic="true"></p></div>
+        <div class="practice-search-controls"><input type="search" class="name-input" id="practice-search" placeholder="Opponent, style or card" maxlength="100" autocomplete="off" aria-describedby="practice-search-help" value="${esc(practiceOpponentSearch)}"/><button class="text-button" id="clear-practice-search">Clear search</button></div>
+      </div>
+      <label class="practice-choice">Practice opponent<span><select id="practice-opponent" aria-describedby="practice-opponent-note practice-search-count"></select>${icon("chevron-down")}</span></label>
+    </div>
+    <div class="practice-setup-options">${practiceOptionsHTML()}</div>
+    <p id="practice-search-help">Search names, play styles or cards. Multiple words narrow the decks.</p>
+    <div class="practice-record" id="practice-record" role="status" aria-live="polite" aria-atomic="true"><p></p><small>From your current battle log.</small></div>
+    <button class="secondary-button practice-review" id="review-practice" aria-describedby="practice-record" hidden>${icon("play")} Review latest practice</button>
+    <div class="practice-swap"><div class="practice-swap-actions"><button class="secondary-button" id="random-practice-matchup" aria-describedby="practice-swap-help">${icon("swords")} Random matchup</button><button class="secondary-button" id="swap-practice-decks" aria-describedby="practice-swap-help">${icon("arrow-left-right")} Swap decks</button></div><p id="practice-swap-help">Random matchup chooses two different curated decks. Swap tries the matchup from the other side. Both clear the opponent search.</p></div>
+    <div class="match-decks" id="practice-decks">${deckPanel("yours", playerChoice.deck)}<div id="practice-opponent-preview"></div></div>
+    <p class="practice-deck-note" id="practice-deck-note">Tap a card to inspect it. Your practice deck applies to this matchup and Practice again; your active battle deck stays the same. Edit saved decks in Cards.</p>
+    <div class="match-details-actions practice-footer"><button class="text-button" id="practice-back">${esc(practiceSetupBack?.label ?? "Back to battle modes")}</button><button class="primary-button" id="start-practice" aria-describedby="practice-opponent-note practice-search-count">${icon("target")} Start practice</button></div>`,
     "practice-opponents",
     true,
   );
   const recordSummary = $("#practice-record");
   const review = $<HTMLButtonElement>("#review-practice");
+  const playerSelect = $<HTMLSelectElement>("#practice-deck");
+  const opponentSelect = $<HTMLSelectElement>("#practice-opponent");
+  const search = $<HTMLInputElement>("#practice-search");
+  const playerPreview = $('[data-practice-side="yours"]');
+  const opponentPreview = $("#practice-opponent-preview");
   let latestRecord: RecordEntry | undefined;
   bindPracticeOptions(updatePracticeRecord);
-  $("#practice-deck").onchange = () => {
-    const value = $<HTMLSelectElement>("#practice-deck").value;
-    if (!choices.some((choice) => choice.value === value)) return;
-    practiceDeckChoice = value;
-    showPracticeOpponents();
+  playerSelect.onchange = () => {
+    updatePlayer(playerSelect.value);
+    updatePracticeRecord();
   };
-  $("#practice-opponent").onchange = () => {
-    const index = Number($<HTMLSelectElement>("#practice-opponent").value);
+  opponentSelect.onchange = () => {
+    const index = Number(opponentSelect.value);
     if (!matchingOpponents.some((entry) => entry.index === index)) return;
     practiceOpponentIndex = index;
+    updateOpponent(false);
+  };
+  search.oninput = () => {
+    practiceOpponentSearch = search.value;
     updateOpponent();
   };
-  $("#practice-search").oninput = () => {
-    practiceOpponentSearch = $<HTMLInputElement>("#practice-search").value;
-    updateOpponent();
-  };
-  $("#clear-practice-search").onclick = () => {
-    practiceOpponentSearch = "";
-    $<HTMLInputElement>("#practice-search").value = "";
-    updateOpponent();
-    $("#practice-search").focus();
-  };
-  $("#random-practice-matchup").onclick = () => {
+  $("#clear-practice-search").onclick = () => clearPracticeSearch(search);
+  const randomButton = $("#random-practice-matchup");
+  randomButton.onclick = () => {
     const count = SOLO_OPPONENTS.length;
     const player = Math.floor(Math.random() * count);
-    practiceDeckChoice = `curated:${player}`;
+    updatePlayer(`curated:${player}`);
     practiceOpponentIndex =
       (player + 1 + Math.floor(Math.random() * (count - 1))) % count;
-    practiceOpponentSearch = "";
-    showPracticeOpponents();
+    clearPracticeSearch(randomButton);
   };
-  $("#swap-practice-decks").onclick = () => {
+  const swapButton = $<HTMLButtonElement>("#swap-practice-decks");
+  swapButton.onclick = () => {
     if (matchingOpponents.length === 0) return;
     const swapped = swapPracticeDecks(
       choices,
@@ -2489,10 +2825,9 @@ function showPracticeOpponents() {
       practiceOpponentIndex,
     );
     if (!swapped) return;
-    practiceDeckChoice = swapped.playerChoice;
+    updatePlayer(swapped.playerChoice);
     practiceOpponentIndex = swapped.opponentIndex;
-    practiceOpponentSearch = "";
-    showPracticeOpponents();
+    clearPracticeSearch(swapButton);
   };
   $("#practice-back").onclick = () => {
     if (practiceSetupBack) {
@@ -2538,7 +2873,7 @@ function showPracticeOpponents() {
       ...opponent,
       mode: practiceMode,
       deck: [...opponent.deck],
-      playerDeck: [...yourDeck],
+      playerDeck: [...playerChoice.deck],
       selection: {
         playerChoice: playerChoice.value,
         opponentIndex: practiceOpponentIndex,
@@ -2546,8 +2881,62 @@ function showPracticeOpponents() {
       },
     });
   };
-  function updateOpponent() {
-    matchingOpponents = practiceOpponents(practiceOpponentSearch, roster);
+  $("#practice-decks").onclick = ({ target }) => {
+    if (!(target instanceof Element)) return;
+    const card = target.closest<HTMLButtonElement>("[data-practice-card]");
+    if (card) {
+      showCard(
+        card.dataset.nativeCard as CardId,
+        returnToModal(card),
+        "Back to practice decks",
+      );
+      return;
+    }
+    const share = target.closest<HTMLButtonElement>("[data-share-deck-code]");
+    const side = share?.dataset.shareDeckCode;
+    if (!share || (side !== "yours" && side !== "opponent")) return;
+    showDeckCode(
+      side === "yours" ? playerChoice.deck : opponent.deck,
+      side === "yours" ? "Player deck" : "Opponent deck",
+      returnToModal(share),
+      "Back to practice setup",
+    );
+  };
+  function clearPracticeSearch(target: HTMLElement) {
+    const wasFiltered = !!practiceOpponentSearch;
+    practiceOpponentSearch = search.value = "";
+    updateOpponent(wasFiltered);
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  function updatePlayer(value: string) {
+    const choice = choices.find((entry) => entry.value === value);
+    if (!choice || choice === playerChoice) return;
+    const previousDeck = playerChoice.deck;
+    playerChoice = choice;
+    practiceDeckChoice = value;
+    if (playerSelect.value !== value) playerSelect.value = value;
+    setText(playerPreview.querySelector(".match-deck-heading p")!, choice.name);
+    if (
+      choice.deck.length === previousDeck.length &&
+      choice.deck.every((id, index) => id === previousDeck[index])
+    )
+      return;
+    setText(
+      playerPreview.querySelector(".practice-deck-average")!,
+      average(choice.deck),
+    );
+    setText(
+      playerPreview.querySelector(".deck-composition")!,
+      deckCompositionLabel(choice.deck),
+    );
+    const grid = playerPreview.querySelector(".match-deck-grid")!;
+    grid.innerHTML = cardStrip("yours", choice.deck);
+    nativeCards.hydrate(grid);
+  }
+  function updateOpponent(refreshChoices = true) {
+    if (refreshChoices)
+      matchingOpponents = practiceOpponents(practiceOpponentSearch, roster);
     const match =
       matchingOpponents.find(
         (entry) => entry.index === practiceOpponentIndex,
@@ -2556,43 +2945,45 @@ function showPracticeOpponents() {
       practiceOpponentIndex = match.index;
       opponent = match.opponent;
     }
-    const select = $<HTMLSelectElement>("#practice-opponent");
-    select.innerHTML = matchingOpponents.length
-      ? [
-          "Curated decks",
-          "Your saved decks",
-          practicePreviousDeck?.category ?? "Previous practice",
-        ]
-          .map((group) => {
-            const entries = matchingOpponents.filter(
-              ({ opponent }) => groupFor(opponent) === group,
-            );
-            return entries.length
-              ? `<optgroup label="${group === "Curated decks" ? "AI opponents" : group}">${entries.map(({ opponent: entry, index }) => `<option value="${index}" ${index === practiceOpponentIndex ? "selected" : ""}>${esc(entry.name)} · ${esc(entry.style)}</option>`).join("")}</optgroup>`
-              : "";
-          })
-          .join("")
-      : '<option value="">No matching opponents</option>';
-    select.disabled = !match;
-    $<HTMLButtonElement>("#start-practice").disabled = !match;
-    $<HTMLButtonElement>("#swap-practice-decks").disabled = !match;
-    $("#clear-practice-search").hidden = !practiceOpponentSearch;
-    setText(
-      $("#practice-search-count"),
-      match
-        ? `${matchingOpponents.length} of ${roster.length} opponents`
-        : "No opponents match. Try another name or card, or clear the search.",
-    );
-    const preview = $("#practice-opponent-preview");
+    if (refreshChoices) {
+      opponentSelect.innerHTML = matchingOpponents.length
+        ? [
+            "Curated decks",
+            "Your saved decks",
+            practicePreviousDeck?.category ?? "Previous practice",
+          ]
+            .map((group) => {
+              const entries = matchingOpponents.filter(
+                ({ opponent }) => groupFor(opponent) === group,
+              );
+              return entries.length
+                ? `<optgroup label="${group === "Curated decks" ? "AI opponents" : group}">${entries.map(({ opponent: entry, index }) => `<option value="${index}" ${index === practiceOpponentIndex ? "selected" : ""}>${esc(entry.name)} · ${esc(entry.style)}</option>`).join("")}</optgroup>`
+                : "";
+            })
+            .join("")
+        : '<option value="">No matching opponents</option>';
+      opponentSelect.disabled = !match;
+      $<HTMLButtonElement>("#start-practice").disabled = !match;
+      swapButton.disabled = !match;
+      $("#clear-practice-search").hidden = !practiceOpponentSearch;
+      setText(
+        $("#practice-search-count"),
+        match
+          ? `${matchingOpponents.length} of ${roster.length} opponents`
+          : "No opponents match",
+      );
+    } else if (match && opponentSelect.value !== String(match.index)) {
+      opponentSelect.value = String(match.index);
+    }
     // Preserve the existing cards when a search still selects the same opponent.
-    if (preview.dataset.opponent !== String(match?.index)) {
-      preview.dataset.opponent = String(match?.index);
-      preview.innerHTML = match ? deckPanel("opponent", opponent.deck) : "";
-      nativeCards.hydrate(preview);
-      refreshIcons();
+    if (opponentPreview.dataset.opponent !== String(match?.index)) {
+      opponentPreview.dataset.opponent = String(match?.index);
+      opponentPreview.innerHTML = match
+        ? deckPanel("opponent", opponent.deck)
+        : "";
+      nativeCards.hydrate(opponentPreview);
     }
     updatePracticeRecord();
-    bindPracticeCards();
   }
   function updatePracticeRecord() {
     if (!recordSummary.isConnected) return;
@@ -2604,14 +2995,14 @@ function showPracticeOpponents() {
     }
     latestRecord = latestPracticeRecord(
       profile.history,
-      yourDeck,
+      playerChoice.deck,
       opponent.deck,
       practiceMode,
     );
     review.hidden = !latestRecord;
     const result = practiceResults(
       profile.history,
-      yourDeck,
+      playerChoice.deck,
       opponent.deck,
       practiceMode,
     );
@@ -2623,54 +3014,39 @@ function showPracticeOpponents() {
         : "No saved practice for these decks at this pace.",
     );
   }
-  function bindPracticeCards() {
-    bindDeckCodeButtons(
-      { yours: yourDeck, opponent: opponent.deck },
-      "Back to practice setup",
-    );
-    document
-      .querySelectorAll<HTMLButtonElement>("[data-practice-card]")
-      .forEach((button) => {
-        button.onclick = () => {
-          const view = $("#modal-root").firstElementChild!;
-          const panel = view.querySelector<HTMLElement>(".modal")!;
-          const scroll = panel.scrollTop;
-          showCard(
-            button.dataset.nativeCard as CardId,
-            () => {
-              modalKey = "practice-opponents";
-              modalFocus.render("practice-opponents", () =>
-                $("#modal-root").replaceChildren(view),
-              );
-              nativeCards.hydrate(view);
-              syncGraphicsStatus();
-              panel.scrollTop = scroll;
-              button.focus({ preventScroll: true });
-            },
-            "Back to practice decks",
-          );
-        };
-      });
-  }
   updateOpponent();
 }
 function showCard(
   id: CardId,
   back?: () => void,
   backLabel = "Back to battle details",
-  allowPracticeTrial = false,
+  {
+    allowPracticeTrial = false,
+    opener,
+  }: {
+    allowPracticeTrial?: boolean;
+    opener?: HTMLElement;
+  } = {},
 ) {
   const c = CARD_MAP[id];
   const details = cardDetails(id);
+  const action = back
+    ? `<button class="secondary-button" id="card-back">${icon("arrow-right")} ${esc(backLabel)}</button>`
+    : screen === "lobby"
+      ? `<button class="secondary-button" id="card-edit-deck">${icon("layers-2")} Open deck builder</button>`
+      : "";
   modal(
     c.name,
-    `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-native-card="${id}" data-card-variant="deck">${nativeCardArt}<img src="${cardArt(id)}" alt="${c.name}"/><span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${c.description}</p><span class="level-pill">CURRENT ARENA STATS · LEVEL 11</span></div></div><div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${back ? `<button class="secondary-button" id="card-back">${icon("arrow-right")} ${esc(backLabel)}</button>` : screen === "lobby" ? `<button class="secondary-button" id="card-edit-deck">${icon("layers-2")} Open deck builder</button>` : ""}`,
+    `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-native-card="${id}" data-card-variant="deck">${nativeCardArt}<img src="${cardArt(id)}" alt="${c.name}"/><span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${c.description}</p><span class="level-pill">CURRENT ARENA STATS · LEVEL 11</span></div></div><div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}</div>` : ""}`,
     "card",
+    false,
+    opener,
   );
   const trial = document.querySelector<HTMLElement>("#try-card-practice");
   if (trial) trial.onclick = () => showCardTrial(id, trial);
   if (back) $("#card-back").onclick = back;
-  else if (screen === "lobby") $("#card-edit-deck").onclick = showDeckBuilder;
+  else if (screen === "lobby")
+    $("#card-edit-deck").onclick = () => showDeckBuilder();
 }
 function showCardTrial(id: CardId, opener: HTMLElement) {
   if (screen !== "lobby") return;
@@ -2688,23 +3064,23 @@ function showCardTrial(id: CardId, opener: HTMLElement) {
   }
   const back = returnToModal(opener);
   modal(
-    `Try ${card.name} in practice`,
-    `<p class="room-note" id="card-trial-note">Choose one card from your current deck to replace with ${esc(card.name)} for this practice. Your saved decks stay the same.</p>${deckCompositionHTML(deck)}<div class="match-deck-grid">${deck.map((card, slot) => cardHTML(card, `data-trial-slot="${slot}" aria-describedby="card-trial-note"`)).join("")}</div><button class="secondary-button" id="card-trial-back">Back to card details</button>`,
+    `Try ${esc(card.name)}`,
+    `<div class="card-trial"><p class="room-note" id="card-trial-note">Pick a card to replace for practice only.</p><div class="match-deck-grid" role="group" aria-label="Cards you can replace">${deck.map((card, slot) => cardHTML(card, `data-trial-slot="${slot}" aria-describedby="card-trial-note"`)).join("")}</div><div class="card-trial-footer">${deckCompositionHTML(deck)}<button class="secondary-button" id="card-trial-back">Back to card details</button></div></div>`,
     "card-trial",
   );
   $("#card-trial-back").onclick = back;
-  document.querySelectorAll<HTMLButtonElement>("[data-trial-slot]").forEach((button) => {
-    button.onclick = () => {
-      const slot = Number(button.dataset.trialSlot);
-      if (!Number.isInteger(slot) || slot < 0 || slot >= deck.length) return;
-      const trialDeck = [...deck];
-      trialDeck[slot] = id;
-      tryPracticeDeck(source(trialDeck), button, "Back to card trial");
-    };
-  });
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-trial-slot]")
+    .forEach((button, slot) => {
+      button.onclick = () => {
+        const trialDeck = [...deck];
+        trialDeck[slot] = id;
+        tryPracticeDeck(source(trialDeck), button, "Back to card trial");
+      };
+    });
 }
 
-function showDeckBuilder() {
+function showDeckBuilder(opener?: HTMLElement) {
   if (screen !== "lobby") {
     toast("Finish your battle to edit your deck.");
     return;
@@ -2717,7 +3093,7 @@ function showDeckBuilder() {
   deckCurveOpen = false;
   deckEdits.reset(profile);
   deckEditNotice = "";
-  renderDeckBuilder();
+  renderDeckBuilder(opener);
 }
 function prepareDeckChange(onConflict: () => void) {
   const change = refreshProfileForDeckEdit(profile);
@@ -2823,7 +3199,24 @@ function deckElixirCurveHTML(deck: readonly CardId[]) {
   const peak = Math.max(1, ...columns.map((column) => column.count));
   return `<details class="deck-elixir-curve" id="deck-elixir-curve" ${deckCurveOpen ? "open" : ""}><summary tabindex="0">Elixir curve</summary><dl class="deck-elixir-bars" aria-label="Deck cards by elixir cost" style="--curve-columns:${columns.length}">${columns.map((column) => `<div class="deck-elixir-column ${column.count ? "" : "empty"}" data-deck-cost="${column.key}" data-card-count="${column.count}"><dt><span aria-hidden="true">${column.label}</span><span class="sr-only">${column.name}</span></dt><dd><span>${column.count}<span class="sr-only"> ${column.count === 1 ? "card" : "cards"}</span></span><i aria-hidden="true" style="height:${Math.max(2, Math.round((column.count / peak) * 36))}px"></i></dd></div>`).join("")}</dl>${mirror ? "<p>Mirror costs one more than the last card played; its possible costs set the average range.</p>" : ""}</details>`;
 }
-function renderDeckBuilder() {
+function deckBuilderSelection() {
+  const card = editSlot < 0 ? null : CARD_MAP[profile.deck[editSlot]];
+  return {
+    position: card
+      ? `${card.name} · Slot ${editSlot + 1} of 8`
+      : "Arrange your deck",
+    help: card
+      ? "Move with the buttons or Alt + Left / Right. Select again to cancel."
+      : "Select a deck card to move or replace it.",
+    hint: card
+      ? `${card.name} selected. Choose a replacement.`
+      : "Select a collection card to inspect.",
+    mode: card ? "replace" : "inspect",
+    disableEarlier: editSlot <= 0,
+    disableLater: !card || editSlot >= profile.deck.length - 1,
+  };
+}
+function renderDeckBuilder(opener?: HTMLElement) {
   if (deckEdits.sync(profile))
     deckEditNotice =
       "Deck updated. Earlier edits are no longer available to undo.";
@@ -2831,9 +3224,24 @@ function renderDeckBuilder() {
   const slotDescriptions = profile.deck.map((_, index) =>
     `<span id="deck-slot-${index}" hidden>Deck slot ${index + 1} of 8. Activate to select or cancel replacement. Alt + Left / Right moves this card.</span>`,
   ).join("");
+  const selection = deckBuilderSelection();
+  const deckCards = profile.deck
+    .map((id, i) =>
+      cardHTML(
+        id,
+        `data-edit-slot="${i}" aria-pressed="${editSlot === i}" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight" aria-describedby="deck-slot-${i}${storageAvailable ? "" : " deck-order-save"}"`,
+        editSlot === i ? "selected" : "",
+      ),
+    )
+    .join("");
   modal(
     "Build your winning eight",
-    `<div class="builder-top"><p>Inspect a collection card, or select a deck card to move or replace.</p><span><i class="tiny-drop"></i> ${deckAverageCostLabel(profile.deck)} average</span></div>${deckCompositionHTML(profile.deck)}${deckElixirCurveHTML(profile.deck)}<div class="builder-deck">${profile.deck.map((id, i) => cardHTML(id, `data-edit-slot="${i}" aria-pressed="${editSlot === i}" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight" aria-describedby="deck-slot-${i}${storageAvailable ? "" : " deck-order-save"}"`, editSlot === i ? "selected" : "")).join("")}</div>${slotDescriptions}<div class="builder-order" role="group" aria-label="Deck order"><div><b id="deck-order-position">${editSlot < 0 ? "Arrange your deck" : `${CARD_MAP[profile.deck[editSlot]].name} · Slot ${editSlot + 1} of 8`}</b><p id="deck-order-help">${editSlot < 0 ? "Select a deck card to move it." : "Move this card with the buttons or Alt + Left / Right."}</p>${storageAvailable ? "" : '<p id="deck-order-save" role="status">Changes are available for this session. Browser storage is unavailable.</p>'}</div><div class="builder-order-actions"><button class="secondary-button" id="deck-move-earlier" aria-describedby="${orderDescription}" ${editSlot <= 0 ? "disabled" : ""}>Earlier</button><button class="secondary-button" id="deck-move-later" aria-describedby="${orderDescription}" ${editSlot < 0 || editSlot >= 7 ? "disabled" : ""}>Later</button></div></div><div class="builder-history" role="group" aria-label="Deck edit history"><div><p id="deck-edit-status" role="status" aria-live="polite">${esc(deckEditNotice || "Undo and redo deck edits made during this visit.")}</p><small>Undo: Ctrl/Cmd + Z · Redo: Ctrl/Cmd + Shift + Z</small></div><div class="builder-history-actions"><button class="secondary-button" id="deck-undo" aria-describedby="deck-edit-status" aria-keyshortcuts="Control+z Meta+z" title="${esc(deckEdits.undoLabel ? `Undo: ${deckEdits.undoLabel}` : "No deck edit to undo")}" ${deckEdits.undoLabel ? "" : "disabled"}>Undo</button><button class="secondary-button" id="deck-redo" aria-describedby="deck-edit-status" aria-keyshortcuts="Control+Shift+z Meta+Shift+z Control+y" title="${esc(deckEdits.redoLabel ? `Redo: ${deckEdits.redoLabel}` : "No deck edit to redo")}" ${deckEdits.redoLabel ? "" : "disabled"}>Redo</button></div></div><div class="builder-sharing"><button class="secondary-button" id="deck-codes">Deck codes</button><p>Copy your deck or preview a shared code.</p></div><div class="builder-controls"><div class="collection-label"><h3>Card collection</h3><span>${CARDS.length} / ${CARDS.length} unlocked</span></div><label class="search-input">${icon("search")}<input id="card-search" placeholder="Find a card…" value="${esc(search)}" aria-label="Search cards"/></label><div class="filter-row" role="group" aria-label="Card type">${["all", "troop", "spell", "building"].map((f) => `<button class="${filter === f ? "active" : ""}" data-filter="${f}" aria-pressed="${filter === f}">${f === "all" ? "All cards" : f === "troop" ? "Troops" : f === "spell" ? "Spells" : "Buildings"}</button>`).join("")}</div><div class="collection-options"><div><label for="collection-cost">Elixir cost</label><div class="match-deck-choice"><select id="collection-cost"><option value="all" ${collectionCost === "all" ? "selected" : ""}>Any elixir</option>${[
+    `<div class="builder-deck">${deckCards}</div>${slotDescriptions}
+    <div class="builder-top">${deckCompositionHTML(profile.deck)}<span><i class="tiny-drop"></i> ${deckAverageCostLabel(profile.deck)} average</span></div>${deckElixirCurveHTML(profile.deck)}
+    <div class="builder-order" role="group" aria-label="Deck order"><div><b id="deck-order-position">${esc(selection.position)}</b><p id="deck-order-help">${selection.help}</p>${storageAvailable ? "" : '<p id="deck-order-save" role="status">Changes are available for this session. Browser storage is unavailable.</p>'}</div><div class="builder-order-actions"><button class="secondary-button" id="deck-move-earlier" aria-describedby="${orderDescription}" ${selection.disableEarlier ? "disabled" : ""}>Earlier</button><button class="secondary-button" id="deck-move-later" aria-describedby="${orderDescription}" ${selection.disableLater ? "disabled" : ""}>Later</button></div></div>
+    <div class="builder-history" role="group" aria-label="Deck edit history"><div><p id="deck-edit-status" role="status" aria-live="polite">${esc(deckEditNotice || "Undo and redo deck edits made during this visit.")}</p><small>Undo: Ctrl/Cmd + Z · Redo: Ctrl/Cmd + Shift + Z</small></div><div class="builder-history-actions"><button class="secondary-button" id="deck-undo" aria-describedby="deck-edit-status" aria-keyshortcuts="Control+z Meta+z" title="${esc(deckEdits.undoLabel ? `Undo: ${deckEdits.undoLabel}` : "No deck edit to undo")}" ${deckEdits.undoLabel ? "" : "disabled"}>Undo</button><button class="secondary-button" id="deck-redo" aria-describedby="deck-edit-status" aria-keyshortcuts="Control+Shift+z Meta+Shift+z Control+y" title="${esc(deckEdits.redoLabel ? `Redo: ${deckEdits.redoLabel}` : "No deck edit to redo")}" ${deckEdits.redoLabel ? "" : "disabled"}>Redo</button></div></div>
+    <div class="builder-sharing"><button class="secondary-button" id="deck-codes">Deck codes</button><p>Copy your deck or preview a shared code.</p></div>
+    <div class="builder-controls"><div class="collection-label"><h3>Card collection</h3><span>${CARDS.length} / ${CARDS.length} unlocked</span></div><label class="search-input">${icon("search")}<input id="card-search" placeholder="Find a card…" value="${esc(search)}" aria-label="Search cards"/></label><div class="filter-row" role="group" aria-label="Card type">${["all", "troop", "spell", "building"].map((f) => `<button class="${filter === f ? "active" : ""}" data-filter="${f}" aria-pressed="${filter === f}">${f === "all" ? "All cards" : f === "troop" ? "Troops" : f === "spell" ? "Spells" : "Buildings"}</button>`).join("")}</div><div class="collection-options"><div><label for="collection-cost">Elixir cost</label><div class="match-deck-choice"><select id="collection-cost"><option value="all" ${collectionCost === "all" ? "selected" : ""}>Any elixir</option>${[
       ...new Set(CARDS.map((c) => c.cost)),
     ]
       .sort((a, b) => a - b)
@@ -2859,42 +3267,64 @@ function renderDeckBuilder() {
       )
       .join(
         "",
-      )}</select>${icon("chevron-down")}</div></div></div></div><div class="collection-results-row"><p id="collection-results" role="status" aria-live="polite"></p><button class="text-button" id="clear-collection-filters" aria-controls="collection-grid" aria-describedby="collection-results">Clear filters</button></div><div class="collection-grid" id="collection-grid"></div><div class="builder-footer"><span id="builder-hint">${editSlot < 0 ? "Choose a collection card to inspect its stats." : `${CARD_MAP[profile.deck[editSlot]].name} selected · Choose a replacement below, or select it again to cancel.`}</span><button class="primary-button" id="deck-done">${icon("check")} Done</button></div>`,
+      )}</select>${icon("chevron-down")}</div></div></div></div><div class="collection-results-row"><p id="collection-results" role="status" aria-live="polite"></p><button class="text-button" id="clear-collection-filters" aria-controls="collection-grid" aria-describedby="collection-results">Clear filters</button></div><div class="collection-grid" id="collection-grid" data-collection-mode="${selection.mode}"></div><div class="builder-footer"><span id="builder-hint">${esc(selection.hint)}</span><button class="primary-button" id="deck-done">${icon("check")} Done</button></div>`,
     "deck",
     true,
+    opener,
   );
   const curve = $<HTMLDetailsElement>("#deck-elixir-curve");
   curve.ontoggle = () => {
     if (curve.isConnected) deckCurveOpen = curve.open;
   };
-  document
-    .querySelectorAll<HTMLButtonElement>("[data-edit-slot]")
-    .forEach((e) => {
-      e.onclick = () => {
-        const slot = Number(e.dataset.editSlot);
-        editSlot = editSlot === slot ? -1 : slot;
+  const slotButtons = Array.from(
+    document.querySelectorAll<HTMLButtonElement>("[data-edit-slot]"),
+  );
+  const earlier = $<HTMLButtonElement>("#deck-move-earlier");
+  const later = $<HTMLButtonElement>("#deck-move-later");
+  const grid = $("#collection-grid");
+  slotButtons.forEach((e, slot) => {
+    e.onclick = () => {
+      const previous = editSlot;
+      editSlot = previous === slot ? -1 : slot;
+      if (!deckEdits.matches(profile)) {
         renderDeckBuilder();
-      };
-      e.onkeydown = (event) => {
-        if (
-          event.altKey &&
-          !event.ctrlKey &&
-          !event.metaKey &&
-          (event.key === "ArrowLeft" || event.key === "ArrowRight")
-        ) {
-          event.preventDefault();
-          moveDeckCard(
-            event.key === "ArrowLeft" ? -1 : 1,
-            true,
-            Number(e.dataset.editSlot),
-          );
-        }
-      };
-    });
+        return;
+      }
+      const current = deckBuilderSelection();
+      for (const index of [previous, editSlot]) {
+        if (index < 0) continue;
+        const button = slotButtons[index];
+        const active = index === editSlot;
+        button.classList.toggle("selected", active);
+        setAttribute(button, "aria-pressed", String(active));
+        nativeCards.draw(button);
+      }
+      setAttribute(grid, "data-collection-mode", current.mode);
+      setText($("#deck-order-position"), current.position);
+      setText($("#deck-order-help"), current.help);
+      setText($("#builder-hint"), current.hint);
+      if (earlier.disabled !== current.disableEarlier)
+        earlier.disabled = current.disableEarlier;
+      if (later.disabled !== current.disableLater)
+        later.disabled = current.disableLater;
+      e.focus({ preventScroll: true });
+    };
+    e.onkeydown = (event) => {
+      if (
+        event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        (event.key === "ArrowLeft" || event.key === "ArrowRight")
+      ) {
+        event.preventDefault();
+        moveDeckCard(event.key === "ArrowLeft" ? -1 : 1, true, slot);
+      }
+    };
+  });
   $("#deck-undo").onclick = () => restoreDeckEdit("undo");
   $("#deck-redo").onclick = () => restoreDeckEdit("redo");
-  $("#deck-move-earlier").onclick = () => moveDeckCard(-1);
-  $("#deck-move-later").onclick = () => moveDeckCard(1);
+  earlier.onclick = () => moveDeckCard(-1);
+  later.onclick = () => moveDeckCard(1);
   const filterButtons = document.querySelectorAll<HTMLButtonElement>("[data-filter]");
   filterButtons.forEach(
     (e) =>
@@ -2909,10 +3339,25 @@ function renderDeckBuilder() {
         renderCollection();
       }),
   );
-  $("#card-search").addEventListener("input", () => {
-    search = ($("#card-search") as HTMLInputElement).value;
+  const cardSearch = $<HTMLInputElement>("#card-search");
+  cardSearch.oninput = () => {
+    search = cardSearch.value;
     renderCollection();
-  });
+  };
+  cardSearch.onfocus = () => {
+    // WebKit's native text-field reveal can ignore the sticky footer.
+    requestAnimationFrame(() => {
+      if (document.activeElement !== cardSearch) return;
+      const field = cardSearch.closest("label")!;
+      const footer = $("#deck-done").parentElement!;
+      if (
+        getComputedStyle(footer).position === "sticky" &&
+        field.getBoundingClientRect().bottom + 4 >
+          footer.getBoundingClientRect().top
+      )
+        field.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+  };
   $("#collection-cost").onchange = () => {
     const value = $<HTMLSelectElement>("#collection-cost").value;
     collectionCost = value === "all" ? "all" : Number(value);
@@ -2922,8 +3367,7 @@ function renderDeckBuilder() {
     search = "";
     filter = "all";
     collectionCost = "all";
-    const input = $<HTMLInputElement>("#card-search");
-    input.value = "";
+    cardSearch.value = "";
     $<HTMLSelectElement>("#collection-cost").value = "all";
     for (const button of filterButtons) {
       const active = button.dataset.filter === "all";
@@ -2931,14 +3375,28 @@ function renderDeckBuilder() {
       setAttribute(button, "aria-pressed", String(active));
     }
     renderCollection();
-    input.focus();
+    cardSearch.focus();
   };
   $("#collection-order").onchange = () => {
     collectionOrder = $<HTMLSelectElement>("#collection-order")
       .value as CollectionOrder;
     renderCollection();
   };
-  $("#deck-codes").onclick = () => showDeckCodes();
+  const codes = $("#deck-codes");
+  codes.onclick = () => {
+    const restore = returnToModal(codes, grid);
+    const hadStorage = storageAvailable;
+    showDeckCodes(() => {
+      if (hadStorage === storageAvailable && deckEdits.matches(profile)) {
+        restore();
+        return;
+      }
+      renderDeckBuilder();
+      const opener = $("#deck-codes");
+      opener.focus({ preventScroll: true });
+      opener.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+  };
   $("#deck-done").onclick = () => {
     if (!storageAvailable) saveProfile(profile);
     refreshDeck();
@@ -2953,12 +3411,12 @@ interface DeckCodeView {
   undo?: DeckSelection;
   notice?: string;
 }
-function showDeckCodes(state: Partial<DeckCodeView> = {}) {
+function showDeckCodes(back: () => void, state: Partial<DeckCodeView> = {}) {
   if (screen !== "lobby") return;
   const view: DeckCodeView = { code: "", slot: profile.activeDeck, ...state };
   const prepareChange = () =>
     prepareDeckChange(() => {
-      showDeckCodes({
+      showDeckCodes(back, {
         ...view,
         undo: undefined,
         notice: deckPreviewConflictNotice,
@@ -2970,24 +3428,25 @@ function showDeckCodes(state: Partial<DeckCodeView> = {}) {
     });
   modal(
     "Deck codes",
-    `<div class="deck-codes"><section><label class="field-label" for="current-deck-code">YOUR CURRENT DECK</label><textarea class="name-input deck-code-text" id="current-deck-code" readonly rows="3" spellcheck="false">${esc(encodeDeckCode(profile.deck))}</textarea><button class="secondary-button" id="copy-deck-code">Copy deck code</button><p id="deck-code-copy-status" role="status" aria-live="polite"></p></section><form id="deck-code-form"><label class="field-label" for="shared-deck-code">PASTE A SHARED DECK CODE</label><textarea class="name-input deck-code-text" id="shared-deck-code" rows="3" maxlength="${MAX_DECK_CODE_BYTES}" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="BRA-DECK-1:knight,…">${esc(view.code)}</textarea><button class="secondary-button" type="submit">Preview deck</button><p id="deck-code-error" class="deck-code-error" role="alert" hidden></p></form>${view.preview ? `<section id="shared-deck-preview" class="match-deck-panel"><div class="match-deck-heading"><h3>Shared deck</h3><span><i class="tiny-drop"></i> ${deckAverageCostLabel(view.preview)} average</span></div>${deckCompositionHTML(view.preview)}<div class="match-deck-grid">${view.preview.map((id) => cardHTML(id, `data-code-card="${id}"`)).join("")}</div><div class="code-practice">${practiceOptionsHTML()}<button class="secondary-button" id="practice-code-deck" aria-describedby="practice-code-note">${icon("target")} Practice against this deck</button><p id="practice-code-note">AI uses these shared cards against your active battle deck. No trophies or rewards.</p><button class="secondary-button" id="try-code-deck" aria-describedby="try-code-note">${icon("swords")} Try this deck in practice</button><p id="try-code-note">Choose a matchup with these shared cards as your deck. Your saved slots stay the same.</p></div><div class="match-copy-target"><label for="code-deck-slot">Destination battle deck</label><div class="match-deck-choice"><select id="code-deck-slot" aria-describedby="code-deck-note">${profile.decks.map((_, slot) => `<option value="${slot}" ${slot === view.slot ? "selected" : ""}>Battle deck ${slot + 1}${slot === profile.activeDeck ? " (active)" : ""}</option>`).join("")}</select>${icon("chevron-down")}</div><p id="code-deck-note">Replaces battle deck ${view.slot + 1} and selects it.</p></div><button class="primary-button" id="use-code-deck">Use this deck</button></section>` : ""}${view.notice ? `<div class="deck-code-notice" role="status"><span>${esc(view.notice)}</span>${view.undo ? '<button class="text-button" id="undo-code-deck">Undo deck change</button>' : ""}</div>` : ""}<div class="deck-code-footer"><button class="text-button" id="deck-code-back">Back to deck builder</button></div></div>`,
+    `<div class="deck-codes"><section class="deck-code-copy"><label class="field-label" for="current-deck-code">YOUR CURRENT DECK</label><textarea class="name-input deck-code-text" id="current-deck-code" readonly rows="3" spellcheck="false">${esc(encodeDeckCode(profile.deck))}</textarea><button class="secondary-button" id="copy-deck-code">Copy deck code</button><p id="deck-code-copy-status" role="status" aria-live="polite"></p></section><form id="deck-code-form"><label class="field-label" for="shared-deck-code">PASTE A SHARED DECK CODE</label><textarea class="name-input deck-code-text" id="shared-deck-code" rows="3" maxlength="${MAX_DECK_CODE_BYTES}" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="BRA-DECK-1:knight,…">${esc(view.code)}</textarea><button class="secondary-button" type="submit">Preview deck</button><p id="deck-code-error" class="deck-code-error" role="alert" hidden></p></form>${view.preview ? `<section id="shared-deck-preview" class="match-deck-panel"><div class="match-deck-heading"><h3>Shared deck</h3><span><i class="tiny-drop"></i> ${deckAverageCostLabel(view.preview)} average</span></div>${deckCompositionHTML(view.preview)}<div class="match-deck-grid">${view.preview.map((id) => cardHTML(id, `data-code-card="${id}"`)).join("")}</div><div class="code-practice">${practiceOptionsHTML()}<button class="secondary-button" id="practice-code-deck" aria-describedby="practice-code-note">${icon("target")} Practice against this deck</button><p id="practice-code-note">AI uses these shared cards against your active battle deck. No trophies or rewards.</p><button class="secondary-button" id="try-code-deck" aria-describedby="try-code-note">${icon("swords")} Try this deck in practice</button><p id="try-code-note">Choose a matchup with these shared cards as your deck. Your saved slots stay the same.</p></div><div class="match-copy-target"><label for="code-deck-slot">Destination battle deck</label><div class="match-deck-choice"><select id="code-deck-slot" aria-describedby="code-deck-note">${profile.decks.map((_, slot) => `<option value="${slot}" ${slot === view.slot ? "selected" : ""}>Battle deck ${slot + 1}${slot === profile.activeDeck ? " (active)" : ""}</option>`).join("")}</select>${icon("chevron-down")}</div><p id="code-deck-note">Replaces battle deck ${view.slot + 1} and selects it.</p></div><button class="primary-button" id="use-code-deck">Use this deck</button></section>` : ""}${view.notice ? `<div class="deck-code-notice" role="status"><span>${esc(view.notice)}</span>${view.undo ? '<button class="text-button" id="undo-code-deck">Undo deck change</button>' : ""}</div>` : ""}<div class="deck-code-footer"><button class="text-button" id="deck-code-back">Back to deck builder</button></div></div>`,
     "deck-codes",
     true,
   );
-  const current = $<HTMLTextAreaElement>("#current-deck-code");
-  $("#copy-deck-code").onclick = async () => {
-    const copied = await copyTextValue(current);
-    if (document.querySelector("#current-deck-code") !== current) return;
-    $("#deck-code-copy-status").textContent = copied
-      ? "Deck code copied."
-      : "Select and copy the code above.";
-    if (copied) $("#copy-deck-code").focus();
-  };
+  bindDeckCodeCopy(
+    "#current-deck-code",
+    "#copy-deck-code",
+    "#deck-code-copy-status",
+  );
   const input = $<HTMLTextAreaElement>("#shared-deck-code");
   input.oninput = () => {
     view.code = input.value;
     view.preview = undefined;
-    $("#deck-code-error").hidden = true;
+    const error = $("#deck-code-error");
+    if (!error.hidden) {
+      input.removeAttribute("aria-invalid");
+      input.removeAttribute("aria-describedby");
+      error.hidden = true;
+    }
     const old = document.querySelector<HTMLElement>("#shared-deck-preview");
     if (old) old.hidden = true;
   };
@@ -2996,8 +3455,6 @@ function showDeckCodes(state: Partial<DeckCodeView> = {}) {
     view.code = input.value;
     try {
       view.preview = decodeDeckCode(view.code);
-      showDeckCodes(view);
-      $("#use-code-deck").focus();
     } catch (cause) {
       const error = $("#deck-code-error");
       error.textContent =
@@ -3005,9 +3462,19 @@ function showDeckCodes(state: Partial<DeckCodeView> = {}) {
           ? cause.message
           : "Couldn’t read this deck code.";
       error.hidden = false;
+      input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-describedby", error.id);
+      error.scrollIntoView({ block: "nearest", inline: "nearest" });
+      return;
     }
+    showDeckCodes(back, view);
+    $("#shared-deck-preview [data-code-card]").focus({ preventScroll: true });
+    $("#shared-deck-preview").scrollIntoView({
+      block: "start",
+      inline: "nearest",
+    });
   };
-  $("#deck-code-back").onclick = renderDeckBuilder;
+  $("#deck-code-back").onclick = back;
   if (view.preview) {
     bindPracticeOptions();
     $("#try-code-deck").onclick = () => {
@@ -3046,7 +3513,7 @@ function showDeckCodes(state: Partial<DeckCodeView> = {}) {
           : useDeck(profile, view.preview, view.slot);
       saveProfile(profile);
       refreshDeck();
-      showDeckCodes({
+      showDeckCodes(back, {
         ...view,
         undo,
         notice: storageAvailable
@@ -3074,7 +3541,7 @@ function showDeckCodes(state: Partial<DeckCodeView> = {}) {
       restoreDeckSelection(profile, view.undo);
       saveProfile(profile);
       refreshDeck();
-      showDeckCodes({
+      showDeckCodes(back, {
         ...view,
         undo: undefined,
         notice: storageAvailable
@@ -3088,7 +3555,6 @@ function renderCollection() {
   $<HTMLButtonElement>("#clear-collection-filters").disabled =
     !search && filter === "all" && collectionCost === "all";
   const grid = $("#collection-grid");
-  setAttribute(grid, "data-collection-mode", editSlot < 0 ? "inspect" : "replace");
   let rows = collectionRows.get(grid);
   if (!rows) collectionRows.set(grid, rows = new Map());
   const matches = collectionCards({
@@ -3124,24 +3590,9 @@ function renderCollection() {
       (e.onclick = () => {
         const id = e.dataset.collection as CardId;
         if (editSlot < 0) {
-          const view = $("#modal-root").firstElementChild!;
-          const panel = view.querySelector<HTMLElement>(".modal")!;
-          const scroll = panel.scrollTop;
-          showCard(
-            id,
-            () => {
-              modalKey = "deck";
-              modalFocus.render("deck", () => $("#modal-root").replaceChildren(view));
-              nativeCards.hydrate(view);
-              syncGraphicsStatus();
-              panel.scrollTop = scroll;
-              view
-                .querySelector<HTMLElement>(`[data-collection="${id}"]`)
-                ?.focus();
-            },
-            "Back to collection",
-            true,
-          );
+          showCard(id, returnToModal(e, grid), "Back to collection", {
+            allowPracticeTrial: true,
+          });
           return;
         }
         if (!prepareDeckEdit()) return;
@@ -3174,6 +3625,7 @@ function rememberHistoryPosition(focus: string) {
     panel: $(".modal").scrollTop,
     list: $(".history-list").scrollTop,
     focus,
+    viewport: modalViewport(),
   };
 }
 function renderHistoryMatches() {
@@ -3213,7 +3665,6 @@ function renderHistoryMatches() {
         showMatchDetails(Number(button.dataset.matchDetails));
       };
     });
-  refreshIcons();
 }
 function showHistory() {
   const modeOptions = Object.entries(modeNames)
@@ -3287,6 +3738,8 @@ function showHistory() {
     if (unchanged) {
       $(".modal").scrollTop = historyReturn.panel;
       $(".history-list").scrollTop = historyReturn.list;
+      if (historyReturn.viewport !== modalViewport())
+        target?.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
   }
   historyReturn = null;
@@ -3504,25 +3957,12 @@ function showSharedReplay(
   document
     .querySelectorAll<HTMLButtonElement>("[data-shared-card]")
     .forEach((button) => {
-      button.onclick = () => {
-        const panelView = $("#modal-root").firstElementChild!;
-        const panel = panelView.querySelector<HTMLElement>(".modal")!;
-        const scroll = panel.scrollTop;
+      button.onclick = () =>
         showCard(
           button.dataset.sharedCard as CardId,
-          () => {
-            modalKey = "shared-replay";
-            modalFocus.render("shared-replay", () =>
-              $("#modal-root").replaceChildren(panelView),
-            );
-            nativeCards.hydrate(panelView);
-            syncGraphicsStatus();
-            panel.scrollTop = scroll;
-            button.focus({ preventScroll: true });
-          },
+          returnToModal(button),
           "Back to shared replay",
         );
-      };
     });
 }
 interface MatchDeckView {
@@ -3532,6 +3972,7 @@ interface MatchDeckView {
 }
 interface LocalMatchDeckView extends MatchDeckView {
   record: RecordEntry;
+  backToResult?: () => void;
 }
 function showMatchDetails(
   index: number,
@@ -3558,14 +3999,20 @@ function showMatchDetails(
     });
   const section = (side: "yours" | "opponent") =>
     `<section class="match-deck-panel" data-match-side="${side}" aria-label="${side === "yours" ? "Your recorded deck" : "Opponent recorded deck"}"><div class="match-deck-heading"><div><h3>${side === "yours" ? "Your deck" : "Opponent deck"}</h3><p>${side === "yours" ? esc(record.playerName ?? "Your starting eight") : esc(record.opponent ?? "Royal Trainer")}</p></div><span><i class="tiny-drop"></i> ${deckAverageCostLabel(decks[side])} average</span></div>${deckCompositionHTML(decks[side])}<div class="match-deck-grid">${decks[side].map((id) => cardHTML(id, `data-match-card="${id}"`)).join("")}</div>${deckCodeButton(side)}${editable ? `<button class="secondary-button" data-use-match-deck="${side}" aria-describedby="match-copy-note">${icon("layers-2")} ${side === "yours" ? "Use your recorded deck" : "Use opponent deck"}</button><button class="secondary-button" data-try-match-deck="${side}" aria-describedby="match-try-note">${icon("swords")} ${side === "yours" ? "Try your recorded deck" : "Try opponent deck"}</button>${side === "opponent" ? `${practiceOptionsHTML()}<button class="secondary-button" id="practice-recorded-deck" aria-describedby="practice-recorded-note">${icon("target")} Practice against this deck</button><p class="match-practice-note" id="practice-recorded-note">AI uses this recorded deck against your active deck. No trophies or rewards.</p>` : ""}` : ""}</section>`;
+  const backToResultButton = view.backToResult
+    ? '<button class="text-button" id="match-result-back">Back to result</button>'
+    : "";
+  const actions =
+    `<div class="match-details-actions">${backToResultButton}<button class="text-button" id="match-log">Back to battle log</button><button class="primary-button" id="match-replay">${icon("play")} Watch this replay</button></div>`;
   modal(
     "Battle details",
-    `<div class="match-details"><div class="match-result ${record.winner === "blue" ? "win" : record.winner === "red" ? "loss" : "draw"}"><div><strong>${record.winner === "blue" ? "Victory" : record.winner === "red" ? "Defeat" : "Draw"}</strong><span>vs ${esc(record.opponent ?? "Royal Trainer")}</span></div><b aria-label="Your crowns ${record.crowns[0]}, opponent crowns ${record.crowns[1]}">${record.crowns[0]} ${icon("crown")} ${record.crowns[1]}</b></div><p class="match-metadata">${recordModeName(record)} · ${clock(record.replay.duration * STEP)} played<br>${esc(new Date(record.date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }))}</p>${editable ? `<div class="match-copy-target"><label for="match-deck-slot">Destination battle deck</label><div class="match-deck-choice"><select id="match-deck-slot" aria-describedby="match-copy-note">${profile.decks.map((_, slot) => `<option value="${slot}" ${view.slot === slot ? "selected" : ""}>Battle deck ${slot + 1}${profile.activeDeck === slot ? " (active)" : ""}</option>`).join("")}</select>${icon("chevron-down")}</div><p id="match-copy-note">Replaces battle deck ${view.slot + 1} and selects it.</p></div>` : ""}<div class="match-decks">${section("yours")}${section("opponent")}</div>${editable ? '<p class="match-practice-note" id="match-try-note">Try either recorded deck as your temporary player deck, then choose a practice matchup. Your saved slots stay the same.</p>' : ""}${view.notice ? `<div class="match-deck-status" role="status"><span id="match-deck-notice">${esc(view.notice)}</span>${view.undo ? `<button class="text-button" id="undo-match-deck" aria-describedby="match-deck-notice">Undo deck change</button>` : ""}</div>` : ""}${dailyDay ? dailyRecordButtonHTML(dailyDay) : ""}<div class="replay-export"><button class="secondary-button" id="export-replay-file">${icon("hard-drive-download")} Export replay</button><p>Save this recording to watch in another browser.</p><p class="replay-file-error" role="alert" hidden></p></div><div class="match-details-actions"><button class="text-button" id="match-log">Back to battle log</button><button class="primary-button" id="match-replay">${icon("play")} Watch this replay</button></div></div>`,
+    `<div class="match-details"><div class="match-result ${record.winner === "blue" ? "win" : record.winner === "red" ? "loss" : "draw"}"><div><strong>${record.winner === "blue" ? "Victory" : record.winner === "red" ? "Defeat" : "Draw"}</strong><span>vs ${esc(record.opponent ?? "Royal Trainer")}</span></div><b aria-label="Your crowns ${record.crowns[0]}, opponent crowns ${record.crowns[1]}">${record.crowns[0]} ${icon("crown")} ${record.crowns[1]}</b></div><p class="match-metadata">${recordModeName(record)} · ${clock(record.replay.duration * STEP)} played<br>${esc(new Date(record.date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }))}</p>${editable ? `<div class="match-copy-target"><label for="match-deck-slot">Destination battle deck</label><div class="match-deck-choice"><select id="match-deck-slot" aria-describedby="match-copy-note">${profile.decks.map((_, slot) => `<option value="${slot}" ${view.slot === slot ? "selected" : ""}>Battle deck ${slot + 1}${profile.activeDeck === slot ? " (active)" : ""}</option>`).join("")}</select>${icon("chevron-down")}</div><p id="match-copy-note">Replaces battle deck ${view.slot + 1} and selects it.</p></div>` : ""}<div class="match-decks">${section("yours")}${section("opponent")}</div>${editable ? '<p class="match-practice-note" id="match-try-note">Try either recorded deck as your temporary player deck, then choose a practice matchup. Your saved slots stay the same.</p>' : ""}${view.notice ? `<div class="match-deck-status" role="status"><span id="match-deck-notice">${esc(view.notice)}</span>${view.undo ? `<button class="text-button" id="undo-match-deck" aria-describedby="match-deck-notice">Undo deck change</button>` : ""}</div>` : ""}${dailyDay ? dailyRecordButtonHTML(dailyDay) : ""}<div class="replay-export"><button class="secondary-button" id="export-replay-file">${icon("hard-drive-download")} Export replay</button><p>Save this recording to watch in another browser.</p><p class="replay-file-error" role="alert" hidden></p></div>${actions}</div>`,
     "match-details",
     true,
   );
   bindDailyRecordButton(dailyDay, "Back to battle details");
   bindDeckCodeButtons(decks, "Back to battle details");
+  if (view.backToResult) $("#match-result-back").onclick = view.backToResult;
   $("#match-log").onclick = showHistory;
   $("#match-replay").onclick = () =>
     watchPreviewReplay(record, $("#match-replay"), "Back to battle details");
@@ -3635,8 +4082,7 @@ function showMatchDetails(
         saveProfile(profile);
         refreshDeck();
         showMatchDetails(index, {
-          record,
-          slot: view.slot,
+          ...view,
           undo,
           notice: storageAvailable
             ? `Battle deck ${view.slot + 1} selected and saved.`
@@ -3653,8 +4099,8 @@ function showMatchDetails(
       saveProfile(profile);
       refreshDeck();
       showMatchDetails(index, {
-        record,
-        slot: view.slot,
+        ...view,
+        undo: undefined,
         notice: storageAvailable
           ? "Previous decks restored."
           : "Previous decks restored for this session. Browser storage is unavailable.",
@@ -3662,7 +4108,7 @@ function showMatchDetails(
       $("#match-deck-slot").focus();
     };
 }
-function showSettings() {
+function showSettings(opener: HTMLElement) {
   const recordedReplay = screen === "replay" ? replayRecord : null;
   const recordedName = replayRecordedName ?? profile.name;
   const original = {
@@ -3681,26 +4127,20 @@ function showSettings() {
       : "Browser storage is unavailable. Progress lasts for this session.";
   modal(
     "Make yourself at home",
-    `<form id="settings-form"><label class="field-label" for="player-name">PLAYER NAME</label><input class="name-input" id="player-name" maxlength="18" value="${esc(profile.name)}" required/><div class="setting-row"><div>${icon("volume-2")}<span><b>Sound effects</b><small>Deploys, spells, and a familiar king laugh</small></span></div><label class="switch"><input type="checkbox" id="sound-setting" aria-label="Sound effects" ${profile.sound ? "checked" : ""}/><span></span></label></div><div class="setting-row"><div>${icon("music-2")}<span><b>Battle music</b><small>The soundtrack to your next victory</small></span></div><label class="switch"><input type="checkbox" id="music-setting" aria-label="Battle music" ${profile.music ? "checked" : ""}/><span></span></label></div><div class="setting-row"><div>${icon("maximize")}<span><b>More room for the arena</b><small>Toggle fullscreen mode</small></span></div><button type="button" class="icon-button" id="fullscreen" aria-label="Toggle fullscreen">${icon("expand")}</button></div><div class="save-note">${icon(storageAvailable ? "shield-check" : "hard-drive-download")}<span>${saveNote}</span></div><button type="submit" class="primary-button">Save settings ${icon("check")}</button></form>`,
+    `<form id="settings-form"><label class="field-label" for="player-name">PLAYER NAME</label><input class="name-input" id="player-name" maxlength="18" value="${esc(profile.name)}" required/><div class="setting-row"><div>${icon("volume-2")}<span><b>Sound effects</b><small>Deploys, spells, and a familiar king laugh</small></span></div><label class="switch"><input type="checkbox" id="sound-setting" aria-label="Sound effects" ${profile.sound ? "checked" : ""}/><span></span></label></div><div class="setting-row"><div>${icon("music-2")}<span><b>Battle music</b><small>The soundtrack to your next victory</small></span></div><label class="switch"><input type="checkbox" id="music-setting" aria-label="Battle music" ${profile.music ? "checked" : ""}/><span></span></label></div><div class="fullscreen-setting"><div class="setting-row"><div>${icon("maximize")}<span><b>More room for the arena</b><small>Toggle fullscreen mode</small></span></div><button type="button" class="icon-button" id="fullscreen" aria-label="Toggle fullscreen" aria-describedby="fullscreen-error">${icon("expand")}</button></div><p id="fullscreen-error" role="status"></p></div><div class="save-note">${icon(storageAvailable ? "shield-check" : "hard-drive-download")}<span>${saveNote}</span></div><button type="submit" class="primary-button">Save settings ${icon("check")}</button></form>`,
     "settings",
+    false,
+    opener,
   );
   $("#settings-form").insertAdjacentHTML(
     "afterend",
     `<button class="secondary-button" id="settings-help">${icon("scroll-text")} How to play</button>${screen === "replay" ? `<button class="secondary-button" id="settings-replay-decks">${icon("layers-2")} Inspect replay decks</button><div class="replay-export"><button class="secondary-button" id="settings-export-replay">${icon("hard-drive-download")} Export replay</button><p>Save this recording to watch in another browser.</p><p id="settings-export-replay-error" class="replay-file-error" role="alert" hidden></p></div>${replayFrameControlsHTML()}` : ""}${backups}`,
   );
-  const view = $("#modal-root").firstElementChild!;
-  const panel = view.querySelector<HTMLElement>(".modal")!;
   const returnToSettings = (opener: HTMLElement) => {
-    const scroll = panel.scrollTop;
+    const restore = returnToModal(opener);
     return () => {
-      modalKey = "settings";
-      modalFocus.render("settings", () =>
-        $("#modal-root").replaceChildren(view),
-      );
-      syncGraphicsStatus();
+      restore();
       syncFullscreenControl();
-      panel.scrollTop = scroll;
-      opener.focus({ preventScroll: true });
     };
   };
   $("#settings-help").onclick = () =>
@@ -3728,7 +4168,6 @@ function showSettings() {
     $("#replay-frame-previous").onclick = () => stepReplayFrame(-1);
     $("#replay-frame-next").onclick = () => stepReplayFrame(1);
   }
-  refreshIcons();
   if (backups) {
     $("#export-progress").onclick = () => {
       downloadJson(
@@ -3795,18 +4234,29 @@ function showSettings() {
         : "Settings applied for this session. Browser storage is unavailable.",
     );
   };
-  $("#fullscreen").onclick = async () => {
+  const fullscreen = $<HTMLButtonElement>("#fullscreen");
+  const fullscreenError = $("#fullscreen-error");
+  fullscreen.onclick = async () => {
     if (fullscreenPending) return;
+    fullscreen.focus({ preventScroll: true });
+    setText(fullscreenError, "");
     fullscreenPending = true;
     syncFullscreenControl();
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
       else await document.documentElement.requestFullscreen();
     } catch {
-      toast("Fullscreen is unavailable in this browser.");
+      setText(fullscreenError, "Fullscreen is unavailable in this browser.");
     } finally {
       fullscreenPending = false;
       syncFullscreenControl();
+      if (fullscreen.isConnected && document.activeElement === document.body)
+        fullscreen.focus({ preventScroll: true });
+      if (fullscreenError.textContent && document.activeElement === fullscreen)
+        fullscreenError.parentElement?.scrollIntoView({
+          block: "nearest",
+          inline: "nearest",
+        });
     }
   };
   syncFullscreenControl();
@@ -3852,15 +4302,19 @@ function toggleSoundEffects() {
 function refreshSound() {
   document.querySelectorAll<HTMLElement>(".sound-toggle,#battle-sound-button").forEach((button) => {
     const label = profile.sound ? "Mute sound effects" : "Enable sound effects";
-    button.innerHTML = icon(profile.sound ? "volume-2" : "volume-x");
-    button.setAttribute("aria-label", label);
-    button.setAttribute("aria-keyshortcuts", "m");
-    button.title = `${label} (M)`;
+    const name = profile.sound ? "volume-2" : "volume-x";
+    if (button.firstElementChild?.getAttribute("data-lucide") !== name)
+      button.innerHTML = icon(name);
+    setAttribute(button, "aria-label", label);
+    setAttribute(button, "title", `${label} (M)`);
   });
-  refreshIcons();
 }
 
-function showHelp(back?: () => void, backLabel = "Back to settings") {
+function showHelp(
+  back?: () => void,
+  backLabel = "Back to settings",
+  opener?: HTMLElement,
+) {
   const replay = screen === "replay";
   const steps = replay
     ? `<div class="help-steps"><div><b>1</b><span><h3>Find the moment.</h3><p>Drag the timeline or use the ten-second skip buttons. Open Plays to jump to a recorded card play. Seeking keeps your speed and paused state.</p></span></div><div><b>2</b><span><h3>See either side.</h3><p>Use View opponent side beside Battle settings to switch the arena, hand, elixir and names. View recorded player side switches back.</p></span></div><div><b>3</b><span><h3>Read the hand.</h3><p>Tap a hand card or press 1–4 to inspect its level-11 stats. Reading a card pauses playback. Back to replay restores the previous playback state, speed and viewing side.</p></span></div><div><b>4</b><span><h3>Study the timing.</h3><p>Use the speed and pause controls to review a push. Restart replay begins again with the chosen speed and viewing side.</p></span></div></div>`
@@ -3870,8 +4324,10 @@ function showHelp(back?: () => void, backLabel = "Back to settings") {
     : `<div class="keyboard-help"><span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> Select card</span><span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> Aim · Shift for larger steps</span><span><kbd>Enter</kbd> Deploy</span><span><kbd>Esc</kbd> Cancel / pause</span><span><kbd>M</kbd> Sound effects</span><span><kbd>?</kbd> Controls</span><span><kbd>Space</kbd> Pause</span></div>`;
   modal(
     replay ? "Replay controls" : "Your first crown starts here.",
-    `${steps}${shortcuts}${replay ? '<p class="room-note">Focus the arena to use these shortcuts. Timeline and menu controls keep their usual keys.</p>' : ""}<button class="primary-button" id="help-done">${back ? `${esc(backLabel)} ${icon("arrow-right")}` : `Ready for the arena ${icon("swords")}`}</button>`,
+    `${steps}${shortcuts}${replay ? '<p class="room-note">Focus the arena to use these shortcuts. On the timeline, arrow keys step one frame without changing playback state.</p>' : ""}<button class="primary-button" id="help-done">${back ? `${esc(backLabel)} ${icon("arrow-right")}` : `Ready for the arena ${icon("swords")}`}</button>`,
     "help",
+    false,
+    opener,
   );
   $("#help-done").onclick = back ?? closeModal;
 }
@@ -3994,10 +4450,8 @@ try {
 } catch (error) {
   $("#arena-canvas").innerHTML =
     `<div class="webgl-error">${icon("monitor-x")}<h2>We need a little graphics power.</h2><p>Enable hardware acceleration or open this game in a browser with WebGL support.</p></div>`;
-  refreshIcons();
   throw error;
 }
-arena.renderer.domElement.tabIndex = 0;
 arena.renderer.domElement.addEventListener("blur", () => {
   clearKeyboardAim();
   refreshPlacement();
@@ -4089,16 +4543,24 @@ window.addEventListener("blur", cancelPointer);
 $("#battle-button").onclick = () => startBattle();
 $("#friend-button").onclick = () => showMultiplayer();
 $(".mode-select").onclick = showModes;
-$("#arena-settings").onclick = showSettings;
-$("#edit-deck").onclick = showDeckBuilder;
-$("#share-deck").onclick = () => {
+const lobbyEditDeckButton = $("#edit-deck");
+lobbyEditDeckButton.onclick = () => showDeckBuilder(lobbyEditDeckButton);
+const lobbyShareDeckButton = $<HTMLButtonElement>("#share-deck");
+lobbyShareDeckButton.onclick = () => {
   if (screen !== "lobby") return;
-  showDeckCode([...profile.deck], `Battle deck ${profile.activeDeck + 1}`, closeModal, "Back to arena");
+  showDeckCode(
+    [...profile.deck],
+    `Battle deck ${profile.activeDeck + 1}`,
+    closeModal,
+    "Back to arena",
+    lobbyShareDeckButton,
+  );
 };
-$("#how-to-play").onclick = () => showHelp();
+const helpButton = $("#how-to-play");
+helpButton.onclick = () => showHelp(undefined, undefined, helpButton);
 document
-  .querySelectorAll<HTMLButtonElement>("[data-settings]")
-  .forEach((e) => (e.onclick = showSettings));
+  .querySelectorAll<HTMLButtonElement>("#arena-settings, [data-settings]")
+  .forEach((button) => (button.onclick = () => showSettings(button)));
 $(".brand").onclick = (e) => {
   e.preventDefault();
   if (screen === "lobby" || battle.winner) lobby();
@@ -4108,7 +4570,7 @@ document.querySelectorAll<HTMLButtonElement>("[data-nav]").forEach(
   (e) =>
     (e.onclick = () => {
       const nav = e.dataset.nav;
-      if (nav === "cards") showDeckBuilder();
+      if (nav === "cards") showDeckBuilder(e);
       if (nav === "history") {
         if (screen === "battle" && !battle.winner) {
           toast("Finish your battle to view replays.");
@@ -4231,28 +4693,60 @@ $("#replay-back").onclick = () =>
   seekReplay((replaySeeks.target ?? battle.tick) - 10 / STEP);
 $("#replay-forward").onclick = () =>
   seekReplay((replaySeeks.target ?? battle.tick) + 10 / STEP);
-$("#replay-seek").addEventListener("pointerdown", (event) => {
-  if (screen === "replay") replayScrubPointer = (event as PointerEvent).pointerId;
+replaySeek.addEventListener("pointerdown", (event) => {
+  if (screen === "replay") replayScrubPointer = event.pointerId;
 });
 for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
   window.addEventListener(type, (event) => {
     if ((event as PointerEvent).pointerId === replayScrubPointer)
       finishReplayScrub();
   });
-$("#replay-seek").addEventListener("change", () => replaySeeks.flush());
-$("#replay-seek").addEventListener("input", () => {
+replaySeek.addEventListener("change", () => replaySeeks.flush());
+replaySeek.addEventListener("keydown", (event) => {
+  if (
+    screen !== "replay" ||
+    !replayData?.duration ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey
+  )
+    return;
+  const direction =
+    event.key === "ArrowRight" || event.key === "ArrowUp"
+      ? 1
+      : event.key === "ArrowLeft" || event.key === "ArrowDown"
+        ? -1
+        : 0;
+  if (!direction) return;
+  // Use whole simulation ticks for fine movement instead of range percentages.
+  event.preventDefault();
+  if (direction > 0 && replayComplete(battle, replayData)) return;
+  const target = Math.max(
+    0,
+    Math.min(replayData.duration, battle.tick + direction),
+  );
+  if (target === battle.tick) return;
+  seekReplay(target);
+  if (paused)
+    setText(
+      $("#replay-frame-feedback"),
+      `Paused at frame ${battle.tick} of ${replayData.duration}.`,
+    );
+});
+replaySeek.addEventListener("input", () => {
   if (screen !== "replay" || !replayData) return;
-  const target =
-    (Number(($("#replay-seek") as HTMLInputElement).value) / 100) *
-    replayData.duration;
+  const target = (replaySeek.valueAsNumber / 100) * replayData.duration;
   if (replayScrubPointer !== null) replaySeeks.request(target);
   else seekReplay(target);
 });
-$("#about-button").onclick = () =>
+const aboutButton = $("#about-button");
+aboutButton.onclick = () =>
   modal(
     "Made for the love of the game.",
     `<div class="about-content"><span class="about-crown">${icon("crown")}</span><p>An independent browser fan project. Built with TypeScript and Three.js, with local saves and a deterministic battle simulation.</p><p>This project is not affiliated with, endorsed, sponsored, or specifically approved by Supercell. Clash Royale artwork, audio, and trademarks belong to Supercell.</p><p>Card art, renders, and audio sourced from <a href="https://github.com/RoyaleAPI/cr-api-assets" target="_blank" rel="noreferrer">RoyaleAPI's asset collection</a>. Original troop and building animations, projectile effects and scenery are reconstructed from archived game assets. Surrounding 3D geometry, particles and fallback models were created for this project.</p><small>${CARDS.length} curated cards · Classic rules · Level 11 standard · AI battles<br>Not a live balance replica. Direct browser-to-browser friendly battles over Wi-Fi or compatible remote networks. No official game account connection.</small></div>`,
     "about",
+    false,
+    aboutButton,
   );
 document.addEventListener("keydown", (e) => {
   if (
@@ -4515,7 +5009,6 @@ window.addEventListener("storage", (event) => {
 
 lobby();
 initialized = true;
-refreshIcons();
 const invitedRoom = new URL(location.href).searchParams.get("room");
 if (startupRoomRequested) {
   showMultiplayer();

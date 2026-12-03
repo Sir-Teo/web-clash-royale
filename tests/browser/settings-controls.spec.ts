@@ -105,24 +105,29 @@ for (const failure of ["unsupported", "request", "exit"] as const)
       },
       { key, failure },
     );
+    await page.setViewportSize({ width: 320, height: 300 });
     await page.goto("/");
     await page.waitForFunction(() => !!(window as any).__arena);
     const before = await page.evaluate((key) => localStorage.getItem(key), key);
     await page.locator("#arena-settings").click();
     await page.locator("#player-name").fill("Unsaved King");
-    await page.locator("#fullscreen").click();
-    await expect(page.locator("#toast")).toHaveText(
+    const fullscreen = page.locator("#fullscreen");
+    const feedback = page.getByRole("dialog").getByRole("status");
+    await fullscreen.press("Enter");
+    await expect(feedback).toHaveText(
       "Fullscreen is unavailable in this browser.",
     );
-    await expect(page.locator("#fullscreen")).toHaveAccessibleName(
-      "Toggle fullscreen",
+    await expect(feedback).toBeInViewport({ ratio: 1 });
+    await expect(fullscreen).toBeInViewport({ ratio: 1 });
+    await expect(fullscreen).toBeFocused();
+    await expect(fullscreen).toHaveAccessibleDescription(
+      "Fullscreen is unavailable in this browser.",
     );
-    await expect(page.locator("#fullscreen")).toBeEnabled();
-    await expect(page.locator("#fullscreen")).toHaveAttribute(
-      "aria-busy",
-      "false",
-    );
-    await expect(page.locator("#fullscreen")).toHaveAttribute(
+    await expect(page.locator("#toast")).not.toHaveClass(/visible/);
+    await expect(fullscreen).toHaveAccessibleName("Toggle fullscreen");
+    await expect(fullscreen).toBeEnabled();
+    await expect(fullscreen).toHaveAttribute("aria-busy", "false");
+    await expect(fullscreen).toHaveAttribute(
       "aria-pressed",
       String(failure === "exit"),
     );
@@ -187,9 +192,7 @@ test("fullscreen keeps native request and exit receiver bindings", async ({
     "request",
     "exit",
   ]);
-  await expect(page.locator("#toast")).not.toContainText(
-    "Fullscreen is unavailable",
-  );
+  await expect(page.locator("#fullscreen-error")).toBeEmpty();
   expect(errors).toEqual([]);
 });
 

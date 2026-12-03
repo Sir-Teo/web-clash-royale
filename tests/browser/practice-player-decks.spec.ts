@@ -77,7 +77,34 @@ test("previews all curated player decks with stable opponent choices and read-on
   ).toHaveCount(SOLO_OPPONENTS.length);
   await enemy(page).selectOption("19");
   await pace(page).selectOption("double");
+  await own(page).selectOption("1");
+  await own(page).evaluate((element) =>
+    element.scrollIntoView({ block: "center" }),
+  );
   await own(page).focus();
+  const dialog = page.getByRole("dialog");
+  const retained = await dialog
+    .locator(
+      "#practice-deck, #practice-opponent option, " +
+        '[data-practice-side="opponent"] .native-card-art svg',
+    )
+    .elementHandles();
+  const sameCards = await dialog
+    .locator('[data-practice-side="yours"] .native-card-art svg')
+    .elementHandles();
+  expect(sameCards).toHaveLength(8);
+  const scroll = await dialog.evaluate((element) => element.scrollTop);
+  expect(scroll).toBeGreaterThan(0);
+  // The saved Hog cycle and the curated Hog cycle have the same cards.
+  await own(page).selectOption("curated:1");
+  await expect(own(page)).toBeFocused();
+  expect(await dialog.evaluate((element) => element.scrollTop)).toBe(scroll);
+  expect(
+    await page.evaluate(
+      (nodes) => nodes.every((node) => node.isConnected),
+      sameCards,
+    ),
+  ).toBe(true);
   for (const [index, opponent] of SOLO_OPPONENTS.entries()) {
     await own(page).selectOption(`curated:${index}`);
     await expect(own(page)).toBeFocused();
@@ -93,12 +120,16 @@ test("previews all curated player decks with stable opponent choices and read-on
     ).toHaveText(opponent.style);
     await expect(enemy(page)).toHaveValue("19");
     await expect(pace(page)).toHaveValue("double");
-    expect(
-      await page
-        .getByRole("dialog")
-        .evaluate((e) => e.scrollWidth <= e.clientWidth),
-    ).toBe(true);
+    expect(await dialog.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(
+      true,
+    );
   }
+  expect(
+    await page.evaluate(
+      (nodes) => nodes.every((node) => node.isConnected),
+      retained,
+    ),
+  ).toBe(true);
   for (const side of ["yours", "opponent"] as const) {
     await inspectDeckCode(
       page,

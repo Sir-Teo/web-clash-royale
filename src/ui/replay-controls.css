@@ -1,10 +1,13 @@
-.in-replay .replay-controls {
+.in-replay .arena-panel {
   --replay-controls-height: 56px;
+}
+.in-replay .replay-controls {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
-  padding: 6px 8px;
+  padding: 6px;
+  background: #122039;
   flex: 0 0 var(--replay-controls-height);
   height: var(--replay-controls-height);
 }
@@ -92,19 +95,96 @@
   white-space: nowrap;
 }
 #replay-clock {
+  /* Reserve whole pixels so changing digits cannot shift the timeline. */
+  flex: 0 0 64px;
   color: #b4c7e0;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-#replay-seek {
+.replay-timeline {
   flex: 1;
-  min-width: 40px;
+  min-width: 44px;
+  position: relative;
+}
+#replay-seek {
+  display: block;
   width: 100%;
-  height: 32px;
+  height: 44px;
   margin: 0;
   accent-color: #ffd05c;
   cursor: pointer;
+}
+@media (forced-colors: none) {
+  .replay-timeline {
+    --replay-thumb-size: 16px;
+    --replay-thumb-offset: calc(
+      var(--replay-thumb-size) / 2 +
+        (100% - var(--replay-thumb-size)) * var(--replay-progress, 0)
+    );
+    --replay-thumb-point: var(--replay-thumb-offset);
+  }
+  @supports (left: round(nearest, 1%, 1px)) {
+    .replay-timeline {
+      --replay-thumb-point: round(nearest, var(--replay-thumb-offset), 1px);
+    }
+  }
+  /* Keep the native range for input, but paint both parts on a shared pixel grid. */
+  .replay-timeline::before,
+  .replay-timeline::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    pointer-events: none;
+  }
+  .replay-timeline::before {
+    inset-inline: 0;
+    height: 6px;
+    margin-top: -3px;
+    background: linear-gradient(
+      to right,
+      #e9b64d var(--replay-thumb-point),
+      #617694 0
+    );
+  }
+  .replay-timeline::after {
+    left: var(--replay-thumb-point);
+    width: var(--replay-thumb-size);
+    height: var(--replay-thumb-size);
+    margin: calc(-1 * var(--replay-thumb-size) / 2) 0 0
+      calc(-1 * var(--replay-thumb-size) / 2);
+    /* Rectangle layers avoid clip-edge antialiasing on fractionally centered panels. */
+    background:
+      linear-gradient(#fff0b0 2px, #ffd05c 2px 14px, #db9a36 14px)
+        center / 8px 16px no-repeat,
+      linear-gradient(#ffd05c, #ffd05c) center / 12px 12px no-repeat,
+      linear-gradient(#ffd05c, #ffd05c) center / 16px 8px no-repeat;
+  }
+  .replay-timeline:has(#replay-seek:focus-visible) {
+    outline: 3px solid #86d9ff;
+    outline-offset: 1px;
+    border-radius: 4px;
+  }
+  #replay-seek {
+    appearance: none;
+    opacity: 0;
+    padding: 0;
+    border: 0;
+  }
+  #replay-seek::-webkit-slider-runnable-track {
+    height: 100%;
+  }
+  #replay-seek::-webkit-slider-thumb {
+    appearance: none;
+    width: var(--replay-thumb-size);
+    height: var(--replay-thumb-size);
+    margin-top: 14px;
+  }
+  #replay-seek::-moz-range-thumb {
+    box-sizing: border-box;
+    width: var(--replay-thumb-size);
+    height: var(--replay-thumb-size);
+  }
 }
 .replay-actions {
   display: flex;
@@ -118,6 +198,9 @@
   min-width: 44px;
   padding: 0;
   font-size: 12px;
+}
+.replay-controls .icon-button {
+  border: 0;
 }
 .replay-jump {
   position: relative;
@@ -139,7 +222,10 @@
 }
 .replay-plays:focus-within {
   outline: 3px solid #86d9ff;
-  outline-offset: 4px;
+}
+.in-replay .replay-controls :focus-visible,
+.replay-plays:focus-within {
+  outline-offset: 1px;
 }
 .replay-plays[data-empty] {
   opacity: 0.45;
@@ -159,12 +245,21 @@
   line-height: 1;
   pointer-events: none;
 }
-@media (max-width: 600px) {
-  .in-replay .replay-controls {
+/* The clock, seek input and six 44px actions share a row on wider landscapes. */
+@media (max-width: 600px) and (orientation: portrait), (max-width: 419px) {
+  .in-replay .arena-panel {
     --replay-controls-height: 88px;
+  }
+  .in-replay .replay-controls {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
-    padding: 4px 12px;
+    padding: 0 12px;
+  }
+  /* Inset focus rings preserve the full targets without taking arena height. */
+  .in-replay .replay-controls :focus-visible,
+  .in-replay .replay-controls .replay-plays:focus-within,
+  .in-replay .replay-timeline:has(#replay-seek:focus-visible) {
+    outline-offset: -3px;
   }
   .replay-actions {
     justify-content: space-between;
@@ -172,21 +267,37 @@
 }
 @media (orientation: landscape) and (max-height: 540px) {
   .in-replay .arena-panel {
-    grid-template-rows: 44px minmax(0, 1fr) 56px;
-  }
-  .in-replay .arena-stage {
-    grid-row: 2;
+    grid-template-rows:
+      var(--battle-heading-height) minmax(0, 1fr)
+      var(--replay-controls-height);
   }
   .in-replay .replay-controls {
     grid-column: 1 / -1;
+    grid-row: 3;
+  }
+  .in-replay .hand-card {
+    width: clamp(44px, 14dvh, 65px);
   }
 }
-@media (orientation: landscape) and (max-height: 540px) and (max-width: 600px) {
-  .in-replay .arena-panel {
-    grid-template-rows: 44px minmax(0, 1fr) 88px;
+@media (orientation: landscape) and (max-height: 360px) and (max-width: 419px),
+  (orientation: landscape) and (max-height: 310px) {
+  .in-replay .battle-tray {
+    padding-block: 4px;
+  }
+  .in-replay .hand-row {
+    flex-direction: row;
+    justify-content: center;
+  }
+  .in-replay .hand {
+    gap: 4px 8px;
+  }
+  .in-replay .next-card {
+    width: 44px;
+    height: auto;
+    flex-direction: column;
+    gap: 3px;
   }
 }
-
 .replay-frames {
   margin-top: 20px;
   padding-top: 16px;

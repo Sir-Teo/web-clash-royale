@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFile, readFileSync } from "node:fs";
 import { promisify } from "node:util";
+import sharp from "sharp";
 const read = promisify(readFile);
 const replay = JSON.parse(
   readFileSync("tests/fixtures/combat-v4-replay.json", "utf8"),
@@ -287,5 +288,101 @@ test("rejects invalid files in place, permits reselection, escapes names and con
   await page
     .getByRole("button", { name: "Back to battle log", exact: true })
     .click();
+  expect(await saved(page)).toBe(before);
+});
+
+test("shared replay keeps long names, deck controls and keyboard focus usable after rotation", async ({
+  page,
+}, info) => {
+  test.setTimeout(120000);
+  const wide = { width: 844, height: 390 };
+  const narrow = { width: 320, height: 568 };
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize(wide);
+  const before = await saved(page);
+  const data = envelope(true);
+  data.playerName = "W".repeat(18);
+  data.match.opponent = "W".repeat(64);
+  await open(page);
+  await page.locator("#replay-file").setInputFiles(file(data));
+  const dialog = page.getByRole("dialog", { name: "Shared replay" });
+  await expect(dialog.locator(".shared-replay-names strong").last()).toHaveText(
+    data.match.opponent,
+  );
+  await expect(dialog.locator(".game-card.native-card-ready")).toHaveCount(16);
+  await dialog.locator("#shared-deck-slot").selectOption("1");
+  await dialog.locator("#practice-shared-side").selectOption("yours");
+  const card = dialog
+    .locator(".match-deck-panel")
+    .last()
+    .locator(".game-card")
+    .last();
+  const view = await dialog.elementHandle();
+  await card.click();
+  await page.setViewportSize(narrow);
+  await page.locator("#card-back").click();
+  await expect(card).toBeFocused();
+  await expect(card).toBeInViewport({ ratio: 0.99 });
+  expect(
+    await dialog.evaluate((element, original) => element === original, view),
+  ).toBe(true);
+  await expect(dialog.locator("#shared-deck-slot")).toHaveValue("1");
+  await expect(dialog.locator("#practice-shared-side")).toHaveValue("yours");
+  const share = dialog.getByRole("button", {
+    name: "Share opponent deck code",
+    exact: true,
+  });
+  await share.click();
+  await page.setViewportSize(wide);
+  await page.locator("#battle-code-back").click();
+  await expect(share).toBeFocused();
+  await expect(share).toBeInViewport({ ratio: 0.99 });
+  await page.mouse.move(0, 0);
+  await share.press("Tab");
+  await share.focus();
+  await dialog.evaluate(() => document.fonts.ready.then(() => undefined));
+  const capture = async (label: string) =>
+    sharp(
+      await dialog.screenshot({
+        path: info.outputPath(`shared-replay-${label}.png`),
+        animations: "disabled",
+        style:
+          ".modal-backdrop { background: #0b1521 !important; backdrop-filter: none !important; }",
+      }),
+    )
+      .ensureAlpha()
+      .raw()
+      .toBuffer();
+  const scroll = await dialog.evaluate((element) => element.scrollTop);
+  const reference = await capture("before-code");
+  await share.press("Enter");
+  await page.locator("#battle-code-back").press("Enter");
+  await expect(share).toBeFocused();
+  expect(await dialog.evaluate((element) => element.scrollTop)).toBe(scroll);
+  expect((await capture("after-code")).equals(reference)).toBe(true);
+  for (const viewport of [narrow, { width: 601, height: 320 }, wide]) {
+    await page.setViewportSize(viewport);
+    const names = dialog.locator(".shared-replay-names");
+    await names.scrollIntoViewIfNeeded();
+    await expect(names).toBeInViewport({ ratio: 0.99 });
+    expect(
+      await dialog.evaluate(
+        (element) => element.scrollWidth <= element.clientWidth,
+      ),
+    ).toBe(true);
+    await names.screenshot({
+      path: info.outputPath(`shared-replay-names-${viewport.width}.png`),
+      animations: "disabled",
+    });
+    const practice = dialog.locator("#practice-shared-replay");
+    await practice.scrollIntoViewIfNeeded();
+    expect((await practice.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await page.screenshot({
+      path: info.outputPath(`shared-replay-long-names-${viewport.width}.png`),
+      animations: "disabled",
+    });
+  }
+  await dialog.locator("#shared-replay-back").click();
+  await expect(page.locator("#open-replay-file")).toBeFocused();
   expect(await saved(page)).toBe(before);
 });
