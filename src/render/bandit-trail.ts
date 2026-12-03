@@ -16,18 +16,36 @@ export interface BanditAfterimage {
   opacity: number;
 }
 
+const MAX_TRAIL_WINDOW = source.life[1] + (source.count - 1) * source.interval;
+
 /** Derive native emitter samples from replayable dash events, including late peer snapshots. */
 export function banditAfterimages(
   events: readonly BattleEvent[], entities: readonly Entity[], time: number,
 ): BanditAfterimage[] {
   const result: BanditAfterimage[] = [];
-  const starts = events.filter((event) => (event.effect === "dash-start:bandit" || event.effect === "dash-launch:bandit") &&
-    event.value && time - event.time <= source.life[1] +
-      (source.count - 1) * source.interval);
-  for (const start of starts) {
-    const end = events.find((event) => event.effect === "dash-end:bandit" &&
-      event.value === start.value && event.time >= start.time);
-    const actor = entities.find((entity) => entity.id === start.value);
+  for (let eIdx = 0; eIdx < events.length; eIdx++) {
+    const start = events[eIdx];
+    if (
+      (start.effect !== "dash-start:bandit" && start.effect !== "dash-launch:bandit") ||
+      !start.value ||
+      time - start.time > MAX_TRAIL_WINDOW
+    )
+      continue;
+    let end: BattleEvent | undefined;
+    for (let j = 0; j < events.length; j++) {
+      const ev = events[j];
+      if (ev.effect === "dash-end:bandit" && ev.value === start.value && ev.time >= start.time) {
+        end = ev;
+        break;
+      }
+    }
+    let actor: Entity | undefined;
+    for (let j = 0; j < entities.length; j++) {
+      if (entities[j].id === start.value) {
+        actor = entities[j];
+        break;
+      }
+    }
     const endpoint = end ?? (actor?.dash ? actor : undefined);
     if (!endpoint) continue;
     const dx = endpoint.x - start.x, dy = endpoint.y - start.y;
@@ -35,8 +53,7 @@ export function banditAfterimages(
     const duration = end ? end.time - start.time : actor?.dash?.elapsed ?? 0;
     for (let index = 0; index < source.count; index++) {
       const delay = index * source.interval;
-      if (end && delay > duration + 1e-8) continue;
-      if (!end && delay > duration + 1e-8) continue;
+      if (delay > duration + 1e-8) continue;
       const age = time - start.time - delay;
       const life = source.life[0] +
         (((start.id * 17 + index * 13) % 8) / 7) *
@@ -66,6 +83,7 @@ interface TrailSprite {
 
 export class NativeBanditTrail {
   private sprites = new Map<string, TrailSprite>();
+  private activeKeys = new Set<string>();
   private visible: BanditAfterimage[] = [];
 
   constructor(private scene: T.Scene) {}
@@ -77,8 +95,11 @@ export class NativeBanditTrail {
     asset: SpriteAsset | undefined, camera: T.Camera,
   ) {
     this.visible = asset ? banditAfterimages(events, entities, time) : [];
-    const active = new Set<string>();
-    for (const image of this.visible) {
+    if (this.visible.length === 0 && this.sprites.size === 0) return;
+    const active = this.activeKeys;
+    active.clear();
+    for (let i = 0; i < this.visible.length; i++) {
+      const image = this.visible[i];
       active.add(image.key);
       const clip = selectClip(asset!.data.clips, image.team, "dash", image.direction);
       const frame = clip.frames[Math.min(clip.frames.length - 1,
@@ -101,14 +122,17 @@ export class NativeBanditTrail {
       visual.mesh.position.set(image.x - 9, 0.2, image.y - 16);
       visual.mesh.quaternion.copy(camera.quaternion);
       visual.mesh.scale.set(image.flip ? -1 : 1, 1, 1);
-      for (const material of visual.materials) material.opacity = image.opacity;
+      for (let m = 0; m < visual.materials.length; m++)
+        visual.materials[m].opacity = image.opacity;
     }
-    for (const [key, visual] of this.sprites)
-      if (!active.has(key)) {
-        this.scene.remove(visual.mesh);
-        visual.materials.forEach((material) => material.dispose());
-        this.sprites.delete(key);
-      }
+    if (this.sprites.size > active.size) {
+      for (const [key, visual] of this.sprites)
+        if (!active.has(key)) {
+          this.scene.remove(visual.mesh);
+          visual.materials.forEach((material) => material.dispose());
+          this.sprites.delete(key);
+        }
+    }
   }
 
   clear() {

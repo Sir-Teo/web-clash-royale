@@ -8,7 +8,7 @@ import {
   healthView,
   type HealthData,
 } from "../ui/health-data";
-import { renderNativeFrame } from "../ui/native";
+import { freezeNativeArtwork, renderNativeFrame } from "../ui/native";
 import {
   makeMaterial,
   spriteGeometry,
@@ -19,13 +19,32 @@ import "../ui/health.css";
 export interface HealthSprite {
   mesh: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial[]>;
   frame: number;
+  lastHp?: number;
+  lastMaxHp?: number;
+  lastShield?: number;
+  lastMaxShield?: number;
+  lastExposed?: boolean;
+  lastYoung?: boolean;
+  lastVisible?: boolean;
+}
+interface TowerHealthCache {
+  hp: number;
+  maxHp: number;
+  active: boolean;
+  activation: number;
+  king: boolean;
+  team: Entity["team"];
+  shield: number;
+  maxShield: number;
+  signature: string;
+  art: HTMLElement | null;
 }
 const rgba = (c: number) =>
   `rgba(${(c >>> 16) & 255},${(c >>> 8) & 255},${c & 255},${(c >>> 24) / 255})`;
 export class HealthLibrary {
   data: HealthData | null = null;
   private asset: SpriteAsset | null = null;
-  private signatures = new WeakMap<HTMLElement, string>();
+  private towerCache = new WeakMap<HTMLElement, TowerHealthCache>();
   private serial = 0;
   private disposed = false;
   constructor(private readonly resolution = 4) {}
@@ -43,6 +62,7 @@ export class HealthLibrary {
         preloadNativeImages(data, path),
       ]);
       if (this.disposed) return;
+      freezeNativeArtwork(data);
       // Rasterize only the two shared level labels. All bar polygons and fill
       // states stay as native geometry in one atlas/material per unit.
       const canvas = document.createElement("canvas"),
@@ -193,10 +213,36 @@ export class HealthLibrary {
     position: T.Vector3,
     pixelsToWorld: number,
   ) {
-    const state = healthSelection(this.data!, e),
-      clip = this.asset!.data.clips[state.name];
+    const shield = e.shield ?? 0;
+    const maxShield = e.maxShield ?? 0;
+    const exposed = !e.burrow || e.burrow.exposure > 0;
+    const young = e.age < 2.5;
+    if (
+      sprite.lastVisible !== undefined &&
+      sprite.lastHp === e.hp &&
+      sprite.lastMaxHp === e.maxHp &&
+      sprite.lastShield === shield &&
+      sprite.lastMaxShield === maxShield &&
+      sprite.lastExposed === exposed &&
+      sprite.lastYoung === young
+    ) {
+      if (!sprite.lastVisible) return;
+      sprite.mesh.position.copy(position);
+      sprite.mesh.quaternion.copy(camera.quaternion);
+      sprite.mesh.scale.setScalar(pixelsToWorld * 0.7);
+      return;
+    }
+    const state = healthSelection(this.data!, e);
+    sprite.lastHp = e.hp;
+    sprite.lastMaxHp = e.maxHp;
+    sprite.lastShield = shield;
+    sprite.lastMaxShield = maxShield;
+    sprite.lastExposed = exposed;
+    sprite.lastYoung = young;
+    sprite.lastVisible = state.visible;
     sprite.mesh.visible = state.visible;
     if (!state.visible) return;
+    const clip = this.asset!.data.clips[state.name];
     const frame = clip.frames[Math.min(state.fill, clip.frames.length - 1)];
     if (frame !== sprite.frame) {
       sprite.mesh.geometry = spriteGeometry(this.asset!, frame);
@@ -205,50 +251,111 @@ export class HealthLibrary {
     sprite.mesh.position.copy(position);
     sprite.mesh.quaternion.copy(camera.quaternion);
     sprite.mesh.scale.setScalar(pixelsToWorld * 0.7);
-    sprite.mesh.userData.health = {
-      ...state,
-      hp: Math.ceil(e.hp),
-      maxHp: e.maxHp,
-    };
+    const hp = Math.ceil(e.hp);
+    const existing = sprite.mesh.userData.health;
+    if (existing) {
+      existing.name = state.name;
+      existing.frame = state.frame;
+      existing.fill = state.fill;
+      existing.visible = state.visible;
+      existing.hp = hp;
+      existing.maxHp = e.maxHp;
+    } else {
+      sprite.mesh.userData.health = {
+        name: state.name,
+        frame: state.frame,
+        fill: state.fill,
+        visible: state.visible,
+        hp,
+        maxHp: e.maxHp,
+      };
+    }
   }
   tower(host: HTMLElement, e: Entity) {
     if (!this.data) return false;
+    const activation = e.activation ?? 0;
+    const shield = e.shield ?? 0;
+    const maxShield = e.maxShield ?? 0;
+    const king = !!e.king;
+    let cached = this.towerCache.get(host);
+    if (
+      cached &&
+      cached.hp === e.hp &&
+      cached.maxHp === e.maxHp &&
+      cached.active === e.active &&
+      cached.activation === activation &&
+      cached.king === king &&
+      cached.team === e.team &&
+      cached.shield === shield &&
+      cached.maxShield === maxShield
+    )
+      return true;
     const state = healthSelection(this.data, e),
-      signature = `${state.name}:${state.frame}:${state.fill}:${Math.ceil(e.hp)}`;
-    if (this.signatures.get(host) === signature) return true;
-    let art = host.querySelector<HTMLElement>(".native-health-art");
+      hpCeil = Math.ceil(e.hp),
+      signature = `${state.name}:${state.frame}:${state.fill}:${hpCeil}`;
+    if (cached) {
+      cached.hp = e.hp;
+      cached.maxHp = e.maxHp;
+      cached.active = e.active;
+      cached.activation = activation;
+      cached.king = king;
+      cached.team = e.team;
+      cached.shield = shield;
+      cached.maxShield = maxShield;
+      if (cached.signature === signature) return true;
+    }
+    let art = cached?.art ?? host.querySelector<HTMLElement>(".native-health-art");
     if (!art) {
       art = document.createElement("div");
       art.className = "native-health-art";
       art.setAttribute("aria-hidden", "true");
       host.append(art);
     }
+    const hpStr = String(hpCeil);
     renderNativeFrame(
       art,
       healthView(this.data, state.name, e.hp / e.maxHp, state.frame),
       "display",
       0,
-      { level: "11", "hpNumber/txt": String(Math.ceil(e.hp)) },
+      { level: "11", "hpNumber/txt": hpStr },
       {
         path: `${import.meta.env.BASE_URL}assets/ui/health`,
         viewBox: healthBox(state.name),
         prefix: `health-tower-${++this.serial}`,
       },
     );
-    host.classList.add("native-health-ready");
-    host.classList.toggle("king-health", !!e.king);
+    if (!cached) {
+      host.classList.add("native-health-ready");
+      host.setAttribute("role", "meter");
+      host.setAttribute("aria-valuemin", "0");
+    }
+    host.classList.toggle("king-health", king);
     host.dataset.healthFrame = String(state.frame);
     host.dataset.healthFill = String(state.fill);
-    host.dataset.healthKind = e.king ? "king" : "princess";
-    host.setAttribute("role", "meter");
+    host.dataset.healthKind = king ? "king" : "princess";
     host.setAttribute(
       "aria-label",
-      `${e.team === "blue" ? "Blue" : "Red"} ${e.king ? "King" : "Princess"} Tower hitpoints`,
+      `${e.team === "blue" ? "Blue" : "Red"} ${king ? "King" : "Princess"} Tower hitpoints`,
     );
-    host.setAttribute("aria-valuemin", "0");
     host.setAttribute("aria-valuemax", String(e.maxHp));
-    host.setAttribute("aria-valuenow", String(Math.ceil(e.hp)));
-    this.signatures.set(host, signature);
+    host.setAttribute("aria-valuenow", hpStr);
+    if (cached) {
+      cached.signature = signature;
+      cached.art = art;
+    } else {
+      this.towerCache.set(host, {
+        hp: e.hp,
+        maxHp: e.maxHp,
+        active: e.active,
+        activation,
+        king,
+        team: e.team,
+        shield,
+        maxShield,
+        signature,
+        art,
+      });
+    }
     return true;
   }
   destroy() {

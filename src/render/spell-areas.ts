@@ -13,6 +13,7 @@ interface Visual {
 /** Source ground and radius clips follow active persistent spell areas. */
 export class NativeSpellAreas {
   private visuals = new Map<number, Visual>();
+  private activeIds = new Set<number>();
 
   constructor(
     private scene: T.Scene,
@@ -29,8 +30,11 @@ export class NativeSpellAreas {
   }
 
   update(areas: readonly AreaEffect[]) {
-    const active = new Set<number>();
-    for (const area of areas) {
+    if (areas.length === 0 && this.visuals.size === 0) return;
+    const active = this.activeIds;
+    active.clear();
+    for (let i = 0; i < areas.length; i++) {
+      const area = areas[i];
       if (area.card === "lightning" || area.card === "ice-golem" || area.card === "heal") continue;
       active.add(area.id);
       let visual = this.visuals.get(area.id);
@@ -79,31 +83,39 @@ export class NativeSpellAreas {
         const ground = groundName ? this.effects.make(groundName) : null;
         const radius = this.effects.make(radiusName);
         if ((groundName && !ground) || !radius) continue;
-        for (const [index, sprite] of [ground, radius]
-          .filter((sprite) => sprite !== null)
-          .entries()) {
+        let idx = 0;
+        if (ground) {
           // Clone's 181-frame ground export includes a tall rising shaft;
           // retain its upright SWF orientation instead of laying it flat.
-          sprite.mesh.rotation.x =
-            area.card === "clone" && index === 0 ? 0 : -Math.PI / 2;
-          sprite.mesh.renderOrder = 0.25 + index * 0.01;
-          this.scene.add(sprite.mesh);
+          ground.mesh.rotation.x = area.card === "clone" ? 0 : -Math.PI / 2;
+          ground.mesh.renderOrder = 0.25;
+          this.scene.add(ground.mesh);
+          idx = 1;
         }
+        radius.mesh.rotation.x = -Math.PI / 2;
+        radius.mesh.renderOrder = 0.25 + idx * 0.01;
+        this.scene.add(radius.mesh);
         visual = { team: area.team, card: area.card, ground, radius, frame: 0 };
         this.visuals.set(area.id, visual);
       }
       const age = Math.max(0, area.duration - area.remaining);
       const frame = Math.floor(age * 30 + 1e-6);
-      for (const [index, sprite] of [visual.ground, visual.radius]
-        .filter((sprite) => sprite !== null)
-        .entries()) {
-        sprite.mesh.position.set(area.x - 9, 0.21 + index * 0.002, area.y - 16);
-        this.effects.frame(sprite, frame);
+      const px = area.x - 9;
+      const pz = area.y - 16;
+      let idx = 0;
+      if (visual.ground) {
+        visual.ground.mesh.position.set(px, 0.21, pz);
+        this.effects.frame(visual.ground, frame);
+        idx = 1;
       }
+      visual.radius.mesh.position.set(px, 0.21 + idx * 0.002, pz);
+      this.effects.frame(visual.radius, frame);
       visual.frame = frame;
     }
-    for (const [id, visual] of this.visuals)
-      if (!active.has(id)) this.release(id, visual);
+    if (this.visuals.size > active.size) {
+      for (const [id, visual] of this.visuals)
+        if (!active.has(id)) this.release(id, visual);
+    }
   }
 
   clear() {

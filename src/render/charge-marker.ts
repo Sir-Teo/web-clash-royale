@@ -15,6 +15,7 @@ interface Marker {
 export class NativeChargeMarkers {
   private layer: HTMLDivElement;
   private markers = new Map<number, Marker>();
+  private actorsById = new Map<number, Entity>();
   constructor(
     host: HTMLElement,
     private project: (x: number, y: number, height: number) => Point,
@@ -53,7 +54,13 @@ export class NativeChargeMarkers {
     this.markers.set(actor, { host, start: time - age, frame: -1 });
   }
   update(entities: readonly Entity[], time: number, width: number) {
-    const actors = new Map(entities.map((entity) => [entity.id, entity]));
+    if (this.markers.size === 0) return;
+    const actors = this.actorsById;
+    actors.clear();
+    for (let i = 0; i < entities.length; i++) {
+      const entity = entities[i];
+      actors.set(entity.id, entity);
+    }
     for (const [id, marker] of this.markers) {
       const actor = actors.get(id),
         age = time - marker.start;
@@ -97,6 +104,7 @@ export class NativeChargeMarkers {
       marker.host.style.left = `${point.x}px`;
       marker.host.style.top = `${point.y}px`;
     }
+    actors.clear();
   }
   clear() {
     for (const marker of this.markers.values()) marker.host.remove();

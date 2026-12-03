@@ -27,6 +27,7 @@ export function coldFilterFrame(age: number) {
 /** Freeze, Zap, and Ice Wizard's slow share the archived filter_cold timeline. */
 export class NativeColdFilter {
   private actors = new Map<number, ColdActor>();
+  private active = new Set<number>();
 
   constructor(private filters = new SpriteFilterStack()) {}
 
@@ -44,8 +45,10 @@ export class NativeColdFilter {
     time: number,
     spriteFor: (id: number) => AnimatedSprite | undefined,
   ) {
-    const active = new Set<number>();
-    for (const entity of entities) {
+    const active = this.active;
+    active.clear();
+    for (let i = 0; i < entities.length; i++) {
+      const entity = entities[i];
       if (entity.hp <= 0 || (entity.stun <= 0 && !entity.slow?.remaining)) continue;
       const sprite = spriteFor(entity.id);
       if (!sprite) continue;
@@ -58,11 +61,13 @@ export class NativeColdFilter {
       actor.frame = coldFilterFrame(time - actor.start);
       this.filters.set(entity.id, "cold", sprite, source.colors[actor.frame]);
     }
-    for (const id of this.actors.keys())
-      if (!active.has(id)) {
-        this.filters.remove(id, "cold");
-        this.actors.delete(id);
-      }
+    if (this.actors.size) {
+      for (const id of this.actors.keys())
+        if (!active.has(id)) {
+          this.filters.remove(id, "cold");
+          this.actors.delete(id);
+        }
+    }
   }
 
   clear() {
@@ -88,6 +93,7 @@ interface ColdStructure {
 /** Compose archived buff colors across all native building and tower parts. */
 export class NativeColdStructures {
   private actors = new Map<number, ColdStructure>();
+  private active = new Set<number>();
 
   get state() {
     return [...this.actors.entries()]
@@ -127,15 +133,17 @@ export class NativeColdStructures {
     time: number,
     partsFor: (id: number) => readonly ColdStructurePart[],
   ) {
-    const active = new Set<number>();
-    for (const entity of entities) {
+    const active = this.active;
+    active.clear();
+    for (let i = 0; i < entities.length; i++) {
+      const entity = entities[i];
       if (
         entity.hp <= 0 ||
+        (entity.kind !== "tower" && entity.kind !== "building") ||
         (entity.stun <= 0 &&
           !entity.slow?.remaining &&
           !entity.poison?.remaining &&
-          !entity.rage?.remaining) ||
-        (entity.kind !== "tower" && entity.kind !== "building")
+          !entity.rage?.remaining)
       )
         continue;
       const parts = partsFor(entity.id);
@@ -187,11 +195,13 @@ export class NativeColdStructures {
       actor.add.set(...color.add);
       actor.multiply.set(...color.multiply);
     }
-    for (const [id, actor] of this.actors)
-      if (!active.has(id)) {
-        this.release(actor);
-        this.actors.delete(id);
-      }
+    if (this.actors.size) {
+      for (const [id, actor] of this.actors)
+        if (!active.has(id)) {
+          this.release(actor);
+          this.actors.delete(id);
+        }
+    }
   }
 
   clear() {

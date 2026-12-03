@@ -1038,36 +1038,116 @@ function startBattle(
   }
   if (graphicsAvailable) audio.startMusic(battle.time);
 }
-let lastHand = "";
+const matchClockEl = $("#match-clock");
+const phaseLabelEl = $("#phase-label");
+const matchTimerEl = $(".match-timer");
+const blueCrownsEl = $("#blue-crowns");
+const redCrownsEl = $("#red-crowns");
+const handEl = $("#hand");
+const nextCardImgEl = $("#next-card-img");
+const nextCardCostEl = $("#next-card-cost");
+const nextCardNativeEls = Array.from(
+  document.querySelectorAll<HTMLElement>(".next-card [data-native-card]"),
+);
+let uiClockSec = -1;
+let uiOvertime: boolean | null = null;
+let uiUrgent: boolean | null = null;
+let uiBlueCrowns = -1;
+let uiRedCrowns = -1;
+let uiNextId: CardId | null = null;
+let uiNextCost: number | null | undefined = undefined;
+let uiNextMirror: string | null = null;
+let lastKeyboardArenaMode = -1;
+interface HandSlotCache {
+  el: HTMLButtonElement;
+  costEl: HTMLElement | null;
+  id: CardId;
+  cost: number | null;
+  mirror: string;
+  screen: string;
+  disabled: boolean | null;
+  unaffordable: boolean | null;
+  selected: boolean | null;
+}
+const handSlotCache: (HandSlotCache | undefined)[] = [];
+
 function updateBattleUI(force = false) {
   refreshPlacement();
   syncKeyboardArena();
   const timer = battleClock(battle);
-  const text = (selector: string, value: string) => {
-    setText($(selector), value);
-  };
-  text("#match-clock", clock(Math.ceil(timer.remaining)));
-  text("#phase-label", timer.overtime ? "SUDDEN DEATH" : "TIME LEFT");
-  $(".match-timer").classList.toggle("urgent", timer.remaining <= 30);
-  text("#blue-crowns", String(battle.players.blue.crowns));
-  text("#red-crowns", String(battle.players.red.crowns));
-  const p = battle.players.blue,
-    key = p.hand.join(",");
-  if (force || key !== lastHand) {
-    lastHand = key;
-    const hand = $("#hand");
+  const clockSec = Math.ceil(timer.remaining);
+  if (force || clockSec !== uiClockSec) {
+    uiClockSec = clockSec;
+    setText(matchClockEl, clock(clockSec));
+  }
+  if (force || timer.overtime !== uiOvertime) {
+    uiOvertime = timer.overtime;
+    setText(phaseLabelEl, timer.overtime ? "SUDDEN DEATH" : "TIME LEFT");
+  }
+  const urgent = timer.remaining <= 30;
+  if (force || urgent !== uiUrgent) {
+    uiUrgent = urgent;
+    matchTimerEl.classList.toggle("urgent", urgent);
+  }
+  const blueCrowns = battle.players.blue.crowns;
+  if (force || blueCrowns !== uiBlueCrowns) {
+    uiBlueCrowns = blueCrowns;
+    setText(blueCrownsEl, String(blueCrowns));
+  }
+  const redCrowns = battle.players.red.crowns;
+  if (force || redCrowns !== uiRedCrowns) {
+    uiRedCrowns = redCrowns;
+    setText(redCrownsEl, String(redCrowns));
+  }
+  const p = battle.players.blue;
+  let handChanged = force || handSlotCache.length !== p.hand.length;
+  if (!handChanged) {
+    for (let i = 0; i < p.hand.length; i++) {
+      if (handSlotCache[i]?.id !== p.hand[i]) {
+        handChanged = true;
+        break;
+      }
+    }
+  }
+  if (handChanged) {
     // Forced cost/selection refreshes still retain unchanged slots and artwork.
     const template = document.createElement("template");
     p.hand.forEach((id, i) => {
-      const previous = hand.children.item(i) as HTMLButtonElement | null;
-      if (previous?.dataset.nativeCard === id) return;
+      const previous = handEl.children.item(i) as HTMLButtonElement | null;
+      if (previous?.dataset.nativeCard === id) {
+        if (handSlotCache[i]?.el !== previous) {
+          handSlotCache[i] = {
+            el: previous,
+            costEl: previous.querySelector<HTMLElement>(".cost"),
+            id,
+            cost: -999,
+            mirror: "\0",
+            screen: "",
+            disabled: null,
+            unaffordable: null,
+            selected: null,
+          };
+        }
+        return;
+      }
       template.innerHTML = cardHTML(
         id, `data-slot="${i}" aria-keyshortcuts="${i + 1}"`,
         `hand-card ${selected === i ? "selected" : ""}`,
       );
       const e = template.content.firstElementChild as HTMLButtonElement;
       if (previous) previous.replaceWith(e);
-      else hand.append(e);
+      else handEl.append(e);
+      handSlotCache[i] = {
+        el: e,
+        costEl: e.querySelector<HTMLElement>(".cost"),
+        id,
+        cost: -999,
+        mirror: "\0",
+        screen: "",
+        disabled: null,
+        unaffordable: null,
+        selected: null,
+      };
       e.addEventListener("click", (event) => {
         if (screen === "replay") {
           inspectReplayCard(Number(e.dataset.slot));
@@ -1094,49 +1174,96 @@ function updateBattleUI(force = false) {
         event.preventDefault();
       });
     });
+    handSlotCache.length = p.hand.length;
   }
   const next = CARD_MAP[p.queue[0]];
-  setAttribute($("#next-card-img"), "src", cardArt(next.id));
-  setAttribute($("#next-card-img"), "alt", `Next card: ${next.name}`);
-  text("#next-card-cost", String(battle.cardCost("blue", next.id) ?? "?"));
-  document
-    .querySelectorAll<HTMLElement>(".next-card [data-native-card]")
-    .forEach((e) => {
+  const nextCost = battle.cardCost("blue", next.id);
+  const nextMirror = next.id === "mirror" ? (p.lastPlayed ?? "") : "";
+  if (
+    force ||
+    next.id !== uiNextId ||
+    nextCost !== uiNextCost ||
+    nextMirror !== uiNextMirror
+  ) {
+    if (force || next.id !== uiNextId) {
+      setAttribute(nextCardImgEl, "src", cardArt(next.id));
+      setAttribute(nextCardImgEl, "alt", `Next card: ${next.name}`);
+    }
+    const nextCostStr = String(nextCost ?? "?");
+    if (force || nextCost !== uiNextCost) {
+      setText(nextCardCostEl, nextCostStr);
+    }
+    uiNextId = next.id;
+    uiNextCost = nextCost;
+    uiNextMirror = nextMirror;
+    for (let i = 0; i < nextCardNativeEls.length; i++) {
+      const e = nextCardNativeEls[i];
       setAttribute(e, "data-native-card", next.id);
-      setAttribute(e, "data-card-cost",
-        String(battle.cardCost("blue", next.id) ?? "?"));
-      setAttribute(e, "data-mirror-card",
-        next.id === "mirror" ? (p.lastPlayed ?? "") : "");
+      setAttribute(e, "data-card-cost", nextCostStr);
+      setAttribute(e, "data-mirror-card", nextMirror);
       nativeCards.draw(e);
-    });
-  document.querySelectorAll<HTMLElement>("[data-slot]").forEach((e, i) => {
+    }
+  }
+  const baseDisabled =
+    !graphicsAvailable ||
+    (screen !== "replay" &&
+      (intro.clock.blocking ||
+        (multiplayer &&
+          (!network.connected || network.pending || !!network.room?.paused))));
+  for (let i = 0; i < p.hand.length; i++) {
+    const slot = handSlotCache[i];
+    if (!slot) continue;
+    const e = slot.el;
     const id = p.hand[i];
     const cost = battle.cardCost("blue", id);
-    setAttribute(e, "data-card-cost", String(cost ?? "?"));
-    setAttribute(e, "data-mirror-card",
-      id === "mirror" ? (p.lastPlayed ?? "") : "");
-    setText(e.querySelector<HTMLElement>(".cost")!, String(cost ?? "?"));
-    setAttribute(
-      e,
-      "aria-label",
-      `${screen === "replay" ? "Inspect " : ""}${CARD_MAP[id].name}, ${cost ?? "unknown"} elixir${id === "mirror" && p.lastPlayed ? `, repeats ${CARD_MAP[p.lastPlayed].name}` : ""}`,
-    );
-    const disabled =
-      !graphicsAvailable ||
-      (screen !== "replay" &&
-        (intro.clock.blocking ||
-          cost === null ||
-          (multiplayer &&
-            (!network.connected || network.pending || !!network.room?.paused))));
-    if ((e as HTMLButtonElement).disabled !== disabled)
-      (e as HTMLButtonElement).disabled = disabled;
-    e.classList.toggle("unaffordable", cost === null || cost > p.elixir);
-    e.classList.toggle("selected", selected === i);
-    if (screen === "replay") e.removeAttribute("aria-pressed");
-    else setAttribute(e, "aria-pressed", String(selected === i));
-  });
-  nativeCards.updateHand($("#hand"), battle.time);
+    const mirror = id === "mirror" ? (p.lastPlayed ?? "") : "";
+    const screenChanged = slot.screen !== screen;
+    if (
+      force ||
+      slot.cost !== cost ||
+      slot.mirror !== mirror ||
+      screenChanged
+    ) {
+      const costStr = String(cost ?? "?");
+      if (force || slot.cost !== cost) {
+        setAttribute(e, "data-card-cost", costStr);
+        if (slot.costEl) setText(slot.costEl, costStr);
+      }
+      if (force || slot.mirror !== mirror) {
+        setAttribute(e, "data-mirror-card", mirror);
+      }
+      setAttribute(
+        e,
+        "aria-label",
+        `${screen === "replay" ? "Inspect " : ""}${CARD_MAP[id].name}, ${cost ?? "unknown"} elixir${id === "mirror" && p.lastPlayed ? `, repeats ${CARD_MAP[p.lastPlayed].name}` : ""}`,
+      );
+      slot.cost = cost;
+      slot.mirror = mirror;
+      slot.screen = screen;
+    }
+    const disabled = baseDisabled || (screen !== "replay" && cost === null);
+    if (force || slot.disabled !== disabled) {
+      slot.disabled = disabled;
+      if (e.disabled !== disabled) e.disabled = disabled;
+    }
+    const unaffordable = cost === null || cost > p.elixir;
+    if (force || slot.unaffordable !== unaffordable) {
+      slot.unaffordable = unaffordable;
+      e.classList.toggle("unaffordable", unaffordable);
+    }
+    const isSelected = selected === i;
+    if (force || slot.selected !== isSelected || screenChanged) {
+      slot.selected = isSelected;
+      e.classList.toggle("selected", isSelected);
+      if (screen === "replay") e.removeAttribute("aria-pressed");
+      else setAttribute(e, "aria-pressed", String(isSelected));
+    }
+  }
+  nativeCards.updateHand(handEl, battle.time);
   if (screen === "replay" && replayData) {
+    const text = (selector: string, value: string) => {
+      setText($(selector), value);
+    };
     if (!paused) setText($("#replay-frame-feedback"), "");
     text("#hand-caption", "Tap a hand card or press 1–4 to inspect");
     const elapsed = clock(battle.time);
@@ -1177,9 +1304,12 @@ function updateBattleUI(force = false) {
   if (screen === "replay") syncReplayControl();
 }
 function syncKeyboardArena() {
-  const canvas = arena.renderer.domElement;
   const live = screen === "battle" && !battle.winner;
   const replay = screen === "replay";
+  const mode = replay ? 3 : live ? 1 : screen === "battle" ? 2 : 0;
+  if (mode === lastKeyboardArenaMode) return;
+  lastKeyboardArenaMode = mode;
+  const canvas = arena.renderer.domElement;
   setAttribute(canvas, "role", live || replay ? "application" : "img");
   setAttribute(
     canvas,

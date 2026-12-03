@@ -18,12 +18,14 @@ interface Track extends Point {
   step: number;
   charge: number;
   progress: number;
+  seen: number;
 }
 
 // The archive names the footstep art, but not the animation marker cadence.
 // Distance-based emission is stable across display refresh rates and peers.
 export class NativeMovementEffects {
   private tracks = new Map<number, Track>();
+  private epoch = 0;
   static readonly stride = 0.75;
   reset() {
     this.tracks.clear();
@@ -34,11 +36,13 @@ export class NativeMovementEffects {
     now: number,
   ): MovementBurst[] {
     const bursts: MovementBurst[] = [];
-    const live = new Set<number>();
-    for (const entity of entities) {
+    const epoch = ++this.epoch;
+    let liveCount = 0;
+    for (let idx = 0; idx < entities.length; idx++) {
+      const entity = entities[idx];
       const effect = movementEffect(entity.card);
       if (!effect || entity.hp <= 0) continue;
-      live.add(entity.id);
+      liveCount++;
       const previous = this.tracks.get(entity.id);
       if (!previous) {
         this.tracks.set(entity.id, {
@@ -50,9 +54,11 @@ export class NativeMovementEffects {
           step: 0,
           charge: 0,
           progress: chargeProgress(entity),
+          seen: epoch,
         });
         continue;
       }
+      previous.seen = epoch;
       const dx = entity.x - previous.x,
         dy = entity.y - previous.y,
         distance = Math.hypot(dx, dy),
@@ -137,8 +143,10 @@ export class NativeMovementEffects {
       previous.moved = entity.move;
       previous.progress = progress;
     }
-    for (const id of this.tracks.keys())
-      if (!live.has(id)) this.tracks.delete(id);
+    if (this.tracks.size > liveCount) {
+      for (const [id, track] of this.tracks)
+        if (track.seen !== epoch) this.tracks.delete(id);
+    }
     return bursts;
   }
 }

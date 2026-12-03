@@ -26,6 +26,7 @@ export function cloneFilterPose(age: number) {
 /** Native 41-frame Clone arrival, then its looping 60-frame hologram tint. */
 export class NativeCloneFilter {
   private actors = new Map<number, CloneActor>();
+  private active = new Set<number>();
 
   constructor(private filters = new SpriteFilterStack()) {}
 
@@ -42,25 +43,35 @@ export class NativeCloneFilter {
     entities: readonly Entity[],
     spriteFor: (id: number) => AnimatedSprite | undefined,
   ) {
-    const active = new Set<number>();
-    for (const entity of entities) {
+    const active = this.active;
+    active.clear();
+    for (let i = 0; i < entities.length; i++) {
+      const entity = entities[i];
       if (entity.hp <= 0 || !entity.clone) continue;
       const sprite = spriteFor(entity.id);
       if (!sprite) continue;
       active.add(entity.id);
       const pose = cloneFilterPose(entity.age);
       this.filters.set(entity.id, "clone", sprite, pose.color);
-      this.actors.set(entity.id, {
-        sprite,
-        frame: pose.frame,
-        phase: pose.phase,
-      });
+      let actor = this.actors.get(entity.id);
+      if (actor) {
+        actor.sprite = sprite;
+        actor.frame = pose.frame;
+        actor.phase = pose.phase;
+      } else
+        this.actors.set(entity.id, {
+          sprite,
+          frame: pose.frame,
+          phase: pose.phase,
+        });
     }
-    for (const id of this.actors.keys())
-      if (!active.has(id)) {
-        this.filters.remove(id, "clone");
-        this.actors.delete(id);
-      }
+    if (this.actors.size) {
+      for (const id of this.actors.keys())
+        if (!active.has(id)) {
+          this.filters.remove(id, "clone");
+          this.actors.delete(id);
+        }
+    }
   }
 
   clear() {

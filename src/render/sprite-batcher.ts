@@ -7,17 +7,29 @@ interface Batch {
   lastUsed: number;
 }
 
+interface Group {
+  geometry: T.BufferGeometry;
+  asset: AnimatedSprite["asset"];
+  meshes: T.Mesh[];
+}
+
 /** Submit identical unfiltered animation frames once, while keeping each actor's pose. */
 export class SpriteBatcher {
   private batches = new Map<T.BufferGeometry, Batch>();
   private hidden: T.Mesh[] = [];
+  private groups = new Map<T.BufferGeometry, Group>();
+  private groupPool: Group[] = [];
+  private activeGroups: Group[] = [];
+  private normal = new T.Vector3();
+  private depths = new Float64Array(64);
   private frame = 0;
 
   constructor(private scene: T.Scene) {}
 
   prepare(visuals: Iterable<{ sprite?: AnimatedSprite }>, camera: T.Camera) {
     this.frame++;
-    const groups = new Map<T.BufferGeometry, { asset: AnimatedSprite["asset"]; meshes: T.Mesh[] }>();
+    const groups = this.groups;
+    const activeGroups = this.activeGroups;
     for (const visual of visuals) {
       const sprite = visual.sprite;
       if (!sprite) continue;
@@ -25,24 +37,41 @@ export class SpriteBatcher {
       // Actor-local color filters have their own material uniforms and cannot
       // share a draw call with the unfiltered source art.
       if (!mesh.visible || mesh.material !== sprite.asset.materials) continue;
-      let group = groups.get(mesh.geometry);
+      const geometry = mesh.geometry;
+      let group = groups.get(geometry);
       if (!group) {
-        group = { asset: sprite.asset, meshes: [] };
-        groups.set(mesh.geometry, group);
+        const pooled = this.groupPool.pop();
+        if (pooled) {
+          pooled.geometry = geometry;
+          pooled.asset = sprite.asset;
+          pooled.meshes.length = 0;
+          group = pooled;
+        } else {
+          group = { geometry, asset: sprite.asset, meshes: [] };
+        }
+        groups.set(geometry, group);
+        activeGroups.push(group);
       }
       group.meshes.push(mesh);
     }
     camera.updateWorldMatrix(true, false);
-    const normal = new T.Vector3(0, 0, 1).applyQuaternion(camera.quaternion);
-    for (const [geometry, group] of groups) {
-      if (group.meshes.length < 2) continue;
+    const normal = this.normal.set(0, 0, 1).applyQuaternion(camera.quaternion);
+    const nx = normal.x,
+      ny = normal.y,
+      nz = normal.z;
+    for (let g = 0; g < activeGroups.length; g++) {
+      const group = activeGroups[g];
+      const meshes = group.meshes;
+      const count = meshes.length;
+      if (count < 2) continue;
+      const geometry = group.geometry;
       let batch = this.batches.get(geometry);
-      if (batch && batch.capacity < group.meshes.length) {
+      if (batch && batch.capacity < count) {
         this.remove(geometry, batch);
         batch = undefined;
       }
       if (!batch) {
-        const capacity = 2 ** Math.ceil(Math.log2(group.meshes.length));
+        const capacity = 2 ** Math.ceil(Math.log2(count));
         const mesh = new T.InstancedMesh(geometry, group.asset.materials, capacity);
         mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
         mesh.frustumCulled = false;
@@ -52,22 +81,49 @@ export class SpriteBatcher {
         batch = { mesh, capacity, lastUsed: this.frame };
         this.batches.set(geometry, batch);
       }
-      const ordered = group.meshes.map((mesh) => {
+      if (count > this.depths.length) {
+        let cap = this.depths.length;
+        while (cap < count) cap *= 2;
+        this.depths = new Float64Array(cap);
+      }
+      const depths = this.depths;
+      for (let i = 0; i < count; i++) {
+        const mesh = meshes[i];
         mesh.updateWorldMatrix(true, false);
         const m = mesh.matrixWorld.elements;
-        return { mesh, depth: m[12] * normal.x + m[13] * normal.y + m[14] * normal.z };
-      }).sort((a, b) => a.depth - b.depth);
-      for (let i = 0; i < ordered.length; i++) {
-        const mesh = ordered[i].mesh;
+        depths[i] = m[12] * nx + m[13] * ny + m[14] * nz;
+      }
+      // Stable insertion sort avoids wrapper allocations; sprite batches are small.
+      for (let i = 1; i < count; i++) {
+        const d = depths[i];
+        const mesh = meshes[i];
+        let j = i - 1;
+        while (j >= 0 && depths[j] > d) {
+          depths[j + 1] = depths[j];
+          meshes[j + 1] = meshes[j];
+          j--;
+        }
+        depths[j + 1] = d;
+        meshes[j + 1] = mesh;
+      }
+      for (let i = 0; i < count; i++) {
+        const mesh = meshes[i];
         batch.mesh.setMatrixAt(i, mesh.matrixWorld);
         mesh.visible = false;
         this.hidden.push(mesh);
       }
-      batch.mesh.count = ordered.length;
+      batch.mesh.count = count;
       batch.mesh.instanceMatrix.needsUpdate = true;
       batch.mesh.visible = true;
       batch.lastUsed = this.frame;
     }
+    for (let g = 0; g < activeGroups.length; g++) {
+      const group = activeGroups[g];
+      group.meshes.length = 0;
+      this.groupPool.push(group);
+    }
+    activeGroups.length = 0;
+    groups.clear();
     // Animation caches can contain hundreds of frames. Retain recent batches
     // for reuse but release GPU instance buffers after they go quiet.
     this.prune();
@@ -79,8 +135,9 @@ export class SpriteBatcher {
   }
 
   finish() {
-    for (const mesh of this.hidden) mesh.visible = true;
-    this.hidden.length = 0;
+    const hidden = this.hidden;
+    for (let i = 0; i < hidden.length; i++) hidden[i].visible = true;
+    hidden.length = 0;
     for (const batch of this.batches.values()) batch.mesh.visible = false;
   }
 

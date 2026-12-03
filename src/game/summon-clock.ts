@@ -2,8 +2,11 @@ import profiles from "./summon-clock-data.json" with { type: "json" };
 
 export type SummonerCard = keyof typeof profiles;
 export type SummonProfile = (typeof profiles)[SummonerCard];
+const SUMMON_PROFILES = new Map<string, SummonProfile>(
+  Object.entries(profiles),
+);
 export const summonProfile = (card: string): SummonProfile | undefined =>
-  Object.hasOwn(profiles, card) ? profiles[card as SummonerCard] : undefined;
+  SUMMON_PROFILES.get(card);
 
 export interface SummonClock {
   spawnTimer: number;

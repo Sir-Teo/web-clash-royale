@@ -1,6 +1,6 @@
 import { preloadNativeImages } from "./native-assets";
 import { CARD_MAP, type CardId } from "../game/cards";
-import { renderNativeFrame, type NativeData } from "./native";
+import { freezeNativeArtwork, renderNativeFrame, type NativeData } from "./native";
 
 export interface CardData extends NativeData {
   portraits: Record<CardId, { shape: number; sourceId: number; name: string }>;
@@ -36,6 +36,7 @@ export class NativeCards {
   readonly reveal = new HandReveal();
   private data: CardData | null = null;
   private portraits = new Map<CardId, CardData>();
+  private artHosts = new WeakMap<HTMLElement, HTMLElement>();
   private signatures = new WeakMap<HTMLElement, string>();
   private staticViews = new WeakMap<
     HTMLElement,
@@ -66,6 +67,7 @@ export class NativeCards {
         document.fonts.load('18px "Supercell Magic"'),
         preloadNativeImages(data, `${import.meta.env.BASE_URL}assets/ui/cards`),
       ]);
+      freezeNativeArtwork(data);
       this.data = data;
       this.hydrate();
       // Recheck a hand that changed before native artwork became available.
@@ -110,26 +112,36 @@ export class NativeCards {
     const reduced = this.reducedMotion.matches;
     this.handReduced = reduced;
     const clip = this.data.clips.reveal;
-    root
-      .querySelectorAll<HTMLElement>("[data-native-card][data-slot]")
-      .forEach((e) => {
-        const frame = this.reveal.frame(
-          Number(e.dataset.slot),
-          e.dataset.nativeCard!,
-          time,
-          clip.fps,
-          clip.labels!.show_end,
-        );
-        if (!reduced && frame !== null && !e.classList.contains("selected"))
-          this.handFrameNeeded = true;
-        this.draw(e, reduced ? null : frame);
-      });
+    const direct =
+      root instanceof HTMLElement && root.id === "hand"
+        ? root.children
+        : root.querySelectorAll<HTMLElement>("[data-native-card][data-slot]");
+    for (let i = 0; i < direct.length; i++) {
+      const e = direct[i] as HTMLElement;
+      const card = e.dataset.nativeCard;
+      const slot = e.dataset.slot;
+      if (!card || slot === undefined) continue;
+      const frame = this.reveal.frame(
+        Number(slot),
+        card,
+        time,
+        clip.fps,
+        clip.labels!.show_end,
+      );
+      if (!reduced && frame !== null && !e.classList.contains("selected"))
+        this.handFrameNeeded = true;
+      this.draw(e, reduced ? null : frame);
+    }
   }
   draw(element: HTMLElement, revealFrame: number | null = null) {
     const id = element.dataset.nativeCard as CardId;
     if (!this.data?.portraits[id]) return;
-    const host = element.querySelector<HTMLElement>(".native-card-art");
-    if (!host) return;
+    let host = this.artHosts.get(element);
+    if (!host || !element.contains(host)) {
+      host = element.querySelector<HTMLElement>(".native-card-art") ?? undefined;
+      if (!host) return;
+      this.artHosts.set(element, host);
+    }
     const variant = element.dataset.cardVariant ?? "deck";
     const selected = element.classList.contains("selected");
     const clip =

@@ -15,6 +15,7 @@ export function batWiggleFrame(age: number) {
 /** Archived looping matrix and color filter attached to each Bat. */
 export class NativeBatWiggle {
   private actors = new Map<number, WiggleActor>();
+  private active = new Set<number>();
 
   constructor(private filters = new SpriteFilterStack()) {}
 
@@ -30,8 +31,10 @@ export class NativeBatWiggle {
     entities: readonly Entity[],
     spriteFor: (id: number) => AnimatedSprite | undefined,
   ) {
-    const active = new Set<number>();
-    for (const entity of entities) {
+    const active = this.active;
+    active.clear();
+    for (let i = 0; i < entities.length; i++) {
+      const entity = entities[i];
       if (entity.card !== "bats" || entity.hp <= 0) continue;
       const sprite = spriteFor(entity.id);
       if (!sprite) continue;
@@ -43,13 +46,19 @@ export class NativeBatWiggle {
       sprite.mesh.scale.y *= pose.matrix[3];
       sprite.mesh.position.x += pose.matrix[4] * sprite.asset.scale;
       sprite.mesh.position.y -= pose.matrix[5] * sprite.asset.scale;
-      this.actors.set(entity.id, { sprite, frame });
+      let actor = this.actors.get(entity.id);
+      if (actor) {
+        actor.sprite = sprite;
+        actor.frame = frame;
+      } else this.actors.set(entity.id, { sprite, frame });
     }
-    for (const [id] of this.actors)
-      if (!active.has(id)) {
-        this.filters.remove(id, "wiggle");
-        this.actors.delete(id);
-      }
+    if (this.actors.size) {
+      for (const id of this.actors.keys())
+        if (!active.has(id)) {
+          this.filters.remove(id, "wiggle");
+          this.actors.delete(id);
+        }
+    }
   }
 
   clear() {

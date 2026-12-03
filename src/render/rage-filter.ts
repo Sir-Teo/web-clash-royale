@@ -16,6 +16,7 @@ export function rageFilterFrame(age: number) {
 /** Archived 50-frame purple filter for Raged native troop artwork. */
 export class NativeRageFilter {
   private actors = new Map<number, RageActor>();
+  private active = new Set<number>();
 
   constructor(private filters = new SpriteFilterStack()) {}
 
@@ -33,8 +34,10 @@ export class NativeRageFilter {
     time: number,
     spriteFor: (id: number) => AnimatedSprite | undefined,
   ) {
-    const active = new Set<number>();
-    for (const entity of entities) {
+    const active = this.active;
+    active.clear();
+    for (let i = 0; i < entities.length; i++) {
+      const entity = entities[i];
       if (entity.hp <= 0 || !entity.rage || entity.rage.remaining <= 0) continue;
       const sprite = spriteFor(entity.id);
       if (!sprite) continue;
@@ -47,11 +50,13 @@ export class NativeRageFilter {
       actor.frame = rageFilterFrame(time - actor.start);
       this.filters.set(entity.id, "rage", sprite, source.colors[actor.frame]);
     }
-    for (const id of this.actors.keys())
-      if (!active.has(id)) {
-        this.filters.remove(id, "rage");
-        this.actors.delete(id);
-      }
+    if (this.actors.size) {
+      for (const id of this.actors.keys())
+        if (!active.has(id)) {
+          this.filters.remove(id, "rage");
+          this.actors.delete(id);
+        }
+    }
   }
 
   clear() {

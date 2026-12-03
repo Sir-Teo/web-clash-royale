@@ -19,6 +19,7 @@ export function chargeFilterFrame(age: number) {
 /** The archived Filter clip supplies a color transform for the charged actor. */
 export class NativeChargeFilter {
   private actors = new Map<number, FilteredActor>();
+  private alive = new Set<number>();
 
   constructor(private filters = new SpriteFilterStack()) {}
 
@@ -49,7 +50,13 @@ export class NativeChargeFilter {
     time: number,
     spriteFor: (id: number) => AnimatedSprite | undefined,
   ) {
-    const alive = new Set(entities.filter((e) => e.hp > 0).map((e) => e.id));
+    if (!this.actors.size) return;
+    const alive = this.alive;
+    alive.clear();
+    for (let i = 0; i < entities.length; i++) {
+      const e = entities[i];
+      if (e.hp > 0) alive.add(e.id);
+    }
     for (const [id, actor] of this.actors) {
       const frame = chargeFilterFrame(time - actor.start);
       if (!alive.has(id) || frame < 0) {

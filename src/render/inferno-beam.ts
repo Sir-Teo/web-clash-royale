@@ -13,10 +13,16 @@ interface BeamActor {
 }
 
 const BEAMS = ["inferno_dragon_beam", "inferno_dragon_beam1", "inferno_dragon_beam2"] as const;
+const tmpSource = new T.Vector3();
+const tmpDest = new T.Vector3();
+const tmpProj = new T.Vector3();
+const tmpOffset = new T.Vector3();
+const tmpInvQuat = new T.Quaternion();
 
 /** Original three-stage SWF beam, muzzle and target impact follow the live lock. */
 export class NativeInfernoBeams {
   private actors = new Map<number, BeamActor>();
+  private activeIds = new Set<number>();
 
   constructor(private scene: T.Scene, private effects: EffectLibrary) {}
 
@@ -30,13 +36,23 @@ export class NativeInfernoBeams {
   }
 
   update(entities: readonly Entity[], camera: T.Camera) {
-    const active = new Set<number>();
-    for (const entity of entities) {
+    const active = this.activeIds;
+    active.clear();
+    let invReady = false;
+    for (let i = 0; i < entities.length; i++) {
+      const entity = entities[i];
       const lock = entity.inferno;
+      if (!lock || entity.hp <= 0) continue;
       const tower = entity.card === "inferno-tower";
-      if (entity.hp <= 0 || !lock ||
-          (entity.card !== "inferno-dragon" && !tower)) continue;
-      const target = entities.find((candidate) => candidate.id === lock.target && candidate.hp > 0);
+      if (entity.card !== "inferno-dragon" && !tower) continue;
+      let target: Entity | undefined;
+      for (let j = 0; j < entities.length; j++) {
+        const candidate = entities[j];
+        if (candidate.id === lock.target && candidate.hp > 0) {
+          target = candidate;
+          break;
+        }
+      }
       if (!target) continue;
       let actor = this.actors.get(entity.id);
       if (actor && actor.stage !== lock.stage) {
@@ -58,42 +74,46 @@ export class NativeInfernoBeams {
       }
       active.add(entity.id);
       actor.target = lock.target;
-      const source = new T.Vector3(entity.x - 9,
+      if (!invReady) {
+        tmpInvQuat.copy(camera.quaternion).invert();
+        invReady = true;
+      }
+      tmpSource.set(
+        entity.x - 9,
         entityProjectileStartHeight(entity) ??
-          (tower ? infernoTower.projectileStartHeight : 2.3), entity.y - 16);
-      const destination = new T.Vector3(
-        target.x - 9,
-        projectileHitHeight(target),
-        target.y - 16,
+          (tower ? infernoTower.projectileStartHeight : 2.3),
+        entity.y - 16,
       );
-      const projected = destination.clone().sub(source)
-        .applyQuaternion(camera.quaternion.clone().invert());
-      const angle = Math.atan2(projected.y, projected.x);
+      tmpDest.set(target.x - 9, projectileHitHeight(target), target.y - 16);
+      tmpProj.copy(tmpDest).sub(tmpSource).applyQuaternion(tmpInvQuat);
+      const angle = Math.atan2(tmpProj.y, tmpProj.x);
       const bounds = (this.effects.asset!.data.clips[actor.beam.name] as unknown as { bounds: number[] }).bounds;
-      const scaleX = Math.hypot(projected.x, projected.y) / ((bounds[2] - bounds[0]) / 30);
-      const offset = new T.Vector3(
+      const scaleX = Math.hypot(tmpProj.x, tmpProj.y) / ((bounds[2] - bounds[0]) / 30);
+      tmpOffset.set(
         Math.cos(angle) * -bounds[0] / 30 * scaleX,
         Math.sin(angle) * -bounds[0] / 30 * scaleX,
         0,
       ).applyQuaternion(camera.quaternion);
-      actor.beam.mesh.position.copy(source).add(offset);
+      actor.beam.mesh.position.copy(tmpSource).add(tmpOffset);
       actor.beam.mesh.quaternion.copy(camera.quaternion);
       actor.beam.mesh.rotateZ(angle);
       actor.beam.mesh.scale.set(scaleX, 1, 1);
-      actor.muzzle.mesh.position.copy(source);
+      actor.muzzle.mesh.position.copy(tmpSource);
       actor.muzzle.mesh.quaternion.copy(camera.quaternion);
       actor.muzzle.mesh.rotateZ(angle);
-      actor.hit.mesh.position.copy(destination);
+      actor.hit.mesh.position.copy(tmpDest);
       actor.hit.mesh.quaternion.copy(camera.quaternion);
       this.effects.animate(actor.beam, lock.elapsed, true);
       this.effects.animate(actor.muzzle, lock.elapsed, true);
       this.effects.animate(actor.hit, lock.elapsed, true);
     }
-    for (const [id, actor] of this.actors)
-      if (!active.has(id)) {
-        this.release(actor);
-        this.actors.delete(id);
-      }
+    if (this.actors.size > active.size) {
+      for (const [id, actor] of this.actors)
+        if (!active.has(id)) {
+          this.release(actor);
+          this.actors.delete(id);
+        }
+    }
   }
 
   clear() {

@@ -79,22 +79,59 @@ export function distantTarget(
   actor: Actor & Pick<Entity, "team">,
   entities: readonly Entity[],
 ) {
-  let winner = entities.find(
-    (body) => body.team !== actor.team && body.kind === "tower" && body.king,
-  );
+  let winner: Entity | undefined;
+  let princess0: Entity | undefined;
+  let princess1: Entity | undefined;
+  let princessCount = 0;
+  const actorTeam = actor.team;
+  for (let i = 0; i < entities.length; i++) {
+    const body = entities[i];
+    if (body.team === actorTeam || body.kind !== "tower") continue;
+    if (body.king) {
+      if (!winner) winner = body;
+    } else if (body.hp > 0) {
+      if (princessCount === 0) princess0 = body;
+      else if (princessCount === 1) princess1 = body;
+      princessCount++;
+    }
+  }
   if (!winner) return;
   const dx = (actor.x - winner.x) * source.sourceUnitsPerTile;
   const dy = (actor.y - winner.y) * source.sourceUnitsPerTile;
   let score = dx * dx + dy * dy;
-  const princesses = entities.filter(
-    (body) =>
-      body.team !== actor.team &&
-      body.kind === "tower" &&
-      !body.king &&
-      body.hp > 0,
-  );
-  const partial = princesses.length < source.expectedPrincesses;
-  for (const target of princesses) {
+  const partial = princessCount < source.expectedPrincesses;
+  if (princessCount <= 2) {
+    if (princess0) {
+      const candidateScore = distantTargetScore(actor, princess0);
+      if (
+        candidateScore < score - 1e-4 &&
+        (!partial || princess0.nativeLane === actor.nativeLane)
+      ) {
+        winner = princess0;
+        score = candidateScore;
+      }
+    }
+    if (princess1) {
+      const candidateScore = distantTargetScore(actor, princess1);
+      if (
+        candidateScore < score - 1e-4 &&
+        (!partial || princess1.nativeLane === actor.nativeLane)
+      ) {
+        winner = princess1;
+        score = candidateScore;
+      }
+    }
+    return winner;
+  }
+  for (let i = 0; i < entities.length; i++) {
+    const target = entities[i];
+    if (
+      target.team === actorTeam ||
+      target.kind !== "tower" ||
+      target.king ||
+      target.hp <= 0
+    )
+      continue;
     const candidateScore = distantTargetScore(actor, target);
     if (
       candidateScore < score - 1e-4 &&

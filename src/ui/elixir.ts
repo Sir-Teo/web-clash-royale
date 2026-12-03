@@ -45,7 +45,14 @@ export class ElixirFeedback {
     this.time = time;
     this.value = value;
     this.multiplier = multiplier;
-    this.spends = this.spends.filter((s) => time - s.time < 40 / 30);
+    if (this.spends.length > 0) {
+      let keep = 0;
+      for (let i = 0; i < this.spends.length; i++) {
+        const s = this.spends[i];
+        if (time - s.time < 40 / 30) this.spends[keep++] = s;
+      }
+      this.spends.length = keep;
+    }
     if (this.gain !== null && time - this.gain >= 10 / 30) this.gain = null;
     if (this.pulse !== null && time - this.pulse >= 25 / 30) this.pulse = null;
   }
@@ -55,6 +62,7 @@ const options = {
   viewBox: "-44 -27 454 62",
   prefix: "elixir",
 };
+const EMPTY_OVERRIDES: Record<string, string> = {};
 const amountBinding = "elixirBarLeftNumbers/elixirAmount/txt";
 const maximumBinding = "elixirBarLeftNumbers/TID_MAX_ELIXIR/TID_MAX_ELIXIR";
 const frameAt = (time: number, start: number, frames: number) =>
@@ -73,9 +81,33 @@ export class NativeElixir {
   private flow: HTMLElement;
   private warning: HTMLElement;
   private bound = new Map<string, SVGGElement[]>();
+  private amountTexts: SVGTextElement[] = [];
+  private bodyGroups: SVGGElement[] = [];
+  private endGroups: SVGGElement[] = [];
+  private maxGroups: SVGGElement[] = [];
+  private ghostGroups: SVGGElement[] = [];
   private signatures = new WeakMap<HTMLElement, string>();
   private serial = 0;
-  private inputSignature = "";
+  private lastTime = NaN;
+  private lastValue = NaN;
+  private lastMultiplier = -1;
+  private lastSelectedCost: number | null | undefined = undefined;
+  private lastInteger = -1;
+  private lastValueNow = "";
+  private lastValueText = "";
+  private lastFill = "";
+  private lastFull: boolean | null = null;
+  private lastInsufficient: boolean | null = null;
+  private lastCostAttr = "";
+  private lastRateHidden: boolean | null = null;
+  private lastBodyOpacity = "";
+  private lastEndOpacity = "";
+  private lastMaxOpacity = "";
+  private lastGhostOpacity = "";
+  private lastReqHidden: boolean | null = null;
+  private lastGainHidden: boolean | null = null;
+  private lastTipHidden: boolean | null = null;
+  private lastFullHidden: boolean | null = null;
   private trackWidth = 400;
   private pendingTrackWidth: number | null = null;
   constructor(private host: HTMLElement) {
@@ -127,21 +159,45 @@ export class NativeElixir {
         "[data-binding]",
       )) {
         const key = group.dataset.binding!;
-        this.bound.set(key, [...(this.bound.get(key) ?? []), group]);
+        let list = this.bound.get(key);
+        if (!list) {
+          list = [];
+          this.bound.set(key, list);
+        }
+        list.push(group);
       }
+      this.bodyGroups = this.bound.get("bar_body") ?? [];
+      this.endGroups = this.bound.get("bar_end") ?? [];
+      this.maxGroups = this.bound.get(maximumBinding) ?? [];
+      this.ghostGroups = this.bound.get("ghost") ?? [];
+      this.amountTexts = (this.bound.get(amountBinding) ?? [])
+        .map((g) => g.querySelector("text")!)
+        .filter(Boolean);
       this.layout();
       this.groups("ghost", "opacity", "0");
+      this.lastGhostOpacity = "0";
       this.host.classList.add("native-ready");
-      this.inputSignature = "";
+      this.invalidateCache();
     } catch (error) {
       console.warn("Native elixir assets unavailable", error);
     }
+  }
+  private invalidateCache() {
+    this.lastTime = NaN;
+    this.lastValue = NaN;
+    this.lastMultiplier = -1;
+    this.lastSelectedCost = undefined;
+    this.lastInteger = -1;
+    this.lastBodyOpacity = "";
+    this.lastEndOpacity = "";
+    this.lastMaxOpacity = "";
+    this.lastGhostOpacity = "";
   }
   private get viewBox() {
     return `-44 -27 ${this.trackWidth + 54} 62`;
   }
   private layout() {
-    this.inputSignature = "";
+    this.invalidateCache();
     this.host.style.aspectRatio = `${this.trackWidth + 54} / 62`;
     this.host.style.setProperty("--elixir-total", String(this.trackWidth + 54));
     this.host.style.setProperty("--elixir-unit", String(this.trackWidth / 10));
@@ -169,20 +225,33 @@ export class NativeElixir {
     this.signatures = new WeakMap();
   }
   private groups(binding: string, attribute: string, value: string) {
-    for (const group of this.bound.get(binding) ?? [])
-      if (group.getAttribute(attribute) !== value)
-        group.setAttribute(attribute, value);
+    const list = this.bound.get(binding);
+    if (!list) return;
+    for (let i = 0; i < list.length; i++)
+      if (list[i].getAttribute(attribute) !== value)
+        list[i].setAttribute(attribute, value);
+  }
+  private setGroupAttr(list: SVGGElement[], attribute: string, value: string) {
+    for (let i = 0; i < list.length; i++)
+      list[i].setAttribute(attribute, value);
   }
   private clip(
     host: HTMLElement,
     name: string,
     frame: number,
     viewBox: string,
-    overrides: Record<string, string> = {},
+    overrides: Record<string, string> = EMPTY_OVERRIDES,
     transform?: string,
+    overrideSig = "",
   ) {
-    const signature = `${name}:${frame}:${JSON.stringify(overrides)}`;
-    if (!this.data || this.signatures.get(host) === signature) return;
+    if (!this.data) return;
+    const signature =
+      overrides === EMPTY_OVERRIDES
+        ? `${name}:${frame}`
+        : overrideSig
+          ? `${name}:${frame}:${overrideSig}`
+          : `${name}:${frame}:${JSON.stringify(overrides)}`;
+    if (this.signatures.get(host) === signature) return;
     this.signatures.set(host, signature);
     const prefix =
       (host.dataset.nativePrefix ??= `elixir-effect-${this.serial++}`);
@@ -194,14 +263,15 @@ export class NativeElixir {
     });
   }
   reset(time = 0, value = 5, multiplier = 1) {
-    this.inputSignature = "";
+    this.invalidateCache();
     this.feedback.reset(time, value, multiplier);
     this.floats.replaceChildren();
     this.gain.classList.add("hidden");
+    this.lastGainHidden = true;
     this.signatures = new WeakMap();
   }
   spend(cost: number, time: number, after: number) {
-    this.inputSignature = "";
+    this.lastTime = NaN;
     this.feedback.spend(cost, time, after);
   }
   update(
@@ -218,34 +288,69 @@ export class NativeElixir {
       this.pendingTrackWidth = null;
     }
     value = Math.max(0, Math.min(10, value));
-    const input = `${time}:${value}:${multiplier}:${selectedCost}`;
-    if (input === this.inputSignature) return;
-    this.inputSignature = input;
-    this.feedback.update(time, value, multiplier);
+    if (
+      time === this.lastTime &&
+      value === this.lastValue &&
+      multiplier === this.lastMultiplier &&
+      selectedCost === this.lastSelectedCost
+    )
+      return;
     const integer = Math.floor(value);
-    setText(this.number, String(integer));
-    setAttribute(
-      this.host,
-      "aria-valuenow",
-      String(Math.round(value * 100) / 100),
-    );
-    setAttribute(
-      this.host,
-      "aria-valuetext",
-      `${integer} of 10 elixir, ${multiplier} times regeneration${selectedCost !== null ? `, selected card costs ${selectedCost}` : ""}`,
-    );
-    this.host.classList.toggle("full", value >= 10);
+    const integerChanged = integer !== this.lastInteger;
+    const multChanged = multiplier !== this.lastMultiplier;
+    const costChanged = selectedCost !== this.lastSelectedCost;
+    this.lastTime = time;
+    this.lastValue = value;
+    this.lastMultiplier = multiplier;
+    this.lastSelectedCost = selectedCost;
+    this.feedback.update(time, value, multiplier);
+    if (integerChanged) {
+      const intStr = String(integer);
+      setText(this.number, intStr);
+      for (let i = 0; i < this.amountTexts.length; i++)
+        this.amountTexts[i].textContent = intStr;
+      if (this.data) setAttribute(this.bar, "aria-label", `${integer} elixir`);
+      this.lastInteger = integer;
+    }
+    const valueNow = String(Math.round(value * 100) / 100);
+    if (valueNow !== this.lastValueNow) {
+      this.host.setAttribute("aria-valuenow", valueNow);
+      this.lastValueNow = valueNow;
+    }
+    if (integerChanged || multChanged || costChanged) {
+      const valueText = `${integer} of 10 elixir, ${multiplier} times regeneration${selectedCost !== null ? `, selected card costs ${selectedCost}` : ""}`;
+      if (valueText !== this.lastValueText) {
+        this.host.setAttribute("aria-valuetext", valueText);
+        this.lastValueText = valueText;
+      }
+    }
+    const full = value >= 10;
+    if (full !== this.lastFull) {
+      this.host.classList.toggle("full", full);
+      this.lastFull = full;
+    }
     const fill = `${value * 10}%`;
-    if (this.host.style.getPropertyValue("--elixir-value") !== fill)
+    if (fill !== this.lastFill) {
       this.host.style.setProperty("--elixir-value", fill);
-    this.host.classList.toggle(
-      "insufficient",
-      selectedCost !== null && value < selectedCost,
-    );
-    setAttribute(this.host, "data-cost", String(selectedCost ?? 0));
-    this.rate.classList.toggle("hidden", multiplier === 1);
+      this.lastFill = fill;
+    }
+    const insufficient = selectedCost !== null && value < selectedCost;
+    if (insufficient !== this.lastInsufficient) {
+      this.host.classList.toggle("insufficient", insufficient);
+      this.lastInsufficient = insufficient;
+    }
+    const costAttr = String(selectedCost ?? 0);
+    if (costAttr !== this.lastCostAttr) {
+      this.host.setAttribute("data-cost", costAttr);
+      this.lastCostAttr = costAttr;
+    }
+    const rateHidden = multiplier === 1;
+    if (rateHidden !== this.lastRateHidden) {
+      this.rate.classList.toggle("hidden", rateHidden);
+      this.lastRateHidden = rateHidden;
+    }
     if (!this.data) {
-      setText(this.rate, `${multiplier}×`);
+      if (multChanged) setText(this.rate, `${multiplier}×`);
       return;
     }
     const unit = this.trackWidth / 10;
@@ -253,77 +358,110 @@ export class NativeElixir {
     const width = value * unit;
     // Stretch the native center strip; preserve the curved right cap.
     const bodyWidth = Math.max(0, width - 3.6 + 1.45);
-    this.groups(
-      "bar_body",
+    this.setGroupAttr(
+      this.bodyGroups,
       "transform",
       `translate(-1.45 0) scale(${bodyWidth / 7.189453125} 1) translate(1.45 0)`,
     );
-    this.groups("bar_body", "opacity", value > 0 ? "1" : "0");
-    this.groups("bar_end", "transform", `translate(${width - 8.5447265625} 0)`);
-    this.groups("bar_end", "opacity", value > 0.09 ? "1" : "0");
-    for (const group of this.bound.get(amountBinding) ?? []) {
-      const text = group.querySelector("text")!;
-      if (text.textContent !== String(integer))
-        text.textContent = String(integer);
+    const bodyOp = value > 0 ? "1" : "0";
+    if (bodyOp !== this.lastBodyOpacity) {
+      this.setGroupAttr(this.bodyGroups, "opacity", bodyOp);
+      this.lastBodyOpacity = bodyOp;
     }
-    this.groups(maximumBinding, "opacity", value >= 10 ? "1" : "0");
-    const latest = this.feedback.spends.at(-1);
+    this.setGroupAttr(
+      this.endGroups,
+      "transform",
+      `translate(${width - 8.5447265625} 0)`,
+    );
+    const endOp = value > 0.09 ? "1" : "0";
+    if (endOp !== this.lastEndOpacity) {
+      this.setGroupAttr(this.endGroups, "opacity", endOp);
+      this.lastEndOpacity = endOp;
+    }
+    const maxOp = full ? "1" : "0";
+    if (maxOp !== this.lastMaxOpacity) {
+      this.setGroupAttr(this.maxGroups, "opacity", maxOp);
+      this.lastMaxOpacity = maxOp;
+    }
+    const spends = this.feedback.spends;
+    const latest = spends.length > 0 ? spends[spends.length - 1] : undefined;
     const ghostAge = latest ? time - latest.time : 1;
     if (latest && ghostAge < 0.33) {
       const ghostWidth = Math.min(
         this.trackWidth - latest.after * unit,
         latest.cost * unit,
       );
-      this.groups(
-        "ghost",
+      this.setGroupAttr(
+        this.ghostGroups,
         "transform",
         `translate(${latest.after * unit} 0) scale(${ghostWidth / 7.189453125} 1) translate(1.65 0)`,
       );
-      this.groups("ghost", "opacity", String(0.65 * (1 - ghostAge / 0.33)));
-    } else this.groups("ghost", "opacity", "0");
+      const ghostOp = String(0.65 * (1 - ghostAge / 0.33));
+      this.setGroupAttr(this.ghostGroups, "opacity", ghostOp);
+      this.lastGhostOpacity = ghostOp;
+    } else if (this.lastGhostOpacity !== "0") {
+      this.setGroupAttr(this.ghostGroups, "opacity", "0");
+      this.lastGhostOpacity = "0";
+    }
     const cost = Math.max(0, Math.min(10, selectedCost ?? 0));
-    this.requirement.classList.toggle("hidden", !cost);
+    const reqHidden = !cost;
+    if (reqHidden !== this.lastReqHidden) {
+      this.requirement.classList.toggle("hidden", reqHidden);
+      this.lastReqHidden = reqHidden;
+    }
     if (cost)
       this.clip(
         this.requirement,
         "elixir_requirement",
         cost,
         this.viewBox,
-        {},
+        EMPTY_OVERRIDES,
         `scale(${this.trackWidth / 400} 1)`,
       );
-    this.gain.classList.toggle("hidden", this.feedback.gain === null);
-    if (this.feedback.gain !== null) {
+    const gainHidden = this.feedback.gain === null;
+    if (gainHidden !== this.lastGainHidden) {
+      this.gain.classList.toggle("hidden", gainHidden);
+      this.lastGainHidden = gainHidden;
+    }
+    if (!gainHidden) {
       this.gain.style.left = `${((44 + Math.max(0, integer - 1) * unit) / total) * 100}%`;
       this.clip(
         this.gain,
         "Elixir_bar_drop_anim",
-        frameAt(time, this.feedback.gain, 10),
+        frameAt(time, this.feedback.gain!, 10),
         "-2 -27 44 62",
       );
     }
-    this.tip.classList.toggle("hidden", this.feedback.pulse === null);
-    if (this.feedback.pulse !== null) {
+    const tipHidden = this.feedback.pulse === null;
+    if (tipHidden !== this.lastTipHidden) {
+      this.tip.classList.toggle("hidden", tipHidden);
+      this.lastTipHidden = tipHidden;
+    }
+    if (!tipHidden) {
       this.tip.style.transform = `translateX(${((width - (90.15527 * this.trackWidth) / 400) / total) * 100}%)`;
       this.clip(
         this.tip,
         "elixir_tip",
-        frameAt(time, this.feedback.pulse, 25),
+        frameAt(time, this.feedback.pulse!, 25),
         this.viewBox,
-        {},
+        EMPTY_OVERRIDES,
         `scale(${this.trackWidth / 400} 1)`,
       );
     }
-    this.flow.classList.toggle("hidden", this.feedback.fullSince === null);
-    this.warning.classList.toggle("hidden", this.feedback.fullSince === null);
-    if (this.feedback.fullSince !== null) {
-      const age = time - this.feedback.fullSince;
+    const fullHidden = this.feedback.fullSince === null;
+    if (fullHidden !== this.lastFullHidden) {
+      this.flow.classList.toggle("hidden", fullHidden);
+      this.warning.classList.toggle("hidden", fullHidden);
+      this.lastFullHidden = fullHidden;
+    }
+    if (!fullHidden) {
+      const age = time - this.feedback.fullSince!;
       this.clip(
         this.flow,
         "elixir_flow",
         Math.floor(age * 30 + 1e-6) % 30,
         this.viewBox,
-        {},
+        EMPTY_OVERRIDES,
         `scale(${this.trackWidth / 400} 1)`,
       );
       // Repeat the authored warning once every three seconds while capped.
@@ -334,24 +472,29 @@ export class NativeElixir {
         "-180 -20 360 50",
       );
     }
-    while (this.floats.childElementCount > this.feedback.spends.length)
+    while (this.floats.childElementCount > spends.length)
       this.floats.firstElementChild!.remove();
-    this.feedback.spends.forEach((spend, i) => {
+    for (let i = 0; i < spends.length; i++) {
+      const spend = spends[i];
       let element = this.floats.children[i] as HTMLElement | undefined;
       if (!element) {
         element = document.createElement("div");
         this.floats.append(element);
       }
       element.style.left = `${((44 + Math.min(9.5, spend.after + spend.cost / 2) * unit) / total) * 100}%`;
+      const costText = `-${spend.cost}`;
       this.clip(
         element,
         "elixir_float_txt",
         frameAt(time, spend.time, 40),
         "-20 -80 40 100",
-        { "icon/txt": `-${spend.cost}` },
+        { "icon/txt": costText },
+        undefined,
+        costText,
       );
-    });
-    if (multiplier > 1)
+    }
+    if (multiplier > 1) {
+      const rateText = `x${multiplier}`;
       this.clip(
         this.rate,
         "HUD_topRight_double_elixir",
@@ -359,9 +502,11 @@ export class NativeElixir {
           ? 14
           : frameAt(time, this.feedback.rateStart, 15),
         "-86 58 80 86",
-        { "elixirRegen/elixir/txt": `x${multiplier}` },
+        { "elixirRegen/elixir/txt": rateText },
+        undefined,
+        rateText,
       );
-    setAttribute(this.bar, "aria-label", `${integer} elixir`);
+    }
   }
 }
 export const elixirMarkup = `<div class="elixir-hud" id="elixir-hud" role="meter" aria-label="Elixir" aria-valuemin="0" aria-valuemax="10" aria-valuenow="5"><span id="elixir-number">5</span><div class="elixir-art" aria-hidden="true"></div><div class="elixir-glints" aria-hidden="true"><div class="elixir-tip hidden"></div><div class="elixir-flow hidden"></div></div><div class="elixir-requirement hidden" aria-hidden="true"></div><div class="elixir-gain hidden" aria-hidden="true"></div><div class="elixir-floats" aria-hidden="true"></div><div class="elixir-warning hidden" aria-hidden="true"></div><div id="elixir-rate" class="native-elixir-rate hidden" aria-label="Elixir regeneration"></div></div>`;

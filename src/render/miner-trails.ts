@@ -5,6 +5,7 @@ import type { EffectLibrary, EffectSprite } from "./effects";
 /** Keep the archived digging trail attached to Miner's moving underground path. */
 export class NativeMinerTrails {
   private trails = new Map<number, EffectSprite>();
+  private activeIds = new Set<number>();
 
   constructor(private scene: T.Scene, private effects: EffectLibrary) {}
 
@@ -13,8 +14,11 @@ export class NativeMinerTrails {
   }
 
   update(projectiles: readonly Projectile[], camera: T.Camera) {
-    const active = new Set<number>();
-    for (const projectile of projectiles) {
+    if (projectiles.length === 0 && this.trails.size === 0) return;
+    const active = this.activeIds;
+    active.clear();
+    for (let i = 0; i < projectiles.length; i++) {
+      const projectile = projectiles[i];
       if (projectile.style !== "miner-travel" || !projectile.flight) continue;
       let sprite = this.trails.get(projectile.id);
       if (!sprite) {
@@ -28,11 +32,13 @@ export class NativeMinerTrails {
       sprite.mesh.quaternion.copy(camera.quaternion);
       this.effects.animate(sprite, projectile.elapsed ?? 0, true);
     }
-    for (const [id, sprite] of this.trails)
-      if (!active.has(id)) {
-        this.scene.remove(sprite.mesh);
-        this.trails.delete(id);
-      }
+    if (this.trails.size > active.size) {
+      for (const [id, sprite] of this.trails)
+        if (!active.has(id)) {
+          this.scene.remove(sprite.mesh);
+          this.trails.delete(id);
+        }
+    }
   }
 
   clear() {

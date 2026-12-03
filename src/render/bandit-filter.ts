@@ -17,6 +17,7 @@ export function banditFilterFrame(age: number) {
 /** Original 60-FPS matrix and color transform attached during Bandit's dash. */
 export class NativeBanditFilter {
   private actors = new Map<number, FilteredActor>();
+  private active = new Set<number>();
 
   constructor(private filters = new SpriteFilterStack()) {}
 
@@ -32,8 +33,10 @@ export class NativeBanditFilter {
     entities: readonly Entity[],
     spriteFor: (id: number) => AnimatedSprite | undefined,
   ) {
-    const active = new Set<number>();
-    for (const entity of entities) {
+    const active = this.active;
+    active.clear();
+    for (let i = 0; i < entities.length; i++) {
+      const entity = entities[i];
       if (entity.card !== "bandit" || entity.hp <= 0 || !entity.dash) continue;
       const frame = banditFilterFrame(entity.dash.elapsed);
       if (frame < 0) continue;
@@ -46,13 +49,19 @@ export class NativeBanditFilter {
       sprite.mesh.scale.y *= pose.matrix[3];
       sprite.mesh.position.x += pose.matrix[4] * sprite.asset.scale;
       sprite.mesh.position.y -= pose.matrix[5] * sprite.asset.scale;
-      this.actors.set(entity.id, { sprite, frame });
+      let actor = this.actors.get(entity.id);
+      if (actor) {
+        actor.sprite = sprite;
+        actor.frame = frame;
+      } else this.actors.set(entity.id, { sprite, frame });
     }
-    for (const id of this.actors.keys())
-      if (!active.has(id)) {
-        this.filters.remove(id, "bandit");
-        this.actors.delete(id);
-      }
+    if (this.actors.size) {
+      for (const id of this.actors.keys())
+        if (!active.has(id)) {
+          this.filters.remove(id, "bandit");
+          this.actors.delete(id);
+        }
+    }
   }
 
   clear() {

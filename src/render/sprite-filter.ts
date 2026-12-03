@@ -140,14 +140,30 @@ export class SpriteFilterStack {
   }
 
   private compose(filtered: FilteredSprite) {
-    const color = composeFilterColors(
-      layerOrder.flatMap((layer) => {
-        const value = filtered.layers.get(layer);
-        return value ? [value] : [];
-      }),
-    );
-    filtered.add.set(...color.add);
-    filtered.multiply.set(...color.multiply);
+    let ar = 0,
+      ag = 0,
+      ab = 0;
+    let mr = 1,
+      mg = 1,
+      mb = 1,
+      ma = 1;
+    const layers = filtered.layers;
+    for (let i = 0; i < layerOrder.length; i++) {
+      const color = layers.get(layerOrder[i]);
+      if (!color) continue;
+      const r = color[4] / 255,
+        g = color[5] / 255,
+        b = color[6] / 255;
+      ar = ar * r + color[0] / 255;
+      ag = ag * g + color[1] / 255;
+      ab = ab * b + color[2] / 255;
+      mr *= r;
+      mg *= g;
+      mb *= b;
+      ma *= color[3] / 255;
+    }
+    filtered.add.set(ar, ag, ab);
+    filtered.multiply.set(mr, mg, mb, ma);
   }
 
   private release(filtered: FilteredSprite) {

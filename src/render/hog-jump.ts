@@ -34,10 +34,12 @@ interface Track extends Point {
   time: number;
   moved: number;
   landings: number;
+  seen: number;
 }
 
 export class NativeHogLandings {
   private tracks = new Map<number, Track>();
+  private epoch = 0;
   reset() {
     this.tracks.clear();
   }
@@ -47,11 +49,13 @@ export class NativeHogLandings {
     now: number,
   ): HogLandingBurst[] {
     const bursts: HogLandingBurst[] = [];
-    const live = new Set<number>();
-    for (const entity of entities) {
+    const epoch = ++this.epoch;
+    let liveCount = 0;
+    for (let idx = 0; idx < entities.length; idx++) {
+      const entity = entities[idx];
       const effect = landingEffect(entity.card);
       if (!effect || entity.hp <= 0) continue;
-      live.add(entity.id);
+      liveCount++;
       const previous = this.tracks.get(entity.id);
       if (!previous) {
         this.tracks.set(entity.id, {
@@ -60,9 +64,11 @@ export class NativeHogLandings {
           time: now,
           moved: entity.move,
           landings: 0,
+          seen: epoch,
         });
         continue;
       }
+      previous.seen = epoch;
       const distance = Math.hypot(entity.x - previous.x, entity.y - previous.y);
       const elapsed = now - previous.time;
       const bank = entity.team === "blue" ? NORTH_BANK : SOUTH_BANK;
@@ -96,8 +102,10 @@ export class NativeHogLandings {
       previous.time = now;
       previous.moved = entity.move;
     }
-    for (const id of this.tracks.keys())
-      if (!live.has(id)) this.tracks.delete(id);
+    if (this.tracks.size > liveCount) {
+      for (const [id, track] of this.tracks)
+        if (track.seen !== epoch) this.tracks.delete(id);
+    }
     return bursts;
   }
 }

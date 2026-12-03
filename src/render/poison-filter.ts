@@ -18,6 +18,7 @@ export function poisonFilterFrame(age: number) {
 /** Archived Poison buff color and gentle squash/stretch on native troop art. */
 export class NativePoisonFilter {
   private actors = new Map<number, PoisonActor>();
+  private active = new Set<number>();
 
   constructor(private filters = new SpriteFilterStack()) {}
 
@@ -36,8 +37,10 @@ export class NativePoisonFilter {
     time: number,
     spriteFor: (id: number) => AnimatedSprite | undefined,
   ) {
-    const active = new Set<number>();
-    for (const entity of entities) {
+    const active = this.active;
+    active.clear();
+    for (let i = 0; i < entities.length; i++) {
+      const entity = entities[i];
       if (entity.hp <= 0 || !entity.poison || entity.poison.remaining <= 0)
         continue;
       const sprite = spriteFor(entity.id);
@@ -55,11 +58,13 @@ export class NativePoisonFilter {
       sprite.mesh.scale.x *= frame.matrix[0];
       sprite.mesh.scale.y *= frame.matrix[3];
     }
-    for (const id of this.actors.keys())
-      if (!active.has(id)) {
-        this.filters.remove(id, "poison");
-        this.actors.delete(id);
-      }
+    if (this.actors.size) {
+      for (const id of this.actors.keys())
+        if (!active.has(id)) {
+          this.filters.remove(id, "poison");
+          this.actors.delete(id);
+        }
+    }
   }
 
   clear() {

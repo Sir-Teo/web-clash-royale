@@ -18,13 +18,54 @@ export function selectClip(
   direction: number,
 ): AnimationClip {
   // Balloon has one facing. Other troops have nine source directions, mirrored to the left.
-  for (const color of [team, "blue"])
-    for (const state of [kind, "run", "idle"])
-      for (const angle of [direction, 1]) {
-        const clip = clips[`${color}-${state}-${angle}`];
+  let clip = clips[`${team}-${kind}-${direction}`];
+  if (clip) return clip;
+  if (direction !== 1) {
+    clip = clips[`${team}-${kind}-1`];
+    if (clip) return clip;
+  }
+  if (kind !== "run") {
+    clip = clips[`${team}-run-${direction}`];
+    if (clip) return clip;
+    if (direction !== 1) {
+      clip = clips[`${team}-run-1`];
+      if (clip) return clip;
+    }
+  }
+  if (kind !== "idle") {
+    clip = clips[`${team}-idle-${direction}`];
+    if (clip) return clip;
+    if (direction !== 1) {
+      clip = clips[`${team}-idle-1`];
+      if (clip) return clip;
+    }
+  }
+  if (team !== "blue") {
+    clip = clips[`blue-${kind}-${direction}`];
+    if (clip) return clip;
+    if (direction !== 1) {
+      clip = clips[`blue-${kind}-1`];
+      if (clip) return clip;
+    }
+    if (kind !== "run") {
+      clip = clips[`blue-run-${direction}`];
+      if (clip) return clip;
+      if (direction !== 1) {
+        clip = clips[`blue-run-1`];
         if (clip) return clip;
       }
-  return Object.values(clips)[0];
+    }
+    if (kind !== "idle") {
+      clip = clips[`blue-idle-${direction}`];
+      if (clip) return clip;
+      if (direction !== 1) {
+        clip = clips[`blue-idle-1`];
+        if (clip) return clip;
+      }
+    }
+  }
+  for (const key in clips) return clips[key];
+  return undefined as unknown as AnimationClip;
 }
 export function animationFrame(
   clip: AnimationClip,

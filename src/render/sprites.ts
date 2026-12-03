@@ -5,7 +5,7 @@ import type { CardId } from "../game/cards";
 import type { Entity } from "../game/engine";
 import executioner from "../game/executioner-data.json" with { type: "json" };
 import textureAliases from "./texture-aliases.json" with { type: "json" };
-import { facing, selectClip, animationFrame } from "./animation";
+import { selectClip, animationFrame } from "./animation";
 import { hasNativeDeployFilter } from "./deploy-filter";
 import type { AnimationClip } from "./animation";
 interface Polygon {
@@ -168,15 +168,21 @@ export function spriteGeometry(asset: SpriteAsset, index: number) {
     return cached;
   }
   // Store each polygon corner once, then reuse it through the original fan.
-  const parts = asset.data.frames[index];
+  const data = asset.data;
+  const shapes = data.shapes;
+  const parts = data.frames[index];
+  const partCount = parts.length;
   let vertexCount = 0,
     indexCount = 0;
-  for (const part of parts)
-    for (const polygon of asset.data.shapes[part.shape]) {
-      if (polygon.xy.length < 3) continue;
-      vertexCount += polygon.xy.length;
-      indexCount += (polygon.xy.length - 2) * 3;
+  for (let i = 0; i < partCount; i++) {
+    const polys = shapes[parts[i].shape];
+    for (let p = 0; p < polys.length; p++) {
+      const len = polys[p].xy.length;
+      if (len < 3) continue;
+      vertexCount += len;
+      indexCount += (len - 2) * 3;
     }
+  }
   const vertices = new Float32Array(vertexCount * 12);
   // WebGL reserves the largest index for primitive restart.
   const indices =
@@ -184,53 +190,93 @@ export function spriteGeometry(asset: SpriteAsset, index: number) {
       ? new Uint32Array(indexCount)
       : new Uint16Array(indexCount);
   const geometry = new T.BufferGeometry();
+  const anchorX = data.anchor[0];
+  const anchorY = data.anchor[1];
+  const scale = asset.scale;
+  const texCount = asset.textures.length;
   let sheet = -1,
     start = 0,
     vertex = 0,
     cursor = 0;
-  parts.forEach((part, layer) => {
-    const m = part.matrix,
-      c = part.color;
-    for (const polygon of asset.data.shapes[part.shape]) {
-      const count = polygon.xy.length;
+  let minX = Infinity,
+    minY = Infinity,
+    minZ = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity,
+    maxZ = -Infinity;
+  for (let layer = 0; layer < partCount; layer++) {
+    const part = parts[layer];
+    const bVal = part.blend ?? 0;
+    const blend =
+      bVal === 0 ? 0 : bVal === 3 ? 1 : bVal === 4 ? 2 : bVal === 8 ? 3 : -1;
+    const polys = shapes[part.shape];
+    const polyCount = polys.length;
+    const m = part.matrix;
+    const m0 = m[0],
+      m1 = m[1],
+      m2 = m[2],
+      m3 = m[3],
+      m4 = m[4] - anchorX,
+      m5 = m[5] - anchorY;
+    const c = part.color;
+    const mulR = c[4] / 255,
+      mulG = c[5] / 255,
+      mulB = c[6] / 255,
+      mulA = c[3] / 255,
+      addR = c[0] / 255,
+      addG = c[1] / 255,
+      addB = c[2] / 255;
+    const z = layer * 0.0005;
+    const blendOffset = blend * texCount;
+    for (let p = 0; p < polyCount; p++) {
+      const polygon = polys[p];
+      const xy = polygon.xy;
+      const count = xy.length;
       if (count < 3) continue;
-      const blend = SPRITE_BLENDS.indexOf(
-        (part.blend ?? 0) as (typeof SPRITE_BLENDS)[number],
-      );
       if (blend < 0) throw new Error(`Unsupported sprite blend ${part.blend}`);
-      const material = polygon.sheet + blend * asset.textures.length;
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
+      const material = polygon.sheet + blendOffset;
       if (material !== sheet) {
         if (sheet >= 0) geometry.addGroup(start, cursor - start, sheet);
         sheet = material;
         start = cursor;
       }
+      const uv = polygon.uv;
       const base = vertex;
-      for (let j = 0; j < count; j++, vertex++) {
-        const [x, y] = polygon.xy[j],
-          [u, v] = polygon.uv[j];
-        const offset = vertex * 12;
-        vertices[offset] =
-          (m[0] * x + m[2] * y + m[4] - asset.data.anchor[0]) * asset.scale;
-        vertices[offset + 1] =
-          -(m[1] * x + m[3] * y + m[5] - asset.data.anchor[1]) * asset.scale;
-        vertices[offset + 2] = layer * 0.0005;
-        vertices[offset + 3] = u;
-        vertices[offset + 4] = 1 - v;
-        vertices[offset + 5] = c[4] / 255;
-        vertices[offset + 6] = c[5] / 255;
-        vertices[offset + 7] = c[6] / 255;
-        vertices[offset + 8] = c[3] / 255;
-        vertices[offset + 9] = c[0] / 255;
-        vertices[offset + 10] = c[1] / 255;
-        vertices[offset + 11] = c[2] / 255;
+      let offset = vertex * 12;
+      for (let j = 0; j < count; j++, offset += 12) {
+        const pt = xy[j];
+        const x = pt[0],
+          y = pt[1];
+        const tex = uv[j];
+        const vx = (m0 * x + m2 * y + m4) * scale;
+        const vy = -(m1 * x + m3 * y + m5) * scale;
+        if (vx < minX) minX = vx;
+        if (vx > maxX) maxX = vx;
+        if (vy < minY) minY = vy;
+        if (vy > maxY) maxY = vy;
+        vertices[offset] = vx;
+        vertices[offset + 1] = vy;
+        vertices[offset + 2] = z;
+        vertices[offset + 3] = tex[0];
+        vertices[offset + 4] = 1 - tex[1];
+        vertices[offset + 5] = mulR;
+        vertices[offset + 6] = mulG;
+        vertices[offset + 7] = mulB;
+        vertices[offset + 8] = mulA;
+        vertices[offset + 9] = addR;
+        vertices[offset + 10] = addG;
+        vertices[offset + 11] = addB;
       }
+      vertex += count;
       for (let j = 1; j < count - 1; j++) {
         indices[cursor++] = base;
         indices[cursor++] = base + j;
         indices[cursor++] = base + j + 1;
       }
     }
-  });
+  }
   if (sheet >= 0) geometry.addGroup(start, cursor - start, sheet);
   const buffer = new T.InterleavedBuffer(vertices, 12);
   geometry.setAttribute(
@@ -247,7 +293,33 @@ export function spriteGeometry(asset: SpriteAsset, index: number) {
     new T.InterleavedBufferAttribute(buffer, 3, 9),
   );
   geometry.setIndex(new T.BufferAttribute(indices, 1));
-  geometry.computeBoundingSphere();
+  if (vertexCount === 0) {
+    geometry.boundingSphere = new T.Sphere(new T.Vector3(0, 0, 0), 0);
+  } else {
+    // Match Float32Array rounding for min/max bounds.
+    minX = Math.fround(minX);
+    maxX = Math.fround(maxX);
+    minY = Math.fround(minY);
+    maxY = Math.fround(maxY);
+    minZ = Math.fround(minZ);
+    maxZ = Math.fround(maxZ);
+    const cx = (minX + maxX) * 0.5;
+    const cy = (minY + maxY) * 0.5;
+    const cz = (minZ + maxZ) * 0.5;
+    const total = vertexCount * 12;
+    let maxRadiusSq = 0;
+    for (let o = 0; o < total; o += 12) {
+      const dx = vertices[o] - cx;
+      const dy = vertices[o + 1] - cy;
+      const dz = vertices[o + 2] - cz;
+      const dSq = dx * dx + dy * dy + dz * dz;
+      if (dSq > maxRadiusSq) maxRadiusSq = dSq;
+    }
+    geometry.boundingSphere = new T.Sphere(
+      new T.Vector3(cx, cy, cz),
+      Math.sqrt(maxRadiusSq),
+    );
+  }
   geometry.userData.shared = true;
   geometry.userData.spriteFrameBytes = vertices.byteLength + indices.byteLength;
   geometry.userData.spriteLastUse = ++geometryUse;
@@ -337,13 +409,19 @@ export class SpriteLibrary {
     } else if (e.attack > 0 && !moving && target) {
       sprite.facingX = target.x - e.x;
       sprite.facingY = target.y - e.y;
-    } else if (moving && motion && Math.hypot(motion.x, motion.y) > 0.0001) {
+    } else if (
+      moving &&
+      motion &&
+      motion.x * motion.x + motion.y * motion.y > 1e-8
+    ) {
       sprite.facingX = motion.x;
       sprite.facingY = motion.y;
     } else if (!sprite.facingX && !sprite.facingY) {
       sprite.facingY = e.team === "blue" ? -1 : 1;
     }
-    const { direction, flip } = facing(sprite.facingX, sprite.facingY);
+    const angle = Math.atan2(sprite.facingX, -sprite.facingY);
+    const direction = 1 + Math.round((Math.abs(angle) / Math.PI) * 8);
+    const flip = sprite.facingX < 0;
     const attackAge = e.interval - e.attack;
     const kind =
       e.card === "bandit" && e.dash ? "dash" :
@@ -375,16 +453,6 @@ export class SpriteLibrary {
         : 1;
     sprite.mesh.scale.set(flip ? -scale : scale, scale, scale);
   }
-  private geometryEntries() {
-    return [...new Set(this.assets.values())].flatMap((asset) =>
-      [...asset.geometry].map(([frame, geometry]) => ({
-        asset, frame, geometry,
-        bytes: Number(geometry.userData.spriteFrameBytes ?? 0),
-        used: Number(geometry.userData.spriteLastUse ?? 0),
-      })),
-    );
-  }
-
   get geometryCacheState() {
     let frames = 0, bytes = 0;
     for (const asset of new Set(this.assets.values()))
@@ -399,17 +467,93 @@ export class SpriteLibrary {
   trimGeometryCache(budgetBytes = SPRITE_GEOMETRY_BUDGET) {
     if (!Number.isFinite(budgetBytes) || budgetBytes < 0)
       throw new RangeError("Invalid sprite geometry budget");
-    const entries = this.geometryEntries();
-    let bytes = entries.reduce((sum, entry) => sum + entry.bytes, 0);
+    const uniqueAssets = new Set(this.assets.values());
+    let totalFrames = 0;
+    let bytes = 0;
+    let minUsed = Infinity;
+    let maxUsed = -Infinity;
+    let allIntUsed = true;
+    for (const asset of uniqueAssets) {
+      totalFrames += asset.geometry.size;
+      for (const geometry of asset.geometry.values()) {
+        bytes += Number(geometry.userData.spriteFrameBytes ?? 0);
+        const used = Number(geometry.userData.spriteLastUse ?? 0);
+        if (used < minUsed) minUsed = used;
+        if (used > maxUsed) maxUsed = used;
+        if (allIntUsed && !Number.isInteger(used)) allIntUsed = false;
+      }
+    }
     let releasedFrames = 0, releasedBytes = 0;
     if (bytes <= budgetBytes) return { releasedFrames, releasedBytes };
-    entries.sort((a, b) => a.used - b.used);
-    for (const entry of entries) {
+    const entryAssets = new Array<SpriteAsset>(totalFrames);
+    const entryGeoms = new Array<T.BufferGeometry>(totalFrames);
+    const entryFrames = new Int32Array(totalFrames);
+    const entryBytes = new Int32Array(totalFrames);
+    const span = maxUsed - minUsed + 1;
+    // Fast O(N + span) bucket eviction when monotonic integer timestamps fit cleanly.
+    if (allIntUsed && span > 0 && span <= Math.max(totalFrames * 4, 65536)) {
+      const bucketHead = new Int32Array(span).fill(-1);
+      let bucketTail: Int32Array | null = null;
+      let bucketNext: Int32Array | null = null;
+      let idx = 0;
+      for (const asset of uniqueAssets) {
+        for (const [frame, geometry] of asset.geometry) {
+          entryAssets[idx] = asset;
+          entryGeoms[idx] = geometry;
+          entryFrames[idx] = frame;
+          entryBytes[idx] = Number(geometry.userData.spriteFrameBytes ?? 0);
+          const b = Number(geometry.userData.spriteLastUse ?? 0) - minUsed;
+          if (bucketHead[b] === -1) {
+            bucketHead[b] = idx;
+          } else {
+            if (!bucketNext) {
+              bucketNext = new Int32Array(totalFrames).fill(-1);
+              bucketTail = new Int32Array(span).fill(-1);
+            }
+            const tail = bucketTail![b] !== -1 ? bucketTail![b] : bucketHead[b];
+            bucketNext[tail] = idx;
+            bucketTail![b] = idx;
+          }
+          idx++;
+        }
+      }
+      for (let b = 0; b < span && bytes > budgetBytes; b++) {
+        let i = bucketHead[b];
+        while (i !== -1 && bytes > budgetBytes) {
+          entryAssets[i].geometry.delete(entryFrames[i]);
+          entryGeoms[i].dispose();
+          const frameBytes = entryBytes[i];
+          bytes -= frameBytes;
+          releasedBytes += frameBytes;
+          releasedFrames++;
+          i = bucketNext ? bucketNext[i] : -1;
+        }
+      }
+      return { releasedFrames, releasedBytes };
+    }
+    const entryUsed = new Float64Array(totalFrames);
+    const order = new Int32Array(totalFrames);
+    let idx = 0;
+    for (const asset of uniqueAssets) {
+      for (const [frame, geometry] of asset.geometry) {
+        entryAssets[idx] = asset;
+        entryGeoms[idx] = geometry;
+        entryFrames[idx] = frame;
+        entryBytes[idx] = Number(geometry.userData.spriteFrameBytes ?? 0);
+        entryUsed[idx] = Number(geometry.userData.spriteLastUse ?? 0);
+        order[idx] = idx;
+        idx++;
+      }
+    }
+    order.sort((a, b) => entryUsed[a] - entryUsed[b]);
+    for (let k = 0; k < totalFrames; k++) {
       if (bytes <= budgetBytes) break;
-      entry.asset.geometry.delete(entry.frame);
-      entry.geometry.dispose();
-      bytes -= entry.bytes;
-      releasedBytes += entry.bytes;
+      const i = order[k];
+      entryAssets[i].geometry.delete(entryFrames[i]);
+      entryGeoms[i].dispose();
+      const frameBytes = entryBytes[i];
+      bytes -= frameBytes;
+      releasedBytes += frameBytes;
       releasedFrames++;
     }
     return { releasedFrames, releasedBytes };

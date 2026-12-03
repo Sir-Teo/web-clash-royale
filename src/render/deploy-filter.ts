@@ -28,6 +28,7 @@ export function deployFilterFrame(age: number, legendary = false, miner = false)
 /** Archived default and Legendary Base-layer troop deployment filters. */
 export class NativeDeployFilter {
   private actors = new Map<number, FilteredActor>();
+  private active = new Set<number>();
 
   constructor(private filters = new SpriteFilterStack()) {}
 
@@ -44,22 +45,19 @@ export class NativeDeployFilter {
     entities: readonly Entity[],
     spriteFor: (id: number) => AnimatedSprite | undefined,
   ) {
-    const active = new Set<number>();
-    for (const entity of entities) {
+    const active = this.active;
+    active.clear();
+    for (let i = 0; i < entities.length; i++) {
+      const entity = entities[i];
+      if (entity.kind !== "troop" || entity.hp <= 0 || entity.clone) continue;
       const legendary = legendaryCards.has(entity.card);
       const miner = minerCards.has(entity.card);
+      if (!legendary && !miner && !cards.has(entity.card)) continue;
       // Hold the first authored pose until this body's visual offset elapses.
       const visualAge = entity.age < 0 ? entity.age :
         Math.max(0, entity.age - (entity.deployVisualDelay ?? 0));
       const frame = deployFilterFrame(visualAge, legendary, miner);
-      if (
-        entity.kind !== "troop" ||
-        entity.hp <= 0 ||
-        entity.clone ||
-        !hasNativeDeployFilter(entity.card) ||
-        frame < 0
-      )
-        continue;
+      if (frame < 0) continue;
       const sprite = spriteFor(entity.id);
       if (!sprite) continue;
       active.add(entity.id);
@@ -82,11 +80,13 @@ export class NativeDeployFilter {
       sprite.mesh.scale.y *= pose.matrix[3];
       sprite.mesh.position.y -= pose.matrix[5] * sprite.asset.scale;
     }
-    for (const id of this.actors.keys())
-      if (!active.has(id)) {
-        this.filters.remove(id, "deploy");
-        this.actors.delete(id);
-      }
+    if (this.actors.size) {
+      for (const id of this.actors.keys())
+        if (!active.has(id)) {
+          this.filters.remove(id, "deploy");
+          this.actors.delete(id);
+        }
+    }
   }
 
   clear() {

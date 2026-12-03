@@ -250,6 +250,17 @@ interface Instance {
   opacity: number;
   depth: number;
 }
+interface InstanceGroup {
+  key: string;
+  frame: number;
+  ground: boolean;
+  order: number;
+  instances: Instance[];
+}
+const GROUND_QUAT = new T.Quaternion().setFromEuler(
+  new T.Euler(-Math.PI / 2, 0, 0),
+);
+const Z_AXIS = new T.Vector3(0, 0, 1);
 function particleMaterial(texture: T.Texture, ground: boolean) {
   const material = makeMaterial(texture);
   const sourceCompile = material.onBeforeCompile;
@@ -277,6 +288,16 @@ export class DestructionEffects {
   private particles: Debris[] = [];
   private batches = new Map<string, Batch>();
   private materials = new Map<boolean, T.MeshBasicMaterial[]>();
+  private groups = new Map<string, InstanceGroup>();
+  private activeGroups: InstanceGroup[] = [];
+  private groupPool: InstanceGroup[] = [];
+  private instancePool: Instance[] = [];
+  private instanceUsed = 0;
+  private normalVec = new T.Vector3();
+  private delayedVec = new T.Vector3();
+  private tailQuat = new T.Quaternion();
+  private matrix = new T.Matrix4();
+  private childRotation = new T.Matrix4();
   private clock = 0;
   private dirty = false;
   private viewQuaternion = new T.Quaternion();
@@ -443,21 +464,27 @@ export class DestructionEffects {
     this.viewQuaternion.copy(camera.quaternion);
     this.tails = { active: 0, stretched: 0, maxStretch: 1 };
     if (!this.particles.length && !this.batches.size) return;
-    this.particles = this.particles.filter(
-      (p) => this.clock - p.start < p.plan.life,
-    );
+    let liveCount = 0;
+    const particles = this.particles;
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      if (this.clock - p.start < p.plan.life) particles[liveCount++] = p;
+    }
+    particles.length = liveCount;
     for (const batch of this.batches.values()) batch.mesh.visible = false;
-    const groups = new Map<
-      string,
-      { frame: number; ground: boolean; order: number; instances: Instance[] }
-    >();
-    const normal = new T.Vector3(0, 0, 1).applyQuaternion(camera.quaternion);
+    const groups = this.groups;
+    const activeGroups = this.activeGroups;
+    const normal = this.normalVec.set(0, 0, 1).applyQuaternion(camera.quaternion);
     const groundScale = 1 / Math.max(0.1, Math.abs(normal.y));
-    for (const p of this.particles) {
+    const asset = this.library.asset!;
+    const clips = asset.data.clips;
+    this.instanceUsed = 0;
+    for (let i = 0; i < liveCount; i++) {
+      const p = particles[i];
       const age = this.clock - p.start;
       if (age < 0) continue;
       const pose = debrisPose(p.plan, age),
-        clip = this.library.asset!.data.clips[p.plan.clip];
+        clip = clips[p.plan.clip];
       const index = Math.floor(age * clip.fps);
       const frame =
         clip.frames[
@@ -473,25 +500,49 @@ export class DestructionEffects {
             : p.plan.layer === "Base"
               ? 0.5
               : 2;
-      const key = `${frame}:${order}:${Number(p.plan.ground)}`;
+      const key = `${frame}:${order}:${p.plan.ground ? 1 : 0}`;
       let group = groups.get(key);
       if (!group) {
-        group = { frame, ground: p.plan.ground, order, instances: [] };
+        const pooled = this.groupPool.pop();
+        if (pooled) {
+          pooled.key = key;
+          pooled.frame = frame;
+          pooled.ground = p.plan.ground;
+          pooled.order = order;
+          pooled.instances.length = 0;
+          group = pooled;
+        } else {
+          group = { key, frame, ground: p.plan.ground, order, instances: [] };
+        }
         groups.set(key, group);
+        activeGroups.push(group);
       }
-      let position = new T.Vector3(
+      let inst = this.instancePool[this.instanceUsed];
+      if (!inst) {
+        inst = {
+          position: new T.Vector3(),
+          quaternion: new T.Quaternion(),
+          scale: new T.Vector3(),
+          childAngle: 0,
+          opacity: 1,
+          depth: 0,
+        };
+        this.instancePool[this.instanceUsed] = inst;
+      }
+      this.instanceUsed++;
+      const position = inst.position.set(
         p.origin.x + pose.x,
         p.plan.ground ? 0.195 : p.origin.y + pose.y,
         p.origin.z + pose.z,
       );
       const quaternion = p.plan.ground
-        ? new T.Quaternion().setFromEuler(new T.Euler(-Math.PI / 2, 0, 0))
-        : camera.quaternion.clone();
+        ? inst.quaternion.copy(GROUND_QUAT)
+        : inst.quaternion.copy(camera.quaternion);
       // spriteGeometry reflects native Y-down coordinates into local Y-up.
       // Reflect the child's emission rotation too; it remains separate from
       // the parent tail affine, whose nonuniform scale may produce shear.
       const childAngle = p.plan.emitter.rotate ? -p.plan.angle : 0;
-      const scale = new T.Vector3(
+      const scale = inst.scale.set(
         pose.scale,
         pose.scale * (p.plan.ground ? groundScale : 1),
         pose.scale,
@@ -499,7 +550,7 @@ export class DestructionEffects {
       if (p.plan.tailDelay > 0 && !p.plan.ground) {
         if (p.boundsFrame !== frame) {
           p.boundsHeight = rotatedSpriteHeight(
-            spriteGeometry(this.library.asset!, frame),
+            spriteGeometry(asset, frame),
             childAngle,
           );
           p.boundsFrame = frame;
@@ -509,7 +560,7 @@ export class DestructionEffects {
         const delayed = debrisPose(p.plan, age - p.plan.tailDelay);
         const tail = particleTailPose(
           position,
-          new T.Vector3(
+          this.delayedVec.set(
             p.origin.x + delayed.x,
             p.origin.y + delayed.y,
             p.origin.z + delayed.z,
@@ -517,59 +568,60 @@ export class DestructionEffects {
           camera.quaternion,
           p.boundsHeight!,
         );
-        position = tail.position;
-        quaternion.multiply(
-          new T.Quaternion().setFromAxisAngle(
-            new T.Vector3(0, 0, 1),
-            tail.angle,
-          ),
-        );
+        position.copy(tail.position);
+        quaternion.multiply(this.tailQuat.setFromAxisAngle(Z_AXIS, tail.angle));
         scale.x *= tail.stretch;
         this.tails.active++;
         if (tail.stretch > 1) this.tails.stretched++;
         this.tails.maxStretch = Math.max(this.tails.maxStretch, tail.stretch);
       }
-      group.instances.push({
-        position,
-        quaternion,
-        scale,
-        childAngle,
-        opacity: pose.opacity,
-        depth: position.dot(normal),
-      });
+      inst.childAngle = childAngle;
+      inst.opacity = pose.opacity;
+      inst.depth = position.dot(normal);
+      group.instances.push(inst);
     }
-    const matrix = new T.Matrix4(),
-      childRotation = new T.Matrix4();
-    for (const [key, group] of groups) {
+    const matrix = this.matrix,
+      childRotation = this.childRotation;
+    for (let g = 0; g < activeGroups.length; g++) {
+      const group = activeGroups[g];
+      const instances = group.instances;
+      const count = instances.length;
       const batch = this.batch(
-        key,
+        group.key,
         group.frame,
-        group.instances.length,
+        count,
         group.ground,
         group.order,
       );
       // Transparent instances are drawn from far to near within each native frame.
-      group.instances.sort((a, b) => a.depth - b.depth);
-      group.instances.forEach((instance, i) => {
+      if (count > 1) instances.sort((a, b) => a.depth - b.depth);
+      for (let i = 0; i < count; i++) {
+        const instance = instances[i];
         matrix.compose(instance.position, instance.quaternion, instance.scale);
         if (instance.childAngle)
           matrix.multiply(childRotation.makeRotationZ(instance.childAngle));
         batch.mesh.setMatrixAt(i, matrix);
         batch.opacity.setX(i, instance.opacity);
-      });
-      batch.mesh.count = group.instances.length;
+      }
+      batch.mesh.count = count;
       batch.mesh.visible = true;
       batch.mesh.instanceMatrix.needsUpdate = true;
       batch.opacity.needsUpdate = true;
       batch.lastUsed = this.clock;
+      instances.length = 0;
+      this.groupPool.push(group);
     }
+    activeGroups.length = 0;
+    groups.clear();
     // Keep a small geometry pool across frame changes, then release it at rest.
-    const unused = [...this.batches]
-      .filter(([, b]) => !b.mesh.visible)
-      .sort((a, b) => a[1].lastUsed - b[1].lastUsed);
-    for (const [key, batch] of unused) {
-      if (this.particles.length && this.batches.size <= 96) break;
-      this.removeBatch(key, batch);
+    if (!this.particles.length || this.batches.size > 96) {
+      const unused = [...this.batches]
+        .filter(([, b]) => !b.mesh.visible)
+        .sort((a, b) => a[1].lastUsed - b[1].lastUsed);
+      for (const [key, batch] of unused) {
+        if (this.particles.length && this.batches.size <= 96) break;
+        this.removeBatch(key, batch);
+      }
     }
   }
   private removeBatch(key: string, batch: Batch) {

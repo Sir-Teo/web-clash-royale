@@ -118,6 +118,15 @@ export class Arena {
   private buildings = new BuildingLibrary(this.quality.textureLimit);
   private health = new HealthLibrary(this.quality.mobile ? 2 : 4);
   private healthPosition = new T.Vector3();
+  private scratchVec = new T.Vector3();
+  private motionVec = { x: 0, y: 0 };
+  private ruinKeys = new Set<string>();
+  private liveShots = new Set<number>();
+  private liveProjectiles = new Set<number>();
+  private lastFlagTime = Number.NaN;
+  private readonly getUnitSprite = (id: number) => this.units.get(id)?.sprite;
+  private readonly getColdStructureParts = (id: number) =>
+    this.coldStructureParts(id);
   private shake = new NativeScreenShake();
   private readonly reducedMotion = matchMedia(
     "(prefers-reduced-motion: reduce)",
@@ -205,6 +214,9 @@ export class Arena {
       alpha: true,
       powerPreference: "high-performance",
     });
+    // Skip synchronous getProgramInfoLog/getShaderInfoLog validation stalls on
+    // mid-battle shader compiles; shader syntax is covered by tests.
+    this.renderer.debug.checkShaderErrors = false;
     this.renderer.setPixelRatio(this.quality.maximumRatio);
     this.renderer.shadowMap.enabled = !this.quality.mobile;
     this.renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -384,6 +396,8 @@ export class Arena {
       );
       floor.rotation.x = -Math.PI / 2;
       floor.position.y = 0.16;
+      floor.updateMatrix();
+      floor.matrixAutoUpdate = false;
       this.root.add(floor);
       const layout = (await fetch(
         `${import.meta.env.BASE_URL}assets/scenery/goblin-layout.json`,
@@ -432,6 +446,8 @@ export class Arena {
             mesh.setMatrixAt(i, matrix);
           }
           mesh.computeBoundingSphere();
+          mesh.updateMatrix();
+          mesh.matrixAutoUpdate = false;
           this.scene.add(mesh);
         }),
       );
@@ -601,6 +617,13 @@ export class Arena {
     if (this.quality.mobile && batchScenery)
       batchSceneryColors(r, [this.waterWaves, ...this.flags]);
     else batchGeometry(r, [this.waterWaves, ...this.flags]);
+    r.updateMatrixWorld(true);
+    r.matrixAutoUpdate = false;
+    for (let i = 0; i < r.children.length; i++) {
+      const child = r.children[i];
+      child.updateMatrix();
+      child.matrixAutoUpdate = false;
+    }
   }
   private updateWaterWaves(dt: number, time: number) {
     if (!this.waterWaves || (dt === 0 && time === this.lastWaveTime)) return;
@@ -923,7 +946,7 @@ export class Arena {
     return { x: hit.x + 9, y: hit.z + 16 };
   }
   screen(x: number, y: number, height = 0) {
-    const v = new T.Vector3(x - 9, height, y - 16).project(this.camera);
+    const v = this.scratchVec.set(x - 9, height, y - 16).project(this.camera);
     return {
       x: ((v.x + 1) / 2) * this.width,
       y: ((-v.y + 1) / 2) * this.height,
@@ -1040,27 +1063,35 @@ export class Arena {
     this.frameRequested = false;
     this.lastReducedMotion = this.reducedMotion.matches;
     this.updateWaterWaves(dt, time);
-    for (let i = 0; i < this.flags.length; i++) {
-      const f = this.flags[i],
-        positions = f.geometry.attributes.position,
-        base = f.userData.base as Float32Array;
-      for (let j = 0; j < positions.count; j++) {
-        positions.setZ(
-          j,
-          base[j * 3 + 2] +
-            Math.sin(time * 3 + base[j * 3] * 4 + i) *
-              0.11 *
-              (base[j * 3] + 0.56),
-        );
+    if (time !== this.lastFlagTime) {
+      this.lastFlagTime = time;
+      for (let i = 0; i < this.flags.length; i++) {
+        const f = this.flags[i],
+          positions = f.geometry.attributes.position,
+          base = f.userData.base as Float32Array;
+        for (let j = 0; j < positions.count; j++) {
+          positions.setZ(
+            j,
+            base[j * 3 + 2] +
+              Math.sin(time * 3 + base[j * 3] * 4 + i) *
+                0.11 *
+                (base[j * 3] + 0.56),
+          );
+        }
+        positions.needsUpdate = true;
+        f.geometry.computeVertexNormals();
       }
-      positions.needsUpdate = true;
-      f.geometry.computeVertexNormals();
     }
     const b = this.battle;
     if (!b) return;
     const entityById = this.entityById;
     entityById.clear();
-    for (const entity of b.entities) entityById.set(entity.id, entity);
+    let liveTowers = 0;
+    for (let i = 0; i < b.entities.length; i++) {
+      const entity = b.entities[i];
+      entityById.set(entity.id, entity);
+      if (entity.kind === "tower" && entity.hp > 0) liveTowers++;
+    }
     this.shake.consume(b.audioEvents, b.seed, b.time);
     const shake = this.shake.update(effectDelta, this.reducedMotion.matches);
     // Native effect points share the renderer's existing 30-points-per-tile
@@ -1080,36 +1111,48 @@ export class Arena {
     // Authored effects use elapsed presentation time. Movement and legacy
     // particle integration keep the bounded step supplied separately.
     this.destruction.advance(effectDelta);
-    const ruins = destroyedTowerSites(b.entities, b.nativeTowerLayout);
-    const ruinKeys = new Set(ruins.map((s) => `${s.team}-${s.x}`));
-    for (const [key, mesh] of this.rubble)
-      if (!ruinKeys.has(key)) {
-        this.scene.remove(mesh);
-        this.rubble.delete(key);
+    const ruins =
+      liveTowers === 6 && this.rubble.size === 0
+        ? null
+        : destroyedTowerSites(b.entities, b.nativeTowerLayout);
+    if (ruins && (ruins.length > 0 || this.rubble.size > 0)) {
+      const ruinKeys = this.ruinKeys;
+      ruinKeys.clear();
+      for (let i = 0; i < ruins.length; i++)
+        ruinKeys.add(`${ruins[i].team}-${ruins[i].x}`);
+      for (const [key, mesh] of this.rubble)
+        if (!ruinKeys.has(key)) {
+          this.scene.remove(mesh);
+          this.rubble.delete(key);
+        }
+      if (ruins.length > 0) {
+        const rubbleScaleY =
+          1 /
+          Math.abs(
+            this.scratchVec.set(0, 0, 1).applyQuaternion(this.camera.quaternion)
+              .y,
+          );
+        for (let i = 0; i < ruins.length; i++) {
+          const site = ruins[i];
+          const key = `${site.team}-${site.x}`;
+          let mesh = this.rubble.get(key);
+          if (!mesh) {
+            mesh = this.buildings.rubble(site.king) ?? undefined;
+            if (!mesh) continue;
+            this.rubble.set(key, mesh);
+            this.scene.add(mesh);
+          }
+          // Guest snapshots can change layout policy while retaining a King key.
+          mesh.position.set(site.x - 9, 0.19, site.y - 16);
+          // Ground artwork retains its authored projected proportions without the
+          // bottom half of a billboard intersecting the opaque arena floor.
+          mesh.rotation.x = -Math.PI / 2;
+          mesh.scale.y = rubbleScaleY;
+        }
       }
-    for (const site of ruins) {
-      const key = `${site.team}-${site.x}`;
-      let mesh = this.rubble.get(key);
-      if (!mesh) {
-        mesh = this.buildings.rubble(site.king) ?? undefined;
-        if (!mesh) continue;
-        this.rubble.set(key, mesh);
-        this.scene.add(mesh);
-      }
-      // Guest snapshots can change layout policy while retaining a King key.
-      mesh.position.set(site.x - 9, 0.19, site.y - 16);
-      // Ground artwork retains its authored projected proportions without the
-      // bottom half of a billboard intersecting the opaque arena floor.
-      mesh.rotation.x = -Math.PI / 2;
-      mesh.scale.y =
-        1 /
-        Math.abs(
-          new T.Vector3(0, 0, 1).applyQuaternion(this.camera.quaternion).y,
-        );
     }
-    const alive = new Set<number>();
-    for (const e of b.entities) {
-      alive.add(e.id);
+    for (let i = 0; i < b.entities.length; i++) {
+      const e = b.entities[i];
       let v = this.units.get(e.id);
       if (!v) {
         let object: T.Group,
@@ -1297,7 +1340,7 @@ export class Arena {
       this.updateUnit(v, e, aim, dt, time);
     }
     for (const [id, v] of this.units)
-      if (!alive.has(id)) {
+      if (!entityById.has(id)) {
         this.scene.remove(v.object);
         this.disposeObject(v.object);
         v.label?.remove();
@@ -1307,7 +1350,8 @@ export class Arena {
       }
     this.infernoBeams.update(b.entities, this.camera);
     this.minerTrails.update(b.projectiles, this.camera);
-    const liveShots = new Set<number>();
+    const liveShots = this.liveShots;
+    liveShots.clear();
     for (const p of b.projectiles) {
       if (p.style === "miner-travel") {
         if (!this.trailCycles.has(p.id) && this.effects.asset) {
@@ -1490,9 +1534,14 @@ export class Arena {
         this.shots.delete(id);
         this.trailCycles.delete(id);
       }
-    const liveProjectiles = new Set(b.projectiles.map((projectile) => projectile.id));
-    for (const id of this.trailCycles.keys())
-      if (!liveProjectiles.has(id)) this.trailCycles.delete(id);
+    if (this.trailCycles.size > 0) {
+      const liveProjectiles = this.liveProjectiles;
+      liveProjectiles.clear();
+      for (let i = 0; i < b.projectiles.length; i++)
+        liveProjectiles.add(b.projectiles[i].id);
+      for (const id of this.trailCycles.keys())
+        if (!liveProjectiles.has(id)) this.trailCycles.delete(id);
+    }
     for (const event of b.events) {
       if (event.id <= this.lastEvent) continue;
       this.lastEvent = event.id;
@@ -1866,35 +1915,37 @@ export class Arena {
         burst.age,
       );
     this.chargeMarkers.update(b.entities, this.destruction.time, this.width);
-    this.deployFilter.update(b.entities, (id) => this.units.get(id)?.sprite);
-    this.batWiggle.update(b.entities, (id) => this.units.get(id)?.sprite);
-    this.banditFilter.update(b.entities, (id) => this.units.get(id)?.sprite);
+    this.deployFilter.update(b.entities, this.getUnitSprite);
+    this.batWiggle.update(b.entities, this.getUnitSprite);
+    this.banditFilter.update(b.entities, this.getUnitSprite);
     this.banditTrail.update(b.events, b.entities, b.time,
       this.sprites.assets.get("bandit"), this.camera);
-    this.cloneFilter.update(b.entities, (id) => this.units.get(id)?.sprite);
+    this.cloneFilter.update(b.entities, this.getUnitSprite);
     this.spellAreas.update(b.areas);
     this.chargeFilter.update(
       b.entities,
       this.destruction.time,
-      (id) => this.units.get(id)?.sprite,
+      this.getUnitSprite,
     );
     this.coldFilter.update(
       b.entities,
       this.destruction.time,
-      (id) => this.units.get(id)?.sprite,
+      this.getUnitSprite,
     );
     this.poisonFilter.update(
       b.entities,
       this.destruction.time,
-      (id) => this.units.get(id)?.sprite,
+      this.getUnitSprite,
     );
     this.rageFilter.update(
       b.entities,
       this.destruction.time,
-      (id) => this.units.get(id)?.sprite,
+      this.getUnitSprite,
     );
-    this.coldStructures.update(b.entities, this.destruction.time, (id) =>
-      this.coldStructureParts(id),
+    this.coldStructures.update(
+      b.entities,
+      this.destruction.time,
+      this.getColdStructureParts,
     );
     this.destruction.update(0, this.camera);
     this.deployment.render(time, this.camera);
@@ -1971,10 +2022,17 @@ export class Arena {
       }
       v.sprite.mesh.position.x = 0;
       v.sprite.mesh.position.y = jump;
-      this.sprites.update(v.sprite, e, target, moving, time, this.camera, {
-        x: o.position.x - oldX,
-        y: o.position.z - oldZ,
-      });
+      this.motionVec.x = o.position.x - oldX;
+      this.motionVec.y = o.position.z - oldZ;
+      this.sprites.update(
+        v.sprite,
+        e,
+        target,
+        moving,
+        time,
+        this.camera,
+        this.motionVec,
+      );
     }
     if (v.building)
       this.buildings.update(
