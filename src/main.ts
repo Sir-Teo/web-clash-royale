@@ -15,11 +15,7 @@ import { DeckEditHistory, copyDeckSelection } from "./ui/deck-edit-history";
 import { collectionCards } from "./ui/card-collection";
 import type { CollectionKind, CollectionOrder } from "./ui/card-collection";
 import { historyMatches, type HistoryQuery } from "./ui/battle-history";
-import "@fontsource/lilita-one/latin-400.css";
-import "@fontsource/nunito-sans/latin-400.css";
-import "@fontsource/nunito-sans/latin-600.css";
-import "@fontsource/nunito-sans/latin-700.css";
-import "@fontsource/nunito-sans/latin-800.css";
+import "./ui/fonts.css";
 import "./style.css";
 import "./ui/keyboard-deployment.css";
 import {
@@ -160,8 +156,8 @@ import {
   completeRecordedReplay,
   replayComplete,
 } from "./game/replay-completion";
-import { Battle, STEP } from "./game/engine";
-import { createReplayPlayback } from "./replay-playback";
+import { Battle, STEP } from "./game/origin-battle";
+import { createReplayPlaybackWith } from "./replay-playback-core";
 import { ReplaySeekQueue } from "./ui/replay-seek-queue";
 import {
   continuedPracticeChoices,
@@ -198,7 +194,7 @@ import {
   MAX_DECK_CODE_BYTES,
 } from "./game/deck-code";
 import type { DeckSelection } from "./game/match-decks";
-import type { Mode, Point, Replay } from "./game/engine";
+import type { EngineOptions, Mode, Point, Replay } from "./game/battle-core";
 import { CARDS, CARD_MAP, PRESETS, cardArt } from "./game/cards";
 import type { CardId } from "./game/cards";
 import {
@@ -331,6 +327,23 @@ let replayOwnerName: string | null = null;
 let replayRecordedName: string | null = null;
 let replayOpponentView = false;
 let replayReturn: { restore: () => void; label: string } | null = null;
+let playReplayToken = 0;
+let legacyLocalBattleCtor: (new (options: EngineOptions) => Battle) | null =
+  null;
+let legacyLocalBattlePromise: Promise<
+  new (options: EngineOptions) => Battle
+> | null = null;
+function loadLegacyLocalBattle() {
+  if (legacyLocalBattleCtor) return Promise.resolve(legacyLocalBattleCtor);
+  return (legacyLocalBattlePromise ??= import("./game/legacy-local-engine").then(
+    (mod) => {
+      legacyLocalBattleCtor = mod.Battle as unknown as new (
+        options: EngineOptions,
+      ) => Battle;
+      return legacyLocalBattleCtor;
+    },
+  ));
+}
 let replayPlays: ReplayPlay[] = [];
 const replaySeeks = new ReplaySeekQueue((tick) => seekReplay(tick));
 let replayScrubPointer: number | null = null;
@@ -516,8 +529,37 @@ function toast(message: string, announce = true) {
     3000,
   );
 }
+const graphicsWarningEl = $("#graphics-warning");
+const battleButtonEl = $<HTMLButtonElement>("#battle-button");
+const replaySideEl = $<HTMLButtonElement>("#replay-side");
+const keyboardDeployStatusEl = $("#keyboard-deployment-status");
+let modalRevision = 0;
+let lastGfxAvail: boolean | null = null;
+let lastGfxScreen = "";
+let lastGfxModal = "";
+let lastGfxModalRev = -1;
+let lastGfxMulti: boolean | null = null;
+let lastGfxPeer: boolean | null = null;
+
 function syncGraphicsStatus() {
-  const warning = $("#graphics-warning");
+  const hasPeer = !!peerNetwork;
+  if (
+    graphicsAvailable &&
+    lastGfxAvail === graphicsAvailable &&
+    lastGfxScreen === screen &&
+    lastGfxModal === modalKey &&
+    lastGfxModalRev === modalRevision &&
+    lastGfxMulti === multiplayer &&
+    lastGfxPeer === hasPeer
+  )
+    return;
+  lastGfxAvail = graphicsAvailable;
+  lastGfxScreen = screen;
+  lastGfxModal = modalKey;
+  lastGfxModalRev = modalRevision;
+  lastGfxMulti = multiplayer;
+  lastGfxPeer = hasPeer;
+  const warning = graphicsWarningEl;
   const resultOpen = modalKey === "result";
   const message =
     screen === "lobby"
@@ -530,12 +572,11 @@ function syncGraphicsStatus() {
   const hideWarning = graphicsAvailable || resultOpen;
   if (warning.hidden !== hideWarning) warning.hidden = hideWarning;
   if (warning.textContent !== message) warning.textContent = message;
-  const battleButton = $<HTMLButtonElement>("#battle-button");
-  if (battleButton.disabled !== !graphicsAvailable)
-    battleButton.disabled = !graphicsAvailable;
-  const replaySide = $<HTMLButtonElement>("#replay-side");
-  if (replaySide.disabled !== !graphicsAvailable)
-    replaySide.disabled = !graphicsAvailable;
+  if (battleButtonEl.disabled !== !graphicsAvailable)
+    battleButtonEl.disabled = !graphicsAvailable;
+  if (replaySideEl.disabled !== !graphicsAvailable)
+    replaySideEl.disabled = !graphicsAvailable;
+  if (!modalKey && graphicsAvailable) return;
   const ready = document.querySelector<HTMLButtonElement>("#room-ready");
   if (ready && !graphicsAvailable && !ready.disabled) ready.disabled = true;
   const resume = document.querySelector<HTMLButtonElement>("#resume-button");
@@ -607,6 +648,7 @@ function modal(
     audio.stopEffects();
   }
   modalKey = key;
+  modalRevision++;
   const root = $("#modal-root");
   modalFocus.render(
     key,
@@ -887,6 +929,7 @@ function enterLobby(keepPeerConnection: boolean) {
   audio.setRate(speed);
   $(".match-bottom .competitor div > span").textContent = "Browser kingdom";
   resultShown = false;
+  playReplayToken++;
   replayData = null;
   replayRecord = null;
   replayOwnerName = null;
@@ -929,6 +972,7 @@ function startBattle(
   cancelReplaySeeks();
   deploymentFeedback.reset();
   clearKeyboardAim(true);
+  playReplayToken++;
   replayOwnerName = null;
   replayRecordedName = null;
   replayOpponentView = false;
@@ -1425,12 +1469,12 @@ function refreshPlacement() {
   const name =
     id === "mirror" && repeated ? `Mirror → ${playedCard.name}` : c.name;
   const caption = `${name} · ${cost ?? "?"} elixir · ${keyboardAiming ? "Arrows aim · Shift moves farther · Enter deploys" : placementHint(playedCard.id)}`;
-  if ($("#hand-caption").textContent !== caption)
-    $("#hand-caption").textContent = caption;
+  if (handCaptionEl.textContent !== caption)
+    handCaptionEl.textContent = caption;
   if (keyboardAiming && hover) {
     const message = `${name}, ${cost ?? "unknown"} elixir. Target column ${Number(hover.x.toFixed(1))}, row ${Number(hover.y.toFixed(1))}. ${!place.ok ? place.reason : !affordable ? `You need ${cost} elixir.` : "Placement valid. Enter deploys."}`;
-    if ($("#keyboard-deployment-status").textContent !== message)
-      $("#keyboard-deployment-status").textContent = message;
+    if (keyboardDeployStatusEl.textContent !== message)
+      keyboardDeployStatusEl.textContent = message;
   }
   arena.showPlacement(
     repeated ?? id,
@@ -1809,13 +1853,32 @@ function playReplay(
   ownerName?: string,
   opponentView = false,
   playbackSpeed = 1,
+  nextReturn?: { restore: () => void; label: string } | null,
 ) {
   if (!graphicsAvailable) {
     toast("Wait for the arena graphics to recover before watching a replay.");
     return;
   }
+  const token = ++playReplayToken;
+  if (record.replay.rulesFamily === "local" && !legacyLocalBattleCtor) {
+    loadLegacyLocalBattle().then(
+      () => {
+        if (token === playReplayToken)
+          playReplay(record, ownerName, opponentView, playbackSpeed, nextReturn);
+      },
+      () => {
+        if (token === playReplayToken)
+          toast("Unable to load historical replay rules.");
+      },
+    );
+    return;
+  }
   const returnTo =
-    screen === "replay" && replayRecord === record ? replayReturn : null;
+    nextReturn !== undefined
+      ? nextReturn
+      : screen === "replay" && replayRecord === record
+        ? replayReturn
+        : null;
   cancelReplaySeeks();
   deploymentFeedback.reset();
   clearKeyboardAim(true);
@@ -1883,11 +1946,13 @@ function watchPreviewReplay(
     (screen === "battle" && modalKey === "result" && !multiplayer)
       ? returnToModal(opener)
       : null;
-  playReplay(record, ownerName);
-  if (restore && screen === "replay" && replayRecord === record) {
-    replayReturn = { restore, label };
-    syncReplayExit();
-  }
+  playReplay(
+    record,
+    ownerName,
+    false,
+    1,
+    restore ? { restore, label } : undefined,
+  );
 }
 function setReplaySpeed(value: number) {
   speed = value;
@@ -2050,7 +2115,15 @@ function setReplayView(
   return view.replay;
 }
 function createReplayBattle(replay: Replay, targetTick = 0) {
-  const playback = createReplayPlayback(replay, targetTick);
+  const playback = createReplayPlaybackWith(replay, targetTick, (options) => {
+    if (options.replay?.rulesFamily === "local") {
+      new Battle(options);
+      if (!legacyLocalBattleCtor)
+        throw new Error("Historical replay rules are not loaded yet.");
+      return new legacyLocalBattleCtor(options);
+    }
+    return new Battle(options);
+  });
   battle = playback.battle;
   replaySource = playback.source;
 }
@@ -2984,9 +3057,7 @@ function showPracticeOpponents() {
       previousDeck: practicePreviousDeck,
       setupBack: practiceSetupBack,
     };
-    playReplay(record);
-    if (replayRecord !== record) return;
-    replayReturn = {
+    playReplay(record, undefined, false, 1, {
       label: "Back to practice",
       restore: () => {
         practiceDeckChoice = selection.playerChoice;
@@ -2997,8 +3068,7 @@ function showPracticeOpponents() {
         practiceSetupBack = selection.setupBack;
         restore();
       },
-    };
-    syncReplayExit();
+    });
   };
   $("#start-practice").onclick = () => {
     if (screen !== "lobby" || matchingOpponents.length === 0) return;
@@ -4489,11 +4559,12 @@ function processEvents() {
   }
   combatAudio.consume(battle.audioEvents, battle.seed, battle.time);
   const events = battle.events;
-  if (events.length === 0 || events[events.length - 1].id <= eventCursor)
-    return;
-  for (let i = 0; i < events.length; i++) {
+  const len = events.length;
+  if (len === 0 || events[len - 1].id <= eventCursor) return;
+  let start = len - 1;
+  while (start > 0 && events[start - 1].id > eventCursor) start--;
+  for (let i = start; i < len; i++) {
     const ev = events[i];
-    if (ev.id <= eventCursor) continue;
     eventCursor = ev.id;
     deathAudio.queue(ev, battle.seed, battle.time, battle.nativeTowerLayout);
     if (
@@ -5169,6 +5240,11 @@ if (legacyNetwork && ["localhost", "127.0.0.1"].includes(location.hostname)) {
 }
 if (!storageAvailable)
   toast("Browser storage is unavailable. Progress lasts for this session.");
+let uiSyncBattle: Battle | null = null;
+let uiSyncTick = -1;
+let uiSyncScreen = "";
+let uiSyncPaused: boolean | null = null;
+let uiSyncSelected = -2;
 function frame(now: number) {
   frameHandle = undefined;
   if (document.hidden) return;
@@ -5278,7 +5354,22 @@ function frame(now: number) {
   }
   if (now - lastUi > 90) {
     syncGraphicsStatus();
-    if (screen !== "lobby") updateBattleUI();
+    if (
+      screen !== "lobby" &&
+      (!frozen ||
+        uiSyncBattle !== battle ||
+        uiSyncTick !== battle.tick ||
+        uiSyncScreen !== screen ||
+        uiSyncPaused !== paused ||
+        uiSyncSelected !== selected)
+    ) {
+      updateBattleUI();
+      uiSyncBattle = battle;
+      uiSyncTick = battle.tick;
+      uiSyncScreen = screen;
+      uiSyncPaused = paused;
+      uiSyncSelected = selected;
+    }
     if (multiplayer) updateConnection();
     lastUi = now;
   }

@@ -125,6 +125,13 @@ function healthContext(
     return events;
   };
 }
+function hasActiveLightning(areas: readonly AreaEffect[]): boolean {
+  for (let i = 0; i < areas.length; i++) {
+    const a = areas[i];
+    if (a.card === "lightning" && a.remaining > 0) return true;
+  }
+  return false;
+}
 function projectAreas(
   entities: readonly Entity[],
   areas: readonly AreaEffect[],
@@ -132,10 +139,13 @@ function projectAreas(
   positionAt?: (body: Entity, step: number, area: number) => Point,
   throughStep = Infinity,
 ): Projection {
-  const live = areas
-    .map((area, index) => ({ area, index }))
-    .filter(({ area }) => area.card === "lightning" && area.remaining > 0);
   const result: Projection = { strikes: [], packets: new Map() };
+  const live: { area: AreaEffect; index: number }[] = [];
+  for (let index = 0; index < areas.length; index++) {
+    const area = areas[index];
+    if (area.card === "lightning" && area.remaining > 0)
+      live.push({ area, index });
+  }
   if (!live.length) return result;
   const slots = live
     .flatMap(({ area, index }) =>
@@ -321,6 +331,11 @@ export function createLightningDamageForecast(
   areas: readonly AreaEffect[],
   projectiles: readonly Projectile[] = [],
 ) {
+  if (!hasActiveLightning(areas)) {
+    return (
+      _additional: ReadonlyMap<number, readonly HealthPacket[]> = new Map(),
+    ) => new Map<number, DamagePacket[]>();
+  }
   const eventsFor = healthContext(entities, projectiles, areas);
   return (
     additional: ReadonlyMap<number, readonly HealthPacket[]> = new Map(),
@@ -340,6 +355,7 @@ export function lightningDamageMap(
   projectiles: readonly Projectile[] = [],
   additional: ReadonlyMap<number, readonly HealthPacket[]> = new Map(),
 ) {
+  if (!hasActiveLightning(areas)) return new Map<number, DamagePacket[]>();
   return createLightningDamageForecast(
     entities,
     areas,

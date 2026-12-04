@@ -31,7 +31,6 @@ type NativeEffect =
   | ChargeEffect
   | LandingEffect
   | DeploymentEffect;
-const compositions = { ...definitions.effects, ...definitions.impacts };
 // Two native Zaps plus a full Skeleton Army swarm schedule 1,028 particles.
 // Keep the cap bounded while retaining every authored fragment in that scene.
 const MAX_NATIVE_PARTICLES = 1280;
@@ -147,7 +146,9 @@ export function destructionPlan(
                 ? definitions.landings[
                     effect.slice(5) as keyof typeof definitions.landings
                   ]
-                : compositions[effect as DeathEffect | ImpactEffect];
+                : Object.hasOwn(definitions.impacts, effect)
+                  ? definitions.impacts[effect as ImpactEffect]
+                  : definitions.effects[effect as DeathEffect];
   const components =
     definition[team === "red" ? "enemyComponents" : "components"];
   return components.flatMap((component, componentIndex) => {
@@ -277,7 +278,8 @@ const GROUND_QUAT = new T.Quaternion().setFromEuler(
   new T.Euler(-Math.PI / 2, 0, 0),
 );
 const Z_AXIS = new T.Vector3(0, 0, 1);
-function particleMaterial(texture: T.Texture, ground: boolean) {
+const compareInstanceDepth = (a: Instance, b: Instance) => a.depth - b.depth;
+export function particleMaterial(texture: T.Texture, ground: boolean) {
   const material = makeMaterial(texture);
   const sourceCompile = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
@@ -474,6 +476,8 @@ export class DestructionEffects {
       const mesh = new T.InstancedMesh(geometry, materials, capacity);
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       mesh.frustumCulled = false;
+      mesh.matrixAutoUpdate = false;
+      mesh.matrixWorldAutoUpdate = false;
       mesh.renderOrder = order;
       this.scene.add(mesh);
       batch = { mesh, opacity, capacity, lastUsed: this.clock };
@@ -638,7 +642,7 @@ export class DestructionEffects {
         group.order,
       );
       // Transparent instances are drawn from far to near within each native frame.
-      if (count > 1) instances.sort((a, b) => a.depth - b.depth);
+      if (count > 1) instances.sort(compareInstanceDepth);
       for (let i = 0; i < count; i++) {
         const instance = instances[i];
         matrix.compose(instance.position, instance.quaternion, instance.scale);
@@ -649,7 +653,11 @@ export class DestructionEffects {
       }
       batch.mesh.count = count;
       batch.mesh.visible = true;
+      batch.mesh.instanceMatrix.clearUpdateRanges();
+      batch.mesh.instanceMatrix.addUpdateRange(0, count * 16);
       batch.mesh.instanceMatrix.needsUpdate = true;
+      batch.opacity.clearUpdateRanges();
+      batch.opacity.addUpdateRange(0, count);
       batch.opacity.needsUpdate = true;
       batch.lastUsed = this.clock;
       this.visibleBatches.push(batch);
@@ -659,12 +667,15 @@ export class DestructionEffects {
     activeGroups.length = 0;
     groups.clear();
     // Keep a small geometry pool across frame changes, then release it at rest.
-    if (!this.particles.length || this.batches.size > 96) {
+    if (!this.particles.length) {
+      for (const [key, batch] of this.batches)
+        if (!batch.mesh.visible) this.removeBatch(key, batch);
+    } else if (this.batches.size > 96) {
       const unused = [...this.batches]
         .filter(([, b]) => !b.mesh.visible)
         .sort((a, b) => a[1].lastUsed - b[1].lastUsed);
       for (const [key, batch] of unused) {
-        if (this.particles.length && this.batches.size <= 96) break;
+        if (this.batches.size <= 96) break;
         this.removeBatch(key, batch);
       }
     }

@@ -6,8 +6,11 @@ import { chargeRange, chargeSpeedMultiplier } from "./charge";
 
 const RAGE_SPEED = rage.speedMultiplier;
 const SLOW_SPEED = iceWizard.speedMultiplier;
-const clamp = (n: number, min: number, max: number) =>
-  Math.max(min, Math.min(max, n));
+const CHARGER_CARDS: Record<string, true> = Object.assign(Object.create(null), {
+  prince: true,
+  "dark-prince": true,
+  "battle-ram": true,
+});
 type MovingBody = Pick<
   Entity,
   "x" | "y" | "air" | "card" | "speed" | "rage" | "slow" | "move" | "chargeDistance"
@@ -30,22 +33,36 @@ export function advanceMovement(e: MovingBody, target: Point) {
     y = y < oldY ? (oldY > 17.2 ? 17.15 : 14.6) : oldY < 14.8 ? 14.85 : 17.4;
   }
   const dx = x - oldX,
-    dy = y - oldY,
-    d = Math.hypot(dx, dy);
-  if (d < 0.001) return;
+    dy = y - oldY;
   let speed = e.speed;
+  if (speed === 0) {
+    const d2 = dx * dx + dy * dy;
+    if (d2 < 0.001 * 0.001 * (1 - 1e-9)) return;
+    if (d2 <= 0.001 * 0.001 * (1 + 1e-9) && Math.hypot(dx, dy) < 0.001) return;
+    e.x = oldX < 0.5 ? 0.5 : oldX > 17.5 ? 17.5 : oldX;
+    e.y = oldY < 0.6 ? 0.6 : oldY > 31.4 ? 31.4 : oldY;
+    e.move += COMBAT_STEP;
+    if (e.chargeDistance !== undefined) {
+      const range = chargeRange(e.card);
+      const distance =
+        e.chargeDistance +
+        (e.x === oldX && e.y === oldY ? 0 : Math.hypot(e.x - oldX, e.y - oldY));
+      e.chargeDistance = Math.abs(distance - range) < 1e-8 ? range : distance;
+    }
+    return;
+  }
+  const d = Math.hypot(dx, dy);
+  if (d < 0.001) return;
   if (e.rage) speed *= RAGE_SPEED;
   if (e.slow) speed *= SLOW_SPEED;
-  if (
-    e.chargeDistance !== undefined ||
-    e.card === "prince" ||
-    e.card === "dark-prince" ||
-    e.card === "battle-ram"
-  )
+  if (e.chargeDistance !== undefined || CHARGER_CARDS[e.card])
     speed *= chargeSpeedMultiplier(e);
-  const move = Math.min(d, speed * COMBAT_STEP);
-  e.x = clamp(oldX + (dx / d) * move, 0.5, 17.5);
-  e.y = clamp(oldY + (dy / d) * move, 0.6, 31.4);
+  const step = speed * COMBAT_STEP;
+  const move = d < step ? d : step;
+  const nx = oldX + (dx / d) * move;
+  const ny = oldY + (dy / d) * move;
+  e.x = nx < 0.5 ? 0.5 : nx > 17.5 ? 17.5 : nx;
+  e.y = ny < 0.6 ? 0.6 : ny > 31.4 ? 31.4 : ny;
   e.move += COMBAT_STEP;
   if (e.chargeDistance !== undefined) {
     const range = chargeRange(e.card);

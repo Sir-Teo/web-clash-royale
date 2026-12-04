@@ -1,7 +1,7 @@
 import * as T from "three";
 import { CARD_MAP } from "../game/cards";
 import type { CardId } from "../game/cards";
-import { entityVisualHeight } from "../game/engine";
+import { entityVisualHeight } from "../game/battle-core";
 import type { Point } from "../game/engine";
 import { deploymentPositions, goblinGangCharacter } from "../game/deployment";
 import type { DeploymentYBounds } from "../game/placement-bounds";

@@ -55,23 +55,58 @@ export function distantTargetScore(
   actor: Actor,
   target: Point & Pick<Entity, "nativeLane">,
 ) {
-  const dx = sourceInteger(Math.abs(actor.x - target.x) * UNITS_PER_TILE);
-  const dy = sourceInteger(Math.abs(actor.y - target.y) * UNITS_PER_TILE);
+  const rawDx = Math.abs(actor.x - target.x) * UNITS_PER_TILE;
+  const rdx = Math.round(rawDx);
+  const dx = Math.abs(rawDx - rdx) <= 1e-7 ? rdx : rawDx;
+  const rawDy = Math.abs(actor.y - target.y) * UNITS_PER_TILE;
+  const rdy = Math.round(rawDy);
+  const dy = Math.abs(rawDy - rdy) <= 1e-7 ? rdy : rawDy;
+  const maxD = dx >= dy ? dx : dy;
+  const minD = dx >= dy ? dy : dx;
+  const scaled = (minD * DIST_NUM) / DIST_DEN;
+  const rScaled = Math.round(scaled);
   const distance =
-    Math.max(dx, dy) +
-    Math.floor(sourceInteger((Math.min(dx, dy) * DIST_NUM) / DIST_DEN));
+    maxD + Math.floor(Math.abs(scaled - rScaled) <= 1e-7 ? rScaled : scaled);
   // Keep the host's quantized boundary side after a guest's 180-degree view
   // rotation: truncation at exact half-cell boundaries is not symmetric.
-  const y = actor.nativeDistantMirrored ? 32 - actor.y : actor.y;
-  const gridY = cell(y * UNITS_PER_TILE);
-  const bias =
-    actor.nativeLane === target.nativeLane
-      ? gridY >= BOUNDARY_CELLS && gridY < MAX_INTERIOR_Y
+  let bias = 0;
+  if (actor.nativeLane === target.nativeLane) {
+    const rawY =
+      (actor.nativeDistantMirrored ? 32 - actor.y : actor.y) * UNITS_PER_TILE;
+    const ry = Math.round(rawY);
+    const gridY = Math.trunc(
+      (Math.abs(rawY - ry) <= 1e-7 ? ry : rawY) / UNITS_PER_CELL,
+    );
+    bias =
+      gridY >= BOUNDARY_CELLS && gridY < MAX_INTERIOR_Y
         ? INTERIOR_LANE_BIAS
-        : BOUNDARY_LANE_BIAS
-      : 0;
+        : BOUNDARY_LANE_BIAS;
+  }
   return distance * distance - 2 * distance * bias - bias * bias;
 }
+
+const scoreWithLaneBias = (
+  ax: number,
+  ay: number,
+  actorLane: NativeLane | undefined,
+  laneBias: number,
+  target: Point & Pick<Entity, "nativeLane">,
+) => {
+  const rawDx = (ax >= target.x ? ax - target.x : target.x - ax) * UNITS_PER_TILE;
+  const rdx = Math.round(rawDx);
+  const dx = Math.abs(rawDx - rdx) <= 1e-7 ? rdx : rawDx;
+  const rawDy = (ay >= target.y ? ay - target.y : target.y - ay) * UNITS_PER_TILE;
+  const rdy = Math.round(rawDy);
+  const dy = Math.abs(rawDy - rdy) <= 1e-7 ? rdy : rawDy;
+  const maxD = dx >= dy ? dx : dy;
+  const minD = dx >= dy ? dy : dx;
+  const scaled = (minD * DIST_NUM) / DIST_DEN;
+  const rScaled = Math.round(scaled);
+  const distance =
+    maxD + Math.floor(Math.abs(scaled - rScaled) <= 1e-7 ? rScaled : scaled);
+  const bias = actorLane === target.nativeLane ? laneBias : 0;
+  return distance * distance - 2 * distance * bias - bias * bias;
+};
 
 /** Archived two-account regular arena: seed with the opposing King, then
  * consider alive Princess Towers in collection order. The caller separately
@@ -97,27 +132,47 @@ export function distantTarget(
     }
   }
   if (!winner) return;
-  const dx = (actor.x - winner.x) * UNITS_PER_TILE;
-  const dy = (actor.y - winner.y) * UNITS_PER_TILE;
+  if (princessCount === 0) return winner;
+  const ax = actor.x,
+    ay = actor.y;
+  const dx = (ax - winner.x) * UNITS_PER_TILE;
+  const dy = (ay - winner.y) * UNITS_PER_TILE;
   let score = dx * dx + dy * dy;
   const partial = princessCount < EXPECTED_PRINCESSES;
+  const actorLane = actor.nativeLane;
+  const rawY =
+    (actor.nativeDistantMirrored ? 32 - ay : ay) * UNITS_PER_TILE;
+  const ry = Math.round(rawY);
+  const gridY = Math.trunc(
+    (Math.abs(rawY - ry) <= 1e-7 ? ry : rawY) / UNITS_PER_CELL,
+  );
+  const laneBias =
+    gridY >= BOUNDARY_CELLS && gridY < MAX_INTERIOR_Y
+      ? INTERIOR_LANE_BIAS
+      : BOUNDARY_LANE_BIAS;
   if (princessCount <= 2) {
-    if (princess0) {
-      const candidateScore = distantTargetScore(actor, princess0);
-      if (
-        candidateScore < score - 1e-4 &&
-        (!partial || princess0.nativeLane === actor.nativeLane)
-      ) {
+    if (princess0 && (!partial || princess0.nativeLane === actorLane)) {
+      const candidateScore = scoreWithLaneBias(
+        ax,
+        ay,
+        actorLane,
+        laneBias,
+        princess0,
+      );
+      if (candidateScore < score - 1e-4) {
         winner = princess0;
         score = candidateScore;
       }
     }
-    if (princess1) {
-      const candidateScore = distantTargetScore(actor, princess1);
-      if (
-        candidateScore < score - 1e-4 &&
-        (!partial || princess1.nativeLane === actor.nativeLane)
-      ) {
+    if (princess1 && (!partial || princess1.nativeLane === actorLane)) {
+      const candidateScore = scoreWithLaneBias(
+        ax,
+        ay,
+        actorLane,
+        laneBias,
+        princess1,
+      );
+      if (candidateScore < score - 1e-4) {
         winner = princess1;
         score = candidateScore;
       }
@@ -130,14 +185,18 @@ export function distantTarget(
       target.team === actorTeam ||
       target.kind !== "tower" ||
       target.king ||
-      target.hp <= 0
+      target.hp <= 0 ||
+      (partial && target.nativeLane !== actorLane)
     )
       continue;
-    const candidateScore = distantTargetScore(actor, target);
-    if (
-      candidateScore < score - 1e-4 &&
-      (!partial || target.nativeLane === actor.nativeLane)
-    ) {
+    const candidateScore = scoreWithLaneBias(
+      ax,
+      ay,
+      actorLane,
+      laneBias,
+      target,
+    );
+    if (candidateScore < score - 1e-4) {
       winner = target;
       score = candidateScore;
     }

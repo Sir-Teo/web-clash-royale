@@ -107,33 +107,52 @@ const compose = (a: number[], b: number[]) => [
   a[0] * b[4] + a[2] * b[5] + a[4],
   a[1] * b[4] + a[3] * b[5] + a[5],
 ];
+const END_TEAMS: readonly Team[] = ["red", "blue"];
 export function endParts(
   data: NativeData,
   result: EndResult,
   frame: number,
   still = false,
 ): Part[] {
-  return (["red", "blue"] as Team[]).flatMap((team) => {
+  const out: Part[] = [];
+  for (let t = 0; t < END_TEAMS.length; t++) {
+    const team = END_TEAMS[t];
     const name = team === "blue" ? "player" : "enemy";
-    return data.clips[`printScore_${name}`].frames[frame].flatMap((p) => {
-      if (p.shape !== -1) return [p];
+    const root = data.clips[`printScore_${name}`].frames[frame];
+    for (let i = 0; i < root.length; i++) {
+      const p = root[i];
+      if (p.shape !== -1) {
+        out.push(p);
+        continue;
+      }
       const index = Number(p.binding!.slice(-1)) - 1;
-      return data.clips[`crown_${name}`].frames[
-        endCrownFrame(result, team, index, frame, still)
-      ].map((c) => ({
-        ...c,
-        binding: `${team}/${p.binding}`,
-        matrix: compose(p.matrix, c.matrix),
-        color: [
-          ...[0, 1, 2].map((i) =>
-            Math.min(255, p.color[i] + (c.color[i] * p.color[i + 4]) / 255),
-          ),
-          (p.color[3] * c.color[3]) / 255,
-          ...[4, 5, 6].map((i) => (p.color[i] * c.color[i]) / 255),
-        ],
-      }));
-    });
-  });
+      const crown =
+        data.clips[`crown_${name}`].frames[
+          endCrownFrame(result, team, index, frame, still)
+        ];
+      const pc = p.color;
+      const binding = `${team}/${p.binding}`;
+      for (let j = 0; j < crown.length; j++) {
+        const c = crown[j];
+        const cc = c.color;
+        out.push({
+          ...c,
+          binding,
+          matrix: compose(p.matrix, c.matrix),
+          color: [
+            Math.min(255, pc[0] + (cc[0] * pc[4]) / 255),
+            Math.min(255, pc[1] + (cc[1] * pc[5]) / 255),
+            Math.min(255, pc[2] + (cc[2] * pc[6]) / 255),
+            (pc[3] * cc[3]) / 255,
+            (pc[4] * cc[4]) / 255,
+            (pc[5] * cc[5]) / 255,
+            (pc[6] * cc[6]) / 255,
+          ],
+        });
+      }
+    }
+  }
+  return out;
 }
 export function endView(
   data: NativeData,

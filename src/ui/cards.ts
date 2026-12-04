@@ -1,6 +1,21 @@
 import { preloadNativeImages } from "./native-assets";
 import { CARD_MAP, type CardId } from "../game/cards";
-import { freezeNativeArtwork, renderNativeFrame, type NativeData } from "./native";
+import {
+  freezeNativeArtwork,
+  renderNativeFrame,
+  renderRetainedNativeFrame,
+  type NativeData,
+} from "./native";
+
+const THUMBNAIL_OMIT = ["elixar_count", "elixar_count/count"];
+const CARDS_PATH = `${import.meta.env.BASE_URL}assets/ui/cards`;
+const cardOverrides: Record<string, string> = {
+  "elixar_count/count": "",
+  "card/elixar_count/count": "",
+  count: "",
+  card_name: "",
+  card_level: "Level 11",
+};
 
 export interface CardData extends NativeData {
   portraits: Record<CardId, { shape: number; sourceId: number; name: string }>;
@@ -45,6 +60,7 @@ export class NativeCards {
       views: Map<string, Element>;
     }
   >();
+  private staticSvgs = new WeakSet<Element>();
   private serial = 0;
   private handFrameNeeded = false;
   private handFrameTime: number | null = null;
@@ -180,69 +196,77 @@ export class NativeCards {
       this.portraits.set(id, data);
     }
     const card = CARD_MAP[id];
-    renderNativeFrame(
-      host,
-      data,
-      clip,
-      frame,
-      {
-        "elixar_count/count": cost,
-        "card/elixar_count/count": cost,
-        count: cost,
-        card_name: card.name,
-        card_level: "Level 11",
-      },
-      {
-        path: `${import.meta.env.BASE_URL}assets/ui/cards`,
-        viewBox:
-          variant === "cost"
-            ? "-25 -27 50 54"
-            : variant === "thumbnail"
-              ? "-65 -80 130 160"
-              : "-71 -86 142 177",
+    cardOverrides["elixar_count/count"] = cost;
+    cardOverrides["card/elixar_count/count"] = cost;
+    cardOverrides.count = cost;
+    cardOverrides.card_name = card.name;
+    const viewBox =
+      variant === "cost"
+        ? "-25 -27 50 54"
+        : variant === "thumbnail"
+          ? "-65 -80 130 160"
+          : "-71 -86 142 177";
+    const omit = variant === "thumbnail" ? THUMBNAIL_OMIT : undefined;
+    if (clip === "reveal") {
+      // Never mutate a cached static SVG in place during reveal animation.
+      const current = host.firstElementChild;
+      if (current && this.staticSvgs.has(current)) host.replaceChildren();
+      const prefix =
+        (host.dataset.revealPrefix ??= `native-card-${++this.serial}`);
+      renderRetainedNativeFrame(host, data, clip, frame, cardOverrides, {
+        path: CARDS_PATH,
+        viewBox,
+        prefix,
+        fit: true,
+        omit,
+      });
+    } else {
+      renderNativeFrame(host, data, clip, frame, cardOverrides, {
+        path: CARDS_PATH,
+        viewBox,
         prefix: `native-card-${++this.serial}`,
         fit: true,
-        omit:
-          variant === "thumbnail" ? ["elixar_count", "elixar_count/count"] : [],
-      },
-    );
+        omit,
+      });
+    }
     if (id === "mirror" && mirrorCard && this.data.portraits[mirrorCard]) {
-      const svg = host.querySelector("svg")!;
-      const ns = "http://www.w3.org/2000/svg";
-      const clipId = `mirror-reflection-${this.serial}`;
-      const defs = document.createElementNS(ns, "defs");
-      const clipping = document.createElementNS(ns, "clipPath");
-      clipping.id = clipId;
-      const aperture = document.createElementNS(ns, "rect");
-      for (const [key, value] of Object.entries({
-        x: "-38",
-        y: "-51",
-        width: "76",
-        height: "102",
-        rx: "12",
-      }))
-        aperture.setAttribute(key, value);
-      clipping.append(aperture);
-      defs.append(clipping);
-      svg.append(defs);
-      const image = document.createElementNS(ns, "image");
+      const svg = host.firstElementChild as SVGSVGElement;
       const portrait =
         this.data.shapes[this.data.portraits[mirrorCard].shape].polygons?.[0]
           .file;
       if (portrait) {
-        image.setAttribute(
-          "href",
-          `${import.meta.env.BASE_URL}assets/ui/cards/${portrait}`,
-        );
-        image.setAttribute("x", "-38");
-        image.setAttribute("y", "-51");
-        image.setAttribute("width", "76");
-        image.setAttribute("height", "102");
-        image.setAttribute("preserveAspectRatio", "xMidYMid slice");
-        image.setAttribute("clip-path", `url(#${clipId})`);
-        image.setAttribute("opacity", "0.88");
-        image.classList.add("mirror-reflection");
-        svg.append(image);
+        const href = `${CARDS_PATH}/${portrait}`;
+        const existing = svg.querySelector<SVGImageElement>(".mirror-reflection");
+        if (existing) {
+          if (existing.getAttribute("href") !== href)
+            existing.setAttribute("href", href);
+        } else {
+          const ns = "http://www.w3.org/2000/svg";
+          const clipId = `mirror-reflection-${++this.serial}`;
+          const defs = document.createElementNS(ns, "defs");
+          const clipping = document.createElementNS(ns, "clipPath");
+          clipping.id = clipId;
+          const aperture = document.createElementNS(ns, "rect");
+          aperture.setAttribute("x", "-38");
+          aperture.setAttribute("y", "-51");
+          aperture.setAttribute("width", "76");
+          aperture.setAttribute("height", "102");
+          aperture.setAttribute("rx", "12");
+          clipping.append(aperture);
+          defs.append(clipping);
+          svg.append(defs);
+          const image = document.createElementNS(ns, "image");
+          image.setAttribute("href", href);
+          image.setAttribute("x", "-38");
+          image.setAttribute("y", "-51");
+          image.setAttribute("width", "76");
+          image.setAttribute("height", "102");
+          image.setAttribute("preserveAspectRatio", "xMidYMid slice");
+          image.setAttribute("clip-path", `url(#${clipId})`);
+          image.setAttribute("opacity", "0.88");
+          image.classList.add("mirror-reflection");
+          svg.append(image);
+        }
       }
     }
     if (clip !== "reveal") {
@@ -250,7 +274,9 @@ export class NativeCards {
         saved = { key: staticKey, views: new Map() };
         this.staticViews.set(host, saved);
       }
-      saved.views.set(clip, host.firstElementChild!);
+      const svg = host.firstElementChild!;
+      this.staticSvgs.add(svg);
+      saved.views.set(clip, svg);
     }
     this.finishDraw(element, host, signature, clip, frame);
   }

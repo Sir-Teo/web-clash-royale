@@ -107,8 +107,12 @@ export class NativeElixir {
   private lastGhostOpacity = "";
   private lastReqHidden: boolean | null = null;
   private lastGainHidden: boolean | null = null;
+  private lastGainLeft = "";
   private lastTipHidden: boolean | null = null;
+  private lastTipTransform = "";
   private lastFullHidden: boolean | null = null;
+  private floatOverrides = { "icon/txt": "" };
+  private rateOverrides = { "elixirRegen/elixir/txt": "" };
   private trackWidth = 400;
   private pendingTrackWidth: number | null = null;
   constructor(private host: HTMLElement) {
@@ -194,6 +198,8 @@ export class NativeElixir {
     this.lastBarWidth = NaN;
     this.lastMaxOpacity = "";
     this.lastGhostOpacity = "";
+    this.lastGainLeft = "";
+    this.lastTipTransform = "";
   }
   private get viewBox() {
     return `-44 -27 ${this.trackWidth + 54} 62`;
@@ -429,7 +435,11 @@ export class NativeElixir {
       this.lastGainHidden = gainHidden;
     }
     if (!gainHidden) {
-      this.gain.style.left = `${((44 + Math.max(0, integer - 1) * unit) / total) * 100}%`;
+      const gainLeft = `${((44 + Math.max(0, integer - 1) * unit) / total) * 100}%`;
+      if (gainLeft !== this.lastGainLeft) {
+        this.gain.style.left = gainLeft;
+        this.lastGainLeft = gainLeft;
+      }
       this.clip(
         this.gain,
         "Elixir_bar_drop_anim",
@@ -443,7 +453,11 @@ export class NativeElixir {
       this.lastTipHidden = tipHidden;
     }
     if (!tipHidden) {
-      this.tip.style.transform = `translateX(${((width - (90.15527 * this.trackWidth) / 400) / total) * 100}%)`;
+      const tipTransform = `translateX(${((width - (90.15527 * this.trackWidth) / 400) / total) * 100}%)`;
+      if (tipTransform !== this.lastTipTransform) {
+        this.tip.style.transform = tipTransform;
+        this.lastTipTransform = tipTransform;
+      }
       this.clip(
         this.tip,
         "elixir_tip",
@@ -486,20 +500,23 @@ export class NativeElixir {
         element = document.createElement("div");
         this.floats.append(element);
       }
-      element.style.left = `${((44 + Math.min(9.5, spend.after + spend.cost / 2) * unit) / total) * 100}%`;
+      const floatLeft = `${((44 + Math.min(9.5, spend.after + spend.cost / 2) * unit) / total) * 100}%`;
+      if (element.style.left !== floatLeft) element.style.left = floatLeft;
       const costText = `-${spend.cost}`;
+      this.floatOverrides["icon/txt"] = costText;
       this.clip(
         element,
         "elixir_float_txt",
         frameAt(time, spend.time, 40),
         "-20 -80 40 100",
-        { "icon/txt": costText },
+        this.floatOverrides,
         undefined,
         costText,
       );
     }
     if (multiplier > 1) {
       const rateText = `x${multiplier}`;
+      this.rateOverrides["elixirRegen/elixir/txt"] = rateText;
       this.clip(
         this.rate,
         "HUD_topRight_double_elixir",
@@ -507,7 +524,7 @@ export class NativeElixir {
           ? 14
           : frameAt(time, this.feedback.rateStart, 15),
         "-86 58 80 86",
-        { "elixirRegen/elixir/txt": rateText },
+        this.rateOverrides,
         undefined,
         rateText,
       );

@@ -1,5 +1,5 @@
 import * as T from "three";
-import { Battle, entityVisualHeight } from "../game/engine";
+import { Battle, entityVisualHeight } from "../game/battle-core";
 import { LEVEL_DURATION_RULES } from "../game/combat";
 import { deploymentYBounds } from "../game/placement-bounds";
 import type { Entity, Point, Team } from "../game/engine";
@@ -19,7 +19,7 @@ import {
   batchSceneryColors,
 } from "./models";
 import type { Model } from "./models";
-import { SpriteLibrary } from "./sprites";
+import { SpriteLibrary, effectMaterials } from "./sprites";
 import { SpriteBatcher } from "./sprite-batcher";
 import { GroundBatcher } from "./ground-batcher";
 import { LegacyParticles } from "./legacy-particles";
@@ -48,6 +48,7 @@ import {
   deathEffect,
   impactEffect,
   movementEffect,
+  particleMaterial,
 } from "./destruction";
 import { NativeDeploymentEffects } from "./deployment-effects";
 import { NativeLaunchEffects } from "./launch-effects";
@@ -68,7 +69,7 @@ import { NativePoisonFilter } from "./poison-filter";
 import { NativeRageFilter } from "./rage-filter";
 import { NativeCloneFilter } from "./clone-filter";
 import type { ColdStructurePart } from "./cold-filter";
-import { SpriteFilterStack } from "./sprite-filter";
+import { SpriteFilterStack, filteredSpriteMaterials } from "./sprite-filter";
 import { NativeSpellAreas } from "./spell-areas";
 import { arrowOffsets } from "./arrow-volley";
 import { CrownEffects } from "./crowns";
@@ -174,11 +175,15 @@ export class Arena {
   private impacts: { sprite: EffectSprite; start: number; life: number }[] = [];
   private particles = new LegacyParticles(this.scene);
   private waterWaves: T.InstancedMesh | null = null;
+  private grassMesh: T.InstancedMesh | null = null;
+  private prewarmMaterials: T.Material[] = [];
   private wavePositions = new Float32Array(20);
   private waveOpacities = new Float32Array(20);
   private waveMatrix = new T.Matrix4();
   private lastWaveTime = Number.NaN;
   private flags: T.Mesh[] = [];
+  private scratchVec3 = new T.Vector3();
+  private scratchVec4 = new T.Vector3();
   private observer: ResizeObserver;
   private ray = new T.Raycaster();
   private floor = new T.Plane(new T.Vector3(0, 1, 0), 0);
@@ -259,6 +264,7 @@ export class Arena {
       this.contextLost = false;
       this.restoringContext = true;
       this.renderer.shadowMap.needsUpdate = true;
+      if (!this.loadingAssets) this.prewarmShaders(true);
       this.requestFrame();
     });
     host.append(this.renderer.domElement);
@@ -357,8 +363,87 @@ export class Arena {
       this.loadArtwork(),
     ]).then(() => {
       this.loadingAssets = false;
-      if (!this.destroyed && this.battle) this.setBattle(this.battle);
+      if (!this.destroyed) {
+        this.prewarmShaders();
+        if (this.battle) this.setBattle(this.battle);
+      }
     });
+  }
+  private prewarmShaders(force = false) {
+    if (this.destroyed || this.contextLost) return;
+    if (!force && this.prewarmMaterials.length > 0) return;
+    if (force && this.prewarmMaterials.length > 0) {
+      for (let i = 0; i < this.prewarmMaterials.length; i++)
+        this.prewarmMaterials[i].dispose();
+      this.prewarmMaterials.length = 0;
+    }
+    try {
+      const spriteAsset = this.sprites.assets.values().next().value;
+      const effectAsset = this.effects.asset;
+      if (!spriteAsset && !effectAsset) return;
+      const warmupScene = new T.Scene();
+      const tempDisposables: { dispose(): void }[] = [];
+      const verts = new Float32Array(36);
+      const buffer = new T.InterleavedBuffer(verts, 12);
+      const geo = new T.BufferGeometry();
+      geo.setAttribute("position", new T.InterleavedBufferAttribute(buffer, 3, 0));
+      geo.setAttribute("uv", new T.InterleavedBufferAttribute(buffer, 2, 3));
+      geo.setAttribute("scMultiply", new T.InterleavedBufferAttribute(buffer, 4, 5));
+      geo.setAttribute("scAdd", new T.InterleavedBufferAttribute(buffer, 3, 9));
+      geo.setAttribute(
+        "particleOpacity",
+        new T.InstancedBufferAttribute(new Float32Array([1]), 1),
+      );
+      geo.setIndex([0, 1, 2]);
+      tempDisposables.push(geo);
+
+      if (spriteAsset && spriteAsset.materials.length > 0) {
+        const baseMat = spriteAsset.materials[0];
+        warmupScene.add(new T.Mesh(geo, baseMat));
+        const instSprite = new T.InstancedMesh(geo, baseMat, 1);
+        warmupScene.add(instSprite);
+        tempDisposables.push(instSprite);
+        const filtered = filteredSpriteMaterials([baseMat], {
+          add: new T.Vector3(),
+          multiply: new T.Vector4(1, 1, 1, 1),
+        });
+        warmupScene.add(new T.Mesh(geo, filtered[0]));
+        this.prewarmMaterials.push(filtered[0]);
+      }
+      if (effectAsset && effectAsset.textures.length > 0) {
+        const texCount = effectAsset.textures.length;
+        for (let b = 0; b < 4; b++) {
+          const mat = effectAsset.materials[b * texCount];
+          if (mat) warmupScene.add(new T.Mesh(geo, mat));
+        }
+        const particleMats = effectMaterials([effectAsset.textures[0]], (t) =>
+          particleMaterial(t, false),
+        );
+        for (let i = 0; i < particleMats.length; i++) {
+          const instParticle = new T.InstancedMesh(geo, particleMats[i], 1);
+          warmupScene.add(instParticle);
+          tempDisposables.push(instParticle);
+          this.prewarmMaterials.push(particleMats[i]);
+        }
+      }
+      const instShadow = new T.InstancedMesh(
+        this.shadowGeometry,
+        this.shadowMaterial,
+        1,
+      );
+      const instRing = new T.InstancedMesh(
+        this.ringGeometry,
+        this.ringMaterials.blue,
+        1,
+      );
+      warmupScene.add(instShadow, instRing);
+      tempDisposables.push(instShadow, instRing);
+      this.renderer.compile(warmupScene, this.camera, this.scene);
+      for (let i = 0; i < tempDisposables.length; i++)
+        tempDisposables[i].dispose();
+    } catch {
+      /* Shader prewarming is best-effort; fallback to lazy compilation. */
+    }
   }
   private async loadArtwork() {
     const loader = new T.TextureLoader();
@@ -415,7 +500,10 @@ export class Arena {
       floor.position.y = 0.16;
       floor.updateMatrix();
       floor.matrixAutoUpdate = false;
+      floor.matrixWorldAutoUpdate = false;
       this.root.add(floor);
+      floor.updateMatrixWorld(true);
+      if (this.grassMesh) this.grassMesh.visible = false;
       const layout = (await fetch(
         `${import.meta.env.BASE_URL}assets/scenery/goblin-layout.json`,
       ).then((r) => r.json())) as {
@@ -465,7 +553,9 @@ export class Arena {
           mesh.computeBoundingSphere();
           mesh.updateMatrix();
           mesh.matrixAutoUpdate = false;
+          mesh.matrixWorldAutoUpdate = false;
           this.scene.add(mesh);
+          mesh.updateMatrixWorld(true);
         }),
       );
     } catch {
@@ -481,6 +571,7 @@ export class Arena {
       tileMat = mat(0xffffff);
     const grass = new T.InstancedMesh(tileGeo, tileMat, 18 * 32);
     grass.receiveShadow = true;
+    this.grassMesh = grass;
     const m = new T.Matrix4(),
       col = new T.Color();
     let n = 0;
@@ -631,15 +722,17 @@ export class Arena {
         z = -1.3 + Math.floor(i / 2) * 0.48;
       sphere(r, x, 0.1, z, 0.3, 0x8a9c8e, 1, 0.55, 0.7);
     }
-    if (this.quality.mobile && batchScenery)
+    if (batchScenery)
       batchSceneryColors(r, [this.waterWaves, ...this.flags]);
     else batchGeometry(r, [this.waterWaves, ...this.flags]);
     r.updateMatrixWorld(true);
     r.matrixAutoUpdate = false;
+    r.matrixWorldAutoUpdate = false;
     for (let i = 0; i < r.children.length; i++) {
       const child = r.children[i];
       child.updateMatrix();
       child.matrixAutoUpdate = false;
+      child.matrixWorldAutoUpdate = false;
     }
   }
   private updateWaterWaves(dt: number, time: number) {
@@ -1084,21 +1177,38 @@ export class Arena {
     this.updateWaterWaves(dt, time);
     if (time !== this.lastFlagTime) {
       this.lastFlagTime = time;
+      const t3 = time * 3;
       for (let i = 0; i < this.flags.length; i++) {
         const f = this.flags[i],
           positions = f.geometry.attributes.position,
-          base = f.userData.base as Float32Array;
-        for (let j = 0; j < positions.count; j++) {
-          positions.setZ(
-            j,
-            base[j * 3 + 2] +
-              Math.sin(time * 3 + base[j * 3] * 4 + i) *
-                0.11 *
-                (base[j * 3] + 0.56),
-          );
+          normals = f.geometry.attributes.normal,
+          posArr = positions.array as Float32Array,
+          normArr = normals.array as Float32Array,
+          base = f.userData.base as Float32Array,
+          cols = positions.count >> 1;
+        for (let col = 0; col < cols; col++) {
+          const i0 = col * 3;
+          const i1 = (col + cols) * 3;
+          const bx = base[i0];
+          const phase = t3 + bx * 4 + i;
+          const s = Math.sin(phase);
+          const c = Math.cos(phase);
+          const amp = bx + 0.56;
+          const dz = s * 0.11 * amp;
+          posArr[i0 + 2] = base[i0 + 2] + dz;
+          posArr[i1 + 2] = base[i1 + 2] + dz;
+          const slope = 0.11 * s + 0.44 * amp * c;
+          const invLen = 1 / Math.sqrt(slope * slope + 1);
+          const nx = -slope * invLen;
+          normArr[i0] = nx;
+          normArr[i0 + 1] = 0;
+          normArr[i0 + 2] = invLen;
+          normArr[i1] = nx;
+          normArr[i1 + 1] = 0;
+          normArr[i1 + 2] = invLen;
         }
         positions.needsUpdate = true;
-        f.geometry.computeVertexNormals();
+        normals.needsUpdate = true;
       }
     }
     const b = this.battle;
@@ -1259,12 +1369,12 @@ export class Arena {
           object = new T.Group();
           object.add(buildingSprite.mesh);
         } else if (
-          ["cannon", "tesla"].includes(e.card) &&
+          (e.card === "cannon" || e.card === "tesla") &&
           this.towerArt.has(`${e.card}-${e.team}`)
         ) {
           const a = this.towerArt.get(`${e.card}-${e.team}`)!;
           object = new T.Group();
-          const width = e.card === "balloon" ? 3 : 2.2,
+          const width = 2.2,
             height = width / a.aspect;
           const geometry = new T.PlaneGeometry(width, height);
           geometry.translate(0, (0.5 - a.anchor[1]) * height, 0);
@@ -1580,7 +1690,7 @@ export class Arena {
         dt > 0 &&
         !b.winner &&
         shot.object.visible &&
-        ["fireball", "wizard", "baby-dragon"].includes(p.style) &&
+        (p.style === "fireball" || p.style === "wizard" || p.style === "baby-dragon") &&
         Math.random() < 0.6
       )
         this.particle(
@@ -1613,38 +1723,46 @@ export class Arena {
       if (event.id <= this.lastEvent) continue;
       this.lastEvent = event.id;
       const eventAge = Math.max(0, b.time - event.time);
-      const pos = new T.Vector3(event.x - 9, 0.6, event.y - 16);
+      const ex = event.x - 9;
+      const ez = event.y - 16;
+      const pos = this.scratchVec.set(ex, 0.6, ez);
+      const groundOrigin = this.scratchVec2.set(ex, 0.2, ez);
       if (event.type === "spell" && event.effect === "miner-travel")
         this.destruction.burst(
           "miner-travel",
-          new T.Vector3(event.x - 9, 0.2, event.y - 16),
+          groundOrigin,
           b.seed ^ event.id,
           event.team,
           eventAge,
         );
       if (event.type === "spell" && event.card === "freeze") {
-        for (const effect of ["freeze", "freeze-loop"] as const)
-          this.destruction.burst(
-            effect,
-            new T.Vector3(event.x - 9, 0.2, event.y - 16),
-            b.seed ^ event.id,
-            event.team,
-            eventAge,
-          );
+        this.destruction.burst(
+          "freeze",
+          groundOrigin,
+          b.seed ^ event.id,
+          event.team,
+          eventAge,
+        );
+        this.destruction.burst(
+          "freeze-loop",
+          groundOrigin,
+          b.seed ^ event.id,
+          event.team,
+          eventAge,
+        );
       }
       if (event.type === "spell" && event.card === "heal")
         this.destruction.burst(
           "heal",
-          new T.Vector3(event.x - 9, 0.2, event.y - 16),
+          groundOrigin,
           b.seed ^ event.id,
           event.team,
           eventAge,
         );
       if (event.type === "spell" && event.card === "poison") {
-        const origin = new T.Vector3(event.x - 9, 0.2, event.y - 16);
         this.destruction.burst(
           "poison",
-          origin,
+          groundOrigin,
           b.seed ^ event.id,
           event.team,
           eventAge,
@@ -1652,20 +1770,19 @@ export class Arena {
         // The archived loop emitter lasts three seconds; repeat it across the
         // eight-second area. Negative age schedules later cycles on the same
         // clock and also reconstructs them after a late snapshot or seek.
-        for (const [index, offset] of [0, 3, 6].entries())
+        for (let index = 0; index < 3; index++)
           this.destruction.burst(
             "poison-loop",
-            origin,
+            groundOrigin,
             b.seed ^ event.id ^ Math.imul(index, 0x9e3779b9),
             event.team,
-            eventAge - offset,
+            eventAge - index * 3,
           );
       }
       if (event.type === "spell" && event.card === "rage") {
-        const origin = new T.Vector3(event.x - 9, 0.2, event.y - 16);
         this.destruction.burst(
           "rage",
-          origin,
+          groundOrigin,
           b.seed ^ event.id,
           event.team,
           eventAge,
@@ -1674,7 +1791,7 @@ export class Arena {
         for (let index = 0; index < cycles; index++)
           this.destruction.burst(
             "rage-loop",
-            origin,
+            groundOrigin,
             b.seed ^ event.id ^ Math.imul(index, 0x9e3779b9),
             event.team,
             eventAge - index * 3,
@@ -1683,7 +1800,7 @@ export class Arena {
       if (event.type === "spell" && event.card === "tornado")
         this.destruction.burst(
           "tornado",
-          new T.Vector3(event.x - 9, 0.2, event.y - 16),
+          groundOrigin,
           b.seed ^ event.id,
           event.team,
           eventAge,
@@ -1691,7 +1808,7 @@ export class Arena {
       if (event.type === "spell" && event.card === "graveyard")
         this.destruction.burst(
           "graveyard",
-          new T.Vector3(event.x - 9, 0.2, event.y - 16),
+          groundOrigin,
           b.seed ^ event.id,
           event.team,
           eventAge,
@@ -1699,27 +1816,26 @@ export class Arena {
       if (event.type === "spell" && event.card === "clone")
         this.destruction.burst(
           "clone",
-          new T.Vector3(event.x - 9, 0.2, event.y - 16),
+          groundOrigin,
           b.seed ^ event.id,
           event.team,
           eventAge,
         );
       if (event.type === "spell" && event.card === "ice-golem") {
-        const origin = new T.Vector3(event.x - 9, 0.2, event.y - 16);
         this.destruction.burst(
-          "ice-golem-slow", origin, b.seed ^ event.id, event.team, eventAge,
+          "ice-golem-slow", groundOrigin, b.seed ^ event.id, event.team, eventAge,
         );
-        for (const [index, offset] of [0, 1].entries())
+        for (let index = 0; index < 2; index++)
           this.destruction.burst(
-            "ice-golem-ground", origin,
+            "ice-golem-ground", groundOrigin,
             b.seed ^ event.id ^ Math.imul(index, 0x9e3779b9),
-            event.team, eventAge - offset,
+            event.team, eventAge - index,
           );
       }
       if (event.type === "spell" && event.effect === "summon:night-witch")
         this.destruction.burst(
           "summon:night-witch",
-          new T.Vector3(event.x - 9, 0.2, event.y - 16),
+          groundOrigin,
           b.seed ^ event.id,
           event.team,
           eventAge,
@@ -1728,7 +1844,7 @@ export class Arena {
           (event.effect === "dash-start:bandit" || event.effect === "dash-charge:bandit" || event.effect === "dash-end:bandit"))
         this.destruction.burst(
           event.effect === "dash-charge:bandit" ? "dash-start:bandit" : event.effect,
-          new T.Vector3(event.x - 9, 0.2, event.y - 16),
+          groundOrigin,
           b.seed ^ event.id,
           event.team,
           eventAge,
@@ -1736,7 +1852,7 @@ export class Arena {
       if (event.type === "deploy" && event.effect === "graveyard-appear")
         this.destruction.burst(
           "graveyard-appear",
-          new T.Vector3(event.x - 9, 0.2, event.y - 16),
+          groundOrigin,
           b.seed ^ event.id,
           event.team,
           eventAge,
@@ -1744,25 +1860,25 @@ export class Arena {
       if (event.type === "deploy" && event.effect === "clone-appear")
         this.destruction.burst(
           "clone-appear",
-          new T.Vector3(event.x - 9, 0.35, event.y - 16),
+          this.scratchVec3.set(ex, 0.35, ez),
           b.seed ^ event.id,
           event.team,
           eventAge,
         );
       if (event.type === "hit") {
-        const impactPosition = new T.Vector3(
-          event.x - 9,
+        const impactPosition = this.scratchVec3.set(
+          ex,
           event.height ?? 0.6,
-          event.y - 16,
+          ez,
         );
         if ((event.card === "tesla" || event.card === "electro-wizard") && event.origin) {
-          const origin = new T.Vector3(
+          const origin = this.scratchVec4.set(
             event.origin.x - 9,
             event.origin.height,
             event.origin.y - 16,
           );
-          const direction = impactPosition
-            .clone()
+          const direction = this.scratchVec2
+            .copy(impactPosition)
             .sub(origin)
             .applyQuaternion(
               this.scratchQuat.copy(this.camera.quaternion).invert(),
@@ -1775,11 +1891,13 @@ export class Arena {
             if (electro) {
               const bounds = (this.effects.asset!.data.clips[name] as unknown as { bounds: number[] }).bounds;
               const scale = Math.hypot(direction.x, direction.y) / ((bounds[2] - bounds[0]) / 30);
-              const offset = new T.Vector3(
-                Math.cos(angle) * -bounds[0] / 30 * scale,
-                Math.sin(angle) * -bounds[0] / 30 * scale,
-                0,
-              ).applyQuaternion(this.camera.quaternion);
+              const offset = this.scratchVec2
+                .set(
+                  Math.cos(angle) * -bounds[0] / 30 * scale,
+                  Math.sin(angle) * -bounds[0] / 30 * scale,
+                  0,
+                )
+                .applyQuaternion(this.camera.quaternion);
               beam.mesh.position.add(offset);
               beam.mesh.scale.set(scale, 1, 1);
             } else beam.mesh.scale.set(Math.hypot(direction.x, direction.y) / 2.7, 0.7, 1);
@@ -1789,27 +1907,31 @@ export class Arena {
         const nativeImpact = event.effect === "dash-charge:bandit" || event.effect === "dash-launch:bandit"
           ? undefined : event.effect ?? impactEffect(event.card ?? "");
         if (nativeImpact && this.effects.asset) {
-          const offsets =
-            event.card === "arrows" && event.arrowVolley
-              ? arrowOffsets(
-                  event.arrowVolley.projectileId,
-                  event.arrowVolley.staggered,
-                  event.team,
-                )
-              : [{ x: 0, y: 0 }];
-          offsets.forEach((offset, i) =>
+          if (event.card === "arrows" && event.arrowVolley) {
+            const offsets = arrowOffsets(
+              event.arrowVolley.projectileId,
+              event.arrowVolley.staggered,
+              event.team,
+            );
+            for (let i = 0; i < offsets.length; i++) {
+              const offset = offsets[i];
+              this.destruction.burst(
+                nativeImpact,
+                this.scratchVec2.set(ex + offset.x, 0.2, ez + offset.y),
+                b.seed ^ event.id ^ Math.imul(i, 0x9e3779b9),
+                event.team,
+                eventAge,
+              );
+            }
+          } else {
             this.destruction.burst(
               nativeImpact,
-              new T.Vector3(
-                event.x - 9 + offset.x,
-                0.2,
-                event.y - 16 + offset.y,
-              ),
-              b.seed ^ event.id ^ Math.imul(i, 0x9e3779b9),
+              this.scratchVec2.set(ex, 0.2, ez),
+              b.seed ^ event.id,
               event.team,
               eventAge,
-            ),
-          );
+            );
+          }
           continue;
         }
         if ((event.card === "tesla" || event.card === "electro-wizard") && event.origin) {
@@ -1865,12 +1987,12 @@ export class Arena {
         if (effect)
           this.destruction.burst(
             effect,
-            new T.Vector3(
-              event.x - 9,
+            this.scratchVec2.set(
+              ex,
               event.card && event.card !== "tower"
                 ? entityVisualHeight({ card: event.card, air: !!CARD_MAP[event.card].air })
                 : 0.2,
-              event.y - 16,
+              ez,
             ),
             b.seed ^ event.id,
             event.team,
@@ -1888,21 +2010,16 @@ export class Arena {
       if (event.type === "deploy" && !this.effects.asset)
         for (let i = 0; i < 12; i++) this.particle(pos, 0xf2d09e, 0.08, 0.7, 2);
       if (event.type === "crown") {
+        const crownPos = this.scratchVec2.set(ex, 3, ez);
         this.crowns.burst(
           event.team,
-          new T.Vector3(event.x - 9, 3, event.y - 16),
+          crownPos,
           event.value ?? 1,
           this.destruction.time,
           eventAge,
         );
         for (let i = 0; i < 24; i++)
-          this.particle(
-            new T.Vector3(event.x - 9, 3, event.y - 16),
-            0xffcd4d,
-            0.16,
-            1.5,
-            5,
-          );
+          this.particle(crownPos, 0xffcd4d, 0.16, 1.5, 5);
       }
     }
     this.particles.update(dt);
@@ -2061,8 +2178,7 @@ export class Arena {
     this.positionPlacementFeedback();
     if (this.fallbackModelCount > 0) this.renderer.shadowMap.needsUpdate = true;
     try {
-      if (this.units.size >= 20) {
-        this.scene.updateMatrixWorld(false);
+      if (this.units.size >= 8) {
         for (const unit of this.units.values()) {
           unit.object.updateMatrix();
           unit.object.matrixWorld.copy(unit.object.matrix);
@@ -2286,6 +2402,9 @@ export class Arena {
     this.shadowMaterial.dispose();
     this.ringMaterials.blue.dispose();
     this.ringMaterials.red.dispose();
+    for (let i = 0; i < this.prewarmMaterials.length; i++)
+      this.prewarmMaterials[i].dispose();
+    this.prewarmMaterials.length = 0;
     this.entityById.clear();
     this.particles.destroy();
     this.scene.traverse((o) => {

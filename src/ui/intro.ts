@@ -35,13 +35,18 @@ export class IntroClock {
   }
 }
 
+const INTRO_PATH = `${import.meta.env.BASE_URL}assets/ui/intro`;
+const INTRO_OMIT = ["league"];
 export class NativeIntro {
   readonly clock = new IntroClock();
   private data: NativeData | null = null;
-  private signature = "";
+  private lastName = "";
+  private lastFrame = -1;
+  private hidden = true;
   private name = "pvp_battle_start";
   private overrides: Record<string, string> = {};
   constructor(private host: HTMLElement) {
+    this.hidden = host.classList.contains("hidden");
     void this.load();
   }
   get loaded() {
@@ -71,11 +76,12 @@ export class NativeIntro {
       const data: NativeData = await r.json();
       await Promise.all([
         document.fonts.load('40px "Supercell Magic"'),
-        preloadNativeImages(data, `${import.meta.env.BASE_URL}assets/ui/intro`),
+        preloadNativeImages(data, INTRO_PATH),
       ]);
       freezeNativeArtwork(data);
       this.data = data;
-      this.signature = "";
+      this.lastName = "";
+      this.lastFrame = -1;
     } catch (error) {
       console.warn("Native intro assets unavailable", error);
     }
@@ -84,28 +90,37 @@ export class NativeIntro {
     this.name =
       mode === "training" ? "pvp_battle_start_training" : "pvp_battle_start";
     this.overrides = { "player/name": player, "enemy/name": enemy };
-    this.signature = "";
+    this.lastName = "";
+    this.lastFrame = -1;
     this.clock.start();
   }
   skip() {
     this.clock.skip();
-    this.signature = "";
+    this.lastName = "";
+    this.lastFrame = -1;
     this.host.replaceChildren();
     this.host.classList.add("hidden");
+    this.hidden = true;
     this.host.setAttribute("aria-label", "Battle introduction");
     delete this.host.dataset.frame;
   }
   update(visible: boolean) {
     if (!visible || !this.clock.active || !this.data) {
-      if (!this.host.classList.contains("hidden"))
+      if (!this.hidden) {
         this.host.classList.add("hidden");
-      this.signature = "";
+        this.hidden = true;
+      }
+      this.lastName = "";
+      this.lastFrame = -1;
       return;
     }
-    const frame = this.state.frame!;
-    const signature = `${this.name}:${frame}`;
-    if (signature === this.signature) return;
-    this.signature = signature;
+    const frame = Math.min(
+      settings.frames - 1,
+      Math.floor(this.clock.time! * settings.fps + 1e-6),
+    );
+    if (this.name === this.lastName && frame === this.lastFrame) return;
+    this.lastName = this.name;
+    this.lastFrame = frame;
     renderRetainedNativeFrame(
       this.host,
       this.data,
@@ -113,16 +128,18 @@ export class NativeIntro {
       frame,
       this.overrides,
       {
-        path: `${import.meta.env.BASE_URL}assets/ui/intro`,
+        path: INTRO_PATH,
         viewBox: "-360 -320 720 640",
         prefix: "intro",
         fit: true,
-        omit: ["league"],
+        omit: INTRO_OMIT,
       },
     );
     this.host.dataset.frame = String(frame);
     this.host.dataset.clip = this.name;
-    if (this.host.classList.contains("hidden"))
+    if (this.hidden) {
       this.host.classList.remove("hidden");
+      this.hidden = false;
+    }
   }
 }

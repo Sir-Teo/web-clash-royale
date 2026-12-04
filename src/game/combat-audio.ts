@@ -104,10 +104,11 @@ export class NativeCombatAudio {
   consume(events: readonly CombatAudioEvent[], seed: number, now: number) {
     const len = events.length;
     if (len === 0 || events[len - 1].id <= this.cursor) return;
+    let start = len - 1;
+    while (start > 0 && events[start - 1].id > this.cursor) start--;
     let added = false;
-    for (let i = 0; i < len; i++) {
+    for (let i = start; i < len; i++) {
       const event = events[i];
-      if (event.id <= this.cursor) continue;
       this.cursor = event.id;
       if (event.phase === "death") {
         if (event.actor !== undefined && this.pending.length > 0) {

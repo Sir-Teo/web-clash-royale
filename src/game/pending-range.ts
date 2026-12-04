@@ -62,7 +62,9 @@ export function pendingAttackInRange(
   if (dx > bound || dx < -bound) return false;
   const dy = body.y - target.y;
   if (dy > bound || dy < -bound) return false;
-  if (dx * dx + dy * dy > bound * bound * (1 + 1e-12)) return false;
+  const d2 = dx * dx + dy * dy;
+  if (d2 <= reach * reach * (1 - 1e-12)) return true;
+  if (d2 > bound * bound * (1 + 1e-12)) return false;
   const distance = Math.hypot(dx, dy);
   // Absorb coordinate subtraction noise only at the newly extended boundary.
   return distance <= reach || (extra > 0 && distance - reach <= 1e-10);

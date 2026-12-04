@@ -1,5 +1,5 @@
-import { Battle, other } from "../game/engine";
-import type { Point, Team } from "../game/engine";
+import { Battle, other } from "../game/battle-core";
+import type { Point, Team } from "../game/battle-core";
 import type { BattleSnapshot } from "./protocol";
 import { isLifecycleAudio } from "../game/combat-audio-events";
 
@@ -127,10 +127,13 @@ export function snapshot(b: Battle): BattleSnapshot {
   const lifecycleAudioEvents: Battle["audioEvents"] = [];
   const audioCutoff = b.time - 1;
   const lifecycleCutoff = b.time - 4;
-  for (let i = 0; i < srcAudio.length; i++) {
+  const len = srcAudio.length;
+  let start = len;
+  while (start > 0 && srcAudio[start - 1].time >= lifecycleCutoff) start--;
+  for (let i = start; i < len; i++) {
     const event = srcAudio[i];
     if (isLifecycleAudio(event)) {
-      if (event.time >= lifecycleCutoff) lifecycleAudioEvents.push(event);
+      lifecycleAudioEvents.push(event);
     } else if (event.time >= audioCutoff) {
       audioEvents.push(event);
     }

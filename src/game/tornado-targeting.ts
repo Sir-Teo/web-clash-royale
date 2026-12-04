@@ -116,13 +116,14 @@ export function tornadoSpellTarget(
         ((team === "red" ? e.y < 15 : e.y > 17) ? 1.2 : 1),
     };
   });
-  const points = new Map<string, Point>();
+  const points = new Map<number, Point>();
   const add = (point: Point) => {
-    const legal = {
-      x: Math.max(0.5, Math.min(17.5, point.x)),
-      y: Math.max(0.7, Math.min(31.3, point.y)),
-    };
-    points.set(`${legal.x.toFixed(3)},${legal.y.toFixed(3)}`, legal);
+    const px = point.x < 0.5 ? 0.5 : point.x > 17.5 ? 17.5 : point.x;
+    const py = point.y < 0.7 ? 0.7 : point.y > 31.3 ? 31.3 : point.y;
+    points.set(Math.round(px * 1000) * 32768 + Math.round(py * 1000), {
+      x: px,
+      y: py,
+    });
   };
   for (const point of spellCandidatePoints(enemies, tornado.radius)) add(point);
   for (const t of evaluated) {

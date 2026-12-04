@@ -1,7 +1,7 @@
 import { validPeerPlayer, type PeerPlayer } from "./peer-player";
 import { isPlayableCard } from "../game/playable-cards";
-import { Battle, other, STEP } from "../game/engine";
-import type { Mode, Team } from "../game/engine";
+import { Battle, other, STEP } from "../game/battle-core";
+import type { Mode, Team } from "../game/battle-core";
 import { STARTER_DECK } from "../game/cards";
 import { EMOTE_COOLDOWN, isEmote, isQuickChat } from "../game/emotes";
 import type { ClientMessage, RoomState, ServerMessage } from "./protocol";

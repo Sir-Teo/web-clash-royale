@@ -13,6 +13,7 @@ interface Particle {
 /** Small solid sparks share a single draw while keeping independent physics. */
 export class LegacyParticles {
   private particles: Particle[] = [];
+  private pool: Particle[] = [];
   private mesh: T.InstancedMesh | null = null;
   private geometry = new T.IcosahedronGeometry(1, 0);
   private matrix = new T.Matrix4();
@@ -28,18 +29,33 @@ export class LegacyParticles {
 
   burst(position: T.Vector3, color: number, size: number, life: number, speed: number) {
     if (this.particles.length > 400) return;
-    this.particles.push({
-      position: position.clone(),
-      velocity: new T.Vector3(
+    const p = this.pool.pop();
+    if (p) {
+      p.position.copy(position);
+      p.velocity.set(
         (Math.random() - 0.5) * speed,
         Math.random() * speed,
         (Math.random() - 0.5) * speed,
-      ),
-      color: new T.Color(color),
-      size,
-      life,
-      max: life,
-    });
+      );
+      p.color.setHex(color);
+      p.size = size;
+      p.life = life;
+      p.max = life;
+      this.particles.push(p);
+    } else {
+      this.particles.push({
+        position: position.clone(),
+        velocity: new T.Vector3(
+          (Math.random() - 0.5) * speed,
+          Math.random() * speed,
+          (Math.random() - 0.5) * speed,
+        ),
+        color: new T.Color(color),
+        size,
+        life,
+        max: life,
+      });
+    }
     this.colorsDirty = true;
   }
 
@@ -55,6 +71,8 @@ export class LegacyParticles {
         particle.velocity.y -= dt * 5;
         particle.position.addScaledVector(particle.velocity, dt);
         particles[live++] = particle;
+      } else {
+        this.pool.push(particle);
       }
     }
     particles.length = live;
@@ -72,6 +90,8 @@ export class LegacyParticles {
       this.mesh = new T.InstancedMesh(this.geometry, mat(0xffffff), capacity);
       this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       this.mesh.frustumCulled = false;
+      this.mesh.matrixAutoUpdate = false;
+      this.mesh.matrixWorldAutoUpdate = false;
       this.scene.add(this.mesh);
       this.colorsDirty = true;
     }
@@ -85,13 +105,20 @@ export class LegacyParticles {
     }
     this.mesh.count = live;
     this.mesh.visible = true;
+    this.mesh.instanceMatrix.clearUpdateRanges();
+    this.mesh.instanceMatrix.addUpdateRange(0, live * 16);
     this.mesh.instanceMatrix.needsUpdate = true;
-    if (this.colorsDirty) this.mesh.instanceColor!.needsUpdate = true;
+    if (this.colorsDirty && this.mesh.instanceColor) {
+      this.mesh.instanceColor.clearUpdateRanges();
+      this.mesh.instanceColor.addUpdateRange(0, live * 3);
+      this.mesh.instanceColor.needsUpdate = true;
+    }
     this.colorsDirty = false;
   }
 
   clear() {
     this.particles = [];
+    this.pool = [];
     if (this.mesh) {
       this.scene.remove(this.mesh);
       this.mesh.dispose();

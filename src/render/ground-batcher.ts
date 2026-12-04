@@ -42,6 +42,8 @@ export class GroundBatcher {
         const mesh = new T.InstancedMesh(meshes[0].geometry, material, capacity);
         mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
         mesh.frustumCulled = false;
+        mesh.matrixAutoUpdate = false;
+        mesh.matrixWorldAutoUpdate = false;
         mesh.visible = false;
         this.scene.add(mesh);
         batch = { mesh, capacity };
@@ -55,6 +57,8 @@ export class GroundBatcher {
         this.hidden.push(mesh);
       }
       batch.mesh.count = count;
+      batch.mesh.instanceMatrix.clearUpdateRanges();
+      batch.mesh.instanceMatrix.addUpdateRange(0, count * 16);
       batch.mesh.instanceMatrix.needsUpdate = true;
       batch.mesh.visible = true;
       this.activeBatches.push(batch);

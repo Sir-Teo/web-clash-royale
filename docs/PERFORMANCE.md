@@ -135,3 +135,32 @@ Tornado skips target scans on steps with neither a pull nor a damage pulse. Two 
 The shared Unicorn harness caches accepted instruction-range decisions, defers unused stack reads and registers fixed callbacks at their handled addresses. The global instruction gate remains active for every instruction, with the same pinned binary, memory protections, instruction budgets and contextual callback checks. Only declared range extension is exposed; accepted addresses remain valid, and rejected addresses are not cached.
 
 A matching serial `--sight-range --primary-acquisition --target-eligibility --check` retains identical 2,704 cases, 84 controls, two self controls and nineteen blocks. One local before/after pair measures 92.882 → 22.579 wall seconds and 91.884 → 21.707 user CPU seconds, about 4.1× faster verification. These are development-tool measurements, not game frame rate or device latency. `python3 scripts/check-instruction-ranges.py` separately compares 49,832 cold/hot admission decisions with the original definition across twelve extension stages, including half-open endpoints, overlaps, gaps, reversed/empty ranges and rejected-then-added addresses.
+
+## Full-stack optimization pass
+
+A four-wave optimization pass across simulation, WebGL rendering, native UI/main loop, and production bundling targets hot-path allocations, draw calls, DOM churn, and bundle/startup payload while preserving bit-for-bit simulation determinism and asset integrity:
+
+- **Simulation & AI**: Fixed-grid spatial bucketing and zero-allocation typed scratch buffers for collision separation, target acquisition, and spell/Tornado/Lightning scans; reusable combat audio event buffers and pre-indexed lookup tables; zero-allocation snapshot/perspective formatting; and clean separation of `battle-core` from AI (`ai.ts`) and legacy-local replay rules.
+- **WebGL renderer & sprite pipeline**: Instanced ground shadows/rings and batched sprite/destruction/particle buffers with preallocated typed pools; cached material/filter lookups and zero-allocation sprite geometry cache scans on the common under-budget path; unrolled triangle-fan index generation; and reduced per-frame matrix/mesh rebuilds in arena, building, deployment, and inferno-beam paths.
+- **Native UI, main loop & audio**: Cached SVG shape/filter serialization and incremental DOM/attribute guards across HUD, cards, elixir, announcements, emotes, intros, endings, and connection/offline notices; deduplicated per-frame RAF/combat-audio state checks.
+- **Bundle compaction, code-splitting & fonts**: Build-time Vite virtual-module plugin (`scripts/lib/pack-data.ts`) compacts `combat-audio-data.json`, `death-audio-data.json`, and `destruction-data.json` into lazy-parsed `JSON.parse()` tables (0 ms startup parse cost) and strips non-runtime provenance metadata from `src/**/*.json`; `peer-host-worker` imports `battle-core` without AI or legacy rules; `legacy-local-engine` loads on demand only for `"local"` replays; font declarations use WOFF2-only (`src/ui/fonts.css`), removing 5 redundant `.woff` files; and Vite targets `es2022`.
+
+Interleaved A/B benchmarks against `b22b832` (five alternating rounds in isolated Node processes for CPU/sprite suites; three alternating rounds in headless Chrome with SwiftShader WebGL serving production `dist/` builds) verify exact output equality (SHA-256 simulation/snapshot/geometry hashes) alongside the following medians:
+
+| Benchmark | `b22b832` | Optimized | Delta |
+| --- | ---: | ---: | ---: |
+| Full AI simulation (10 battles) | 228.04 ms | 143.00 ms | -37.3% (1.59×) |
+| Collision separation (300 steps, 126 units) | 0.71 ms | 0.24 ms | -66.9% (3.02×) |
+| Target acquisition churn (300 steps, 120 units) | 2.06 ms | 0.62 ms | -70.1% (3.35×) |
+| Late-battle snapshots (4,000 snapshots) | 9.17 ms | 8.52 ms | -7.1% (1.08×) |
+| Sprite geometry build (all frames, 8 animations) | 49.11 ms | 44.15 ms | -10.1% (1.11×) |
+| Geometry cache scan under budget (24k frames) | 0.52 ms | 0.44 ms | -15.2% (1.18×) |
+| Geometry cache eviction to 4 MiB (24k frames) | 4.55 ms | 4.27 ms | -6.1% (1.07×) |
+| Production Chrome battle frame time (avg / p50 / p95) | 139.3 / 133.3 / 250.0 ms | 104.1 / 100.0 / 183.3 ms | -25.3% / -25.0% / -26.7% |
+| Production Chrome draw calls (avg / max) | 67.1 / 86 | 44.3 / 59 | -34.1% / -31.4% |
+| Production `main.js` (raw / gzip) | 1,101.08 / 237.68 kB | 784.82 / 224.95 kB | -28.7% / -5.4% |
+| Production `peer-host-worker.js` (raw / gzip) | 256.16 / 78.31 kB | 193.06 / 54.31 kB | -24.6% / -30.6% |
+| Production all JS (raw / gzip) | 1,896.14 / 454.91 kB | 1,540.30 / 426.08 kB | -18.8% / -6.3% |
+| Production fonts (10 → 5 files) | 149.89 kB | 66.28 kB | -55.8% |
+
+These browser timings were collected under software WebGL (SwiftShader) and reflect CPU, draw-submission, and payload reductions rather than physical-device GPU FPS.

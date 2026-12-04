@@ -34,6 +34,10 @@ const phaseDeadline = (overtime: boolean, pacing?: MatchPacing) =>
 const frameAt = (time: number, start: number) =>
   Math.floor((time - start) * 30 + 1e-6);
 
+const EMPTY_OVERRIDES: Record<string, string> = {};
+const X3_OVERRIDES: Record<string, string> = { TID_X2_ELIXIR: "X3 Elixir" };
+const ANNOUNCEMENT_PATH = `${import.meta.env.BASE_URL}assets/ui`;
+
 export function battleClock(b: BattleTiming) {
   const overtime =
     b.time >= REGULATION_SECONDS && !(b.winner && b.time === REGULATION_SECONDS);
@@ -48,13 +52,13 @@ export function announcementAt(b: BattleTiming): Announcement | null {
       remaining > 10
         ? Math.min(58, Math.floor((12 - remaining) * 30 + 1e-6))
         : Math.min(356, 59 + Math.floor((10 - remaining) * 30 + 1e-6));
-    return { name: "print_endTimer", frame, overrides: {} };
+    return { name: "print_endTimer", frame, overrides: EMPTY_OVERRIDES };
   }
   const deadline = phaseDeadline(overtime, b.pacing);
   if (remaining <= 30) {
     const frame = frameAt(b.time, deadline - 30);
     return frame < 80
-      ? { name: "print_30secondsLeft", frame, overrides: {} }
+      ? { name: "print_30secondsLeft", frame, overrides: EMPTY_OVERRIDES }
       : null;
   }
   const lastMinute = deadline - 60;
@@ -65,7 +69,8 @@ export function announcementAt(b: BattleTiming): Announcement | null {
       ? {
           name: "print_extra_time",
           frame,
-          overrides: duration === 60 ? {} : { TID_60S: `+${duration}s` },
+          overrides:
+            duration === 60 ? EMPTY_OVERRIDES : { TID_60S: `+${duration}s` },
         }
       : null;
   }
@@ -78,7 +83,7 @@ export function announcementAt(b: BattleTiming): Announcement | null {
           ? "print_60secondsLeft_overtime"
           : "print_60secondsLeft",
         frame,
-        overrides: overtime && !alreadyDouble ? { TID_X2_ELIXIR: "X3 Elixir" } : {},
+        overrides: overtime && !alreadyDouble ? X3_OVERRIDES : EMPTY_OVERRIDES,
       }
     : null;
 }
@@ -97,10 +102,15 @@ export function timingCue(before: number | null, b: BattleTiming) {
 export class NativeAnnouncements {
   private data: NativeData | null = null;
   private previous: number | null = null;
-  private signature = "";
+  private lastName: AnnouncementName | "" = "";
+  private lastFrame = -1;
+  private lastOverride60 = "";
+  private lastOverrideX2 = "";
+  private hidden = true;
   private current: Announcement | null = null;
   onCue: (file: string, volume: number) => void = () => {};
   constructor(private host: HTMLElement) {
+    this.hidden = host.classList.contains("hidden");
     void this.load();
   }
   get loaded() {
@@ -122,11 +132,12 @@ export class NativeAnnouncements {
       const data: NativeData = await response.json();
       await Promise.all([
         document.fonts.load('40px "Supercell Magic"'),
-        preloadNativeImages(data, `${import.meta.env.BASE_URL}assets/ui`),
+        preloadNativeImages(data, ANNOUNCEMENT_PATH),
       ]);
       freezeNativeArtwork(data);
       this.data = data;
-      this.signature = "";
+      this.lastName = "";
+      this.lastFrame = -1;
     } catch (error) {
       console.warn("Native announcement assets unavailable", error);
     }
@@ -134,12 +145,16 @@ export class NativeAnnouncements {
   reset() {
     this.previous = null;
     this.current = null;
-    this.signature = "";
+    this.lastName = "";
+    this.lastFrame = -1;
+    this.lastOverride60 = "";
+    this.lastOverrideX2 = "";
     this.host.replaceChildren();
     this.host.setAttribute("aria-label", "Battle announcement");
     delete this.host.dataset.clip;
     delete this.host.dataset.frame;
     this.host.classList.add("hidden");
+    this.hidden = true;
   }
   update(b: BattleTiming, visible: boolean) {
     const cue = visible ? timingCue(this.previous, b) : null;
@@ -147,15 +162,28 @@ export class NativeAnnouncements {
     if (cue) this.cue(cue);
     this.current = visible ? announcementAt(b) : null;
     if (!this.current || !this.data) {
-      if (!this.host.classList.contains("hidden"))
+      if (!this.hidden) {
         this.host.classList.add("hidden");
-      this.signature = "";
+        this.hidden = true;
+      }
+      this.lastName = "";
+      this.lastFrame = -1;
       return;
     }
     const selected = this.current;
-    const signature = JSON.stringify(selected);
-    if (signature === this.signature) return;
-    this.signature = signature;
+    const ov60 = selected.overrides.TID_60S ?? "";
+    const ovX2 = selected.overrides.TID_X2_ELIXIR ?? "";
+    if (
+      selected.name === this.lastName &&
+      selected.frame === this.lastFrame &&
+      ov60 === this.lastOverride60 &&
+      ovX2 === this.lastOverrideX2
+    )
+      return;
+    this.lastName = selected.name;
+    this.lastFrame = selected.frame;
+    this.lastOverride60 = ov60;
+    this.lastOverrideX2 = ovX2;
     renderRetainedNativeFrame(
       this.host,
       this.data,
@@ -163,14 +191,16 @@ export class NativeAnnouncements {
       selected.frame,
       selected.overrides,
       {
-        path: `${import.meta.env.BASE_URL}assets/ui`,
+        path: ANNOUNCEMENT_PATH,
         viewBox: "-360 -140 720 280",
         prefix: "announcement",
       },
     );
     this.host.dataset.clip = selected.name;
     this.host.dataset.frame = String(selected.frame);
-    if (this.host.classList.contains("hidden"))
+    if (this.hidden) {
       this.host.classList.remove("hidden");
+      this.hidden = false;
+    }
   }
 }

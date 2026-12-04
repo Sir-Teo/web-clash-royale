@@ -1,5 +1,5 @@
 import * as T from "three";
-import { entityProjectileStartHeight, projectileHitHeight } from "../game/engine";
+import { entityProjectileStartHeight, projectileHitHeight } from "../game/battle-core";
 import type { Entity } from "../game/engine";
 import type { EffectLibrary, EffectSprite } from "./effects";
 import infernoTower from "../game/inferno-tower-data.json" with { type: "json" };

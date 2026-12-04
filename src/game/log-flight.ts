@@ -51,24 +51,18 @@ export function logSpellContains(team: Team, point: Point, body: Entity) {
  * Each body supplies landing positions at its front, center and rear. */
 export function logCandidatePoints(team: Team, bodies: readonly Entity[]) {
   const direction = team === "blue" ? -1 : 1;
-  const points = new Map<string, Point>();
+  const points = new Map<number, Point>();
+  const minY = team === "blue" ? 17.5 : 0.7;
+  const maxY = team === "blue" ? 31.3 : 14.5;
   const add = (x: number, body: Entity) => {
-    for (const offset of [
-      log.collisionRadius + body.radius,
-      0,
-      -log.collisionRadius - body.radius,
-    ]) {
-      const point = {
-        x: Math.max(0.5, Math.min(17.5, x)),
-        y: Math.max(
-          team === "blue" ? 17.5 : 0.7,
-          Math.min(
-            team === "blue" ? 31.3 : 14.5,
-            body.y + direction * (offset - log.launchMinimumDistance),
-          ),
-        ),
-      };
-      points.set(`${point.x.toFixed(3)},${point.y.toFixed(3)}`, point);
+    const px = x < 0.5 ? 0.5 : x > 17.5 ? 17.5 : x;
+    const kx = Math.round(px * 1000) * 32768;
+    const span = log.collisionRadius + body.radius;
+    for (let o = 0; o < 3; o++) {
+      const offset = o === 0 ? span : o === 1 ? 0 : -span;
+      const rawY = body.y + direction * (offset - log.launchMinimumDistance);
+      const py = rawY < minY ? minY : rawY > maxY ? maxY : rawY;
+      points.set(kx + Math.round(py * 1000), { x: px, y: py });
     }
   };
   for (const body of bodies) add(body.x, body);

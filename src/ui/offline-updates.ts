@@ -6,6 +6,7 @@ export class OfflineUpdates {
   private button: HTMLButtonElement;
   private message: HTMLElement;
   private dismissed = false;
+  private hostHidden = true;
   private dismissButton: HTMLButtonElement;
 
   constructor(
@@ -67,9 +68,18 @@ export class OfflineUpdates {
   }
 
   update() {
-    const hidden =
-      !this.applying && (this.dismissed || !this.worker || !this.canUpdate());
-    if (this.host.hidden !== hidden) this.host.hidden = hidden;
+    if (!this.applying && (this.dismissed || !this.worker)) {
+      if (!this.hostHidden) {
+        this.host.hidden = true;
+        this.hostHidden = true;
+      }
+      return;
+    }
+    const hidden = !this.applying && !this.canUpdate();
+    if (this.hostHidden !== hidden) {
+      this.host.hidden = hidden;
+      this.hostHidden = hidden;
+    }
   }
 
   private retry(message: string) {

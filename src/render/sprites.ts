@@ -176,7 +176,7 @@ export function spriteGeometry(asset: SpriteAsset, index: number) {
     indexCount = 0;
   for (let i = 0; i < partCount; i++) {
     const polys = shapes[parts[i].shape];
-    for (let p = 0; p < polys.length; p++) {
+    for (let p = 0, pl = polys.length; p < pl; p++) {
       const len = polys[p].xy.length;
       if (len < 3) continue;
       vertexCount += len;
@@ -206,11 +206,13 @@ export function spriteGeometry(asset: SpriteAsset, index: number) {
     maxZ = -Infinity;
   for (let layer = 0; layer < partCount; layer++) {
     const part = parts[layer];
+    const polys = shapes[part.shape];
+    const polyCount = polys.length;
+    if (polyCount === 0) continue;
     const bVal = part.blend ?? 0;
     const blend =
       bVal === 0 ? 0 : bVal === 3 ? 1 : bVal === 4 ? 2 : bVal === 8 ? 3 : -1;
-    const polys = shapes[part.shape];
-    const polyCount = polys.length;
+    if (blend < 0) throw new Error(`Unsupported sprite blend ${part.blend}`);
     const m = part.matrix;
     const m0 = m[0],
       m1 = m[1],
@@ -227,29 +229,28 @@ export function spriteGeometry(asset: SpriteAsset, index: number) {
       addG = c[1] / 255,
       addB = c[2] / 255;
     const z = layer * 0.0005;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
     const blendOffset = blend * texCount;
+    let offset = vertex * 12;
     for (let p = 0; p < polyCount; p++) {
-      const polygon = polys[p];
-      const xy = polygon.xy;
+      const poly = polys[p];
+      const xy = poly.xy;
       const count = xy.length;
       if (count < 3) continue;
-      if (blend < 0) throw new Error(`Unsupported sprite blend ${part.blend}`);
-      if (z < minZ) minZ = z;
-      if (z > maxZ) maxZ = z;
-      const material = polygon.sheet + blendOffset;
+      const uv = poly.uv;
+      const material = poly.sheet + blendOffset;
       if (material !== sheet) {
         if (sheet >= 0) geometry.addGroup(start, cursor - start, sheet);
         sheet = material;
         start = cursor;
       }
-      const uv = polygon.uv;
       const base = vertex;
-      let offset = vertex * 12;
       for (let j = 0; j < count; j++, offset += 12) {
         const pt = xy[j];
-        const x = pt[0],
-          y = pt[1];
         const tex = uv[j];
+        const x = pt[0];
+        const y = pt[1];
         const vx = (m0 * x + m2 * y + m4) * scale;
         const vy = -(m1 * x + m3 * y + m5) * scale;
         if (vx < minX) minX = vx;
@@ -270,10 +271,23 @@ export function spriteGeometry(asset: SpriteAsset, index: number) {
         vertices[offset + 11] = addB;
       }
       vertex += count;
-      for (let j = 1; j < count - 1; j++) {
+      if (count === 4) {
         indices[cursor++] = base;
-        indices[cursor++] = base + j;
-        indices[cursor++] = base + j + 1;
+        indices[cursor++] = base + 1;
+        indices[cursor++] = base + 2;
+        indices[cursor++] = base;
+        indices[cursor++] = base + 2;
+        indices[cursor++] = base + 3;
+      } else if (count === 3) {
+        indices[cursor++] = base;
+        indices[cursor++] = base + 1;
+        indices[cursor++] = base + 2;
+      } else {
+        for (let j = 1; j < count - 1; j++) {
+          indices[cursor++] = base;
+          indices[cursor++] = base + j;
+          indices[cursor++] = base + j + 1;
+        }
       }
     }
   }
@@ -476,15 +490,19 @@ export class SpriteLibrary {
     for (const asset of uniqueAssets) {
       totalFrames += asset.geometry.size;
       for (const geometry of asset.geometry.values()) {
-        bytes += Number(geometry.userData.spriteFrameBytes ?? 0);
-        const used = Number(geometry.userData.spriteLastUse ?? 0);
+        const ud = geometry.userData;
+        const fb = ud.spriteFrameBytes;
+        if (fb) bytes += +fb;
+        const rawUsed = ud.spriteLastUse;
+        const used = rawUsed === undefined ? 0 : +rawUsed;
         if (used < minUsed) minUsed = used;
         if (used > maxUsed) maxUsed = used;
         if (allIntUsed && !Number.isInteger(used)) allIntUsed = false;
       }
     }
     let releasedFrames = 0, releasedBytes = 0;
-    if (bytes <= budgetBytes) return { releasedFrames, releasedBytes };
+    if (bytes <= budgetBytes || totalFrames === 0)
+      return { releasedFrames, releasedBytes };
     const entryAssets = new Array<SpriteAsset>(totalFrames);
     const entryGeoms = new Array<T.BufferGeometry>(totalFrames);
     const entryFrames = new Int32Array(totalFrames);
@@ -498,11 +516,13 @@ export class SpriteLibrary {
       let idx = 0;
       for (const asset of uniqueAssets) {
         for (const [frame, geometry] of asset.geometry) {
+          const ud = geometry.userData;
           entryAssets[idx] = asset;
           entryGeoms[idx] = geometry;
           entryFrames[idx] = frame;
-          entryBytes[idx] = Number(geometry.userData.spriteFrameBytes ?? 0);
-          const b = Number(geometry.userData.spriteLastUse ?? 0) - minUsed;
+          entryBytes[idx] = ud.spriteFrameBytes ? +ud.spriteFrameBytes : 0;
+          const rawUsed = ud.spriteLastUse;
+          const b = (rawUsed === undefined ? 0 : +rawUsed) - minUsed;
           if (bucketHead[b] === -1) {
             bucketHead[b] = idx;
           } else {
@@ -536,11 +556,13 @@ export class SpriteLibrary {
     let idx = 0;
     for (const asset of uniqueAssets) {
       for (const [frame, geometry] of asset.geometry) {
+        const ud = geometry.userData;
         entryAssets[idx] = asset;
         entryGeoms[idx] = geometry;
         entryFrames[idx] = frame;
-        entryBytes[idx] = Number(geometry.userData.spriteFrameBytes ?? 0);
-        entryUsed[idx] = Number(geometry.userData.spriteLastUse ?? 0);
+        entryBytes[idx] = ud.spriteFrameBytes ? +ud.spriteFrameBytes : 0;
+        const rawUsed = ud.spriteLastUse;
+        entryUsed[idx] = rawUsed === undefined ? 0 : +rawUsed;
         order[idx] = idx;
         idx++;
       }

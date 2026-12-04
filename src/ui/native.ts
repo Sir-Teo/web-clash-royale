@@ -110,6 +110,18 @@ export function textureMatrix(shape: Pick<Shape, "uv" | "xy">): Matrix {
 
 const cachedTextureMatrixStr = new WeakMap<Shape, string>();
 const cachedPointsStr = new WeakMap<Shape, string>();
+const cachedImageHtml = new WeakMap<Shape, { path: string; html: string }>();
+
+function polygonImageHtml(polygon: Shape, path: string) {
+  if (frozenArtwork.has(polygon)) {
+    const cached = cachedImageHtml.get(polygon);
+    if (cached && cached.path === path) return cached.html;
+    const html = `<image href="${path}/${polygon.file}" width="${polygon.width}" height="${polygon.height}" transform="${polygonTextureMatrixStr(polygon)}"/>`;
+    cachedImageHtml.set(polygon, { path, html });
+    return html;
+  }
+  return `<image href="${path}/${polygon.file}" width="${polygon.width}" height="${polygon.height}" transform="${polygonTextureMatrixStr(polygon)}"/>`;
+}
 
 function polygonPoints(polygon: Shape, overlap: number) {
   if (overlap === 0 && frozenArtwork.has(polygon)) {
@@ -228,22 +240,29 @@ export function renderNativeFrame(
       markup = `<g transform="${matrix(part.matrix)}" opacity="${part.color[3] / 255}"><text${family} x="${x}" y="${top}" text-anchor="${align === 1 ? "end" : align === 2 ? "middle" : "start"}" dominant-baseline="text-before-edge" font-size="${style.size}" fill="${color(style.color, part.color)}" stroke="${style.outlined ? color(style.outlineColor, part.color) : "none"}" stroke-width="${Math.max(2, style.size / 18)}" stroke-linejoin="round" paint-order="stroke fill"${options.fit ? fitText(text, style, options.font) : ""}>${escape(text)}</text></g>`;
     } else {
       const shape = data.shapes[part.shape!];
-      const polys = shape.polygons ?? [shape];
+      const polys = shape.polygons;
+      const polyCount = polys ? polys.length : 1;
       const overlap = sliceOverlap?.[part.shape!] ?? 0;
       const isTinted = tinted(part);
       let pieces = "";
-      for (let p = 0; p < polys.length; p++) {
-        const polygon = polys[p];
+      for (let p = 0; p < polyCount; p++) {
+        const polygon = polys ? polys[p] : shape;
         const points = polygonPoints(polygon, overlap);
         if (polygon.solid !== undefined) {
           pieces += `<polygon points="${points}" fill="${color(polygon.solid, part.color)}" opacity="${part.color[3] / 255}"/>`;
           continue;
         }
         const clip = `${options.prefix}-shape-${index}-${p}`;
-        let image = images?.get(polygon);
-        if (image === undefined) {
-          image = `<image href="${options.path}/${polygon.file}" width="${polygon.width}" height="${polygon.height}" transform="${polygonTextureMatrixStr(polygon)}"/>`;
-          (images ??= new Map()).set(polygon, image);
+        let image: string;
+        if (frozenArtwork.has(polygon)) {
+          image = polygonImageHtml(polygon, options.path);
+        } else {
+          let cached = images?.get(polygon);
+          if (cached === undefined) {
+            cached = `<image href="${options.path}/${polygon.file}" width="${polygon.width}" height="${polygon.height}" transform="${polygonTextureMatrixStr(polygon)}"/>`;
+            (images ??= new Map()).set(polygon, cached);
+          }
+          image = cached;
         }
         if (!isTinted) {
           pieces += `<defs><clipPath id="${clip}"><polygon points="${points}"/></clipPath></defs><g clip-path="url(#${clip})" opacity="${part.color[3] / 255}">${image}</g>`;
@@ -397,13 +416,15 @@ function retainPart(
     };
   }
   const shape = data.shapes[part.shape!];
-  const polys = shape.polygons ?? [shape];
+  const polys = shape.polygons;
+  const polyCount = polys ? polys.length : 1;
   const ic = part.color;
-  let child = 0;
-  const paints = polys.map((polygon) => {
+  const partIsTinted = tinted(part);
+  if (polyCount === 1) {
+    const polygon = polys ? polys[0] : shape;
     if (polygon.solid !== undefined) {
       const fill = polygon.solid;
-      const node = group.children[child++];
+      const node = group.children[0];
       let pc0 = ic[0],
         pc1 = ic[1],
         pc2 = ic[2],
@@ -412,6 +433,23 @@ function retainPart(
         pc5 = ic[5],
         pc6 = ic[6];
       return (next: Part) => {
+        const m = next.matrix;
+        if (
+          m[0] !== pm0 ||
+          m[1] !== pm1 ||
+          m[2] !== pm2 ||
+          m[3] !== pm3 ||
+          m[4] !== pm4 ||
+          m[5] !== pm5
+        ) {
+          pm0 = m[0];
+          pm1 = m[1];
+          pm2 = m[2];
+          pm3 = m[3];
+          pm4 = m[4];
+          pm5 = m[5];
+          group.setAttribute("transform", matrix(m));
+        }
         const c = next.color;
         if (
           c[0] !== pc0 ||
@@ -435,11 +473,27 @@ function retainPart(
         }
       };
     }
-    const defs = group.children[child++];
-    const node = group.children[child++];
-    if (!tinted(part)) {
+    if (!partIsTinted) {
+      const node = group.children[1];
       let pc3 = ic[3];
       return (next: Part) => {
+        const m = next.matrix;
+        if (
+          m[0] !== pm0 ||
+          m[1] !== pm1 ||
+          m[2] !== pm2 ||
+          m[3] !== pm3 ||
+          m[4] !== pm4 ||
+          m[5] !== pm5
+        ) {
+          pm0 = m[0];
+          pm1 = m[1];
+          pm2 = m[2];
+          pm3 = m[3];
+          pm4 = m[4];
+          pm5 = m[5];
+          group.setAttribute("transform", matrix(m));
+        }
         const c3 = next.color[3];
         if (c3 !== pc3) {
           pc3 = c3;
@@ -447,7 +501,8 @@ function retainPart(
         }
       };
     }
-    const channels = defs.querySelector("feComponentTransfer")!.children;
+    const defs = group.children[0];
+    const channels = defs.children[1].firstElementChild!.children;
     const ch0 = channels[0],
       ch1 = channels[1],
       ch2 = channels[2],
@@ -460,6 +515,23 @@ function retainPart(
       pc5 = ic[5],
       pc6 = ic[6];
     return (next: Part) => {
+      const m = next.matrix;
+      if (
+        m[0] !== pm0 ||
+        m[1] !== pm1 ||
+        m[2] !== pm2 ||
+        m[3] !== pm3 ||
+        m[4] !== pm4 ||
+        m[5] !== pm5
+      ) {
+        pm0 = m[0];
+        pm1 = m[1];
+        pm2 = m[2];
+        pm3 = m[3];
+        pm4 = m[4];
+        pm5 = m[5];
+        group.setAttribute("transform", matrix(m));
+      }
       const c = next.color;
       if (c[4] !== pc4) {
         pc4 = c[4];
@@ -490,7 +562,103 @@ function retainPart(
         ch3.setAttribute("slope", String(pc3 / 255));
       }
     };
-  });
+  }
+  let child = 0;
+  const paints = new Array<(next: Part) => void>(polyCount);
+  for (let p = 0; p < polyCount; p++) {
+    const polygon = polys![p];
+    if (polygon.solid !== undefined) {
+      const fill = polygon.solid;
+      const node = group.children[child++];
+      let pc0 = ic[0],
+        pc1 = ic[1],
+        pc2 = ic[2],
+        pc3 = ic[3],
+        pc4 = ic[4],
+        pc5 = ic[5],
+        pc6 = ic[6];
+      paints[p] = (next: Part) => {
+        const c = next.color;
+        if (
+          c[0] !== pc0 ||
+          c[1] !== pc1 ||
+          c[2] !== pc2 ||
+          c[4] !== pc4 ||
+          c[5] !== pc5 ||
+          c[6] !== pc6
+        ) {
+          pc0 = c[0];
+          pc1 = c[1];
+          pc2 = c[2];
+          pc4 = c[4];
+          pc5 = c[5];
+          pc6 = c[6];
+          node.setAttribute("fill", color(fill, c));
+        }
+        if (c[3] !== pc3) {
+          pc3 = c[3];
+          node.setAttribute("opacity", String(pc3 / 255));
+        }
+      };
+      continue;
+    }
+    const defs = group.children[child++];
+    const node = group.children[child++];
+    if (!partIsTinted) {
+      let pc3 = ic[3];
+      paints[p] = (next: Part) => {
+        const c3 = next.color[3];
+        if (c3 !== pc3) {
+          pc3 = c3;
+          node.setAttribute("opacity", String(pc3 / 255));
+        }
+      };
+      continue;
+    }
+    const channels = defs.children[1].firstElementChild!.children;
+    const ch0 = channels[0],
+      ch1 = channels[1],
+      ch2 = channels[2],
+      ch3 = channels[3];
+    let pc0 = ic[0],
+      pc1 = ic[1],
+      pc2 = ic[2],
+      pc3 = ic[3],
+      pc4 = ic[4],
+      pc5 = ic[5],
+      pc6 = ic[6];
+    paints[p] = (next: Part) => {
+      const c = next.color;
+      if (c[4] !== pc4) {
+        pc4 = c[4];
+        ch0.setAttribute("slope", String(pc4 / 255));
+      }
+      if (c[0] !== pc0) {
+        pc0 = c[0];
+        ch0.setAttribute("intercept", String(pc0 / 255));
+      }
+      if (c[5] !== pc5) {
+        pc5 = c[5];
+        ch1.setAttribute("slope", String(pc5 / 255));
+      }
+      if (c[1] !== pc1) {
+        pc1 = c[1];
+        ch1.setAttribute("intercept", String(pc1 / 255));
+      }
+      if (c[6] !== pc6) {
+        pc6 = c[6];
+        ch2.setAttribute("slope", String(pc6 / 255));
+      }
+      if (c[2] !== pc2) {
+        pc2 = c[2];
+        ch2.setAttribute("intercept", String(pc2 / 255));
+      }
+      if (c[3] !== pc3) {
+        pc3 = c[3];
+        ch3.setAttribute("slope", String(pc3 / 255));
+      }
+    };
+  }
   return (next: Part) => {
     const m = next.matrix;
     if (
@@ -513,6 +681,10 @@ function retainPart(
   };
 }
 
+const scratchParts: Part[] = [];
+const scratchTexts: (string | null)[] = [];
+const scratchArtRefs: (Shape | TextStyle)[] = [];
+
 /** Keep one SVG per host while a native clip changes only transforms/colors. */
 export function renderRetainedNativeFrame(
   host: HTMLElement,
@@ -524,16 +696,17 @@ export function renderRetainedNativeFrame(
 ) {
   const rawParts = data.clips[name].frames[frame];
   const omit = options.omit;
+  const omitLen = omit ? omit.length : 0;
   const sliceOverlap = options.sliceOverlap;
   const fit = !!options.fit;
-  const parts: Part[] = [];
-  const texts: (string | null)[] = [];
-  const artRefs: (Shape | TextStyle)[] = [];
+  scratchParts.length = 0;
+  scratchTexts.length = 0;
+  scratchArtRefs.length = 0;
   let partsSig = "";
   let dynamicLabel = "";
   for (let index = 0; index < rawParts.length; index++) {
     const part = rawParts[index];
-    if (part.color[3] === 0 || (omit && omit.includes(part.binding!)))
+    if (part.color[3] === 0 || (omitLen > 0 && omit!.includes(part.binding!)))
       continue;
     let text: string | null = null;
     if (part.text !== undefined) {
@@ -542,27 +715,28 @@ export function renderRetainedNativeFrame(
       if (!options.ariaLabel)
         dynamicLabel = dynamicLabel ? `${dynamicLabel} ${text}` : text;
     }
-    parts.push(part);
-    texts.push(text);
-    artRefs.push(
+    scratchParts.push(part);
+    scratchTexts.push(text);
+    scratchArtRefs.push(
       part.text !== undefined
         ? data.texts[part.text]
         : data.shapes[part.shape!],
     );
     partsSig += `|${index}:${part.binding ?? ""}:${fit && text !== null ? text : ""}:${part.text !== undefined ? "T" : tinted(part) ? "1" : "0"}:${part.text !== undefined ? 0 : (sliceOverlap?.[part.shape!] ?? 0)}`;
   }
-  const signature = `${name}|${options.path}|${options.viewBox}|${options.prefix}|${options.ariaLabel ?? ""}|${fit ? 1 : 0}|${omit ? omit.join(",") : ""}|${options.bind ? 1 : 0}|${options.transform ?? ""}|${options.font ?? ""}|${options.stretch ? 1 : 0}${partsSig}`;
+  const partCount = scratchParts.length;
+  const signature = `${name}|${options.path}|${options.viewBox}|${options.prefix}|${options.ariaLabel ?? ""}|${fit ? 1 : 0}|${omitLen > 0 ? omit!.join(",") : ""}|${options.bind ? 1 : 0}|${options.transform ?? ""}|${options.font ?? ""}|${options.stretch ? 1 : 0}${partsSig}`;
   const current = host.firstElementChild;
   const retained = current ? retainedFrames.get(current) : undefined;
   if (
     retained &&
     retained.signature === signature &&
     host.childNodes.length === 1 &&
-    artRefs.length === retained.artRefs.length
+    partCount === retained.artRefs.length
   ) {
     let sameArt = true;
-    for (let i = 0; i < artRefs.length; i++) {
-      const nextRef = artRefs[i];
+    for (let i = 0; i < partCount; i++) {
+      const nextRef = scratchArtRefs[i];
       if (nextRef === retained.artRefs[i] && frozenArtwork.has(nextRef))
         continue;
       let prevKey = retained.artKeys[i];
@@ -576,12 +750,15 @@ export function renderRetainedNativeFrame(
       }
     }
     if (sameArt) {
-      for (let i = 0; i < parts.length; i++)
-        retained.update[i](parts[i], texts[i]);
+      for (let i = 0; i < partCount; i++)
+        retained.update[i](scratchParts[i], scratchTexts[i]);
       const label = retained.customAriaLabel
         ? retained.label
         : dynamicLabel || "Battle introduction";
       setAttribute(host, "aria-label", label);
+      scratchParts.length = 0;
+      scratchTexts.length = 0;
+      scratchArtRefs.length = 0;
       return;
     }
   }
@@ -589,21 +766,25 @@ export function renderRetainedNativeFrame(
   const svg = host.firstElementChild!;
   const root = options.transform ? svg.firstElementChild! : svg;
   const updaters = new Array<(part: Part, text: string | null) => void>(
-    parts.length,
+    partCount,
   );
-  const artKeys = new Array<string | null>(artRefs.length);
-  for (let index = 0; index < parts.length; index++) {
+  const artRefs = scratchArtRefs.slice();
+  const artKeys = new Array<string | null>(partCount);
+  for (let index = 0; index < partCount; index++) {
     updaters[index] = retainPart(
       options.bind
         ? root.children[index].firstElementChild!
         : root.children[index],
-      parts[index],
+      scratchParts[index],
       data,
-      texts[index],
+      scratchTexts[index],
     );
     const ref = artRefs[index];
     artKeys[index] = frozenArtwork.has(ref) ? null : artworkKey(ref);
   }
+  scratchParts.length = 0;
+  scratchTexts.length = 0;
+  scratchArtRefs.length = 0;
   retainedFrames.set(svg, {
     signature,
     artRefs,

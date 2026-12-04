@@ -1,4 +1,4 @@
-import { other, type Battle, type Replay, type Team } from "./engine";
+import { other, type Battle, type Replay, type Team } from "./battle-core";
 
 export function replayComplete(
   battle: Pick<Battle, "tick" | "winner">,

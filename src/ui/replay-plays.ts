@@ -1,4 +1,4 @@
-import { STEP, type Replay } from "../game/engine";
+import { STEP, type Replay } from "../game/battle-core";
 import { CARD_MAP } from "../game/cards";
 
 export interface ReplayPlay {

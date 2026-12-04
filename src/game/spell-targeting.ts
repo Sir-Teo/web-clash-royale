@@ -38,28 +38,32 @@ export const spellContains = (a: Point, b: Point, radius: number) =>
 export const hiddenSpellTarget = (e: Entity) =>
   e.deploy <= 0 && e.burrow?.phase === "hidden";
 
+export const spellPointKey = (x: number, y: number) =>
+  Math.round(x * 1000) * 32768 + Math.round(y * 1000);
+
 /** Shared legal centers for damage and area spells. */
 export function spellCandidatePoints(
   entities: readonly Entity[],
   radius: number,
 ): Point[] {
-  const points = new Map<string, Point>();
+  const points = new Map<number, Point>();
   const add = (x: number, y: number) => {
-    const point = {
-      x: Math.max(0.5, Math.min(17.5, x)),
-      y: Math.max(0.7, Math.min(31.3, y)),
-    };
-    points.set(`${point.x.toFixed(3)},${point.y.toFixed(3)}`, point);
+    const px = x < 0.5 ? 0.5 : x > 17.5 ? 17.5 : x;
+    const py = y < 0.7 ? 0.7 : y > 31.3 ? 31.3 : y;
+    points.set(spellPointKey(px, py), { x: px, y: py });
   };
-  for (const e of entities) add(e.x, e.y);
+  for (let i = 0; i < entities.length; i++) add(entities[i].x, entities[i].y);
   // Midpoints can cover a pair that cannot both be hit from either body.
   // Deduplication bounds the common case of tightly packed swarms.
   for (let i = 0; i < entities.length; i++)
     for (let j = i + 1; j < entities.length; j++) {
       const a = entities[i],
         b = entities[j];
-      if (spellContains(a, b, 2 * radius + a.radius + b.radius))
-        add((a.x + b.x) / 2, (a.y + b.y) / 2);
+      const dx = a.x - b.x;
+      const dy = a.y - b.y;
+      const limit = 2 * radius + a.radius + b.radius;
+      if (dx * dx + dy * dy < limit * limit)
+        add((a.x + b.x) * 0.5, (a.y + b.y) * 0.5);
     }
   return [...points.values()];
 }
@@ -180,13 +184,16 @@ export function damageSpellTarget(
         }
       return { ...entity, ...point };
     });
-    const key = (p: Point) => `${p.x.toFixed(3)},${p.y.toFixed(3)}`;
-    const known = new Set(points.map(key));
-    for (const point of spellCandidatePoints(led, radius))
-      if (!known.has(key(point))) {
-        known.add(key(point));
+    const known = new Set<number>();
+    for (let i = 0; i < points.length; i++)
+      known.add(spellPointKey(points[i].x, points[i].y));
+    for (const point of spellCandidatePoints(led, radius)) {
+      const k = spellPointKey(point.x, point.y);
+      if (!known.has(k)) {
+        known.add(k);
         points.push(point);
       }
+    }
   }
   // Precompute point-independent value once, keeping the candidate scan cheap
   // even on a board near the troop population limit.

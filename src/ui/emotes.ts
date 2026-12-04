@@ -47,7 +47,9 @@ export class NativeEmotes {
   private menu: HTMLElement;
   private muteButton: HTMLButtonElement;
   private reactionButtons: HTMLButtonElement[];
-  private reactionsDisabled = false;
+  private buttonDisabled: boolean;
+  private reactionsDisabled: boolean | null = null;
+  private bubbleVisible: Record<Team, boolean> = { blue: false, red: false };
   private signatures: Partial<Record<Team, string>> = {};
   private stops: Partial<Record<Team, () => void>> = {};
   private voices: Partial<Record<EmoteKind, number>> = {};
@@ -60,6 +62,7 @@ export class NativeEmotes {
     muted = false,
   ) {
     this.muted = muted;
+    this.buttonDisabled = button.disabled;
     host.classList.add("native-emotes");
     host.innerHTML = `<div class="native-emote-bubble blue hidden" role="img"></div><div class="native-emote-bubble red hidden" role="img"></div><div id="emote-selector" class="emote-selector hidden" role="group" aria-label="King emotes"><span class="emote-panel-art" aria-hidden="true"></span><div class="emote-selector-content"><div class="emote-options">${EMOTES.map((kind) => `<button type="button" data-emote="${kind}" aria-label="Send ${EMOTE_LABELS[kind]}"><span class="emote-option-art">${fallback[kind]}</span></button>`).join("")}</div><div class="quick-chat-options">${QUICK_CHATS.map((kind) => `<button type="button" data-quick-chat="${kind}" aria-label="Send ${QUICK_CHAT_LABELS[kind]}"><span class="quick-chat-art">${QUICK_CHAT_LABELS[kind]}</span></button>`).join("")}</div><button class="emote-mute" type="button"><span class="emote-mute-art" aria-hidden="true"></span><span class="emote-mute-label"></span></button></div></div>`;
     this.bubbles = {
@@ -279,6 +282,7 @@ export class NativeEmotes {
       this.stops[team]?.();
       delete this.stops[team];
       this.bubbles[team].classList.add("hidden");
+      this.bubbleVisible[team] = false;
       this.bubbles[team].replaceChildren();
       delete this.bubbles[team].dataset.kind;
       delete this.bubbles[team].dataset.frame;
@@ -296,11 +300,19 @@ export class NativeEmotes {
     this.setOpen(false);
   }
   update(delta: number, available: boolean) {
-    this.available = available;
-    if (this.button.disabled === available) this.button.disabled = !available;
-    if (!available && this.open) this.setOpen(false);
+    if (this.available !== available || this.buttonDisabled === available) {
+      this.available = available;
+      const disabled = !available;
+      if (this.buttonDisabled !== disabled) {
+        this.buttonDisabled = disabled;
+        this.button.disabled = disabled;
+      }
+      if (!available && this.open) this.setOpen(false);
+    }
     if (this.nextSend && performance.now() >= this.nextSend) this.nextSend = 0;
     this.syncReactionButtons();
+    if (!this.clock.hasActive && !this.bubbleVisible.blue && !this.bubbleVisible.red)
+      return;
     this.clock.advance(delta);
     this.render();
   }
@@ -311,14 +323,21 @@ export class NativeEmotes {
     for (const control of this.reactionButtons) control.disabled = disabled;
   }
   private render() {
+    const reduced = this.reduced.matches;
     for (const team of ["blue", "red"] as const) {
-      const frame = this.clock.frame(team, this.reduced.matches),
+      const frame = this.clock.frame(team, reduced),
         host = this.bubbles[team];
       if (!frame) {
-        if (!host.classList.contains("hidden")) host.classList.add("hidden");
+        if (this.bubbleVisible[team]) {
+          host.classList.add("hidden");
+          this.bubbleVisible[team] = false;
+        }
         continue;
       }
-      if (host.classList.contains("hidden")) host.classList.remove("hidden");
+      if (!this.bubbleVisible[team]) {
+        host.classList.remove("hidden");
+        this.bubbleVisible[team] = true;
+      }
       const signature = `${frame.kind}:${frame.bubble}:${frame.expression}:${!!this.data}`;
       if (this.signatures[team] === signature) continue;
       this.signatures[team] = signature;

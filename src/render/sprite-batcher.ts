@@ -76,6 +76,8 @@ export class SpriteBatcher {
         const mesh = new T.InstancedMesh(geometry, group.asset.materials, capacity);
         mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
         mesh.frustumCulled = false;
+        mesh.matrixAutoUpdate = false;
+        mesh.matrixWorldAutoUpdate = false;
         mesh.renderOrder = 1;
         mesh.visible = false;
         this.scene.add(mesh);
@@ -114,6 +116,8 @@ export class SpriteBatcher {
         this.hidden.push(mesh);
       }
       batch.mesh.count = count;
+      batch.mesh.instanceMatrix.clearUpdateRanges();
+      batch.mesh.instanceMatrix.addUpdateRange(0, count * 16);
       batch.mesh.instanceMatrix.needsUpdate = true;
       batch.mesh.visible = true;
       batch.lastUsed = this.frame;

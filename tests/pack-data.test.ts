@@ -1,0 +1,145 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import {
+  buildCombatAudioModule,
+  buildDeathAudioModule,
+  buildDestructionModule,
+} from "../scripts/lib/pack-data";
+
+function evalDefaultExport<T>(code: string): T {
+  const transformed = code.replace(/export default\s+/, "return ");
+  return new Function(transformed)() as T;
+}
+
+describe("compact game data packer", () => {
+  it("preserves every runtime field of combat-audio-data.json", () => {
+    const raw = JSON.parse(
+      readFileSync("src/game/combat-audio-data.json", "utf8"),
+    );
+    const unpacked = evalDefaultExport<typeof raw>(buildCombatAudioModule(raw));
+    expect(Object.keys(unpacked.sounds).sort()).toEqual(
+      Object.keys(raw.sounds).sort(),
+    );
+    for (const [name, list] of Object.entries<any[]>(raw.sounds)) {
+      expect(unpacked.sounds[name]).toEqual(
+        list.map((s) => ({
+          file: s.file,
+          volume: s.volume,
+          pitch: s.pitch,
+          startDelay: s.startDelay,
+          maximum: s.maximum,
+          repeat: s.repeat,
+        })),
+      );
+    }
+    for (const [profile, def] of Object.entries<Record<string, any>>(
+      raw.profiles,
+    )) {
+      for (const [phase, entry] of Object.entries<any>(def)) {
+        if (phase === "source" || !entry || typeof entry !== "object") continue;
+        const c = entry.components ?? [];
+        const e = entry.enemyComponents ?? [];
+        if (c.length === 0 && e.length === 0) continue;
+        expect(unpacked.profiles[profile][phase].components).toEqual(c);
+        expect(unpacked.profiles[profile][phase].enemyComponents).toEqual(e);
+      }
+    }
+  });
+
+  it("preserves every runtime field of death-audio-data.json", () => {
+    const raw = JSON.parse(
+      readFileSync("src/game/death-audio-data.json", "utf8"),
+    );
+    const unpacked = evalDefaultExport<typeof raw>(buildDeathAudioModule(raw));
+    expect(Object.keys(unpacked.sounds).sort()).toEqual(
+      Object.keys(raw.sounds).sort(),
+    );
+    for (const [name, s] of Object.entries<any>(raw.sounds)) {
+      expect(unpacked.sounds[name]).toEqual({
+        files: s.files,
+        volume: s.volume,
+        pitch: s.pitch,
+        startDelay: s.startDelay,
+        maximum: s.maximum,
+      });
+    }
+    for (const [effect, entry] of Object.entries<any>(raw.effects)) {
+      const c = entry.components ?? [];
+      const e = entry.enemyComponents ?? [];
+      if (c.length === 0 && e.length === 0) continue;
+      expect(unpacked.effects[effect].components).toEqual(c);
+      expect(unpacked.effects[effect].enemyComponents).toEqual(e);
+    }
+  });
+
+  it("preserves every runtime field of destruction-data.json", () => {
+    const raw = JSON.parse(
+      readFileSync("src/render/destruction-data.json", "utf8"),
+    );
+    const unpacked = evalDefaultExport<typeof raw>(buildDestructionModule(raw));
+    expect(Object.keys(unpacked.emitters).sort()).toEqual(
+      Object.keys(raw.emitters).sort(),
+    );
+    for (const [name, emitter] of Object.entries<any>(raw.emitters)) {
+      expect(unpacked.emitters[name]).toEqual({
+        count: emitter.count,
+        emissionLife: emitter.emissionLife,
+        interval: emitter.interval,
+        life: emitter.life,
+        angle: emitter.angle,
+        radius: emitter.radius,
+        speed: emitter.speed,
+        height: emitter.height,
+        verticalSpeed: emitter.verticalSpeed,
+        tailDelayMs: emitter.tailDelayMs,
+        gravity: emitter.gravity,
+        startScale: emitter.startScale,
+        endScale: emitter.endScale,
+        fadeIn: emitter.fadeIn,
+        fadeOut: emitter.fadeOut,
+        inertia: emitter.inertia,
+        rotate: Boolean(emitter.rotate),
+        loop: Boolean(emitter.loop),
+        clips: emitter.clips,
+      });
+    }
+    const sections = [
+      "effects",
+      "impacts",
+      "trails",
+      "launches",
+      "movements",
+      "continuities",
+      "charges",
+      "landings",
+      "deployments",
+    ] as const;
+    for (const section of sections) {
+      expect(Object.keys(unpacked[section]).sort()).toEqual(
+        Object.keys(raw[section]).sort(),
+      );
+      for (const [key, def] of Object.entries<any>(raw[section])) {
+        const expectedComponents = (def.components ?? []).map((c: any) => ({
+          emitter: c.emitter,
+          delay: c.delay,
+          scale: c.scale,
+          layer: c.layer,
+          ground: Boolean(c.ground),
+        }));
+        const expectedEnemy = (def.enemyComponents ?? def.components ?? []).map(
+          (c: any) => ({
+            emitter: c.emitter,
+            delay: c.delay,
+            scale: c.scale,
+            layer: c.layer,
+            ground: Boolean(c.ground),
+          }),
+        );
+        expect(unpacked[section][key].components).toEqual(expectedComponents);
+        expect(unpacked[section][key].enemyComponents).toEqual(expectedEnemy);
+        if (def.cycle !== undefined)
+          expect(unpacked[section][key].cycle).toBe(def.cycle);
+      }
+    }
+  });
+});

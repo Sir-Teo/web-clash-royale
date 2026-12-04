@@ -5,16 +5,22 @@ import {
   renderRetainedNativeFrame,
   type NativeData,
 } from "./native";
+const ENDING_PATH = `${import.meta.env.BASE_URL}assets/ui/ending`;
 export class NativeEnding {
   readonly clock = new EndClock();
   private data: NativeData | null = null;
   private result: EndResult | null = null;
-  private signature = "";
+  private lastStage = "";
+  private lastFrame = -1;
+  private lastStill = false;
+  private hidden = true;
+  private nextHidden = true;
   private readonly reduced = matchMedia("(prefers-reduced-motion: reduce)");
   private readonly art: HTMLElement;
   private readonly next: HTMLButtonElement;
   onContinue = () => {};
   constructor(private host: HTMLElement) {
+    this.hidden = host.classList.contains("hidden");
     host.innerHTML =
       '<div class="native-ending-art" role="img"></div><button class="ending-continue hidden" type="button">Continue</button>';
     this.art = host.querySelector(".native-ending-art")!;
@@ -60,10 +66,14 @@ export class NativeEnding {
   reset() {
     this.clock.reset();
     this.result = null;
-    this.signature = "";
+    this.lastStage = "";
+    this.lastFrame = -1;
+    this.lastStill = false;
     this.art.replaceChildren();
     this.host.classList.add("hidden");
+    this.hidden = true;
     this.next.classList.add("hidden");
+    this.nextHidden = true;
     delete this.host.dataset.stage;
     delete this.host.dataset.frame;
   }
@@ -72,20 +82,40 @@ export class NativeEnding {
     this.update(0);
   }
   update(delta: number, canContinue = false) {
-    this.clock.advance(delta);
-    const state = this.clock.state;
-    if (!state || !this.data || !this.result) {
-      if (!this.host.classList.contains("hidden"))
+    if (!this.result) {
+      if (!this.hidden) {
         this.host.classList.add("hidden");
+        this.hidden = true;
+      }
       return;
     }
-    if (this.host.classList.contains("hidden"))
+    this.clock.advance(delta);
+    const state = this.clock.state;
+    if (!state || !this.data) {
+      if (!this.hidden) {
+        this.host.classList.add("hidden");
+        this.hidden = true;
+      }
+      return;
+    }
+    if (this.hidden) {
       this.host.classList.remove("hidden");
-    if (this.next.classList.contains("hidden") === canContinue)
-      this.next.classList.toggle("hidden", !canContinue);
-    const signature = `${state.stage}:${state.frame}:${state.still}`;
-    if (signature === this.signature) return;
-    this.signature = signature;
+      this.hidden = false;
+    }
+    const hideNext = !canContinue;
+    if (this.nextHidden !== hideNext) {
+      this.next.classList.toggle("hidden", hideNext);
+      this.nextHidden = hideNext;
+    }
+    if (
+      state.stage === this.lastStage &&
+      state.frame === this.lastFrame &&
+      state.still === this.lastStill
+    )
+      return;
+    this.lastStage = state.stage;
+    this.lastFrame = state.frame;
+    this.lastStill = state.still;
     const scores = state.stage === "scores";
     renderRetainedNativeFrame(
       this.art,
@@ -99,7 +129,7 @@ export class NativeEnding {
         "enemyName/txt": this.result.names.red,
       },
       {
-        path: `${import.meta.env.BASE_URL}assets/ui/ending`,
+        path: ENDING_PATH,
         viewBox: "-360 -260 720 520",
         prefix: "ending",
         fit: true,

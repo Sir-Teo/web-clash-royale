@@ -26,6 +26,8 @@ export interface BuildingSprite {
     turret: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial[]>;
     front?: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial[]>;
     aim: number;
+    turretFrame: number;
+    frontFrame: number;
   };
 }
 export class BuildingLibrary {
@@ -190,6 +192,8 @@ export class BuildingLibrary {
         turret: makeLayer("turret", 0.01)!,
         front: makeLayer("front", 0.02),
         aim: team === "blue" ? 0 : 35,
+        turretFrame: asset.data.clips[`${team}-turret`].frames[0],
+        frontFrame: asset.data.clips[`${team}-front`]?.frames[0] ?? -1,
       };
     }
     return sprite;
@@ -234,19 +238,15 @@ export class BuildingLibrary {
         parts = sprite.king!;
       parts.turret.visible = false;
       if (parts.front) parts.front.visible = false;
-      const drawLayer = (
-        mesh: typeof sprite.mesh,
-        name: string,
-        frame: number,
-      ) => {
-        const clip = sprite.asset.data.clips[`${parts.team}-${name}`];
-        const index = clip.frames[Math.floor(frame) % clip.frames.length];
-        const nextGeom = spriteGeometry(sprite.asset, index);
-        if (mesh.geometry !== nextGeom) mesh.geometry = nextGeom;
-        if (mesh === sprite.mesh) sprite.frame = index;
-      };
-      if (!e.active) drawLayer(sprite.mesh, "sleep", time * sprite.clip.fps);
-      else if ((e.activation ?? 0) > 0) {
+      const clips = sprite.asset.data.clips;
+      if (!e.active) {
+        const sleepClip = clips[`${parts.team}-sleep`];
+        const idx = sleepClip.frames[Math.floor(time * sprite.clip.fps) % sleepClip.frames.length];
+        if (idx !== sprite.frame) {
+          sprite.mesh.geometry = spriteGeometry(sprite.asset, idx);
+          sprite.frame = idx;
+        }
+      } else if ((e.activation ?? 0) > 0) {
         const elapsed = KING_ACTIVATION_TIME - e.activation!;
         this.frame(
           sprite,
@@ -264,11 +264,27 @@ export class BuildingLibrary {
           );
           parts.turret.scale.x = angle < 0 ? -1 : 1;
         }
-        drawLayer(sprite.mesh, "base", time * sprite.clip.fps);
-        drawLayer(parts.turret, "turret", parts.aim);
+        const animTick = Math.floor(time * sprite.clip.fps);
+        const baseClip = clips[`${parts.team}-base`];
+        const baseIdx = baseClip.frames[animTick % baseClip.frames.length];
+        if (baseIdx !== sprite.frame) {
+          sprite.mesh.geometry = spriteGeometry(sprite.asset, baseIdx);
+          sprite.frame = baseIdx;
+        }
+        const turretClip = clips[`${parts.team}-turret`];
+        const turretIdx = turretClip.frames[Math.floor(parts.aim) % turretClip.frames.length];
+        if (turretIdx !== parts.turretFrame) {
+          parts.turret.geometry = spriteGeometry(sprite.asset, turretIdx);
+          parts.turretFrame = turretIdx;
+        }
         parts.turret.visible = true;
         if (parts.front) {
-          drawLayer(parts.front, "front", time * sprite.clip.fps);
+          const frontClip = clips[`${parts.team}-front`];
+          const frontIdx = frontClip.frames[animTick % frontClip.frames.length];
+          if (frontIdx !== parts.frontFrame) {
+            parts.front.geometry = spriteGeometry(sprite.asset, frontIdx);
+            parts.frontFrame = frontIdx;
+          }
           parts.front.visible = true;
         }
       }

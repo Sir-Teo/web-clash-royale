@@ -72,17 +72,27 @@ export function composeFilterColors(colors: readonly (readonly number[])[]) {
   };
 }
 
+interface PooledFilterMaterials {
+  materials: T.MeshBasicMaterial[];
+  add: T.Vector3;
+  multiply: T.Vector4;
+}
+
 interface FilteredSprite {
   sprite: AnimatedSprite;
+  originals: T.MeshBasicMaterial[];
   materials: T.MeshBasicMaterial[];
   add: T.Vector3;
   multiply: T.Vector4;
   layers: Map<SpriteFilterLayer, readonly number[]>;
 }
 
+const MAX_POOLED_PER_ASSET = 16;
+
 /** Compose simultaneous native color transforms without replacing each other's materials. */
 export class SpriteFilterStack {
   private sprites = new Map<number, FilteredSprite>();
+  private pool = new Map<readonly T.MeshBasicMaterial[], PooledFilterMaterials[]>();
 
   get state() {
     return [...this.sprites.entries()].map(([id, sprite]) => ({
@@ -105,18 +115,32 @@ export class SpriteFilterStack {
   ) {
     let filtered = this.sprites.get(id);
     if (filtered?.sprite !== sprite) {
-      if (filtered) this.release(filtered);
-      filtered = {
-        sprite,
-        materials: [],
-        add: new T.Vector3(),
-        multiply: new T.Vector4(1, 1, 1, 1),
-        layers: new Map(),
-      };
-      filtered.materials = filteredSpriteMaterials(
-        sprite.asset.materials,
-        filtered,
-      );
+      if (filtered) this.release(filtered, true);
+      const originals = sprite.asset.materials;
+      const bucket = this.pool.get(originals);
+      const reused = bucket && bucket.length > 0 ? bucket.pop()! : null;
+      if (reused) {
+        filtered = {
+          sprite,
+          originals,
+          materials: reused.materials,
+          add: reused.add,
+          multiply: reused.multiply,
+          layers: new Map(),
+        };
+      } else {
+        const add = new T.Vector3();
+        const multiply = new T.Vector4(1, 1, 1, 1);
+        const materials = filteredSpriteMaterials(originals, { add, multiply });
+        filtered = {
+          sprite,
+          originals,
+          materials,
+          add,
+          multiply,
+          layers: new Map(),
+        };
+      }
       sprite.mesh.material = filtered.materials;
       this.sprites.set(id, filtered);
     }
@@ -130,14 +154,19 @@ export class SpriteFilterStack {
     if (!filtered?.layers.delete(layer)) return;
     if (filtered.layers.size) this.compose(filtered);
     else {
-      this.release(filtered);
+      this.release(filtered, true);
       this.sprites.delete(id);
     }
   }
 
   clear() {
-    for (const filtered of this.sprites.values()) this.release(filtered);
+    for (const filtered of this.sprites.values()) this.release(filtered, false);
     this.sprites.clear();
+    for (const bucket of this.pool.values()) {
+      for (let i = 0; i < bucket.length; i++)
+        bucket[i].materials.forEach((material) => material.dispose());
+    }
+    this.pool.clear();
   }
 
   private compose(filtered: FilteredSprite) {
@@ -167,9 +196,26 @@ export class SpriteFilterStack {
     filtered.multiply.set(mr, mg, mb, ma);
   }
 
-  private release(filtered: FilteredSprite) {
+  private release(filtered: FilteredSprite, allowPool: boolean) {
     if (filtered.sprite.mesh.material === filtered.materials)
-      filtered.sprite.mesh.material = filtered.sprite.asset.materials;
+      filtered.sprite.mesh.material = filtered.originals;
+    if (allowPool) {
+      let bucket = this.pool.get(filtered.originals);
+      if (!bucket) {
+        bucket = [];
+        this.pool.set(filtered.originals, bucket);
+      }
+      if (bucket.length < MAX_POOLED_PER_ASSET) {
+        filtered.add.set(0, 0, 0);
+        filtered.multiply.set(1, 1, 1, 1);
+        bucket.push({
+          materials: filtered.materials,
+          add: filtered.add,
+          multiply: filtered.multiply,
+        });
+        return;
+      }
+    }
     filtered.materials.forEach((material) => material.dispose());
   }
 }
