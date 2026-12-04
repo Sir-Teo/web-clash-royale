@@ -4,6 +4,18 @@ import source from "./distant-target-data.json" with { type: "json" };
 export type NativeLane = 0 | 1 | 2;
 type Actor = Point & Pick<Entity, "nativeLane" | "nativeDistantMirrored">;
 
+const UNITS_PER_TILE = source.sourceUnitsPerTile;
+const UNITS_PER_CELL = source.sourceUnitsPerCell;
+const HALF_GRID_WIDTH = source.gridWidth / 2;
+const HINT_X_BIAS = source.hintXBias;
+const DIST_NUM = source.distanceNumerator;
+const DIST_DEN = source.distanceDenominator;
+const BOUNDARY_CELLS = source.boundaryCells;
+const MAX_INTERIOR_Y = source.gridHeight - source.boundaryCells;
+const INTERIOR_LANE_BIAS = source.interiorLaneBias;
+const BOUNDARY_LANE_BIAS = source.boundaryLaneBias;
+const EXPECTED_PRINCESSES = source.expectedPrincesses;
+
 // These tolerances only absorb browser coordinate translation noise, far below
 // one source coordinate or score unit. They do not quantize world movement.
 const sourceInteger = (value: number) => {
@@ -11,9 +23,9 @@ const sourceInteger = (value: number) => {
   return Math.abs(value - integer) <= 1e-7 ? integer : value;
 };
 const cell = (coordinate: number) =>
-  Math.trunc(sourceInteger(coordinate) / source.sourceUnitsPerCell);
+  Math.trunc(sourceInteger(coordinate) / UNITS_PER_CELL);
 const laneAt = (column: number): NativeLane =>
-  column < source.gridWidth / 2 ? 1 : 2;
+  column < HALF_GRID_WIDTH ? 1 : 2;
 
 /** Both archived maps have exactly mirrored positive lane cells confined to
  * their respective X halves. Their nearest-lane search reduces to this half
@@ -23,18 +35,17 @@ export function spawnLane(
   hintX?: number,
   mirrored?: true,
 ): NativeLane {
-  const sx = sourceInteger((mirrored ? 18 - x : x) * source.sourceUnitsPerTile);
+  const sx = sourceInteger((mirrored ? 18 - x : x) * UNITS_PER_TILE);
   let lane = laneAt(cell(sx));
   if (hintX !== undefined) {
     const hint = sourceInteger(
-      (mirrored ? 18 - hintX : hintX) * source.sourceUnitsPerTile,
+      (mirrored ? 18 - hintX : hintX) * UNITS_PER_TILE,
     );
     const hx = cell(hint),
-      gx5 = cell(sx + source.hintXBias);
-    const middle = source.gridWidth / 2;
+      gx5 = cell(sx + HINT_X_BIAS);
     const crossed =
-      (hint < sx && hx < middle && gx5 >= middle) ||
-      (hint > sx && hx > middle && gx5 <= middle);
+      (hint < sx && hx < HALF_GRID_WIDTH && gx5 >= HALF_GRID_WIDTH) ||
+      (hint > sx && hx > HALF_GRID_WIDTH && gx5 <= HALF_GRID_WIDTH);
     if (crossed && lane === laneAt(hx)) lane = (3 - lane) as NativeLane;
   }
   return mirrored ? ((3 - lane) as NativeLane) : lane;
@@ -44,30 +55,20 @@ export function distantTargetScore(
   actor: Actor,
   target: Point & Pick<Entity, "nativeLane">,
 ) {
-  const dx = sourceInteger(
-    Math.abs(actor.x - target.x) * source.sourceUnitsPerTile,
-  );
-  const dy = sourceInteger(
-    Math.abs(actor.y - target.y) * source.sourceUnitsPerTile,
-  );
+  const dx = sourceInteger(Math.abs(actor.x - target.x) * UNITS_PER_TILE);
+  const dy = sourceInteger(Math.abs(actor.y - target.y) * UNITS_PER_TILE);
   const distance =
     Math.max(dx, dy) +
-    Math.floor(
-      sourceInteger(
-        (Math.min(dx, dy) * source.distanceNumerator) /
-          source.distanceDenominator,
-      ),
-    );
+    Math.floor(sourceInteger((Math.min(dx, dy) * DIST_NUM) / DIST_DEN));
   // Keep the host's quantized boundary side after a guest's 180-degree view
   // rotation: truncation at exact half-cell boundaries is not symmetric.
   const y = actor.nativeDistantMirrored ? 32 - actor.y : actor.y;
-  const gridY = cell(y * source.sourceUnitsPerTile);
+  const gridY = cell(y * UNITS_PER_TILE);
   const bias =
     actor.nativeLane === target.nativeLane
-      ? gridY >= source.boundaryCells &&
-        gridY < source.gridHeight - source.boundaryCells
-        ? source.interiorLaneBias
-        : source.boundaryLaneBias
+      ? gridY >= BOUNDARY_CELLS && gridY < MAX_INTERIOR_Y
+        ? INTERIOR_LANE_BIAS
+        : BOUNDARY_LANE_BIAS
       : 0;
   return distance * distance - 2 * distance * bias - bias * bias;
 }
@@ -96,10 +97,10 @@ export function distantTarget(
     }
   }
   if (!winner) return;
-  const dx = (actor.x - winner.x) * source.sourceUnitsPerTile;
-  const dy = (actor.y - winner.y) * source.sourceUnitsPerTile;
+  const dx = (actor.x - winner.x) * UNITS_PER_TILE;
+  const dy = (actor.y - winner.y) * UNITS_PER_TILE;
   let score = dx * dx + dy * dy;
-  const partial = princessCount < source.expectedPrincesses;
+  const partial = princessCount < EXPECTED_PRINCESSES;
   if (princessCount <= 2) {
     if (princess0) {
       const candidateScore = distantTargetScore(actor, princess0);

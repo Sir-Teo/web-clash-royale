@@ -75,11 +75,17 @@ export class NativeDeathAudio {
     }
   }
   update(time: number, paused = false) {
-    if (!this.audio.enabled) this.reset();
+    if (this.pending.length === 0) return;
+    if (!this.audio.enabled) {
+      this.pending.length = 0;
+      return;
+    }
     if (paused) return;
-    const remaining: typeof this.pending = [];
-    for (const cue of this.pending) {
-      if (cue.time > time) remaining.push(cue);
+    const pending = this.pending;
+    let keep = 0;
+    for (let i = 0; i < pending.length; i++) {
+      const cue = pending[i];
+      if (cue.time > time) pending[keep++] = cue;
       else if (time - cue.time <= MAX_LATENESS)
         this.audio.play(cue.file, cue.volume, {
           pitch: cue.pitch,
@@ -87,7 +93,7 @@ export class NativeDeathAudio {
           maximum: cue.maximum,
         });
     }
-    this.pending = remaining;
+    pending.length = keep;
   }
   reset() {
     this.pending = [];

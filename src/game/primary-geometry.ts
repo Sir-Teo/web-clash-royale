@@ -32,12 +32,22 @@ export interface PrimaryViewerProfile {
   side: number;
 }
 
+import combatData from "./combat-data.json";
+
+const PROFILES = source.profiles as Record<string, PrimaryViewerProfile>;
+const PROFILE_BY_CARD: Record<string, PrimaryViewerProfile> = Object.create(null);
+for (const [key, traits] of Object.entries(combatData as Record<string, { source: string }>)) {
+  PROFILE_BY_CARD[key] = PROFILES[traits.source];
+}
+const KING_PROFILE = PROFILE_BY_CARD["king-tower"];
+const PRINCESS_PROFILE = PROFILE_BY_CARD["princess-tower"];
+
 export function primaryViewerProfile(
   viewer: Pick<Entity, "card" | "king">,
 ): PrimaryViewerProfile {
-  return source.profiles[
-    combatTraits(viewer).source as keyof typeof source.profiles
-  ];
+  if (viewer.card === "tower")
+    return viewer.king ? KING_PROFILE : PRINCESS_PROFILE;
+  return PROFILE_BY_CARD[viewer.card] ?? PROFILES[combatTraits(viewer).source];
 }
 
 export function primaryCandidateVisibleWithScore(

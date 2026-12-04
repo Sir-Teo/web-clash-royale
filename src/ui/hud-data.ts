@@ -43,12 +43,14 @@ export class CrownFeedback {
       this.reset(time, counts);
       return;
     }
-    for (const team of ["blue", "red"] as const) {
-      if (counts[team] > this.counts[team]) this.starts[team] = time;
-      if (this.starts[team] !== null && time - this.starts[team]! >= 100 / 30)
-        this.starts[team] = null;
-    }
-    this.counts = { ...counts };
+    if (counts.blue > this.counts.blue) this.starts.blue = time;
+    if (this.starts.blue !== null && time - this.starts.blue >= 100 / 30)
+      this.starts.blue = null;
+    if (counts.red > this.counts.red) this.starts.red = time;
+    if (this.starts.red !== null && time - this.starts.red >= 100 / 30)
+      this.starts.red = null;
+    this.counts.blue = counts.blue;
+    this.counts.red = counts.red;
     this.time = time;
   }
   frame(team: keyof CrownCounts, reducedMotion = false) {
@@ -73,24 +75,38 @@ export function hudParts(
   red = 99,
 ): Part[] {
   const name = landscape ? "HUD_rightMiddle_landscape" : "HUD_rightMiddle";
-  return data.clips[name].frames[0].flatMap((p) =>
-    p.shape !== -1
-      ? [p]
-      : data.clips[data.crowns[p.binding!]].frames[
-          p.binding === "starPlayer" ? blue : red
-        ].map((c) => ({
-          ...c,
-          binding: p.binding,
-          matrix: compose(p.matrix, c.matrix),
-          color: [
-            ...[0, 1, 2].map((i) =>
-              Math.min(255, p.color[i] + (c.color[i] * p.color[i + 4]) / 255),
-            ),
-            (p.color[3] * c.color[3]) / 255,
-            ...[4, 5, 6].map((i) => (p.color[i] * c.color[i]) / 255),
-          ],
-        })),
-  );
+  const root = data.clips[name].frames[0];
+  const out: Part[] = [];
+  for (let i = 0; i < root.length; i++) {
+    const p = root[i];
+    if (p.shape !== -1) {
+      out.push(p);
+      continue;
+    }
+    const frames = data.clips[data.crowns[p.binding!]].frames[
+      p.binding === "starPlayer" ? blue : red
+    ];
+    const pc = p.color;
+    for (let j = 0; j < frames.length; j++) {
+      const c = frames[j];
+      const cc = c.color;
+      out.push({
+        ...c,
+        binding: p.binding,
+        matrix: compose(p.matrix, c.matrix),
+        color: [
+          Math.min(255, pc[0] + (cc[0] * pc[4]) / 255),
+          Math.min(255, pc[1] + (cc[1] * pc[5]) / 255),
+          Math.min(255, pc[2] + (cc[2] * pc[6]) / 255),
+          (pc[3] * cc[3]) / 255,
+          (pc[4] * cc[4]) / 255,
+          (pc[5] * cc[5]) / 255,
+          (pc[6] * cc[6]) / 255,
+        ],
+      });
+    }
+  }
+  return out;
 }
 export function hudView(
   data: HudData,

@@ -11,7 +11,21 @@ export function facing(dx: number, dy: number) {
     flip: dx < 0,
   };
 }
-export function selectClip(
+const KIND_INDEX: Record<string, number> = {
+  idle: 0,
+  run: 1,
+  attack: 2,
+  attacking: 3,
+  charge: 4,
+  deploy: 5,
+  dash: 6,
+};
+const clipLookupCache = new WeakMap<
+  Record<string, AnimationClip>,
+  (AnimationClip | undefined)[]
+>();
+
+function resolveClip(
   clips: Record<string, AnimationClip>,
   team: Team,
   kind: string,
@@ -66,6 +80,29 @@ export function selectClip(
   }
   for (const key in clips) return clips[key];
   return undefined as unknown as AnimationClip;
+}
+
+export function selectClip(
+  clips: Record<string, AnimationClip>,
+  team: Team,
+  kind: string,
+  direction: number,
+): AnimationClip {
+  const kindIdx = KIND_INDEX[kind];
+  if (kindIdx !== undefined && direction >= 1 && direction <= 9) {
+    let table = clipLookupCache.get(clips);
+    if (!table) {
+      table = new Array(2 * 7 * 9);
+      clipLookupCache.set(clips, table);
+    }
+    const slot = ((team === "blue" ? 0 : 1) * 7 + kindIdx) * 9 + (direction - 1);
+    const cached = table[slot];
+    if (cached !== undefined) return cached;
+    const resolved = resolveClip(clips, team, kind, direction);
+    table[slot] = resolved;
+    return resolved;
+  }
+  return resolveClip(clips, team, kind, direction);
 }
 export function animationFrame(
   clip: AnimationClip,

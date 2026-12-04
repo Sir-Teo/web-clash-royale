@@ -445,10 +445,12 @@ const offlineUpdates = new OfflineUpdates(
   },
 );
 const matchHud = new NativeBattleHud($(".match-timer"), $(".match-crowns"));
-const crownCounts = () => ({
-  blue: battle.players.blue.crowns,
-  red: battle.players.red.crowns,
-});
+const hudCrownCounts = { blue: 0, red: 0 };
+const crownCounts = () => {
+  hudCrownCounts.blue = battle.players.blue.crowns;
+  hudCrownCounts.red = battle.players.red.crowns;
+  return hudCrownCounts;
+};
 const announcements = new NativeAnnouncements($("#battle-announcements"));
 const intro = new NativeIntro($("#battle-intro"));
 const elixir = new NativeElixir($("#elixir-hud"));
@@ -1045,6 +1047,9 @@ const matchTimerEl = $(".match-timer");
 const blueCrownsEl = $("#blue-crowns");
 const redCrownsEl = $("#red-crowns");
 const handEl = $("#hand");
+const handCaptionEl = $("#hand-caption");
+const replayClockEl = $("#replay-clock");
+const replayFrameFeedbackEl = $("#replay-frame-feedback");
 const nextCardImgEl = $("#next-card-img");
 const nextCardCostEl = $("#next-card-cost");
 const nextCardNativeEls = Array.from(
@@ -1262,15 +1267,12 @@ function updateBattleUI(force = false) {
   }
   nativeCards.updateHand(handEl, battle.time);
   if (screen === "replay" && replayData) {
-    const text = (selector: string, value: string) => {
-      setText($(selector), value);
-    };
-    if (!paused) setText($("#replay-frame-feedback"), "");
-    text("#hand-caption", "Tap a hand card or press 1–4 to inspect");
+    if (!paused) setText(replayFrameFeedbackEl, "");
+    setText(handCaptionEl, "Tap a hand card or press 1–4 to inspect");
     const elapsed = clock(battle.time);
     const duration = clock(replayData.duration * STEP);
     const complete = replayComplete(battle, replayData);
-    text("#replay-clock", `${elapsed} / ${duration}`);
+    setText(replayClockEl, `${elapsed} / ${duration}`);
     setAttribute(
       replaySeek,
       "aria-valuetext",
@@ -4463,15 +4465,19 @@ function showHelp(
   $("#help-done").onclick = back ?? closeModal;
 }
 
+const livingActorIds = new Set<number>();
 function updateCombatAudio() {
+  if (!combatAudio.hasPending) return;
+  const entities = battle.entities;
+  livingActorIds.clear();
+  for (let i = 0; i < entities.length; i++) {
+    const entity = entities[i];
+    if (entity.hp > 0) livingActorIds.add(entity.id);
+  }
   combatAudio.update(
     battle.time,
     !graphicsAvailable || paused || (multiplayer && !!network.room?.paused),
-    new Set(
-      battle.entities
-        .filter((entity) => entity.hp > 0)
-        .map((entity) => entity.id),
-    ),
+    livingActorIds,
   );
 }
 function processEvents() {
@@ -4482,7 +4488,11 @@ function processEvents() {
     return;
   }
   combatAudio.consume(battle.audioEvents, battle.seed, battle.time);
-  for (const ev of battle.events) {
+  const events = battle.events;
+  if (events.length === 0 || events[events.length - 1].id <= eventCursor)
+    return;
+  for (let i = 0; i < events.length; i++) {
+    const ev = events[i];
     if (ev.id <= eventCursor) continue;
     eventCursor = ev.id;
     deathAudio.queue(ev, battle.seed, battle.time, battle.nativeTowerLayout);
@@ -5275,7 +5285,7 @@ function frame(now: number) {
   announcements.update(battle, screen !== "lobby");
   intro.update(screen !== "lobby" && !battle.winner);
   if (screen !== "lobby") {
-    nativeCards.animateHand($("#hand"), battle.time);
+    nativeCards.animateHand(handEl, battle.time);
     // Crown feedback and its flights share one continuous clock through victory.
     // Switching from match time here would reset the final award after a seek.
     matchHud.update(battle, crownCounts(), arena.effectTime);

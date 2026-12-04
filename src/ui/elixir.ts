@@ -102,6 +102,7 @@ export class NativeElixir {
   private lastRateHidden: boolean | null = null;
   private lastBodyOpacity = "";
   private lastEndOpacity = "";
+  private lastBarWidth = NaN;
   private lastMaxOpacity = "";
   private lastGhostOpacity = "";
   private lastReqHidden: boolean | null = null;
@@ -190,6 +191,7 @@ export class NativeElixir {
     this.lastInteger = -1;
     this.lastBodyOpacity = "";
     this.lastEndOpacity = "";
+    this.lastBarWidth = NaN;
     this.lastMaxOpacity = "";
     this.lastGhostOpacity = "";
   }
@@ -356,23 +358,26 @@ export class NativeElixir {
     const unit = this.trackWidth / 10;
     const total = this.trackWidth + 54;
     const width = value * unit;
-    // Stretch the native center strip; preserve the curved right cap.
-    const bodyWidth = Math.max(0, width - 3.6 + 1.45);
-    this.setGroupAttr(
-      this.bodyGroups,
-      "transform",
-      `translate(-1.45 0) scale(${bodyWidth / 7.189453125} 1) translate(1.45 0)`,
-    );
+    if (width !== this.lastBarWidth) {
+      this.lastBarWidth = width;
+      // Stretch the native center strip; preserve the curved right cap.
+      const bodyWidth = Math.max(0, width - 3.6 + 1.45);
+      this.setGroupAttr(
+        this.bodyGroups,
+        "transform",
+        `translate(-1.45 0) scale(${bodyWidth / 7.189453125} 1) translate(1.45 0)`,
+      );
+      this.setGroupAttr(
+        this.endGroups,
+        "transform",
+        `translate(${width - 8.5447265625} 0)`,
+      );
+    }
     const bodyOp = value > 0 ? "1" : "0";
     if (bodyOp !== this.lastBodyOpacity) {
       this.setGroupAttr(this.bodyGroups, "opacity", bodyOp);
       this.lastBodyOpacity = bodyOp;
     }
-    this.setGroupAttr(
-      this.endGroups,
-      "transform",
-      `translate(${width - 8.5447265625} 0)`,
-    );
     const endOp = value > 0.09 ? "1" : "0";
     if (endOp !== this.lastEndOpacity) {
       this.setGroupAttr(this.endGroups, "opacity", endOp);

@@ -115,12 +115,15 @@ export class NativeBattleHud {
       );
       this.signatures.set(this.timerArt, timerSignature);
     }
-    const state = this.state;
-    const scoreSignature = `${state.landscape}:${state.blueFrame}:${state.redFrame}:${counts.blue}:${counts.red}`;
+    const landscape = this.landscape.matches;
+    const reduced = this.motion.matches;
+    const blueFrame = this.crowns.frame("blue", reduced);
+    const redFrame = this.crowns.frame("red", reduced);
+    const scoreSignature = `${landscape}:${blueFrame}:${redFrame}:${counts.blue}:${counts.red}`;
     if (this.signatures.get(this.scoreArt) !== scoreSignature) {
       renderRetainedNativeFrame(
         this.scoreArt,
-        hudView(this.data, state.landscape, state.blueFrame, state.redFrame),
+        hudView(this.data, landscape, blueFrame, redFrame),
         "display",
         0,
         {
@@ -129,15 +132,15 @@ export class NativeBattleHud {
         },
         {
           path: `${import.meta.env.BASE_URL}assets/ui/hud`,
-          viewBox: hudBox(state.landscape),
+          viewBox: hudBox(landscape),
           prefix: `${this.prefix}-score`,
           bind: true,
         },
       );
-      this.scoreArt.dataset.blueFrame = String(state.blueFrame);
-      this.scoreArt.dataset.redFrame = String(state.redFrame);
+      this.scoreArt.dataset.blueFrame = String(blueFrame);
+      this.scoreArt.dataset.redFrame = String(redFrame);
       this.score.classList.add("native-score-ready");
-      this.score.classList.toggle("landscape-score", state.landscape);
+      this.score.classList.toggle("landscape-score", landscape);
       this.score.setAttribute("role", "img");
       this.score.setAttribute(
         "aria-label",

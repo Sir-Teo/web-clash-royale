@@ -255,7 +255,7 @@ for (const viewer of ["blue", "red"])
     expect(errors).toEqual([]);
   });
 
-test("an unavailable Mirror remains disabled without repeated DOM writes", async ({
+test("an unavailable Mirror remains inspectable without repeated DOM writes", async ({
   page,
 }) => {
   await boot(page, "blue", false, true);
@@ -263,7 +263,8 @@ test("an unavailable Mirror remains disabled without repeated DOM writes", async
   await openReplay(page);
   const held = await quiet(page);
   const mirror = page.locator('#hand [data-native-card="mirror"]');
-  await expect(mirror).toBeDisabled();
+  await expect(mirror).toBeEnabled();
+  await expect(mirror).toHaveClass(/unaffordable/);
   await expect(mirror).toHaveAttribute("data-card-cost", "?");
   await assertQuietDom(page);
   expect(game(await state(page))).toEqual(game(held));

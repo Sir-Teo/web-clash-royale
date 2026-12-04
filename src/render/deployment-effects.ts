@@ -11,6 +11,8 @@ export interface DeploymentBurst {
   age: number;
 }
 
+const EMPTY_DEPLOY_BURSTS: DeploymentBurst[] = [];
+
 // Reuse per-entity lifecycle events. Card casts alone cannot locate individual
 // Archers or summoned Skeletons, and would duplicate feedback on peer snapshots.
 export class NativeDeploymentEffects {
@@ -24,8 +26,12 @@ export class NativeDeploymentEffects {
     seed: number,
     now: number,
   ): DeploymentBurst[] {
-    const bursts: DeploymentBurst[] = [];
-    for (const event of events) {
+    const len = events.length;
+    if (len === 0 || events[len - 1].id <= this.cursor)
+      return EMPTY_DEPLOY_BURSTS;
+    let bursts: DeploymentBurst[] | null = null;
+    for (let i = 0; i < len; i++) {
+      const event = events[i];
       if (event.id <= this.cursor) continue;
       this.cursor = event.id;
       if (event.phase !== "spawn") continue;
@@ -37,7 +43,7 @@ export class NativeDeploymentEffects {
         : entities.find((e) => e.id === event.actor && e.deploy > 0);
       const origin = event.origin ?? actor;
       if (!effect || !origin) continue;
-      bursts.push({
+      (bursts ??= []).push({
         effect,
         origin: { x: origin.x, y: origin.y },
         team: event.team,
@@ -45,6 +51,6 @@ export class NativeDeploymentEffects {
         age: Math.max(0, now - event.time),
       });
     }
-    return bursts;
+    return bursts ?? EMPTY_DEPLOY_BURSTS;
   }
 }

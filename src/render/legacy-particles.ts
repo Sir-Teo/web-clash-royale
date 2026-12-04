@@ -44,39 +44,46 @@ export class LegacyParticles {
   }
 
   update(dt: number) {
-    const before = this.particles.length;
-    for (const particle of this.particles) {
+    const particles = this.particles;
+    const before = particles.length;
+    if (before === 0) return;
+    let live = 0;
+    for (let i = 0; i < before; i++) {
+      const particle = particles[i];
       particle.life -= dt;
-      particle.velocity.y -= dt * 5;
-      particle.position.addScaledVector(particle.velocity, dt);
+      if (particle.life > 0) {
+        particle.velocity.y -= dt * 5;
+        particle.position.addScaledVector(particle.velocity, dt);
+        particles[live++] = particle;
+      }
     }
-    this.particles = this.particles.filter((particle) => particle.life > 0);
-    if (this.particles.length !== before) this.colorsDirty = true;
-    if (!this.particles.length) {
+    particles.length = live;
+    if (live !== before) this.colorsDirty = true;
+    if (live === 0) {
       if (this.mesh) this.mesh.visible = false;
       return;
     }
-    if (!this.mesh || this.mesh.instanceMatrix.count < this.particles.length) {
+    if (!this.mesh || this.mesh.instanceMatrix.count < live) {
       if (this.mesh) {
         this.scene.remove(this.mesh);
         this.mesh.dispose();
       }
-      const capacity = 2 ** Math.ceil(Math.log2(this.particles.length));
+      const capacity = 2 ** Math.ceil(Math.log2(live));
       this.mesh = new T.InstancedMesh(this.geometry, mat(0xffffff), capacity);
       this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       this.mesh.frustumCulled = false;
       this.scene.add(this.mesh);
       this.colorsDirty = true;
     }
-    for (let i = 0; i < this.particles.length; i++) {
-      const particle = this.particles[i];
+    for (let i = 0; i < live; i++) {
+      const particle = particles[i];
       const size = particle.size * Math.max(0, particle.life / particle.max);
       this.scale.setScalar(size);
       this.matrix.compose(particle.position, this.rotation, this.scale);
       this.mesh.setMatrixAt(i, this.matrix);
       if (this.colorsDirty) this.mesh.setColorAt(i, particle.color);
     }
-    this.mesh.count = this.particles.length;
+    this.mesh.count = live;
     this.mesh.visible = true;
     this.mesh.instanceMatrix.needsUpdate = true;
     if (this.colorsDirty) this.mesh.instanceColor!.needsUpdate = true;

@@ -50,10 +50,14 @@ export interface CombatTraits {
   } | null;
 }
 
+const TRAITS_BY_KEY = data as Record<string, CombatTraits>;
+const KING_TOWER_TRAITS = TRAITS_BY_KEY["king-tower"];
+const PRINCESS_TOWER_TRAITS = TRAITS_BY_KEY["princess-tower"];
+
 export function combatTraits(e: Pick<Entity, "card" | "king">): CombatTraits {
-  const key =
-    e.card === "tower" ? (e.king ? "king-tower" : "princess-tower") : e.card;
-  return (data as Record<string, CombatTraits>)[key];
+  if (e.card === "tower")
+    return e.king ? KING_TOWER_TRAITS : PRINCESS_TOWER_TRAITS;
+  return TRAITS_BY_KEY[e.card];
 }
 
 // Distances in these historical tables use 1,000 units per tile; speeds use 60.

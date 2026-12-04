@@ -18,14 +18,19 @@ export interface ContinuousBurst {
 }
 interface Track extends Point { activeAge: number; seen: number }
 
+const EMPTY_CONTINUOUS_BURSTS: ContinuousBurst[] = [];
+
 // Follow authored continuous emissions as each actor moves; rebuild only
 // particles still alive when a late peer snapshot first reaches the renderer.
 export class NativeContinuousEffects {
   private tracks = new Map<number, Track>();
   private epoch = 0;
+  get hasActive() {
+    return this.tracks.size > 0;
+  }
   reset() { this.tracks.clear(); }
   consume(entities: readonly Entity[], seed: number): ContinuousBurst[] {
-    const bursts: ContinuousBurst[] = [];
+    let bursts: ContinuousBurst[] | null = null;
     const epoch = ++this.epoch;
     let liveCount = 0;
     for (let i = 0; i < entities.length; i++) {
@@ -60,7 +65,7 @@ export class NativeContinuousEffects {
             ? Math.max(0, Math.min(1,
               (emission - previous.activeAge) / (activeAge - previous.activeAge)))
             : 1;
-          bursts.push({
+          (bursts ??= []).push({
             actor: entity.id,
             effect,
             component,
@@ -86,6 +91,6 @@ export class NativeContinuousEffects {
       for (const [id, track] of this.tracks)
         if (track.seen !== epoch) this.tracks.delete(id);
     }
-    return bursts;
+    return bursts ?? EMPTY_CONTINUOUS_BURSTS;
   }
 }

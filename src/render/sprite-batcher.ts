@@ -16,6 +16,7 @@ interface Group {
 /** Submit identical unfiltered animation frames once, while keeping each actor's pose. */
 export class SpriteBatcher {
   private batches = new Map<T.BufferGeometry, Batch>();
+  private activeBatches: Batch[] = [];
   private hidden: T.Mesh[] = [];
   private groups = new Map<T.BufferGeometry, Group>();
   private groupPool: Group[] = [];
@@ -89,7 +90,7 @@ export class SpriteBatcher {
       const depths = this.depths;
       for (let i = 0; i < count; i++) {
         const mesh = meshes[i];
-        mesh.updateWorldMatrix(true, false);
+        mesh.updateWorldMatrix(false, false);
         const m = mesh.matrixWorld.elements;
         depths[i] = m[12] * nx + m[13] * ny + m[14] * nz;
       }
@@ -116,6 +117,7 @@ export class SpriteBatcher {
       batch.mesh.instanceMatrix.needsUpdate = true;
       batch.mesh.visible = true;
       batch.lastUsed = this.frame;
+      this.activeBatches.push(batch);
     }
     for (let g = 0; g < activeGroups.length; g++) {
       const group = activeGroups[g];
@@ -138,7 +140,10 @@ export class SpriteBatcher {
     const hidden = this.hidden;
     for (let i = 0; i < hidden.length; i++) hidden[i].visible = true;
     hidden.length = 0;
-    for (const batch of this.batches.values()) batch.mesh.visible = false;
+    const activeBatches = this.activeBatches;
+    for (let i = 0; i < activeBatches.length; i++)
+      activeBatches[i].mesh.visible = false;
+    activeBatches.length = 0;
   }
 
   clear() {

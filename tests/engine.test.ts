@@ -5,6 +5,14 @@ const advance = (b: Battle, seconds: number) => {
   for (let i = 0; i < Math.round(seconds / STEP); i++) b.step();
 };
 describe("battle rules", () => {
+  it("finds distinct entity IDs outside the signed 32-bit range during a step", () => {
+    const battle = new Battle({ seed: 1, ai: false });
+    const ids = [1, 2 ** 32 + 1, 2 ** 31 + 1, -(2 ** 31) - 1];
+    for (let i = 0; i < ids.length; i++) battle.entities[i].id = ids[i];
+    battle["beginStepIndex"]();
+    for (let i = 0; i < ids.length; i++)
+      expect(battle["findEntity"](ids[i])).toBe(battle.entities[i]);
+  });
   it("deploys the archived three Goblins and four Skeletons for their card costs", () => {
     const battle = new Battle({ seed: 11, ai: false });
     battle.players.blue.hand[0] = "goblins";

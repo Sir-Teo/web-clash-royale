@@ -31,6 +31,10 @@ export class NativeColdFilter {
 
   constructor(private filters = new SpriteFilterStack()) {}
 
+  get hasActive() {
+    return this.actors.size > 0;
+  }
+
   get state() {
     return [...this.actors.entries()].map(([id, actor]) => ({
       id,
@@ -94,6 +98,10 @@ interface ColdStructure {
 export class NativeColdStructures {
   private actors = new Map<number, ColdStructure>();
   private active = new Set<number>();
+
+  get hasActive() {
+    return this.actors.size > 0;
+  }
 
   get state() {
     return [...this.actors.entries()]

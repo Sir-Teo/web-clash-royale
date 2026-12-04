@@ -241,7 +241,8 @@ export class BuildingLibrary {
       ) => {
         const clip = sprite.asset.data.clips[`${parts.team}-${name}`];
         const index = clip.frames[Math.floor(frame) % clip.frames.length];
-        mesh.geometry = spriteGeometry(sprite.asset, index);
+        const nextGeom = spriteGeometry(sprite.asset, index);
+        if (mesh.geometry !== nextGeom) mesh.geometry = nextGeom;
         if (mesh === sprite.mesh) sprite.frame = index;
       };
       if (!e.active) drawLayer(sprite.mesh, "sleep", time * sprite.clip.fps);

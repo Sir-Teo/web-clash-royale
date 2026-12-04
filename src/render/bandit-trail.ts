@@ -81,10 +81,16 @@ interface TrailSprite {
   materials: T.MeshBasicMaterial[];
 }
 
+const EMPTY_AFTERIMAGES: BanditAfterimage[] = [];
+
 export class NativeBanditTrail {
   private sprites = new Map<string, TrailSprite>();
   private activeKeys = new Set<string>();
-  private visible: BanditAfterimage[] = [];
+  private visible: BanditAfterimage[] = EMPTY_AFTERIMAGES;
+  private checkedEvents: readonly BattleEvent[] | null = null;
+  private checkedLength = 0;
+  private checkedLastId = -1;
+  private hasDashEvents = false;
 
   constructor(private scene: T.Scene) {}
 
@@ -94,8 +100,55 @@ export class NativeBanditTrail {
     events: readonly BattleEvent[], entities: readonly Entity[], time: number,
     asset: SpriteAsset | undefined, camera: T.Camera,
   ) {
-    this.visible = asset ? banditAfterimages(events, entities, time) : [];
-    if (this.visible.length === 0 && this.sprites.size === 0) return;
+    if (!asset) {
+      this.visible = EMPTY_AFTERIMAGES;
+      if (this.sprites.size === 0) return;
+    } else {
+      const len = events.length;
+      const lastId = len > 0 ? events[len - 1].id : -1;
+      if (
+        events !== this.checkedEvents ||
+        len !== this.checkedLength ||
+        lastId !== this.checkedLastId
+      ) {
+        if (
+          events === this.checkedEvents &&
+          !this.hasDashEvents &&
+          len >= this.checkedLength &&
+          (this.checkedLength === 0 ||
+            events[this.checkedLength - 1]?.id === this.checkedLastId)
+        ) {
+          for (let i = this.checkedLength; i < len; i++) {
+            const ef = events[i].effect;
+            if (ef === "dash-start:bandit" || ef === "dash-launch:bandit") {
+              this.hasDashEvents = true;
+              break;
+            }
+          }
+        } else {
+          let found = false;
+          for (let i = 0; i < len; i++) {
+            const ef = events[i].effect;
+            if (ef === "dash-start:bandit" || ef === "dash-launch:bandit") {
+              found = true;
+              break;
+            }
+          }
+          this.hasDashEvents = found;
+        }
+        this.checkedEvents = events;
+        this.checkedLength = len;
+        this.checkedLastId = lastId;
+      }
+      if (!this.hasDashEvents && this.sprites.size === 0) {
+        this.visible = EMPTY_AFTERIMAGES;
+        return;
+      }
+      this.visible = this.hasDashEvents
+        ? banditAfterimages(events, entities, time)
+        : EMPTY_AFTERIMAGES;
+      if (this.visible.length === 0 && this.sprites.size === 0) return;
+    }
     const active = this.activeKeys;
     active.clear();
     for (let i = 0; i < this.visible.length; i++) {
@@ -141,6 +194,10 @@ export class NativeBanditTrail {
       visual.materials.forEach((material) => material.dispose());
     }
     this.sprites.clear();
-    this.visible = [];
+    this.visible = EMPTY_AFTERIMAGES;
+    this.checkedEvents = null;
+    this.checkedLength = 0;
+    this.checkedLastId = -1;
+    this.hasDashEvents = false;
   }
 }

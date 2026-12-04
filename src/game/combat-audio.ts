@@ -66,6 +66,14 @@ export function combatAudioPlan(
   });
 }
 
+const OWNED_AUDIO_PHASES = new Set<string>([
+  "attack",
+  "spawn",
+  "summon",
+  "appear",
+  "hide",
+]);
+
 /** Presentation-only scheduling: source delays use the shared match clock. */
 export class NativeCombatAudio {
   private cursor = 0;
@@ -76,6 +84,9 @@ export class NativeCombatAudio {
   })[] = [];
   private lastPlayed = new Map<string, number>();
   constructor(private readonly audio: Pick<GameAudio, "enabled" | "play">) {}
+  get hasPending() {
+    return this.pending.length > 0;
+  }
   queueCharge(
     seed: number, team: Team, time: number, age: number,
     profile: "prince" | "dark-prince" | "battle-ram" = "prince",
@@ -84,26 +95,38 @@ export class NativeCombatAudio {
     // visible after a coalesced render or peer update.
     if (!this.audio.enabled || age >= 43 / 30) return;
     const origin = time + age;
-    for (const cue of combatAudioPlan(profile, "charge", seed, team))
-      this.pending.push({ ...cue, time: origin + cue.delay });
-    this.pending.sort((a, b) => a.time - b.time);
+    const plan = combatAudioPlan(profile, "charge", seed, team);
+    if (plan.length === 0) return;
+    for (let i = 0; i < plan.length; i++)
+      this.pending.push({ ...plan[i], time: origin + plan[i].delay });
+    if (this.pending.length > 1) this.pending.sort((a, b) => a.time - b.time);
   }
   consume(events: readonly CombatAudioEvent[], seed: number, now: number) {
-    for (const event of events) {
+    const len = events.length;
+    if (len === 0 || events[len - 1].id <= this.cursor) return;
+    let added = false;
+    for (let i = 0; i < len; i++) {
+      const event = events[i];
       if (event.id <= this.cursor) continue;
       this.cursor = event.id;
       if (event.phase === "death") {
-        if (event.actor !== undefined)
-          this.pending = this.pending.filter(
-            (cue) => cue.owner !== event.actor,
-          );
+        if (event.actor !== undefined && this.pending.length > 0) {
+          let keep = 0;
+          for (let j = 0; j < this.pending.length; j++)
+            if (this.pending[j].owner !== event.actor)
+              this.pending[keep++] = this.pending[j];
+          this.pending.length = keep;
+        }
         continue;
       }
       if (event.phase === "cancel") {
-        if (event.attack !== undefined)
-          this.pending = this.pending.filter(
-            (cue) => cue.attack !== event.attack,
-          );
+        if (event.attack !== undefined && this.pending.length > 0) {
+          let keep = 0;
+          for (let j = 0; j < this.pending.length; j++)
+            if (this.pending[j].attack !== event.attack)
+              this.pending[keep++] = this.pending[j];
+          this.pending.length = keep;
+        }
         continue;
       }
       const age = now - event.time;
@@ -112,31 +135,46 @@ export class NativeCombatAudio {
       // Deployment feedback is infrequent and must survive a short UI stall.
       // Shift the whole composition together so its follow-up keeps its spacing.
       const origin = event.phase === "spawn" && age > 0.5 ? now : event.time;
-      for (const cue of combatAudioPlan(
+      const plan = combatAudioPlan(
         event.profile,
         event.phase,
         seed ^ event.id,
         event.team,
-      ))
+      );
+      if (plan.length === 0) continue;
+      const pitchMult = (event.pitch ?? 1) * (event.pitchMultiplier ?? 1);
+      const rate = event.rate ?? 1;
+      const attack = event.phase === "attack" ? event.id : undefined;
+      const owner =
+        OWNED_AUDIO_PHASES.has(event.phase) || event.phase.startsWith("load-")
+          ? event.actor
+          : undefined;
+      for (let j = 0; j < plan.length; j++) {
+        const cue = plan[j];
         this.pending.push({
           ...cue,
-          pitch: cue.pitch * (event.pitch ?? 1) * (event.pitchMultiplier ?? 1),
-          time: origin + cue.delay / (event.rate ?? 1),
-          attack: event.phase === "attack" ? event.id : undefined,
-          owner: ["attack", "spawn", "summon", "appear", "hide"].includes(
-            event.phase,
-          ) || event.phase.startsWith("load-")
-            ? event.actor
-            : undefined,
+          pitch: cue.pitch * pitchMult,
+          time: origin + cue.delay / rate,
+          attack,
+          owner,
         });
+      }
+      added = true;
     }
-    this.pending.sort((a, b) => a.time - b.time);
+    if (added && this.pending.length > 1)
+      this.pending.sort((a, b) => a.time - b.time);
   }
   update(time: number, paused = false, livingActors?: ReadonlySet<number>) {
-    if (!this.audio.enabled) this.pending = [];
+    if (this.pending.length === 0) return;
+    if (!this.audio.enabled) {
+      this.pending.length = 0;
+      return;
+    }
     if (paused) return;
-    const remaining: typeof this.pending = [];
-    for (const cue of this.pending) {
+    const pending = this.pending;
+    let keep = 0;
+    for (let i = 0; i < pending.length; i++) {
+      const cue = pending[i];
       // A coalesced snapshot can omit an older death event. Current entity
       // liveness still prevents a delayed voice from outliving its owner.
       if (
@@ -146,7 +184,7 @@ export class NativeCombatAudio {
       )
         continue;
       if (cue.time > time) {
-        remaining.push(cue);
+        pending[keep++] = cue;
         continue;
       }
       if (
@@ -161,7 +199,7 @@ export class NativeCombatAudio {
       });
       if (playing && cue.repeat) this.lastPlayed.set(cue.group, cue.time);
     }
-    this.pending = remaining;
+    pending.length = keep;
   }
   reset() {
     this.cursor = 0;

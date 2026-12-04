@@ -12,8 +12,18 @@ const eligible = (e: Entity, team: Team, struck: readonly number[]) =>
   !(e.deploy <= 0 && e.burrow?.phase === "hidden") &&
   !struck.includes(e.id);
 const order = (a: Entity, b: Entity) => b.hp - a.hp || a.id - b.id;
-const contains = (point: Point, e: Entity, radius: number) =>
-  Math.hypot(e.x - point.x, e.y - point.y) < radius + e.radius;
+const contains = (point: Point, e: Entity, radius: number) => {
+  const reach = radius + e.radius;
+  const dx = e.x - point.x;
+  if (dx >= reach || dx <= -reach) return false;
+  const dy = e.y - point.y;
+  if (dy >= reach || dy <= -reach) return false;
+  const d2 = dx * dx + dy * dy;
+  const r2 = reach * reach;
+  if (d2 < r2 * (1 - 1e-12)) return true;
+  if (d2 > r2 * (1 + 1e-12)) return false;
+  return Math.hypot(dx, dy) < reach;
+};
 
 /** Exact live-pulse eligibility, current-health priority and ID tie break. */
 export function selectLightningTarget(
@@ -23,9 +33,21 @@ export function selectLightningTarget(
   entities: readonly Entity[],
   struck: readonly number[],
 ) {
-  return entities
-    .filter((e) => eligible(e, team, struck) && contains(point, e, radius))
-    .sort(order)[0];
+  let best: Entity | undefined;
+  for (let i = 0; i < entities.length; i++) {
+    const e = entities[i];
+    if (
+      e.hp <= 0 ||
+      e.team === team ||
+      (e.deploy <= 0 && e.burrow?.phase === "hidden") ||
+      (best && (e.hp < best.hp || (e.hp === best.hp && e.id > best.id))) ||
+      struck.includes(e.id) ||
+      !contains(point, e, radius)
+    )
+      continue;
+    best = e;
+  }
+  return best;
 }
 
 export function lightningStrikeSteps(area: AreaEffect) {

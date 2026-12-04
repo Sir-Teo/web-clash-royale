@@ -38,10 +38,13 @@ export class GameAudio {
   play(name: string, volume = 0.45, options: SoundOptions = {}) {
     if (!this.enabled) return;
     if (options.group) {
-      const voices = [...this.active.values()].filter(
-        (voice) => voice.group === options.group,
-      ).length;
-      if (options.maximum && voices >= options.maximum) return;
+      if (options.maximum) {
+        let voices = 0;
+        for (const voice of this.active.values()) {
+          if (voice.group === options.group && ++voices >= options.maximum)
+            return;
+        }
+      }
     } else {
       const now = performance.now();
       if (now - (this.last.get(name) ?? -1000) < 80) return;

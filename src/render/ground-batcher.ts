@@ -8,6 +8,7 @@ interface Batch {
 /** Draw troop shadows and team rings with one instance per marker. */
 export class GroundBatcher {
   private batches = new Map<T.Material, Batch>();
+  private activeBatches: Batch[] = [];
   private groups = new Map<T.Material, T.Mesh[]>();
   private hidden: T.Mesh[] = [];
 
@@ -48,7 +49,7 @@ export class GroundBatcher {
       }
       for (let i = 0; i < count; i++) {
         const mesh = meshes[i];
-        mesh.updateWorldMatrix(true, false);
+        mesh.updateWorldMatrix(false, false);
         batch.mesh.setMatrixAt(i, mesh.matrixWorld);
         mesh.visible = false;
         this.hidden.push(mesh);
@@ -56,6 +57,7 @@ export class GroundBatcher {
       batch.mesh.count = count;
       batch.mesh.instanceMatrix.needsUpdate = true;
       batch.mesh.visible = true;
+      this.activeBatches.push(batch);
       meshes.length = 0;
     }
   }
@@ -64,7 +66,10 @@ export class GroundBatcher {
     const hidden = this.hidden;
     for (let i = 0; i < hidden.length; i++) hidden[i].visible = true;
     hidden.length = 0;
-    for (const batch of this.batches.values()) batch.mesh.visible = false;
+    const activeBatches = this.activeBatches;
+    for (let i = 0; i < activeBatches.length; i++)
+      activeBatches[i].mesh.visible = false;
+    activeBatches.length = 0;
   }
 
   clear() {

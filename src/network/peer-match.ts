@@ -9,6 +9,9 @@ import { PEER_PROTOCOL } from "./protocol";
 import { snapshot } from "./perspective";
 import intro from "../ui/intro-settings.json";
 
+const MASKED_HAND = STARTER_DECK.slice(0, 4);
+const MASKED_QUEUE = STARTER_DECK.slice(4);
+
 /** Browser-owned match. Both players use the same validated command path. */
 export class PeerMatch {
   readonly room: RoomState;
@@ -94,23 +97,29 @@ export class PeerMatch {
   }
   private state() {
     if (!this.battle) return;
+    const base = snapshot(this.battle);
+    const countdownMs = Math.max(0, this.countdown * 1000);
+    const replay = this.battle.winner ? this.battle.exportReplay() : undefined;
     for (const team of ["blue", "red"] as const) {
-      const s = snapshot(this.battle);
-      s.players = {
-        ...s.players,
-        [other(team)]: {
-          elixir: 0,
-          crowns: s.players[other(team)].crowns,
-          hand: STARTER_DECK.slice(0, 4),
-          queue: STARTER_DECK.slice(4),
+      const opp = other(team);
+      const s = {
+        ...base,
+        players: {
+          ...base.players,
+          [opp]: {
+            elixir: 0,
+            crowns: base.players[opp].crowns,
+            hand: MASKED_HAND,
+            queue: MASKED_QUEUE,
+          },
         },
       };
       this.emit(team, {
         type: "state",
         matchId: this.room.matchId,
         state: s,
-        countdownMs: Math.max(0, this.countdown * 1000),
-        ...(this.battle.winner ? { replay: this.battle.exportReplay() } : {}),
+        countdownMs,
+        ...(replay ? { replay } : {}),
       });
     }
   }

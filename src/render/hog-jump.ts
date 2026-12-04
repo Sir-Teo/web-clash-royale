@@ -37,9 +37,14 @@ interface Track extends Point {
   seen: number;
 }
 
+const EMPTY_HOG_BURSTS: HogLandingBurst[] = [];
+
 export class NativeHogLandings {
   private tracks = new Map<number, Track>();
   private epoch = 0;
+  get hasActive() {
+    return this.tracks.size > 0;
+  }
   reset() {
     this.tracks.clear();
   }
@@ -48,7 +53,7 @@ export class NativeHogLandings {
     seed: number,
     now: number,
   ): HogLandingBurst[] {
-    const bursts: HogLandingBurst[] = [];
+    let bursts: HogLandingBurst[] | null = null;
     const epoch = ++this.epoch;
     let liveCount = 0;
     for (let idx = 0; idx < entities.length; idx++) {
@@ -86,7 +91,7 @@ export class NativeHogLandings {
       ) {
         const fraction = (bank - previous.y) / (entity.y - previous.y);
         previous.landings++;
-        bursts.push({
+        (bursts ??= []).push({
           effect,
           origin: {
             x: previous.x + (entity.x - previous.x) * fraction,
@@ -106,6 +111,6 @@ export class NativeHogLandings {
       for (const [id, track] of this.tracks)
         if (track.seen !== epoch) this.tracks.delete(id);
     }
-    return bursts;
+    return bursts ?? EMPTY_HOG_BURSTS;
   }
 }

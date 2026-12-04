@@ -4,6 +4,8 @@ import rage from "./rage-data.json" with { type: "json" };
 import iceWizard from "./ice-wizard-data.json" with { type: "json" };
 import { chargeRange, chargeSpeedMultiplier } from "./charge";
 
+const RAGE_SPEED = rage.speedMultiplier;
+const SLOW_SPEED = iceWizard.speedMultiplier;
 const clamp = (n: number, min: number, max: number) =>
   Math.max(min, Math.min(max, n));
 type MovingBody = Pick<
@@ -15,29 +17,35 @@ type MovingBody = Pick<
 export function advanceMovement(e: MovingBody, target: Point) {
   let x = target.x,
     y = target.y;
-  const crossing =
-    (e.y < 14.8 && target.y > 16) ||
-    (e.y > 17.2 && target.y < 16) ||
-    (e.y >= 14.8 && e.y <= 17.2);
-  if (crossing && !e.air && e.card !== "hog-rider") {
-    const bridge = e.x < 9 ? 4 : 14;
-    x = bridge;
-    y =
-      target.y < e.y ? (e.y > 17.2 ? 17.15 : 14.6) : e.y < 14.8 ? 14.85 : 17.4;
+  const oldX = e.x,
+    oldY = e.y;
+  if (
+    !e.air &&
+    e.card !== "hog-rider" &&
+    ((oldY < 14.8 && y > 16) ||
+      (oldY > 17.2 && y < 16) ||
+      (oldY >= 14.8 && oldY <= 17.2))
+  ) {
+    x = oldX < 9 ? 4 : 14;
+    y = y < oldY ? (oldY > 17.2 ? 17.15 : 14.6) : oldY < 14.8 ? 14.85 : 17.4;
   }
-  const dx = x - e.x,
-    dy = y - e.y,
+  const dx = x - oldX,
+    dy = y - oldY,
     d = Math.hypot(dx, dy);
   if (d < 0.001) return;
-  const speed =
-    e.speed *
-    (e.rage ? rage.speedMultiplier : 1) *
-    (e.slow ? iceWizard.speedMultiplier : 1) *
-    chargeSpeedMultiplier(e);
+  let speed = e.speed;
+  if (e.rage) speed *= RAGE_SPEED;
+  if (e.slow) speed *= SLOW_SPEED;
+  if (
+    e.chargeDistance !== undefined ||
+    e.card === "prince" ||
+    e.card === "dark-prince" ||
+    e.card === "battle-ram"
+  )
+    speed *= chargeSpeedMultiplier(e);
   const move = Math.min(d, speed * COMBAT_STEP);
-  const oldX = e.x, oldY = e.y;
-  e.x = clamp(e.x + (dx / d) * move, 0.5, 17.5);
-  e.y = clamp(e.y + (dy / d) * move, 0.6, 31.4);
+  e.x = clamp(oldX + (dx / d) * move, 0.5, 17.5);
+  e.y = clamp(oldY + (dy / d) * move, 0.6, 31.4);
   e.move += COMBAT_STEP;
   if (e.chargeDistance !== undefined) {
     const range = chargeRange(e.card);

@@ -50,14 +50,15 @@ export class NativeScreenShake {
     };
   }
   consume(events: readonly CombatAudioEvent[], seed: number, now: number) {
-    for (const event of events) {
+    const len = events.length;
+    if (len === 0 || events[len - 1].id <= this.cursor) return;
+    for (let i = 0; i < len; i++) {
+      const event = events[i];
       if (event.id <= this.cursor) continue;
       this.cursor = event.id;
-      for (const cue of screenShakePlan(
-        event.profile,
-        event.phase,
-        event.team,
-      )) {
+      const plan = screenShakePlan(event.profile, event.phase, event.team);
+      for (let j = 0; j < plan.length; j++) {
+        const cue = plan[j];
         const at = this.clock + event.time + cue.delay - now;
         if (at + cue.duration <= this.clock) continue;
         this.pending.push({ ...cue, at, seed: seed ^ event.id });
@@ -67,7 +68,7 @@ export class NativeScreenShake {
   update(delta: number, reduced = false) {
     if (reduced) {
       this.x = this.y = 0;
-      this.pending = [];
+      this.pending.length = 0;
       this.remaining = 0;
       return this.state;
     }
@@ -75,23 +76,27 @@ export class NativeScreenShake {
     // instead of executing another native motion step with a zero delta.
     if (delta <= 0) return this.state;
     this.x = this.y = 0;
-    const future: typeof this.pending = [];
-    for (const cue of this.pending) {
-      if (cue.at > this.clock + 1e-8) {
-        future.push(cue);
-        continue;
-      }
-      const remaining = cue.duration - Math.max(0, this.clock - cue.at);
-      if (remaining > 0) {
-        this.triggers++;
-        this.lastEffect = cue.effect;
-        if (remaining > this.remaining) {
-          this.remaining = remaining;
-          this.random = cue.seed | 0;
+    const pending = this.pending;
+    if (pending.length > 0) {
+      let keep = 0;
+      for (let i = 0; i < pending.length; i++) {
+        const cue = pending[i];
+        if (cue.at > this.clock + 1e-8) {
+          pending[keep++] = cue;
+          continue;
+        }
+        const remaining = cue.duration - Math.max(0, this.clock - cue.at);
+        if (remaining > 0) {
+          this.triggers++;
+          this.lastEffect = cue.effect;
+          if (remaining > this.remaining) {
+            this.remaining = remaining;
+            this.random = cue.seed | 0;
+          }
         }
       }
+      pending.length = keep;
     }
-    this.pending = future;
     if (this.remaining > 0) {
       this.random = (Math.imul(this.random, 1664525) + 1013904223) | 0;
       const angle =

@@ -175,10 +175,27 @@ export function applySnapshot(b: Battle, s: BattleSnapshot, team: Team) {
   b.projectiles = view.projectiles;
   b.areas = view.areas ?? [];
   b.events = view.events;
-  b.audioEvents = [
-    ...(view.audioEvents ?? []),
-    ...(view.lifecycleAudioEvents ?? []),
-  ].sort((a, b) => a.id - b.id);
+  const regularAudio = view.audioEvents;
+  const lifecycleAudio = view.lifecycleAudioEvents;
+  if (!lifecycleAudio || lifecycleAudio.length === 0) {
+    b.audioEvents = regularAudio ? regularAudio.slice() : [];
+  } else if (!regularAudio || regularAudio.length === 0) {
+    b.audioEvents = lifecycleAudio.slice();
+  } else {
+    const merged = new Array(regularAudio.length + lifecycleAudio.length);
+    let i = 0,
+      j = 0,
+      k = 0;
+    while (i < regularAudio.length && j < lifecycleAudio.length) {
+      merged[k++] =
+        regularAudio[i].id <= lifecycleAudio[j].id
+          ? regularAudio[i++]
+          : lifecycleAudio[j++];
+    }
+    while (i < regularAudio.length) merged[k++] = regularAudio[i++];
+    while (j < lifecycleAudio.length) merged[k++] = lifecycleAudio[j++];
+    b.audioEvents = merged;
+  }
   b.players = view.players;
   b.winner = view.winner;
   b.reason = view.reason;

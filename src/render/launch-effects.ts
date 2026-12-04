@@ -11,6 +11,8 @@ export interface LaunchBurst {
   age: number;
 }
 
+const EMPTY_LAUNCH_BURSTS: LaunchBurst[] = [];
+
 // Launch audio already has its own presentation ID. Its source position is
 // immutable, so snapshots can deliver a muzzle flash after the shooter moves.
 export class NativeLaunchEffects {
@@ -23,14 +25,18 @@ export class NativeLaunchEffects {
     seed: number,
     now: number,
   ): LaunchBurst[] {
-    const bursts: LaunchBurst[] = [];
-    for (const event of events) {
+    const len = events.length;
+    if (len === 0 || events[len - 1].id <= this.cursor)
+      return EMPTY_LAUNCH_BURSTS;
+    let bursts: LaunchBurst[] | null = null;
+    for (let i = 0; i < len; i++) {
+      const event = events[i];
       if (event.id <= this.cursor) continue;
       this.cursor = event.id;
       if (event.phase !== "launch" || !event.origin) continue;
       const effect = launchEffect(event.profile);
       if (!effect) continue;
-      bursts.push({
+      (bursts ??= []).push({
         effect,
         origin: event.origin,
         team: event.team,
@@ -38,6 +44,6 @@ export class NativeLaunchEffects {
         age: Math.max(0, now - event.time),
       });
     }
-    return bursts;
+    return bursts ?? EMPTY_LAUNCH_BURSTS;
   }
 }

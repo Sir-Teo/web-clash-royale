@@ -7,21 +7,23 @@ const FILES = ${JSON.stringify(files)};
 // available offline while fetching and storing its bytes just once.
 const group = (path, hash) => hash ? hash + ':' + path.slice(path.lastIndexOf('.')) : path;
 const GROUPS = new Map();
+const LOOKUP = new Map();
+const UNIQUE = [];
 for (const entry of FILES) {
   const [path, hash] = Array.isArray(entry) ? entry : [entry, null];
   const id = group(path, hash);
-  if (!GROUPS.has(id)) GROUPS.set(id, []);
-  GROUPS.get(id).push(path);
+  let paths = GROUPS.get(id);
+  if (!paths) {
+    paths = [];
+    GROUPS.set(id, paths);
+    const key = path + (hash ? '?v=' + hash : '');
+    LOOKUP.set(path, key);
+    UNIQUE.push([path, hash]);
+  } else {
+    LOOKUP.set(path, LOOKUP.get(paths[0]));
+  }
+  paths.push(path);
 }
-const LOOKUP = new Map();
-for (const [id, paths] of GROUPS) {
-  const first = FILES.find((entry) => Array.isArray(entry) && entry[0] === paths[0]);
-  const hash = first?.[1];
-  const key = paths[0] + (hash ? '?v=' + hash : '');
-  for (const path of paths) LOOKUP.set(path, key);
-}
-const UNIQUE = FILES.map((entry) => Array.isArray(entry) ? entry : [entry, null])
-  .filter(([path, hash]) => LOOKUP.get(path) === path + (hash ? '?v=' + hash : ''));
 
 async function matchesLegacy(response, hash) {
   const bytes = new Uint8Array(await crypto.subtle.digest(

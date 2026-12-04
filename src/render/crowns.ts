@@ -41,6 +41,7 @@ interface Flight {
 
 export class CrownEffects {
   private flights: Flight[] = [];
+  private ndc = new T.Vector3();
   constructor(
     private scene: T.Scene,
     private library: EffectLibrary,
@@ -103,16 +104,21 @@ export class CrownEffects {
     height: number,
     targetFor: (team: Team) => Point | null,
   ) {
-    this.flights = this.flights.filter((flight) => {
+    const flights = this.flights;
+    if (flights.length === 0) return;
+    let keep = 0;
+    for (let i = 0; i < flights.length; i++) {
+      const flight = flights[i];
       const age = time - flight.start;
       const mesh = flight.sprite.mesh;
       if (age >= CROWN_FLIGHT_SECONDS) {
         this.release(flight);
-        return false;
+        continue;
       }
+      flights[keep++] = flight;
       mesh.visible = age >= 0;
-      if (age < 0) return true;
-      const ndc = flight.origin.clone().project(camera);
+      if (age < 0) continue;
+      const ndc = this.ndc.copy(flight.origin).project(camera);
       const origin = {
         x: ((ndc.x + 1) * width) / 2,
         y: ((1 - ndc.y) * height) / 2,
@@ -142,7 +148,8 @@ export class CrownEffects {
         size * top + 4,
         height - size * bottom - 4,
       );
-      flight.screen = { x: pose.x, y: pose.y };
+      flight.screen.x = pose.x;
+      flight.screen.y = pose.y;
       mesh.position
         .set((pose.x / width) * 2 - 1, 1 - (pose.y / height) * 2, 0)
         .unproject(camera);
@@ -153,8 +160,8 @@ export class CrownEffects {
         ((pixels * unitsPerPixel) / nativeWidth) * pose.scale,
       );
       this.library.animate(flight.sprite, age, true);
-      return true;
-    });
+    }
+    flights.length = keep;
   }
   private release(flight: Flight) {
     this.scene.remove(flight.sprite.mesh);

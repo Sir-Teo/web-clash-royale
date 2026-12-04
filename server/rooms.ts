@@ -59,6 +59,8 @@ const validName = (name: unknown): name is string =>
   name.length <= 18 &&
   !/[\u0000-\u001f\u007f]/.test(name);
 const teams: Team[] = ["blue", "red"];
+const MASKED_HAND = STARTER_DECK.slice(0, 4);
+const MASKED_QUEUE = STARTER_DECK.slice(4);
 function tracePeer(peer: Peer, event: string, details: object = {}) {
   if (process.env.ARENA_NETWORK_TRACE !== "1") return;
   console.info(
@@ -115,23 +117,29 @@ export function attachRooms(
     broadcast(r, { type: "room", room: roomState(r) });
   function state(r: Room, only?: Player) {
     if (!r.battle) return;
+    const base = snapshot(r.battle);
+    const countdownMs = Math.max(0, r.startsAt - performance.now());
+    const replay = r.battle.winner ? r.battle.exportReplay() : undefined;
     for (const p of only ? [only] : r.players) {
-      const s = snapshot(r.battle);
+      const opp = other(p.team);
       // An opponent's next cards and elixir are private during the battle.
-      s.players = {
-        ...s.players,
-        [other(p.team)]: {
-          elixir: 0,
-          crowns: s.players[other(p.team)].crowns,
-          hand: STARTER_DECK.slice(0, 4),
-          queue: STARTER_DECK.slice(4),
+      const s = {
+        ...base,
+        players: {
+          ...base.players,
+          [opp]: {
+            elixir: 0,
+            crowns: base.players[opp].crowns,
+            hand: MASKED_HAND,
+            queue: MASKED_QUEUE,
+          },
         },
       };
       send(p.peer, {
         type: "state",
         state: s,
-        countdownMs: Math.max(0, r.startsAt - performance.now()),
-        ...(r.battle.winner ? { replay: r.battle.exportReplay() } : {}),
+        countdownMs,
+        ...(replay ? { replay } : {}),
       });
     }
   }

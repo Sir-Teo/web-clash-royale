@@ -17,11 +17,14 @@ const searchable = (text: string) =>
     .normalize("NFKD")
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
-const byName = (a: Card, b: Card) =>
-  a.name.localeCompare(b.name, "en", {
-    sensitivity: "base",
-    ignorePunctuation: true,
-  });
+const SEARCHABLE_NAMES = new Map<Card["id"], string>(
+  CARDS.map((card) => [card.id, searchable(card.name)]),
+);
+const nameCollator = new Intl.Collator("en", {
+  sensitivity: "base",
+  ignorePunctuation: true,
+});
+const byName = (a: Card, b: Card) => nameCollator.compare(a.name, b.name);
 const rarityRank: Record<Card["rarity"], number> = {
   Common: 0,
   Rare: 1,
@@ -40,7 +43,7 @@ export function collectionCards({
     (card) =>
       (kind === "all" || card.kind === kind) &&
       (cost === "all" || card.cost === cost) &&
-      searchable(card.name).includes(query),
+      (query === "" || SEARCHABLE_NAMES.get(card.id)!.includes(query)),
   );
   if (order === "name") return matches.sort(byName);
   if (order === "rarity" || order === "rarity-desc")

@@ -18,9 +18,30 @@ export function rotatedSpriteHeight(geometry: T.BufferGeometry, angle: number) {
   return positions.count ? high - low : 0;
 }
 
+export interface ParticleTailOut {
+  position: T.Vector3;
+  angle: number;
+  stretch: number;
+}
+const tmpTailDelta = new T.Vector3();
+
 // Native 0x7ad38: midpoint origin, projected direction and (B + D) / B stretch.
 // Camera-local XY gives the same distance ratio under our orthographic view.
 // The caller composes parent rotation/stretch BEFORE child emission rotation.
+export function particleTailPoseInto(
+  current: T.Vector3,
+  delayed: T.Vector3,
+  invView: T.Quaternion,
+  baseHeight: number,
+  out: ParticleTailOut,
+) {
+  tmpTailDelta.copy(current).sub(delayed).applyQuaternion(invView);
+  const distance = Math.hypot(tmpTailDelta.x, tmpTailDelta.y);
+  out.position.copy(current).add(delayed).multiplyScalar(0.5);
+  out.angle = baseHeight > 0 ? Math.atan2(tmpTailDelta.y, tmpTailDelta.x) : 0;
+  out.stretch = baseHeight > 0 ? (baseHeight + distance) / baseHeight : 1;
+}
+
 export function particleTailPose(
   current: T.Vector3,
   delayed: T.Vector3,

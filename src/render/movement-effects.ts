@@ -21,12 +21,17 @@ interface Track extends Point {
   seen: number;
 }
 
+const EMPTY_MOVEMENT_BURSTS: MovementBurst[] = [];
+
 // The archive names the footstep art, but not the animation marker cadence.
 // Distance-based emission is stable across display refresh rates and peers.
 export class NativeMovementEffects {
   private tracks = new Map<number, Track>();
   private epoch = 0;
   static readonly stride = 0.75;
+  get hasActive() {
+    return this.tracks.size > 0;
+  }
   reset() {
     this.tracks.clear();
   }
@@ -35,7 +40,7 @@ export class NativeMovementEffects {
     seed: number,
     now: number,
   ): MovementBurst[] {
-    const bursts: MovementBurst[] = [];
+    let bursts: MovementBurst[] | null = null;
     const epoch = ++this.epoch;
     let liveCount = 0;
     for (let idx = 0; idx < entities.length; idx++) {
@@ -96,7 +101,7 @@ export class NativeMovementEffects {
             (1 - previous.progress) / (progress - previous.progress),
           );
           previous.charge++;
-          bursts.push({
+          (bursts ??= []).push({
             actor: entity.id,
             effect: charge,
             origin: {
@@ -123,7 +128,7 @@ export class NativeMovementEffects {
             (i * NativeMovementEffects.stride - previous.carried) / distance,
           );
           previous.step++;
-          bursts.push({
+          (bursts ??= []).push({
             actor: entity.id,
             effect,
             origin: {
@@ -147,6 +152,6 @@ export class NativeMovementEffects {
       for (const [id, track] of this.tracks)
         if (track.seen !== epoch) this.tracks.delete(id);
     }
-    return bursts;
+    return bursts ?? EMPTY_MOVEMENT_BURSTS;
   }
 }

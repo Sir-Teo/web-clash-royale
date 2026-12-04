@@ -120,6 +120,7 @@ export class SpriteFilterStack {
       sprite.mesh.material = filtered.materials;
       this.sprites.set(id, filtered);
     }
+    if (filtered.layers.get(layer) === color) return;
     filtered.layers.set(layer, color);
     this.compose(filtered);
   }

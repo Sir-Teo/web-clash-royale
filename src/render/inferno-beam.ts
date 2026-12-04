@@ -26,6 +26,10 @@ export class NativeInfernoBeams {
 
   constructor(private scene: T.Scene, private effects: EffectLibrary) {}
 
+  get hasActive() {
+    return this.actors.size > 0;
+  }
+
   get state() {
     return [...this.actors.entries()].map(([id, actor]) => ({
       id,

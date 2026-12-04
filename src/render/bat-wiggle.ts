@@ -19,6 +19,10 @@ export class NativeBatWiggle {
 
   constructor(private filters = new SpriteFilterStack()) {}
 
+  get hasActive() {
+    return this.actors.size > 0;
+  }
+
   get state() {
     return [...this.actors.entries()].map(([id, actor]) => ({
       id,

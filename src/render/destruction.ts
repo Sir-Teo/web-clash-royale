@@ -3,7 +3,11 @@ import definitions from "./destruction-data.json";
 import { makeMaterial, effectMaterials, spriteGeometry } from "./sprites";
 import type { EffectLibrary } from "./effects";
 import type { Team } from "../game/engine";
-import { particleTailPose, rotatedSpriteHeight } from "./particle-tail";
+import {
+  particleTailPoseInto,
+  rotatedSpriteHeight,
+  type ParticleTailOut,
+} from "./particle-tail";
 
 type Emitter = (typeof definitions.emitters)[keyof typeof definitions.emitters];
 export type DeathEffect = keyof typeof definitions.effects;
@@ -185,8 +189,15 @@ export function destructionPlan(
     });
   });
 }
-export function debrisPose(p: DebrisPlan, age: number) {
-  const t = Math.max(0, age),
+interface DebrisPose {
+  x: number;
+  y: number;
+  z: number;
+  scale: number;
+  opacity: number;
+}
+function debrisPoseInto(p: DebrisPlan, age: number, out: DebrisPose) {
+  const t = age > 0 ? age : 0,
     e = p.emitter;
   // Native helper 0x7b554 subtracts Inertia from horizontal speed and integrates
   // Z using half the current-age gravity term. Nonzero inertia uses 16-ms steps
@@ -194,40 +205,45 @@ export function debrisPose(p: DebrisPlan, age: number) {
   // See reference/client/particle-physics-static-probe.json. Zero-inertia Z uses
   // the continuous limit; the native variable-frame correction is not retained.
   const step = 0.016;
-  const steps = e.inertia ? Math.floor(t / step + 1e-9) : 0;
-  const motionTime = e.inertia ? steps * step : t;
-  const speed = Math.hypot(p.vx, p.vz);
-  const movingSteps = e.inertia
-    ? Math.min(steps, Math.max(0, Math.ceil(speed / (e.inertia * step)) - 1))
-    : 0;
-  const distance = e.inertia
-    ? speed
+  let motionTime = t;
+  let distance = t;
+  if (e.inertia) {
+    const steps = Math.floor(t / step + 1e-9);
+    motionTime = steps * step;
+    const speed = Math.hypot(p.vx, p.vz);
+    const movingSteps = Math.min(
+      steps,
+      Math.max(0, Math.ceil(speed / (e.inertia * step)) - 1),
+    );
+    distance = speed
       ? (step *
           (movingSteps * speed -
             (e.inertia * step * movingSteps * (movingSteps + 1)) / 2)) /
         speed
-      : 0
-    : t;
+      : 0;
+  }
   const opacity = Math.min(
     1,
     e.fadeIn ? t / e.fadeIn : 1,
     e.fadeOut ? (p.life - t) / e.fadeOut : 1,
   );
-  return {
-    x: p.x + p.vx * distance,
-    z: p.z + p.vz * distance,
-    y: Math.max(
-      0.04,
-      e.height +
-        p.vy * motionTime +
-        (e.gravity * (motionTime ** 2 + (e.inertia ? motionTime * step : 0))) /
-          4,
-    ),
-    scale:
-      p.scale *
-      T.MathUtils.lerp(e.startScale, e.endScale, Math.min(1, t / p.life)),
-    opacity: Math.max(0, opacity),
-  };
+  const rawY =
+    e.height +
+    p.vy * motionTime +
+    (e.gravity * (motionTime * motionTime + (e.inertia ? motionTime * step : 0))) /
+      4;
+  out.x = p.x + p.vx * distance;
+  out.z = p.z + p.vz * distance;
+  out.y = rawY > 0.04 ? rawY : 0.04;
+  out.scale =
+    p.scale *
+    T.MathUtils.lerp(e.startScale, e.endScale, Math.min(1, t / p.life));
+  out.opacity = opacity > 0 ? opacity : 0;
+}
+export function debrisPose(p: DebrisPlan, age: number) {
+  const out: DebrisPose = { x: 0, y: 0, z: 0, scale: 0, opacity: 0 };
+  debrisPoseInto(p, age, out);
+  return out;
 }
 interface Debris {
   plan: DebrisPlan;
@@ -251,7 +267,7 @@ interface Instance {
   depth: number;
 }
 interface InstanceGroup {
-  key: string;
+  key: number;
   frame: number;
   ground: boolean;
   order: number;
@@ -286,18 +302,27 @@ function particleMaterial(texture: T.Texture, ground: boolean) {
 }
 export class DestructionEffects {
   private particles: Debris[] = [];
-  private batches = new Map<string, Batch>();
+  private batches = new Map<number, Batch>();
+  private visibleBatches: Batch[] = [];
   private materials = new Map<boolean, T.MeshBasicMaterial[]>();
-  private groups = new Map<string, InstanceGroup>();
+  private groups = new Map<number, InstanceGroup>();
   private activeGroups: InstanceGroup[] = [];
   private groupPool: InstanceGroup[] = [];
   private instancePool: Instance[] = [];
   private instanceUsed = 0;
   private normalVec = new T.Vector3();
   private delayedVec = new T.Vector3();
+  private invViewQuat = new T.Quaternion();
   private tailQuat = new T.Quaternion();
   private matrix = new T.Matrix4();
   private childRotation = new T.Matrix4();
+  private poseOut: DebrisPose = { x: 0, y: 0, z: 0, scale: 0, opacity: 0 };
+  private delayedPoseOut: DebrisPose = { x: 0, y: 0, z: 0, scale: 0, opacity: 0 };
+  private tailOut: ParticleTailOut = {
+    position: new T.Vector3(),
+    angle: 0,
+    stretch: 1,
+  };
   private clock = 0;
   private dirty = false;
   private viewQuaternion = new T.Quaternion();
@@ -415,7 +440,7 @@ export class DestructionEffects {
     }
   }
   private batch(
-    key: string,
+    key: number,
     frame: number,
     count: number,
     ground: boolean,
@@ -471,20 +496,26 @@ export class DestructionEffects {
       if (this.clock - p.start < p.plan.life) particles[liveCount++] = p;
     }
     particles.length = liveCount;
-    for (const batch of this.batches.values()) batch.mesh.visible = false;
+    for (let i = 0; i < this.visibleBatches.length; i++)
+      this.visibleBatches[i].mesh.visible = false;
+    this.visibleBatches.length = 0;
     const groups = this.groups;
     const activeGroups = this.activeGroups;
     const normal = this.normalVec.set(0, 0, 1).applyQuaternion(camera.quaternion);
     const groundScale = 1 / Math.max(0.1, Math.abs(normal.y));
     const asset = this.library.asset!;
     const clips = asset.data.clips;
+    let invViewReady = false;
+    const pose = this.poseOut;
+    const delayed = this.delayedPoseOut;
+    const tail = this.tailOut;
     this.instanceUsed = 0;
     for (let i = 0; i < liveCount; i++) {
       const p = particles[i];
       const age = this.clock - p.start;
       if (age < 0) continue;
-      const pose = debrisPose(p.plan, age),
-        clip = clips[p.plan.clip];
+      debrisPoseInto(p.plan, age, pose);
+      const clip = clips[p.plan.clip];
       const index = Math.floor(age * clip.fps);
       const frame =
         clip.frames[
@@ -492,15 +523,22 @@ export class DestructionEffects {
             ? index % clip.frames.length
             : Math.min(index, clip.frames.length - 1)
         ];
-      const order =
-        p.plan.layer === "Shadow"
-          ? 0.1
-          : p.plan.ground || p.plan.layer === "Ground"
-            ? 0.2
-            : p.plan.layer === "Base"
-              ? 0.5
-              : 2;
-      const key = `${frame}:${order}:${p.plan.ground ? 1 : 0}`;
+      const layer = p.plan.layer;
+      let order: number, orderCode: number;
+      if (layer === "Shadow") {
+        order = 0.1;
+        orderCode = 0;
+      } else if (p.plan.ground || layer === "Ground") {
+        order = 0.2;
+        orderCode = 1;
+      } else if (layer === "Base") {
+        order = 0.5;
+        orderCode = 2;
+      } else {
+        order = 2;
+        orderCode = 3;
+      }
+      const key = (frame << 3) | (orderCode << 1) | (p.plan.ground ? 1 : 0);
       let group = groups.get(key);
       if (!group) {
         const pooled = this.groupPool.pop();
@@ -555,25 +593,31 @@ export class DestructionEffects {
           );
           p.boundsFrame = frame;
         }
+        if (!invViewReady) {
+          this.invViewQuat.copy(camera.quaternion).invert();
+          invViewReady = true;
+        }
         // Evaluate both motion states by age, without a render-history buffer.
         // The delayed state stays at birth until its sampled age offset elapses.
-        const delayed = debrisPose(p.plan, age - p.plan.tailDelay);
-        const tail = particleTailPose(
+        debrisPoseInto(p.plan, age - p.plan.tailDelay, delayed);
+        particleTailPoseInto(
           position,
           this.delayedVec.set(
             p.origin.x + delayed.x,
             p.origin.y + delayed.y,
             p.origin.z + delayed.z,
           ),
-          camera.quaternion,
+          this.invViewQuat,
           p.boundsHeight!,
+          tail,
         );
         position.copy(tail.position);
         quaternion.multiply(this.tailQuat.setFromAxisAngle(Z_AXIS, tail.angle));
         scale.x *= tail.stretch;
         this.tails.active++;
         if (tail.stretch > 1) this.tails.stretched++;
-        this.tails.maxStretch = Math.max(this.tails.maxStretch, tail.stretch);
+        if (tail.stretch > this.tails.maxStretch)
+          this.tails.maxStretch = tail.stretch;
       }
       inst.childAngle = childAngle;
       inst.opacity = pose.opacity;
@@ -608,6 +652,7 @@ export class DestructionEffects {
       batch.mesh.instanceMatrix.needsUpdate = true;
       batch.opacity.needsUpdate = true;
       batch.lastUsed = this.clock;
+      this.visibleBatches.push(batch);
       instances.length = 0;
       this.groupPool.push(group);
     }
@@ -624,7 +669,7 @@ export class DestructionEffects {
       }
     }
   }
-  private removeBatch(key: string, batch: Batch) {
+  private removeBatch(key: number, batch: Batch) {
     this.scene.remove(batch.mesh);
     batch.mesh.geometry.dispose();
     batch.mesh.dispose();
@@ -632,6 +677,7 @@ export class DestructionEffects {
   }
   clear() {
     for (const [key, batch] of this.batches) this.removeBatch(key, batch);
+    this.visibleBatches.length = 0;
     for (const materials of this.materials.values())
       materials.forEach((m) => m.dispose());
     this.materials.clear();

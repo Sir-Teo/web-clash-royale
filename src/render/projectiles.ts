@@ -8,7 +8,20 @@ import { arrowOffsets } from "./arrow-volley";
 export interface ProjectileVisual {
   object: T.Group;
   sprites: EffectSprite[];
+  groundDrop: boolean;
 }
+const tmpTangent = new T.Vector3();
+const tmpInvQuat = new T.Quaternion();
+const ARROW_STYLES = new Set(["arrow", "arrows", "archers", "x-bow"]);
+const BOMB_STYLES = new Set(["bomber", "balloon"]);
+const CANNON_STYLES = new Set(["cannon", "cannonball", "royal-giant"]);
+const SHADOW_SPRITES = new Set([
+  "projectile_shadow_rocket",
+  "log_projectile_shadow",
+  "bowler_projectile_shadow",
+  "Barrel_shadow",
+  "projectile_arrow_shadow",
+]);
 export function rocketFlightPoint(p: Projectile, seconds: number) {
   const duration = Math.hypot(p.tx - p.x, p.ty - p.y) / (p.speed ?? 1);
   const t = T.MathUtils.clamp(seconds / Math.max(duration, 1e-8), 0, 1);
@@ -52,42 +65,43 @@ export function executionerFlightPoint(p: Projectile, seconds: number) {
     p.fromHeight ?? 3, p.y + uy * offset - 16);
 }
 export function projectileArt(p: Projectile) {
-  if (["arrow", "arrows", "archers", "x-bow"].includes(p.style))
+  const style = p.style;
+  if (ARROW_STYLES.has(style))
     return p.team === "blue"
       ? "projectile_arrow_basic"
       : "projectile_arrow_basic_enemy";
-  if (p.style === "mortar") return "catapult_projectile1";
-  if (p.style === "bomb-tower") return "projectile_bomb";
-  if (p.style === "spear-goblins") return "projectile_spear_360";
-  if (p.style === "dart-goblin") return "projectile_arrow_basic";
-  if (p.style === "ice-wizard") return "ice_wizard_projectile";
-  if (p.style === "ice-spirit") return "projectile_icespirit";
-  if (p.style === "fire-spirits") return "projectile_firespirit";
-  if (p.style === "princess") return "projectile_princess";
-  if (p.style === "bomb") return `balloon_bomb_${p.team}`;
-  if (p.style === "giant-skeleton-bomb")
+  if (style === "mortar") return "catapult_projectile1";
+  if (style === "bomb-tower") return "projectile_bomb";
+  if (style === "spear-goblins") return "projectile_spear_360";
+  if (style === "dart-goblin") return "projectile_arrow_basic";
+  if (style === "ice-wizard") return "ice_wizard_projectile";
+  if (style === "ice-spirit") return "projectile_icespirit";
+  if (style === "fire-spirits") return "projectile_firespirit";
+  if (style === "princess") return "projectile_princess";
+  if (style === "bomb") return `balloon_bomb_${p.team}`;
+  if (style === "giant-skeleton-bomb")
     return `giant_skeleton_bomb_${p.team}`;
-  if (["bomber", "balloon"].includes(p.style)) return "projectile_bomb";
-  if (["cannon", "cannonball", "royal-giant"].includes(p.style))
+  if (BOMB_STYLES.has(style)) return "projectile_bomb";
+  if (CANNON_STYLES.has(style))
     return "projectile_cannonball_large";
-  if (p.style === "musketeer" || p.style === "three-musketeers" || p.style === "mega-minion")
+  if (style === "musketeer" || style === "three-musketeers" || style === "mega-minion")
     return "projectile_cannonball_small";
-  if (p.style === "fireball") return "fireball_projectile1";
-  if (p.style === "rocket") return "projectile_rocket";
-  if (p.style === "goblin-barrel") return "spell_goblin_barrel_projectile";
-  if (p.style === "log-launch") return "log_projectile";
-  if (p.style === "log")
+  if (style === "fireball") return "fireball_projectile1";
+  if (style === "rocket") return "projectile_rocket";
+  if (style === "goblin-barrel") return "spell_goblin_barrel_projectile";
+  if (style === "log-launch") return "log_projectile";
+  if (style === "log")
     return p.team === "blue"
       ? "log_roll_projectile"
       : "log_roll_projectile_red";
-  if (p.style === "bowler") return "bowler_projectile";
-  if (p.style === "executioner") return "executioner_projectile";
-  if (p.style === "sparky") return "zapMachine_projectile";
-  if (p.style === "rage-bottle") return "rage_bottle_fall";
-  if (p.style === "baby-dragon") return "dragon_projectile";
-  if (p.style === "wizard") return "fireball_small";
-  if (p.style === "lava-hound" || p.style === "lava-pup") return "particle_coal1";
-  if (p.style === "witch" || p.style === "minions" || p.style === "minion-horde") return "Tower_projectile1";
+  if (style === "bowler") return "bowler_projectile";
+  if (style === "executioner") return "executioner_projectile";
+  if (style === "sparky") return "zapMachine_projectile";
+  if (style === "rage-bottle") return "rage_bottle_fall";
+  if (style === "baby-dragon") return "dragon_projectile";
+  if (style === "wizard") return "fireball_small";
+  if (style === "lava-hound" || style === "lava-pup") return "particle_coal1";
+  if (style === "witch" || style === "minions" || style === "minion-horde") return "Tower_projectile1";
   return null;
 }
 export function makeProjectile(
@@ -140,9 +154,15 @@ export function makeProjectile(
       sprites.push(shadow);
     }
   }
-  if (!sprites.length && !["zap", "tesla"].includes(p.style))
+  if (!sprites.length && p.style !== "zap" && p.style !== "tesla")
     sphere(object, 0, 0, 0, p.style === "fireball" ? 0.4 : 0.14, 0xffc561);
-  return { object, sprites };
+  const groundDrop = sprites.some(
+    (sprite) =>
+      sprite.name.startsWith("balloon_bomb_") ||
+      sprite.name.startsWith("giant_skeleton_bomb_") ||
+      sprite.name === "rage_bottle_fall",
+  );
+  return { object, sprites, groundDrop };
 }
 export function updateProjectile(
   v: ProjectileVisual,
@@ -152,7 +172,7 @@ export function updateProjectile(
   target?: Entity,
 ) {
   v.object.visible =
-    !(p.delay && p.delay > 1e-8) && !["zap", "tesla"].includes(p.style);
+    !(p.delay && p.delay > 1e-8) && p.style !== "zap" && p.style !== "tesla";
   const progress = T.MathUtils.clamp(1 - p.remaining / p.duration, 0, 1);
   // Version-1 replays do not have a flight point; preserve their visual path.
   const tx = p.flight ? p.tx : (target?.x ?? p.tx),
@@ -166,100 +186,101 @@ export function updateProjectile(
       Math.sin(progress * Math.PI) * arc,
     (p.flight?.y ?? T.MathUtils.lerp(p.y, ty, progress)) - 16,
   );
-  if (v.sprites.some((sprite) => sprite.name.startsWith("balloon_bomb_") ||
-      sprite.name.startsWith("giant_skeleton_bomb_") ||
-      sprite.name === "rage_bottle_fall"))
+  if (v.groundDrop)
     // The native clip already contains the drop and landing. Anchor it on
     // the ground so the generic projectile arc doesn't move it a second time.
     v.object.position.y = 0.2;
-  const tangent = new T.Vector3(
+  tmpTangent.set(
     tx - p.x,
     toHeight - fromHeight + Math.cos(progress * Math.PI) * Math.PI * arc,
     ty - p.y,
   );
-  tangent.applyQuaternion(camera.quaternion.clone().invert());
-  const angle = Math.atan2(tangent.y, tangent.x);
-  for (const sprite of v.sprites) {
-    if (
-      sprite.name === "projectile_shadow_rocket" ||
-      sprite.name === "log_projectile_shadow" ||
-      sprite.name === "bowler_projectile_shadow" ||
-      sprite.name === "Barrel_shadow" ||
-      sprite.name === "projectile_arrow_shadow"
-    ) {
+  tmpTangent.applyQuaternion(tmpInvQuat.copy(camera.quaternion).invert());
+  const angle = Math.atan2(tmpTangent.y, tmpTangent.x);
+  const sprites = v.sprites;
+  for (let i = 0; i < sprites.length; i++) {
+    const sprite = sprites[i];
+    const name = sprite.name;
+    if (SHADOW_SPRITES.has(name)) {
       sprite.mesh.position.set(0, -v.object.position.y + 0.045, 0);
       sprite.mesh.rotation.set(-Math.PI / 2, 0, 0);
       sprite.mesh.scale.setScalar(1.25);
       continue;
     }
     sprite.mesh.quaternion.copy(camera.quaternion);
-    if (sprite.name.includes("arrow_basic")) {
+    if (name.includes("arrow_basic")) {
       library.frame(sprite, 7);
       sprite.mesh.rotateZ(angle);
-    } else if (sprite.name === "projectile_spear_360") {
+    } else if (name === "projectile_spear_360") {
       library.frame(sprite, 4);
       sprite.mesh.rotateZ(angle + Math.PI / 2);
-    } else if (sprite.name === "fireball_projectile1") {
+    } else if (name === "fireball_projectile1") {
       library.frame(sprite, 7);
       sprite.mesh.rotateZ(angle);
       sprite.mesh.scale.setScalar(1.4);
-    } else if (sprite.name === "projectile_rocket") {
+    } else if (name === "projectile_rocket") {
       // The source's 60 frames turn the missile in 3D. Its first frame gives
       // the clearest silhouette; align that nose with the projected flight.
       library.frame(sprite, 0);
       sprite.mesh.rotateZ(angle - Math.PI / 2);
       sprite.mesh.scale.setScalar(1.25);
-    } else if (sprite.name === "log_projectile") {
+    } else if (name === "log_projectile") {
       library.frame(sprite, 0);
       sprite.mesh.rotateZ(angle - Math.PI / 2);
       sprite.mesh.scale.setScalar(1.25);
-    } else if (sprite.name === "spell_goblin_barrel_projectile") {
+    } else if (name === "spell_goblin_barrel_projectile") {
       library.animate(sprite, p.elapsed ?? progress * p.duration, true);
       sprite.mesh.rotateZ(angle - Math.PI / 2);
       sprite.mesh.scale.setScalar(1.35);
-    } else if (sprite.name.startsWith("log_roll_projectile")) {
+    } else if (name.startsWith("log_roll_projectile")) {
       library.animate(sprite, p.elapsed ?? 0, true);
       sprite.mesh.scale.setScalar(1.4);
-    } else if (sprite.name === "bowler_projectile") {
+    } else if (name === "bowler_projectile") {
       library.animate(sprite, p.elapsed ?? 0, true);
       sprite.mesh.scale.setScalar(1.3);
-    } else if (sprite.name === "catapult_projectile1") {
+    } else if (name === "catapult_projectile1") {
       library.animate(sprite, p.elapsed ?? 0, true);
       sprite.mesh.scale.setScalar(1.1);
-    } else if (sprite.name === "executioner_projectile") {
+    } else if (name === "executioner_projectile") {
       library.animate(sprite, p.elapsed ?? 0, true);
       sprite.mesh.scale.setScalar(1.1);
-    } else if (sprite.name === "zapMachine_projectile") {
+    } else if (name === "zapMachine_projectile") {
       library.animate(sprite, p.elapsed ?? 0, true);
       sprite.mesh.rotateZ(angle);
       sprite.mesh.scale.setScalar(1.1);
-    } else if (sprite.name === "rage_bottle_fall") {
+    } else if (name === "rage_bottle_fall") {
       library.animate(sprite, p.elapsed ?? 0);
-    } else if (["fireball_small", "Tower_projectile1"].includes(sprite.name)) {
+    } else if (name === "fireball_small" || name === "Tower_projectile1") {
       library.animate(sprite, p.elapsed ?? progress * p.duration, true);
       sprite.mesh.rotateZ(angle);
       sprite.mesh.scale.setScalar(p.style === "minions" || p.style === "minion-horde" ? 0.22 : 0.45);
-    } else if (sprite.name === "ice_wizard_projectile" ||
-      sprite.name === "projectile_icespirit" ||
-      sprite.name === "projectile_firespirit") {
+    } else if (
+      name === "ice_wizard_projectile" ||
+      name === "projectile_icespirit" ||
+      name === "projectile_firespirit"
+    ) {
       library.animate(sprite, p.elapsed ?? progress * p.duration, true);
       sprite.mesh.rotateZ(angle);
       sprite.mesh.scale.setScalar(0.65);
-    } else if (sprite.name === "projectile_princess") {
+    } else if (name === "projectile_princess") {
       library.animate(sprite, p.elapsed ?? progress * p.duration, true);
       sprite.mesh.rotateZ(angle);
       sprite.mesh.scale.setScalar(0.8);
-    } else if (sprite.name === "projectile_bomb") {
-      sprite.mesh.rotateZ(["bomber", "bomb-tower"].includes(p.style) ? progress * Math.PI * 2 : 0);
+    } else if (name === "projectile_bomb") {
+      sprite.mesh.rotateZ(
+        p.style === "bomber" || p.style === "bomb-tower"
+          ? progress * Math.PI * 2
+          : 0,
+      );
       sprite.mesh.scale.setScalar(p.style === "balloon" ? 0.85 : 0.6);
-    } else if (sprite.name === "particle_coal1") {
+    } else if (name === "particle_coal1") {
       library.animate(sprite, p.elapsed ?? progress * p.duration, true);
       sprite.mesh.scale.setScalar(p.style === "lava-hound" ? 0.7 : 0.45);
-    } else if (sprite.name.startsWith("balloon_bomb_")) {
+    } else if (name.startsWith("balloon_bomb_")) {
       // Native attack_start/attack_end spans 31 frames at 30 FPS. Play once
       // during the existing death-bomb flight; replay rules own its duration.
       library.animate(sprite, p.elapsed ?? progress * p.duration);
-    } else if (sprite.name.startsWith("giant_skeleton_bomb_")) {
+    } else if (name.startsWith("giant_skeleton_bomb_")) {
       library.animate(sprite, p.elapsed ?? progress * p.duration);
       sprite.mesh.scale.setScalar(1.25);
     } else library.animate(sprite, p.elapsed ?? progress * p.duration, true);

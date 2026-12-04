@@ -8,7 +8,7 @@ import {
   healthView,
   type HealthData,
 } from "../ui/health-data";
-import { freezeNativeArtwork, renderNativeFrame } from "../ui/native";
+import { freezeNativeArtwork, renderRetainedNativeFrame } from "../ui/native";
 import {
   makeMaterial,
   spriteGeometry,
@@ -37,6 +37,7 @@ interface TowerHealthCache {
   shield: number;
   maxShield: number;
   signature: string;
+  prefix: string;
   art: HTMLElement | null;
 }
 const rgba = (c: number) =>
@@ -312,7 +313,8 @@ export class HealthLibrary {
       host.append(art);
     }
     const hpStr = String(hpCeil);
-    renderNativeFrame(
+    const prefix = cached?.prefix ?? `health-tower-${++this.serial}`;
+    renderRetainedNativeFrame(
       art,
       healthView(this.data, state.name, e.hp / e.maxHp, state.frame),
       "display",
@@ -321,7 +323,7 @@ export class HealthLibrary {
       {
         path: `${import.meta.env.BASE_URL}assets/ui/health`,
         viewBox: healthBox(state.name),
-        prefix: `health-tower-${++this.serial}`,
+        prefix,
       },
     );
     if (!cached) {
@@ -353,6 +355,7 @@ export class HealthLibrary {
         shield,
         maxShield,
         signature,
+        prefix,
         art,
       });
     }

@@ -35,25 +35,36 @@ export function healthParts(
   ratio: number,
   rootFrame = 0,
 ): Part[] {
-  return data.clips[name].frames[rootFrame].flatMap((p) =>
-    p.shape !== -1
-      ? [p]
-      : data.clips[data.bars[name]].frames[healthFrame(ratio)].map((child) => ({
-          ...child,
-          binding: p.binding,
-          matrix: healthMatrix(p.matrix, child.matrix),
-          color: [
-            ...[0, 1, 2].map((i) =>
-              Math.min(
-                255,
-                p.color[i] + (child.color[i] * p.color[4 + i]) / 255,
-              ),
-            ),
-            (p.color[3] * child.color[3]) / 255,
-            ...[4, 5, 6].map((i) => (p.color[i] * child.color[i]) / 255),
-          ],
-        })),
-  );
+  const root = data.clips[name].frames[rootFrame];
+  const out: Part[] = [];
+  for (let i = 0; i < root.length; i++) {
+    const p = root[i];
+    if (p.shape !== -1) {
+      out.push(p);
+      continue;
+    }
+    const barParts = data.clips[data.bars[name]].frames[healthFrame(ratio)];
+    const pc = p.color;
+    for (let j = 0; j < barParts.length; j++) {
+      const child = barParts[j];
+      const cc = child.color;
+      out.push({
+        ...child,
+        binding: p.binding,
+        matrix: healthMatrix(p.matrix, child.matrix),
+        color: [
+          Math.min(255, pc[0] + (cc[0] * pc[4]) / 255),
+          Math.min(255, pc[1] + (cc[1] * pc[5]) / 255),
+          Math.min(255, pc[2] + (cc[2] * pc[6]) / 255),
+          (pc[3] * cc[3]) / 255,
+          (pc[4] * cc[4]) / 255,
+          (pc[5] * cc[5]) / 255,
+          (pc[6] * cc[6]) / 255,
+        ],
+      });
+    }
+  }
+  return out;
 }
 export function healthView(
   data: HealthData,

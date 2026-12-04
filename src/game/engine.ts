@@ -362,7 +362,35 @@ export interface EngineOptions {
   ai?: boolean;
 }
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const distLt = (ax: number, ay: number, bx: number, by: number, limit: number) => {
+  const dx = ax - bx;
+  if (dx >= limit || dx <= -limit) return false;
+  const dy = ay - by;
+  if (dy >= limit || dy <= -limit) return false;
+  const d2 = dx * dx + dy * dy;
+  const l2 = limit * limit;
+  if (d2 < l2 * (1 - 1e-12)) return true;
+  if (d2 > l2 * (1 + 1e-12)) return false;
+  return Math.hypot(dx, dy) < limit;
+};
+const distLe = (ax: number, ay: number, bx: number, by: number, limit: number) => {
+  const dx = ax - bx;
+  if (dx > limit || dx < -limit) return false;
+  const dy = ay - by;
+  if (dy > limit || dy < -limit) return false;
+  const d2 = dx * dx + dy * dy;
+  const l2 = limit * limit;
+  if (d2 < l2 * (1 - 1e-12)) return true;
+  if (d2 > l2 * (1 + 1e-12)) return false;
+  return Math.hypot(dx, dy) <= limit;
+};
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
+const GENERIC_PROJECTILE_STYLES = new Set([
+  "arrow",
+  "cannonball",
+  "bomb",
+  "giant-skeleton-bomb",
+]);
 const initialSparkyCooldown = (deploy: number) => sparky.sourceLoadTime + deploy;
 export function entityVisualHeight(e: Pick<Entity, "card" | "air">): number {
   if (!e.air) return 0.2;
@@ -418,7 +446,6 @@ export class Battle {
   // Reusable per-step indexes and scratch buffers (cleared after step()).
   private stepActive = false;
   private stepPositionsDirty = false;
-  private stepHasOverflowId = false;
   private stepHasBurrow = false;
   private stepHasScoreBias = false;
   private stepHasBuffed = false;
@@ -428,8 +455,10 @@ export class Battle {
   private stepHasInferno = false;
   private blueMaxRadius = 0;
   private redMaxRadius = 0;
-  private entityById: (Entity | undefined)[] = [];
-  private stepEntityIndex = new Map<number, Entity>();
+  private idHashKeys = new Float64Array(256);
+  private idHashSlots = new Int32Array(256);
+  private idHashStamp = new Int32Array(256);
+  private idHashGen = 0;
   private blueEntities: Entity[] = [];
   private redEntities: Entity[] = [];
   private blueBuildings: Entity[] = [];
@@ -440,10 +469,22 @@ export class Battle {
   private blueY = new Float64Array(64);
   private blueR = new Float64Array(64);
   private blueFlags = new Uint8Array(64);
+  private blueMaskBuilt = false;
+  private blueMaskWords = 0;
+  private blueXMask = new Uint32Array(18 * 4);
+  private blueYMask = new Uint32Array(32 * 4);
+  private blueCellX = new Int8Array(64);
+  private blueCellY = new Int8Array(64);
   private redX = new Float64Array(64);
   private redY = new Float64Array(64);
   private redR = new Float64Array(64);
   private redFlags = new Uint8Array(64);
+  private redMaskBuilt = false;
+  private redMaskWords = 0;
+  private redXMask = new Uint32Array(18 * 4);
+  private redYMask = new Uint32Array(32 * 4);
+  private redCellX = new Int8Array(64);
+  private redCellY = new Int8Array(64);
   private entityTeamSlot = new Int32Array(128);
   private sepUnits: Entity[] = [];
   private sepGround: Entity[] = [];
@@ -454,6 +495,10 @@ export class Battle {
   private sepX = new Float64Array(128);
   private sepY = new Float64Array(128);
   private sepR = new Float64Array(128);
+  private sepXMask = new Uint32Array(18 * 4);
+  private sepYMask = new Uint32Array(32 * 4);
+  private sepCellX = new Int8Array(128);
+  private sepCellY = new Int8Array(128);
   constructor(options: EngineOptions = {}) {
     const family = options.replay?.rulesFamily;
     if (family !== undefined && family !== "local" && family !== "origin")
@@ -569,10 +614,105 @@ export class Battle {
   ) {
     // The archived King and Princess have 2,400 and 1,400 base HP.
     // Princess HP already uses the roster's 2.18 tower scale (3,052 / 1,400).
-    const kingHp = this.rulesVersion >= 11 ? Math.round(2400 * 3052 / 1400) : 4824;
-    const radius = this.rulesVersion >= 15
-      ? collisionRadii.towers[king ? "king" : "princess"]
-      : king ? 1.25 : 1.05;
+    const rv = this.rulesVersion;
+    const kingHp = rv >= 11 ? Math.round((2400 * 3052) / 1400) : 4824;
+    const radius =
+      rv >= 15
+        ? collisionRadii.towers[king ? "king" : "princess"]
+        : king
+          ? 1.25
+          : 1.05;
+    const hp = king ? kingHp : 3052;
+    const sightRange =
+      rv >= 25 ? nativeSightRange({ card: "tower", king, radius }) : undefined;
+    if (rv >= 64) {
+      const entity: Entity = king
+        ? {
+            id: this.nextId++,
+            team,
+            x,
+            y,
+            card: "tower",
+            kind: "tower",
+            nativeProjectileCrownDamage: true,
+            nativeAreaCrownDamage: true,
+            nativeBuffCrownDamage: true,
+            hp,
+            maxHp: hp,
+            radius,
+            rangeRadiusFactor: NATIVE_RANGE_RADIUS_FACTOR,
+            sightRange: sightRange!,
+            nativeAttackClock: true,
+            nativeStunPause: true,
+            nativePendingRange: true,
+            nativeProjectileMuzzle: true,
+            nativeProjectileStep: true,
+            nativePrimaryScore: true,
+            nativePrimaryGeometry: true,
+            nativeDistantTargets: true,
+            nativeLane: 0,
+            air: false,
+            damage: 109,
+            range: 7,
+            cooldown: 0,
+            interval: 1,
+            speed: 0,
+            target: null,
+            age: 0,
+            deploy: 0,
+            stun: 0,
+            attack: 0,
+            move: 0,
+            king: true,
+            lane,
+            active: false,
+            spawnTimer: 0,
+            activation: 0,
+          }
+        : {
+            id: this.nextId++,
+            team,
+            x,
+            y,
+            card: "tower",
+            kind: "tower",
+            nativeProjectileCrownDamage: true,
+            nativeAreaCrownDamage: true,
+            nativeBuffCrownDamage: true,
+            hp,
+            maxHp: hp,
+            radius,
+            rangeRadiusFactor: NATIVE_RANGE_RADIUS_FACTOR,
+            sightRange: sightRange!,
+            nativeAttackClock: true,
+            nativeStunPause: true,
+            nativePendingRange: true,
+            nativeProjectileMuzzle: true,
+            nativeProjectileStep: true,
+            nativePrimaryScore: true,
+            nativePrimaryGeometry: true,
+            nativeDistantTargets: true,
+            nativeLane: lane === "left" ? 1 : 2,
+            air: false,
+            damage: 109,
+            range: 7.5,
+            cooldown: 0,
+            interval: 0.8,
+            speed: 0,
+            target: null,
+            age: 0,
+            deploy: 0,
+            stun: 0,
+            attack: 0,
+            move: 0,
+            king: false,
+            lane,
+            active: true,
+            spawnTimer: 0,
+          };
+      this.addEntity(entity);
+      return;
+    }
     this.addEntity({
       id: this.nextId++,
       team,
@@ -580,24 +720,24 @@ export class Battle {
       y,
       card: "tower",
       kind: "tower",
-      ...(this.rulesVersion >= 44 ? { nativeProjectileCrownDamage: true as const } : {}),
-      ...(this.rulesVersion >= 45 ? { nativeAreaCrownDamage: true as const } : {}),
-      ...(this.rulesVersion >= 46 ? { nativeBuffCrownDamage: true as const } : {}),
-      hp: king ? kingHp : 3052,
-      maxHp: king ? kingHp : 3052,
+      ...(rv >= 44 ? { nativeProjectileCrownDamage: true as const } : {}),
+      ...(rv >= 45 ? { nativeAreaCrownDamage: true as const } : {}),
+      ...(rv >= 46 ? { nativeBuffCrownDamage: true as const } : {}),
+      hp,
+      maxHp: hp,
       radius,
-      ...(this.rulesVersion >= 24 ? { rangeRadiusFactor: NATIVE_RANGE_RADIUS_FACTOR } : {}),
-      ...(this.rulesVersion >= 25 ? { sightRange: nativeSightRange({ card: "tower", king, radius }) } : {}),
-      ...(this.rulesVersion >= 28 ? { nativeAttackClock: true as const } : {}),
-      ...(this.rulesVersion >= 64 ? { nativeStunPause: true as const } : {}),
-      ...(this.rulesVersion >= 38 && hasPendingRange("tower", king) ? { nativePendingRange: true as const } : {}),
-      ...(this.rulesVersion >= 40 && hasProjectileMuzzle("tower", king) ? { nativeProjectileMuzzle: true as const } : {}),
-      ...(this.rulesVersion >= 43 ? { nativeProjectileStep: true as const } : {}),
-      ...(this.rulesVersion >= 29 ? { nativePrimaryScore: true as const } : {}),
-      ...(this.rulesVersion >= 30 ? { nativePrimaryGeometry: true as const } : {}),
-      ...(this.rulesVersion >= 32 ? { nativeDistantTargets: true as const, nativeLane: king ? 0 as const : lane === "left" ? 1 as const : 2 as const } : {}),
+      ...(rv >= 24 ? { rangeRadiusFactor: NATIVE_RANGE_RADIUS_FACTOR } : {}),
+      ...(rv >= 25 ? { sightRange } : {}),
+      ...(rv >= 28 ? { nativeAttackClock: true as const } : {}),
+      ...(rv >= 64 ? { nativeStunPause: true as const } : {}),
+      ...(rv >= 38 && hasPendingRange("tower", king) ? { nativePendingRange: true as const } : {}),
+      ...(rv >= 40 && hasProjectileMuzzle("tower", king) ? { nativeProjectileMuzzle: true as const } : {}),
+      ...(rv >= 43 ? { nativeProjectileStep: true as const } : {}),
+      ...(rv >= 29 ? { nativePrimaryScore: true as const } : {}),
+      ...(rv >= 30 ? { nativePrimaryGeometry: true as const } : {}),
+      ...(rv >= 32 ? { nativeDistantTargets: true as const, nativeLane: king ? 0 as const : lane === "left" ? 1 as const : 2 as const } : {}),
       air: false,
-      damage: king ? 109 : 109,
+      damage: 109,
       range: king ? 7 : 7.5,
       cooldown: 0,
       interval: king ? 1 : 0.8,
@@ -612,7 +752,7 @@ export class Battle {
       lane,
       active: !king,
       spawnTimer: 0,
-      ...(king && this.rulesVersion >= 4 ? { activation: 0 } : {}),
+      ...(king && rv >= 4 ? { activation: 0 } : {}),
     });
   }
   canPlace(
@@ -647,14 +787,21 @@ export class Battle {
       return { ok: true, reason: "" };
     }
     const lane = x < 9 ? "left" : "right";
-    const enemyPrincess = this.entities.some(
-      (e) =>
+    const entities = this.entities;
+    let enemyPrincess = false;
+    for (let i = 0; i < entities.length; i++) {
+      const e = entities[i];
+      if (
         e.team !== team &&
         e.kind === "tower" &&
         !e.king &&
         e.lane === lane &&
-        e.hp > 0,
-    );
+        e.hp > 0
+      ) {
+        enemyPrincess = true;
+        break;
+      }
+    }
     if (
       id !== "miner" &&
       ((team === "blue" && y < (enemyPrincess ? 17.8 : 11.5)) ||
@@ -663,15 +810,12 @@ export class Battle {
       return { ok: false, reason: "Deploy troops on your side of the arena." };
     if (y > 14.5 && y < 17.5)
       return { ok: false, reason: "Troops cannot be deployed in the river." };
-    if (
-      this.entities.some(
-        (e) =>
-          e.hp > 0 &&
-          e.kind !== "troop" &&
-          dist(e, { x, y }) < e.radius + (c.kind === "building" ? 1.05 : 0.35),
-      )
-    )
-      return { ok: false, reason: "That space is occupied by a building." };
+    const extra = c.kind === "building" ? 1.05 : 0.35;
+    for (let i = 0; i < entities.length; i++) {
+      const e = entities[i];
+      if (e.hp > 0 && e.kind !== "troop" && distLt(e.x, e.y, x, y, e.radius + extra))
+        return { ok: false, reason: "That space is occupied by a building." };
+    }
     return { ok: true, reason: "" };
   }
   cardForPlay(team: Team, id: CardId): CardId | null {
@@ -960,95 +1104,161 @@ export class Battle {
       this.rulesVersion >= 61 && parent.clone === true);
   }
   private spawn(id: CardId, team: Team, x: number, y: number, audio = true, deploy = 1, visualDelay = 0, laneHintX?: number, cloned = false) {
+    const rv = this.rulesVersion;
     const c = CARD_MAP[id];
-    const stats = this.rulesVersion < 7 ? LEGACY_CARD_STATS[id] ?? c : c;
-    const legacyBuilding = this.rulesVersion < 8 ? LEGACY_BUILDING_STATS[id] : undefined;
-    const legacyVitals = this.rulesVersion < 9 ? LEGACY_CARD_VITALS[id] : undefined;
-    const legacyBalloon = this.rulesVersion < 10 && id === "balloon"
+    const stats = rv < 7 ? LEGACY_CARD_STATS[id] ?? c : c;
+    const legacyBuilding = rv < 8 ? LEGACY_BUILDING_STATS[id] : undefined;
+    const legacyVitals = rv < 9 ? LEGACY_CARD_VITALS[id] : undefined;
+    const legacyBalloon = rv < 10 && id === "balloon"
       ? LEGACY_BALLOON_STATS : undefined;
     const hp = cloned ? 1 : legacyVitals?.hp ?? c.hp;
-    const initialSummon = this.rulesVersion >= 21 ? summonProfile(id) : undefined;
+    const initialSummon = rv >= 21 ? summonProfile(id) : undefined;
     const baseShield = cardShieldHitpoints(id);
     const shield = cloned ? Math.min(1, baseShield) : baseShield;
     const legacyRadius = c.kind === "building" ? 0.8 :
       hp > 3000 ? 0.55 : c.count > 2 ? 0.25 : 0.37;
-    const radius = this.rulesVersion >= 15
+    const radius = rv >= 15
       ? (collisionRadii.cards as Record<string, number>)[id]
       : legacyRadius;
-    const lostAttack = this.rulesVersion >= 39 ? targetLossMode({ card: id }) : undefined;
-    this.addEntity({
-      id: this.nextId++,
-      team,
-      x,
-      y,
-      card: id,
-      kind: c.kind === "building" ? "building" : "troop",
-      hp,
-      maxHp: hp,
-      ...(shield ? { shield, maxShield: shield } : {}),
-      ...(cloned ? { clone: true } : {}),
-      radius,
-      ...(this.rulesVersion >= 24 ? { rangeRadiusFactor: NATIVE_RANGE_RADIUS_FACTOR } : {}),
-      ...(this.rulesVersion >= 25 ? { sightRange: nativeSightRange({ card: id, radius }) } : {}),
-      ...(this.rulesVersion >= 26 && id === "mortar" ? { minimumRange: mortar.minimumRange } : {}),
-      ...(this.rulesVersion >= 27 && id === "electro-wizard" ? { nativeExtraTargets: true as const } : {}),
-      ...(this.rulesVersion >= 38 && hasPendingRange(id) ? { nativePendingRange: true as const } : {}),
-      ...(this.rulesVersion >= 40 && hasProjectileMuzzle(id) ? { nativeProjectileMuzzle: true as const } : {}),
-      ...(this.rulesVersion >= 41 && hasProjectileVolley(id) ? { nativeProjectileVolley: true as const } : {}),
-      ...(this.rulesVersion >= 42 && hasProjectileRange(id) ? { nativeProjectileRange: true as const } : {}),
-      ...(this.rulesVersion >= 43 ? { nativeProjectileStep: true as const } : {}),
-      ...(lostAttack ? { nativeLostAttack: lostAttack } : {}),
-      ...(this.rulesVersion >= 47 && id === "tesla" ? { nativeRetainedPoison: true as const } : {}),
-      ...(this.rulesVersion >= 48 && id === "bandit" ? { nativeBanditDash: true as const } : {}),
-      ...(this.rulesVersion >= 49 && id === "bandit" ? { nativeBanditGoal: true as const } : {}),
-      ...(this.rulesVersion >= 50 && id === "bandit" ? { nativeBanditStartup: true as const } : {}),
-      ...(this.rulesVersion >= 51 && id === "bandit" ? { nativeBanditReentry: true as const } : {}),
-      ...(this.rulesVersion >= 52 && id === "bandit" ? { nativeBanditRecovery: true as const } : {}),
-      ...(this.rulesVersion >= 53 && id === "bandit" ? { nativeBanditCadence: true as const } : {}),
-      ...(this.rulesVersion >= 54 && id === "bandit" ? { nativeBanditTransitions: true as const } : {}),
-      ...(this.rulesVersion >= 55 && id === "bandit" ? { nativeBanditOrdinary: true as const } : {}),
-      ...(this.rulesVersion >= 56 && id === "bandit" ? { nativeBanditTargetReset: true as const } : {}),
-      ...(this.rulesVersion >= 28 ? { nativeAttackClock: true as const } : {}),
-      ...(this.rulesVersion >= 64 && hasOrdinaryStunPause(id) ? { nativeStunPause: true as const } : {}),
-      ...(this.rulesVersion >= 29 ? { nativePrimaryScore: true as const } : {}),
-      ...(this.rulesVersion >= 30 ? { nativePrimaryGeometry: true as const } : {}),
-      ...(this.rulesVersion >= 32 ? { nativeDistantTargets: true as const, nativeLane: spawnLane(x, laneHintX) } : {}),
-      air: !!c.air,
-      damage: legacyBalloon?.damage ?? legacyVitals?.damage ?? c.damage,
-      range: legacyBalloon?.range ?? stats.range,
-      cooldown: id === "sparky" ? initialSparkyCooldown(deploy) : 0.4,
-      interval: legacyBalloon?.interval ?? legacyBuilding?.interval ?? stats.interval,
-      speed: id === "balloon" && this.rulesVersion < 13
-        ? LEGACY_CARD_STATS.balloon!.speed : stats.speed,
-      target: null,
-      age: 0,
-      deploy,
-      ...(visualDelay > 0 ? { deployVisualDelay: visualDelay } : {}),
-      stun: 0,
-      attack: 0,
-      ...(id === "sparky" ? { sparkyCharge: 0 } : {}),
-      ...(id === "sparky" && this.rulesVersion >= 37 ? { nativeSparkyPreload: true as const } : {}),
-      move: 0,
-      ...(this.rulesVersion >= 17 && Number.isFinite(chargeRange(id))
-        ? { chargeDistance: 0 } : {}),
-      active: true,
-      lifetime: legacyBuilding?.lifetime ?? c.lifetime,
-      ...(initialSummon ? { spawnIndex: 0 } : {}),
-      spawnTimer: initialSummon?.start ?? (id === "night-witch" ? nightWitch.spawn.pause :
-        id === "elixir-collector" ? elixirCollector.generateInterval :
-        id === "goblin-hut" ? goblinHut.spawnPause :
-        id === "tombstone" ? tombstone.spawnPause :
-        id === "furnace" ? furnace.spawnPause :
-        id === "barbarian-hut" ? barbarianHut.spawnPause : 4),
-      ...(id === "tesla" && this.rulesVersion >= 3
-        ? { burrow: { exposure: 0, idle: 0, phase: "hidden" as const } }
-        : {}),
-    });
-    if (audio)
-      this.emitAudio("spawn", team, id, this.entities.at(-1)!.id, undefined, {
+    const lostAttack = rv >= 39 ? targetLossMode({ card: id }) : undefined;
+    const entityId = this.nextId++;
+    const kind = c.kind === "building" ? "building" : "troop";
+    const spawnTimer =
+      initialSummon?.start ??
+      (id === "night-witch"
+        ? nightWitch.spawn.pause
+        : id === "elixir-collector"
+          ? elixirCollector.generateInterval
+          : id === "goblin-hut"
+            ? goblinHut.spawnPause
+            : id === "tombstone"
+              ? tombstone.spawnPause
+              : id === "furnace"
+                ? furnace.spawnPause
+                : id === "barbarian-hut"
+                  ? barbarianHut.spawnPause
+                  : 4);
+    if (
+      rv >= 64 &&
+      !shield &&
+      !cloned &&
+      !initialSummon &&
+      visualDelay <= 0 &&
+      id !== "mortar" &&
+      id !== "electro-wizard" &&
+      id !== "tesla" &&
+      id !== "bandit" &&
+      id !== "sparky" &&
+      !Number.isFinite(chargeRange(id)) &&
+      !hasPendingRange(id) &&
+      !hasProjectileMuzzle(id) &&
+      !hasProjectileVolley(id) &&
+      !hasProjectileRange(id) &&
+      !lostAttack &&
+      hasOrdinaryStunPause(id)
+    ) {
+      this.addEntity({
+        id: entityId,
+        team,
         x,
         y,
+        card: id,
+        kind,
+        hp,
+        maxHp: hp,
+        radius,
+        rangeRadiusFactor: NATIVE_RANGE_RADIUS_FACTOR,
+        sightRange: nativeSightRange({ card: id, radius }),
+        nativeProjectileStep: true,
+        nativeAttackClock: true,
+        nativeStunPause: true,
+        nativePrimaryScore: true,
+        nativePrimaryGeometry: true,
+        nativeDistantTargets: true,
+        nativeLane: spawnLane(x, laneHintX),
+        air: !!c.air,
+        damage: c.damage,
+        range: stats.range,
+        cooldown: 0.4,
+        interval: stats.interval,
+        speed: stats.speed,
+        target: null,
+        age: 0,
+        deploy,
+        stun: 0,
+        attack: 0,
+        move: 0,
+        active: true,
+        lifetime: c.lifetime,
+        spawnTimer,
       });
+    } else {
+      this.addEntity({
+        id: entityId,
+        team,
+        x,
+        y,
+        card: id,
+        kind,
+        hp,
+        maxHp: hp,
+        ...(shield ? { shield, maxShield: shield } : {}),
+        ...(cloned ? { clone: true } : {}),
+        radius,
+        ...(rv >= 24 ? { rangeRadiusFactor: NATIVE_RANGE_RADIUS_FACTOR } : {}),
+        ...(rv >= 25 ? { sightRange: nativeSightRange({ card: id, radius }) } : {}),
+        ...(rv >= 26 && id === "mortar" ? { minimumRange: mortar.minimumRange } : {}),
+        ...(rv >= 27 && id === "electro-wizard" ? { nativeExtraTargets: true as const } : {}),
+        ...(rv >= 38 && hasPendingRange(id) ? { nativePendingRange: true as const } : {}),
+        ...(rv >= 40 && hasProjectileMuzzle(id) ? { nativeProjectileMuzzle: true as const } : {}),
+        ...(rv >= 41 && hasProjectileVolley(id) ? { nativeProjectileVolley: true as const } : {}),
+        ...(rv >= 42 && hasProjectileRange(id) ? { nativeProjectileRange: true as const } : {}),
+        ...(rv >= 43 ? { nativeProjectileStep: true as const } : {}),
+        ...(lostAttack ? { nativeLostAttack: lostAttack } : {}),
+        ...(rv >= 47 && id === "tesla" ? { nativeRetainedPoison: true as const } : {}),
+        ...(rv >= 48 && id === "bandit" ? { nativeBanditDash: true as const } : {}),
+        ...(rv >= 49 && id === "bandit" ? { nativeBanditGoal: true as const } : {}),
+        ...(rv >= 50 && id === "bandit" ? { nativeBanditStartup: true as const } : {}),
+        ...(rv >= 51 && id === "bandit" ? { nativeBanditReentry: true as const } : {}),
+        ...(rv >= 52 && id === "bandit" ? { nativeBanditRecovery: true as const } : {}),
+        ...(rv >= 53 && id === "bandit" ? { nativeBanditCadence: true as const } : {}),
+        ...(rv >= 54 && id === "bandit" ? { nativeBanditTransitions: true as const } : {}),
+        ...(rv >= 55 && id === "bandit" ? { nativeBanditOrdinary: true as const } : {}),
+        ...(rv >= 56 && id === "bandit" ? { nativeBanditTargetReset: true as const } : {}),
+        ...(rv >= 28 ? { nativeAttackClock: true as const } : {}),
+        ...(rv >= 64 && hasOrdinaryStunPause(id) ? { nativeStunPause: true as const } : {}),
+        ...(rv >= 29 ? { nativePrimaryScore: true as const } : {}),
+        ...(rv >= 30 ? { nativePrimaryGeometry: true as const } : {}),
+        ...(rv >= 32 ? { nativeDistantTargets: true as const, nativeLane: spawnLane(x, laneHintX) } : {}),
+        air: !!c.air,
+        damage: legacyBalloon?.damage ?? legacyVitals?.damage ?? c.damage,
+        range: legacyBalloon?.range ?? stats.range,
+        cooldown: id === "sparky" ? initialSparkyCooldown(deploy) : 0.4,
+        interval: legacyBalloon?.interval ?? legacyBuilding?.interval ?? stats.interval,
+        speed: id === "balloon" && rv < 13
+          ? LEGACY_CARD_STATS.balloon!.speed : stats.speed,
+        target: null,
+        age: 0,
+        deploy,
+        ...(visualDelay > 0 ? { deployVisualDelay: visualDelay } : {}),
+        stun: 0,
+        attack: 0,
+        ...(id === "sparky" ? { sparkyCharge: 0 } : {}),
+        ...(id === "sparky" && rv >= 37 ? { nativeSparkyPreload: true as const } : {}),
+        move: 0,
+        ...(rv >= 17 && Number.isFinite(chargeRange(id))
+          ? { chargeDistance: 0 } : {}),
+        active: true,
+        lifetime: legacyBuilding?.lifetime ?? c.lifetime,
+        ...(initialSummon ? { spawnIndex: 0 } : {}),
+        spawnTimer,
+        ...(id === "tesla" && rv >= 3
+          ? { burrow: { exposure: 0, idle: 0, phase: "hidden" as const } }
+          : {}),
+      });
+    }
+    if (audio)
+      this.emitAudio("spawn", team, id, entityId, undefined, { x, y });
   }
   private emit(
     type: BattleEvent["type"],
@@ -1089,15 +1299,21 @@ export class Battle {
     const nx = new Float64Array(cap),
       ny = new Float64Array(cap),
       nr = new Float64Array(cap),
-      nf = new Uint8Array(cap);
+      nf = new Uint8Array(cap),
+      ncx = new Int8Array(cap),
+      ncy = new Int8Array(cap);
     nx.set(this.blueX);
     ny.set(this.blueY);
     nr.set(this.blueR);
     nf.set(this.blueFlags);
+    ncx.set(this.blueCellX);
+    ncy.set(this.blueCellY);
     this.blueX = nx;
     this.blueY = ny;
     this.blueR = nr;
     this.blueFlags = nf;
+    this.blueCellX = ncx;
+    this.blueCellY = ncy;
   }
   private growRedBuffers(minSize: number) {
     let cap = this.redX.length;
@@ -1105,15 +1321,116 @@ export class Battle {
     const nx = new Float64Array(cap),
       ny = new Float64Array(cap),
       nr = new Float64Array(cap),
-      nf = new Uint8Array(cap);
+      nf = new Uint8Array(cap),
+      ncx = new Int8Array(cap),
+      ncy = new Int8Array(cap);
     nx.set(this.redX);
     ny.set(this.redY);
     nr.set(this.redR);
     nf.set(this.redFlags);
+    ncx.set(this.redCellX);
+    ncy.set(this.redCellY);
     this.redX = nx;
     this.redY = ny;
     this.redR = nr;
     this.redFlags = nf;
+    this.redCellX = ncx;
+    this.redCellY = ncy;
+  }
+  private ensureIdHash(minCount: number, rehashExisting: boolean) {
+    if (minCount * 2 < this.idHashKeys.length) return;
+    let cap = this.idHashKeys.length;
+    while (minCount * 2 >= cap) cap *= 2;
+    this.idHashKeys = new Float64Array(cap);
+    this.idHashSlots = new Int32Array(cap);
+    this.idHashStamp = new Int32Array(cap);
+    this.idHashGen = 1;
+    if (rehashExisting) {
+      const entities = this.entities;
+      const limit = entities.length - 1;
+      for (let i = 0; i < limit; i++) this.insertIdHash(entities[i].id, i);
+    }
+  }
+  private insertIdHash(id: number, entityIdx: number) {
+    const keys = this.idHashKeys;
+    const slots = this.idHashSlots;
+    const stamp = this.idHashStamp;
+    const gen = this.idHashGen;
+    const mask = keys.length - 1;
+    let h = (id ^ (id >>> 8)) & mask;
+    while (stamp[h] === gen) {
+      if (keys[h] === id) {
+        slots[h] = entityIdx;
+        return;
+      }
+      h = (h + 1) & mask;
+    }
+    keys[h] = id;
+    slots[h] = entityIdx;
+    stamp[h] = gen;
+  }
+  private buildTeamMask(isBlue: boolean) {
+    if (isBlue) {
+      const len = this.blueEntities.length;
+      const words = (len + 31) >>> 5;
+      if (this.blueXMask.length < 18 * words) {
+        this.blueXMask = new Uint32Array(18 * words);
+        this.blueYMask = new Uint32Array(32 * words);
+      } else {
+        this.blueXMask.fill(0, 0, 18 * words);
+        this.blueYMask.fill(0, 0, 32 * words);
+      }
+      const xs = this.blueX,
+        ys = this.blueY,
+        xm = this.blueXMask,
+        ym = this.blueYMask,
+        cellX = this.blueCellX,
+        cellY = this.blueCellY;
+      for (let i = 0; i < len; i++) {
+        const x = xs[i],
+          y = ys[i];
+        const cx = x < 0 ? 0 : x >= 18 ? 17 : x | 0;
+        const cy = y < 0 ? 0 : y >= 32 ? 31 : y | 0;
+        cellX[i] = cx;
+        cellY[i] = cy;
+        const w = i >>> 5;
+        const bit = 1 << (i & 31);
+        xm[cx * words + w] |= bit;
+        ym[cy * words + w] |= bit;
+      }
+      this.blueMaskWords = words;
+      this.blueMaskBuilt = true;
+    } else {
+      const len = this.redEntities.length;
+      const words = (len + 31) >>> 5;
+      if (this.redXMask.length < 18 * words) {
+        this.redXMask = new Uint32Array(18 * words);
+        this.redYMask = new Uint32Array(32 * words);
+      } else {
+        this.redXMask.fill(0, 0, 18 * words);
+        this.redYMask.fill(0, 0, 32 * words);
+      }
+      const xs = this.redX,
+        ys = this.redY,
+        xm = this.redXMask,
+        ym = this.redYMask,
+        cellX = this.redCellX,
+        cellY = this.redCellY;
+      for (let i = 0; i < len; i++) {
+        const x = xs[i],
+          y = ys[i];
+        const cx = x < 0 ? 0 : x >= 18 ? 17 : x | 0;
+        const cy = y < 0 ? 0 : y >= 32 ? 31 : y | 0;
+        cellX[i] = cx;
+        cellY[i] = cy;
+        const w = i >>> 5;
+        const bit = 1 << (i & 31);
+        xm[cx * words + w] |= bit;
+        ym[cy * words + w] |= bit;
+      }
+      this.redMaskWords = words;
+      this.redMaskBuilt = true;
+    }
   }
   private addEntity(entity: Entity) {
     const entityIdx = this.entities.length;
@@ -1124,13 +1441,8 @@ export class Battle {
       next.set(this.entityTeamSlot);
       this.entityTeamSlot = next;
     }
-    const id = entity.id;
-    if (id >= 0 && id < 65536) {
-      this.entityById[id] = entity;
-    } else {
-      this.stepHasOverflowId = true;
-      this.stepEntityIndex.set(id, entity);
-    }
+    this.ensureIdHash(entityIdx + 1, true);
+    this.insertIdHash(entity.id, entityIdx);
     const card = entity.card;
     if (entity.burrow !== undefined || card === "tesla") this.stepHasBurrow = true;
     if (entity.targetScoreBias !== undefined) this.stepHasScoreBias = true;
@@ -1153,6 +1465,20 @@ export class Battle {
       this.blueFlags[slot] = flags;
       this.entityTeamSlot[entityIdx] = slot;
       if (entity.radius > this.blueMaxRadius) this.blueMaxRadius = entity.radius;
+      if (this.blueMaskBuilt) {
+        const w = slot >>> 5;
+        if (w < this.blueMaskWords) {
+          const cx = entity.x < 0 ? 0 : entity.x >= 18 ? 17 : entity.x | 0;
+          const cy = entity.y < 0 ? 0 : entity.y >= 32 ? 31 : entity.y | 0;
+          this.blueCellX[slot] = cx;
+          this.blueCellY[slot] = cy;
+          const bit = 1 << (slot & 31);
+          this.blueXMask[cx * this.blueMaskWords + w] |= bit;
+          this.blueYMask[cy * this.blueMaskWords + w] |= bit;
+        } else {
+          this.blueMaskBuilt = false;
+        }
+      }
       if (entity.kind !== "troop") {
         this.blueBuildings.push(entity);
         if (entity.kind === "tower") this.blueTowers.push(entity);
@@ -1167,6 +1493,20 @@ export class Battle {
       this.redFlags[slot] = flags;
       this.entityTeamSlot[entityIdx] = slot;
       if (entity.radius > this.redMaxRadius) this.redMaxRadius = entity.radius;
+      if (this.redMaskBuilt) {
+        const w = slot >>> 5;
+        if (w < this.redMaskWords) {
+          const cx = entity.x < 0 ? 0 : entity.x >= 18 ? 17 : entity.x | 0;
+          const cy = entity.y < 0 ? 0 : entity.y >= 32 ? 31 : entity.y | 0;
+          this.redCellX[slot] = cx;
+          this.redCellY[slot] = cy;
+          const bit = 1 << (slot & 31);
+          this.redXMask[cx * this.redMaskWords + w] |= bit;
+          this.redYMask[cy * this.redMaskWords + w] |= bit;
+        } else {
+          this.redMaskBuilt = false;
+        }
+      }
       if (entity.kind !== "troop") {
         this.redBuildings.push(entity);
         if (entity.kind === "tower") this.redTowers.push(entity);
@@ -1176,19 +1516,69 @@ export class Battle {
   private syncStepPosition(entity: Entity, entityIdx: number) {
     if (!this.stepActive) return;
     const slot = this.entityTeamSlot[entityIdx];
+    const ex = entity.x,
+      ey = entity.y;
     if (entity.team === "blue") {
-      this.blueX[slot] = entity.x;
-      this.blueY[slot] = entity.y;
+      this.blueX[slot] = ex;
+      this.blueY[slot] = ey;
+      if (this.blueMaskBuilt) {
+        const cx = ex < 0 ? 0 : ex >= 18 ? 17 : ex | 0;
+        const ocx = this.blueCellX[slot];
+        if (cx !== ocx) {
+          const w = slot >>> 5;
+          const bit = 1 << (slot & 31);
+          this.blueXMask[ocx * this.blueMaskWords + w] ^= bit;
+          this.blueXMask[cx * this.blueMaskWords + w] |= bit;
+          this.blueCellX[slot] = cx;
+        }
+        const cy = ey < 0 ? 0 : ey >= 32 ? 31 : ey | 0;
+        const ocy = this.blueCellY[slot];
+        if (cy !== ocy) {
+          const w = slot >>> 5;
+          const bit = 1 << (slot & 31);
+          this.blueYMask[ocy * this.blueMaskWords + w] ^= bit;
+          this.blueYMask[cy * this.blueMaskWords + w] |= bit;
+          this.blueCellY[slot] = cy;
+        }
+      }
     } else {
-      this.redX[slot] = entity.x;
-      this.redY[slot] = entity.y;
+      this.redX[slot] = ex;
+      this.redY[slot] = ey;
+      if (this.redMaskBuilt) {
+        const cx = ex < 0 ? 0 : ex >= 18 ? 17 : ex | 0;
+        const ocx = this.redCellX[slot];
+        if (cx !== ocx) {
+          const w = slot >>> 5;
+          const bit = 1 << (slot & 31);
+          this.redXMask[ocx * this.redMaskWords + w] ^= bit;
+          this.redXMask[cx * this.redMaskWords + w] |= bit;
+          this.redCellX[slot] = cx;
+        }
+        const cy = ey < 0 ? 0 : ey >= 32 ? 31 : ey | 0;
+        const ocy = this.redCellY[slot];
+        if (cy !== ocy) {
+          const w = slot >>> 5;
+          const bit = 1 << (slot & 31);
+          this.redYMask[ocy * this.redMaskWords + w] ^= bit;
+          this.redYMask[cy * this.redMaskWords + w] |= bit;
+          this.redCellY[slot] = cy;
+        }
+      }
     }
   }
   private findEntity(id: number | null | undefined): Entity | undefined {
     if (id === null || id === undefined) return undefined;
     if (this.stepActive) {
-      if (id >= 0 && id < 65536) return this.entityById[id];
-      return this.stepHasOverflowId ? this.stepEntityIndex.get(id) : undefined;
+      const keys = this.idHashKeys;
+      const stamp = this.idHashStamp;
+      const gen = this.idHashGen;
+      const mask = keys.length - 1;
+      let h = (id ^ (id >>> 8)) & mask;
+      while (stamp[h] === gen) {
+        if (keys[h] === id) return this.entities[this.idHashSlots[h]];
+        h = (h + 1) & mask;
+      }
+      return undefined;
     }
     const entities = this.entities;
     for (let i = 0; i < entities.length; i++)
@@ -1198,6 +1588,8 @@ export class Battle {
   private beginStepIndex() {
     this.stepActive = true;
     this.stepPositionsDirty = false;
+    this.blueMaskBuilt = false;
+    this.redMaskBuilt = false;
     const entities = this.entities;
     const len = entities.length;
     if (len > this.entityTeamSlot.length) {
@@ -1205,7 +1597,11 @@ export class Battle {
       while (cap < len) cap *= 2;
       this.entityTeamSlot = new Int32Array(cap);
     }
-    this.stepHasOverflowId = false;
+    this.ensureIdHash(len, false);
+    if (++this.idHashGen === 0x7fffffff) {
+      this.idHashStamp.fill(0);
+      this.idHashGen = 1;
+    }
     this.stepHasBurrow = false;
     this.stepHasScoreBias = false;
     this.stepHasBuffed = this.areas.length > 0;
@@ -1221,17 +1617,20 @@ export class Battle {
     this.redBuildings.length = 0;
     this.blueTowers.length = 0;
     this.redTowers.length = 0;
-    const byId = this.entityById;
+    const keys = this.idHashKeys;
+    const slots = this.idHashSlots;
+    const stamp = this.idHashStamp;
+    const gen = this.idHashGen;
+    const mask = keys.length - 1;
     const teamSlot = this.entityTeamSlot;
     for (let i = 0; i < len; i++) {
       const entity = entities[i];
       const id = entity.id;
-      if (id >= 0 && id < 65536) {
-        byId[id] = entity;
-      } else {
-        this.stepHasOverflowId = true;
-        this.stepEntityIndex.set(id, entity);
-      }
+      let h = (id ^ (id >>> 8)) & mask;
+      while (stamp[h] === gen) h = (h + 1) & mask;
+      keys[h] = id;
+      slots[h] = i;
+      stamp[h] = gen;
       const card = entity.card;
       if (entity.burrow !== undefined || card === "tesla") this.stepHasBurrow = true;
       if (entity.targetScoreBias !== undefined) this.stepHasScoreBias = true;
@@ -1286,20 +1685,14 @@ export class Battle {
       this.redX[i] = e.x;
       this.redY[i] = e.y;
     }
+    this.blueMaskBuilt = false;
+    this.redMaskBuilt = false;
     this.stepPositionsDirty = false;
   }
   private endStepIndex() {
     this.stepActive = false;
-    const byId = this.entityById;
-    const entities = this.entities;
-    for (let i = 0; i < entities.length; i++) {
-      const id = entities[i].id;
-      if (id >= 0 && id < 65536) byId[id] = undefined;
-    }
-    if (this.stepHasOverflowId) {
-      this.stepHasOverflowId = false;
-      this.stepEntityIndex.clear();
-    }
+    this.blueMaskBuilt = false;
+    this.redMaskBuilt = false;
     this.blueEntities.length = 0;
     this.redEntities.length = 0;
     this.blueBuildings.length = 0;
@@ -1403,7 +1796,7 @@ export class Battle {
   }
   step() {
     if (this.winner) return;
-    this.applyReplayActions();
+    if (this.replayActions) this.applyReplayActions();
     if (this.ai) {
       this.aiTimer -= STEP;
       if (this.aiTimer <= 0) {
@@ -1412,12 +1805,29 @@ export class Battle {
           (this.mode === "training" ? 2.5 : 1.1) + this.random() * 1.3;
       }
     }
-    const beforePhase = this.phase;
+    const beforeTime = this.tick * STEP;
+    const pacing = this.pacing;
+    const beforePhase =
+      !pacing && beforeTime >= TRIPLE_ELIXIR_AT
+        ? 3
+        : beforeTime >= REGULATION_SECONDS
+          ? 2
+          : beforeTime >= DOUBLE_ELIXIR_AT
+            ? 1
+            : 0;
     this.tick++;
-    const now = this.time;
-    const elixirGain = (STEP / 2.8) * this.multiplier;
-    this.players.blue.elixir = Math.min(10, this.players.blue.elixir + elixirGain);
-    this.players.red.elixir = Math.min(10, this.players.red.elixir + elixirGain);
+    const now = this.tick * STEP;
+    const multiplier =
+      !pacing && now >= TRIPLE_ELIXIR_AT
+        ? 3
+        : this.mode === "double" || now >= DOUBLE_ELIXIR_AT
+          ? 2
+          : 1;
+    const elixirGain = (STEP / 2.8) * multiplier;
+    const bluePlayer = this.players.blue;
+    const redPlayer = this.players.red;
+    bluePlayer.elixir = Math.min(10, bluePlayer.elixir + elixirGain);
+    redPlayer.elixir = Math.min(10, redPlayer.elixir + elixirGain);
     // The native manager admits objects before any component can spawn one.
     const snapshotBeforeAreas = this.rulesVersion >= 57;
     const entityCount = snapshotBeforeAreas ? this.entities.length : undefined;
@@ -1439,28 +1849,37 @@ export class Battle {
       if (entity.hp > 0) entities[liveCount++] = entity;
     }
     entities.length = liveCount;
-    if (beforePhase !== this.phase) this.emit("phase", "blue", 9, 16);
+    const afterPhase =
+      !pacing && now >= TRIPLE_ELIXIR_AT
+        ? 3
+        : now >= REGULATION_SECONDS
+          ? 2
+          : now >= DOUBLE_ELIXIR_AT
+            ? 1
+            : 0;
+    if (beforePhase !== afterPhase) this.emit("phase", "blue", 9, 16);
     if (
       now >= REGULATION_SECONDS &&
-      this.players.blue.crowns !== this.players.red.crowns
+      bluePlayer.crowns !== redPlayer.crowns
     )
       this.finish(
-        this.players.blue.crowns > this.players.red.crowns ? "blue" : "red",
+        bluePlayer.crowns > redPlayer.crowns ? "blue" : "red",
         this.rulesVersion >= 5 && now > REGULATION_SECONDS
           ? "Sudden death"
           : "More crowns",
       );
-    if (!this.winner && now >= battleEndTime(this.pacing)) {
-      if (this.pacing) this.finish("draw", "Time expired");
+    if (!this.winner && now >= battleEndTime(pacing)) {
+      if (pacing) this.finish("draw", "Time expired");
       else {
-        const lowest = (team: Team) =>
-          Math.min(
-            ...this.entities
-              .filter((e) => e.team === team && e.kind === "tower")
-              .map((e) => e.hp),
-          );
-        const blue = lowest("blue"),
-          red = lowest("red");
+        let blue = Infinity,
+          red = Infinity;
+        for (let i = 0; i < entities.length; i++) {
+          const e = entities[i];
+          if (e.kind !== "tower") continue;
+          if (e.team === "blue") {
+            if (e.hp < blue) blue = e.hp;
+          } else if (e.hp < red) red = e.hp;
+        }
         this.finish(
           Math.abs(blue - red) < 0.01 ? "draw" : blue > red ? "blue" : "red",
           "Tiebreaker",
@@ -1477,28 +1896,46 @@ export class Battle {
       const area = this.areas[i];
       const age = area.duration - area.remaining;
       if (area.card === "ice-golem") {
-        for (const entity of this.entities) {
-          if (entity.hp <= 0 || entity.team === area.team || entity.dash ||
-              dist(entity, area) >= area.radius + entity.radius) continue;
+        const targets = this.stepActive
+          ? area.team === "blue"
+            ? this.redEntities
+            : this.blueEntities
+          : this.entities;
+        for (let t = 0; t < targets.length; t++) {
+          const entity = targets[t];
+          if (
+            entity.hp <= 0 ||
+            entity.team === area.team ||
+            entity.dash ||
+            !distLt(entity.x, entity.y, area.x, area.y, area.radius + entity.radius)
+          )
+            continue;
           entity.slow ??= { remaining: 0 };
-          entity.slow.remaining = Math.max(entity.slow.remaining,
-            iceGolem.slowDuration);
+          entity.slow.remaining = Math.max(
+            entity.slow.remaining,
+            iceGolem.slowDuration,
+          );
         }
         area.remaining = Math.max(0, area.remaining - STEP);
         continue;
       }
       if (area.card === "clone") {
         const cloned = (area.struck ??= []);
-        const entityCount = this.entities.length;
-        for (let i = 0; i < entityCount; i++) {
-          const entity = this.entities[i];
+        const targets = this.stepActive
+          ? area.team === "blue"
+            ? this.blueEntities
+            : this.redEntities
+          : this.entities;
+        const entityCount = targets.length;
+        for (let j = 0; j < entityCount; j++) {
+          const entity = targets[j];
           if (
             entity.hp <= 0 ||
             entity.team !== area.team ||
             entity.kind !== "troop" ||
             entity.clone ||
             cloned.includes(entity.id) ||
-            dist(entity, area) >= area.radius + entity.radius
+            !distLt(entity.x, entity.y, area.x, area.y, area.radius + entity.radius)
           )
             continue;
           cloned.push(entity.id);
@@ -1632,13 +2069,19 @@ export class Battle {
           area.damageAt =
             (area.damageAt ?? tornado.damageInterval) + tornado.damageInterval;
         if (pull || damage) {
-          for (const entity of this.entities) {
+          const targets = this.stepActive
+            ? area.team === "blue"
+              ? this.redEntities
+              : this.blueEntities
+            : this.entities;
+          for (let j = 0; j < targets.length; j++) {
+            const entity = targets[j];
             if (
               entity.hp <= 0 ||
               entity.team === area.team ||
               entity.kind !== "troop" ||
               this.isHidden(entity) ||
-              dist(entity, area) >= area.radius + entity.radius
+              !distLt(entity.x, entity.y, area.x, area.y, area.radius + entity.radius)
             )
               continue;
             if (pull) {
@@ -1661,10 +2104,21 @@ export class Battle {
       if (area.freezeOnCast) {
         if (!area.struck) {
           area.struck = [];
-          for (const entity of this.entities)
-            if (entity.hp > 0 && entity.team !== area.team && !entity.dash &&
-                dist(entity, area) < area.radius + entity.radius)
+          const targets = this.stepActive
+            ? area.team === "blue"
+              ? this.redEntities
+              : this.blueEntities
+            : this.entities;
+          for (let j = 0; j < targets.length; j++) {
+            const entity = targets[j];
+            if (
+              entity.hp > 0 &&
+              entity.team !== area.team &&
+              !entity.dash &&
+              distLt(entity.x, entity.y, area.x, area.y, area.radius + entity.radius)
+            )
               area.struck.push(entity.id);
+          }
         }
         for (const id of area.struck) {
           const entity = this.findEntity(id);
@@ -1686,7 +2140,14 @@ export class Battle {
               ? heal.areaHitInterval
             : rage.areaHitInterval);
       if (!periodic || areaHit) {
-        for (const entity of this.entities) {
+        const sameTeam = area.card === "rage" || area.card === "heal";
+        const targets = this.stepActive
+          ? sameTeam === (area.team === "blue")
+            ? this.blueEntities
+            : this.redEntities
+          : this.entities;
+        for (let j = 0; j < targets.length; j++) {
+          const entity = targets[j];
           if (
             entity.hp <= 0 ||
             (area.card === "rage"
@@ -1695,7 +2156,7 @@ export class Battle {
                 ? entity.team !== area.team || entity.kind !== "troop"
                 : entity.team === area.team) ||
             (area.card === "poison" && this.isHidden(entity)) ||
-            dist(entity, area) >= area.radius + entity.radius
+            !distLt(entity.x, entity.y, area.x, area.y, area.radius + entity.radius)
           )
             continue;
           if (area.card === "freeze" && !entity.dash)
@@ -1991,12 +2452,7 @@ export class Battle {
   private inRange(e: Entity, target: Entity) {
     const reach =
       e.range + target.radius + e.radius * (e.rangeRadiusFactor ?? 0.35);
-    const dx = e.x - target.x;
-    if (dx > reach || dx < -reach) return false;
-    const dy = e.y - target.y;
-    if (dy > reach || dy < -reach) return false;
-    if (dx * dx + dy * dy > reach * reach * (1 + 1e-12)) return false;
-    return Math.hypot(dx, dy) <= reach;
+    return distLe(e.x, e.y, target.x, target.y, reach);
   }
   private acquireTarget(e: Entity) {
     const currentRaw = this.findEntity(e.target);
@@ -2016,7 +2472,7 @@ export class Battle {
     if (
       current &&
       current.kind === "troop" &&
-      dist(e, current) <= sight + current.radius
+      distLe(e.x, e.y, current.x, current.y, sight + current.radius)
     )
       return current;
     const card = e.card === "tower" ? null : CARD_MAP[e.card];
@@ -2069,57 +2525,195 @@ export class Battle {
         const rs = isBlue ? this.redR : this.blueR;
         const flags = isBlue ? this.redFlags : this.blueFlags;
         const len = candidates.length;
-        for (let i = 0; i < len; i++) {
-          const f = flags[i];
-          if (!hitsAir && (f & 1) !== 0) continue;
-          const cx = xs[i];
-          const dx = cx - ex;
-          if (!hasScoreBias && (dx > bestBound || dx < -bestBound)) continue;
-          const cy = ys[i];
-          const dy = cy - ey;
-          if (!hasScoreBias && (dy > bestBound || dy < -bestBound)) continue;
-          const dxU = dx * 1000;
-          const dx2 = dxU * dxU;
-          if (!hasScoreBias && dx2 >= nearbyDistance) continue;
-          const dyU = dy * 1000;
-          const candidate = hasScoreBias ? candidates[i] : undefined;
-          const raw = hasScoreBias
-            ? dx2 + dyU * dyU - (candidate!.targetScoreBias ?? 0)
-            : dx2 + dyU * dyU;
-          const nearbyScore = raw > 0 ? raw : 0;
-          // Strictly smaller keeps the first entity on ties, matching stable sort.
-          if (nearbyScore - nearbyDistance >= -1e-4) continue;
-          const cr = rs[i];
-          const reach = sight + cr + ((f & 2) !== 0 ? 2 : 0);
-          const reachSq = (reach * 1000) ** 2;
-          if (nearbyScore - reachSq > 1e-4) continue;
-          if (minimum > 0) {
-            const inner = zeroRadiusFactor
-              ? minimum
-              : Math.abs(minimum + ownAttackRadius - cr);
-            if (nearbyScore - (inner * 1000) ** 2 < -1e-4) continue;
+        if (!hasScoreBias && len >= 16) {
+          if (isBlue ? !this.redMaskBuilt : !this.blueMaskBuilt)
+            this.buildTeamMask(!isBlue);
+          const xMask = isBlue ? this.redXMask : this.blueXMask;
+          const yMask = isBlue ? this.redYMask : this.blueYMask;
+          const words = isBlue ? this.redMaskWords : this.blueMaskWords;
+          let x0 = ex - bestBound < 0 ? 0 : ex - bestBound >= 18 ? 17 : (ex - bestBound) | 0;
+          let x1 = ex + bestBound < 0 ? 0 : ex + bestBound >= 18 ? 17 : (ex + bestBound) | 0;
+          let y0 = ey - bestBound < 0 ? 0 : ey - bestBound >= 32 ? 31 : (ey - bestBound) | 0;
+          let y1 = ey + bestBound < 0 ? 0 : ey + bestBound >= 32 ? 31 : (ey + bestBound) | 0;
+          for (let w = 0; w < words; w++) {
+            let xm = xMask[x0 * words + w];
+            for (let c = x0 + 1; c <= x1; c++) xm |= xMask[c * words + w];
+            if (xm === 0) continue;
+            let ym = yMask[y0 * words + w];
+            for (let r = y0 + 1; r <= y1; r++) ym |= yMask[r * words + w];
+            let bits = xm & ym;
+            const base = w << 5;
+            while (bits !== 0) {
+              const lowest = bits & -bits;
+              const tz = 31 - Math.clz32(lowest);
+              bits ^= lowest;
+              const i = base + tz;
+              const f = flags[i];
+              if (!hitsAir && (f & 1) !== 0) continue;
+              const dx = xs[i] - ex;
+              if (dx > bestBound || dx < -bestBound) continue;
+              const dy = ys[i] - ey;
+              if (dy > bestBound || dy < -bestBound) continue;
+              const dxU = dx * 1000;
+              const dx2 = dxU * dxU;
+              if (dx2 >= nearbyDistance) continue;
+              const dyU = dy * 1000;
+              const nearbyScore = dx2 + dyU * dyU;
+              // Strictly smaller keeps the first entity on ties, matching stable sort.
+              if (nearbyScore - nearbyDistance >= -1e-4) continue;
+              const cr = rs[i];
+              const reach = sight + cr + ((f & 2) !== 0 ? 2 : 0);
+              const reachU = reach * 1000;
+              if (nearbyScore - reachU * reachU > 1e-4) continue;
+              if (minimum > 0) {
+                const inner = zeroRadiusFactor
+                  ? minimum
+                  : Math.abs(minimum + ownAttackRadius - cr);
+                const innerU = inner * 1000;
+                if (nearbyScore - innerU * innerU < -1e-4) continue;
+              }
+              const behind = isBlue ? dy : -dy;
+              if (rear > 0 && behind > Math.max(0, reach - rear) + 1e-9) continue;
+              if (
+                side > 0 &&
+                (dx < 0 ? -dx : dx) > Math.max(0, reach - side) + 1e-9
+              )
+                continue;
+              const ent = candidates[i];
+              if (
+                ent.hp <= 0 ||
+                (hasBurrow && ent.deploy <= 0 && ent.burrow?.phase === "hidden") ||
+                (isMortar &&
+                  distLt(
+                    ex,
+                    ey,
+                    ent.x,
+                    ent.y,
+                    minimumAttackDistance(e, ent, mortar.minimumRange),
+                  ))
+              )
+                continue;
+              nearby = ent;
+              nearbyDistance = nearbyScore;
+              const nextBound = Math.sqrt(nearbyScore) * 0.001 + 1e-6;
+              if (nextBound < bestBound) {
+                bestBound = nextBound;
+                const nx0 = ex - bestBound < 0 ? 0 : ex - bestBound >= 18 ? 17 : (ex - bestBound) | 0;
+                const nx1 = ex + bestBound < 0 ? 0 : ex + bestBound >= 18 ? 17 : (ex + bestBound) | 0;
+                const ny0 = ey - bestBound < 0 ? 0 : ey - bestBound >= 32 ? 31 : (ey - bestBound) | 0;
+                const ny1 = ey + bestBound < 0 ? 0 : ey + bestBound >= 32 ? 31 : (ey + bestBound) | 0;
+                if (nx0 !== x0 || nx1 !== x1 || ny0 !== y0 || ny1 !== y1) {
+                  x0 = nx0;
+                  x1 = nx1;
+                  y0 = ny0;
+                  y1 = ny1;
+                  if (bits !== 0) {
+                    let nxm = xMask[x0 * words + w];
+                    for (let c = x0 + 1; c <= x1; c++) nxm |= xMask[c * words + w];
+                    let nym = yMask[y0 * words + w];
+                    for (let r = y0 + 1; r <= y1; r++) nym |= yMask[r * words + w];
+                    bits &= nxm & nym;
+                  }
+                }
+              }
+            }
           }
-          const behind = isBlue ? dy : -dy;
-          if (rear > 0 && behind > Math.max(0, reach - rear) + 1e-9) continue;
-          if (
-            side > 0 &&
-            (dx < 0 ? -dx : dx) > Math.max(0, reach - side) + 1e-9
-          )
-            continue;
-          const ent = candidate ?? candidates[i];
-          if (
-            ent.hp <= 0 ||
-            (hasBurrow && ent.deploy <= 0 && ent.burrow?.phase === "hidden") ||
-            (isMortar &&
-              dist(e, ent) <
-                minimumAttackDistance(e, ent, mortar.minimumRange))
-          )
-            continue;
-          nearby = ent;
-          nearbyDistance = nearbyScore;
-          if (!hasScoreBias) {
+        } else if (!hasScoreBias) {
+          for (let i = 0; i < len; i++) {
+            const f = flags[i];
+            if (!hitsAir && (f & 1) !== 0) continue;
+            const dx = xs[i] - ex;
+            if (dx > bestBound || dx < -bestBound) continue;
+            const dy = ys[i] - ey;
+            if (dy > bestBound || dy < -bestBound) continue;
+            const dxU = dx * 1000;
+            const dx2 = dxU * dxU;
+            if (dx2 >= nearbyDistance) continue;
+            const dyU = dy * 1000;
+            const nearbyScore = dx2 + dyU * dyU;
+            if (nearbyScore - nearbyDistance >= -1e-4) continue;
+            const cr = rs[i];
+            const reach = sight + cr + ((f & 2) !== 0 ? 2 : 0);
+            const reachU = reach * 1000;
+            if (nearbyScore - reachU * reachU > 1e-4) continue;
+            if (minimum > 0) {
+              const inner = zeroRadiusFactor
+                ? minimum
+                : Math.abs(minimum + ownAttackRadius - cr);
+              const innerU = inner * 1000;
+              if (nearbyScore - innerU * innerU < -1e-4) continue;
+            }
+            const behind = isBlue ? dy : -dy;
+            if (rear > 0 && behind > Math.max(0, reach - rear) + 1e-9) continue;
+            if (
+              side > 0 &&
+              (dx < 0 ? -dx : dx) > Math.max(0, reach - side) + 1e-9
+            )
+              continue;
+            const ent = candidates[i];
+            if (
+              ent.hp <= 0 ||
+              (hasBurrow && ent.deploy <= 0 && ent.burrow?.phase === "hidden") ||
+              (isMortar &&
+                distLt(
+                  ex,
+                  ey,
+                  ent.x,
+                  ent.y,
+                  minimumAttackDistance(e, ent, mortar.minimumRange),
+                ))
+            )
+              continue;
+            nearby = ent;
+            nearbyDistance = nearbyScore;
             const nextBound = Math.sqrt(nearbyScore) * 0.001 + 1e-6;
             if (nextBound < bestBound) bestBound = nextBound;
+          }
+        } else {
+          for (let i = 0; i < len; i++) {
+            const f = flags[i];
+            if (!hitsAir && (f & 1) !== 0) continue;
+            const dx = xs[i] - ex;
+            const dy = ys[i] - ey;
+            const dxU = dx * 1000;
+            const dyU = dy * 1000;
+            const candidate = candidates[i];
+            const raw = dxU * dxU + dyU * dyU - (candidate.targetScoreBias ?? 0);
+            const nearbyScore = raw > 0 ? raw : 0;
+            if (nearbyScore - nearbyDistance >= -1e-4) continue;
+            const cr = rs[i];
+            const reach = sight + cr + ((f & 2) !== 0 ? 2 : 0);
+            const reachU = reach * 1000;
+            if (nearbyScore - reachU * reachU > 1e-4) continue;
+            if (minimum > 0) {
+              const inner = zeroRadiusFactor
+                ? minimum
+                : Math.abs(minimum + ownAttackRadius - cr);
+              const innerU = inner * 1000;
+              if (nearbyScore - innerU * innerU < -1e-4) continue;
+            }
+            const behind = isBlue ? dy : -dy;
+            if (rear > 0 && behind > Math.max(0, reach - rear) + 1e-9) continue;
+            if (
+              side > 0 &&
+              (dx < 0 ? -dx : dx) > Math.max(0, reach - side) + 1e-9
+            )
+              continue;
+            if (
+              candidate.hp <= 0 ||
+              (hasBurrow && candidate.deploy <= 0 && candidate.burrow?.phase === "hidden") ||
+              (isMortar &&
+                distLt(
+                  ex,
+                  ey,
+                  candidate.x,
+                  candidate.y,
+                  minimumAttackDistance(e, candidate, mortar.minimumRange),
+                ))
+            )
+              continue;
+            nearby = candidate;
+            nearbyDistance = nearbyScore;
           }
         }
       } else {
@@ -3185,7 +3779,7 @@ export class Battle {
       : this.entities;
     for (let i = 0; i < enemies.length; i++) {
       const v = enemies[i];
-      if (this.validTarget(e, v) && dist(v, e) <= splash + v.radius)
+      if (this.validTarget(e, v) && distLe(v.x, v.y, e.x, e.y, splash + v.radius))
         this.hurt(v, damage);
     }
     this.emit("hit", e.team, e.x, e.y, e.card, damage);
@@ -3439,15 +4033,20 @@ export class Battle {
       if (p.splash > 0) {
         // A death-triggered spawn begins after this impact. Do not include
         // newborn troops in the same damage packet that killed their parent.
-        const snapshotCount = this.entities.length;
+        const enemies = this.stepActive
+          ? p.team === "blue"
+            ? this.redEntities
+            : this.blueEntities
+          : this.entities;
+        const snapshotCount = enemies.length;
         for (let i = 0; i < snapshotCount; i++) {
-          const e = this.entities[i];
+          const e = enemies[i];
           if (
             e.hp <= 0 ||
             this.isHidden(e) ||
             e.team === p.team ||
             (e.air && !p.air) ||
-            dist(e, point) >= p.splash + e.radius
+            !distLt(e.x, e.y, point.x, point.y, p.splash + e.radius)
           )
             continue;
           this.hurt(
@@ -3476,7 +4075,7 @@ export class Battle {
         p.team,
         point.x,
         point.y,
-        ["arrow", "cannonball", "bomb", "giant-skeleton-bomb"].includes(p.style)
+        GENERIC_PROJECTILE_STYLES.has(p.style)
           ? undefined
           : (p.style as CardId),
         p.damage,
@@ -3554,6 +4153,8 @@ export class Battle {
       this.sepX = new Float64Array(cap);
       this.sepY = new Float64Array(cap);
       this.sepR = new Float64Array(cap);
+      this.sepCellX = new Int8Array(cap);
+      this.sepCellY = new Int8Array(cap);
     }
     const xs = this.sepX;
     const ys = this.sepY;
@@ -3568,6 +4169,132 @@ export class Battle {
       rs[i] = r;
       if (r > maxR) maxR = r;
       if (r < minR) minR = r;
+    }
+    if (len >= 20) {
+      const words = (len + 31) >>> 5;
+      if (this.sepXMask.length < 18 * words) {
+        this.sepXMask = new Uint32Array(18 * words);
+        this.sepYMask = new Uint32Array(32 * words);
+      } else {
+        this.sepXMask.fill(0, 0, 18 * words);
+        this.sepYMask.fill(0, 0, 32 * words);
+      }
+      const xMask = this.sepXMask;
+      const yMask = this.sepYMask;
+      const cellX = this.sepCellX;
+      const cellY = this.sepCellY;
+      for (let i = 0; i < len; i++) {
+        const x = xs[i],
+          y = ys[i];
+        const cx = x < 0 ? 0 : x >= 18 ? 17 : x | 0;
+        const cy = y < 0 ? 0 : y >= 32 ? 31 : y | 0;
+        cellX[i] = cx;
+        cellY[i] = cy;
+        const w = i >>> 5;
+        const bit = 1 << (i & 31);
+        xMask[cx * words + w] |= bit;
+        yMask[cy * words + w] |= bit;
+      }
+      const uniform = minR === maxR;
+      const uniformMin = (maxR + maxR) * 0.86;
+      const uniformMinSq = uniformMin * uniformMin * (1 + 1e-12);
+      for (let i = 0; i < len - 1; i++) {
+        const ar = rs[i];
+        const arMaxMin = uniform ? uniformMin : (ar + maxR) * 0.86;
+        let ax = xs[i];
+        let ay = ys[i];
+        let a: Entity | undefined;
+        let x0 = ax - arMaxMin < 0 ? 0 : ax - arMaxMin >= 18 ? 17 : (ax - arMaxMin) | 0;
+        let x1 = ax + arMaxMin < 0 ? 0 : ax + arMaxMin >= 18 ? 17 : (ax + arMaxMin) | 0;
+        let y0 = ay - arMaxMin < 0 ? 0 : ay - arMaxMin >= 32 ? 31 : (ay - arMaxMin) | 0;
+        let y1 = ay + arMaxMin < 0 ? 0 : ay + arMaxMin >= 32 ? 31 : (ay + arMaxMin) | 0;
+        const startWord = i >>> 5;
+        const startBit = i & 31;
+        for (let w = startWord; w < words; w++) {
+          if (w === startWord && startBit === 31) continue;
+          let xm = xMask[x0 * words + w];
+          for (let c = x0 + 1; c <= x1; c++) xm |= xMask[c * words + w];
+          if (xm === 0) continue;
+          let ym = yMask[y0 * words + w];
+          for (let r = y0 + 1; r <= y1; r++) ym |= yMask[r * words + w];
+          let bits = xm & ym;
+          if (w === startWord) bits &= (~0) << (startBit + 1);
+          const base = w << 5;
+          while (bits !== 0) {
+            const lowest = bits & -bits;
+            const tz = 31 - Math.clz32(lowest);
+            bits ^= lowest;
+            const j = base + tz;
+            const bx = xs[j];
+            const dxRaw = ax - bx;
+            if (dxRaw >= arMaxMin || dxRaw <= -arMaxMin) continue;
+            const by = ys[j];
+            const dyRaw = ay - by;
+            if (dyRaw >= arMaxMin || dyRaw <= -arMaxMin) continue;
+            const min = uniform ? uniformMin : (ar + rs[j]) * 0.86;
+            if (!uniform && (dxRaw >= min || dxRaw <= -min || dyRaw >= min || dyRaw <= -min))
+              continue;
+            const minSq = uniform ? uniformMinSq : min * min * (1 + 1e-12);
+            if (dxRaw * dxRaw + dyRaw * dyRaw > minSq) continue;
+            const d = Math.hypot(dxRaw, dyRaw);
+            const coincident = d <= 0.001 && nativeArmy;
+            if (d < min && (d > 0.001 || coincident)) {
+              a ??= group[i];
+              const b = group[j];
+              const axis = (a.id ^ b.id) & 1;
+              const push = (min - d) * 0.18,
+                dx = (coincident ? axis : dxRaw / d) * push,
+                dy = (coincident ? 1 - axis : dyRaw / d) * push;
+              ax = clamp(ax + dx, 0.5, 17.5);
+              xs[i] = ax;
+              a.x = ax;
+              const nbx = clamp(bx - dx, 0.5, 17.5);
+              xs[j] = nbx;
+              b.x = nbx;
+              ay = clamp(ay + dy, 0.6, 31.4);
+              ys[i] = ay;
+              a.y = ay;
+              const nby = clamp(by - dy, 0.6, 31.4);
+              ys[j] = nby;
+              b.y = nby;
+              const ncxJ = nbx < 0 ? 0 : nbx >= 18 ? 17 : nbx | 0;
+              const ocxJ = cellX[j];
+              if (ncxJ !== ocxJ) {
+                xMask[ocxJ * words + w] ^= lowest;
+                xMask[ncxJ * words + w] |= lowest;
+                cellX[j] = ncxJ;
+              }
+              const ncyJ = nby < 0 ? 0 : nby >= 32 ? 31 : nby | 0;
+              const ocyJ = cellY[j];
+              if (ncyJ !== ocyJ) {
+                yMask[ocyJ * words + w] ^= lowest;
+                yMask[ncyJ * words + w] |= lowest;
+                cellY[j] = ncyJ;
+              }
+              const nx0 = ax - arMaxMin < 0 ? 0 : ax - arMaxMin >= 18 ? 17 : (ax - arMaxMin) | 0;
+              const nx1 = ax + arMaxMin < 0 ? 0 : ax + arMaxMin >= 18 ? 17 : (ax + arMaxMin) | 0;
+              const ny0 = ay - arMaxMin < 0 ? 0 : ay - arMaxMin >= 32 ? 31 : (ay - arMaxMin) | 0;
+              const ny1 = ay + arMaxMin < 0 ? 0 : ay + arMaxMin >= 32 ? 31 : (ay + arMaxMin) | 0;
+              if (nx0 !== x0 || nx1 !== x1 || ny0 !== y0 || ny1 !== y1) {
+                x0 = nx0;
+                x1 = nx1;
+                y0 = ny0;
+                y1 = ny1;
+                if (tz < 31) {
+                  let nxm = xMask[x0 * words + w];
+                  for (let c = x0 + 1; c <= x1; c++) nxm |= xMask[c * words + w];
+                  let nym = yMask[y0 * words + w];
+                  for (let r = y0 + 1; r <= y1; r++) nym |= yMask[r * words + w];
+                  bits = (nxm & nym) & ((~0) << (tz + 1));
+                } else {
+                  bits = 0;
+                }
+              }
+            }
+          }
+        }
+      }
+      return;
     }
     if (minR === maxR) {
       const min = (maxR + maxR) * 0.86;

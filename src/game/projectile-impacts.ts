@@ -36,6 +36,9 @@ const touch = (
   );
 };
 
+const NON_DAMAGE_STYLES = new Set(["miner-travel", "rage-bottle", "goblin-barrel"]);
+const ROLLING_STYLES = new Set(["log", "bowler", "executioner"]);
+
 /** Damage from current projectiles against a fixed body or its supplied
  * per-step path. Homing shots aimed at another troop are omitted; inputs stay
  * untouched. Path positions are after areas and before projectile updates. */
@@ -45,13 +48,14 @@ export function projectileDamagePackets(
   entities?: readonly Entity[],
   path?: readonly Point[],
 ): DamagePacket[] {
+  if (projectiles.length === 0) return [];
   const one = (p: Projectile, order: number, offset = 0): DamagePacket[] => {
     if (
       p.team === target.team ||
       p.damage <= 0 ||
       (!p.air && target.air) ||
       p.remaining <= 0 ||
-      ["miner-travel", "rage-bottle", "goblin-barrel"].includes(p.style)
+      NON_DAMAGE_STYLES.has(p.style)
     )
       return [];
     const delay = p.delay && p.delay > 1e-8 ? impactSteps(p.delay) : 0;
@@ -131,7 +135,7 @@ export function projectileDamagePackets(
         born: offset + delay + arrival,
       }));
     }
-    if (["log", "bowler", "executioner"].includes(p.style)) {
+    if (ROLLING_STYLES.has(p.style)) {
       const speed = p.speed!;
       if (!(speed > 0)) return [];
       let position = { ...(p.flight ?? { x: p.x, y: p.y }) };

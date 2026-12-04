@@ -1,5 +1,9 @@
 import { preloadNativeImages } from "./native-assets";
-import { renderNativeFrame, type NativeData } from "./native";
+import {
+  freezeNativeArtwork,
+  renderRetainedNativeFrame,
+  type NativeData,
+} from "./native";
 import "./connection.css";
 
 /** Original bad_connection clip; connection state remains owned by the client. */
@@ -36,6 +40,7 @@ export class NativeConnectionWarning {
         data,
         `${import.meta.env.BASE_URL}assets/ui/connection`,
       );
+      freezeNativeArtwork(data);
       this.data = data;
       this.update();
     } catch (error) {
@@ -78,7 +83,7 @@ export class NativeConnectionWarning {
     if (this.host.classList.contains("hidden"))
       this.host.classList.remove("hidden");
     if (frame === this.frame) return;
-    renderNativeFrame(
+    renderRetainedNativeFrame(
       this.host,
       this.data,
       "bad_connection",
