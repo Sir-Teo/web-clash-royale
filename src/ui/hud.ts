@@ -40,6 +40,7 @@ export class NativeBattleHud {
   constructor(
     private timer: HTMLElement,
     private score: HTMLElement,
+    private invalidate = () => {},
   ) {
     this.timerArt = document.createElement("div");
     this.timerArt.className = "native-timer-art";
@@ -49,6 +50,7 @@ export class NativeBattleHud {
     this.scoreArt.className = "native-score-art";
     this.scoreArt.setAttribute("aria-hidden", "true");
     score.append(this.scoreArt);
+    this.landscape.addEventListener("change", invalidate);
     void this.load();
   }
   get loaded() {
@@ -74,6 +76,7 @@ export class NativeBattleHud {
       ]);
       freezeNativeArtwork(data);
       this.data = data;
+      this.invalidate();
     } catch (error) {
       console.warn(
         "Native timer and crowns unavailable; retaining fallback HUD",

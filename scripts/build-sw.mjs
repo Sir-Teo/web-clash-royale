@@ -1,6 +1,7 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { serviceWorkerSource } from "./lib/service-worker.mjs";
+import scenery from "../src/render/scenery-assets.json" with { type: "json" };
 async function walk(path) {
   const entries = await readdir(path, { withFileTypes: true });
   return (
@@ -11,7 +12,35 @@ async function walk(path) {
     )
   ).flat();
 }
-const files = (await walk("dist")).filter((p) => !p.endsWith("/sw.js")).sort();
+const output = (await walk("dist")).filter((p) => !p.endsWith("/sw.js")).sort();
+const sceneryDir = "dist/assets/scenery/";
+const sceneryFiles = new Set();
+const outputPaths = new Set(output);
+if (output.some((p) => p.startsWith(sceneryDir))) {
+  const layout = JSON.parse(await readFile(sceneryDir + scenery.layout, "utf8"));
+  for (const file of [
+    scenery.floor,
+    scenery.layout,
+    ...Object.keys(scenery.fallbacks).map((id) => `${id}.png`),
+    ...layout.map((item) => item.file),
+  ]) {
+    const path = sceneryDir + file;
+    if (!outputPaths.has(path))
+      throw new Error(`Missing offline scenery: ${path}`);
+    sceneryFiles.add(path);
+  }
+}
+// Archived exports remain available online and to asset importers; only the
+// two images referenced by the lobby and the composed scenery ship offline.
+const files = output.filter((path) => {
+  if (path.startsWith(sceneryDir)) return sceneryFiles.has(path);
+  if (path.startsWith("dist/assets/sprites/")) return false;
+  if (path.startsWith("dist/assets/arenas/"))
+    return path === "dist/assets/arenas/arena2.png";
+  if (path.startsWith("dist/assets/characters/"))
+    return path === "dist/assets/characters/knight.png";
+  return true;
+});
 const hash = createHash("sha256");
 // Worker behavior changes need a new cache even when application files do not.
 hash.update(await readFile(new URL(import.meta.url)));
@@ -23,24 +52,33 @@ const assets = [];
 const contentHashes = new Map();
 const contentGroups = new Set();
 let duplicateBytes = 0;
-for (const p of files) {
-  const bytes = await readFile(p);
-  hash.update(p);
-  hash.update(bytes);
-  const fullHash = createHash("sha256").update(bytes).digest("hex");
-  const shortHash = fullHash.slice(0, 12);
-  const priorHash = contentHashes.get(shortHash);
-  if (priorHash && priorHash !== fullHash)
-    throw new Error(`Offline cache hash collision for ${p}`);
-  contentHashes.set(shortHash, fullHash);
-  const contentGroup = `${shortHash}:${p.slice(p.lastIndexOf("."))}`;
-  if (contentGroups.has(contentGroup)) duplicateBytes += bytes.length;
-  else contentGroups.add(contentGroup);
-  assets.push([base + p.slice(5), shortHash]);
+for (let start = 0; start < files.length; start += 8) {
+  const batch = await Promise.all(
+    files.slice(start, start + 8).map(async (p) => {
+      const bytes = await readFile(p);
+      return {
+        p,
+        size: bytes.length,
+        fullHash: createHash("sha256").update(bytes).digest("hex"),
+      };
+    }),
+  );
+  for (const { p, size, fullHash } of batch) {
+    hash.update(JSON.stringify([p, fullHash]));
+    const shortHash = fullHash.slice(0, 12);
+    const priorHash = contentHashes.get(shortHash);
+    if (priorHash && priorHash !== fullHash)
+      throw new Error(`Offline cache hash collision for ${p}`);
+    contentHashes.set(shortHash, fullHash);
+    const contentGroup = `${shortHash}:${p.slice(p.lastIndexOf("."))}`;
+    if (contentGroups.has(contentGroup)) duplicateBytes += size;
+    else contentGroups.add(contentGroup);
+    assets.push([base + p.slice(5), shortHash]);
+  }
 }
 const version = hash.digest("hex").slice(0, 12);
 const source = serviceWorkerSource({ base, version, files: assets });
 await writeFile("dist/sw.js", source);
 console.log(
-  `Offline cache: ${files.length} URLs, ${contentGroups.size} unique files, ${(duplicateBytes / 1e6).toFixed(1)} MB of duplicate bytes omitted, version ${version}.`,
+  `Offline cache: ${files.length} URLs (${output.length - files.length} archive-only URLs excluded), ${contentGroups.size} unique files, ${(duplicateBytes / 1e6).toFixed(1)} MB of duplicate bytes omitted, version ${version}.`,
 );

@@ -60,6 +60,7 @@ export class NativeEmotes {
     private host: HTMLElement,
     private button: HTMLButtonElement,
     muted = false,
+    private invalidate = () => {},
   ) {
     this.muted = muted;
     this.buttonDisabled = button.disabled;
@@ -216,6 +217,7 @@ export class NativeEmotes {
       }
       this.refreshMute();
       this.signatures = {};
+      this.invalidate();
     } catch (error) {
       console.warn(
         "Native emotes unavailable; retaining text reactions",

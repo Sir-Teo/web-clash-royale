@@ -45,7 +45,7 @@ import {
 } from "./network/session";
 import { signalLink } from "./network/peer-signaling";
 import { PROTOCOL } from "./network/protocol";
-import { applySnapshot, snapshot } from "./network/perspective";
+import { applySnapshot } from "./network/perspective";
 import { NativeIntro, INTRO_ACTION_TIME } from "./ui/intro";
 import { NativeElixir, elixirMarkup } from "./ui/elixir";
 import { NativeBattleHud } from "./ui/hud";
@@ -157,7 +157,7 @@ import {
   replayComplete,
 } from "./game/replay-completion";
 import { Battle, STEP } from "./game/origin-battle";
-import { createReplayPlaybackWith } from "./replay-playback-core";
+import { ReplayTimeline } from "./replay-playback-core";
 import { ReplaySeekQueue } from "./ui/replay-seek-queue";
 import {
   continuedPracticeChoices,
@@ -279,7 +279,7 @@ audio.musicEnabled = profile.music;
 let initialized = false;
 let multiplayer = false;
 let networkReplay: Replay | undefined;
-let replaySource: Battle | null = null;
+let replayTimeline: ReplayTimeline | null = null;
 let endingBattle: Battle | null = null;
 let endingFrameTime = 0;
 let roomError = "";
@@ -310,6 +310,8 @@ let speed = 1;
 let accumulator = 0;
 let frameTime = performance.now();
 let frameHandle: number | undefined;
+let frameAsleep = true;
+let frameSuspended = false;
 let lastRenderTime = frameTime;
 let renderedBattle: Battle | undefined;
 let renderedTick = -1;
@@ -436,10 +438,10 @@ $("#app").innerHTML = `
   <footer class="app-footer"><span><i></i> BUILT FOR THE BROWSER. MADE FOR THE CROWN.</span><button id="about-button">Independent fan project ${icon("external-link")}</button><span class="fps-label">WEB ARENA · v0.1</span></footer>
  </div><div id="modal-root"></div><div class="toast" id="toast" role="status"></div><div id="drag-card" class="drag-card hidden"></div>`;
 
-const replayTimeline = $(".replay-timeline");
+const replayTimelineEl = $(".replay-timeline");
 const replaySeek = $<HTMLInputElement>("#replay-seek");
 let paintedReplayProgress = 0;
-const nativeCards = new NativeCards();
+const nativeCards = new NativeCards(wakeFrame);
 const updateHost = document.createElement("aside");
 updateHost.className = "offline-update";
 updateHost.setAttribute("role", "status");
@@ -457,22 +459,30 @@ const offlineUpdates = new OfflineUpdates(
     $("#app").inert = busy;
   },
 );
-const matchHud = new NativeBattleHud($(".match-timer"), $(".match-crowns"));
+const matchHud = new NativeBattleHud(
+  $(".match-timer"),
+  $(".match-crowns"),
+  wakeFrame,
+);
 const hudCrownCounts = { blue: 0, red: 0 };
 const crownCounts = () => {
   hudCrownCounts.blue = battle.players.blue.crowns;
   hudCrownCounts.red = battle.players.red.crowns;
   return hudCrownCounts;
 };
-const announcements = new NativeAnnouncements($("#battle-announcements"));
-const intro = new NativeIntro($("#battle-intro"));
-const elixir = new NativeElixir($("#elixir-hud"));
+const announcements = new NativeAnnouncements(
+  $("#battle-announcements"),
+  wakeFrame,
+);
+const intro = new NativeIntro($("#battle-intro"), wakeFrame);
+const elixir = new NativeElixir($("#elixir-hud"), wakeFrame);
 const ending = new NativeEnding($("#battle-ending"));
 const connectionWarning = new NativeConnectionWarning($("#connection-warning"));
 const emotes = new NativeEmotes(
   $("#emote-layer"),
   $("#emote-button") as HTMLButtonElement,
   profile.emotesMuted,
+  wakeFrame,
 );
 emotes.onCue = (file, volume) => audio.play(file, volume);
 emotes.onMute = (muted) => {
@@ -664,6 +674,7 @@ function modal(
     if (e.target === $(".modal-backdrop")) closeModal();
   });
   syncGraphicsStatus();
+  wakeFrame();
 }
 function closeModal() {
   const revealDeck = screen === "lobby" && !!modalKey;
@@ -694,6 +705,7 @@ function closeModal() {
   }
   if (screen === "battle" && !paused)
     arena.renderer.domElement.focus({ preventScroll: true });
+  wakeFrame();
 }
 function revealLobbyDeckControl(target: Element | null) {
   if (!target?.matches(".deck-panel button")) return;
@@ -917,7 +929,7 @@ function enterLobby(keepPeerConnection: boolean) {
   multiplayer = false;
   networkBattleCode = "";
   networkReplay = undefined;
-  replaySource = null;
+  replayTimeline = null;
   $("#connection-status").classList.add("hidden");
   $("#pause-button").setAttribute("aria-label", "Pause battle");
   screen = "lobby";
@@ -989,7 +1001,7 @@ function startBattle(
   if (!online) network.leave();
   multiplayer = online;
   networkReplay = undefined;
-  replaySource = null;
+  replayTimeline = null;
   closeModal();
   practiceMatch =
     !online && practice
@@ -1327,7 +1339,7 @@ function updateBattleUI(force = false) {
     if (replaySeek.valueAsNumber !== percent) replaySeek.valueAsNumber = percent;
     if (paintedReplayProgress !== progress) {
       paintedReplayProgress = progress;
-      replayTimeline.style.setProperty("--replay-progress", String(progress));
+      replayTimelineEl.style.setProperty("--replay-progress", String(progress));
     }
   }
   if (screen === "battle" && battle.winner && !resultShown) showResult();
@@ -1336,12 +1348,12 @@ function updateBattleUI(force = false) {
     if (
       replayRecord &&
       completeRecordedReplay(
-        replaySource ?? battle,
+        replayTimeline?.source ?? battle,
         replayRecord.replay,
         replayRecord.winner,
       )
     ) {
-      if (replaySource) applySnapshot(battle, snapshot(replaySource), "red");
+      projectReplay();
       if (!force) {
         audio.stopEffects();
         announcements.cue("Gameend Horn");
@@ -1549,6 +1561,7 @@ function togglePause() {
     syncReplayControl();
     if (paused) audio.stopMusic();
     else if (graphicsAvailable && !battle.winner) audio.startMusic(battle.time);
+    wakeFrame();
   }
 }
 function practiceSpeedHTML() {
@@ -1911,7 +1924,8 @@ function playReplay(
   eventCursor = 0;
   document.body.classList.add("in-battle", "in-replay");
   window.scrollTo(0, 0);
-  createReplayBattle(replay);
+  replayTimeline = new ReplayTimeline(record.replay, createReplayBattle);
+  battle = replayTimeline.display(replay.perspective);
   arena.setBattle(battle);
   arena.showPlacement(null, null);
   $(".lobby-badge").classList.add("hidden");
@@ -2030,7 +2044,7 @@ function showReplayDecks(back: () => void) {
     opponent: [...battle.enemyDeck],
   };
   const usage = replayDeckUsage(
-    (replaySource ?? battle).actions,
+    (replayTimeline?.source ?? battle).actions,
     replayData?.perspective,
   );
   const names = {
@@ -2114,24 +2128,18 @@ function setReplayView(
   plays.parentElement!.toggleAttribute("data-empty", plays.disabled);
   return view.replay;
 }
-function createReplayBattle(replay: Replay, targetTick = 0) {
-  const playback = createReplayPlaybackWith(replay, targetTick, (options) => {
-    if (options.replay?.rulesFamily === "local") {
-      new Battle(options);
-      if (!legacyLocalBattleCtor)
-        throw new Error("Historical replay rules are not loaded yet.");
-      return new legacyLocalBattleCtor(options);
-    }
-    return new Battle(options);
-  });
-  battle = playback.battle;
-  replaySource = playback.source;
+function createReplayBattle(options: ConstructorParameters<typeof Battle>[0]) {
+  if (options?.replay?.rulesFamily === "local") {
+    new Battle(options);
+    if (!legacyLocalBattleCtor)
+      throw new Error("Historical replay rules are not loaded yet.");
+    return new legacyLocalBattleCtor(options);
+  }
+  return new Battle(options);
 }
-function stepReplay() {
-  if (replaySource) {
-    replaySource.step();
-    applySnapshot(battle, snapshot(replaySource), "red");
-  } else battle.step();
+function projectReplay() {
+  if (replayTimeline && battle !== replayTimeline.source)
+    replayTimeline.display("red");
 }
 function updateConnection() {
   connectionWarning.setActive(
@@ -4594,6 +4602,7 @@ function processEvents() {
 
 try {
   arena = new Arena($("#arena-canvas"));
+  arena.onFrameRequested = wakeFrame;
   arena.crownTarget = (team) => {
     const target =
       matchHud.target(team) ?? $(`#${team}-crowns`).getBoundingClientRect();
@@ -4619,6 +4628,7 @@ try {
     if (!multiplayer && screen !== "lobby" && !paused) togglePause();
     syncGraphicsStatus();
     updateBattleUI(true);
+    wakeFrame();
   };
   arena.onContextRestored = () => {
     graphicsAvailable = true;
@@ -4873,14 +4883,15 @@ $("#replay-plays").addEventListener("keydown", (event) =>
   event.stopPropagation(),
 );
 function seekReplay(targetTick: number) {
-  if (screen !== "replay" || !replayData) return;
+  if (screen !== "replay" || !replayData || !replayTimeline) return;
   setText($("#replay-frame-feedback"), "");
   replaySeeks.cancel();
   resetEnding();
   announcements.reset();
   intro.skip();
   audio.stopEffects();
-  createReplayBattle(replayData, targetTick);
+  replayTimeline.seek(targetTick);
+  battle = replayTimeline.display(replayData.perspective);
   arena.setBattle(battle);
   eventCursor = battle.events.at(-1)?.id ?? 0;
   combatAudio.skip(battle.audioEvents);
@@ -5185,6 +5196,7 @@ document.addEventListener("keydown", (e) => {
   }
 });
 function suspendFrameLoop() {
+  frameSuspended = true;
   replayScrubPointer = null;
   deathAudio.reset();
   combatAudio.skip(battle.audioEvents);
@@ -5197,18 +5209,31 @@ function suspendFrameLoop() {
   audio.stopEffects();
   if (frameHandle !== undefined) cancelAnimationFrame(frameHandle);
   frameHandle = undefined;
+  frameAsleep = true;
   accumulator = 0;
 }
 function resumeFrameLoop() {
   syncIdleProfile();
-  if (document.hidden || frameHandle !== undefined) return;
+  if (document.hidden) return;
+  frameSuspended = false;
   arena.requestFrame();
-  frameTime = performance.now();
-  lastRenderTime = lastFpsTime = frameTime;
-  fpsFrames = 0;
-  accumulator = 0;
+}
+function wakeFrame() {
+  if (!battle || frameSuspended || document.hidden || frameHandle !== undefined)
+    return;
+  if (frameAsleep) {
+    // Time spent with no scheduled frame must not advance retained effects.
+    frameTime = lastRenderTime = lastFpsTime = performance.now();
+    fpsFrames = 0;
+    lastUi = -Infinity;
+    frameAsleep = false;
+  }
   frameHandle = requestAnimationFrame(frame);
 }
+matchMedia("(prefers-reduced-motion: reduce)").addEventListener(
+  "change",
+  wakeFrame,
+);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) suspendFrameLoop();
   else resumeFrameLoop();
@@ -5269,16 +5294,17 @@ function frame(now: number) {
     let ticks = 0;
     while (!multiplayer && accumulator >= STEP && ticks < 15) {
       if (
-        screen === "replay" &&
+        replayTimeline &&
         replayData &&
-        replayComplete(battle, replayData)
+        replayComplete(replayTimeline.source, replayData)
       )
         break;
-      if (screen === "replay") stepReplay();
+      if (replayTimeline) replayTimeline.step();
       else battle.step();
       accumulator -= STEP;
       ticks++;
     }
+    if (ticks > 0) projectReplay();
     if (ticks === 15 || multiplayer) accumulator = 0;
     if (!multiplayer) processEvents();
   }
@@ -5303,15 +5329,16 @@ function frame(now: number) {
     (paused && !multiplayer && screen !== "lobby" && !battle.winner) ||
     (screen === "lobby" && !!modalKey) ||
     (screen === "battle" && !!battle.winner && modalKey === "result");
-  const frozenChanged = !renderedFrozen || arena.needsFrame || renderedBattle !== battle ||
+  const frozenChanged =
+    !renderedFrozen ||
+    arena.repaintNeeded ||
+    renderedBattle !== battle ||
     renderedTick !== battle.tick;
   if (frozen && !frozenChanged) {
-    // Keep presentation clocks current while the saved canvas is at rest.
-    // Resuming must not age effects by the wall time spent paused.
     lastRenderTime = lastFpsTime = now;
-    fpsFrames = fps = 0;
-    arena.adaptResolution(0, false);
-  } else if (now - lastRenderTime >= 1000 / (idle ? 30 : arena.targetFps) - 0.5) {
+  } else if (
+    frozen || now - lastRenderTime >= 1000 / (idle ? 30 : arena.targetFps) - 0.5
+  ) {
     const renderElapsed = Math.max(0, (now - lastRenderTime) / 1000);
     const renderDelta = Math.min(renderElapsed, 0.1);
     lastRenderTime = now;
@@ -5418,7 +5445,13 @@ function frame(now: number) {
       show();
     }
   }
-  frameHandle = requestAnimationFrame(frame);
+  if (frozen) {
+    fpsFrames = fps = 0;
+    arena.adaptResolution(0, false);
+  }
+  if (!frozen || multiplayer || (graphicsAvailable && arena.repaintNeeded))
+    wakeFrame();
+  else frameAsleep = frameHandle === undefined;
 }
 resumeFrameLoop();
 // A read-only diagnostics surface for browser checks and performance inspection.
@@ -5452,7 +5485,7 @@ Object.defineProperty(window, "__arena", {
         troops: battle.entities.filter((e) => e.kind === "troop").length,
         actions: multiplayer
           ? network.actionCount
-          : (replaySource?.actions.length ?? battle.actions.length),
+          : (replayTimeline?.source.actions.length ?? battle.actions.length),
         multiplayer: multiplayer
           ? {
               team: network.team,

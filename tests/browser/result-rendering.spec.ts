@@ -100,7 +100,10 @@ async function result(page: Page, victory = false) {
   );
 }
 async function quiet(page: Page) {
-  await expect.poll(async () => (await state(page)).renderPending).toBe(false);
+  await expect.poll(async () => {
+    const s = await state(page);
+    return s.renderPending || s.frameLoopRunning;
+  }).toBe(false);
   const before = await state(page);
   await page.waitForTimeout(400);
   const after = await state(page);
@@ -109,7 +112,7 @@ async function quiet(page: Page) {
   expect(after.animationTime).toBe(before.animationTime);
   expect(game(after)).toEqual(game(before));
   expect(after.fps).toBe(0);
-  expect(after.frameLoopRunning).toBe(true);
+  expect(after.frameLoopRunning).toBe(false);
   return after;
 }
 
@@ -201,12 +204,13 @@ test("the result dialog retains its arena and redraws on page restoration, reduc
     .poll(async () => (await state(page)).renderedFrames)
     .toBeGreaterThan(resized.renderedFrames);
   await expect.poll(async () => (await state(page)).screen).toBe("replay");
+  const beforeExit = await state(page);
   await page.locator("#replay-exit").click();
-  const lobby = await state(page);
+  await expect(page.getByRole("heading", { name: "A crown to chase." })).toBeVisible();
   await expect
     .poll(async () => (await state(page)).renderedFrames)
-    .toBeGreaterThan(lobby.renderedFrames);
-  expect((await state(page)).screen).toBe("lobby");
+    .toBeGreaterThan(beforeExit.renderedFrames);
+  expect((await quiet(page)).screen).toBe("lobby");
   expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBe(
     saved,
   );

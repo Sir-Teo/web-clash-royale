@@ -23,6 +23,7 @@ import {
 } from "./combat";
 import { TOWER_SITES } from "./arena-layout";
 import { audioProfile } from "./combat-audio-events";
+import { captureReplayState } from "./replay-checkpoint";
 import freeze from "./freeze-data.json" with { type: "json" };
 import poison from "./poison-data.json" with { type: "json" };
 import { rocket } from "./legacy-local-rules";
@@ -224,6 +225,25 @@ export class Battle {
     for (const site of TOWER_SITES)
       this.makeTower(site.team, site.x, site.y, site.king, site.lane);
     if (this.replayDuration === 0) this.applyReplayActions();
+  }
+  captureReplayCheckpoint(): () => void {
+    if (!this.replayActions)
+      throw new Error("Replay checkpoints require a canonical battle between steps.");
+    return captureReplayState(this, {
+      tick: this.tick,
+      entities: this.entities,
+      projectiles: this.projectiles,
+      areas: this.areas,
+      nextAudioId: this.nextAudioId,
+      audioAttacks: this.audioAttacks,
+      audioProjectiles: this.audioProjectiles,
+      players: this.players,
+      winner: this.winner,
+      reason: this.reason,
+      randomState: this.randomState,
+      nextId: this.nextId,
+      replayIndex: this.replayIndex,
+    });
   }
   private validateDeck(deck: CardId[]) {
     if (

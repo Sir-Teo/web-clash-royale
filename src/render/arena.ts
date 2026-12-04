@@ -77,6 +77,8 @@ import { HealthLibrary, type HealthSprite } from "./health";
 import { NativeScreenShake } from "./screen-shake";
 import { RenderQuality } from "./quality";
 import { limitTexture } from "./texture";
+import { WebGLRenderer } from "./webgl";
+import sceneryArtwork from "./scenery-assets.json";
 interface Visual {
   object: T.Group;
   model?: Model;
@@ -219,6 +221,7 @@ export class Arena {
   private frameRequested = true;
   private loadingAssets = true;
   private lastReducedMotion = this.reducedMotion.matches;
+  onFrameRequested: () => void = () => {};
   onContextLost: () => void = () => {};
   onContextRestored: () => void = () => {};
   onCharge: (burst: MovementBurst) => void = () => {};
@@ -229,7 +232,7 @@ export class Arena {
   ) {
     this.shadowGeometry.userData.shared = true;
     this.ringGeometry.userData.shared = true;
-    this.renderer = new T.WebGLRenderer({
+    this.renderer = new WebGLRenderer({
       // Keep multisampling for stable WebKit coverage when repainting paused scenes.
       // The phone pixel-ratio budget bounds its cost.
       antialias: true,
@@ -447,120 +450,129 @@ export class Arena {
   }
   private async loadArtwork() {
     const loader = new T.TextureLoader();
+    await Promise.all([
+      this.loadArenaFloor(loader),
+      this.loadSceneryBillboards(loader),
+      this.loadFallbackArtwork(loader),
+    ]);
+  }
+  private async loadSceneryTexture(loader: T.TextureLoader, file: string) {
+    let texture: T.Texture;
+    try {
+      texture = await loader.loadAsync(
+        `${import.meta.env.BASE_URL}assets/scenery/${file}`,
+      );
+    } catch (error) {
+      console.warn(`Missing scenery artwork ${file}`, error);
+      return null;
+    }
+    if (this.destroyed) {
+      texture.dispose();
+      return null;
+    }
+    limitTexture(texture, this.quality.textureLimit);
+    texture.colorSpace = T.SRGBColorSpace;
+    return texture;
+  }
+  private async loadFallbackArtwork(loader: T.TextureLoader) {
     await Promise.all(
-      [
-        "king-blue",
-        "king-red",
-        "princess-base-blue",
-        "princess-base-red",
-        "balloon-blue",
-        "balloon-red",
-        "cannon-blue",
-        "cannon-red",
-        "tesla-blue",
-        "tesla-red",
-      ].map(async (name) => {
-        try {
-          const texture = await loader.loadAsync(
-            `${import.meta.env.BASE_URL}assets/scenery/${name}.png`,
-          );
-          limitTexture(texture, this.quality.textureLimit);
-          texture.colorSpace = T.SRGBColorSpace;
-          const anchorY = name.startsWith("balloon")
-            ? 0.04
-            : name.startsWith("tesla")
-              ? 0.22
-              : name.startsWith("cannon")
-                ? 0.32
-                : 0.34;
-          const aspect = texture.image.width / texture.image.height;
-          this.towerArt.set(name, {
-            texture,
-            aspect,
-            anchor: [0.5, anchorY],
-          });
-        } catch {}
+      Object.entries(sceneryArtwork.fallbacks).map(async ([name, anchorY]) => {
+        const texture = await this.loadSceneryTexture(loader, `${name}.png`);
+        if (!texture) return;
+        const aspect = texture.image.width / texture.image.height;
+        this.towerArt.set(name, {
+          texture,
+          aspect,
+          anchor: [0.5, anchorY],
+        });
       }),
     );
+  }
+  private async loadArenaFloor(loader: T.TextureLoader) {
+    const texture = await this.loadSceneryTexture(loader, sceneryArtwork.floor);
+    if (!texture) return;
+    texture.anisotropy = Math.min(
+      this.quality.mobile ? 2 : 8,
+      this.renderer.capabilities.getMaxAnisotropy(),
+    );
+    const floor = new T.Mesh(
+      new T.PlaneGeometry(18, 32),
+      new T.MeshBasicMaterial({ map: texture, toneMapped: false }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = 0.16;
+    floor.updateMatrix();
+    floor.matrixAutoUpdate = false;
+    floor.matrixWorldAutoUpdate = false;
+    this.root.add(floor);
+    floor.updateMatrixWorld(true);
+    if (this.grassMesh) this.grassMesh.visible = false;
+    this.requestFrame();
+  }
+  private async loadSceneryBillboards(loader: T.TextureLoader) {
+    let layout: {
+      file: string;
+      width: number;
+      height: number;
+      anchor: [number, number];
+      positions: { x: number; y: number }[];
+    }[];
     try {
-      const texture = await loader.loadAsync(
-        `${import.meta.env.BASE_URL}assets/scenery/goblin-field.png`,
+      const response = await fetch(
+        `${import.meta.env.BASE_URL}assets/scenery/${sceneryArtwork.layout}`,
       );
-      limitTexture(texture, this.quality.textureLimit);
-      texture.colorSpace = T.SRGBColorSpace;
-      texture.anisotropy = Math.min(
-        this.quality.mobile ? 2 : 8,
-        this.renderer.capabilities.getMaxAnisotropy(),
-      );
-      const floor = new T.Mesh(
-        new T.PlaneGeometry(18, 32),
-        new T.MeshBasicMaterial({ map: texture, toneMapped: false }),
-      );
-      floor.rotation.x = -Math.PI / 2;
-      floor.position.y = 0.16;
-      floor.updateMatrix();
-      floor.matrixAutoUpdate = false;
-      floor.matrixWorldAutoUpdate = false;
-      this.root.add(floor);
-      floor.updateMatrixWorld(true);
-      if (this.grassMesh) this.grassMesh.visible = false;
-      const layout = (await fetch(
-        `${import.meta.env.BASE_URL}assets/scenery/goblin-layout.json`,
-      ).then((r) => r.json())) as {
-        file: string;
-        width: number;
-        height: number;
-        anchor: [number, number];
-        positions: { x: number; y: number }[];
-      }[];
-      await Promise.all(
-        layout.map(async (item) => {
-          const tex = await loader.loadAsync(
-            `${import.meta.env.BASE_URL}assets/scenery/${item.file}`,
-          );
-          limitTexture(tex, this.quality.textureLimit);
-          tex.colorSpace = T.SRGBColorSpace;
-          const material = new T.MeshBasicMaterial({
-            map: tex,
-            transparent: true,
-            alphaTest: 0.06,
-            depthWrite: false,
-            toneMapped: false,
-            side: T.DoubleSide,
-            forceSinglePass: true,
-          });
-          const geometry = new T.PlaneGeometry(item.width, item.height);
-          geometry.translate(
-            (0.5 - item.anchor[0]) * item.width,
-            (0.5 - item.anchor[1]) * item.height,
-            0,
-          );
-          const mesh = new T.InstancedMesh(
-            geometry,
-            material,
-            item.positions.length,
-          );
-          mesh.instanceMatrix.setUsage(T.StaticDrawUsage);
-          const matrix = new T.Matrix4();
-          const position = new T.Vector3();
-          const scale = new T.Vector3(1, 1, 1);
-          for (let i = 0; i < item.positions.length; i++) {
-            const point = item.positions[i];
-            position.set(point.x - 9, 0.15, point.y - 16);
-            matrix.compose(position, this.camera.quaternion, scale);
-            mesh.setMatrixAt(i, matrix);
-          }
-          mesh.computeBoundingSphere();
-          mesh.updateMatrix();
-          mesh.matrixAutoUpdate = false;
-          mesh.matrixWorldAutoUpdate = false;
-          this.scene.add(mesh);
-          mesh.updateMatrixWorld(true);
-        }),
-      );
-    } catch {
-      /* Keep the fully local 3D terrain if an artwork asset fails. */
+      if (!response.ok)
+        throw new Error(`Missing scenery layout (${response.status})`);
+      layout = await response.json();
+      if (!Array.isArray(layout)) throw new Error("Invalid scenery layout");
+    } catch (error) {
+      console.warn("Using fallback arena scenery", error);
+      return;
     }
+    if (this.destroyed) return;
+    await Promise.all(
+      layout.map(async (item) => {
+        const texture = await this.loadSceneryTexture(loader, item.file);
+        if (!texture) return;
+        const material = new T.MeshBasicMaterial({
+          map: texture,
+          transparent: true,
+          alphaTest: 0.06,
+          depthWrite: false,
+          toneMapped: false,
+          side: T.DoubleSide,
+          forceSinglePass: true,
+        });
+        const geometry = new T.PlaneGeometry(item.width, item.height);
+        geometry.translate(
+          (0.5 - item.anchor[0]) * item.width,
+          (0.5 - item.anchor[1]) * item.height,
+          0,
+        );
+        const mesh = new T.InstancedMesh(
+          geometry,
+          material,
+          item.positions.length,
+        );
+        mesh.instanceMatrix.setUsage(T.StaticDrawUsage);
+        const matrix = new T.Matrix4();
+        const position = new T.Vector3();
+        const scale = new T.Vector3(1, 1, 1);
+        for (let i = 0; i < item.positions.length; i++) {
+          const point = item.positions[i];
+          position.set(point.x - 9, 0.15, point.y - 16);
+          matrix.compose(position, this.camera.quaternion, scale);
+          mesh.setMatrixAt(i, matrix);
+        }
+        mesh.computeBoundingSphere();
+        mesh.updateMatrix();
+        mesh.matrixAutoUpdate = false;
+        mesh.matrixWorldAutoUpdate = false;
+        this.scene.add(mesh);
+        mesh.updateMatrixWorld(true);
+        this.requestFrame();
+      }),
+    );
   }
   private buildArena(batchScenery: boolean) {
     const r = this.root;
@@ -808,10 +820,17 @@ export class Arena {
   /** Repaint a frozen scene after an external presentation change. */
   requestFrame() {
     this.frameRequested = true;
+    this.onFrameRequested();
   }
   get needsFrame() {
-    return this.frameRequested || this.loadingAssets || this.restoringContext ||
-      this.lastReducedMotion !== this.reducedMotion.matches;
+    return this.loadingAssets || this.repaintNeeded;
+  }
+  get repaintNeeded() {
+    return (
+      this.frameRequested ||
+      this.restoringContext ||
+      this.lastReducedMotion !== this.reducedMotion.matches
+    );
   }
   get loadedAnimations() {
     return this.sprites.assets.size;
@@ -1449,6 +1468,8 @@ export class Arena {
         // Rebuilt/seeked entities may already be old while the clock is paused.
         // Initialize their actual position before any movement interpolation.
         object.position.set(e.x - 9, entityVisualHeight(e), e.y - 16);
+        object.matrixAutoUpdate = false;
+        object.matrixWorldAutoUpdate = false;
         this.scene.add(object);
         v = {
           object,
@@ -2179,10 +2200,6 @@ export class Arena {
     if (this.fallbackModelCount > 0) this.renderer.shadowMap.needsUpdate = true;
     try {
       if (this.units.size >= 8) {
-        for (const unit of this.units.values()) {
-          unit.object.updateMatrix();
-          unit.object.matrixWorld.copy(unit.object.matrix);
-        }
         this.spriteBatcher.prepare(this.units.values(), this.camera);
         this.groundBatcher.prepare(this.units.values());
       } else this.spriteBatcher.idle();
@@ -2348,6 +2365,10 @@ export class Arena {
     }
     if (e.kind === "tower" && e.team === "red" && !v.art && !v.building)
       o.rotation.y = Math.PI;
+    // Unit roots are direct scene children. Share one transform between the
+    // instance batchers and Three's scene traversal.
+    o.updateMatrix();
+    o.matrixWorld.copy(o.matrix);
     if (v.label) {
       const native = this.health.tower(v.label, e);
       if (

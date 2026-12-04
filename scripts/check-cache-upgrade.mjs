@@ -47,6 +47,8 @@ try {
     requests.set(path, (requests.get(path) ?? 0) + 1);
     try {
       const bytes = await readFile(join(dist, path.slice(1) || "index.html"));
+      if (path === "/slow-install.txt")
+        await new Promise((resolve) => setTimeout(resolve, 200));
       response.writeHead(200, {
         "content-type": path.endsWith(".js")
           ? "text/javascript"
@@ -163,6 +165,40 @@ try {
   assert.equal(requests.get("/duplicate.txt"), duplicate);
   assert.equal(requests.get("/changed.txt"), changed + 2);
 
+  const activeSource = await readFile(join(dist, "sw.js"));
+  const activeCaches = await page.evaluate(() => caches.keys());
+  const missing = join(dist, "missing-install.txt");
+  const slow = join(dist, "slow-install.txt");
+  await writeFile(missing, "unavailable during the install");
+  await writeFile(slow, "still in flight when the install fails");
+  build();
+  await rm(missing);
+  const failedInstall = await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    const result = new Promise((resolve) => {
+      registration.addEventListener("updatefound", () => {
+        const worker = registration.installing;
+        const settle = () => {
+          if (worker.state === "redundant" || worker.state === "installed")
+            resolve(worker.state);
+        };
+        worker.addEventListener("statechange", settle);
+        settle();
+      }, { once: true });
+    });
+    await registration.update();
+    const timeout = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error("Broken update did not settle")), 10000),
+    );
+    return Promise.race([result, timeout]);
+  });
+  assert.equal(failedInstall, "redundant");
+  assert.equal(requests.get("/missing-install.txt"), 1);
+  assert.equal(requests.get("/slow-install.txt"), 1);
+  assert.deepEqual(await page.evaluate(() => caches.keys()), activeCaches);
+  await rm(slow);
+  await writeFile(join(dist, "sw.js"), activeSource);
+
   await context.setOffline(true);
   await page.reload();
   assert.deepEqual(
@@ -207,7 +243,7 @@ try {
     ["still here", "still here"],
   );
   console.log(
-    "Legacy and versioned upgrades reused unchanged bytes; duplicate URLs need one download and work offline.",
+    "Offline upgrades reuse unchanged bytes, clean up incomplete installs, and serve duplicate URLs from one cached response.",
   );
 } finally {
   await browser?.close();

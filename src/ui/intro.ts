@@ -45,7 +45,7 @@ export class NativeIntro {
   private hidden = true;
   private name = "pvp_battle_start";
   private overrides: Record<string, string> = {};
-  constructor(private host: HTMLElement) {
+  constructor(private host: HTMLElement, private invalidate = () => {}) {
     this.hidden = host.classList.contains("hidden");
     void this.load();
   }
@@ -82,6 +82,7 @@ export class NativeIntro {
       this.data = data;
       this.lastName = "";
       this.lastFrame = -1;
+      this.invalidate();
     } catch (error) {
       console.warn("Native intro assets unavailable", error);
     }

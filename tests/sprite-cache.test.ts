@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import * as T from "three";
 import { describe, expect, it, vi } from "vitest";
+import { GroundBatcher } from "../src/render/ground-batcher";
 import {
   SpriteLibrary,
   spriteGeometry,
@@ -44,6 +45,42 @@ const contents = (geometry: T.BufferGeometry) => ({
   ),
   groups: structuredClone(geometry.groups),
   sphere: geometry.boundingSphere?.clone(),
+});
+
+it("keeps unchanged ground instances on the GPU and queues only the changed span", () => {
+  const scene = new T.Scene();
+  const batcher = new GroundBatcher(scene);
+  const geometry = new T.PlaneGeometry();
+  const material = new T.MeshBasicMaterial();
+  const markers = [0.1, 0.2, 0.3].map((x) => {
+    const ring = new T.Mesh(geometry, material);
+    ring.position.x = x;
+    return { ring };
+  });
+  const prepare = () => {
+    batcher.prepare(markers);
+    batcher.finish();
+  };
+  prepare();
+  const batch = scene.children[0] as T.InstancedMesh;
+  const matrices = batch.instanceMatrix;
+  const version = matrices.version;
+  matrices.clearUpdateRanges();
+
+  prepare();
+  expect(matrices.version).toBe(version);
+  expect(matrices.updateRanges).toEqual([]);
+
+  markers[1].ring.position.x = 0.25;
+  prepare();
+  expect(matrices.version).toBe(version + 1);
+  expect(matrices.updateRanges).toEqual([{ start: 16, count: 16 }]);
+  expect(matrices.array[12]).toBe(Math.fround(0.1));
+  expect(matrices.array[28]).toBe(0.25);
+  expect(matrices.array[44]).toBe(Math.fround(0.3));
+  batcher.clear();
+  geometry.dispose();
+  material.dispose();
 });
 
 describe("inactive native sprite frame cache", () => {

@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 import { readFile } from "node:fs/promises";
+import scenery from "../src/render/scenery-assets.json" with { type: "json" };
 const siteBase = process.env.VITE_BASE_PATH || "/";
 if (!siteBase.startsWith("/") || !siteBase.endsWith("/"))
   throw new Error("VITE_BASE_PATH must start and end with /");
@@ -34,6 +35,18 @@ const expectedHealth = Object.keys(
   JSON.parse(await readFile("public/assets/ui/health/health.json", "utf8"))
     .clips,
 ).length;
+const sceneryLayout = JSON.parse(
+  await readFile(`public/assets/scenery/${scenery.layout}`, "utf8"),
+);
+const offlineArtwork = [
+  "assets/arenas/arena2.png",
+  "assets/characters/knight.png",
+  ...[
+    scenery.floor,
+    ...Object.keys(scenery.fallbacks).map((id) => `${id}.png`),
+    ...sceneryLayout.map(({ file }) => file),
+  ].map((file) => `assets/scenery/${file}`),
+].map((path) => new URL(path, gameUrl).href);
 const nativeAudioPaths = [
   ...new Set([
     ...[
@@ -106,6 +119,32 @@ try {
     throw new Error("Browser match worker is missing from the offline cache");
   await context.setOffline(true);
   await page.reload();
+  const missingArtwork = await page.evaluate(async (paths) => {
+    const missing = await Promise.all(paths.map(async (path) => {
+      try {
+        const response = await fetch(path);
+        if (!response.ok || !response.headers.get("content-type")?.startsWith("image/"))
+          return path;
+      } catch {
+        return path;
+      }
+    }));
+    return missing.filter(Boolean);
+  }, offlineArtwork);
+  if (missingArtwork.length)
+    throw new Error(`Missing offline artwork: ${missingArtwork.join(", ")}`);
+  const archiveCached = await page.evaluate(async () => {
+    const urls = await Promise.all(
+      (await caches.keys()).filter((name) => name.startsWith("browser-royale-"))
+        .map(async (name) => (await caches.open(name)).keys()),
+    );
+    return urls.flat().some(({ url }) =>
+      /\/assets\/(?:sprites\/|scenery\/(?:arena-\d+|balloon-red)\.png$)/.test(
+        new URL(url).pathname,
+      ),
+    );
+  });
+  if (archiveCached) throw new Error("Reference-only artwork was precached");
   const phoneInstall = await page.evaluate(async () => {
     const manifestLink = document.querySelector('link[rel="manifest"]');
     const touchLink = document.querySelector('link[rel="apple-touch-icon"]');

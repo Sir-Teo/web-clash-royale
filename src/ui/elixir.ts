@@ -115,7 +115,7 @@ export class NativeElixir {
   private rateOverrides = { "elixirRegen/elixir/txt": "" };
   private trackWidth = 400;
   private pendingTrackWidth: number | null = null;
-  constructor(private host: HTMLElement) {
+  constructor(private host: HTMLElement, private invalidate = () => {}) {
     this.bar = host.querySelector(".elixir-art")!;
     this.requirement = host.querySelector(".elixir-requirement")!;
     this.gain = host.querySelector(".elixir-gain")!;
@@ -128,7 +128,11 @@ export class NativeElixir {
     new ResizeObserver(([entry]) => {
       // Changing height inside this callback causes a ResizeObserver loop in
       // WebKit. Apply the new geometry during the next presentation update.
-      this.pendingTrackWidth = entry.contentRect.width < 280 ? 200 : 400;
+      const width = entry.contentRect.width < 280 ? 200 : 400;
+      if (width !== (this.pendingTrackWidth ?? this.trackWidth)) {
+        this.pendingTrackWidth = width;
+        this.invalidate();
+      }
     }).observe(host);
     void this.load();
   }
@@ -183,6 +187,7 @@ export class NativeElixir {
       this.lastGhostOpacity = "0";
       this.host.classList.add("native-ready");
       this.invalidateCache();
+      this.invalidate();
     } catch (error) {
       console.warn("Native elixir assets unavailable", error);
     }

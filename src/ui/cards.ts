@@ -66,7 +66,7 @@ export class NativeCards {
   private handFrameTime: number | null = null;
   private reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   private handReduced = this.reducedMotion.matches;
-  constructor() {
+  constructor(private invalidate = () => {}) {
     void this.load();
   }
   get loaded() {
@@ -88,6 +88,7 @@ export class NativeCards {
       this.hydrate();
       // Recheck a hand that changed before native artwork became available.
       this.handFrameNeeded = true;
+      this.invalidate();
     } catch (error) {
       console.warn(
         "Native cards unavailable; retaining fallback artwork",

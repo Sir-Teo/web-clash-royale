@@ -37,18 +37,21 @@ async function precache() {
   const older = await Promise.all((await caches.keys())
     .filter((name) => name.startsWith(PREFIX) && name !== CACHE)
     .map((name) => caches.open(name)));
-  const oldByGroup = await Promise.all(older.map(async (previous) => {
-    const entries = new Map();
+  const indexes = await Promise.all(older.map(async (previous) => {
+    const versioned = new Map();
+    const legacy = new Map();
     for (const request of await previous.keys()) {
       const url = new URL(request.url);
       const hash = url.searchParams.get('v');
-      if (hash) entries.set(group(url.pathname, hash), request);
+      if (hash) versioned.set(group(url.pathname, hash), request);
+      else if (!url.search) legacy.set(url.pathname, request);
     }
-    return entries;
+    return { versioned, legacy };
   }));
   let cursor = 0;
+  let failed = false;
   async function fill() {
-    while (cursor < UNIQUE.length) {
+    while (!failed && cursor < UNIQUE.length) {
       const [path, hash] = UNIQUE[cursor++];
       const key = LOOKUP.get(path);
       const id = group(path, hash);
@@ -56,17 +59,16 @@ async function precache() {
       // Unhashed callers must fetch fresh bytes; path equality cannot prove content.
       for (let i = 0; hash && i < older.length; i++) {
         const previous = older[i];
-        saved = await previous.match(key);
+        const index = indexes[i];
+        const sameContent = index.versioned.get(id);
+        if (sameContent) saved = await previous.match(sameContent);
         if (saved) break;
-        const versioned = oldByGroup[i].get(id);
-        if (versioned) {
-          saved = await previous.match(versioned);
-          if (saved) break;
-        }
         for (const alias of GROUPS.get(id)) {
-          const legacy = await previous.match(alias);
-          if (legacy && hash && await matchesLegacy(legacy, hash)) {
-            saved = legacy;
+          const previousRequest = index.legacy.get(alias);
+          if (!previousRequest) continue;
+          const candidate = await previous.match(previousRequest);
+          if (candidate && await matchesLegacy(candidate, hash)) {
+            saved = candidate;
             break;
           }
         }
@@ -81,11 +83,18 @@ async function precache() {
       }
     }
   }
-  try {
-    await Promise.all(Array.from({length: 24}, fill));
-  } catch (error) {
+  const results = await Promise.allSettled(Array.from({length: 24}, async () => {
+    try {
+      await fill();
+    } catch (error) {
+      failed = true;
+      throw error;
+    }
+  }));
+  const failure = results.find((result) => result.status === 'rejected');
+  if (failure) {
     await caches.delete(CACHE);
-    throw error;
+    throw failure.reason;
   }
 }
 

@@ -22,24 +22,22 @@ function updateHostAvailability() {
     localAvailability.connected,
   );
 }
-const pending: Partial<Record<Team, ServerMessage>> = {};
 const inflight = { blue: false, red: false };
 function emit(team: Team, message: ServerMessage) {
-  if (message.type === "state") {
-    if (inflight[team]) {
-      // The engine continues mutating entities after this tick. A retained
-      // snapshot must own those values until the UI acknowledges delivery.
-      pending[team] = structuredClone(message);
-      return;
-    }
-    inflight[team] = true;
-  }
+  if (message.type === "state") inflight[team] = true;
   postMessage({ team, message });
 }
 self.onmessage = (event: MessageEvent<PeerHostCommand>) => {
   const m = event.data;
   if (m.type === "init")
-    match = new PeerMatch(m.id, m.mode, m.player, m.seed, emit);
+    match = new PeerMatch(
+      m.id,
+      m.mode,
+      m.player,
+      m.seed,
+      emit,
+      (team) => !inflight[team],
+    );
   else if (m.type === "join") match?.join(m.player);
   else if (m.type === "command") match?.receive(m.team, m.message);
   else if (m.type === "availability") {
@@ -55,9 +53,7 @@ self.onmessage = (event: MessageEvent<PeerHostCommand>) => {
     }
   } else if (m.type === "consumed") {
     inflight[m.team] = false;
-    const next = pending[m.team];
-    delete pending[m.team];
-    if (next) emit(m.team, next);
+    match?.flushState(m.team);
   }
 };
 setInterval(() => {

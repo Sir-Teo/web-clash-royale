@@ -11,6 +11,7 @@ import intro from "../ui/intro-settings.json";
 
 const MASKED_HAND = STARTER_DECK.slice(0, 4);
 const MASKED_QUEUE = STARTER_DECK.slice(4);
+const TEAMS = ["blue", "red"] as const;
 
 /** Browser-owned match. Both players use the same validated command path. */
 export class PeerMatch {
@@ -25,12 +26,14 @@ export class PeerMatch {
   private accumulator = 0;
   private frames = 0;
   private round = 1;
+  private pendingState = { blue: false, red: false };
   constructor(
     code: string,
     mode: Mode,
     host: PeerPlayer,
     private seed: number,
     private emit: (team: Team, message: ServerMessage) => void,
+    private stateWritable: (team: Team) => boolean = () => true,
   ) {
     if (!validPeerPlayer(host) || !["classic", "double"].includes(mode))
       throw new Error("Invalid match settings");
@@ -95,12 +98,20 @@ export class PeerMatch {
     for (const team of ["blue", "red"] as const)
       if (this.players[team]) this.emit(team, message);
   }
-  private state() {
+  private state(teams: readonly Team[] = TEAMS) {
     if (!this.battle) return;
-    const base = snapshot(this.battle);
-    const countdownMs = Math.max(0, this.countdown * 1000);
-    const replay = this.battle.winner ? this.battle.exportReplay() : undefined;
-    for (const team of ["blue", "red"] as const) {
+    let base: ReturnType<typeof snapshot> | undefined;
+    let replay: ReturnType<Battle["exportReplay"]> | undefined;
+    for (const team of teams) {
+      if (!this.stateWritable(team)) {
+        this.pendingState[team] = true;
+        continue;
+      }
+      this.pendingState[team] = false;
+      if (!base) {
+        base = snapshot(this.battle);
+        if (this.battle.winner) replay = this.battle.exportReplay();
+      }
       const opp = other(team);
       const s = {
         ...base,
@@ -118,10 +129,13 @@ export class PeerMatch {
         type: "state",
         matchId: this.room.matchId,
         state: s,
-        countdownMs,
+        countdownMs: Math.max(0, this.countdown * 1000),
         ...(replay ? { replay } : {}),
       });
     }
+  }
+  flushState(team: Team) {
+    if (this.pendingState[team]) this.state([team]);
   }
   private finish(winner: Team | "draw", reason: string) {
     if (!this.battle || this.battle.winner) return;
@@ -150,6 +164,7 @@ export class PeerMatch {
         this.room.phase = "waiting";
         this.room.paused = !this.available.blue || !this.available.red;
         this.battle = undefined;
+        this.pendingState.blue = this.pendingState.red = false;
         // A fresh seeded match, with no old elapsed time, audio or reaction budget.
         this.seed = (this.seed * 48271) % 2147483647;
         this.elapsed = this.accumulator = this.frames = 0;

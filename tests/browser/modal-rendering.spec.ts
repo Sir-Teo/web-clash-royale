@@ -57,7 +57,7 @@ async function quiet(page: Page) {
     .poll(
       async () => {
         const s = await state(page);
-        return !s.renderPending && s.fps === 0;
+        return !s.renderPending && !s.frameLoopRunning && s.fps === 0;
       },
       { timeout: 60000 },
     )
@@ -69,7 +69,7 @@ async function quiet(page: Page) {
   expect(after.animationTime).toBe(before.animationTime);
   expect(after.destruction.time).toBe(before.destruction.time);
   expect(game(after)).toEqual(game(before));
-  expect(after.frameLoopRunning).toBe(true);
+  expect(after.frameLoopRunning).toBe(false);
   expect(after.paused).toBe(false);
   return after;
 }

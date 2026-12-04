@@ -109,7 +109,7 @@ export class NativeAnnouncements {
   private hidden = true;
   private current: Announcement | null = null;
   onCue: (file: string, volume: number) => void = () => {};
-  constructor(private host: HTMLElement) {
+  constructor(private host: HTMLElement, private invalidate = () => {}) {
     this.hidden = host.classList.contains("hidden");
     void this.load();
   }
@@ -138,6 +138,7 @@ export class NativeAnnouncements {
       this.data = data;
       this.lastName = "";
       this.lastFrame = -1;
+      this.invalidate();
     } catch (error) {
       console.warn("Native announcement assets unavailable", error);
     }

@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { AnimatedSprite } from "./sprites";
+import { uploadInstanceMatrices, writeInstanceMatrix } from "./instance-matrix";
 
 interface Batch {
   mesh: T.InstancedMesh<T.BufferGeometry, T.MeshBasicMaterial[]>;
@@ -109,16 +110,20 @@ export class SpriteBatcher {
         depths[j + 1] = d;
         meshes[j + 1] = mesh;
       }
+      const matrices = batch.mesh.instanceMatrix;
+      let firstChanged = count;
+      let lastChanged = -1;
       for (let i = 0; i < count; i++) {
         const mesh = meshes[i];
-        batch.mesh.setMatrixAt(i, mesh.matrixWorld);
+        if (writeInstanceMatrix(matrices, i, mesh.matrixWorld)) {
+          if (firstChanged === count) firstChanged = i;
+          lastChanged = i;
+        }
         mesh.visible = false;
         this.hidden.push(mesh);
       }
       batch.mesh.count = count;
-      batch.mesh.instanceMatrix.clearUpdateRanges();
-      batch.mesh.instanceMatrix.addUpdateRange(0, count * 16);
-      batch.mesh.instanceMatrix.needsUpdate = true;
+      uploadInstanceMatrices(matrices, firstChanged, lastChanged);
       batch.mesh.visible = true;
       batch.lastUsed = this.frame;
       this.activeBatches.push(batch);

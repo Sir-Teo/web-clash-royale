@@ -10,6 +10,13 @@ import {
   peerChunks,
 } from "./peer-signaling";
 import { validPeerPlayer, type PeerPlayer } from "./peer-player";
+import {
+  battleEventCursor,
+  packPeerState,
+  unpackPeerState,
+  type EventBaseline,
+  type EventCursor,
+} from "./peer-event-window";
 
 const INCOMPATIBLE_PEER =
   "The other browser sent an incompatible battle update. Update both games and create a new invite.";
@@ -55,6 +62,9 @@ export class PeerRoomClient {
   private joined = false;
   private remoteBudget = 60;
   private budgetAt = 0;
+  private peerEventWindows = false;
+  private sentEvents?: EventCursor;
+  private receivedEvents?: EventBaseline;
   get loadout(): PeerPlayer | null {
     return this.joined && this.player ? structuredClone(this.player) : null;
   }
@@ -165,7 +175,10 @@ export class PeerRoomClient {
         if (generation !== this.generation) return;
         const { team, message } = event.data;
         if (team === "blue") this.receive(message);
-        else this.wire({ kind: "event", message });
+        else if (message.type === "state" && this.peerEventWindows) {
+          if (this.wire(packPeerState(message, this.sentEvents)))
+            this.sentEvents = battleEventCursor(message);
+        } else this.wire({ kind: "event", message });
         if (message.type === "state") this.post({ type: "consumed", team });
       };
       worker.onerror = (event) => {
@@ -306,6 +319,7 @@ export class PeerRoomClient {
           player: this.player,
           id: this.id,
           active: this.active,
+          eventWindows: true,
         });
       this.timer = setInterval(() => {
         if (document.hidden) return;
@@ -377,6 +391,7 @@ export class PeerRoomClient {
       if (m.version !== PEER_PROTOCOL || !validPeerPlayer(m.player))
         throw new Error();
       this.joined = true;
+      this.peerEventWindows = m.eventWindows === true;
       this.post({ type: "join", player: m.player });
       this.opponentActive = m.active === true;
       this.post({
@@ -400,8 +415,23 @@ export class PeerRoomClient {
       m.kind === "event" &&
       m.message &&
       typeof m.message.type === "string"
-    )
-      this.receive(m.message);
+    ) {
+      let message: ServerMessage = m.message;
+      if (
+        message.type === "state" &&
+        this.joined &&
+        message.matchId &&
+        message.matchId === this.room?.matchId
+      ) {
+        if (m.eventWindow !== undefined)
+          message = unpackPeerState(message, m.eventWindow, this.receivedEvents);
+        this.receivedEvents = {
+          matchId: message.matchId,
+          events: message.state.events,
+        };
+      }
+      this.receive(message);
+    }
   }
   private receive(message: ServerMessage) {
     // Worker liveness can change while an invite is still being exchanged.
@@ -433,6 +463,10 @@ export class PeerRoomClient {
       this.changed("connected");
     }
     if (message.type === "room") {
+      if (message.room.matchId !== this.room?.matchId) {
+        this.sentEvents = undefined;
+        this.receivedEvents = undefined;
+      }
       this.room = message.room;
       if (message.room.phase !== "waiting") this.pendingPlayer = undefined;
     }
@@ -527,6 +561,9 @@ export class PeerRoomClient {
     this.pending = false;
     this.room = null;
     this.joined = false;
+    this.peerEventWindows = false;
+    this.sentEvents = undefined;
+    this.receivedEvents = undefined;
     this.player = undefined;
     this.pendingPlayer = undefined;
     this.opponentActive = true;
@@ -550,6 +587,9 @@ export class PeerRoomClient {
     this.pending = false;
     this.room = null;
     this.joined = false;
+    this.peerEventWindows = false;
+    this.sentEvents = undefined;
+    this.receivedEvents = undefined;
     this.player = undefined;
     this.pendingPlayer = undefined;
     this.signal = "";

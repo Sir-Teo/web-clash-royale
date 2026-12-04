@@ -2,6 +2,52 @@ import { test, expect } from "@playwright/test";
 import { expectedAnimations, expectedBuildings, expectedEffects } from "./native-assets";
 import sharp from "sharp";
 
+test("cold production startup requests the renderer before main finishes loading", async ({
+  page,
+}) => {
+  test.skip(!process.env.ARENA_PRODUCTION, "Checks production chunk loading");
+  const main = Promise.withResolvers<void>();
+  const seen = new Set<string>();
+  page.on("request", (request) => seen.add(new URL(request.url()).pathname));
+  await page.route(/\/assets\/main-[^/]+\.js$/, async (route) => {
+    await main.promise;
+    await route.continue();
+  });
+  try {
+    await page.goto("/", { waitUntil: "commit" });
+    await expect.poll(() => [...seen].some((p) => /\/assets\/main-[^/]+\.js$/.test(p)))
+      .toBe(true);
+    await expect.poll(() => [...seen].some((p) => /\/assets\/three-[^/]+\.js$/.test(p)))
+      .toBe(true);
+  } finally {
+    main.resolve();
+  }
+  await expect(page.locator("#battle-button")).toBeVisible({ timeout: 60000 });
+});
+
+test("loads scenery while unrelated fallback art is pending", async ({ page }) => {
+  const fallback = Promise.withResolvers<void>();
+  const seen = new Set<string>();
+  page.on("request", (request) => seen.add(new URL(request.url()).pathname));
+  await page.route("**/assets/scenery/king-blue.png", async (route) => {
+    await fallback.promise;
+    await route.continue();
+  });
+  try {
+    await page.goto("/tests/fixtures/performance.html?swarms=0", {
+      waitUntil: "domcontentloaded",
+    });
+    await expect.poll(() => [
+      seen.has("/assets/scenery/king-blue.png"),
+      seen.has("/assets/scenery/goblin-field.png"),
+      seen.has("/assets/scenery/goblin-layout.json"),
+      seen.has("/assets/scenery/deco-goblin_sidestand_left.png"),
+    ]).toEqual([true, true, true, true]);
+  } finally {
+    fallback.resolve();
+  }
+});
+
 test("battle scenery stays batched after native assets load", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem(
@@ -49,6 +95,15 @@ test("swarm sprites batch within one color level of the original frame", async (
   const state = await page.evaluate(() => (window as any).__arenaProfile.state);
   expect(state.entities).toBe(126);
   expect(state.drawCalls).toBeLessThan(520);
+  expect(state.instanceMatrixVersions.every((versions: number[]) =>
+    versions.some((version) => version > 0),
+  )).toBe(true);
+  await expect.poll(async () => page.evaluate(() =>
+    (window as any).__arenaProfile.state.renderedFrames,
+  )).toBeGreaterThan(state.renderedFrames + 2);
+  expect(await page.evaluate(() =>
+    (window as any).__arenaProfile.state.instanceMatrixVersions,
+  )).toEqual(state.instanceMatrixVersions);
   const batched = await page.screenshot();
   await info.attach("batched", { body: batched, contentType: "image/png" });
   await page.evaluate(() => (window as any).__arenaProfile.setBatch(false));

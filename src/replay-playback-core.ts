@@ -1,19 +1,17 @@
 import type { Battle, EngineOptions, Replay } from "./game/battle-core";
 import { applySnapshot, snapshot } from "./network/perspective";
 
-/** Rebuild canonical rules first; only the destination needs a display copy. */
-export function createReplayPlaybackWith(
-  replay: Replay,
-  targetTick: number,
-  createBattle: (options: EngineOptions) => Battle,
-): { battle: Battle; source: Battle | null } {
-  const source = createBattle({ replay });
-  const target = Number.isFinite(targetTick)
-    ? Math.max(0, Math.min(replay.duration, Math.floor(targetTick)))
+type CreateBattle = (options: EngineOptions) => Battle;
+const CHECKPOINT_TICKS = 300;
+
+function seekTarget(replay: Replay, tick: number) {
+  return Number.isFinite(tick)
+    ? Math.max(0, Math.min(replay.duration, Math.floor(tick)))
     : 0;
-  while (source.tick < target && !source.winner) source.step();
-  if (replay.perspective !== "red") return { battle: source, source: null };
-  const battle = createBattle({
+}
+
+function createRedView(replay: Replay, createBattle: CreateBattle) {
+  return createBattle({
     replay: {
       ...replay,
       deck: replay.enemyDeck,
@@ -21,6 +19,59 @@ export function createReplayPlaybackWith(
       actions: [],
     },
   });
+}
+
+/** Retain canonical checkpoints only for the open recording, independent of view. */
+export class ReplayTimeline {
+  readonly source: Battle;
+  private readonly checkpoints: (() => void)[];
+  private redView?: Battle;
+
+  constructor(
+    private readonly replay: Replay,
+    private readonly createBattle: CreateBattle,
+  ) {
+    this.source = createBattle({ replay });
+    this.checkpoints = [this.source.captureReplayCheckpoint()];
+  }
+
+  step() {
+    const source = this.source;
+    source.step();
+    if (source.tick === this.checkpoints.length * CHECKPOINT_TICKS)
+      this.checkpoints.push(source.captureReplayCheckpoint());
+  }
+
+  seek(tick: number) {
+    const target = seekTarget(this.replay, tick);
+    const index = Math.min(
+      Math.floor(target / CHECKPOINT_TICKS),
+      this.checkpoints.length - 1,
+    );
+    if (target < this.source.tick || index * CHECKPOINT_TICKS > this.source.tick)
+      this.checkpoints[index]();
+    while (this.source.tick < target && !this.source.winner) this.step();
+  }
+
+  display(team: Replay["perspective"]) {
+    if (team !== "red") return this.source;
+    const view = (this.redView ??= createRedView(this.replay, this.createBattle));
+    applySnapshot(view, snapshot(this.source), "red");
+    return view;
+  }
+}
+
+/** Rebuild canonical rules first; only the destination needs a display copy. */
+export function createReplayPlaybackWith(
+  replay: Replay,
+  targetTick: number,
+  createBattle: CreateBattle,
+): { battle: Battle; source: Battle | null } {
+  const source = createBattle({ replay });
+  const target = seekTarget(replay, targetTick);
+  while (source.tick < target && !source.winner) source.step();
+  if (replay.perspective !== "red") return { battle: source, source: null };
+  const battle = createRedView(replay, createBattle);
   applySnapshot(battle, snapshot(source), "red");
   return { battle, source };
 }

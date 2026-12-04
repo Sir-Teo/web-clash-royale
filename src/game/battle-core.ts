@@ -16,6 +16,7 @@ import { chargeRange, chargedAttackDamage, resetMovement } from "./charge";
 import { advanceMovement } from "./movement";
 import { isPlayableCard } from "./playable-cards";
 import { LOCAL_REPLAY_CARDS } from "./replay-family";
+import { captureReplayState } from "./replay-checkpoint";
 import { CARD_MAP, LEGACY_BALLOON_STATS, LEGACY_BUILDING_STATS, LEGACY_CARD_SPLASH, LEGACY_CARD_STATS, LEGACY_CARD_VITALS, STARTER_DECK } from "./cards";
 import type { CardId } from "./cards";
 import { clonePosition, cloneShield, deploymentPositions, deploymentTime, deploymentVisualDelay, goblinGangCharacter } from "./deployment";
@@ -393,6 +394,7 @@ const CF_TESLA = 16;
 const CF_MORTAR = 32;
 const CF_HITS_AIR = 64;
 const CF_BUILDINGS_ONLY = 128;
+const STEP_HAS_TROOPS = 256;
 interface CardHotMeta {
   flags: number;
   rear: number;
@@ -581,6 +583,7 @@ export class Battle {
   private stepHasBandit = false;
   private stepHasSparky = false;
   private stepHasInferno = false;
+  private stepHasTroops = false;
   private stepHasDeaths = false;
   private blueMaxRadius = 0;
   private redMaxRadius = 0;
@@ -1702,6 +1705,7 @@ export class Battle {
     if ((cf & CF_BANDIT) !== 0) this.stepHasBandit = true;
     if ((cf & CF_SPARKY) !== 0) this.stepHasSparky = true;
     if ((cf & CF_INFERNO) !== 0) this.stepHasInferno = true;
+    if (entity.kind === "troop") this.stepHasTroops = true;
     if (entity.hp <= 0) this.stepHasDeaths = true;
     const flags = (entity.air ? 1 : 0) | (entity.kind === "tower" ? 2 : 0);
     if (entity.team === "blue") {
@@ -1936,7 +1940,10 @@ export class Battle {
         this.insertIdHash(id, i);
       }
       const kind = entity.kind;
-      if (kind !== "tower") stepFlags |= CARD_FLAGS[entity.card] | 0;
+      if (kind !== "tower") {
+        stepFlags |= CARD_FLAGS[entity.card] | 0;
+        if (kind === "troop") stepFlags |= STEP_HAS_TROOPS;
+      }
       if (entity.burrow !== undefined) hasBurrow = true;
       if (entity.targetScoreBias !== undefined) hasScoreBias = true;
       if (!hasBuffed && (entity.rage || entity.slow || entity.heal || entity.poison))
@@ -1985,6 +1992,7 @@ export class Battle {
     this.stepHasBandit = (stepFlags & CF_BANDIT) !== 0;
     this.stepHasSparky = (stepFlags & CF_SPARKY) !== 0;
     this.stepHasInferno = (stepFlags & CF_INFERNO) !== 0;
+    this.stepHasTroops = (stepFlags & STEP_HAS_TROOPS) !== 0;
     this.stepHasDeaths = hasDeaths;
     this.blueMaxRadius = blueMaxR;
     this.redMaxRadius = redMaxR;
@@ -2117,6 +2125,27 @@ export class Battle {
       );
     }
   }
+  captureReplayCheckpoint(): () => void {
+    if (!this.replayActions || this.stepActive)
+      throw new Error("Replay checkpoints require a canonical battle between steps.");
+    // Keep the command/event cursors and RNG with the board. Step indexes are
+    // scratch state and will be rebuilt from the restored entities.
+    return captureReplayState(this, {
+      tick: this.tick,
+      entities: this.entities,
+      projectiles: this.projectiles,
+      areas: this.areas,
+      nextAudioId: this.nextAudioId,
+      audioAttacks: this.audioAttacks,
+      audioProjectiles: this.audioProjectiles,
+      players: this.players,
+      winner: this.winner,
+      reason: this.reason,
+      randomState: this.randomState,
+      nextId: this.nextId,
+      replayIndex: this.replayIndex,
+    });
+  }
   step() {
     if (this.winner) return;
     if (this.replayActions) this.applyReplayActions();
@@ -2160,8 +2189,8 @@ export class Battle {
       if (this.stepHasBuffed) this.updateAreas();
       if (this.rulesVersion === 1) this.updateLegacyCombat();
       else this.updateCombat(entityCount, projectileCount);
-      if (this.rulesVersion >= 5) this.resolveKingLosses();
-      this.separate();
+      if (this.stepHasDeaths && this.rulesVersion >= 5) this.resolveKingLosses();
+      if (this.stepHasTroops) this.separate();
     } finally {
       this.endStepIndex();
     }

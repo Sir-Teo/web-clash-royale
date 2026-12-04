@@ -113,6 +113,9 @@ Object.defineProperty(window, "__arenaProfile", {
           ...((arena as any).effects.asset?.textures ?? []),
         ]),
       ];
+      const instanceMatrixVersions = [batcher, groundBatcher].map((batcher) =>
+        [...batcher.batches.values()].map(({ mesh }) => mesh.instanceMatrix.version),
+      );
       return {
         // needsFrame includes pending asset loads and the requested rebuild.
         ready: !arena.needsFrame,
@@ -121,6 +124,7 @@ Object.defineProperty(window, "__arenaProfile", {
         particles: arena.particleCount,
         loadedAnimations: arena.loadedAnimations,
         drawCalls: arena.renderer.info.render.calls,
+        instanceMatrixVersions,
         nativeGeometry: layout.state,
         geometries: arena.renderer.info.memory.geometries,
         textures: arena.renderer.info.memory.textures,

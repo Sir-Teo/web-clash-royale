@@ -5,6 +5,12 @@ import { STARTER_DECK } from "../src/game/cards";
 import { Battle, STEP } from "../src/game/engine";
 import type { Team } from "../src/game/engine";
 import type { ServerMessage } from "../src/network/protocol";
+import { snapshot } from "../src/network/perspective";
+import {
+  battleEventCursor,
+  packPeerState,
+  unpackPeerState,
+} from "../src/network/peer-event-window";
 import {
   decodeSignal,
   encodeSignal,
@@ -122,6 +128,46 @@ describe("browser-owned friendly match", () => {
   });
 });
 describe("manual peer signaling and bounded data packets", () => {
+  it("reconstructs the exact rolling event window after a dropped snapshot", () => {
+    const battle = new Battle({ seed: 42, ai: false });
+    const message = (first: number, last: number, matchId = "room:1") => ({
+      type: "state" as const,
+      matchId,
+      countdownMs: 0,
+      state: {
+        ...snapshot(battle),
+        events: Array.from({ length: last - first + 1 }, (_, index) => ({
+          id: first + index,
+          time: (first + index) / 30,
+          type: "hit" as const,
+          team: "red" as const,
+          x: 10,
+          y: 12,
+        })),
+      },
+    });
+    const first = message(1, 160);
+    const cursor = battleEventCursor(first);
+    const dropped = packPeerState(message(2, 161), cursor);
+    expect(dropped.eventWindow).toEqual({ first: 2, through: 160 });
+    const latest = {
+      ...message(4, 163),
+      replay: battle.exportReplay(),
+    };
+    const packet = packPeerState(latest, cursor);
+    expect(packet.message.state.events.map(({ id }) => id)).toEqual([161, 162, 163]);
+    const baseline = (s: Extract<ServerMessage, { type: "state" }>) => ({
+      matchId: s.matchId,
+      events: s.state.events,
+    });
+    expect(unpackPeerState(packet.message, packet.eventWindow!, baseline(first)))
+      .toEqual(latest);
+    expect(() =>
+      unpackPeerState(packet.message, packet.eventWindow!, baseline(dropped.message)),
+    ).toThrow("no matching baseline");
+    for (const full of [message(161, 320), message(1, 2, "room:2")])
+      expect(packPeerState(full, cursor)).toEqual({ kind: "event", message: full });
+  });
   const offer = {
     version: 1,
     type: "offer",

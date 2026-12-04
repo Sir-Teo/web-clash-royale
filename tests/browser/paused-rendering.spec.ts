@@ -1,5 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
-import { expectedAnimations, expectedCards } from "./native-assets";
+import {
+  expectedAnimations,
+  expectedBuildings,
+  expectedCards,
+  expectedEffects,
+} from "./native-assets";
 
 test.use({ serviceWorkers: "block" });
 test.setTimeout(120000);
@@ -86,7 +91,7 @@ async function quiet(page: Page) {
     .poll(
       async () => {
         const s = await state(page);
-        return s.paused && !s.renderPending;
+        return s.paused && !s.renderPending && !s.frameLoopRunning;
       },
       { timeout: 60000 },
     )
@@ -160,7 +165,7 @@ for (const viewer of ["blue", "red"])
     await openReplay(page);
     const held = await quiet(page);
     expect(held.time).toBe(3);
-    expect(held.frameLoopRunning).toBe(true);
+    expect(held.frameLoopRunning).toBe(false);
     const saved = await page.evaluate((key) => localStorage.getItem(key), key);
     const canvas = page.locator("#arena-canvas canvas");
     const before = await canvas.screenshot();
@@ -285,16 +290,21 @@ test("late native artwork replaces a fallback while the replay is paused, then r
     await boot(page, "blue", true);
     await openReplay(page);
     await expect
-      .poll(async () =>
-        (await state(page)).units.some((e: any) => e.card === "knight"),
-      )
+      .poll(async () => {
+        const s = await state(page);
+        return (
+          s.loadedAnimations === expectedAnimations - 1 &&
+          s.loadedBuildings === expectedBuildings &&
+          s.loadedEffects === expectedEffects &&
+          s.units.some((e: any) => e.card === "knight") &&
+          !s.frameLoopRunning
+        );
+      }, { timeout: 60000 })
       .toBe(true);
     expect((await state(page)).renderPending).toBe(true);
     const held = await state(page);
     await page.waitForTimeout(350);
-    expect((await state(page)).renderedFrames).toBeGreaterThan(
-      held.renderedFrames,
-    );
+    expect((await state(page)).renderedFrames).toBe(held.renderedFrames);
     const fallback = await page.locator("#arena-canvas canvas").screenshot();
     release();
     const ready = await quiet(page);

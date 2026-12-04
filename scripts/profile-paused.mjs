@@ -30,6 +30,13 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.addInitScript(() => {
+    window.__arenaFrameCallbacks = 0;
+    const request = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) =>
+      request((time) => {
+        window.__arenaFrameCallbacks++;
+        callback(time);
+      });
     const deck = [
       "prince",
       "knight",
@@ -103,6 +110,7 @@ try {
     { timeout: 60000 },
   );
   const state = () => page.evaluate(() => window.__arena.state);
+  const callbacks = () => page.evaluate(() => window.__arenaFrameCallbacks);
   const game = (s) => ({
     time: s.time,
     units: s.units,
@@ -134,10 +142,12 @@ try {
       ]),
     );
   const initial = await state(),
-    before = await metrics();
+    before = await metrics(),
+    initialCallbacks = await callbacks();
   const start = performance.now();
   await page.waitForTimeout(seconds * 1000);
   const after = await metrics(),
+    heldCallbacks = await callbacks(),
     held = await state();
   const elapsedMs = performance.now() - start;
   const domMutations = await page.evaluate(() => {
@@ -171,6 +181,7 @@ try {
         url,
         viewport: { width: 900, height: 700 },
         elapsedMs,
+        frameCallbacks: heldCallbacks - initialCallbacks,
         renders: held.renderedFrames - initial.renderedFrames,
         domMutations,
         drawCallsPerFrame: held.drawCalls,

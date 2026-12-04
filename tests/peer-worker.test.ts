@@ -67,4 +67,18 @@ it("retains a coherent snapshot while the UI has not acknowledged the previous o
   while (expected.tick < latest.state.tick) expected.step();
   expect(latest.state.entities).toEqual(expected.entities);
   expect(latest.state.players.blue).toEqual(expected.players.blue);
+  send({
+    type: "command",
+    team: "red",
+    message: { type: "surrender", matchId: "1234567890abcdef12345678:1" },
+  });
+  expect(delivered.some(({ message }) => message.type === "state" && message.replay))
+    .toBe(false);
+  for (const team of ["red", "blue"] as const) {
+    send({ type: "consumed", team });
+    expect(delivered.at(-1)).toMatchObject({
+      team,
+      message: { type: "state", state: { winner: "blue" }, replay: { seed: 42 } },
+    });
+  }
 });

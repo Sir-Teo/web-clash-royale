@@ -10,7 +10,8 @@ if (startupRoomRequested && status)
   status.textContent = "Rejoining your battle…";
 await ready;
 try {
-  await import("./main");
+  // Start the large renderer chunk without waiting for main's imports to parse.
+  await Promise.all([import("./main"), import("./render/webgl")]);
 } catch (error) {
   network.disconnect(false);
   const app = document.querySelector("#app")!;

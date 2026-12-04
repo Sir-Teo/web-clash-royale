@@ -1,0 +1,15 @@
+{
+  "floor": "goblin-field.png",
+  "layout": "goblin-layout.json",
+  "fallbacks": {
+    "king-blue": 0.34,
+    "king-red": 0.34,
+    "princess-base-blue": 0.34,
+    "princess-base-red": 0.34,
+    "balloon-blue": 0.04,
+    "cannon-blue": 0.32,
+    "cannon-red": 0.32,
+    "tesla-blue": 0.22,
+    "tesla-red": 0.22
+  }
+}

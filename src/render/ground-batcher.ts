@@ -1,4 +1,5 @@
 import * as T from "three";
+import { uploadInstanceMatrices, writeInstanceMatrix } from "./instance-matrix";
 
 interface Batch {
   mesh: T.InstancedMesh;
@@ -49,17 +50,21 @@ export class GroundBatcher {
         batch = { mesh, capacity };
         this.batches.set(material, batch);
       }
+      const matrices = batch.mesh.instanceMatrix;
+      let firstChanged = count;
+      let lastChanged = -1;
       for (let i = 0; i < count; i++) {
         const mesh = meshes[i];
         mesh.updateWorldMatrix(false, false);
-        batch.mesh.setMatrixAt(i, mesh.matrixWorld);
+        if (writeInstanceMatrix(matrices, i, mesh.matrixWorld)) {
+          if (firstChanged === count) firstChanged = i;
+          lastChanged = i;
+        }
         mesh.visible = false;
         this.hidden.push(mesh);
       }
       batch.mesh.count = count;
-      batch.mesh.instanceMatrix.clearUpdateRanges();
-      batch.mesh.instanceMatrix.addUpdateRange(0, count * 16);
-      batch.mesh.instanceMatrix.needsUpdate = true;
+      uploadInstanceMatrices(matrices, firstChanged, lastChanged);
       batch.mesh.visible = true;
       this.activeBatches.push(batch);
       meshes.length = 0;

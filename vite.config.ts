@@ -1,4 +1,5 @@
 import { Server } from "node:http";
+import { fileURLToPath } from "node:url";
 import { lanOrigins } from "./server/lan";
 import { defineConfig, type PluginOption } from "vite";
 import { attachRooms } from "./server/rooms";
@@ -25,7 +26,16 @@ export default defineConfig({
     // Older WebKit retains failed preloads across reloads (webkit.org/b/270357).
     // Ordinary imports remain retryable; async chunk CSS still loads normally.
     modulePreload: false,
-    rollupOptions: { output: { manualChunks: { three: ["three"] } } },
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          three: [
+            "three",
+            fileURLToPath(new URL("./src/render/webgl.ts", import.meta.url)),
+          ],
+        },
+      },
+    },
   },
   worker: {
     plugins: () => [compactGameDataPlugin()],

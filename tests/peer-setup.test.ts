@@ -1,8 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { PeerRoomClient } from "../src/network/peer-client";
-import { decodeSignal, encodeSignal } from "../src/network/peer-signaling";
+import { decodeSignal, encodeSignal, PeerAssembler, peerChunks } from "../src/network/peer-signaling";
 import { PEER_PROTOCOL } from "../src/network/protocol";
 import { STARTER_DECK } from "../src/game/cards";
+import { Battle } from "../src/game/engine";
+import { snapshot } from "../src/network/perspective";
 
 const sdp = "v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n";
 const player = { name: "King", deck: [...STARTER_DECK] };
@@ -116,6 +118,67 @@ function fixture() {
     welcome,
   };
 }
+
+it.each([false, true])(
+  "only sends event deltas to an opted-in guest (%s)",
+  async (eventWindows) => {
+    const s = fixture();
+    await s.offer();
+    const channel = s.open();
+    const id = decodeSignal(s.c.signal).id;
+    for (const data of peerChunks({
+      kind: "hello",
+      version: PEER_PROTOCOL,
+      player,
+      id,
+      ...(eventWindows ? { eventWindows } : {}),
+    }, 1))
+      channel.onmessage({ data });
+    const assembler = new PeerAssembler();
+    const base = snapshot(new Battle({ ai: false, seed: 1 }));
+    const send = (end: number) => {
+      channel.send.mockClear();
+      s.workers[0].onmessage({
+        data: {
+          team: "red",
+          message: {
+            type: "state",
+            matchId: `${id}:1`,
+            countdownMs: 0,
+            state: {
+              ...base,
+              events: Array.from({ length: end }, (_, index) => ({
+                id: index + 1,
+                type: "hit",
+                time: index,
+                team: "red",
+                x: 4,
+                y: 12,
+              })),
+            },
+          },
+        },
+      });
+      return channel.send.mock.calls.map(([part]: [string]) => assembler.receive(part)).at(-1);
+    };
+    expect(send(1)).not.toHaveProperty("eventWindow");
+    channel.bufferedAmount = 128001;
+    expect(send(2)).toBeUndefined();
+    channel.bufferedAmount = 0;
+    const next = send(3);
+    if (eventWindows) {
+      expect(next).toMatchObject({
+        eventWindow: { first: 1, through: 1 },
+        message: { state: { events: [{ id: 2 }, { id: 3 }] } },
+      });
+    } else {
+      expect(next).not.toHaveProperty("eventWindow");
+      expect(next).toMatchObject({
+        message: { state: { events: [{ id: 1 }, { id: 2 }, { id: 3 }] } },
+      });
+    }
+  },
+);
 
 it.each(["offer", "answer"] as const)(
   "releases a stalled browser %s preparation after 25 seconds",

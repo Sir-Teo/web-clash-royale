@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { Battle, type Replay } from "../src/game/engine";
 import { CARD_MAP } from "../src/game/cards";
 import { createReplayPlayback } from "../src/replay-playback";
+import { ReplayTimeline } from "../src/replay-playback-core";
 import {
   applySnapshot,
   perspective,
@@ -29,6 +30,52 @@ const fixtures = [
 fixtures.push({ ...fixtures[3], version: 5 });
 
 describe("canonical replay seeking", () => {
+  for (const local of [false, true]) {
+    it(`reuses ${local ? "local-rules" : "current-rules"} checkpoints across rewinds, resumption and side changes`, () => {
+      const live = new Battle({ seed: 7251 });
+      while (live.tick < 2400 && !live.winner) live.step();
+      const replay: Replay = local
+        ? { ...fixtures[4], rulesFamily: "local" }
+        : live.exportReplay();
+      expect(replay.duration).toBeGreaterThan(900);
+      const timeline = new ReplayTimeline(
+        replay,
+        (options) => new Battle(options),
+      );
+      const step = vi.spyOn(timeline.source, "step");
+      timeline.seek(replay.duration);
+      const end = timeline.source.tick;
+
+      for (const target of [617, end, 300, 618, 617, end]) {
+        step.mockClear();
+        timeline.seek(target);
+        const canonical = createReplayPlayback(replay, target).battle;
+        const source = timeline.source;
+        expect(source.tick).toBe(canonical.tick);
+        expect(snapshot(source)).toEqual(snapshot(canonical));
+        expect(source.actions).toEqual(canonical.actions);
+        expect(source.audioEvents).toEqual(canonical.audioEvents);
+        expect(step.mock.calls.length).toBeLessThan(300);
+        const calls = step.mock.calls.length;
+        const red = timeline.display("red");
+        expect(displayState(snapshot(red))).toEqual(
+          displayState(perspective(snapshot(canonical), "red")),
+        );
+        expect(timeline.display("blue")).toBe(source);
+        expect(step.mock.calls).toHaveLength(calls);
+      }
+
+      timeline.seek(600);
+      const canonical = createReplayPlayback(replay, 600).battle;
+      for (let i = 0; i < 53; i++) {
+        timeline.step();
+        canonical.step();
+      }
+      expect(snapshot(timeline.source)).toEqual(snapshot(canonical));
+      expect(timeline.source.audioEvents).toEqual(canonical.audioEvents);
+    });
+  }
+
   for (const replay of fixtures)
     for (const viewer of ["blue", "red"] as const)
       it(`rules ${replay.version} ${viewer} matches incremental projection and resumes from the accepted command cursor`, () => {
