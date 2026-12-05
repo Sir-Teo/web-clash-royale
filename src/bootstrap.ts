@@ -10,8 +10,13 @@ if (startupRoomRequested && status)
   status.textContent = "Rejoining your battle…";
 await ready;
 try {
-  // Start the large renderer chunk without waiting for main's imports to parse.
-  await Promise.all([import("./main"), import("./render/webgl")]);
+  // Fetch and parse the app, simulation, renderer, and Three.js chunks in parallel.
+  await Promise.all([
+    import("./main"),
+    import("./render/webgl"),
+    import("./render/arena"),
+    import("./game/battle-core"),
+  ]);
 } catch (error) {
   network.disconnect(false);
   const app = document.querySelector("#app")!;

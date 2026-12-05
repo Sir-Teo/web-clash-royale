@@ -5,7 +5,7 @@ import type { CardId } from "../game/cards";
 import type { Entity } from "../game/engine";
 import executioner from "../game/executioner-data.json" with { type: "json" };
 import textureAliases from "./texture-aliases.json" with { type: "json" };
-import { selectClip, animationFrame } from "./animation";
+import { selectClip } from "./animation";
 import { hasNativeDeployFilter } from "./deploy-filter";
 import type { AnimationClip } from "./animation";
 interface Polygon {
@@ -41,12 +41,43 @@ export interface SpriteAsset {
 }
 export const SPRITE_GEOMETRY_BUDGET = 8 * 1024 * 1024;
 let geometryUse = 0;
+const BYTE_NORM = new Float64Array(256);
+for (let i = 0; i < 256; i++) BYTE_NORM[i] = i / 255;
+// Cache [vertexCount, indexCount] per shape ID per SpriteData (unbounded for 32-bit indices).
+const shapeCountsCache = new WeakMap<SpriteData, Map<number, [number, number]>>();
+function getShapeCounts(data: SpriteData) {
+  let map = shapeCountsCache.get(data);
+  if (!map) {
+    map = new Map();
+    const shapes = data.shapes;
+    for (const key in shapes) {
+      const polys = shapes[key as unknown as number];
+      let vc = 0,
+        ic = 0;
+      for (let p = 0, pl = polys.length; p < pl; p++) {
+        const len = polys[p].xy.length;
+        if (len < 3) continue;
+        vc += len;
+        ic += (len - 2) * 3;
+      }
+      map.set(Number(key), [vc, ic]);
+    }
+    shapeCountsCache.set(data, map);
+  }
+  return map;
+}
 export interface AnimatedSprite {
   mesh: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial[]>;
   asset: SpriteAsset;
   lastFrame: number;
   facingX: number;
   facingY: number;
+  cachedFacingX?: number;
+  cachedFacingY?: number;
+  cachedDirection?: number;
+  cachedFlip?: boolean;
+  cachedClipKey?: number;
+  cachedClip?: AnimationClip;
 }
 export type SpriteState = Pick<
   Entity,
@@ -172,15 +203,22 @@ export function spriteGeometry(asset: SpriteAsset, index: number) {
   const shapes = data.shapes;
   const parts = data.frames[index];
   const partCount = parts.length;
+  const shapeCounts = getShapeCounts(data);
   let vertexCount = 0,
     indexCount = 0;
   for (let i = 0; i < partCount; i++) {
-    const polys = shapes[parts[i].shape];
-    for (let p = 0, pl = polys.length; p < pl; p++) {
-      const len = polys[p].xy.length;
-      if (len < 3) continue;
-      vertexCount += len;
-      indexCount += (len - 2) * 3;
+    const pair = shapeCounts.get(parts[i].shape);
+    if (pair !== undefined) {
+      vertexCount += pair[0];
+      indexCount += pair[1];
+    } else {
+      const polys = shapes[parts[i].shape];
+      for (let p = 0, pl = polys.length; p < pl; p++) {
+        const len = polys[p].xy.length;
+        if (len < 3) continue;
+        vertexCount += len;
+        indexCount += (len - 2) * 3;
+      }
     }
   }
   const vertices = new Float32Array(vertexCount * 12);
@@ -221,13 +259,13 @@ export function spriteGeometry(asset: SpriteAsset, index: number) {
       m4 = m[4] - anchorX,
       m5 = m[5] - anchorY;
     const c = part.color;
-    const mulR = c[4] / 255,
-      mulG = c[5] / 255,
-      mulB = c[6] / 255,
-      mulA = c[3] / 255,
-      addR = c[0] / 255,
-      addG = c[1] / 255,
-      addB = c[2] / 255;
+    const mulR = BYTE_NORM[c[4]] ?? c[4] / 255,
+      mulG = BYTE_NORM[c[5]] ?? c[5] / 255,
+      mulB = BYTE_NORM[c[6]] ?? c[6] / 255,
+      mulA = BYTE_NORM[c[3]] ?? c[3] / 255,
+      addR = BYTE_NORM[c[0]] ?? c[0] / 255,
+      addG = BYTE_NORM[c[1]] ?? c[1] / 255,
+      addB = BYTE_NORM[c[2]] ?? c[2] / 255;
     const z = layer * 0.0005;
     if (z < minZ) minZ = z;
     if (z > maxZ) maxZ = z;
@@ -372,6 +410,16 @@ export class SpriteLibrary {
       Number.isFinite(this.textureLimit) ? 4 : Infinity,
       async (id) => {
         try {
+          // Overlap the primary sheet fetch with the JSON metadata fetch;
+          // 47/49 families use `${id}-0.webp` and the remaining two share sheets.
+          const guessedFile =
+            id === "elite-barbarians"
+              ? "barbarians-0.webp"
+              : id === "guards-shield"
+                ? "guards-0.webp"
+                : `${id}-0.webp`;
+          const prefetchedTexture = loadTexture(guessedFile);
+          prefetchedTexture.catch(() => {});
           const response = await fetch(
             `${import.meta.env.BASE_URL}assets/animations/${id}.json`,
           );
@@ -433,39 +481,110 @@ export class SpriteLibrary {
     } else if (!sprite.facingX && !sprite.facingY) {
       sprite.facingY = e.team === "blue" ? -1 : 1;
     }
-    const angle = Math.atan2(sprite.facingX, -sprite.facingY);
-    const direction = 1 + Math.round((Math.abs(angle) / Math.PI) * 8);
-    const flip = sprite.facingX < 0;
+    let direction: number;
+    let flip: boolean;
+    if (
+      sprite.cachedFacingX === sprite.facingX &&
+      sprite.cachedFacingY === sprite.facingY &&
+      sprite.cachedDirection !== undefined
+    ) {
+      direction = sprite.cachedDirection;
+      flip = sprite.cachedFlip!;
+    } else {
+      const angle = Math.atan2(sprite.facingX, -sprite.facingY);
+      direction = 1 + Math.round((Math.abs(angle) / Math.PI) * 8);
+      flip = sprite.facingX < 0;
+      sprite.cachedFacingX = sprite.facingX;
+      sprite.cachedFacingY = sprite.facingY;
+      sprite.cachedDirection = direction;
+      sprite.cachedFlip = flip;
+    }
     const attackAge = e.interval - e.attack;
-    const kind =
-      e.card === "bandit" && e.dash ? "dash" :
-      e.card === "lumberjack" && e.deploy > 0 ? "deploy" :
-      e.attack > 0 && !moving
-        ? e.card === "executioner" && attackAge >= 1 ? "attacking" : "attack"
-        : moving
-          ? isCharging(e)
-            ? "charge"
-            : "run"
-          : "idle";
-    const clip = selectClip(sprite.asset.data.clips, e.team, kind, direction);
-    const elapsed = kind === "dash" ? e.dash!.elapsed :
-      kind === "deploy" ? 1 - e.deploy :
-      kind === "attack" ? attackAge :
-      kind === "attacking" ? attackAge - 1 : (e.animationTime ?? time) + e.id * 0.13;
-    const frame = animationFrame(clip, elapsed,
-      kind === "attack" || kind === "attacking" || kind === "deploy" || kind === "dash",
-      kind === "dash" ? 0.7 : kind === "deploy" ? 1 :
-        kind === "attacking" ? executioner.projectile.visualTime : e.interval);
+    let kind: string;
+    let kindIdx: number;
+    if (e.card === "bandit" && e.dash) {
+      kind = "dash";
+      kindIdx = 6;
+    } else if (e.card === "lumberjack" && e.deploy > 0) {
+      kind = "deploy";
+      kindIdx = 5;
+    } else if (e.attack > 0 && !moving) {
+      if (e.card === "executioner" && attackAge >= 1) {
+        kind = "attacking";
+        kindIdx = 3;
+      } else {
+        kind = "attack";
+        kindIdx = 2;
+      }
+    } else if (moving) {
+      if (e.chargeDistance !== undefined && isCharging(e)) {
+        kind = "charge";
+        kindIdx = 4;
+      } else {
+        kind = "run";
+        kindIdx = 1;
+      }
+    } else {
+      kind = "idle";
+      kindIdx = 0;
+    }
+    const clipKey = ((e.team === "blue" ? 0 : 1) * 7 + kindIdx) * 9 + (direction - 1);
+    let clip = sprite.cachedClip;
+    if (clip === undefined || sprite.cachedClipKey !== clipKey) {
+      clip = selectClip(sprite.asset.data.clips, e.team, kind, direction);
+      sprite.cachedClip = clip;
+      sprite.cachedClipKey = clipKey;
+    }
+    const elapsed =
+      kindIdx === 6
+        ? e.dash!.elapsed
+        : kindIdx === 5
+          ? 1 - e.deploy
+          : kindIdx === 2
+            ? attackAge
+            : kindIdx === 3
+              ? attackAge - 1
+              : (e.animationTime ?? time) + e.id * 0.13;
+    const isOneShot = kindIdx === 2 || kindIdx === 3 || kindIdx === 5 || kindIdx === 6;
+    const clipFrames = clip.frames;
+    const clipLen = clipFrames.length;
+    let fps = clip.fps;
+    if (isOneShot) {
+      const interval =
+        kindIdx === 6
+          ? 0.7
+          : kindIdx === 5
+            ? 1
+            : kindIdx === 3
+              ? executioner.projectile.visualTime
+              : e.interval;
+      const needed = clipLen / interval;
+      if (needed > fps) fps = needed;
+    }
+    const rawFrame = Math.floor((elapsed > 0 ? elapsed : 0) * fps + 1e-6);
+    const frame = clipFrames[
+      isOneShot
+        ? rawFrame < clipLen
+          ? rawFrame
+          : clipLen - 1
+        : rawFrame % clipLen
+    ];
     if (frame !== sprite.lastFrame) {
       sprite.mesh.geometry = spriteGeometry(sprite.asset, frame);
       sprite.lastFrame = frame;
     }
-    sprite.mesh.quaternion.copy(camera.quaternion);
+    const q = sprite.mesh.quaternion;
+    const cq = camera.quaternion;
+    if (q.x !== cq.x || q.y !== cq.y || q.z !== cq.z || q.w !== cq.w)
+      q.copy(cq);
     const scale =
       e.deploy > 0 && !hasNativeDeployFilter(e.card) && e.card !== "lumberjack"
         ? Math.max(0.05, 1 - e.deploy)
         : 1;
-    sprite.mesh.scale.set(flip ? -scale : scale, scale, scale);
+    const sx = flip ? -scale : scale;
+    const ms = sprite.mesh.scale;
+    if (ms.x !== sx || ms.y !== scale || ms.z !== scale)
+      ms.set(sx, scale, scale);
   }
   get geometryCacheState() {
     let frames = 0, bytes = 0;

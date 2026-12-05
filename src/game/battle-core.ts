@@ -587,6 +587,14 @@ export class Battle {
   private stepHasDeaths = false;
   private blueMaxRadius = 0;
   private redMaxRadius = 0;
+  private blueMinX = Infinity;
+  private blueMaxX = -Infinity;
+  private blueMinY = Infinity;
+  private blueMaxY = -Infinity;
+  private redMinX = Infinity;
+  private redMaxX = -Infinity;
+  private redMinY = Infinity;
+  private redMaxY = -Infinity;
   private idDirSlots = new Int32Array(256);
   private idDirStamp = new Int32Array(256);
   private idHashUsed = false;
@@ -1511,7 +1519,7 @@ export class Battle {
     }
   }
   private insertIdIndex(id: number, entityIdx: number) {
-    if ((id | 0) === id && id >= 0 && id < DIRECT_ID_MAX) {
+    if ((id >>> 0) < DIRECT_ID_MAX && (id | 0) === id) {
       if (id >= this.idDirSlots.length) this.ensureDirectId(id);
       this.idDirSlots[id] = entityIdx;
       this.idDirStamp[id] = this.idHashGen;
@@ -1650,11 +1658,9 @@ export class Battle {
   private markStepEntityDead(e: Entity) {
     this.stepHasDeaths = true;
     if (!this.stepActive) return;
-    const isBlue = e.team === "blue";
-    if (isBlue ? !this.blueMaskBuilt : !this.redMaskBuilt) return;
     const id = e.id;
     let entityIdx = -1;
-    if ((id | 0) === id && id >= 0 && id < this.idDirSlots.length) {
+    if ((id >>> 0) < this.idDirSlots.length && (id | 0) === id) {
       if (this.idDirStamp[id] === this.idHashGen) entityIdx = this.idDirSlots[id];
     } else if (this.idHashUsed) {
       const keys = this.idHashKeys;
@@ -1672,16 +1678,25 @@ export class Battle {
     }
     if (entityIdx < 0) return;
     const slot = this.entityTeamSlot[entityIdx];
-    const w = slot >>> 5;
-    const invBit = ~(1 << (slot & 31));
+    const isBlue = e.team === "blue";
     if (isBlue) {
+      this.blueFlags[slot] |= 4;
+      if (!this.blueMaskBuilt) return;
+      const w = slot >>> 5;
       if (w < this.blueMaskWords) {
+        const invBit = ~(1 << (slot & 31));
         this.blueLiveMask[w] &= invBit;
         this.blueLiveGroundMask[w] &= invBit;
       }
-    } else if (w < this.redMaskWords) {
-      this.redLiveMask[w] &= invBit;
-      this.redLiveGroundMask[w] &= invBit;
+    } else {
+      this.redFlags[slot] |= 4;
+      if (!this.redMaskBuilt) return;
+      const w = slot >>> 5;
+      if (w < this.redMaskWords) {
+        const invBit = ~(1 << (slot & 31));
+        this.redLiveMask[w] &= invBit;
+        this.redLiveGroundMask[w] &= invBit;
+      }
     }
   }
   private addEntity(entity: Entity) {
@@ -1707,7 +1722,10 @@ export class Battle {
     if ((cf & CF_INFERNO) !== 0) this.stepHasInferno = true;
     if (entity.kind === "troop") this.stepHasTroops = true;
     if (entity.hp <= 0) this.stepHasDeaths = true;
-    const flags = (entity.air ? 1 : 0) | (entity.kind === "tower" ? 2 : 0);
+    const flags =
+      (entity.air ? 1 : 0) |
+      (entity.kind === "tower" ? 2 : 0) |
+      (entity.hp <= 0 ? 4 : 0);
     if (entity.team === "blue") {
       const slot = this.blueEntities.length;
       if (slot >= this.blueX.length) this.growBlueBuffers(slot + 1);
@@ -1718,6 +1736,12 @@ export class Battle {
       this.blueFlags[slot] = flags;
       this.entityTeamSlot[entityIdx] = slot;
       if (entity.radius > this.blueMaxRadius) this.blueMaxRadius = entity.radius;
+      if (entity.hp > 0) {
+        if (entity.x < this.blueMinX) this.blueMinX = entity.x;
+        if (entity.x > this.blueMaxX) this.blueMaxX = entity.x;
+        if (entity.y < this.blueMinY) this.blueMinY = entity.y;
+        if (entity.y > this.blueMaxY) this.blueMaxY = entity.y;
+      }
       if (this.blueMaskBuilt) {
         const w = slot >>> 5;
         if (w < this.blueMaskWords) {
@@ -1752,6 +1776,12 @@ export class Battle {
       this.redFlags[slot] = flags;
       this.entityTeamSlot[entityIdx] = slot;
       if (entity.radius > this.redMaxRadius) this.redMaxRadius = entity.radius;
+      if (entity.hp > 0) {
+        if (entity.x < this.redMinX) this.redMinX = entity.x;
+        if (entity.x > this.redMaxX) this.redMaxX = entity.x;
+        if (entity.y < this.redMinY) this.redMinY = entity.y;
+        if (entity.y > this.redMaxY) this.redMaxY = entity.y;
+      }
       if (this.redMaskBuilt) {
         const w = slot >>> 5;
         if (w < this.redMaskWords) {
@@ -1786,6 +1816,10 @@ export class Battle {
     if (entity.team === "blue") {
       this.blueX[slot] = ex;
       this.blueY[slot] = ey;
+      if (ex < this.blueMinX) this.blueMinX = ex;
+      if (ex > this.blueMaxX) this.blueMaxX = ex;
+      if (ey < this.blueMinY) this.blueMinY = ey;
+      if (ey > this.blueMaxY) this.blueMaxY = ey;
       if (this.blueMaskBuilt) {
         const cx = ex < 0 ? 0 : ex >= 18 ? 17 : ex | 0;
         const ocx = this.blueCellX[slot];
@@ -1815,6 +1849,10 @@ export class Battle {
     } else {
       this.redX[slot] = ex;
       this.redY[slot] = ey;
+      if (ex < this.redMinX) this.redMinX = ex;
+      if (ex > this.redMaxX) this.redMaxX = ex;
+      if (ey < this.redMinY) this.redMinY = ey;
+      if (ey > this.redMaxY) this.redMaxY = ey;
       if (this.redMaskBuilt) {
         const cx = ex < 0 ? 0 : ex >= 18 ? 17 : ex | 0;
         const ocx = this.redCellX[slot];
@@ -1847,7 +1885,7 @@ export class Battle {
     if (id === null || id === undefined) return undefined;
     if (this.stepActive) {
       const dirSlots = this.idDirSlots;
-      if ((id | 0) === id && id >= 0 && id < dirSlots.length)
+      if ((id >>> 0) < dirSlots.length && (id | 0) === id)
         return this.idDirStamp[id] === this.idHashGen
           ? this.entities[dirSlots[id]]
           : undefined;
@@ -1895,6 +1933,14 @@ export class Battle {
     let stepFlags = 0;
     let blueMaxR = 0;
     let redMaxR = 0;
+    let blueMinX = Infinity,
+      blueMaxX = -Infinity,
+      blueMinY = Infinity,
+      blueMaxY = -Infinity;
+    let redMinX = Infinity,
+      redMaxX = -Infinity,
+      redMinY = Infinity,
+      redMaxY = -Infinity;
     const blueEntities = this.blueEntities;
     const redEntities = this.redEntities;
     const blueBuildings = this.blueBuildings;
@@ -1923,13 +1969,14 @@ export class Battle {
     for (let i = 0; i < len; i++) {
       const entity = entities[i];
       const id = entity.id;
-      if ((id | 0) === id && id >= 0 && id < DIRECT_ID_MAX) {
-        if (id >= dirCap) {
-          this.ensureDirectId(id);
-          dirSlots = this.idDirSlots;
-          dirStamp = this.idDirStamp;
-          dirCap = dirSlots.length;
-        }
+      if ((id >>> 0) < dirCap && (id | 0) === id) {
+        dirSlots[id] = i;
+        dirStamp[id] = gen;
+      } else if ((id >>> 0) < DIRECT_ID_MAX && (id | 0) === id) {
+        this.ensureDirectId(id);
+        dirSlots = this.idDirSlots;
+        dirStamp = this.idDirStamp;
+        dirCap = dirSlots.length;
         dirSlots[id] = i;
         dirStamp[id] = gen;
       } else {
@@ -1943,23 +1990,33 @@ export class Battle {
       if (kind !== "tower") {
         stepFlags |= CARD_FLAGS[entity.card] | 0;
         if (kind === "troop") stepFlags |= STEP_HAS_TROOPS;
+        if (entity.burrow !== undefined) hasBurrow = true;
+        if (entity.targetScoreBias !== undefined) hasScoreBias = true;
       }
-      if (entity.burrow !== undefined) hasBurrow = true;
-      if (entity.targetScoreBias !== undefined) hasScoreBias = true;
       if (!hasBuffed && (entity.rage || entity.slow || entity.heal || entity.poison))
         hasBuffed = true;
-      if (entity.hp <= 0) hasDeaths = true;
-      const flags = (entity.air ? 1 : 0) | (kind === "tower" ? 2 : 0);
+      const alive = entity.hp > 0;
+      if (!alive) hasDeaths = true;
+      const flags =
+        (entity.air ? 1 : 0) | (kind === "tower" ? 2 : 0) | (alive ? 0 : 4);
+      const ex = entity.x;
+      const ey = entity.y;
       const r = entity.radius;
       if (entity.team === "blue") {
         const slot = blueCount++;
         blueEntities[slot] = entity;
-        blueX[slot] = entity.x;
-        blueY[slot] = entity.y;
+        blueX[slot] = ex;
+        blueY[slot] = ey;
         blueR[slot] = r;
         blueFlags[slot] = flags;
         teamSlot[i] = slot;
         if (r > blueMaxR) blueMaxR = r;
+        if (alive) {
+          if (ex < blueMinX) blueMinX = ex;
+          if (ex > blueMaxX) blueMaxX = ex;
+          if (ey < blueMinY) blueMinY = ey;
+          if (ey > blueMaxY) blueMaxY = ey;
+        }
         if (kind !== "troop") {
           blueBuildings[blueBldgCount++] = entity;
           if (kind === "tower") blueTowers[blueTowerCount++] = entity;
@@ -1967,12 +2024,18 @@ export class Battle {
       } else {
         const slot = redCount++;
         redEntities[slot] = entity;
-        redX[slot] = entity.x;
-        redY[slot] = entity.y;
+        redX[slot] = ex;
+        redY[slot] = ey;
         redR[slot] = r;
         redFlags[slot] = flags;
         teamSlot[i] = slot;
         if (r > redMaxR) redMaxR = r;
+        if (alive) {
+          if (ex < redMinX) redMinX = ex;
+          if (ex > redMaxX) redMaxX = ex;
+          if (ey < redMinY) redMinY = ey;
+          if (ey > redMaxY) redMaxY = ey;
+        }
         if (kind !== "troop") {
           redBuildings[redBldgCount++] = entity;
           if (kind === "tower") redTowers[redTowerCount++] = entity;
@@ -1996,18 +2059,58 @@ export class Battle {
     this.stepHasDeaths = hasDeaths;
     this.blueMaxRadius = blueMaxR;
     this.redMaxRadius = redMaxR;
+    this.blueMinX = blueMinX;
+    this.blueMaxX = blueMaxX;
+    this.blueMinY = blueMinY;
+    this.blueMaxY = blueMaxY;
+    this.redMinX = redMinX;
+    this.redMaxX = redMaxX;
+    this.redMinY = redMinY;
+    this.redMaxY = redMaxY;
   }
   private refreshStepPositions() {
+    let bMinX = Infinity,
+      bMaxX = -Infinity,
+      bMinY = Infinity,
+      bMaxY = -Infinity;
     for (let i = 0; i < this.blueEntities.length; i++) {
       const e = this.blueEntities[i];
-      this.blueX[i] = e.x;
-      this.blueY[i] = e.y;
+      const ex = e.x,
+        ey = e.y;
+      this.blueX[i] = ex;
+      this.blueY[i] = ey;
+      if (e.hp > 0) {
+        if (ex < bMinX) bMinX = ex;
+        if (ex > bMaxX) bMaxX = ex;
+        if (ey < bMinY) bMinY = ey;
+        if (ey > bMaxY) bMaxY = ey;
+      }
     }
+    this.blueMinX = bMinX;
+    this.blueMaxX = bMaxX;
+    this.blueMinY = bMinY;
+    this.blueMaxY = bMaxY;
+    let rMinX = Infinity,
+      rMaxX = -Infinity,
+      rMinY = Infinity,
+      rMaxY = -Infinity;
     for (let i = 0; i < this.redEntities.length; i++) {
       const e = this.redEntities[i];
-      this.redX[i] = e.x;
-      this.redY[i] = e.y;
+      const ex = e.x,
+        ey = e.y;
+      this.redX[i] = ex;
+      this.redY[i] = ey;
+      if (e.hp > 0) {
+        if (ex < rMinX) rMinX = ex;
+        if (ex > rMaxX) rMaxX = ex;
+        if (ey < rMinY) rMinY = ey;
+        if (ey > rMaxY) rMaxY = ey;
+      }
     }
+    this.redMinX = rMinX;
+    this.redMaxX = rMaxX;
+    this.redMinY = rMinY;
+    this.redMaxY = rMaxY;
     this.blueMaskBuilt = false;
     this.redMaskBuilt = false;
     this.stepPositionsDirty = false;
@@ -2888,7 +2991,18 @@ export class Battle {
         const rs = isBlue ? this.redR : this.blueR;
         const flags = isBlue ? this.redFlags : this.blueFlags;
         const len = candidates.length;
-        if (!hasScoreBias && len >= 16) {
+        const minX = isBlue ? this.redMinX : this.blueMinX;
+        const maxX = isBlue ? this.redMaxX : this.blueMaxX;
+        const minY = isBlue ? this.redMinY : this.blueMinY;
+        const maxY = isBlue ? this.redMaxY : this.blueMaxY;
+        const minDx = ex < minX ? minX - ex : ex > maxX ? ex - maxX : 0;
+        const minDy = ey < minY ? minY - ey : ey > maxY ? ey - maxY : 0;
+        if (
+          !hasScoreBias &&
+          (len === 0 || minDx * minDx + minDy * minDy > maxReach * maxReach)
+        ) {
+          // O(1) AABB/distance rejection: no opposing entity can be within sight.
+        } else if (!hasScoreBias && len >= 16) {
           if (isBlue ? !this.redMaskBuilt : !this.blueMaskBuilt)
             this.buildTeamMask(!isBlue);
           const xMask = isBlue ? this.redXMask : this.blueXMask;
@@ -2903,41 +3017,54 @@ export class Battle {
               ? this.blueLiveMask
               : this.blueLiveGroundMask;
           const words = isBlue ? this.redMaskWords : this.blueMaskWords;
+          let sx0 = 18,
+            sx1 = -1,
+            sy0 = 32,
+            sy1 = -1;
+          let seedNearby: Entity | undefined;
+          let seedScore = Infinity;
           if (bestBound > 2.5 && words > 1) {
-            // Seed bestBound from the immediate 3x3 cells so distant words are pruned immediately.
-            // Adding len * 1e-4 preserves every possible 1e-4 tie chain across all len candidates.
+            // Seed bestBound from the nearest opposing cells (handling both
+            // adjacent melees and cross-river lineups) to prune distant words.
+            // Adding len * 1e-4 preserves every possible 1e-4 tie chain.
             const cx0 = ex < 0 ? 0 : ex >= 18 ? 17 : ex | 0;
             const cy0 = ey < 0 ? 0 : ey >= 32 ? 31 : ey | 0;
-            const sx0 = cx0 > 0 ? cx0 - 1 : 0;
-            const sx1 = cx0 < 17 ? cx0 + 1 : 17;
-            const sy0 = cy0 > 0 ? cy0 - 1 : 0;
-            const sy1 = cy0 < 31 ? cy0 + 1 : 31;
+            sx0 = cx0 > 0 ? cx0 - 1 : 0;
+            sx1 = cx0 < 17 ? cx0 + 1 : 17;
+            if (minDy > 0) {
+              const nearY = ey > maxY ? maxY : minY;
+              const ny = nearY < 0 ? 0 : nearY >= 32 ? 31 : nearY | 0;
+              sy0 = ey > maxY ? (ny > 0 ? ny - 1 : 0) : ny;
+              sy1 = ey > maxY ? ny : (ny < 31 ? ny + 1 : 31);
+            } else {
+              sy0 = cy0 > 0 ? cy0 - 1 : 0;
+              sy1 = cy0 < 31 ? cy0 + 1 : 31;
+            }
             const seedXRange = (0xffffffff >>> (31 - sx1)) & (~0 << sx0);
             const seedYRange = (0xffffffff >>> (31 - sy1)) & (~0 << sy0);
-            let seedScore = Infinity;
+            const sySpan = sy1 - sy0;
+            const sxSpan = sx1 - sx0;
             for (let w = 0; w < words; w++) {
               const lm = liveMask[w];
               if (lm === 0) continue;
-              let occX = xOcc[w] & seedXRange;
-              if (occX === 0) continue;
-              let occY = yOcc[w] & seedYRange;
-              if (occY === 0) continue;
-              const xOff = w * 18;
-              let xm = 0;
-              while (occX !== 0) {
-                const lo = occX & -occX;
-                occX ^= lo;
-                xm |= xMask[xOff + 31 - Math.clz32(lo)];
-              }
-              xm &= lm;
-              if (xm === 0) continue;
+              if ((yOcc[w] & seedYRange) === 0 || (xOcc[w] & seedXRange) === 0)
+                continue;
               const yOff = w * 32;
-              let ym = 0;
-              while (occY !== 0) {
-                const lo = occY & -occY;
-                occY ^= lo;
-                ym |= yMask[yOff + 31 - Math.clz32(lo)];
-              }
+              let ym =
+                sySpan === 0
+                  ? yMask[yOff + sy0]
+                  : sySpan === 1
+                    ? yMask[yOff + sy0] | yMask[yOff + sy1]
+                    : yMask[yOff + sy0] | yMask[yOff + sy0 + 1] | yMask[yOff + sy1];
+              ym &= lm;
+              if (ym === 0) continue;
+              const xOff = w * 18;
+              const xm =
+                sxSpan === 0
+                  ? xMask[xOff + sx0]
+                  : sxSpan === 1
+                    ? xMask[xOff + sx0] | xMask[xOff + sx1]
+                    : xMask[xOff + sx0] | xMask[xOff + sx0 + 1] | xMask[xOff + sx1];
               let bits = xm & ym;
               const base = w << 5;
               while (bits !== 0) {
@@ -2950,7 +3077,9 @@ export class Battle {
                 const dxU = dx * 1000;
                 const dyU = dy * 1000;
                 const sc = dxU * dxU + dyU * dyU;
-                if (sc >= seedScore) continue;
+                // Match exact main-loop tie-breaking so seedNearby can be returned
+                // directly whenever the tightened search box stays inside [sx0..sx1] x [sy0..sy1].
+                if (sc - seedScore >= -1e-4) continue;
                 const cr = rs[i];
                 const reach = sight + cr + ((flags[i] & 2) !== 0 ? 2 : 0);
                 const reachU = reach * 1000;
@@ -2984,41 +3113,86 @@ export class Battle {
                 )
                   continue;
                 seedScore = sc;
+                seedNearby = ent;
               }
             }
-            if (seedScore < Infinity) {
+            if (seedNearby !== undefined) {
               const sb = Math.sqrt(seedScore + len * 1e-4) * 0.001 + 1e-6;
               if (sb < bestBound) bestBound = sb;
             }
           }
-          let x0 = ex - bestBound < 0 ? 0 : ex - bestBound >= 18 ? 17 : (ex - bestBound) | 0;
-          let x1 = ex + bestBound < 0 ? 0 : ex + bestBound >= 18 ? 17 : (ex + bestBound) | 0;
-          let y0 = ey - bestBound < 0 ? 0 : ey - bestBound >= 32 ? 31 : (ey - bestBound) | 0;
-          let y1 = ey + bestBound < 0 ? 0 : ey + bestBound >= 32 ? 31 : (ey + bestBound) | 0;
+          const minDySq = minDy * minDy;
+          const minDxSq = minDx * minDx;
+          let xBound =
+            minDy > 0
+              ? (bestBound * bestBound > minDySq
+                  ? Math.sqrt(bestBound * bestBound - minDySq) + 1e-5
+                  : 1e-5)
+              : bestBound;
+          let yBound =
+            minDx > 0
+              ? (bestBound * bestBound > minDxSq
+                  ? Math.sqrt(bestBound * bestBound - minDxSq) + 1e-5
+                  : 1e-5)
+              : bestBound;
+          let x0 = ex - xBound < 0 ? 0 : ex - xBound >= 18 ? 17 : (ex - xBound) | 0;
+          let x1 = ex + xBound < 0 ? 0 : ex + xBound >= 18 ? 17 : (ex + xBound) | 0;
+          let y0 = ey - yBound < 0 ? 0 : ey - yBound >= 32 ? 31 : (ey - yBound) | 0;
+          let y1 = ey + yBound < 0 ? 0 : ey + yBound >= 32 ? 31 : (ey + yBound) | 0;
+          if (
+            seedNearby !== undefined &&
+            x0 >= sx0 &&
+            x1 <= sx1 &&
+            y0 >= sy0 &&
+            y1 <= sy1
+          ) {
+            // Every candidate within bestBound was already scanned in exact
+            // ascending index order during the seed pass.
+            nearby = seedNearby;
+            nearbyDistance = seedScore;
+          } else {
           let xRangeMask = (0xffffffff >>> (31 - x1)) & (~0 << x0);
           let yRangeMask = (0xffffffff >>> (31 - y1)) & (~0 << y0);
           for (let w = 0; w < words; w++) {
             const lm = liveMask[w];
             if (lm === 0) continue;
-            let occX = xOcc[w] & xRangeMask;
-            if (occX === 0) continue;
             let occY = yOcc[w] & yRangeMask;
             if (occY === 0) continue;
-            const xOff = w * 18;
-            let xm = 0;
-            while (occX !== 0) {
-              const lo = occX & -occX;
-              occX ^= lo;
-              xm |= xMask[xOff + 31 - Math.clz32(lo)];
-            }
-            xm &= lm;
-            if (xm === 0) continue;
+            let occX = xOcc[w] & xRangeMask;
+            if (occX === 0) continue;
             const yOff = w * 32;
-            let ym = 0;
-            while (occY !== 0) {
-              const lo = occY & -occY;
-              occY ^= lo;
-              ym |= yMask[yOff + 31 - Math.clz32(lo)];
+            let ym: number;
+            if ((occY & (occY - 1)) === 0) {
+              ym = yMask[yOff + 31 - Math.clz32(occY)] & lm;
+            } else if (y1 - y0 === 1) {
+              ym = (yMask[yOff + y0] | yMask[yOff + y1]) & lm;
+            } else if (y1 - y0 === 2) {
+              ym = (yMask[yOff + y0] | yMask[yOff + y0 + 1] | yMask[yOff + y1]) & lm;
+            } else {
+              ym = 0;
+              while (occY !== 0) {
+                const lo = occY & -occY;
+                occY ^= lo;
+                ym |= yMask[yOff + 31 - Math.clz32(lo)];
+              }
+              ym &= lm;
+            }
+            if (ym === 0) continue;
+            const xOff = w * 18;
+            let xm: number;
+            if ((occX & (occX - 1)) === 0) {
+              xm = xMask[xOff + 31 - Math.clz32(occX)];
+            } else if (x1 - x0 === 1) {
+              xm = xMask[xOff + x0] | xMask[xOff + x1];
+            } else if (x1 - x0 === 2) {
+              xm = xMask[xOff + x0] | xMask[xOff + x0 + 1] | xMask[xOff + x1];
+            } else {
+              xm = 0;
+              while (occX !== 0) {
+                const lo = occX & -occX;
+                occX ^= lo;
+                xm |= xMask[xOff + 31 - Math.clz32(lo)];
+              }
             }
             let bits = xm & ym;
             const base = w << 5;
@@ -3028,9 +3202,9 @@ export class Battle {
               bits ^= lowest;
               const i = base + tz;
               const dx = xs[i] - ex;
-              if (dx > bestBound || dx < -bestBound) continue;
+              if (dx > xBound || dx < -xBound) continue;
               const dy = ys[i] - ey;
-              if (dy > bestBound || dy < -bestBound) continue;
+              if (dy > yBound || dy < -yBound) continue;
               const dxU = dx * 1000;
               const dx2 = dxU * dxU;
               if (dx2 >= nearbyDistance) continue;
@@ -3075,10 +3249,22 @@ export class Battle {
               const nextBound = Math.sqrt(nearbyScore) * 0.001 + 1e-6;
               if (nextBound < bestBound) {
                 bestBound = nextBound;
-                const nx0 = ex - bestBound < 0 ? 0 : ex - bestBound >= 18 ? 17 : (ex - bestBound) | 0;
-                const nx1 = ex + bestBound < 0 ? 0 : ex + bestBound >= 18 ? 17 : (ex + bestBound) | 0;
-                const ny0 = ey - bestBound < 0 ? 0 : ey - bestBound >= 32 ? 31 : (ey - bestBound) | 0;
-                const ny1 = ey + bestBound < 0 ? 0 : ey + bestBound >= 32 ? 31 : (ey + bestBound) | 0;
+                xBound =
+                  minDy > 0
+                    ? (bestBound * bestBound > minDySq
+                        ? Math.sqrt(bestBound * bestBound - minDySq) + 1e-5
+                        : 1e-5)
+                    : bestBound;
+                yBound =
+                  minDx > 0
+                    ? (bestBound * bestBound > minDxSq
+                        ? Math.sqrt(bestBound * bestBound - minDxSq) + 1e-5
+                        : 1e-5)
+                    : bestBound;
+                const nx0 = ex - xBound < 0 ? 0 : ex - xBound >= 18 ? 17 : (ex - xBound) | 0;
+                const nx1 = ex + xBound < 0 ? 0 : ex + xBound >= 18 ? 17 : (ex + xBound) | 0;
+                const ny0 = ey - yBound < 0 ? 0 : ey - yBound >= 32 ? 31 : (ey - yBound) | 0;
+                const ny1 = ey + yBound < 0 ? 0 : ey + yBound >= 32 ? 31 : (ey + yBound) | 0;
                 if (nx0 !== x0 || nx1 !== x1 || ny0 !== y0 || ny1 !== y1) {
                   x0 = nx0;
                   x1 = nx1;
@@ -3111,10 +3297,12 @@ export class Battle {
               }
             }
           }
+          }
         } else if (!hasScoreBias) {
+          const skipMask = hitsAir ? 4 : 5;
           for (let i = 0; i < len; i++) {
             const f = flags[i];
-            if (!hitsAir && (f & 1) !== 0) continue;
+            if ((f & skipMask) !== 0) continue;
             const dx = xs[i] - ex;
             if (dx > bestBound || dx < -bestBound) continue;
             const dy = ys[i] - ey;
@@ -3413,6 +3601,61 @@ export class Battle {
     for (let entityIdx = 0; entityIdx < entityCount; entityIdx++) {
       const e = entities[entityIdx];
       if (e.hp <= 0) continue;
+      // Fast path for sleeping King Towers and idle out-of-sight Princess Towers.
+      if (
+        e.kind === "tower" &&
+        e.stun <= 0 &&
+        e.deploy <= 0 &&
+        (e.activation ?? 0) <= 0 &&
+        !e.rage &&
+        !e.slow &&
+        e.pendingAttack === undefined &&
+        e.attackPausedByStun === undefined
+      ) {
+        if (
+          !e.active &&
+          rulesVersion >= 64 &&
+          e.attack <= 0 &&
+          e.cooldown <= 0 &&
+          e.inferno === undefined &&
+          e.banditRecovery === undefined &&
+          (this.audioAttacks.size === 0 || !this.audioAttacks.has(e.id))
+        ) {
+          e.age += STEP;
+          continue;
+        }
+        if (
+          e.active &&
+          !this.stepHasScoreBias &&
+          !this.stepPositionsDirty &&
+          e.nativePrimaryScore &&
+          e.nativePrimaryGeometry &&
+          e.nativeDistantTargets
+        ) {
+          const isBlue = e.team === "blue";
+          const maxSight =
+            (e.sightRange ?? acquisitionSight(e)) +
+            (isBlue ? this.redMaxRadius : this.blueMaxRadius) +
+            2 +
+            1e-6;
+          const oppMinY = isBlue ? this.redMinY : this.blueMinY;
+          const oppMaxY = isBlue ? this.redMaxY : this.blueMaxY;
+          if (e.y + maxSight < oppMinY || e.y - maxSight > oppMaxY) {
+            e.age += STEP;
+            if (e.attack > 0) {
+              const na = e.attack - STEP;
+              e.attack = na > 0 ? na : 0;
+            }
+            if (e.cooldown > 0) {
+              const nc = e.cooldown - STEP;
+              e.cooldown = nc > 0 ? nc : 0;
+            }
+            e.target = null;
+            e.move = 0;
+            continue;
+          }
+        }
+      }
       const isBandit = hasBandit && e.card === "bandit";
       const isSparky = hasSparky && e.card === "sparky";
       const raged = !!e.rage;
@@ -4778,25 +5021,45 @@ export class Battle {
         const startBit = i & 31;
         for (let w = startWord; w < words; w++) {
           if (w === startWord && startBit === 31) continue;
-          let occX = xOcc[w] & xRangeMask;
-          if (occX === 0) continue;
-          let occY = yOcc[w] & yRangeMask;
-          if (occY === 0) continue;
-          const xOff = w * 18;
-          let xm = 0;
-          while (occX !== 0) {
-            const lo = occX & -occX;
-            occX ^= lo;
-            xm |= xMask[xOff + 31 - Math.clz32(lo)];
-          }
-          if (w === startWord) xm &= (~0) << (startBit + 1);
-          if (xm === 0) continue;
+          const ySpan = y1 - y0;
           const yOff = w * 32;
-          let ym = 0;
-          while (occY !== 0) {
-            const lo = occY & -occY;
-            occY ^= lo;
-            ym |= yMask[yOff + 31 - Math.clz32(lo)];
+          let ym: number;
+          if (ySpan === 0) {
+            ym = yMask[yOff + y0];
+          } else if (ySpan === 1) {
+            ym = yMask[yOff + y0] | yMask[yOff + y1];
+          } else if (ySpan === 2) {
+            ym = yMask[yOff + y0] | yMask[yOff + y0 + 1] | yMask[yOff + y1];
+          } else {
+            let occY = yOcc[w] & yRangeMask;
+            if (occY === 0) continue;
+            ym = 0;
+            while (occY !== 0) {
+              const lo = occY & -occY;
+              occY ^= lo;
+              ym |= yMask[yOff + 31 - Math.clz32(lo)];
+            }
+          }
+          if (w === startWord) ym &= (~0) << (startBit + 1);
+          if (ym === 0) continue;
+          const xSpan = x1 - x0;
+          const xOff = w * 18;
+          let xm: number;
+          if (xSpan === 0) {
+            xm = xMask[xOff + x0];
+          } else if (xSpan === 1) {
+            xm = xMask[xOff + x0] | xMask[xOff + x1];
+          } else if (xSpan === 2) {
+            xm = xMask[xOff + x0] | xMask[xOff + x0 + 1] | xMask[xOff + x1];
+          } else {
+            let occX = xOcc[w] & xRangeMask;
+            if (occX === 0) continue;
+            xm = 0;
+            while (occX !== 0) {
+              const lo = occX & -occX;
+              occX ^= lo;
+              xm |= xMask[xOff + 31 - Math.clz32(lo)];
+            }
           }
           let bits = xm & ym;
           const base = w << 5;
@@ -5057,6 +5320,7 @@ export class Battle {
     const nativeArmy = this.nativeArmyFormation;
     if (groundCount > 1) this.separateGroup(ground, groundCount, nativeArmy);
     if (airCount > 1) this.separateGroup(air, airCount, nativeArmy);
+    if (unitCount === 0) return;
     for (let i = 0; i < unitCount; i++) {
       const unit = units[i];
       let ux = unit.x;

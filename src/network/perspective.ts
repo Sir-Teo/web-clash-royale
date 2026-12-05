@@ -1,5 +1,6 @@
-import { Battle, other } from "../game/battle-core";
-import type { Point, Team } from "../game/battle-core";
+import { Battle } from "../game/battle-core";
+import type { BattleEvent, Point, Team } from "../game/battle-core";
+import type { CombatAudioEvent } from "../game/combat-audio-events";
 import type { BattleSnapshot } from "./protocol";
 import { isLifecycleAudio } from "../game/combat-audio-events";
 
@@ -8,24 +9,191 @@ export const rotatePoint = <T extends Point>(p: T): T => ({
   x: 18 - p.x,
   y: 32 - p.y,
 });
+
+// Battle events and combat audio events are append-only presentation records.
+// Direct-mapped ring caches avoid re-cloning up to ~400 historical objects
+// at 15 Hz without WeakMap lookup overhead, while still re-rotating if a
+// synthetic caller mutates fields in place.
+const CACHE_SIZE = 512;
+const CACHE_MASK = CACHE_SIZE - 1;
+const eventCacheSrc = new Array<BattleEvent | undefined>(CACHE_SIZE);
+const eventCacheRot = new Array<BattleEvent | undefined>(CACHE_SIZE);
+const audioCacheSrc = new Array<CombatAudioEvent | undefined>(CACHE_SIZE);
+const audioCacheRot = new Array<CombatAudioEvent | undefined>(CACHE_SIZE);
+
+function rotateEvent(e: BattleEvent): BattleEvent {
+  const rx = 18 - e.x;
+  const ry = 32 - e.y;
+  const rteam: Team = e.team === "blue" ? "red" : "blue";
+  const slot = e.id & CACHE_MASK;
+  if (eventCacheSrc[slot] === e) {
+    const cached = eventCacheRot[slot]!;
+    if (
+      cached.x === rx &&
+      cached.y === ry &&
+      cached.team === rteam &&
+      (e.origin === undefined
+        ? cached.origin === undefined
+        : cached.origin !== undefined &&
+          cached.origin.x === 18 - e.origin.x &&
+          cached.origin.y === 32 - e.origin.y)
+    )
+      return cached;
+  }
+  const rotated: BattleEvent = {
+    ...e,
+    x: rx,
+    y: ry,
+    team: rteam,
+    origin: e.origin ? rotatePoint(e.origin) : undefined,
+  };
+  eventCacheSrc[slot] = e;
+  eventCacheRot[slot] = rotated;
+  return rotated;
+}
+
+function rotateAudioEvent(e: CombatAudioEvent): CombatAudioEvent {
+  const rteam: Team = e.team === "blue" ? "red" : "blue";
+  const slot = e.id & CACHE_MASK;
+  if (audioCacheSrc[slot] === e) {
+    const cached = audioCacheRot[slot]!;
+    if (
+      cached.team === rteam &&
+      (e.origin === undefined
+        ? cached.origin === undefined
+        : cached.origin !== undefined &&
+          cached.origin.x === 18 - e.origin.x &&
+          cached.origin.y === 32 - e.origin.y)
+    )
+      return cached;
+  }
+  const rotated: CombatAudioEvent = e.origin
+    ? { ...e, team: rteam, origin: rotatePoint(e.origin) }
+    : { ...e, team: rteam };
+  audioCacheSrc[slot] = e;
+  audioCacheRot[slot] = rotated;
+  return rotated;
+}
+
+let lastEvSrc: readonly BattleEvent[] = [];
+let lastEvRot: BattleEvent[] = [];
+let lastEvLen = 0;
+let lastEvFirst: BattleEvent | undefined;
+let lastEvLast: BattleEvent | undefined;
+
+function rotateEventList(srcEvents: readonly BattleEvent[]): BattleEvent[] {
+  const evLen = srcEvents.length;
+  if (evLen === 0) return [];
+  const first = srcEvents[0];
+  const last = srcEvents[evLen - 1];
+  // Fast path: identical event window as previous snapshot (common between plays/hits).
+  if (
+    evLen === lastEvLen &&
+    first === lastEvFirst &&
+    last === lastEvLast &&
+    lastEvRot[0].x === 18 - first.x &&
+    lastEvRot[0].y === 32 - first.y &&
+    lastEvRot[evLen - 1].x === 18 - last.x &&
+    lastEvRot[evLen - 1].y === 32 - last.y
+  ) {
+    return lastEvRot.slice();
+  }
+  // Incremental slide: copy overlapping rotated prefix when window shifted/appended.
+  if (lastEvLen > 0) {
+    let shift = -1;
+    if (lastEvSrc[0] === first) shift = 0;
+    else if (lastEvLen > 1 && lastEvSrc[1] === first) shift = 1;
+    else if (lastEvLen > 2 && lastEvSrc[2] === first) shift = 2;
+    else {
+      const idx = lastEvSrc.indexOf(first);
+      if (idx >= 0) shift = idx;
+    }
+    if (shift >= 0) {
+      const overlap = Math.min(lastEvLen - shift, evLen);
+      // Verify the overlap tail matches by reference before copying the rotated slice.
+      if (
+        overlap > 0 &&
+        lastEvSrc[shift + overlap - 1] === srcEvents[overlap - 1] &&
+        lastEvRot[shift].x === 18 - first.x &&
+        lastEvRot[shift].y === 32 - first.y
+      ) {
+        const events = new Array<BattleEvent>(evLen);
+        for (let i = 0; i < overlap; i++) events[i] = lastEvRot[shift + i];
+        for (let i = overlap; i < evLen; i++)
+          events[i] = rotateEvent(srcEvents[i]);
+        lastEvSrc = srcEvents.slice();
+        lastEvRot = events;
+        lastEvLen = evLen;
+        lastEvFirst = first;
+        lastEvLast = last;
+        return events.slice();
+      }
+    }
+  }
+  const events = new Array<BattleEvent>(evLen);
+  for (let i = 0; i < evLen; i++) {
+    const e = srcEvents[i];
+    const slot = e.id & CACHE_MASK;
+    if (eventCacheSrc[slot] === e) {
+      const c = eventCacheRot[slot]!;
+      if (
+        c.x === 18 - e.x &&
+        c.y === 32 - e.y &&
+        c.team !== e.team &&
+        (e.origin === undefined
+          ? c.origin === undefined
+          : c.origin !== undefined &&
+            c.origin.x === 18 - e.origin.x &&
+            c.origin.y === 32 - e.origin.y)
+      ) {
+        events[i] = c;
+        continue;
+      }
+    }
+    events[i] = rotateEvent(e);
+  }
+  lastEvSrc = srcEvents.slice();
+  lastEvRot = events;
+  lastEvLen = evLen;
+  lastEvFirst = first;
+  lastEvLast = last;
+  return events.slice();
+}
+
 /** Keep simulation coordinates canonical; only the presentation rotates. */
 export function perspective(s: BattleSnapshot, team: Team): BattleSnapshot {
   if (team === "blue") return s;
   const srcEntities = s.entities;
-  const entities = new Array(srcEntities.length);
-  for (let i = 0; i < srcEntities.length; i++) {
+  const entLen = srcEntities.length;
+  const entities = new Array(entLen);
+  for (let i = 0; i < entLen; i++) {
     const e = srcEntities[i];
-    const rotated = {
-      ...e,
-      x: 18 - e.x,
-      y: 32 - e.y,
-      team: other(e.team),
-      lane: e.lane
-        ? e.lane === "left"
-          ? ("right" as const)
-          : ("left" as const)
-        : undefined,
-    };
+    const rteam: Team = e.team === "blue" ? "red" : "blue";
+    let rotated;
+    if (e.nativeDistantTargets && e.nativeDistantMirrored) {
+      // Omit nativeDistantMirrored without `delete` to preserve V8 fast-object mode.
+      const { nativeDistantMirrored: _, ...base } = e;
+      rotated = base as typeof e;
+      rotated.x = 18 - e.x;
+      rotated.y = 32 - e.y;
+      rotated.team = rteam;
+      if (e.lane !== undefined)
+        rotated.lane = e.lane === "left" ? "right" : "left";
+      if (e.nativeLane === 1) rotated.nativeLane = 2;
+      else if (e.nativeLane === 2) rotated.nativeLane = 1;
+    } else {
+      rotated = { ...e };
+      rotated.x = 18 - e.x;
+      rotated.y = 32 - e.y;
+      rotated.team = rteam;
+      if (e.lane !== undefined)
+        rotated.lane = e.lane === "left" ? "right" : "left";
+      if (e.nativeDistantTargets) {
+        if (e.nativeLane === 1) rotated.nativeLane = 2;
+        else if (e.nativeLane === 2) rotated.nativeLane = 1;
+        rotated.nativeDistantMirrored = true;
+      }
+    }
     const pa = e.pendingAttack;
     if (pa && (pa.lastPoint || pa.recovery)) {
       const nextPa = { ...pa };
@@ -33,80 +201,118 @@ export function perspective(s: BattleSnapshot, team: Team): BattleSnapshot {
       if (pa.recovery) nextPa.recovery = { ...pa.recovery };
       rotated.pendingAttack = nextPa;
     }
-    if (e.dash?.goal) rotated.dash = { ...e.dash, goal: rotatePoint(e.dash.goal) };
+    if (e.dash?.goal)
+      rotated.dash = { ...e.dash, goal: rotatePoint(e.dash.goal) };
     if (e.banditRecovery) rotated.banditRecovery = { ...e.banditRecovery };
     if (e.dashCharge) rotated.dashCharge = { ...e.dashCharge };
-    if (e.nativeDistantTargets) {
-      rotated.nativeLane =
-        e.nativeLane === 1 ? 2 : e.nativeLane === 2 ? 1 : e.nativeLane;
-      if (e.nativeDistantMirrored) delete rotated.nativeDistantMirrored;
-      else rotated.nativeDistantMirrored = true;
-    }
     entities[i] = rotated;
   }
   const srcProjectiles = s.projectiles;
-  const projectiles = new Array(srcProjectiles.length);
-  for (let i = 0; i < srcProjectiles.length; i++) {
+  const projLen = srcProjectiles.length;
+  const projectiles = new Array(projLen);
+  for (let i = 0; i < projLen; i++) {
     const p = srcProjectiles[i];
-    projectiles[i] = {
-      ...p,
-      x: 18 - p.x,
-      y: 32 - p.y,
-      team: other(p.team),
-      tx: 18 - p.tx,
-      ty: 32 - p.ty,
-      flight: p.flight ? rotatePoint(p.flight) : undefined,
-      turn: p.turn ? rotatePoint(p.turn) : undefined,
-    };
+    const rp = { ...p };
+    rp.x = 18 - p.x;
+    rp.y = 32 - p.y;
+    rp.team = p.team === "blue" ? "red" : "blue";
+    rp.tx = 18 - p.tx;
+    rp.ty = 32 - p.ty;
+    if (p.flight) rp.flight = rotatePoint(p.flight);
+    if (p.turn) rp.turn = rotatePoint(p.turn);
+    projectiles[i] = rp;
   }
   let areas: BattleSnapshot["areas"];
   if (s.areas) {
-    areas = new Array(s.areas.length);
-    for (let i = 0; i < s.areas.length; i++) {
+    const areaLen = s.areas.length;
+    areas = new Array(areaLen);
+    for (let i = 0; i < areaLen; i++) {
       const area = s.areas[i];
-      areas[i] = {
-        ...area,
-        x: 18 - area.x,
-        y: 32 - area.y,
-        team: other(area.team),
-      };
+      const ra = { ...area };
+      ra.x = 18 - area.x;
+      ra.y = 32 - area.y;
+      ra.team = area.team === "blue" ? "red" : "blue";
+      areas[i] = ra;
     }
   }
-  const srcEvents = s.events;
-  const events = new Array(srcEvents.length);
-  for (let i = 0; i < srcEvents.length; i++) {
-    const e = srcEvents[i];
-    events[i] = {
-      ...e,
-      x: 18 - e.x,
-      y: 32 - e.y,
-      team: other(e.team),
-      origin: e.origin ? rotatePoint(e.origin) : undefined,
-    };
-  }
+  const events = rotateEventList(s.events);
   let audioEvents: BattleSnapshot["audioEvents"];
   if (s.audioEvents) {
-    audioEvents = new Array(s.audioEvents.length);
-    for (let i = 0; i < s.audioEvents.length; i++) {
-      const e = s.audioEvents[i];
-      audioEvents[i] = e.origin
-        ? { ...e, team: other(e.team), origin: rotatePoint(e.origin) }
-        : { ...e, team: other(e.team) };
+    const srcAudio = s.audioEvents;
+    const aLen = srcAudio.length;
+    audioEvents = new Array(aLen);
+    for (let i = 0; i < aLen; i++) {
+      const e = srcAudio[i];
+      const slot = e.id & CACHE_MASK;
+      if (audioCacheSrc[slot] === e) {
+        const c = audioCacheRot[slot]!;
+        if (
+          c.team !== e.team &&
+          (e.origin === undefined
+            ? c.origin === undefined
+            : c.origin !== undefined &&
+              c.origin.x === 18 - e.origin.x &&
+              c.origin.y === 32 - e.origin.y)
+        ) {
+          audioEvents[i] = c;
+          continue;
+        }
+      }
+      audioEvents[i] = rotateAudioEvent(e);
     }
   }
   let lifecycleAudioEvents: BattleSnapshot["lifecycleAudioEvents"];
   if (s.lifecycleAudioEvents) {
-    lifecycleAudioEvents = new Array(s.lifecycleAudioEvents.length);
-    for (let i = 0; i < s.lifecycleAudioEvents.length; i++) {
-      const e = s.lifecycleAudioEvents[i];
-      lifecycleAudioEvents[i] = e.origin
-        ? { ...e, team: other(e.team), origin: rotatePoint(e.origin) }
-        : { ...e, team: other(e.team) };
+    const srcLifecycle = s.lifecycleAudioEvents;
+    const lLen = srcLifecycle.length;
+    lifecycleAudioEvents = new Array(lLen);
+    for (let i = 0; i < lLen; i++) {
+      const e = srcLifecycle[i];
+      const slot = e.id & CACHE_MASK;
+      if (audioCacheSrc[slot] === e) {
+        const c = audioCacheRot[slot]!;
+        if (
+          c.team !== e.team &&
+          (e.origin === undefined
+            ? c.origin === undefined
+            : c.origin !== undefined &&
+              c.origin.x === 18 - e.origin.x &&
+              c.origin.y === 32 - e.origin.y)
+        ) {
+          lifecycleAudioEvents[i] = c;
+          continue;
+        }
+      }
+      lifecycleAudioEvents[i] = rotateAudioEvent(e);
     }
+  }
+  const winner: BattleSnapshot["winner"] =
+    s.winner && s.winner !== "draw"
+      ? s.winner === "blue"
+        ? "red"
+        : "blue"
+      : s.winner;
+  const mirrorArmy =
+    s.nativeArmyFormation ||
+    s.nativeGroupFormation ||
+    s.nativeGroundDeployment;
+  if (mirrorArmy && s.nativeArmyViewMirrored) {
+    const { nativeArmyViewMirrored: _, ...base } = s;
+    return {
+      ...base,
+      winner,
+      players: { blue: s.players.red, red: s.players.blue },
+      entities,
+      projectiles,
+      areas,
+      events,
+      audioEvents,
+      lifecycleAudioEvents,
+    };
   }
   const view: BattleSnapshot = {
     ...s,
-    winner: s.winner && s.winner !== "draw" ? other(s.winner) : s.winner,
+    winner,
     players: { blue: s.players.red, red: s.players.blue },
     entities,
     projectiles,
@@ -115,10 +321,7 @@ export function perspective(s: BattleSnapshot, team: Team): BattleSnapshot {
     audioEvents,
     lifecycleAudioEvents,
   };
-  if (s.nativeArmyFormation || s.nativeGroupFormation || s.nativeGroundDeployment) {
-    if (s.nativeArmyViewMirrored) delete view.nativeArmyViewMirrored;
-    else view.nativeArmyViewMirrored = true;
-  }
+  if (mirrorArmy) view.nativeArmyViewMirrored = true;
   return view;
 }
 export function snapshot(b: Battle): BattleSnapshot {

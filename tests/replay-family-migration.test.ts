@@ -8,6 +8,8 @@ import {
   type RecordEntry,
 } from "../src/game/profile";
 import { exportReplayFile, importReplayFile } from "../src/game/replay-file";
+import { CARD_MAP as LEGACY_CARD_MAP } from "../src/game/legacy-local-cards";
+import { LOCAL_REPLAY_CARDS } from "../src/game/replay-family";
 
 function record(): RecordEntry {
   const replay: Replay = {
@@ -33,6 +35,11 @@ function storage(value: unknown = null) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("historical replay family provenance", () => {
+  it("matches the frozen legacy local card roster exactly", () => {
+    expect([...LOCAL_REPLAY_CARDS].sort()).toEqual(
+      Object.keys(LEGACY_CARD_MAP).sort(),
+    );
+  });
   it("tags old portable replay wrappers and preserves explicit families", () => {
     const saved = JSON.parse(exportReplayFile(record(), "King"));
     expect(saved.match.replay.rulesFamily).toBe("origin");

@@ -26,6 +26,10 @@ export interface HealthSprite {
   lastExposed?: boolean;
   lastYoung?: boolean;
   lastVisible?: boolean;
+  lastPosX?: number;
+  lastPosY?: number;
+  lastPosZ?: number;
+  lastScale?: number;
 }
 interface TowerHealthCache {
   hp: number;
@@ -213,6 +217,8 @@ export class HealthLibrary {
     camera: T.Camera,
     position: T.Vector3,
     pixelsToWorld: number,
+    camRot?: ArrayLike<number>,
+    nextWorldVersion?: () => number,
   ) {
     const shield = e.shield ?? 0;
     const maxShield = e.maxShield ?? 0;
@@ -228,9 +234,7 @@ export class HealthLibrary {
       sprite.lastYoung === young
     ) {
       if (!sprite.lastVisible) return;
-      sprite.mesh.position.copy(position);
-      sprite.mesh.quaternion.copy(camera.quaternion);
-      sprite.mesh.scale.setScalar(pixelsToWorld * 0.7);
+      this.syncTransform(sprite, camera, position, pixelsToWorld, camRot, nextWorldVersion);
       return;
     }
     const state = healthSelection(this.data!, e);
@@ -249,9 +253,7 @@ export class HealthLibrary {
       sprite.mesh.geometry = spriteGeometry(this.asset!, frame);
       sprite.frame = frame;
     }
-    sprite.mesh.position.copy(position);
-    sprite.mesh.quaternion.copy(camera.quaternion);
-    sprite.mesh.scale.setScalar(pixelsToWorld * 0.7);
+    this.syncTransform(sprite, camera, position, pixelsToWorld, camRot, nextWorldVersion);
     const hp = Math.ceil(e.hp);
     const existing = sprite.mesh.userData.health;
     if (existing) {
@@ -270,6 +272,59 @@ export class HealthLibrary {
         hp,
         maxHp: e.maxHp,
       };
+    }
+  }
+  private syncTransform(
+    sprite: HealthSprite,
+    camera: T.Camera,
+    position: T.Vector3,
+    pixelsToWorld: number,
+    camRot?: ArrayLike<number>,
+    nextWorldVersion?: () => number,
+  ) {
+    const scale = pixelsToWorld * 0.7;
+    const px = position.x,
+      py = position.y,
+      pz = position.z;
+    if (
+      sprite.lastPosX === px &&
+      sprite.lastPosY === py &&
+      sprite.lastPosZ === pz &&
+      sprite.lastScale === scale
+    )
+      return;
+    sprite.lastPosX = px;
+    sprite.lastPosY = py;
+    sprite.lastPosZ = pz;
+    sprite.lastScale = scale;
+    const mesh = sprite.mesh;
+    mesh.position.set(px, py, pz);
+    const q = mesh.quaternion;
+    const cq = camera.quaternion;
+    if (q.x !== cq.x || q.y !== cq.y || q.z !== cq.z || q.w !== cq.w)
+      q.copy(cq);
+    mesh.scale.setScalar(scale);
+    if (camRot) {
+      mesh.matrixAutoUpdate = false;
+      mesh.matrixWorldAutoUpdate = false;
+      const m = mesh.matrixWorld.elements;
+      m[0] = camRot[0] * scale;
+      m[1] = camRot[1] * scale;
+      m[2] = camRot[2] * scale;
+      m[3] = 0;
+      m[4] = camRot[4] * scale;
+      m[5] = camRot[5] * scale;
+      m[6] = camRot[6] * scale;
+      m[7] = 0;
+      m[8] = camRot[8] * scale;
+      m[9] = camRot[9] * scale;
+      m[10] = camRot[10] * scale;
+      m[11] = 0;
+      m[12] = px;
+      m[13] = py;
+      m[14] = pz;
+      m[15] = 1;
+      if (nextWorldVersion) mesh.userData.worldVersion = nextWorldVersion();
     }
   }
   tower(host: HTMLElement, e: Entity) {

@@ -26,31 +26,56 @@ const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 /** Run one red-team AI decision tick against a battle instance. */
 export function thinkAI(battle: Battle) {
   const p = battle.players.red;
-  const hand = p.hand.map((id, slot) => ({
-    id,
-    slot,
-    played: battle.cardForPlay("red", id) ?? id,
-    cost: battle.cardCost("red", id),
-    c: CARD_MAP[battle.cardForPlay("red", id) ?? id],
-  }));
-  const affordable = hand.filter((v) => v.cost !== null && v.cost <= p.elixir + 1e-6);
-  if (!affordable.length) return;
-  const kingDeadline = affordable.some(
-    (a) => isDamageSpell(a.played) || a.played === "poison",
-  )
+  const rawHand = p.hand;
+  const handLen = rawHand.length;
+  const hand = new Array<{
+    id: CardId;
+    slot: number;
+    played: CardId;
+    cost: number | null;
+    c: (typeof CARD_MAP)[CardId];
+  }>(handLen);
+  const affordable: typeof hand = [];
+  let hasDamageOrPoison = false;
+  let hasFreezeOrTornado = false;
+  let hasSpell = false;
+  let hasNonCollectorBuilding = false;
+  let hasCollector = false;
+  let hasMiner = false;
+  let hasBarrel = false;
+  for (let slot = 0; slot < handLen; slot++) {
+    const id = rawHand[slot];
+    const played = battle.cardForPlay("red", id) ?? id;
+    const cost = battle.cardCost("red", id);
+    const c = CARD_MAP[played];
+    const entry = { id, slot, played, cost, c };
+    hand[slot] = entry;
+    if (cost !== null && cost <= p.elixir + 1e-6) {
+      affordable.push(entry);
+      if (c.kind === "spell") {
+        hasSpell = true;
+        if (isDamageSpell(played) || played === "poison")
+          hasDamageOrPoison = true;
+        if (played === "freeze" || played === "tornado")
+          hasFreezeOrTornado = true;
+        if (played === "goblin-barrel") hasBarrel = true;
+      } else if (c.kind === "building") {
+        if (played === "elixir-collector") hasCollector = true;
+        else hasNonCollectorBuilding = true;
+      } else if (played === "miner") {
+        hasMiner = true;
+      }
+    }
+  }
+  if (affordable.length === 0) return;
+  const kingDeadline = hasDamageOrPoison
     ? launchedKingDeadline("red", battle.entities, battle.projectiles, battle.areas)
     : Infinity;
   const finisher =
+    (hasDamageOrPoison || hasFreezeOrTornado) &&
     (battle.time >= REGULATION_SECONDS ||
       battle.remaining <= MATCH_DAMAGE_HORIZON ||
-      hasFriendlyLightning("red", battle.areas)) &&
-    affordable.some(
-      (a) =>
-        isDamageSpell(a.played) ||
-        a.played === "poison" ||
-        a.played === "freeze" ||
-        a.played === "tornado",
-    )
+      hasFriendlyLightning("red", battle.areas))
       ? createMatchFinisher(
           "red",
           battle.entities,
@@ -62,9 +87,7 @@ export function thinkAI(battle: Battle) {
           !battle.pacing,
         )
       : undefined;
-  const kingDefense = affordable.some(
-    (a) => a.played === "freeze" || a.played === "tornado",
-  )
+  const kingDefense = hasFreezeOrTornado
     ? createKingDefense(
         "red",
         battle.entities,
@@ -74,54 +97,64 @@ export function thinkAI(battle: Battle) {
         battle.rulesVersion,
       )
     : undefined;
-  const spellTargets = new Map<CardId, SpellTarget | undefined>(
-    affordable
-      .filter((a) => a.c.kind === "spell")
-      .map((a) => [
-        a.id,
-        isDamageSpell(a.played)
-          ? damageSpellTarget(
-              a.played,
-              "red",
-              battle.entities,
-              battle.projectiles,
-              battle.areas,
-              a.cost ?? a.c.cost,
-              kingDeadline,
-              finisher,
-              battle.rulesVersion,
-            )
-          : areaSpellTarget(
-              a.played,
-              "red",
-              battle.entities,
-              battle.areas,
-              battle.projectiles,
-              a.cost ?? a.c.cost,
-              kingDeadline,
-              finisher,
-              kingDefense,
-            ),
-      ]),
-  );
-  const protection = affordable
-    .filter((a) => a.played === "freeze" || a.played === "tornado")
-    .map((a) => spellTargets.get(a.id))
-    .filter((target): target is SpellTarget => !!target?.protectsKing)
-    .sort((a, b) => b.score - a.score)[0];
-  if (protection) {
+  let spellTargets: Map<CardId, SpellTarget | undefined> | undefined;
+  let hasSpellTarget = false;
+  let protection: SpellTarget | undefined;
+  if (hasSpell) {
+    spellTargets = new Map();
+    for (let i = 0; i < affordable.length; i++) {
+      const a = affordable[i];
+      if (a.c.kind !== "spell") continue;
+      const target = isDamageSpell(a.played)
+        ? damageSpellTarget(
+            a.played,
+            "red",
+            battle.entities,
+            battle.projectiles,
+            battle.areas,
+            a.cost ?? a.c.cost,
+            kingDeadline,
+            finisher,
+            battle.rulesVersion,
+          )
+        : areaSpellTarget(
+            a.played,
+            "red",
+            battle.entities,
+            battle.areas,
+            battle.projectiles,
+            a.cost ?? a.c.cost,
+            kingDeadline,
+            finisher,
+            kingDefense,
+          );
+      spellTargets.set(a.id, target);
+      if (target) {
+        hasSpellTarget = true;
+        if (
+          (a.played === "freeze" || a.played === "tornado") &&
+          target.protectsKing &&
+          (!protection || target.score > protection.score)
+        ) {
+          protection = target;
+        }
+      }
+    }
+  }
+  if (protection && spellTargets) {
     // A lethal hit can still lose the match when its flight ends too late.
     // Compare the known pending attack only when an affordable defense exists.
     const deadline = protection.kingThreatStep ?? Infinity;
-    for (const a of affordable) {
+    for (let i = 0; i < affordable.length; i++) {
+      const a = affordable[i];
       const target = spellTargets.get(a.id);
+      if (!target) continue;
       const king =
-        target?.lethalTower === undefined
+        target.lethalTower === undefined
           ? undefined
           : battle.entities.find((e) => e.id === target.lethalTower && e.king);
       if (
-        target &&
-        (target.matchDecisionStep !== undefined
+        target.matchDecisionStep !== undefined
           ? target.matchDecisionStep >= deadline
           : king &&
             !finishesKingBefore(
@@ -133,7 +166,7 @@ export function thinkAI(battle: Battle) {
               battle.areas,
               deadline,
               battle.entities,
-            ))
+            )
       )
         spellTargets.set(a.id, {
           ...target,
@@ -144,39 +177,48 @@ export function thinkAI(battle: Battle) {
   // Preserve the baseline policy for additional archive spells until they
   // have dedicated targeting heuristics. Mirror uses its resolved card.
   const optimizedSpell = (id: CardId) => isDamageSpell(id) || isAreaSpell(id);
-  const hasSpellTarget = [...spellTargets.values()].some(Boolean);
   const threats = defensiveThreats("red", battle.entities);
   let threat = threats[0];
-  let buildingLures = new Map<CardId, Point | undefined>();
-  for (const enemy of threats) {
-    const lures = new Map(
-      affordable
-        .filter((a) => a.c.kind === "building" && a.played !== "elixir-collector")
-        .map((a) => [
-          a.id,
-          buildingLureTarget(
-            a.played,
-            "red",
-            enemy,
-            battle.entities,
-            (point) => battle.canPlace("red", a.played, point.x, point.y).ok,
-          ),
-        ]),
-    );
+  let buildingLures: Map<CardId, Point | undefined> | undefined;
+  for (let ti = 0; ti < threats.length; ti++) {
+    const enemy = threats[ti];
+    let lures: Map<CardId, Point | undefined> | undefined;
+    let hasLure = false;
+    if (hasNonCollectorBuilding) {
+      lures = new Map();
+      for (let i = 0; i < affordable.length; i++) {
+        const a = affordable[i];
+        if (a.c.kind !== "building" || a.played === "elixir-collector") continue;
+        const lure = buildingLureTarget(
+          a.played,
+          "red",
+          enemy,
+          battle.entities,
+          (point) => battle.canPlace("red", a.played, point.x, point.y).ok,
+        );
+        lures.set(a.id, lure);
+        if (lure) hasLure = true;
+      }
+    }
     if (enemy === threat) buildingLures = lures;
     // Preserve useful spell choices and pressure order. Without a spell or
     // an affordable air response, defend the next supported push instead.
-    if (
-      hasSpellTarget ||
-      affordable.some(
-        (a) =>
+    let hasCounter = hasSpellTarget || hasLure;
+    if (!hasCounter) {
+      for (let i = 0; i < affordable.length; i++) {
+        const a = affordable[i];
+        if (
           a.c.kind !== "spell" &&
           a.played !== "elixir-collector" &&
           !a.c.buildingsOnly &&
-          (!enemy.air || a.c.hitsAir),
-      ) ||
-      [...lures.values()].some(Boolean)
-    ) {
+          (!enemy.air || a.c.hitsAir)
+        ) {
+          hasCounter = true;
+          break;
+        }
+      }
+    }
+    if (hasCounter) {
       threat = enemy;
       buildingLures = lures;
       break;
@@ -240,153 +282,172 @@ export function thinkAI(battle: Battle) {
             battle.canPlace("red", card, point.x, point.y).ok,
         })
       : undefined;
-  const pressurePlan = [reinforcement, siege, graveyardPressure, army]
-    .filter((plan) => plan !== undefined)
-    .sort((a, b) => a.requiredElixir - b.requiredElixir)[0];
-  const collectors = new Map(
-    affordable
-      .filter((a) => a.played === "elixir-collector")
-      .map((a) => [
-        a.id,
-        collectorTarget({
-          team: "red",
-          elixir: p.elixir,
-          cost: a.cost!,
-          remaining: battle.remaining,
-          overtime: battle.time >= REGULATION_SECONDS,
-          entities: battle.entities,
-          projectiles: battle.projectiles,
-          areas: battle.areas,
-          legal: (point) =>
-            battle.canPlace("red", a.played, point.x, point.y).ok,
-        }),
-      ]),
-  );
-  const miners = new Map(
-    !threat && currentPlacementPolicy
-      ? affordable
-          .filter((a) => a.played === "miner")
-          .map(
-            (a) =>
-              [
-                a.id,
-                minerTarget({
-                  team: "red",
-                  elixir: p.elixir,
-                  cost: a.cost!,
-                  remaining: battle.remaining,
-                  entities: battle.entities,
-                  projectiles: battle.projectiles,
-                  areas: battle.areas,
-                  legal: (point) =>
-                    battle.canPlace("red", a.played, point.x, point.y).ok,
-                }),
-              ] as const,
-          )
-      : [],
-  );
-  const barrels = new Map(
-    !threat && currentPlacementPolicy
-      ? affordable
-          .filter((a) => a.played === "goblin-barrel")
-          .map(
-            (a) =>
-              [
-                a.id,
-                barrelTarget({
-                  team: "red",
-                  elixir: p.elixir,
-                  cost: a.cost!,
-                  remaining: battle.remaining,
-                  entities: battle.entities,
-                  projectiles: battle.projectiles,
-                  areas: battle.areas,
-                  legal: (point) =>
-                    battle.canPlace("red", a.played, point.x, point.y).ok,
-                }),
-              ] as const,
-          )
-      : [],
-  );
+  let pressurePlan:
+    | typeof reinforcement
+    | typeof siege
+    | typeof graveyardPressure
+    | typeof army = reinforcement;
+  if (siege && (!pressurePlan || siege.requiredElixir < pressurePlan.requiredElixir))
+    pressurePlan = siege;
+  if (
+    graveyardPressure &&
+    (!pressurePlan || graveyardPressure.requiredElixir < pressurePlan.requiredElixir)
+  )
+    pressurePlan = graveyardPressure;
+  if (army && (!pressurePlan || army.requiredElixir < pressurePlan.requiredElixir))
+    pressurePlan = army;
+  let collectors: Map<CardId, Point | undefined> | undefined;
+  let hasCollectorTarget = false;
+  if (hasCollector) {
+    collectors = new Map();
+    for (let i = 0; i < affordable.length; i++) {
+      const a = affordable[i];
+      if (a.played !== "elixir-collector") continue;
+      const target = collectorTarget({
+        team: "red",
+        elixir: p.elixir,
+        cost: a.cost!,
+        remaining: battle.remaining,
+        overtime: battle.time >= REGULATION_SECONDS,
+        entities: battle.entities,
+        projectiles: battle.projectiles,
+        areas: battle.areas,
+        legal: (point) => battle.canPlace("red", a.played, point.x, point.y).ok,
+      });
+      collectors.set(a.id, target);
+      if (target) hasCollectorTarget = true;
+    }
+  }
+  let miners: Map<CardId, ReturnType<typeof minerTarget>> | undefined;
+  let hasHighMinerOrBarrel = false;
+  if (!threat && currentPlacementPolicy && hasMiner) {
+    miners = new Map();
+    for (let i = 0; i < affordable.length; i++) {
+      const a = affordable[i];
+      if (a.played !== "miner") continue;
+      const target = minerTarget({
+        team: "red",
+        elixir: p.elixir,
+        cost: a.cost!,
+        remaining: battle.remaining,
+        entities: battle.entities,
+        projectiles: battle.projectiles,
+        areas: battle.areas,
+        legal: (point) => battle.canPlace("red", a.played, point.x, point.y).ok,
+      });
+      miners.set(a.id, target);
+      if (target && (target.score > 4 || pressurePlan === army))
+        hasHighMinerOrBarrel = true;
+    }
+  }
+  let barrels: Map<CardId, ReturnType<typeof barrelTarget>> | undefined;
+  if (!threat && currentPlacementPolicy && hasBarrel) {
+    barrels = new Map();
+    for (let i = 0; i < affordable.length; i++) {
+      const a = affordable[i];
+      if (a.played !== "goblin-barrel") continue;
+      const target = barrelTarget({
+        team: "red",
+        elixir: p.elixir,
+        cost: a.cost!,
+        remaining: battle.remaining,
+        entities: battle.entities,
+        projectiles: battle.projectiles,
+        areas: battle.areas,
+        legal: (point) => battle.canPlace("red", a.played, point.x, point.y).ok,
+      });
+      barrels.set(a.id, target);
+      if (target && (target.score > 4 || pressurePlan === army))
+        hasHighMinerOrBarrel = true;
+    }
+  }
   if (
     pressurePlan &&
     p.elixir + 1e-6 < pressurePlan.requiredElixir &&
     !hasSpellTarget &&
-    ![...collectors.values()].some(Boolean) &&
-    ![...miners.values(), ...barrels.values()].some(
-      (target) => target && (target.score > 4 || pressurePlan === army),
-    )
+    !hasCollectorTarget &&
+    !hasHighMinerOrBarrel
   )
     return;
-  const scored = affordable
-    .map((a) => {
-      const jitter = battle.random() * 2;
-      let score = jitter;
-      const target = spellTargets.get(a.id);
-      if (a.played === "elixir-collector")
-        score = collectors.get(a.id) ? 4 + jitter * 0.1 : -Infinity;
-      else if (
-        pressurePlan?.id === a.id &&
-        p.elixir + 1e-6 >= pressurePlan.requiredElixir
-      )
-        score = 4 + jitter * 0.1;
-      else if (!threat && currentPlacementPolicy && a.played === "miner")
-        score = miners.get(a.id)
-          ? miners.get(a.id)!.score + jitter * 0.1
-          : -Infinity;
-      else if (
-        !threat &&
-        currentPlacementPolicy &&
-        a.played === "goblin-barrel"
-      )
-        score = barrels.get(a.id)
-          ? barrels.get(a.id)!.score + jitter * 0.1
-          : -Infinity;
-      else if (!threat && currentPlacementPolicy && a.played === "graveyard")
-        score = -Infinity;
-      else if (!threat && currentPlacementPolicy && isArmyCard(a.played))
-        score = -Infinity;
-      else if (!threat && currentPlacementPolicy && isSiegeCard(a.played))
-        score = -Infinity;
-      else if (a.c.kind === "spell") {
-        if (optimizedSpell(a.played))
-          score = target ? target.score + jitter * 0.1 : -Infinity;
-        else if (threat) {
-          const nearby = threats.filter(
-            (e) => dist(e, threat) < (a.c.radius ?? 2.5),
-          );
-          score += nearby.length > 2 ? 6 : -5;
-          if (threat.hp < a.c.damage) score += 2;
-        } else score -= 7;
-      } else if (buildingLures.get(a.id))
-        // A distraction buys time, but a direct air counter is preferable.
-        score = 0.5 + jitter * 0.1;
+  let bestEntry: (typeof affordable)[number] | undefined;
+  let bestScore = -Infinity;
+  let bestTarget: SpellTarget | undefined;
+  for (let i = 0; i < affordable.length; i++) {
+    const a = affordable[i];
+    const jitter = battle.random() * 2;
+    let score = jitter;
+    const target = spellTargets?.get(a.id);
+    if (a.played === "elixir-collector")
+      score = collectors?.get(a.id) ? 4 + jitter * 0.1 : -Infinity;
+    else if (
+      pressurePlan?.id === a.id &&
+      p.elixir + 1e-6 >= pressurePlan.requiredElixir
+    )
+      score = 4 + jitter * 0.1;
+    else if (!threat && currentPlacementPolicy && a.played === "miner")
+      score = miners?.get(a.id)
+        ? miners.get(a.id)!.score + jitter * 0.1
+        : -Infinity;
+    else if (
+      !threat &&
+      currentPlacementPolicy &&
+      a.played === "goblin-barrel"
+    )
+      score = barrels?.get(a.id)
+        ? barrels.get(a.id)!.score + jitter * 0.1
+        : -Infinity;
+    else if (!threat && currentPlacementPolicy && a.played === "graveyard")
+      score = -Infinity;
+    else if (!threat && currentPlacementPolicy && isArmyCard(a.played))
+      score = -Infinity;
+    else if (!threat && currentPlacementPolicy && isSiegeCard(a.played))
+      score = -Infinity;
+    else if (a.c.kind === "spell") {
+      if (optimizedSpell(a.played))
+        score = target ? target.score + jitter * 0.1 : -Infinity;
       else if (threat) {
-        score += a.c.buildingsOnly ? -3 : 3;
-        if (threat.air && !a.c.hitsAir) score -= 8;
-        if (
-          a.c.splash &&
-          threats.filter(
-            (enemy) =>
-              (!enemy.air || a.c.hitsAir) &&
-              dist(enemy, threat) <= a.c.splash! + enemy.radius,
-          ).length >= 3
-        )
-          score += 3;
-        if (a.c.kind === "building") score += 2;
-      } else {
-        if (
-          a.c.kind !== "troop" &&
-          (currentPlacementPolicy || a.played !== "mortar")
-        )
-          score -= 7;
-        if (a.c.buildingsOnly) score += 2;
+        let nearby = 0;
+        const r = a.c.radius ?? 2.5;
+        for (let k = 0; k < threats.length; k++)
+          if (dist(threats[k], threat) < r) nearby++;
+        score += nearby > 2 ? 6 : -5;
+        if (threat.hp < a.c.damage) score += 2;
+      } else score -= 7;
+    } else if (buildingLures?.get(a.id))
+      // A distraction buys time, but a direct air counter is preferable.
+      score = 0.5 + jitter * 0.1;
+    else if (threat) {
+      score += a.c.buildingsOnly ? -3 : 3;
+      if (threat.air && !a.c.hitsAir) score -= 8;
+      if (a.c.splash) {
+        let splashHits = 0;
+        for (let k = 0; k < threats.length; k++) {
+          const enemy = threats[k];
+          if (
+            (!enemy.air || a.c.hitsAir) &&
+            dist(enemy, threat) <= a.c.splash + enemy.radius
+          )
+            splashHits++;
+        }
+        if (splashHits >= 3) score += 3;
       }
-      return { ...a, score, target };
-    })
-    .sort((a, b) => b.score - a.score);
-  const a = scored[0];
-  if (a.score < 0) return;
+      if (a.c.kind === "building") score += 2;
+    } else {
+      if (
+        a.c.kind !== "troop" &&
+        (currentPlacementPolicy || a.played !== "mortar")
+      )
+        score -= 7;
+      if (a.c.buildingsOnly) score += 2;
+    }
+    if (!bestEntry || score > bestScore) {
+      bestEntry = a;
+      bestScore = score;
+      bestTarget = target;
+    }
+  }
+  const a = bestEntry!;
+  if (bestScore < 0) return;
   const lane = threat ? threat.x : battle.random() < 0.5 ? 4 : 14;
   let x = lane + (battle.random() - 0.5) * 1.4,
     y = threat ? clamp(threat.y + 1.3, 4, 13.8) : a.c.buildingsOnly ? 3.5 : 9;
@@ -397,8 +458,8 @@ export function thinkAI(battle: Battle) {
         : undefined;
     const target =
       graveyardPoint ??
-      barrels.get(a.id)?.point ??
-      a.target ??
+      barrels?.get(a.id)?.point ??
+      bestTarget ??
       (!optimizedSpell(a.played)
         ? (threat ??
           battle.entities.find(
@@ -414,8 +475,8 @@ export function thinkAI(battle: Battle) {
       ? pressurePlan.point
       : undefined;
   if (a.c.kind === "building") {
-    const lure = buildingLures.get(a.id);
-    const economy = collectors.get(a.id);
+    const lure = buildingLures?.get(a.id);
+    const economy = collectors?.get(a.id);
     x =
       economy?.x ??
       pressurePoint?.x ??
@@ -427,7 +488,7 @@ export function thinkAI(battle: Battle) {
       lure?.y ??
       (a.played === "mortar" ? 14 : 10);
   }
-  const tunnel = miners.get(a.id);
+  const tunnel = miners?.get(a.id);
   if (tunnel) {
     x = tunnel.point.x;
     y = tunnel.point.y;

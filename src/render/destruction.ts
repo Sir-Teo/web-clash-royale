@@ -151,7 +151,9 @@ export function destructionPlan(
                   : definitions.effects[effect as DeathEffect];
   const components =
     definition[team === "red" ? "enemyComponents" : "components"];
-  return components.flatMap((component, componentIndex) => {
+  const result: DebrisPlan[] = [];
+  for (let componentIndex = 0; componentIndex < components.length; componentIndex++) {
+    const component = components[componentIndex];
     const emitter =
       definitions.emitters[
         component.emitter as keyof typeof definitions.emitters
@@ -161,34 +163,38 @@ export function destructionPlan(
     // intervals still spread a finite ParticleCount across the flight.
     const duration = sampledDuration > 0 ? sampledDuration : Infinity;
     let delay = 0;
-    return Array.from({ length: emitter.count }, (_, i) => {
+    const count = emitter.count;
+    const clips = emitter.clips;
+    const clipsLen = clips.length;
+    const tailMin = emitter.tailDelayMs[0];
+    const tailSpan = emitter.tailDelayMs[1] - tailMin;
+    for (let i = 0; i < count; i++) {
       const angle = between(emitter.angle),
         radius = between(emitter.radius),
         speed = between(emitter.speed);
       if (i) delay += between(emitter.interval);
-      return {
+      const cosA = Math.cos(angle),
+        sinA = Math.sin(angle);
+      result.push({
         component: componentIndex,
         emitter,
         angle,
         ground: component.ground,
         layer: component.layer,
         scale: component.scale,
-        clip: emitter.clips[Math.floor(random() * emitter.clips.length)],
-        delay: component.delay + Math.min(duration, delay),
+        clip: clips[Math.floor(random() * clipsLen)],
+        delay: component.delay + (delay < duration ? delay : duration),
         life: between(emitter.life),
-        x: Math.cos(angle) * radius,
-        z: Math.sin(angle) * radius,
-        vx: Math.cos(angle) * speed,
-        vz: Math.sin(angle) * speed,
+        x: cosA * radius,
+        z: sinA * radius,
+        vx: cosA * speed,
+        vz: sinA * speed,
         vy: between(emitter.verticalSpeed),
-        tailDelay:
-          Math.floor(
-            emitter.tailDelayMs[0] +
-              tailRandom() * (emitter.tailDelayMs[1] - emitter.tailDelayMs[0]),
-          ) / 1000,
-      };
-    });
-  });
+        tailDelay: Math.floor(tailMin + tailRandom() * tailSpan) / 1000,
+      });
+    }
+  }
+  return result;
 }
 interface DebrisPose {
   x: number;
@@ -248,6 +254,7 @@ export function debrisPose(p: DebrisPlan, age: number) {
 }
 interface Debris {
   plan: DebrisPlan;
+  clip: { fps: number; frames: number[] };
   origin: T.Vector3;
   start: number;
   boundsFrame?: number;
@@ -373,14 +380,20 @@ export class DestructionEffects {
     team: Team = "blue",
     age = 0,
   ) {
-    if (!this.library.asset) return;
-    for (const plan of destructionPlan(effect, seed, team)) {
+    const clips = this.library.asset?.data.clips;
+    if (!clips) return;
+    const sharedOrigin = origin.clone();
+    const plans = destructionPlan(effect, seed, team);
+    for (let i = 0; i < plans.length; i++) {
       if (this.particles.length >= MAX_NATIVE_PARTICLES) break;
+      const plan = plans[i];
       if (age - plan.delay >= plan.life) continue;
-      if (!this.library.asset.data.clips[plan.clip]) continue;
+      const clip = clips[plan.clip];
+      if (!clip) continue;
       this.particles.push({
         plan,
-        origin: origin.clone(),
+        clip,
+        origin: sharedOrigin,
         start: this.clock - age + plan.delay,
       });
       this.dirty = true;
@@ -394,22 +407,28 @@ export class DestructionEffects {
     team: Team,
     age: number,
   ) {
-    if (!this.library.asset) return;
+    const clips = this.library.asset?.data.clips;
+    if (!clips) return;
     const definition =
       definitions.continuities[
         effect.slice(11) as keyof typeof definitions.continuities
       ];
     const sourceDelay = definition.components[component]?.delay;
     if (sourceDelay === undefined) return;
-    for (const plan of destructionPlan(effect, seed, team)) {
+    const sharedOrigin = origin.clone();
+    const plans = destructionPlan(effect, seed, team);
+    for (let i = 0; i < plans.length; i++) {
+      const plan = plans[i];
       if (plan.component !== component) continue;
       if (this.particles.length >= MAX_NATIVE_PARTICLES) break;
       const elapsed = age - (plan.delay - sourceDelay);
-      if (elapsed >= plan.life || !this.library.asset.data.clips[plan.clip])
-        continue;
+      if (elapsed >= plan.life) continue;
+      const clip = clips[plan.clip];
+      if (!clip) continue;
       this.particles.push({
         plan,
-        origin: origin.clone(),
+        clip,
+        origin: sharedOrigin,
         start: this.clock - age + plan.delay - sourceDelay,
       });
       this.dirty = true;
@@ -427,14 +446,19 @@ export class DestructionEffects {
     team: Team,
     age: number,
   ) {
-    if (!this.library.asset) return;
-    for (const plan of destructionPlan(effect, seed, team)) {
+    const clips = this.library.asset?.data.clips;
+    if (!clips) return;
+    const plans = destructionPlan(effect, seed, team);
+    for (let i = 0; i < plans.length; i++) {
+      const plan = plans[i];
       const emission = cycleStart + plan.delay;
       if (emission > flightDuration || age - emission >= plan.life) continue;
       if (this.particles.length >= MAX_NATIVE_PARTICLES) break;
-      if (!this.library.asset.data.clips[plan.clip]) continue;
+      const clip = clips[plan.clip];
+      if (!clip) continue;
       this.particles.push({
         plan,
+        clip,
         origin: positionAt(emission),
         start: this.clock - age + emission,
       });
@@ -508,7 +532,6 @@ export class DestructionEffects {
     const normal = this.normalVec.set(0, 0, 1).applyQuaternion(camera.quaternion);
     const groundScale = 1 / Math.max(0.1, Math.abs(normal.y));
     const asset = this.library.asset!;
-    const clips = asset.data.clips;
     let invViewReady = false;
     const pose = this.poseOut;
     const delayed = this.delayedPoseOut;
@@ -519,7 +542,7 @@ export class DestructionEffects {
       const age = this.clock - p.start;
       if (age < 0) continue;
       debrisPoseInto(p.plan, age, pose);
-      const clip = clips[p.plan.clip];
+      const clip = p.clip;
       const index = Math.floor(age * clip.fps);
       const frame =
         clip.frames[

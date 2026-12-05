@@ -5,7 +5,7 @@ import { STARTER_DECK } from "../src/game/cards";
 import { Battle, STEP } from "../src/game/engine";
 import type { Team } from "../src/game/engine";
 import type { ServerMessage } from "../src/network/protocol";
-import { snapshot } from "../src/network/perspective";
+import { perspective, snapshot } from "../src/network/perspective";
 import {
   battleEventCursor,
   packPeerState,
@@ -167,6 +167,56 @@ describe("manual peer signaling and bounded data packets", () => {
     ).toThrow("no matching baseline");
     for (const full of [message(161, 320), message(1, 2, "room:2")])
       expect(packPeerState(full, cursor)).toEqual({ kind: "event", message: full });
+  });
+  it("reconstructs exact entities, projectiles, players and audio windows across a live match with stateDeltas", () => {
+    for (const mode of ["classic", "double"] as const) {
+      const battle = new Battle({ seed: 7251, ai: true, mode });
+      let cursor: ReturnType<typeof battleEventCursor>;
+      let baseline:
+        | {
+            matchId?: string;
+            events: ReturnType<typeof snapshot>["events"];
+            state?: ReturnType<typeof snapshot>;
+          }
+        | undefined;
+      const assembler = new PeerAssembler();
+      let fullBytes = 0,
+        deltaBytes = 0,
+        packetId = 0;
+      while (!battle.winner && battle.tick < 1200) {
+        battle.step();
+        if (battle.tick % 2 !== 0) continue;
+        const expected = {
+          type: "state" as const,
+          matchId: `room:${mode}`,
+          countdownMs: 0,
+          state: structuredClone(perspective(snapshot(battle), "red")),
+        };
+        const packed = packPeerState(expected, cursor, true);
+        cursor = battleEventCursor(expected, true);
+        // Simulate real JSON wire transport through peerChunks + PeerAssembler.
+        const fullChunks = peerChunks(
+          { kind: "event", message: expected },
+          packetId,
+        );
+        const deltaChunks = peerChunks(packed, packetId++);
+        for (const ch of fullChunks) fullBytes += ch.length;
+        for (const ch of deltaChunks) deltaBytes += ch.length;
+        let wire: any;
+        for (const ch of deltaChunks) wire = assembler.receive(ch);
+        const reconstructed =
+          wire.eventWindow !== undefined || wire.delta !== undefined
+            ? unpackPeerState(wire.message, wire.eventWindow, baseline, wire)
+            : wire.message;
+        expect(reconstructed).toEqual(JSON.parse(JSON.stringify(expected)));
+        baseline = {
+          matchId: reconstructed.matchId,
+          events: reconstructed.state.events,
+          state: reconstructed.state,
+        };
+      }
+      expect(deltaBytes).toBeLessThan(fullBytes * 0.05);
+    }
   });
   const offer = {
     version: 1,

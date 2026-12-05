@@ -17,16 +17,33 @@ export function buildCombatAudioModule(raw: any): string {
     soundIndex.set(name, soundNames.length);
     soundNames.push(name);
     sounds.push(
-      list.map((s) => [
-        s.file,
-        packRange(s.volume),
-        packRange(s.pitch),
-        packRange(s.startDelay),
-        s.maximum,
-        s.repeat,
-      ]),
+      list.map((s) => {
+        const vol = packRange(s.volume);
+        const pit = packRange(s.pitch);
+        const del = packRange(s.startDelay);
+        const row: unknown[] = [s.file, vol, pit, s.maximum];
+        if (del !== 0 || s.repeat !== 0) row.push(del);
+        if (s.repeat !== 0) row.push(s.repeat);
+        return row;
+      }),
     );
   }
+  const compTable: unknown[] = [];
+  const compMap = new Map<string, number>();
+  const internComp = (a: any[]) => {
+    const packed = a.map((x) => {
+      const idx = soundIndex.get(x.sound);
+      return x.delay === 0 ? idx : [idx, x.delay];
+    });
+    const key = JSON.stringify(packed);
+    let id = compMap.get(key);
+    if (id === undefined) {
+      id = compTable.length;
+      compTable.push(packed);
+      compMap.set(key, id);
+    }
+    return id;
+  };
   const profiles: Record<string, Record<string, unknown>> = {};
   for (const [profile, def] of Object.entries<Record<string, any>>(
     raw.profiles,
@@ -34,20 +51,21 @@ export function buildCombatAudioModule(raw: any): string {
     const out: Record<string, unknown> = {};
     for (const [phase, entry] of Object.entries<any>(def)) {
       if (phase === "source" || !entry || typeof entry !== "object") continue;
-      const c = (entry.components ?? []).map((x: any) => [
-        soundIndex.get(x.sound),
-        x.delay,
-      ]);
-      const e = (entry.enemyComponents ?? []).map((x: any) => [
-        soundIndex.get(x.sound),
-        x.delay,
-      ]);
-      if (c.length === 0 && e.length === 0) continue;
-      out[phase] = JSON.stringify(c) === JSON.stringify(e) ? [c] : [c, e];
+      const cRaw = entry.components ?? [];
+      const eRaw = entry.enemyComponents ?? [];
+      if (cRaw.length === 0 && eRaw.length === 0) continue;
+      const ci = internComp(cRaw);
+      const ei = internComp(eRaw);
+      out[phase] = ci === ei ? ci : [ci, ei];
     }
     if (Object.keys(out).length > 0) profiles[profile] = out;
   }
-  const payload = JSON.stringify({ n: soundNames, s: sounds, p: profiles });
+  const payload = JSON.stringify({
+    n: soundNames,
+    s: sounds,
+    c: compTable,
+    p: profiles,
+  });
   return `const R=${JSON.stringify(payload)};
 let C;
 const rng=v=>Array.isArray(v)?v:[v,v];
@@ -55,14 +73,15 @@ function U(){
   if(C)return C;
   const d=JSON.parse(R),names=d.n,sounds={},profiles={};
   for(let i=0;i<names.length;i++){
-    sounds[names[i]]=d.s[i].map(s=>({file:s[0],volume:rng(s[1]),pitch:rng(s[2]),startDelay:rng(s[3]),maximum:s[4],repeat:s[5]}));
+    sounds[names[i]]=d.s[i].map(s=>({file:s[0],volume:rng(s[1]),pitch:rng(s[2]),startDelay:rng(s.length>4?s[4]:0),maximum:s[3],repeat:s.length>5?s[5]:0}));
   }
-  const mapC=a=>a.map(x=>({sound:names[x[0]],delay:x[1]}));
+  const comps=d.c.map(a=>a.map(x=>Array.isArray(x)?{sound:names[x[0]],delay:x[1]}:{sound:names[x],delay:0}));
   for(const k in d.p){
     const src=d.p[k],dst={};
     for(const ph in src){
-      const pair=src[ph],c=mapC(pair[0]);
-      dst[ph]={components:c,enemyComponents:pair.length>1?mapC(pair[1]):c};
+      const v=src[ph];
+      if(Array.isArray(v))dst[ph]={components:comps[v[0]],enemyComponents:comps[v[1]]};
+      else{const c=comps[v];dst[ph]={components:c,enemyComponents:c};}
     }
     profiles[k]=dst;
   }
@@ -83,24 +102,24 @@ export function buildDeathAudioModule(raw: any): string {
   for (const [name, s] of Object.entries<any>(raw.sounds)) {
     soundIndex.set(name, soundNames.length);
     soundNames.push(name);
-    sounds.push([
+    const del = packRange(s.startDelay);
+    const row: unknown[] = [
       s.files,
       packRange(s.volume),
       packRange(s.pitch),
-      packRange(s.startDelay),
       s.maximum,
-    ]);
+    ];
+    if (del !== 0) row.push(del);
+    sounds.push(row);
   }
   const effects: Record<string, unknown> = {};
   for (const [effect, entry] of Object.entries<any>(raw.effects)) {
-    const c = (entry.components ?? []).map((x: any) => [
-      soundIndex.get(x.sound),
-      x.delay,
-    ]);
-    const e = (entry.enemyComponents ?? []).map((x: any) => [
-      soundIndex.get(x.sound),
-      x.delay,
-    ]);
+    const c = (entry.components ?? []).map((x: any) =>
+      x.delay === 0 ? soundIndex.get(x.sound) : [soundIndex.get(x.sound), x.delay],
+    );
+    const e = (entry.enemyComponents ?? []).map((x: any) =>
+      x.delay === 0 ? soundIndex.get(x.sound) : [soundIndex.get(x.sound), x.delay],
+    );
     if (c.length === 0 && e.length === 0) continue;
     effects[effect] = JSON.stringify(c) === JSON.stringify(e) ? [c] : [c, e];
   }
@@ -113,9 +132,9 @@ function U(){
   const d=JSON.parse(R),names=d.n,sounds={},effects={};
   for(let i=0;i<names.length;i++){
     const s=d.s[i];
-    sounds[names[i]]={files:s[0],volume:rng(s[1]),pitch:rng(s[2]),startDelay:rng(s[3]),maximum:s[4]};
+    sounds[names[i]]={files:s[0],volume:rng(s[1]),pitch:rng(s[2]),startDelay:rng(s.length>4?s[4]:0),maximum:s[3]};
   }
-  const mapC=a=>a.map(x=>({sound:names[x[0]],delay:x[1]}));
+  const mapC=a=>a.map(x=>Array.isArray(x)?{sound:names[x[0]],delay:x[1]}:{sound:names[x],delay:0});
   for(const k in d.e){
     const pair=d.e[k],c=mapC(pair[0]);
     effects[k]={components:c,enemyComponents:pair.length>1?mapC(pair[1]):c};
@@ -138,8 +157,43 @@ const DESTRUCTION_SECTIONS = [
   "deployments",
 ] as const;
 
+// Sparse emitter defaults: [key, defaultValue, isRange, unitKind]
+// unitKind: 0 = raw, 1 = /30 integer (exact IEEE-754 check), 2 = deg * PI / 180
+const EMITTER_DEFAULTS: readonly [string, unknown, boolean, 0 | 1 | 2][] = [
+  ["emissionLife", 0, true, 0],
+  ["interval", 0, true, 0],
+  ["life", 0, true, 0],
+  ["angle", 0, true, 2],
+  ["radius", 0, true, 1],
+  ["speed", 0, true, 1],
+  ["height", 0, false, 1],
+  ["verticalSpeed", 0, true, 1],
+  ["tailDelayMs", 0, true, 0],
+  ["gravity", 0, false, 1],
+  ["startScale", 1, false, 0],
+  ["endScale", 1, false, 0],
+  ["fadeIn", 0, false, 0],
+  ["fadeOut", 0, false, 0],
+  ["inertia", 0, false, 1],
+];
+
+const DEG_TO_RAD = Math.PI / 180;
+function encodeScaledNum(v: number, kind: 0 | 1 | 2): number | null {
+  if (kind === 1) {
+    const n = Math.round(v * 30);
+    if (n / 30 === v) return n;
+    return null;
+  }
+  if (kind === 2) {
+    const d = Math.round((v * 180) / Math.PI);
+    if (d * DEG_TO_RAD === v) return d;
+    return null;
+  }
+  return null;
+}
+
 /**
- * Compacts `src/render/destruction-data.json` into an interned positional payload
+ * Compacts `src/render/destruction-data.json` into an interned sparse payload
  * with lazy hydration that reconstructs every runtime field read by `destruction.ts`
  * and `continuous-effects.ts`.
  */
@@ -169,48 +223,71 @@ export function buildDestructionModule(raw: any): string {
   const emitterNames: string[] = [];
   const emitterIndex = new Map<string, number>();
   const emitters: unknown[] = [];
+  const packField = (val: unknown, isRange: boolean, kind: 0 | 1 | 2): unknown => {
+    if (kind === 0) return isRange ? packRange(val as number[]) : val;
+    if (!isRange) {
+      const enc = encodeScaledNum(val as number, kind);
+      return enc !== null ? enc : [val];
+    }
+    const arr = val as number[];
+    const a = encodeScaledNum(arr[0], kind);
+    const b = encodeScaledNum(arr[1], kind);
+    if (a !== null && b !== null) return a === b ? a : [a, b];
+    // Tag fallback raw range with 3rd element 0 so decoder distinguishes from scaled pair.
+    return arr[0] === arr[1] ? [arr[0]] : [arr[0], arr[1], 0];
+  };
   for (const [name, e] of Object.entries<any>(raw.emitters)) {
     emitterIndex.set(name, emitterNames.length);
     emitterNames.push(name);
-    emitters.push([
+    let mask = (e.rotate ? 1 : 0) | (e.loop ? 2 : 0);
+    const clipIds = e.clips.map(getClip);
+    const row: unknown[] = [
       e.count,
-      packRange(e.emissionLife),
-      packRange(e.interval),
-      packRange(e.life),
-      packRange(e.angle),
-      packRange(e.radius),
-      packRange(e.speed),
-      e.height,
-      packRange(e.verticalSpeed),
-      packRange(e.tailDelayMs),
-      e.gravity,
-      e.startScale,
-      e.endScale,
-      e.fadeIn,
-      e.fadeOut,
-      e.inertia,
-      (e.rotate ? 1 : 0) | (e.loop ? 2 : 0),
-      e.clips.map(getClip),
-    ]);
+      clipIds.length === 1 ? clipIds[0] : clipIds,
+      0,
+    ];
+    for (let bit = 0; bit < EMITTER_DEFAULTS.length; bit++) {
+      const [key, defVal, isRange, kind] = EMITTER_DEFAULTS[bit];
+      const packed = isRange ? packRange(e[key]) : e[key];
+      if (packed !== defVal) {
+        mask |= 1 << (bit + 2);
+        row.push(packField(e[key], isRange, kind));
+      }
+    }
+    row[2] = mask;
+    emitters.push(row);
   }
-  const packComp = (arr: any[]) =>
-    arr.map((c) => [
-      emitterIndex.get(c.emitter),
-      c.delay,
-      c.scale,
-      getLayer(c.layer),
-      c.ground ? 1 : 0,
-    ]);
+  const compTable: unknown[] = [];
+  const compMap = new Map<string, number>();
+  const internCompList = (arr: any[]) => {
+    const packed = arr.map((c) => {
+      const ei = emitterIndex.get(c.emitter);
+      const li = getLayer(c.layer);
+      const row: unknown[] = [ei, li];
+      if (c.delay !== 0 || c.scale !== 1 || c.ground) row.push(c.delay);
+      if (c.scale !== 1 || c.ground) row.push(c.scale);
+      if (c.ground) row.push(1);
+      return row;
+    });
+    const key = JSON.stringify(packed);
+    let id = compMap.get(key);
+    if (id === undefined) {
+      id = compTable.length;
+      compTable.push(packed);
+      compMap.set(key, id);
+    }
+    return id;
+  };
   const sections: Record<string, Record<string, unknown>> = {};
   for (const sec of DESTRUCTION_SECTIONS) {
     const out: Record<string, unknown> = {};
     for (const [k, def] of Object.entries<any>(raw[sec])) {
-      const c = packComp(def.components ?? []);
-      const e = def.enemyComponents ? packComp(def.enemyComponents) : null;
-      const sameE = e !== null && JSON.stringify(c) === JSON.stringify(e);
-      if (def.cycle !== undefined) out[k] = [c, sameE ? 0 : e, def.cycle];
-      else if (e !== null && !sameE) out[k] = [c, e];
-      else out[k] = [c];
+      const ci = internCompList(def.components ?? []);
+      const ei = def.enemyComponents ? internCompList(def.enemyComponents) : ci;
+      if (def.cycle !== undefined)
+        out[k] = ci === ei ? [ci, -1, def.cycle] : [ci, ei, def.cycle];
+      else if (ci !== ei) out[k] = [ci, ei];
+      else out[k] = ci;
     }
     sections[sec] = out;
   }
@@ -219,25 +296,38 @@ export function buildDestructionModule(raw: any): string {
     c: clips,
     n: emitterNames,
     e: emitters,
+    p: compTable,
     s: sections,
   });
   return `const R=${JSON.stringify(payload)};
 let C;
+const PI180=Math.PI/180;
 const rng=v=>Array.isArray(v)?v:[v,v];
+const s30=v=>Array.isArray(v)?v[0]:v/30;
+const r30=v=>Array.isArray(v)?(v.length===1?[v[0],v[0]]:v.length===3?[v[0],v[1]]:[v[0]/30,v[1]/30]):[v/30,v/30];
+const rad=v=>Array.isArray(v)?(v.length===1?[v[0],v[0]]:v.length===3?[v[0],v[1]]:[v[0]*PI180,v[1]*PI180]):[v*PI180,v*PI180];
 function U(){
   if(C)return C;
   const d=JSON.parse(R),L=d.l,CL=d.c,N=d.n,emitters={};
   for(let i=0;i<N.length;i++){
-    const e=d.e[i];
-    emitters[N[i]]={count:e[0],emissionLife:rng(e[1]),interval:rng(e[2]),life:rng(e[3]),angle:rng(e[4]),radius:rng(e[5]),speed:rng(e[6]),height:e[7],verticalSpeed:rng(e[8]),tailDelayMs:rng(e[9]),gravity:e[10],startScale:e[11],endScale:e[12],fadeIn:e[13],fadeOut:e[14],inertia:e[15],rotate:!!(e[16]&1),loop:!!(e[16]&2),clips:e[17].map(j=>CL[j])};
+    const e=d.e[i],m=e[2];let p=3;
+    const g=(b,dv)=>m&(1<<(b+2))?e[p++]:dv;
+    const rc=e[1];
+    emitters[N[i]]={count:e[0],emissionLife:rng(g(0,0)),interval:rng(g(1,0)),life:rng(g(2,0)),angle:rad(g(3,0)),radius:r30(g(4,0)),speed:r30(g(5,0)),height:s30(g(6,0)),verticalSpeed:r30(g(7,0)),tailDelayMs:rng(g(8,0)),gravity:s30(g(9,0)),startScale:g(10,1),endScale:g(11,1),fadeIn:g(12,0),fadeOut:g(13,0),inertia:s30(g(14,0)),rotate:!!(m&1),loop:!!(m&2),clips:Array.isArray(rc)?rc.map(j=>CL[j]):[CL[rc]]};
   }
-  const mapC=a=>a.map(x=>({emitter:N[x[0]],delay:x[1],scale:x[2],layer:L[x[3]],ground:!!x[4]}));
+  const comps=d.p.map(a=>a.map(x=>({emitter:N[x[0]],delay:x.length>2?x[2]:0,scale:x.length>3?x[3]:1,layer:L[x[1]],ground:x.length>4?!!x[4]:false})));
   const out={emitters};
   for(const sec in d.s){
     const src=d.s[sec],dst={};
     for(const k in src){
-      const row=src[k],c=mapC(row[0]),e=row.length>1&&Array.isArray(row[1])?mapC(row[1]):c;
-      dst[k]=row.length>2?{cycle:row[2],components:c,enemyComponents:e}:{components:c,enemyComponents:e};
+      const row=src[k];
+      if(Array.isArray(row)){
+        const c=comps[row[0]],e=row[1]>=0?comps[row[1]]:c;
+        dst[k]=row.length>2?{cycle:row[2],components:c,enemyComponents:e}:{components:c,enemyComponents:e};
+      }else{
+        const c=comps[row];
+        dst[k]={components:c,enemyComponents:c};
+      }
     }
     out[sec]=dst;
   }
@@ -257,6 +347,152 @@ export default {
 };
 `;
 }
+
+/**
+ * Compacts render filter timelines (`*-filter-data.json`, `bat-wiggle-data.json`)
+ * by deduplicating repeated color tuples and packing 1/1024 fixed-point diagonal matrices.
+ */
+export function buildFilterTimelineModule(raw: any): string {
+  const colors: number[][] = [];
+  const colorMap = new Map<string, number>();
+  const internColor = (c: number[]) => {
+    const key = c.join(",");
+    let idx = colorMap.get(key);
+    if (idx === undefined) {
+      idx = colors.length;
+      colors.push(c);
+      colorMap.set(key, idx);
+    }
+    return idx;
+  };
+  const packMatrix = (m: number[]) => {
+    if (m[1] === 0 && m[2] === 0) {
+      const a = Math.round(m[0] * 1024);
+      const d = Math.round(m[3] * 1024);
+      if (a / 1024 === m[0] && d / 1024 === m[3]) {
+        // Length 4 = scaled [a*1024, d*1024, tx, ty]
+        return [a, d, m[4], m[5]];
+      }
+      // Length 5 = raw diagonal [m0, m3, tx, ty, 0]
+      return [m[0], m[3], m[4], m[5], 0];
+    }
+    return m;
+  };
+  const packFrames = (frames: { matrix: number[]; color: number[] }[]) =>
+    frames.map((f) => [packMatrix(f.matrix), internColor(f.color)]);
+  const packColors = (list: number[][]) => list.map(internColor);
+  const encodeNode = (node: any): any => {
+    if (Array.isArray(node)) return node;
+    if (!node || typeof node !== "object") return node;
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(node)) {
+      if (
+        k === "sources" ||
+        k === "sourceFile" ||
+        k === "sourceFiles" ||
+        k === "notes" ||
+        k === "note"
+      )
+        continue;
+      if (
+        k === "frames" &&
+        Array.isArray(v) &&
+        v.length > 0 &&
+        v[0] &&
+        typeof v[0] === "object" &&
+        "matrix" in v[0] &&
+        "color" in v[0]
+      ) {
+        out.$f = packFrames(v as any);
+      } else if (
+        (k === "colors" || k === "deploy" || k === "character") &&
+        Array.isArray(v) &&
+        v.length > 0 &&
+        Array.isArray(v[0]) &&
+        v[0].length === 7
+      ) {
+        out[`$c_${k}`] = packColors(v as number[][]);
+      } else if (v && typeof v === "object" && !Array.isArray(v)) {
+        out[k] = encodeNode(v);
+      } else {
+        out[k] = v;
+      }
+    }
+    return out;
+  };
+  const tree = encodeNode(raw);
+  const payload = JSON.stringify({ c: colors, t: tree });
+  return `const R=${JSON.stringify(payload)};
+let C;
+function U(){
+  if(C)return C;
+  const d=JSON.parse(R),cols=d.c;
+  const decM=m=>m.length===4?[m[0]/1024,0,0,m[1]/1024,m[2],m[3]]:m.length===5?[m[0],0,0,m[1],m[2],m[3]]:m;
+  const dec=n=>{
+    if(!n||typeof n!=="object"||Array.isArray(n))return n;
+    const o={};
+    for(const k in n){
+      const v=n[k];
+      if(k==="$f")o.frames=v.map(f=>({matrix:decM(f[0]),color:cols[f[1]]}));
+      else if(k.startsWith("$c_"))o[k.slice(3)]=v.map(i=>cols[i]);
+      else o[k]=dec(v);
+    }
+    return o;
+  };
+  return C=dec(d.t);
+}
+export default U();
+`;
+}
+
+/**
+ * Compacts `src/game/combat-data.json` (used in both the main bundle and
+ * `peer-host-worker.js`) into positional tuples with exact `/30` speed encoding.
+ */
+export function buildCombatDataModule(raw: Record<string, any>): string {
+  const rows: Record<string, unknown[]> = {};
+  for (const [card, entry] of Object.entries(raw)) {
+    const p = entry.projectile;
+    let packedProj: unknown = 0;
+    if (p) {
+      const sp = encodeScaledNum(p.speed, 1);
+      packedProj = [
+        p.source,
+        sp !== null ? sp : [p.speed],
+        p.homing ? 1 : 0,
+        p.gravity,
+      ];
+    }
+    const row: unknown[] = [
+      entry.source,
+      entry.windup,
+      entry.sight,
+      entry.ignoresKnockback ? 1 : 0,
+    ];
+    if (packedProj !== 0) row.push(packedProj);
+    rows[card] = row;
+  }
+  const payload = JSON.stringify(rows);
+  return `const R=${JSON.stringify(payload)};
+const d=JSON.parse(R),out={};
+for(const k in d){
+  const r=d[k],p=r.length>4?r[4]:null;
+  out[k]={source:r[0],windup:r[1],sight:r[2],ignoresKnockback:!!r[3],projectile:p?{source:p[0],speed:Array.isArray(p[1])?p[1][0]:p[1]/30,homing:!!p[2],gravity:p[3]}:null};
+}
+export default out;
+`;
+}
+
+const FILTER_TIMELINE_FILES = new Set([
+  "/src/render/deploy-filter-data.json",
+  "/src/render/bandit-filter-data.json",
+  "/src/render/bat-wiggle-data.json",
+  "/src/render/clone-filter-data.json",
+  "/src/render/poison-filter-data.json",
+  "/src/render/charge-filter-data.json",
+  "/src/render/rage-filter-data.json",
+  "/src/render/cold-filter-data.json",
+]);
 
 function stripNonRuntimeProvenance(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(stripNonRuntimeProvenance);
@@ -307,8 +543,13 @@ export function compactGameDataPlugin(): Plugin {
         return buildCombatAudioModule(data);
       if (clean.endsWith("/src/game/death-audio-data.json"))
         return buildDeathAudioModule(data);
+      if (clean.endsWith("/src/game/combat-data.json"))
+        return buildCombatDataModule(data);
       if (clean.endsWith("/src/render/destruction-data.json"))
         return buildDestructionModule(data);
+      for (const suffix of FILTER_TIMELINE_FILES) {
+        if (clean.endsWith(suffix)) return buildFilterTimelineModule(data);
+      }
       const stripped = stripNonRuntimeProvenance(data);
       return `export default JSON.parse(${JSON.stringify(JSON.stringify(stripped))});`;
     },

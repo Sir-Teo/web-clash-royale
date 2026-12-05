@@ -2,8 +2,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   buildCombatAudioModule,
+  buildCombatDataModule,
   buildDeathAudioModule,
   buildDestructionModule,
+  buildFilterTimelineModule,
 } from "../scripts/lib/pack-data";
 
 function evalDefaultExport<T>(code: string): T {
@@ -70,6 +72,14 @@ describe("compact game data packer", () => {
       expect(unpacked.effects[effect].components).toEqual(c);
       expect(unpacked.effects[effect].enemyComponents).toEqual(e);
     }
+  });
+
+  it("preserves every runtime field of combat-data.json", () => {
+    const raw = JSON.parse(readFileSync("src/game/combat-data.json", "utf8"));
+    const code = buildCombatDataModule(raw);
+    expect(code.length).toBeLessThan(4500);
+    const unpacked = evalDefaultExport<typeof raw>(code);
+    expect(unpacked).toEqual(raw);
   });
 
   it("preserves every runtime field of destruction-data.json", () => {
@@ -140,6 +150,42 @@ describe("compact game data packer", () => {
         if (def.cycle !== undefined)
           expect(unpacked[section][key].cycle).toBe(def.cycle);
       }
+    }
+  });
+
+  it("preserves every frame and color of compacted filter timeline JSONs", () => {
+    for (const file of [
+      "src/render/deploy-filter-data.json",
+      "src/render/bandit-filter-data.json",
+      "src/render/bat-wiggle-data.json",
+      "src/render/clone-filter-data.json",
+      "src/render/poison-filter-data.json",
+      "src/render/charge-filter-data.json",
+      "src/render/rage-filter-data.json",
+      "src/render/cold-filter-data.json",
+    ]) {
+      const raw = JSON.parse(readFileSync(file, "utf8"));
+      const strip = (v: any): any =>
+        Array.isArray(v)
+          ? v.map(strip)
+          : v && typeof v === "object"
+            ? Object.fromEntries(
+                Object.entries(v)
+                  .filter(
+                    ([k]) =>
+                      k !== "sources" &&
+                      k !== "sourceFile" &&
+                      k !== "sourceFiles" &&
+                      k !== "notes" &&
+                      k !== "note",
+                  )
+                  .map(([k, val]) => [k, strip(val)]),
+              )
+            : v;
+      const unpacked = evalDefaultExport<typeof raw>(
+        buildFilterTimelineModule(raw),
+      );
+      expect(unpacked).toEqual(strip(raw));
     }
   });
 });

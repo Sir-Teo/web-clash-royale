@@ -79,6 +79,8 @@ import { RenderQuality } from "./quality";
 import { limitTexture } from "./texture";
 import { WebGLRenderer } from "./webgl";
 import sceneryArtwork from "./scenery-assets.json";
+const noopUpdateMatrixWorld = () => {};
+
 interface Visual {
   object: T.Group;
   model?: Model;
@@ -97,6 +99,13 @@ interface Visual {
   health?: T.Group;
   healthFill?: T.Mesh;
   nativeHealth?: HealthSprite;
+  spriteX?: number;
+  spriteY?: number;
+  spriteZ?: number;
+  spriteSx?: number;
+  spriteSy?: number;
+  groundX?: number;
+  groundZ?: number;
 }
 export class Arena {
   private readonly quality = new RenderQuality(
@@ -108,7 +117,18 @@ export class Arena {
   readonly camera: T.OrthographicCamera;
   private root = new T.Group();
   private units = new Map<number, Visual>();
+  private unitArr: (Visual | undefined)[] = [];
+  private visualList: Visual[] = [];
   private entityById = new Map<number, Entity>();
+  private entityArr: (Entity | undefined)[] = [];
+  private entityStamp = new Int32Array(256);
+  private entityGen = 0;
+  private entityHasOverflow = false;
+  private camRot = new Float64Array(16);
+  private worldVersionSerial = 1;
+  private readonly nextWorldVersion = () => ++this.worldVersionSerial;
+  private sceneryTextures: T.Texture[] = [];
+  private sceneryMaterials: T.Material[] = [];
   private spriteBatcher = new SpriteBatcher(this.scene);
   private groundBatcher = new GroundBatcher(this.scene);
   private shadowGeometry = new T.CircleGeometry(1, 16);
@@ -143,7 +163,6 @@ export class Arena {
   private ruinKeys = new Set<string>();
   private liveShots = new Set<number>();
   private liveProjectiles = new Set<number>();
-  private lastFlagTime = Number.NaN;
   private readonly getUnitSprite = (id: number) => this.units.get(id)?.sprite;
   private readonly getColdStructureParts = (id: number) =>
     this.coldStructureParts(id);
@@ -179,11 +198,12 @@ export class Arena {
   private waterWaves: T.InstancedMesh | null = null;
   private grassMesh: T.InstancedMesh | null = null;
   private prewarmMaterials: T.Material[] = [];
-  private wavePositions = new Float32Array(20);
-  private waveOpacities = new Float32Array(20);
-  private waveMatrix = new T.Matrix4();
-  private lastWaveTime = Number.NaN;
-  private flags: T.Mesh[] = [];
+  private waveUniforms = {
+    uWaveShift: { value: 0 },
+    uWaveTime: { value: 0 },
+  };
+  private flagUniforms = { uFlagTime: { value: 0 } };
+  private flagMesh: T.Mesh | null = null;
   private scratchVec3 = new T.Vector3();
   private scratchVec4 = new T.Vector3();
   private observer: ResizeObserver;
@@ -290,6 +310,11 @@ export class Arena {
     this.camera = new T.OrthographicCamera(-12, 12, 18, -18, 0.1, 160);
     this.camera.position.set(0, 40, 29);
     this.camera.lookAt(0, 0, 0);
+    this.camera.updateMatrixWorld(true);
+    this.camRot.set(
+      new T.Matrix4().makeRotationFromQuaternion(this.camera.quaternion)
+        .elements,
+    );
     this.scene.add(new T.HemisphereLight(0xe0f4ff, 0x597846, 1.5));
     const sun = new T.DirectionalLight(0xffedce, 2.3);
     sun.position.set(-15, 28, 12);
@@ -439,8 +464,11 @@ export class Arena {
         this.ringMaterials.blue,
         1,
       );
-      warmupScene.add(instShadow, instRing);
-      tempDisposables.push(instShadow, instRing);
+      const sparkGeo = new T.IcosahedronGeometry(1, 0);
+      const instSpark = new T.InstancedMesh(sparkGeo, mat(0xffffff), 1);
+      instSpark.setColorAt(0, new T.Color(0xffffff));
+      warmupScene.add(instShadow, instRing, instSpark);
+      tempDisposables.push(instShadow, instRing, sparkGeo, instSpark);
       this.renderer.compile(warmupScene, this.camera, this.scene);
       for (let i = 0; i < tempDisposables.length; i++)
         tempDisposables[i].dispose();
@@ -530,49 +558,214 @@ export class Arena {
       return;
     }
     if (this.destroyed) return;
+    type LoadedItem = {
+      item: (typeof layout)[number];
+      image: HTMLImageElement | HTMLCanvasElement;
+      w: number;
+      h: number;
+    };
+    const loaded: LoadedItem[] = [];
     await Promise.all(
       layout.map(async (item) => {
         const texture = await this.loadSceneryTexture(loader, item.file);
         if (!texture) return;
-        const material = new T.MeshBasicMaterial({
-          map: texture,
-          transparent: true,
-          alphaTest: 0.06,
-          depthWrite: false,
-          toneMapped: false,
-          side: T.DoubleSide,
-          forceSinglePass: true,
-        });
-        const geometry = new T.PlaneGeometry(item.width, item.height);
-        geometry.translate(
-          (0.5 - item.anchor[0]) * item.width,
-          (0.5 - item.anchor[1]) * item.height,
-          0,
-        );
-        const mesh = new T.InstancedMesh(
-          geometry,
-          material,
-          item.positions.length,
-        );
-        mesh.instanceMatrix.setUsage(T.StaticDrawUsage);
-        const matrix = new T.Matrix4();
-        const position = new T.Vector3();
-        const scale = new T.Vector3(1, 1, 1);
-        for (let i = 0; i < item.positions.length; i++) {
-          const point = item.positions[i];
-          position.set(point.x - 9, 0.15, point.y - 16);
-          matrix.compose(position, this.camera.quaternion, scale);
-          mesh.setMatrixAt(i, matrix);
-        }
-        mesh.computeBoundingSphere();
-        mesh.updateMatrix();
-        mesh.matrixAutoUpdate = false;
-        mesh.matrixWorldAutoUpdate = false;
-        this.scene.add(mesh);
-        mesh.updateMatrixWorld(true);
-        this.requestFrame();
+        const image = texture.image as HTMLImageElement | HTMLCanvasElement;
+        loaded.push({ item, image, w: image.width, h: image.height });
+        texture.dispose();
       }),
     );
+    if (this.destroyed || loaded.length === 0) return;
+
+    // Shelf-pack all static scenery billboards into one GPU atlas so all 52
+    // decorations submit in a single sorted draw call instead of 19.
+    const maxTex = Math.min(
+      this.quality.textureLimit,
+      this.renderer.capabilities.maxTextureSize || 2048,
+    );
+    const PAD = 2;
+    const sorted = [...loaded].sort((a, b) => b.h - a.h);
+    const tryPack = (scale: number, maxW: number, maxH: number) => {
+      let x = PAD,
+        y = PAD,
+        shelfH = 0,
+        usedW = 0;
+      const rects: {
+        entry: LoadedItem;
+        x: number;
+        y: number;
+        w: number;
+        h: number;
+      }[] = [];
+      for (let i = 0; i < sorted.length; i++) {
+        const entry = sorted[i];
+        const w = Math.max(1, Math.round(entry.w * scale));
+        const h = Math.max(1, Math.round(entry.h * scale));
+        if (w + PAD * 2 > maxW) return null;
+        if (x + w + PAD > maxW) {
+          x = PAD;
+          y += shelfH + PAD * 2;
+          shelfH = 0;
+        }
+        if (y + h + PAD > maxH) return null;
+        rects.push({ entry, x, y, w, h });
+        x += w + PAD * 2;
+        if (x > usedW) usedW = x;
+        if (h > shelfH) shelfH = h;
+      }
+      return {
+        rects,
+        width: Math.min(maxW, Math.max(1, usedW)),
+        height: Math.min(maxH, Math.max(1, y + shelfH + PAD)),
+      };
+    };
+
+    let packed = tryPack(1, maxTex, maxTex);
+    if (!packed) {
+      let lo = 0.1,
+        hi = 1;
+      for (let iter = 0; iter < 10; iter++) {
+        const mid = (lo + hi) * 0.5;
+        const attempt = tryPack(mid, maxTex, maxTex);
+        if (attempt) {
+          packed = attempt;
+          lo = mid;
+        } else hi = mid;
+      }
+    }
+    if (!packed) return;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = packed.width;
+    canvas.height = packed.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    const uvByItem = new Map<
+      (typeof layout)[number],
+      [number, number, number, number]
+    >();
+    const invW = 1 / packed.width;
+    const invH = 1 / packed.height;
+    for (let i = 0; i < packed.rects.length; i++) {
+      const { entry, x, y, w, h } = packed.rects[i];
+      const img = entry.image;
+      ctx.drawImage(img, x, y, w, h);
+      // 1px edge extrusion eliminates bilinear seam bleeding at tile borders.
+      ctx.drawImage(canvas, x, y, 1, h, x - 1, y, 1, h);
+      ctx.drawImage(canvas, x + w - 1, y, 1, h, x + w, y, 1, h);
+      ctx.drawImage(canvas, x - 1, y, w + 2, 1, x - 1, y - 1, w + 2, 1);
+      ctx.drawImage(canvas, x - 1, y + h - 1, w + 2, 1, x - 1, y + h, w + 2, 1);
+      // Canvas Y=0 is top; WebGL texture flipY=true maps V=1 to top.
+      const u0 = x * invW;
+      const u1 = (x + w) * invW;
+      const v1 = 1 - y * invH;
+      const v0 = 1 - (y + h) * invH;
+      uvByItem.set(entry.item, [u0, v0, u1, v1]);
+    }
+
+    const normal = this.scratchVec
+      .set(0, 0, 1)
+      .applyQuaternion(this.camera.quaternion);
+    const nx = normal.x,
+      ny = normal.y,
+      nz = normal.z;
+    const quads: {
+      item: (typeof layout)[number];
+      x: number;
+      z: number;
+      depth: number;
+    }[] = [];
+    for (let i = 0; i < loaded.length; i++) {
+      const item = loaded[i].item;
+      for (let p = 0; p < item.positions.length; p++) {
+        const pt = item.positions[p];
+        const wx = pt.x - 9;
+        const wz = pt.y - 16;
+        quads.push({ item, x: wx, z: wz, depth: wx * nx + 0.15 * ny + wz * nz });
+      }
+    }
+    quads.sort((a, b) => a.depth - b.depth);
+
+    const r = this.camRot;
+    const r0 = r[0],
+      r1 = r[1],
+      r2 = r[2],
+      r4 = r[4],
+      r5 = r[5],
+      r6 = r[6];
+    const quadCount = quads.length;
+    const positions = new Float32Array(quadCount * 12);
+    const uvs = new Float32Array(quadCount * 8);
+    const indices = new Uint16Array(quadCount * 6);
+    for (let i = 0; i < quadCount; i++) {
+      const { item, x: wx, z: wz } = quads[i];
+      const [u0, v0, u1, v1] = uvByItem.get(item)!;
+      const lx0 = -item.anchor[0] * item.width;
+      const lx1 = (1 - item.anchor[0]) * item.width;
+      const ly0 = -item.anchor[1] * item.height;
+      const ly1 = (1 - item.anchor[1]) * item.height;
+      const pOff = i * 12;
+      // 0: bottom-left, 1: bottom-right, 2: top-right, 3: top-left
+      positions[pOff] = r0 * lx0 + r4 * ly0 + wx;
+      positions[pOff + 1] = r1 * lx0 + r5 * ly0 + 0.15;
+      positions[pOff + 2] = r2 * lx0 + r6 * ly0 + wz;
+      positions[pOff + 3] = r0 * lx1 + r4 * ly0 + wx;
+      positions[pOff + 4] = r1 * lx1 + r5 * ly0 + 0.15;
+      positions[pOff + 5] = r2 * lx1 + r6 * ly0 + wz;
+      positions[pOff + 6] = r0 * lx1 + r4 * ly1 + wx;
+      positions[pOff + 7] = r1 * lx1 + r5 * ly1 + 0.15;
+      positions[pOff + 8] = r2 * lx1 + r6 * ly1 + wz;
+      positions[pOff + 9] = r0 * lx0 + r4 * ly1 + wx;
+      positions[pOff + 10] = r1 * lx0 + r5 * ly1 + 0.15;
+      positions[pOff + 11] = r2 * lx0 + r6 * ly1 + wz;
+      const uOff = i * 8;
+      uvs[uOff] = u0;
+      uvs[uOff + 1] = v0;
+      uvs[uOff + 2] = u1;
+      uvs[uOff + 3] = v0;
+      uvs[uOff + 4] = u1;
+      uvs[uOff + 5] = v1;
+      uvs[uOff + 6] = u0;
+      uvs[uOff + 7] = v1;
+      const vBase = i * 4;
+      const iOff = i * 6;
+      indices[iOff] = vBase;
+      indices[iOff + 1] = vBase + 1;
+      indices[iOff + 2] = vBase + 2;
+      indices[iOff + 3] = vBase;
+      indices[iOff + 4] = vBase + 2;
+      indices[iOff + 5] = vBase + 3;
+    }
+
+    const atlasTexture = new T.CanvasTexture(canvas);
+    atlasTexture.colorSpace = T.SRGBColorSpace;
+    atlasTexture.minFilter = T.LinearFilter;
+    atlasTexture.magFilter = T.LinearFilter;
+    atlasTexture.generateMipmaps = false;
+    const material = new T.MeshBasicMaterial({
+      map: atlasTexture,
+      transparent: true,
+      alphaTest: 0.06,
+      depthWrite: false,
+      toneMapped: false,
+      side: T.DoubleSide,
+      forceSinglePass: true,
+    });
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute("position", new T.BufferAttribute(positions, 3));
+    geometry.setAttribute("uv", new T.BufferAttribute(uvs, 2));
+    geometry.setIndex(new T.BufferAttribute(indices, 1));
+    geometry.computeBoundingSphere();
+    const mesh = new T.Mesh(geometry, material);
+    mesh.updateMatrix();
+    mesh.matrixAutoUpdate = false;
+    mesh.matrixWorldAutoUpdate = false;
+    this.sceneryTextures.push(atlasTexture);
+    this.sceneryMaterials.push(material);
+    this.scene.add(mesh);
+    mesh.updateMatrixWorld(true);
+    this.requestFrame();
   }
   private buildArena(batchScenery: boolean) {
     const r = this.root;
@@ -630,9 +823,16 @@ export class Arena {
     r.add(water);
     const waveGeometry = new T.PlaneGeometry(1, 0.055);
     waveGeometry.rotateX(-Math.PI / 2);
+    const waveData = new Float32Array(20 * 4);
+    for (let i = 0; i < 20; i++) {
+      waveData[i * 4] = -10 + i * 1.1;
+      waveData[i * 4 + 1] = Math.sin(i * 12);
+      waveData[i * 4 + 2] = 0.35 + (i % 4) * 0.28;
+      waveData[i * 4 + 3] = i;
+    }
     waveGeometry.setAttribute(
-      "instanceOpacity",
-      new T.InstancedBufferAttribute(this.waveOpacities, 1),
+      "aWaveData",
+      new T.InstancedBufferAttribute(waveData, 4),
     );
     const waveMaterial = new T.MeshBasicMaterial({
       color: 0xbcf1e5,
@@ -640,17 +840,41 @@ export class Arena {
       opacity: 1,
       depthWrite: false,
     });
+    const waveUniforms = this.waveUniforms;
     waveMaterial.onBeforeCompile = (shader) => {
+      shader.uniforms.uWaveShift = waveUniforms.uWaveShift;
+      shader.uniforms.uWaveTime = waveUniforms.uWaveTime;
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nattribute float instanceOpacity;\nvarying float vInstanceOpacity;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvInstanceOpacity = instanceOpacity;");
+        .replace(
+          "#include <common>",
+          "#include <common>\nattribute vec4 aWaveData;\nuniform float uWaveShift;\nuniform float uWaveTime;\nvarying float vInstanceOpacity;",
+        )
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+          float waveX = mod(aWaveData.x + uWaveShift + 10.0, 20.0) - 10.0;
+          transformed.x = transformed.x * aWaveData.z + waveX;
+          transformed.y += 0.13;
+          transformed.z += aWaveData.y;
+          vInstanceOpacity = 0.2 + sin(uWaveTime * 1.8 + aWaveData.w) * 0.12;`,
+        );
       shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying float vInstanceOpacity;")
-        .replace("#include <alphamap_fragment>", "#include <alphamap_fragment>\ndiffuseColor.a *= vInstanceOpacity;");
+        .replace(
+          "#include <common>",
+          "#include <common>\nvarying float vInstanceOpacity;",
+        )
+        .replace(
+          "#include <alphamap_fragment>",
+          "#include <alphamap_fragment>\ndiffuseColor.a *= vInstanceOpacity;",
+        );
     };
+    waveMaterial.customProgramCacheKey = () => "arena-water-waves-v2";
     this.waterWaves = new T.InstancedMesh(waveGeometry, waveMaterial, 20);
-    for (let i = 0; i < 20; i++) this.wavePositions[i] = -10 + i * 1.1;
-    this.updateWaterWaves(0, 0);
+    this.waterWaves.frustumCulled = false;
+    this.waterWaves.instanceMatrix.setUsage(T.StaticDrawUsage);
+    m.identity();
+    for (let i = 0; i < 20; i++) this.waterWaves.setMatrixAt(i, m);
+    this.waterWaves.instanceMatrix.needsUpdate = true;
     r.add(this.waterWaves);
     for (const z of [-1.6, 1.6])
       for (let x = -9.5; x <= 9.5; x += 1) {
@@ -689,28 +913,88 @@ export class Arena {
         for (let i = 0; i < 20; i++)
           box(r, -9.5 + i, 0.2, z, 0.96, 0.4, 0.65, 0xadb6a2);
     }
+    const flagTemplate = new T.PlaneGeometry(1.1, 0.75, 8, 1);
+    const flagVerts = flagTemplate.attributes.position.count;
+    const flagSrcPos = flagTemplate.attributes.position.array as Float32Array;
+    const flagSrcIdx = flagTemplate.index!.array;
+    const flagPositions = new Float32Array(4 * flagVerts * 3);
+    const flagNormals = new Float32Array(4 * flagVerts * 3);
+    const flagColors = new Float32Array(4 * flagVerts * 3);
+    const flagOrigins = new Float32Array(4 * flagVerts * 3);
+    const flagIndicesAttr = new Float32Array(4 * flagVerts);
+    const flagTriIndices = new Uint16Array(4 * flagSrcIdx.length);
+    let flagIdx = 0;
     for (const z of [-13, 13])
       for (const s of [-1, 1]) {
         const x = s * 10.4;
         box(r, x, 0.2, z, 0.6, 0.4, 0.6, 0x8c9989);
         cylinder(r, x, 1.6, z, 0.055, 3, 0xdbc18c);
         sphere(r, x, 3.2, z, 0.12, 0xffda68);
-        const flag = new T.Mesh(
-          new T.PlaneGeometry(1.1, 0.75, 8, 1),
-          new T.MeshStandardMaterial({
-            color: z < 0 ? 0xdb4b52 : 0x428fda,
-            side: T.DoubleSide,
-            forceSinglePass: true,
-            roughness: 1,
-          }),
-        );
-        flag.position.set(x + s * 0.56, 2.7, z);
-        flag.userData.base = new Float32Array(
-          flag.geometry.attributes.position.array,
-        );
-        r.add(flag);
-        this.flags.push(flag);
+        col.setHex(z < 0 ? 0xdb4b52 : 0x428fda);
+        const vBase = flagIdx * flagVerts;
+        const ox = x + s * 0.56;
+        for (let v = 0; v < flagVerts; v++) {
+          const s3 = v * 3;
+          const d3 = (vBase + v) * 3;
+          flagPositions[d3] = flagSrcPos[s3];
+          flagPositions[d3 + 1] = flagSrcPos[s3 + 1];
+          flagPositions[d3 + 2] = flagSrcPos[s3 + 2];
+          flagNormals[d3 + 2] = 1;
+          flagColors[d3] = col.r;
+          flagColors[d3 + 1] = col.g;
+          flagColors[d3 + 2] = col.b;
+          flagOrigins[d3] = ox;
+          flagOrigins[d3 + 1] = 2.7;
+          flagOrigins[d3 + 2] = z;
+          flagIndicesAttr[vBase + v] = flagIdx;
+        }
+        const iBase = flagIdx * flagSrcIdx.length;
+        for (let k = 0; k < flagSrcIdx.length; k++)
+          flagTriIndices[iBase + k] = flagSrcIdx[k] + vBase;
+        flagIdx++;
       }
+    flagTemplate.dispose();
+    const mergedFlagGeo = new T.BufferGeometry();
+    mergedFlagGeo.setAttribute("position", new T.BufferAttribute(flagPositions, 3));
+    mergedFlagGeo.setAttribute("normal", new T.BufferAttribute(flagNormals, 3));
+    mergedFlagGeo.setAttribute("color", new T.BufferAttribute(flagColors, 3));
+    mergedFlagGeo.setAttribute("aFlagOrigin", new T.BufferAttribute(flagOrigins, 3));
+    mergedFlagGeo.setAttribute("aFlagIndex", new T.BufferAttribute(flagIndicesAttr, 1));
+    mergedFlagGeo.setIndex(new T.BufferAttribute(flagTriIndices, 1));
+    const flagUniforms = this.flagUniforms;
+    const flagMaterial = new T.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      side: T.DoubleSide,
+      forceSinglePass: true,
+      roughness: 1,
+    });
+    flagMaterial.onBeforeCompile = (shader) => {
+      shader.uniforms.uFlagTime = flagUniforms.uFlagTime;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          "#include <common>",
+          "#include <common>\nattribute vec3 aFlagOrigin;\nattribute float aFlagIndex;\nuniform float uFlagTime;",
+        )
+        .replace(
+          "#include <beginnormal_vertex>",
+          `float flagPhase = uFlagTime * 3.0 + position.x * 4.0 + aFlagIndex;
+          float flagSin = sin(flagPhase);
+          float flagCos = cos(flagPhase);
+          float flagAmp = position.x + 0.56;
+          float flagSlope = 0.11 * flagSin + 0.44 * flagAmp * flagCos;
+          float flagInvLen = inversesqrt(flagSlope * flagSlope + 1.0);
+          vec3 objectNormal = vec3(-flagSlope * flagInvLen, 0.0, flagInvLen);`,
+        )
+        .replace(
+          "#include <begin_vertex>",
+          "vec3 transformed = vec3(position.x, position.y, position.z + flagSin * 0.11 * flagAmp) + aFlagOrigin;",
+        );
+    };
+    flagMaterial.customProgramCacheKey = () => "arena-flags-v1";
+    this.flagMesh = new T.Mesh(mergedFlagGeo, flagMaterial);
+    this.flagMesh.frustumCulled = false;
+    r.add(this.flagMesh);
     // Shrubs, flowers and river stones make the arena feel like a little physical diorama.
     for (let i = 0; i < 65; i++) {
       const s = i % 2 ? -1 : 1,
@@ -727,19 +1011,22 @@ export class Arena {
         1,
         0.7,
         1,
+        7,
+        5,
       );
     }
     for (let i = 0; i < 12; i++) {
       const x = -10.4 + (i % 2) * 20.8,
         z = -1.3 + Math.floor(i / 2) * 0.48;
-      sphere(r, x, 0.1, z, 0.3, 0x8a9c8e, 1, 0.55, 0.7);
+      sphere(r, x, 0.1, z, 0.3, 0x8a9c8e, 1, 0.55, 0.7, 8, 6);
     }
     if (batchScenery)
-      batchSceneryColors(r, [this.waterWaves, ...this.flags]);
-    else batchGeometry(r, [this.waterWaves, ...this.flags]);
+      batchSceneryColors(r, [this.waterWaves, this.flagMesh]);
+    else batchGeometry(r, [this.waterWaves, this.flagMesh]);
     r.updateMatrixWorld(true);
     r.matrixAutoUpdate = false;
     r.matrixWorldAutoUpdate = false;
+    r.updateMatrixWorld = noopUpdateMatrixWorld;
     for (let i = 0; i < r.children.length; i++) {
       const child = r.children[i];
       child.updateMatrix();
@@ -748,19 +1035,11 @@ export class Arena {
     }
   }
   private updateWaterWaves(dt: number, time: number) {
-    if (!this.waterWaves || (dt === 0 && time === this.lastWaveTime)) return;
-    this.lastWaveTime = time;
-    for (let i = 0; i < 20; i++) {
-      let x = this.wavePositions[i] + dt * 0.35;
-      if (x > 10) x = -10;
-      this.wavePositions[i] = x;
-      this.waveMatrix.makeScale(0.35 + (i % 4) * 0.28, 1, 1);
-      this.waveMatrix.setPosition(x, 0.13, Math.sin(i * 12));
-      this.waterWaves.setMatrixAt(i, this.waveMatrix);
-      this.waveOpacities[i] = 0.2 + Math.sin(time * 1.8 + i) * 0.12;
-    }
-    this.waterWaves.instanceMatrix.needsUpdate = true;
-    this.waterWaves.geometry.attributes.instanceOpacity.needsUpdate = true;
+    if (!this.waterWaves) return;
+    if (dt > 0)
+      this.waveUniforms.uWaveShift.value =
+        (this.waveUniforms.uWaveShift.value + dt * 0.35) % 20;
+    this.waveUniforms.uWaveTime.value = time;
   }
   setBattle(battle: Battle) {
     this.requestFrame();
@@ -802,6 +1081,11 @@ export class Arena {
       this.disposeObject(v.object);
     }
     this.units.clear();
+    this.unitArr.length = 0;
+    this.visualList.length = 0;
+    this.entityArr.length = 0;
+    this.entityById.clear();
+    this.entityHasOverflow = false;
     this.fallbackModelCount = 0;
     this.renderer.shadowMap.needsUpdate = true;
     for (const p of this.shots.values()) {
@@ -1194,46 +1478,21 @@ export class Arena {
     this.frameRequested = false;
     this.lastReducedMotion = this.reducedMotion.matches;
     this.updateWaterWaves(dt, time);
-    if (time !== this.lastFlagTime) {
-      this.lastFlagTime = time;
-      const t3 = time * 3;
-      for (let i = 0; i < this.flags.length; i++) {
-        const f = this.flags[i],
-          positions = f.geometry.attributes.position,
-          normals = f.geometry.attributes.normal,
-          posArr = positions.array as Float32Array,
-          normArr = normals.array as Float32Array,
-          base = f.userData.base as Float32Array,
-          cols = positions.count >> 1;
-        for (let col = 0; col < cols; col++) {
-          const i0 = col * 3;
-          const i1 = (col + cols) * 3;
-          const bx = base[i0];
-          const phase = t3 + bx * 4 + i;
-          const s = Math.sin(phase);
-          const c = Math.cos(phase);
-          const amp = bx + 0.56;
-          const dz = s * 0.11 * amp;
-          posArr[i0 + 2] = base[i0 + 2] + dz;
-          posArr[i1 + 2] = base[i1 + 2] + dz;
-          const slope = 0.11 * s + 0.44 * amp * c;
-          const invLen = 1 / Math.sqrt(slope * slope + 1);
-          const nx = -slope * invLen;
-          normArr[i0] = nx;
-          normArr[i0 + 1] = 0;
-          normArr[i0 + 2] = invLen;
-          normArr[i1] = nx;
-          normArr[i1 + 1] = 0;
-          normArr[i1 + 2] = invLen;
-        }
-        positions.needsUpdate = true;
-        normals.needsUpdate = true;
-      }
-    }
+    this.flagUniforms.uFlagTime.value = time;
     const b = this.battle;
     if (!b) return;
-    const entityById = this.entityById;
-    entityById.clear();
+    const dampAlpha = dt > 0 ? 1 - Math.exp(-25 * dt) : 0;
+    if (++this.entityGen === 0x7fffffff) {
+      this.entityStamp.fill(0);
+      this.entityGen = 1;
+    }
+    if (this.entityHasOverflow) {
+      this.entityById.clear();
+      this.entityHasOverflow = false;
+    }
+    const entityGen = this.entityGen;
+    const entityArr = this.entityArr;
+    let entityStamp = this.entityStamp;
     let liveTowers = 0;
     // Bitmask of active visual features found during this single entity pass:
     // 1:inferno 2:deploy 4:bats 8:banditDash 16:clone 32:cold 64:poison 128:rage
@@ -1242,7 +1501,21 @@ export class Arena {
     const entities = b.entities;
     for (let i = 0; i < entities.length; i++) {
       const entity = entities[i];
-      entityById.set(entity.id, entity);
+      const eid = entity.id;
+      if ((eid >>> 0) < 8192 && (eid | 0) === eid) {
+        if (eid >= entityStamp.length) {
+          let cap = entityStamp.length;
+          while (cap <= eid) cap *= 2;
+          const next = new Int32Array(Math.min(cap, 8192));
+          next.set(entityStamp);
+          this.entityStamp = entityStamp = next;
+        }
+        entityArr[eid] = entity;
+        entityStamp[eid] = entityGen;
+      } else {
+        this.entityById.set(eid, entity);
+        this.entityHasOverflow = true;
+      }
       if (entity.hp <= 0) continue;
       const kind = entity.kind;
       const card = entity.card;
@@ -1335,9 +1608,14 @@ export class Arena {
         }
       }
     }
-    for (let i = 0; i < b.entities.length; i++) {
-      const e = b.entities[i];
-      let v = this.units.get(e.id);
+    const unitArr = this.unitArr;
+    for (let i = 0; i < entities.length; i++) {
+      const e = entities[i];
+      const eid = e.id;
+      let v =
+        (eid >>> 0) < 8192 && (eid | 0) === eid
+          ? unitArr[eid]
+          : this.units.get(eid);
       if (!v) {
         let object: T.Group,
           model: Model | undefined,
@@ -1357,6 +1635,16 @@ export class Arena {
         ) {
           object = new T.Group();
           object.add(buildingSprite.mesh);
+          if (buildingSprite.princess) {
+            // Keep princess base and front battlements as sibling billboards so
+            // SpriteBatcher can batch either layer without hiding its sibling.
+            const front = buildingSprite.princess.front;
+            front.position
+              .set(0, 0, 0.02)
+              .applyQuaternion(this.camera.quaternion);
+            front.quaternion.copy(this.camera.quaternion);
+            object.add(front);
+          }
         } else if (e.kind === "tower" && tower) {
           object = new T.Group();
           const width = e.king ? 3.5 : 2.85,
@@ -1421,11 +1709,18 @@ export class Arena {
           ) ?? undefined;
           if (sprite) {
             object = new T.Group();
+            sprite.mesh.quaternion.copy(this.camera.quaternion);
+            sprite.mesh.matrixAutoUpdate = false;
+            sprite.mesh.matrixWorldAutoUpdate = false;
             object.add(sprite.mesh);
             shadow = new T.Mesh(this.shadowGeometry, this.shadowMaterial);
             shadow.scale.setScalar(e.radius * 1.2);
             shadow.rotation.x = -Math.PI / 2;
-            shadow.position.y = 0.02;
+            shadow.position.set(0, 0.02, 0);
+            shadow.updateMatrix();
+            shadow.matrixWorld.copy(shadow.matrix);
+            shadow.matrixAutoUpdate = false;
+            shadow.matrixWorldAutoUpdate = false;
             object.add(shadow);
           } else {
             model = troopModel(e.card as CardId, e.team);
@@ -1440,13 +1735,16 @@ export class Arena {
             archer.mesh.position.set(0, 1.6, -0.15);
             if (buildingSprite?.princess) {
               // Preserve screen placement in the tower's billboard plane, with
-              // the character between the native base and front battlements.
+              // the character between the native base and front battlements,
+              // mounted as a sibling so batching the base never hides the archer.
               archer.mesh.position.set(0, buildingSprite.princess.height, 0);
               archer.mesh.position.applyQuaternion(
                 this.scratchQuat.copy(this.camera.quaternion).invert(),
               );
               archer.mesh.position.z = 0.01;
-              buildingSprite.mesh.add(archer.mesh);
+              archer.mesh.position.applyQuaternion(this.camera.quaternion);
+              archer.mesh.quaternion.copy(this.camera.quaternion);
+              object.add(archer.mesh);
             } else object.add(archer.mesh);
           }
         } else if (e.card === "bomb-tower" && buildingSprite?.attached) {
@@ -1491,12 +1789,25 @@ export class Arena {
           const ring = new T.Mesh(this.ringGeometry, this.ringMaterials[e.team]);
           ring.scale.setScalar(e.radius);
           ring.rotation.x = -Math.PI / 2;
-          ring.position.y = 0.03;
+          ring.position.set(0, 0.03, 0);
+          ring.updateMatrix();
+          ring.matrixWorld.copy(ring.matrix);
+          ring.matrixAutoUpdate = false;
+          ring.matrixWorldAutoUpdate = false;
           object.add(ring);
           v.ring = ring;
           v.nativeHealth = this.health.make(e) ?? undefined;
-          if (v.nativeHealth) this.scene.add(v.nativeHealth.mesh);
-          else {
+          if (v.nativeHealth) {
+            v.nativeHealth.mesh.quaternion.copy(this.camera.quaternion);
+            v.nativeHealth.mesh.matrixAutoUpdate = false;
+            v.nativeHealth.mesh.matrixWorldAutoUpdate = false;
+            v.nativeHealth.mesh.updateMatrixWorld = noopUpdateMatrixWorld;
+            this.scene.add(v.nativeHealth.mesh);
+            // Sprite-only troops with native health manage every child matrixWorld
+            // directly, so skip Three.js's recursive scene-graph matrix traversal.
+            if (v.sprite && !v.model && !v.building && !v.art && !v.archer)
+              object.updateMatrixWorld = noopUpdateMatrixWorld;
+          } else {
             const health = new T.Group();
             const back = new T.Mesh(
               new T.PlaneGeometry(0.95, 0.16),
@@ -1518,29 +1829,53 @@ export class Arena {
           }
         }
         this.units.set(e.id, v);
+        if ((e.id >>> 0) < 8192 && (e.id | 0) === e.id) unitArr[e.id] = v;
+        this.visualList.push(v);
         if (v.model) {
           this.fallbackModelCount++;
           this.renderer.shadowMap.needsUpdate = true;
         }
       }
-      const target = entityById.get(e.target ?? -1);
+      const tid = e.target;
+      const target =
+        tid === null
+          ? undefined
+          : (tid >>> 0) < entityStamp.length && (tid | 0) === tid
+            ? entityStamp[tid] === entityGen
+              ? entityArr[tid]
+              : undefined
+            : this.entityHasOverflow
+              ? this.entityById.get(tid)
+              : undefined;
       const aim = e.nativeLostAttack === "point" && e.pendingAttack && (!target || target.hp <= 0)
         ? e.pendingAttack.lastPoint : target;
-      this.updateUnit(v, e, aim, dt, time);
+      this.updateUnit(v, e, aim, dt, dampAlpha, time);
     }
-    if (this.units.size > entities.length || this.units.size !== entityById.size) {
-      for (const [id, v] of this.units)
-        if (!entityById.has(id)) {
+    if (this.units.size > entities.length) {
+      let removedAny = false;
+      for (const [id, v] of this.units) {
+        const present =
+          (id >>> 0) < entityStamp.length && (id | 0) === id
+            ? entityStamp[id] === entityGen
+            : this.entityHasOverflow && this.entityById.has(id);
+        if (!present) {
           this.scene.remove(v.object);
           this.disposeObject(v.object);
           v.label?.remove();
           if (v.nativeHealth) this.scene.remove(v.nativeHealth.mesh);
           this.units.delete(id);
+          if ((id >>> 0) < 8192 && (id | 0) === id) unitArr[id] = undefined;
+          removedAny = true;
           if (v.model) {
             this.fallbackModelCount--;
             this.renderer.shadowMap.needsUpdate = true;
           }
         }
+      }
+      if (removedAny) {
+        this.visualList.length = 0;
+        for (const v of this.units.values()) this.visualList.push(v);
+      }
     }
     if ((entityFlags & 1) !== 0 || this.infernoBeams.hasActive)
       this.infernoBeams.update(entities, this.camera);
@@ -1577,7 +1912,17 @@ export class Arena {
         this.shots.set(p.id, shot);
         this.scene.add(shot.object);
       }
-      const candidate = entityById.get(p.target ?? -1);
+      const ptid = p.target;
+      const candidate =
+        ptid === null
+          ? undefined
+          : (ptid >>> 0) < entityStamp.length && (ptid | 0) === ptid
+            ? entityStamp[ptid] === entityGen
+              ? entityArr[ptid]
+              : undefined
+            : this.entityHasOverflow
+              ? this.entityById.get(ptid)
+              : undefined;
       const target = candidate && candidate.hp > 0 ? candidate : undefined;
       updateProjectile(shot, p, this.effects, this.camera, target);
       if (p.style === "rocket" && p.speed && this.effects.asset) {
@@ -2194,15 +2539,16 @@ export class Arena {
         this.destruction.time,
         this.getColdStructureParts,
       );
+    this.spriteFilters.syncMatrices(this.camRot);
     this.destruction.update(0, this.camera);
     this.deployment.render(time, this.camera);
     this.positionPlacementFeedback();
     if (this.fallbackModelCount > 0) this.renderer.shadowMap.needsUpdate = true;
     try {
-      if (this.units.size >= 8) {
-        this.spriteBatcher.prepare(this.units.values(), this.camera);
-        this.groundBatcher.prepare(this.units.values());
-      } else this.spriteBatcher.idle();
+      const visuals = this.visualList;
+      if (visuals.length >= 2) this.spriteBatcher.prepare(visuals, this.camera);
+      else this.spriteBatcher.idle();
+      if (visuals.length >= 8) this.groundBatcher.prepare(visuals);
       this.renderer.render(this.scene, this.camera);
       // Texture uploads and shader compilation can stall the first restored draw.
       // Gameplay becomes available only after that draw returns successfully.
@@ -2225,31 +2571,64 @@ export class Arena {
     this.impacts.push({ sprite, start: this.destruction.time - age, life });
     return sprite;
   }
-  private updateUnit(v: Visual, e: Entity, target: Point | undefined, dt: number, time: number) {
+  private updateUnit(
+    v: Visual,
+    e: Entity,
+    target: Point | undefined,
+    dt: number,
+    dampAlpha: number,
+    time: number,
+  ) {
     const o = v.object;
-    const y = entityVisualHeight(e);
-    const jump = hogJumpHeight(e);
+    const y = e.air ? entityVisualHeight(e) : 0.2;
+    const jump = e.card === "hog-rider" ? hogJumpHeight(e) : 0;
     const oldX = o.position.x,
       oldZ = o.position.z;
-    o.position.x = T.MathUtils.damp(o.position.x, e.x - 9, 25, dt);
-    o.position.z = T.MathUtils.damp(o.position.z, e.y - 16, 25, dt);
+    const tx = e.x - 9;
+    const tz = e.y - 16;
+    let ox: number, oz: number;
     if (e.age < 0.1 || e.kind === "tower") {
-      o.position.x = e.x - 9;
-      o.position.z = e.y - 16;
+      ox = tx;
+      oz = tz;
+    } else if (dampAlpha === 0) {
+      ox = oldX;
+      oz = oldZ;
+    } else {
+      ox = oldX + (tx - oldX) * dampAlpha;
+      oz = oldZ + (tz - oldZ) * dampAlpha;
     }
-    const moving =
-      Math.abs(o.position.x - oldX) + Math.abs(o.position.z - oldZ) > 0.002;
+    o.position.x = ox;
+    o.position.z = oz;
+    const dx = ox - oldX,
+      dz = oz - oldZ;
+    const moving = (dx < 0 ? -dx : dx) + (dz < 0 ? -dz : dz) > 0.002;
     const animationTime = e.animationTime ?? time;
-    o.position.y =
+    const oy =
       y +
       (e.air
         ? Math.sin(animationTime * 4 + e.id) * 0.12
         : moving && e.kind === "troop"
           ? Math.abs(Math.sin(animationTime * 9 + e.id)) * 0.05
           : 0);
-    // Keep the original ground-unit marker plane as air units rise and bob.
-    if (v.shadow) v.shadow.position.y = 0.22 - o.position.y;
-    if (v.ring) v.ring.position.y = 0.23 - o.position.y;
+    o.position.y = oy;
+    if ((v.shadow || v.ring) && (v.groundX !== ox || v.groundZ !== oz)) {
+      v.groundX = ox;
+      v.groundZ = oz;
+      if (v.shadow) {
+        const sm = v.shadow.matrixWorld.elements;
+        sm[12] = ox;
+        sm[13] = 0.22;
+        sm[14] = oz;
+        v.shadow.userData.worldVersion = ++this.worldVersionSerial;
+      }
+      if (v.ring) {
+        const rm = v.ring.matrixWorld.elements;
+        rm[12] = ox;
+        rm[13] = 0.23;
+        rm[14] = oz;
+        v.ring.userData.worldVersion = ++this.worldVersionSerial;
+      }
+    }
     if (v.sprite) {
       if (e.card === "dark-prince" || e.card === "guards") {
         const source = e.shield ?
@@ -2258,15 +2637,19 @@ export class Arena {
           const next = this.sprites.make(source);
           if (next) {
             o.remove(v.sprite.mesh);
+            next.mesh.quaternion.copy(this.camera.quaternion);
+            next.mesh.matrixAutoUpdate = false;
+            next.mesh.matrixWorldAutoUpdate = false;
             o.add(next.mesh);
             v.sprite = next;
+            v.spriteX = NaN;
           }
         }
       }
       v.sprite.mesh.position.x = 0;
       v.sprite.mesh.position.y = jump;
-      this.motionVec.x = o.position.x - oldX;
-      this.motionVec.y = o.position.z - oldZ;
+      this.motionVec.x = dx;
+      this.motionVec.y = dz;
       this.sprites.update(
         v.sprite,
         e,
@@ -2276,6 +2659,42 @@ export class Arena {
         this.camera,
         this.motionVec,
       );
+      const sm = v.sprite.mesh.scale;
+      const sx = sm.x,
+        sy = sm.y;
+      const wy = oy + jump;
+      if (
+        v.spriteX !== ox ||
+        v.spriteY !== wy ||
+        v.spriteZ !== oz ||
+        v.spriteSx !== sx ||
+        v.spriteSy !== sy
+      ) {
+        v.spriteX = ox;
+        v.spriteY = wy;
+        v.spriteZ = oz;
+        v.spriteSx = sx;
+        v.spriteSy = sy;
+        const r = this.camRot;
+        const m = v.sprite.mesh.matrixWorld.elements;
+        m[0] = r[0] * sx;
+        m[1] = r[1] * sx;
+        m[2] = r[2] * sx;
+        m[3] = 0;
+        m[4] = r[4] * sy;
+        m[5] = r[5] * sy;
+        m[6] = r[6] * sy;
+        m[7] = 0;
+        m[8] = r[8] * sy;
+        m[9] = r[9] * sy;
+        m[10] = r[10] * sy;
+        m[11] = 0;
+        m[12] = ox;
+        m[13] = wy;
+        m[14] = oz;
+        m[15] = 1;
+        v.sprite.mesh.userData.worldVersion = ++this.worldVersionSerial;
+      }
     }
     if (v.building)
       this.buildings.update(
@@ -2287,32 +2706,51 @@ export class Arena {
       );
     if (v.archer) {
       this.sprites.update(v.archer, e, target, false, time, this.camera);
-      if (v.building?.princess || v.building?.attached)
-        v.archer.mesh.quaternion.identity();
+      if (v.building?.attached) {
+        const q = v.archer.mesh.quaternion;
+        if (q.x !== 0 || q.y !== 0 || q.z !== 0 || q.w !== 1) q.identity();
+      }
     }
     if (v.art) {
-      v.art.quaternion.copy(this.camera.quaternion);
+      const q = v.art.quaternion;
+      const cq = this.camera.quaternion;
+      if (q.x !== cq.x || q.y !== cq.y || q.z !== cq.z || q.w !== cq.w)
+        q.copy(cq);
       v.art.renderOrder = 1;
     }
     if (v.nativeHealth) {
-      const offset = this.health.data?.profiles[e.card]?.offsetY ?? 0;
-      const height = e.burrow
-        ? 0.65 + e.burrow.exposure * 2.05
-        : v.sprite
-          ? (v.sprite.asset.data.anchor[1] - v.sprite.asset.data.bounds[1]) *
-              v.sprite.asset.scale +
-            0.35 +
-            offset * v.sprite.asset.scale * 0.5
-          : 1.9;
-      this.healthPosition.copy(o.position);
-      this.healthPosition.y += height + jump;
-      this.health.update(
-        v.nativeHealth,
-        e,
-        this.camera,
-        this.healthPosition,
-        this.pixelsToWorld,
-      );
+      const nh = v.nativeHealth;
+      if (
+        nh.lastVisible === false &&
+        nh.lastHp === e.hp &&
+        nh.lastMaxHp === e.maxHp &&
+        nh.lastShield === (e.shield ?? 0) &&
+        nh.lastMaxShield === (e.maxShield ?? 0) &&
+        nh.lastExposed === (!e.burrow || e.burrow.exposure > 0) &&
+        nh.lastYoung === (e.age < 2.5)
+      ) {
+        // Hidden health bar with unchanged vitals needs no position or transform update.
+      } else {
+        const offset = this.health.data?.profiles[e.card]?.offsetY ?? 0;
+        const height = e.burrow
+          ? 0.65 + e.burrow.exposure * 2.05
+          : v.sprite
+            ? (v.sprite.asset.data.anchor[1] - v.sprite.asset.data.bounds[1]) *
+                v.sprite.asset.scale +
+              0.35 +
+              offset * v.sprite.asset.scale * 0.5
+            : 1.9;
+        this.healthPosition.set(ox, oy + height + jump, oz);
+        this.health.update(
+          nh,
+          e,
+          this.camera,
+          this.healthPosition,
+          this.pixelsToWorld,
+          this.camRot,
+          this.nextWorldVersion,
+        );
+      }
     }
     if (v.health && v.healthFill) {
       v.health.visible = e.hp < e.maxHp && e.deploy <= 0;
@@ -2328,7 +2766,10 @@ export class Arena {
                 : 1.9),
         0,
       );
-      v.health.quaternion.copy(this.camera.quaternion);
+      const q = v.health.quaternion;
+      const cq = this.camera.quaternion;
+      if (q.x !== cq.x || q.y !== cq.y || q.z !== cq.z || q.w !== cq.w)
+        q.copy(cq);
       v.healthFill.scale.x = e.hp / e.maxHp;
       v.healthFill.position.x = -(1 - e.hp / e.maxHp) * 0.425;
     }
@@ -2365,10 +2806,11 @@ export class Arena {
     }
     if (e.kind === "tower" && e.team === "red" && !v.art && !v.building)
       o.rotation.y = Math.PI;
-    // Unit roots are direct scene children. Share one transform between the
-    // instance batchers and Three's scene traversal.
-    o.updateMatrix();
-    o.matrixWorld.copy(o.matrix);
+    // Sprite-only troops write world matrices directly on their child meshes.
+    if (!v.sprite || v.health) {
+      o.updateMatrix();
+      o.matrixWorld.copy(o.matrix);
+    }
     if (v.label) {
       const native = this.health.tower(v.label, e);
       if (
@@ -2426,6 +2868,15 @@ export class Arena {
     for (let i = 0; i < this.prewarmMaterials.length; i++)
       this.prewarmMaterials[i].dispose();
     this.prewarmMaterials.length = 0;
+    for (let i = 0; i < this.sceneryMaterials.length; i++)
+      this.sceneryMaterials[i].dispose();
+    this.sceneryMaterials.length = 0;
+    for (let i = 0; i < this.sceneryTextures.length; i++)
+      this.sceneryTextures[i].dispose();
+    this.sceneryTextures.length = 0;
+    this.visualList.length = 0;
+    this.unitArr.length = 0;
+    this.entityArr.length = 0;
     this.entityById.clear();
     this.particles.destroy();
     this.scene.traverse((o) => {

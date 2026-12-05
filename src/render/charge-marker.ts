@@ -1,14 +1,22 @@
 import type { Entity, Point } from "../game/engine";
-import { renderNativeFrame, type NativeData } from "../ui/native";
+import {
+  freezeNativeArtwork,
+  renderRetainedNativeFrame,
+  type NativeData,
+} from "../ui/native";
 import source from "./charge-marker-data.json";
 
 const data = source as NativeData;
+freezeNativeArtwork(data);
 const clip = data.clips.effect_charge;
 const life = clip.frames.length / clip.fps;
 interface Marker {
   host: HTMLDivElement;
   start: number;
   frame: number;
+  lastSize: number;
+  lastX: number;
+  lastY: number;
 }
 
 /** The source SWF animates a dynamic `txt` child; its 43 matrices are retained. */
@@ -51,7 +59,14 @@ export class NativeChargeMarkers {
       fontSynthesis: "none",
     });
     this.layer.append(host);
-    this.markers.set(actor, { host, start: time - age, frame: -1 });
+    this.markers.set(actor, {
+      host,
+      start: time - age,
+      frame: -1,
+      lastSize: -1,
+      lastX: NaN,
+      lastY: NaN,
+    });
   }
   update(entities: readonly Entity[], time: number, width: number) {
     if (this.markers.size === 0) return;
@@ -61,6 +76,7 @@ export class NativeChargeMarkers {
       const entity = entities[i];
       actors.set(entity.id, entity);
     }
+    const size = Math.min(width * 0.67, 440);
     for (const [id, marker] of this.markers) {
       const actor = actors.get(id),
         age = time - marker.start;
@@ -74,7 +90,8 @@ export class NativeChargeMarkers {
         Math.min(clip.frames.length - 1, Math.floor(age * clip.fps)),
       );
       if (frame !== marker.frame) {
-        renderNativeFrame(
+        const before = marker.host.firstElementChild;
+        renderRetainedNativeFrame(
           marker.host,
           data,
           "effect_charge",
@@ -88,21 +105,31 @@ export class NativeChargeMarkers {
           },
         );
         marker.host.dataset.frame = String(frame);
-        const svg = marker.host.querySelector("svg")!;
-        Object.assign(svg.style, {
-          display: "block",
-          width: "100%",
-          height: "100%",
-          overflow: "visible",
-        });
+        const svg = marker.host.firstElementChild as SVGSVGElement | null;
+        if (svg && svg !== before) {
+          Object.assign(svg.style, {
+            display: "block",
+            width: "100%",
+            height: "100%",
+            overflow: "visible",
+          });
+        }
         marker.frame = frame;
       }
-      const size = Math.min(width * 0.67, 440);
-      marker.host.style.width = `${size}px`;
-      marker.host.style.height = `${size / 3}px`;
+      if (size !== marker.lastSize) {
+        marker.lastSize = size;
+        marker.host.style.width = `${size}px`;
+        marker.host.style.height = `${size / 3}px`;
+      }
       const point = this.project(actor.x, actor.y, 3.05);
-      marker.host.style.left = `${point.x}px`;
-      marker.host.style.top = `${point.y}px`;
+      if (point.x !== marker.lastX) {
+        marker.lastX = point.x;
+        marker.host.style.left = `${point.x}px`;
+      }
+      if (point.y !== marker.lastY) {
+        marker.lastY = point.y;
+        marker.host.style.top = `${point.y}px`;
+      }
     }
     actors.clear();
   }

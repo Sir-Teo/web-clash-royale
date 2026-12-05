@@ -156,7 +156,25 @@ import {
   completeRecordedReplay,
   replayComplete,
 } from "./game/replay-completion";
-import { Battle, STEP } from "./game/origin-battle";
+import { Battle, STEP } from "./game/battle-core";
+let aiThink: ((battle: Battle) => void) | null = null;
+let aiLoad: Promise<void> | null = null;
+function ensureAI() {
+  if (aiThink || aiLoad) return aiLoad ?? Promise.resolve();
+  aiLoad = import("./game/ai")
+    .then((mod) => {
+      aiThink = mod.thinkAI;
+    })
+    .catch((error) => {
+      aiLoad = null;
+      console.warn("AI opponent module failed to load", error);
+    });
+  return aiLoad;
+}
+function runLazyAI(b: Battle) {
+  if (aiThink) aiThink(b);
+  else void ensureAI();
+}
 import { ReplayTimeline } from "./replay-playback-core";
 import { ReplaySeekQueue } from "./ui/replay-seek-queue";
 import {
@@ -1047,12 +1065,14 @@ function startBattle(
     ? undefined
     : (practiceMatch ??
       soloOpponent(seed, mode, previousSoloOpponent(profile.history)));
+  if (!online) void ensureAI();
   battle = new Battle({
     deck: loadout?.deck ?? practiceMatch?.playerDeck ?? profile.deck,
     enemyDeck: opponent?.deck,
     mode: online ? (network.room?.mode ?? mode) : (practiceMatch?.mode ?? mode),
     pacing: !online && !practiceMatch && mode === "classic" ? "standard" : undefined,
     ai: !online,
+    think: !online ? runLazyAI : undefined,
     seed,
   });
   arena.setBattle(battle);
@@ -3767,7 +3787,41 @@ function renderCollection() {
     !search && filter === "all" && collectionCost === "all";
   const grid = $("#collection-grid");
   let rows = collectionRows.get(grid);
-  if (!rows) collectionRows.set(grid, rows = new Map());
+  if (!rows) {
+    collectionRows.set(grid, (rows = new Map()));
+    grid.onclick = ({ target }) => {
+      if (!(target instanceof Element)) return;
+      const e = target.closest<HTMLButtonElement>("[data-collection]");
+      if (!e || !grid.contains(e)) return;
+      const id = e.dataset.collection as CardId;
+      if (editSlot < 0) {
+        showCard(id, returnToModal(e, grid), "Back to collection", {
+          allowPracticeTrial: true,
+        });
+        return;
+      }
+      if (!prepareDeckEdit()) return;
+      if (profile.deck.includes(id)) {
+        toast("That card is already in your deck.");
+        return;
+      }
+      const before = copyDeckSelection(profile);
+      const previous = profile.deck[editSlot];
+      profile.deck[editSlot] = id;
+      profile.decks[profile.activeDeck] = [...profile.deck];
+      deckEditNotice = `Replaced ${CARD_MAP[previous].name} with ${CARD_MAP[id].name} in slot ${editSlot + 1}.`;
+      deckEdits.record(before, profile, {
+        label: deckEditNotice,
+        beforeFocus: editSlot,
+        afterFocus: editSlot,
+      });
+      saveProfile(profile);
+      refreshDeck();
+      audio.play("button_click_02");
+      editSlot = -1;
+      renderDeckBuilder();
+    };
+  }
   const matches = collectionCards({
     kind: filter,
     search,
@@ -3775,59 +3829,40 @@ function renderCollection() {
     order: collectionOrder,
   });
   setText($("#collection-results"), `Showing ${matches.length} of ${CARDS.length} cards.`);
-  const children = matches.map(c => {
+  const children = matches.map((c) => {
     let row = rows.get(c.id);
     if (!row) {
       row = document.createElement("div");
-      row.innerHTML = cardHTML(c.id, `data-collection="${c.id}" aria-describedby="builder-hint"`,
-        profile.deck.includes(c.id) ? "in-deck" : "") +
+      row.innerHTML =
+        cardHTML(
+          c.id,
+          `data-collection="${c.id}" aria-describedby="builder-hint"`,
+          profile.deck.includes(c.id) ? "in-deck" : "",
+        ) +
         `<span class="collection-card-label">${c.name}${profile.deck.includes(c.id) ? " <b>IN DECK</b>" : ""}</span>`;
       rows.set(c.id, row);
     }
     return row;
   });
   if (children.length) {
-    if (grid.children.length !== children.length || children.some((row, i) => grid.children[i] !== row))
+    if (
+      grid.children.length !== children.length ||
+      children.some((row, i) => grid.children[i] !== row)
+    )
       grid.replaceChildren(...children);
+    if (nativeCards.loaded > 0) {
+      for (let i = 0; i < children.length; i++) {
+        const card = children[i].firstElementChild as HTMLElement | null;
+        if (card && !card.classList.contains("native-card-ready"))
+          nativeCards.draw(card);
+      }
+    }
   } else if (!grid.querySelector(".empty-state")) {
     const empty = document.createElement("p");
     empty.className = "empty-state";
     empty.textContent = "No cards match these filters.";
     grid.replaceChildren(empty);
   }
-  nativeCards.hydrate(grid);
-  grid.querySelectorAll<HTMLButtonElement>("[data-collection]").forEach(
-    (e) =>
-      (e.onclick = () => {
-        const id = e.dataset.collection as CardId;
-        if (editSlot < 0) {
-          showCard(id, returnToModal(e, grid), "Back to collection", {
-            allowPracticeTrial: true,
-          });
-          return;
-        }
-        if (!prepareDeckEdit()) return;
-        if (profile.deck.includes(id)) {
-          toast("That card is already in your deck.");
-          return;
-        }
-        const before = copyDeckSelection(profile);
-        const previous = profile.deck[editSlot];
-        profile.deck[editSlot] = id;
-        profile.decks[profile.activeDeck] = [...profile.deck];
-        deckEditNotice = `Replaced ${CARD_MAP[previous].name} with ${CARD_MAP[id].name} in slot ${editSlot + 1}.`;
-        deckEdits.record(before, profile, {
-          label: deckEditNotice,
-          beforeFocus: editSlot,
-          afterFocus: editSlot,
-        });
-        saveProfile(profile);
-        refreshDeck();
-        audio.play("button_click_02");
-        editSlot = -1;
-        renderDeckBuilder();
-      }),
-  );
 }
 function rememberHistoryPosition(focus: string) {
   if (modalKey !== "history") return;
@@ -5246,6 +5281,9 @@ window.addEventListener("storage", (event) => {
 
 lobby();
 initialized = true;
+// Prefetch the AI opponent module after the lobby finishes initializing so
+// cold startup avoids parsing ~120 kB of targeting logic before first paint.
+setTimeout(() => void ensureAI(), 0);
 const invitedRoom = new URL(location.href).searchParams.get("room");
 if (startupRoomRequested) {
   showMultiplayer();

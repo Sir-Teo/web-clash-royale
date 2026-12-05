@@ -351,17 +351,22 @@ export class BuildingLibrary {
             state.exposure * (labels.appear_end - labels.appear_start),
         );
     }
-    sprite.mesh.quaternion.copy(camera.quaternion);
+    const q = sprite.mesh.quaternion;
+    const cq = camera.quaternion;
+    if (q.x !== cq.x || q.y !== cq.y || q.z !== cq.z || q.w !== cq.w)
+      q.copy(cq);
     const scale =
       e.deploy > 0
         ? Math.max(0.05, 1 - e.deploy / (e.card === "mortar" ? 4 :
           e.card === "x-bow" ? xBow.deployTime : 1))
         : 1;
-    sprite.mesh.scale.set(
-      sprite.mesh.scale.x < 0 ? -scale : scale,
-      scale,
-      scale,
-    );
+    const sx = sprite.mesh.scale.x < 0 ? -scale : scale;
+    if (
+      sprite.mesh.scale.x !== sx ||
+      sprite.mesh.scale.y !== scale ||
+      sprite.mesh.scale.z !== scale
+    )
+      sprite.mesh.scale.set(sx, scale, scale);
   }
   destroy() {
     this.princessAsset?.geometry.forEach((g) => g.dispose());

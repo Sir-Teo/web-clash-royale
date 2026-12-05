@@ -50,17 +50,30 @@ export const audioProfile = (
     : entity.card;
 
 // Older browser clients only understand the original attack phases.
-export const isLifecycleAudio = (event: CombatAudioEvent) =>
-  event.phase === "spawn" ||
-  event.phase === "collect" ||
-  event.phase === "summon" ||
-  event.phase === "appear" ||
-  event.phase === "hide" ||
-  event.phase === "shield-lost" ||
-  event.phase === "death-impact" ||
-  event.phase === "death-spawn" ||
-  event.phase === "impact-special" ||
-  event.phase === "dash-start" ||
-  event.phase === "dash-travel" ||
-  event.phase === "dash-end" ||
-  event.phase === "death";
+// Test the highest-frequency non-lifecycle phases first to exit in 1-3 checks.
+export const isLifecycleAudio = (event: CombatAudioEvent) => {
+  const phase = event.phase;
+  if (
+    phase === "attack" ||
+    phase === "launch" ||
+    phase === "impact" ||
+    phase === "cast" ||
+    phase === "cancel"
+  )
+    return false;
+  return (
+    phase === "spawn" ||
+    phase === "death" ||
+    phase === "death-impact" ||
+    phase === "death-spawn" ||
+    phase === "impact-special" ||
+    phase === "summon" ||
+    phase === "collect" ||
+    phase === "appear" ||
+    phase === "hide" ||
+    phase === "shield-lost" ||
+    phase === "dash-start" ||
+    phase === "dash-travel" ||
+    phase === "dash-end"
+  );
+};

@@ -4,30 +4,69 @@ import { uploadInstanceMatrices, writeInstanceMatrix } from "./instance-matrix";
 interface Batch {
   mesh: T.InstancedMesh;
   capacity: number;
+  lastMeshes: (T.Mesh | undefined)[];
+  lastVersions: Int32Array;
 }
+
+const noopUpdateMatrixWorld = () => {};
 
 /** Draw troop shadows and team rings with one instance per marker. */
 export class GroundBatcher {
   private batches = new Map<T.Material, Batch>();
   private activeBatches: Batch[] = [];
   private groups = new Map<T.Material, T.Mesh[]>();
+  private groupMats: T.Material[] = [];
+  private groupLists: T.Mesh[][] = [];
   private hidden: T.Mesh[] = [];
 
   constructor(private scene: T.Scene) {}
 
-  private addMesh(mesh: T.Mesh | undefined) {
-    if (!mesh || !mesh.visible || Array.isArray(mesh.material)) return;
-    let group = this.groups.get(mesh.material);
-    if (!group) this.groups.set(mesh.material, (group = []));
-    group.push(mesh);
+  private groupFor(material: T.Material): T.Mesh[] {
+    const mats = this.groupMats;
+    for (let i = 0; i < mats.length; i++)
+      if (mats[i] === material) return this.groupLists[i];
+    let group = this.groups.get(material);
+    if (!group) {
+      group = [];
+      this.groups.set(material, group);
+      mats.push(material);
+      this.groupLists.push(group);
+    }
+    return group;
   }
 
   prepare(visuals: Iterable<{ shadow?: T.Mesh; ring?: T.Mesh }>) {
-    for (const visual of visuals) {
-      this.addMesh(visual.shadow);
-      this.addMesh(visual.ring);
+    const mats = this.groupMats;
+    const lists = this.groupLists;
+    const m0 = mats[0],
+      m1 = mats[1],
+      m2 = mats[2];
+    const g0 = lists[0],
+      g1 = lists[1],
+      g2 = lists[2];
+    const add = (mesh: T.Mesh | undefined) => {
+      if (!mesh || !mesh.visible) return;
+      const mat = mesh.material;
+      if (mat === m0) g0.push(mesh);
+      else if (mat === m1) g1.push(mesh);
+      else if (mat === m2) g2.push(mesh);
+      else if (!Array.isArray(mat)) this.groupFor(mat).push(mesh);
+    };
+    if (Array.isArray(visuals)) {
+      for (let i = 0; i < visuals.length; i++) {
+        const v = visuals[i];
+        add(v.shadow);
+        add(v.ring);
+      }
+    } else {
+      for (const v of visuals) {
+        add(v.shadow);
+        add(v.ring);
+      }
     }
-    for (const [material, meshes] of this.groups) {
+    for (let gi = 0; gi < lists.length; gi++) {
+      const material = mats[gi];
+      const meshes = lists[gi];
       const count = meshes.length;
       if (count < 2) {
         meshes.length = 0;
@@ -45,21 +84,37 @@ export class GroundBatcher {
         mesh.frustumCulled = false;
         mesh.matrixAutoUpdate = false;
         mesh.matrixWorldAutoUpdate = false;
+        mesh.updateMatrixWorld = noopUpdateMatrixWorld;
         mesh.visible = false;
         this.scene.add(mesh);
-        batch = { mesh, capacity };
+        batch = {
+          mesh,
+          capacity,
+          lastMeshes: new Array(capacity),
+          lastVersions: new Int32Array(capacity),
+        };
         this.batches.set(material, batch);
       }
       const matrices = batch.mesh.instanceMatrix;
+      const lastMeshes = batch.lastMeshes;
+      const lastVersions = batch.lastVersions;
       let firstChanged = count;
       let lastChanged = -1;
       for (let i = 0; i < count; i++) {
         const mesh = meshes[i];
-        mesh.updateWorldMatrix(false, false);
+        if (mesh.matrixWorldAutoUpdate) mesh.updateWorldMatrix(false, false);
+        const ver = (mesh.userData.worldVersion as number | undefined) ?? 0;
+        if (ver !== 0 && lastMeshes[i] === mesh && lastVersions[i] === ver) {
+          mesh.visible = false;
+          this.hidden.push(mesh);
+          continue;
+        }
         if (writeInstanceMatrix(matrices, i, mesh.matrixWorld)) {
           if (firstChanged === count) firstChanged = i;
           lastChanged = i;
         }
+        lastMeshes[i] = mesh;
+        lastVersions[i] = ver;
         mesh.visible = false;
         this.hidden.push(mesh);
       }
@@ -84,6 +139,8 @@ export class GroundBatcher {
   clear() {
     this.finish();
     this.groups.clear();
+    this.groupMats.length = 0;
+    this.groupLists.length = 0;
     for (const [material, batch] of this.batches) this.remove(material, batch);
   }
 

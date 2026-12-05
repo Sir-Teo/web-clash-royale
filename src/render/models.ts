@@ -1,8 +1,96 @@
 import * as T from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { CardId } from "../game/cards";
 import type { Team } from "../game/engine";
 const materials = new Map<string, T.MeshStandardMaterial>();
+const mergeNormalMatrix = new T.Matrix3();
+
+/** Merge static primitive meshes directly into one indexed BufferGeometry. */
+function mergeStaticMeshes(objects: readonly T.Mesh[], withColors: boolean) {
+  let totalVertices = 0;
+  let totalIndices = 0;
+  let hasUv = true;
+  let indexed: boolean | null = null;
+  for (let i = 0; i < objects.length; i++) {
+    const geo = objects[i].geometry;
+    const pos = geo.attributes.position;
+    if (!pos || !geo.attributes.normal) return null;
+    if (!geo.attributes.uv) hasUv = false;
+    const isIdx = geo.index !== null;
+    if (indexed === null) indexed = isIdx;
+    else if (indexed !== isIdx) return null;
+    totalVertices += pos.count;
+    if (isIdx) totalIndices += geo.index!.count;
+  }
+  const positions = new Float32Array(totalVertices * 3);
+  const normals = new Float32Array(totalVertices * 3);
+  const uvs = hasUv ? new Float32Array(totalVertices * 2) : null;
+  const colors = withColors ? new Float32Array(totalVertices * 3) : null;
+  const indices = indexed
+    ? totalVertices > 65535
+      ? new Uint32Array(totalIndices)
+      : new Uint16Array(totalIndices)
+    : null;
+  let vOffset = 0;
+  let iOffset = 0;
+  for (let i = 0; i < objects.length; i++) {
+    const obj = objects[i];
+    const geo = obj.geometry;
+    const pos = geo.attributes.position;
+    const norm = geo.attributes.normal;
+    const uv = uvs ? geo.attributes.uv : null;
+    const count = pos.count;
+    const m = obj.matrixWorld.elements;
+    const m0 = m[0], m1 = m[1], m2 = m[2],
+      m4 = m[4], m5 = m[5], m6 = m[6],
+      m8 = m[8], m9 = m[9], m10 = m[10],
+      m12 = m[12], m13 = m[13], m14 = m[14];
+    mergeNormalMatrix.getNormalMatrix(obj.matrixWorld);
+    const n = mergeNormalMatrix.elements;
+    const n0 = n[0], n1 = n[1], n2 = n[2],
+      n3 = n[3], n4 = n[4], n5 = n[5],
+      n6 = n[6], n7 = n[7], n8 = n[8];
+    const pArr = pos.array;
+    const nArr = norm.array;
+    let out3 = vOffset * 3;
+    for (let v = 0, p3 = 0; v < count; v++, p3 += 3, out3 += 3) {
+      const px = pArr[p3], py = pArr[p3 + 1], pz = pArr[p3 + 2];
+      positions[out3] = m0 * px + m4 * py + m8 * pz + m12;
+      positions[out3 + 1] = m1 * px + m5 * py + m9 * pz + m13;
+      positions[out3 + 2] = m2 * px + m6 * py + m10 * pz + m14;
+      const nx = nArr[p3], ny = nArr[p3 + 1], nz = nArr[p3 + 2];
+      const tx = n0 * nx + n3 * ny + n6 * nz;
+      const ty = n1 * nx + n4 * ny + n7 * nz;
+      const tz = n2 * nx + n5 * ny + n8 * nz;
+      const inv = 1 / (Math.hypot(tx, ty, tz) || 1);
+      normals[out3] = tx * inv;
+      normals[out3 + 1] = ty * inv;
+      normals[out3 + 2] = tz * inv;
+    }
+    if (uvs && uv) uvs.set(uv.array as Float32Array, vOffset * 2);
+    if (colors) {
+      const color = (obj.material as T.MeshStandardMaterial).color;
+      const r = color.r, g = color.g, b = color.b;
+      for (let out = vOffset * 3, end = (vOffset + count) * 3; out < end; out += 3) {
+        colors[out] = r;
+        colors[out + 1] = g;
+        colors[out + 2] = b;
+      }
+    }
+    if (indices && geo.index) {
+      const srcIdx = geo.index.array;
+      for (let k = 0; k < srcIdx.length; k++)
+        indices[iOffset++] = srcIdx[k] + vOffset;
+    }
+    vOffset += count;
+  }
+  const merged = new T.BufferGeometry();
+  merged.setAttribute("position", new T.BufferAttribute(positions, 3));
+  merged.setAttribute("normal", new T.BufferAttribute(normals, 3));
+  if (uvs) merged.setAttribute("uv", new T.BufferAttribute(uvs, 2));
+  if (colors) merged.setAttribute("color", new T.BufferAttribute(colors, 3));
+  if (indices) merged.setIndex(new T.BufferAttribute(indices, 1));
+  return merged;
+}
 
 /** Merge the opaque diorama's colors into vertex data instead of separate draws. */
 export function batchSceneryColors(group: T.Group, exclude: T.Object3D[] = []) {
@@ -14,7 +102,6 @@ export function batchSceneryColors(group: T.Group, exclude: T.Object3D[] = []) {
     {
       material: T.MeshStandardMaterial;
       objects: T.Mesh[];
-      geometries: T.BufferGeometry[];
     }
   >();
   group.traverse((object) => {
@@ -55,26 +142,12 @@ export function batchSceneryColors(group: T.Group, exclude: T.Object3D[] = []) {
       material.emissiveIntensity,
     ].join(":");
     let batch = groups.get(key);
-    if (!batch)
-      groups.set(key, (batch = { material, objects: [], geometries: [] }));
-    const geometry = object.geometry.clone().applyMatrix4(object.matrixWorld);
-    const colors = new Float32Array(geometry.attributes.position.count * 3);
-    for (let i = 0; i < colors.length; i += 3) {
-      colors[i] = material.color.r;
-      colors[i + 1] = material.color.g;
-      colors[i + 2] = material.color.b;
-    }
-    geometry.setAttribute("color", new T.BufferAttribute(colors, 3));
-    batch.geometries.push(geometry);
+    if (!batch) groups.set(key, (batch = { material, objects: [] }));
     batch.objects.push(object);
   });
   for (const batch of groups.values()) {
-    if (batch.objects.length < 2) {
-      batch.geometries.forEach((geometry) => geometry.dispose());
-      continue;
-    }
-    const geometry = mergeGeometries(batch.geometries, false);
-    batch.geometries.forEach((part) => part.dispose());
+    if (batch.objects.length < 2) continue;
+    const geometry = mergeStaticMeshes(batch.objects, true);
     if (!geometry) continue;
     const material = batch.material.clone();
     material.color.set(0xffffff);
@@ -131,8 +204,13 @@ export function sphere(
   sx = 1,
   sy = 1,
   sz = 1,
+  widthSegments = 12,
+  heightSegments = 10,
 ) {
-  const m = new T.Mesh(new T.SphereGeometry(r, 12, 10), mat(c));
+  const m = new T.Mesh(
+    new T.SphereGeometry(r, widthSegments, heightSegments),
+    mat(c),
+  );
   m.position.set(x, y, z);
   m.scale.set(sx, sy, sz);
   m.castShadow = true;
@@ -201,10 +279,7 @@ export function batchGeometry(group: T.Group, exclude: T.Object3D[] = []) {
   group.updateMatrixWorld(true);
   const skip = new Set<T.Object3D>();
   for (const o of exclude) o.traverse((child) => skip.add(child));
-  const byMaterial = new Map<
-    T.Material,
-    { geometries: T.BufferGeometry[]; objects: T.Mesh[] }
-  >();
+  const byMaterial = new Map<T.Material, T.Mesh[]>();
   group.traverse((o) => {
     if (
       !(o instanceof T.Mesh) ||
@@ -216,27 +291,22 @@ export function batchGeometry(group: T.Group, exclude: T.Object3D[] = []) {
       return;
     let bucket = byMaterial.get(o.material);
     if (!bucket) {
-      bucket = { geometries: [], objects: [] };
+      bucket = [];
       byMaterial.set(o.material, bucket);
     }
-    bucket.geometries.push(o.geometry.clone().applyMatrix4(o.matrixWorld));
-    bucket.objects.push(o);
+    bucket.push(o);
   });
-  for (const [material, b] of byMaterial) {
-    if (b.objects.length < 2) {
-      for (const g of b.geometries) g.dispose();
-      continue;
-    }
-    const geometry = mergeGeometries(b.geometries, false);
+  for (const [material, objects] of byMaterial) {
+    if (objects.length < 2) continue;
+    const geometry = mergeStaticMeshes(objects, false);
     if (!geometry) continue;
     const m = new T.Mesh(geometry, material);
     m.castShadow = true;
     m.receiveShadow = true;
-    for (const o of b.objects) {
+    for (const o of objects) {
       o.removeFromParent();
       o.geometry.dispose();
     }
-    for (const g of b.geometries) g.dispose();
     group.add(m);
   }
 }

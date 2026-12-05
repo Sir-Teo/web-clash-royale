@@ -47,9 +47,23 @@ const escape = (text: string) =>
   ESCAPE_RE.test(text)
     ? text.replace(/[&<>"']/g, (c) => ESCAPE_MAP[c])
     : text;
+const BYTE_ALPHA_STR: string[] = Array.from({ length: 256 }, (_, i) =>
+  String(i / 255),
+);
 const matrix = (m: Matrix) =>
   `matrix(${m[0]} ${m[1]} ${m[2]} ${m[3]} ${m[4]} ${m[5]})`;
 function color(value: number, transform: number[]) {
+  const a = BYTE_ALPHA_STR[value >>> 24] ?? String((value >>> 24) / 255);
+  if (
+    transform[0] === 0 &&
+    transform[1] === 0 &&
+    transform[2] === 0 &&
+    transform[4] === 255 &&
+    transform[5] === 255 &&
+    transform[6] === 255
+  ) {
+    return `rgba(${(value >>> 16) & 255},${(value >>> 8) & 255},${value & 255},${a})`;
+  }
   const r = Math.min(
     255,
     Math.round((((value >>> 16) & 255) * transform[4]) / 255 + transform[0]),
@@ -62,7 +76,7 @@ function color(value: number, transform: number[]) {
     255,
     Math.round(((value & 255) * transform[6]) / 255 + transform[2]),
   );
-  return `rgba(${r},${g},${b},${(value >>> 24) / 255})`;
+  return `rgba(${r},${g},${b},${a})`;
 }
 export function textureMatrix(shape: Pick<Shape, "uv" | "xy">): Matrix {
   // Source positions are quantized independently of UVs. Fit the complete
@@ -237,19 +251,21 @@ export function renderNativeFrame(
         right = style.bounds[2],
         align = style.align & 3;
       const x = align === 1 ? right : align === 2 ? (left + right) / 2 : left;
-      markup = `<g transform="${matrix(part.matrix)}" opacity="${part.color[3] / 255}"><text${family} x="${x}" y="${top}" text-anchor="${align === 1 ? "end" : align === 2 ? "middle" : "start"}" dominant-baseline="text-before-edge" font-size="${style.size}" fill="${color(style.color, part.color)}" stroke="${style.outlined ? color(style.outlineColor, part.color) : "none"}" stroke-width="${Math.max(2, style.size / 18)}" stroke-linejoin="round" paint-order="stroke fill"${options.fit ? fitText(text, style, options.font) : ""}>${escape(text)}</text></g>`;
+      const alphaStr = BYTE_ALPHA_STR[part.color[3]] ?? String(part.color[3] / 255);
+      markup = `<g transform="${matrix(part.matrix)}" opacity="${alphaStr}"><text${family} x="${x}" y="${top}" text-anchor="${align === 1 ? "end" : align === 2 ? "middle" : "start"}" dominant-baseline="text-before-edge" font-size="${style.size}" fill="${color(style.color, part.color)}" stroke="${style.outlined ? color(style.outlineColor, part.color) : "none"}" stroke-width="${Math.max(2, style.size / 18)}" stroke-linejoin="round" paint-order="stroke fill"${options.fit ? fitText(text, style, options.font) : ""}>${escape(text)}</text></g>`;
     } else {
       const shape = data.shapes[part.shape!];
       const polys = shape.polygons;
       const polyCount = polys ? polys.length : 1;
       const overlap = sliceOverlap?.[part.shape!] ?? 0;
       const isTinted = tinted(part);
+      const alphaStr = BYTE_ALPHA_STR[part.color[3]] ?? String(part.color[3] / 255);
       let pieces = "";
       for (let p = 0; p < polyCount; p++) {
         const polygon = polys ? polys[p] : shape;
         const points = polygonPoints(polygon, overlap);
         if (polygon.solid !== undefined) {
-          pieces += `<polygon points="${points}" fill="${color(polygon.solid, part.color)}" opacity="${part.color[3] / 255}"/>`;
+          pieces += `<polygon points="${points}" fill="${color(polygon.solid, part.color)}" opacity="${alphaStr}"/>`;
           continue;
         }
         const clip = `${options.prefix}-shape-${index}-${p}`;
@@ -265,11 +281,11 @@ export function renderNativeFrame(
           image = cached;
         }
         if (!isTinted) {
-          pieces += `<defs><clipPath id="${clip}"><polygon points="${points}"/></clipPath></defs><g clip-path="url(#${clip})" opacity="${part.color[3] / 255}">${image}</g>`;
+          pieces += `<defs><clipPath id="${clip}"><polygon points="${points}"/></clipPath></defs><g clip-path="url(#${clip})" opacity="${alphaStr}">${image}</g>`;
         } else {
           const filter = `${options.prefix}-tint-${index}-${p}`;
           const c = part.color;
-          pieces += `<defs><clipPath id="${clip}"><polygon points="${points}"/></clipPath><filter id="${filter}" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="linear" slope="${c[4] / 255}" intercept="${c[0] / 255}"/><feFuncG type="linear" slope="${c[5] / 255}" intercept="${c[1] / 255}"/><feFuncB type="linear" slope="${c[6] / 255}" intercept="${c[2] / 255}"/><feFuncA type="linear" slope="${c[3] / 255}"/></feComponentTransfer></filter></defs><g clip-path="url(#${clip})" filter="url(#${filter})">${image}</g>`;
+          pieces += `<defs><clipPath id="${clip}"><polygon points="${points}"/></clipPath><filter id="${filter}" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="linear" slope="${BYTE_ALPHA_STR[c[4]] ?? c[4] / 255}" intercept="${BYTE_ALPHA_STR[c[0]] ?? c[0] / 255}"/><feFuncG type="linear" slope="${BYTE_ALPHA_STR[c[5]] ?? c[5] / 255}" intercept="${BYTE_ALPHA_STR[c[1]] ?? c[1] / 255}"/><feFuncB type="linear" slope="${BYTE_ALPHA_STR[c[6]] ?? c[6] / 255}" intercept="${BYTE_ALPHA_STR[c[2]] ?? c[2] / 255}"/><feFuncA type="linear" slope="${alphaStr}"/></feComponentTransfer></filter></defs><g clip-path="url(#${clip})" filter="url(#${filter})">${image}</g>`;
         }
       }
       markup = `<g transform="${matrix(part.matrix)}">${pieces}</g>`;
@@ -287,7 +303,22 @@ export function renderNativeFrame(
 
 type FrameOptions = Parameters<typeof renderNativeFrame>[5];
 interface RetainedFrame {
-  signature: string;
+  name: string;
+  path: string;
+  viewBox: string;
+  prefix: string;
+  ariaLabel: string | undefined;
+  fit: boolean;
+  omit: readonly string[] | undefined;
+  bind: boolean;
+  transform: string | undefined;
+  font: string | undefined;
+  stretch: boolean;
+  partIndices: Int32Array;
+  partFlags: Uint8Array;
+  partOverlaps: Float64Array;
+  partBindings: string[];
+  partFitTexts: (string | null)[];
   artRefs: (Shape | TextStyle)[];
   artKeys: (string | null)[];
   label: string;
@@ -390,7 +421,7 @@ function retainPart(
       const c = next.color;
       if (c[3] !== pc3) {
         pc3 = c[3];
-        group.setAttribute("opacity", String(pc3 / 255));
+        group.setAttribute("opacity", BYTE_ALPHA_STR[pc3] ?? String(pc3 / 255));
       }
       if (
         c[0] !== pc0 ||
@@ -469,7 +500,7 @@ function retainPart(
         }
         if (c[3] !== pc3) {
           pc3 = c[3];
-          node.setAttribute("opacity", String(pc3 / 255));
+          node.setAttribute("opacity", BYTE_ALPHA_STR[pc3] ?? String(pc3 / 255));
         }
       };
     }
@@ -497,7 +528,7 @@ function retainPart(
         const c3 = next.color[3];
         if (c3 !== pc3) {
           pc3 = c3;
-          node.setAttribute("opacity", String(pc3 / 255));
+          node.setAttribute("opacity", BYTE_ALPHA_STR[pc3] ?? String(pc3 / 255));
         }
       };
     }
@@ -535,31 +566,31 @@ function retainPart(
       const c = next.color;
       if (c[4] !== pc4) {
         pc4 = c[4];
-        ch0.setAttribute("slope", String(pc4 / 255));
+        ch0.setAttribute("slope", BYTE_ALPHA_STR[pc4] ?? String(pc4 / 255));
       }
       if (c[0] !== pc0) {
         pc0 = c[0];
-        ch0.setAttribute("intercept", String(pc0 / 255));
+        ch0.setAttribute("intercept", BYTE_ALPHA_STR[pc0] ?? String(pc0 / 255));
       }
       if (c[5] !== pc5) {
         pc5 = c[5];
-        ch1.setAttribute("slope", String(pc5 / 255));
+        ch1.setAttribute("slope", BYTE_ALPHA_STR[pc5] ?? String(pc5 / 255));
       }
       if (c[1] !== pc1) {
         pc1 = c[1];
-        ch1.setAttribute("intercept", String(pc1 / 255));
+        ch1.setAttribute("intercept", BYTE_ALPHA_STR[pc1] ?? String(pc1 / 255));
       }
       if (c[6] !== pc6) {
         pc6 = c[6];
-        ch2.setAttribute("slope", String(pc6 / 255));
+        ch2.setAttribute("slope", BYTE_ALPHA_STR[pc6] ?? String(pc6 / 255));
       }
       if (c[2] !== pc2) {
         pc2 = c[2];
-        ch2.setAttribute("intercept", String(pc2 / 255));
+        ch2.setAttribute("intercept", BYTE_ALPHA_STR[pc2] ?? String(pc2 / 255));
       }
       if (c[3] !== pc3) {
         pc3 = c[3];
-        ch3.setAttribute("slope", String(pc3 / 255));
+        ch3.setAttribute("slope", BYTE_ALPHA_STR[pc3] ?? String(pc3 / 255));
       }
     };
   }
@@ -684,6 +715,22 @@ function retainPart(
 const scratchParts: Part[] = [];
 const scratchTexts: (string | null)[] = [];
 const scratchArtRefs: (Shape | TextStyle)[] = [];
+const scratchIndices: number[] = [];
+const scratchFlags: number[] = [];
+const scratchOverlaps: number[] = [];
+const scratchBindings: string[] = [];
+
+function sameOmit(
+  a: readonly string[] | undefined,
+  b: readonly string[] | undefined,
+) {
+  if (a === b) return true;
+  const al = a ? a.length : 0;
+  const bl = b ? b.length : 0;
+  if (al !== bl) return false;
+  for (let i = 0; i < al; i++) if (a![i] !== b![i]) return false;
+  return true;
+}
 
 /** Keep one SVG per host while a native clip changes only transforms/colors. */
 export function renderRetainedNativeFrame(
@@ -699,68 +746,106 @@ export function renderRetainedNativeFrame(
   const omitLen = omit ? omit.length : 0;
   const sliceOverlap = options.sliceOverlap;
   const fit = !!options.fit;
+  const bind = !!options.bind;
+  const stretch = !!options.stretch;
+  const current = host.firstElementChild;
+  const retained = current ? retainedFrames.get(current) : undefined;
+  let canReuse =
+    retained !== undefined &&
+    host.childNodes.length === 1 &&
+    retained.name === name &&
+    retained.path === options.path &&
+    retained.viewBox === options.viewBox &&
+    retained.prefix === options.prefix &&
+    retained.ariaLabel === options.ariaLabel &&
+    retained.fit === fit &&
+    retained.bind === bind &&
+    retained.transform === options.transform &&
+    retained.font === options.font &&
+    retained.stretch === stretch &&
+    sameOmit(retained.omit, omit);
+
   scratchParts.length = 0;
   scratchTexts.length = 0;
   scratchArtRefs.length = 0;
-  let partsSig = "";
+  scratchIndices.length = 0;
+  scratchFlags.length = 0;
+  scratchOverlaps.length = 0;
+  scratchBindings.length = 0;
   let dynamicLabel = "";
+  const prevLen = canReuse ? retained!.artRefs.length : -1;
+  const prevIndices = canReuse ? retained!.partIndices : null;
+  const prevFlags = canReuse ? retained!.partFlags : null;
+  const prevOverlaps = canReuse ? retained!.partOverlaps : null;
+  const prevBindings = canReuse ? retained!.partBindings : null;
+  const prevFitTexts = canReuse ? retained!.partFitTexts : null;
+  const prevArtRefs = canReuse ? retained!.artRefs : null;
+  const prevArtKeys = canReuse ? retained!.artKeys : null;
+  let outIdx = 0;
   for (let index = 0; index < rawParts.length; index++) {
     const part = rawParts[index];
     if (part.color[3] === 0 || (omitLen > 0 && omit!.includes(part.binding!)))
       continue;
     let text: string | null = null;
-    if (part.text !== undefined) {
+    const isText = part.text !== undefined;
+    if (isText) {
       text = overrides[part.binding!] ?? data.translations[part.binding!] ?? "";
       if (text === "") continue;
       if (!options.ariaLabel)
         dynamicLabel = dynamicLabel ? `${dynamicLabel} ${text}` : text;
     }
+    const artRef = isText ? data.texts[part.text!] : data.shapes[part.shape!];
+    const flags = isText ? 1 : tinted(part) ? 2 : 0;
+    const overlap = isText ? 0 : (sliceOverlap?.[part.shape!] ?? 0);
+    const binding = part.binding ?? "";
+    if (canReuse) {
+      if (
+        outIdx >= prevLen ||
+        prevIndices![outIdx] !== index ||
+        prevFlags![outIdx] !== flags ||
+        prevOverlaps![outIdx] !== overlap ||
+        prevBindings![outIdx] !== binding ||
+        (fit && prevFitTexts![outIdx] !== text)
+      ) {
+        canReuse = false;
+      } else if (
+        artRef !== prevArtRefs![outIdx] ||
+        !frozenArtwork.has(artRef)
+      ) {
+        let prevKey = prevArtKeys![outIdx];
+        if (prevKey === null) {
+          prevKey = artworkKey(prevArtRefs![outIdx]);
+          prevArtKeys![outIdx] = prevKey;
+        }
+        if (artworkKey(artRef) !== prevKey) canReuse = false;
+      }
+    }
     scratchParts.push(part);
     scratchTexts.push(text);
-    scratchArtRefs.push(
-      part.text !== undefined
-        ? data.texts[part.text]
-        : data.shapes[part.shape!],
-    );
-    partsSig += `|${index}:${part.binding ?? ""}:${fit && text !== null ? text : ""}:${part.text !== undefined ? "T" : tinted(part) ? "1" : "0"}:${part.text !== undefined ? 0 : (sliceOverlap?.[part.shape!] ?? 0)}`;
+    scratchArtRefs.push(artRef);
+    scratchIndices.push(index);
+    scratchFlags.push(flags);
+    scratchOverlaps.push(overlap);
+    scratchBindings.push(binding);
+    outIdx++;
   }
-  const partCount = scratchParts.length;
-  const signature = `${name}|${options.path}|${options.viewBox}|${options.prefix}|${options.ariaLabel ?? ""}|${fit ? 1 : 0}|${omitLen > 0 ? omit!.join(",") : ""}|${options.bind ? 1 : 0}|${options.transform ?? ""}|${options.font ?? ""}|${options.stretch ? 1 : 0}${partsSig}`;
-  const current = host.firstElementChild;
-  const retained = current ? retainedFrames.get(current) : undefined;
-  if (
-    retained &&
-    retained.signature === signature &&
-    host.childNodes.length === 1 &&
-    partCount === retained.artRefs.length
-  ) {
-    let sameArt = true;
-    for (let i = 0; i < partCount; i++) {
-      const nextRef = scratchArtRefs[i];
-      if (nextRef === retained.artRefs[i] && frozenArtwork.has(nextRef))
-        continue;
-      let prevKey = retained.artKeys[i];
-      if (prevKey === null) {
-        prevKey = artworkKey(retained.artRefs[i]);
-        retained.artKeys[i] = prevKey;
-      }
-      if (artworkKey(nextRef) !== prevKey) {
-        sameArt = false;
-        break;
-      }
-    }
-    if (sameArt) {
-      for (let i = 0; i < partCount; i++)
-        retained.update[i](scratchParts[i], scratchTexts[i]);
-      const label = retained.customAriaLabel
-        ? retained.label
-        : dynamicLabel || "Battle introduction";
-      setAttribute(host, "aria-label", label);
-      scratchParts.length = 0;
-      scratchTexts.length = 0;
-      scratchArtRefs.length = 0;
-      return;
-    }
+  const partCount = outIdx;
+  if (canReuse && partCount === prevLen) {
+    const updates = retained!.update;
+    for (let i = 0; i < partCount; i++)
+      updates[i](scratchParts[i], scratchTexts[i]);
+    const label = retained!.customAriaLabel
+      ? retained!.label
+      : dynamicLabel || "Battle introduction";
+    setAttribute(host, "aria-label", label);
+    scratchParts.length = 0;
+    scratchTexts.length = 0;
+    scratchArtRefs.length = 0;
+    scratchIndices.length = 0;
+    scratchFlags.length = 0;
+    scratchOverlaps.length = 0;
+    scratchBindings.length = 0;
+    return;
   }
   renderNativeFrame(host, data, name, frame, overrides, options);
   const svg = host.firstElementChild!;
@@ -770,23 +855,48 @@ export function renderRetainedNativeFrame(
   );
   const artRefs = scratchArtRefs.slice();
   const artKeys = new Array<string | null>(partCount);
+  const partIndices = new Int32Array(partCount);
+  const partFlags = new Uint8Array(partCount);
+  const partOverlaps = new Float64Array(partCount);
+  const partBindings = scratchBindings.slice();
+  const partFitTexts = fit ? scratchTexts.slice() : [];
   for (let index = 0; index < partCount; index++) {
     updaters[index] = retainPart(
-      options.bind
-        ? root.children[index].firstElementChild!
-        : root.children[index],
+      bind ? root.children[index].firstElementChild! : root.children[index],
       scratchParts[index],
       data,
       scratchTexts[index],
     );
     const ref = artRefs[index];
     artKeys[index] = frozenArtwork.has(ref) ? null : artworkKey(ref);
+    partIndices[index] = scratchIndices[index];
+    partFlags[index] = scratchFlags[index];
+    partOverlaps[index] = scratchOverlaps[index];
   }
   scratchParts.length = 0;
   scratchTexts.length = 0;
   scratchArtRefs.length = 0;
+  scratchIndices.length = 0;
+  scratchFlags.length = 0;
+  scratchOverlaps.length = 0;
+  scratchBindings.length = 0;
   retainedFrames.set(svg, {
-    signature,
+    name,
+    path: options.path,
+    viewBox: options.viewBox,
+    prefix: options.prefix,
+    ariaLabel: options.ariaLabel,
+    fit,
+    omit: omit ? omit.slice() : undefined,
+    bind,
+    transform: options.transform,
+    font: options.font,
+    stretch,
+    partIndices,
+    partFlags,
+    partOverlaps,
+    partBindings,
+    partFitTexts,
     artRefs,
     artKeys,
     label: host.getAttribute("aria-label")!,

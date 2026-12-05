@@ -107,6 +107,39 @@ export class SpriteFilterStack {
     return this.sprites.get(id)?.layers.has(layer) ?? false;
   }
 
+  syncMatrices(camRot: ArrayLike<number>) {
+    if (this.sprites.size === 0) return;
+    for (const filtered of this.sprites.values()) {
+      const mesh = filtered.sprite.mesh;
+      if (mesh.matrixWorldAutoUpdate) continue;
+      const parent = mesh.parent;
+      if (!parent) continue;
+      const px = parent.position.x + mesh.position.x;
+      const py = parent.position.y + mesh.position.y;
+      const pz = parent.position.z + mesh.position.z;
+      const sx = mesh.scale.x;
+      const sy = mesh.scale.y;
+      const sz = mesh.scale.z;
+      const m = mesh.matrixWorld.elements;
+      m[0] = camRot[0] * sx;
+      m[1] = camRot[1] * sx;
+      m[2] = camRot[2] * sx;
+      m[3] = 0;
+      m[4] = camRot[4] * sy;
+      m[5] = camRot[5] * sy;
+      m[6] = camRot[6] * sy;
+      m[7] = 0;
+      m[8] = camRot[8] * sz;
+      m[9] = camRot[9] * sz;
+      m[10] = camRot[10] * sz;
+      m[11] = 0;
+      m[12] = px;
+      m[13] = py;
+      m[14] = pz;
+      m[15] = 1;
+    }
+  }
+
   set(
     id: number,
     layer: SpriteFilterLayer,
