@@ -1,4 +1,3 @@
-import { EventEmitter } from "node:events";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CARDS, CARD_MAP, STARTER_DECK, type CardId } from "../src/game/cards";
 import { isPlayableCard, PLAYABLE_CARD_IDS } from "../src/game/playable-cards";
@@ -20,23 +19,7 @@ import { exportReplayFile, importReplayFile } from "../src/game/replay-file";
 import { PeerMatch } from "../src/network/peer-match";
 import { validPeerPlayer } from "../src/network/peer-player";
 import { PeerRoomClient } from "../src/network/peer-client";
-import { PEER_PROTOCOL, PROTOCOL } from "../src/network/protocol";
-import { attachRooms } from "../server/rooms";
-
-const fake = vi.hoisted(() => ({ wss: undefined as any }));
-vi.mock("ws", async () => {
-  const { EventEmitter } = await import("node:events");
-  return {
-    WebSocket: { OPEN: 1 },
-    WebSocketServer: class extends EventEmitter {
-      constructor() {
-        super();
-        fake.wss = this;
-      }
-      close() {}
-    },
-  };
-});
+import { PEER_PROTOCOL } from "../src/network/protocol";
 const invalidCards = [
   "golemite",
   "lava-pup",
@@ -179,68 +162,6 @@ describe("playable card input boundaries", () => {
       });
       expect(play).not.toHaveBeenCalled();
       expect(output.at(-1)).toMatchObject({ type: "ack", ok: false });
-    },
-  );
-  it.each(["golemite", "lava-pup"])(
-    "rejects %s legacy room identities and commands without opening a server",
-    (card) => {
-      const http = new EventEmitter();
-      const rooms = attachRooms(http as any);
-      const connect = () => {
-        const socket = Object.assign(new EventEmitter(), {
-          readyState: 1,
-          bufferedAmount: 0,
-          send: vi.fn(),
-          terminate: vi.fn(),
-          close: vi.fn(),
-        });
-        fake.wss.emit("connection", socket);
-        return {
-          socket,
-          send: (message: object) =>
-            socket.emit("message", Buffer.from(JSON.stringify(message)), false),
-        };
-      };
-      try {
-        const host = connect();
-        host.send({
-          type: "create",
-          version: PROTOCOL,
-          mode: "classic",
-          ...player,
-          deck: deckWith(card),
-        });
-        expect(rooms.rooms.size).toBe(0);
-        expect(
-          JSON.parse(host.socket.send.mock.calls.at(-1)![0]),
-        ).toMatchObject({ type: "error" });
-        host.send({
-          type: "create",
-          version: PROTOCOL,
-          mode: "classic",
-          ...player,
-        });
-        const room = [...rooms.rooms.values()][0];
-        const guest = connect();
-        guest.send({
-          type: "join",
-          version: PROTOCOL,
-          code: room.code,
-          ...player,
-          deck: deckWith(card),
-        });
-        expect(room.players).toHaveLength(1);
-        room.battle = new Battle({ ai: false });
-        room.phase = "playing";
-        const play = vi.spyOn(room.battle, "play");
-        host.send({ type: "play", seq: 1, card, x: 4, y: 24 });
-        expect(play).not.toHaveBeenCalled();
-        expect(
-          JSON.parse(host.socket.send.mock.calls.at(-1)![0]),
-        ).toMatchObject({ type: "ack", ok: false });
-      } finally {
-        rooms.close();
-      }
     },
   );
 });

@@ -19,10 +19,10 @@ import {
   batchSceneryColors,
 } from "./models";
 import type { Model } from "./models";
-import { SpriteLibrary, effectMaterials } from "./sprites";
+import { SpriteLibrary } from "./sprites";
 import { SpriteBatcher } from "./sprite-batcher";
 import { GroundBatcher } from "./ground-batcher";
-import { LegacyParticles } from "./legacy-particles";
+import { SparkParticles } from "./spark-particles";
 import type { AnimatedSprite } from "./sprites";
 import { EffectLibrary } from "./effects";
 import type { EffectSprite } from "./effects";
@@ -78,7 +78,7 @@ import { NativeScreenShake } from "./screen-shake";
 import { RenderQuality } from "./quality";
 import { limitTexture } from "./texture";
 import { WebGLRenderer } from "./webgl";
-import sceneryArtwork from "./scenery-assets.json";
+import sceneryArtwork from "./scenery-assets.json" with { type: "json" };
 const noopUpdateMatrixWorld = () => {};
 
 interface Visual {
@@ -204,7 +204,7 @@ export class Arena {
   private crowns = new CrownEffects(this.scene, this.effects);
   private rubble = new Map<string, T.Mesh>();
   private impacts: { sprite: EffectSprite; start: number; life: number }[] = [];
-  private particles = new LegacyParticles(this.scene);
+  private particles = new SparkParticles(this.scene);
   private waterWaves: T.InstancedMesh | null = null;
   private grassMesh: T.InstancedMesh | null = null;
   private prewarmMaterials: T.Material[] = [];
@@ -239,6 +239,9 @@ export class Arena {
   private battle: Battle | null = null;
   private width = 1;
   private height = 1;
+  private resized = false;
+  private warmedCoreShaders = false;
+  private warmedEffectShaders = false;
   private labels: HTMLDivElement;
   private destroyed = false;
   private sprites = new SpriteLibrary(this.quality.textureLimit);
@@ -298,7 +301,8 @@ export class Arena {
       this.contextLost = false;
       this.restoringContext = true;
       this.renderer.shadowMap.needsUpdate = true;
-      if (!this.loadingAssets) this.prewarmShaders(true);
+      if (this.warmedCoreShaders || this.warmedEffectShaders)
+        this.prewarmShaders(true);
       this.requestFrame();
     });
     host.append(this.renderer.domElement);
@@ -394,32 +398,153 @@ export class Arena {
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
     this.resize();
-    void Promise.all([
-      this.sprites.load(),
-      this.effects.load(),
-      this.buildings.load(),
-      this.health.load(),
-      this.loadArtwork(),
-    ]).then(() => {
-      this.loadingAssets = false;
-      if (!this.destroyed) {
-        this.prewarmShaders();
-        if (this.battle) this.setBattle(this.battle);
-      }
+    void this.loadAllAssets();
+  }
+  private async loadAllAssets() {
+    const loader = new T.TextureLoader();
+    // Queue health atlas and fallback tower art concurrently without blocking
+    // Stage 1 scenery/native towers or waking paused replays before Stage 2 finishes.
+    const healthTask = this.health.load();
+    const fallbackTask = this.loadFallbackArtwork(loader);
+    // Stage 1: load critical arena floor, scenery, and king/princess towers
+    // immediately so the arena transitions to native rendering within
+    // hundreds of milliseconds instead of starving behind all 49 troop sheets.
+    await Promise.all([
+      this.loadArenaFloor(loader),
+      this.loadSceneryBillboards(loader),
+      this.buildings.load(["king"]),
+      this.sprites.load(["tower-princess"]),
+    ]);
+    if (this.destroyed) return;
+    this.upgradeFallbackVisuals();
+    this.prewarmShaders();
+    this.requestFrame();
+
+    // Stage 2: load effects, remaining buildings, and remaining troop sprites in
+    // bounded concurrency, prioritizing active battle decks without wiping live state.
+    const upgrade = () => {
+      if (!this.destroyed) this.upgradeFallbackVisuals();
+    };
+    const effectsTask = this.effects.load().then(() => {
+      if (this.destroyed) return;
+      this.prewarmShaders();
+      this.requestFrame();
     });
+    const buildingsTask = this.buildings.load(undefined, upgrade);
+    const spritesTask = this.sprites.load(undefined, upgrade);
+    if (this.battle) {
+      this.sprites.prioritize([
+        ...this.battle.players.blue.hand,
+        ...this.battle.players.red.hand,
+        ...this.battle.players.blue.queue,
+        ...this.battle.players.red.queue,
+      ]);
+    }
+    await Promise.all([
+      healthTask,
+      effectsTask,
+      fallbackTask,
+      buildingsTask,
+      spritesTask,
+    ]);
+    if (this.destroyed) return;
+    this.loadingAssets = false;
+    this.upgradeFallbackVisuals();
+    this.requestFrame();
+  }
+  private upgradeFallbackVisuals() {
+    const b = this.battle;
+    if (!b || this.units.size === 0) return;
+    let upgraded = false;
+    const entities = b.entities;
+    for (let i = 0; i < entities.length; i++) {
+      const e = entities[i];
+      const v =
+        (e.id >>> 0) < 8192 && (e.id | 0) === e.id
+          ? this.unitArr[e.id]
+          : this.units.get(e.id);
+      if (!v) continue;
+      let shouldReplace = false;
+      if (e.kind === "tower") {
+        if ((v.model || v.art) && this.buildings.assets.has("king"))
+          shouldReplace = true;
+        else if (
+          !e.king &&
+          !v.archer &&
+          this.sprites.assets.has("tower-princess")
+        )
+          shouldReplace = true;
+      } else if (e.kind === "building") {
+        if ((v.model || v.art) && this.buildings.assets.has(e.card))
+          shouldReplace = true;
+        else if (
+          e.card === "bomb-tower" &&
+          v.building?.attached &&
+          !v.archer &&
+          this.sprites.assets.has("bomber")
+        )
+          shouldReplace = true;
+        else if (!v.nativeHealth && this.health.loaded > 0)
+          shouldReplace = true;
+      } else {
+        if (v.model) {
+          const spriteKey =
+            e.shield && e.card === "dark-prince"
+              ? "dark-prince-shield"
+              : e.shield && e.card === "guards"
+                ? "guards-shield"
+                : e.card === "skeleton-army"
+                  ? "skeletons"
+                  : e.card === "minion-horde"
+                    ? "minions"
+                    : e.card === "three-musketeers"
+                      ? "musketeer"
+                      : e.card;
+          if (this.sprites.assets.has(spriteKey as CardId)) shouldReplace = true;
+        } else if (!v.nativeHealth && this.health.loaded > 0) {
+          shouldReplace = true;
+        }
+      }
+      if (!shouldReplace) continue;
+      this.scene.remove(v.object);
+      this.disposeObject(v.object);
+      v.label?.remove();
+      if (v.nativeHealth) this.scene.remove(v.nativeHealth.mesh);
+      this.units.delete(e.id);
+      if ((e.id >>> 0) < 8192 && (e.id | 0) === e.id)
+        this.unitArr[e.id] = undefined;
+      if (v.model) this.fallbackModelCount--;
+      upgraded = true;
+    }
+    if (this.buildings.assets.has("king") && this.lastTowerMask !== 63) {
+      this.lastTowerMask = -1;
+    }
+    if (upgraded) {
+      this.visualList.length = 0;
+      for (const v of this.units.values()) this.visualList.push(v);
+      this.renderer.shadowMap.needsUpdate = true;
+      this.requestFrame();
+    }
   }
   private prewarmShaders(force = false) {
     if (this.destroyed || this.contextLost) return;
-    if (!force && this.prewarmMaterials.length > 0) return;
-    if (force && this.prewarmMaterials.length > 0) {
+    if (force) {
       for (let i = 0; i < this.prewarmMaterials.length; i++)
         this.prewarmMaterials[i].dispose();
       this.prewarmMaterials.length = 0;
+      this.warmedCoreShaders = false;
+      this.warmedEffectShaders = false;
     }
+    const needCore = !this.warmedCoreShaders && this.sprites.assets.size > 0;
+    const needEffects =
+      !this.warmedEffectShaders &&
+      (this.effects.asset?.textures.length ?? 0) > 0;
+    if (!needCore && !needEffects) return;
     try {
-      const spriteAsset = this.sprites.assets.values().next().value;
-      const effectAsset = this.effects.asset;
-      if (!spriteAsset && !effectAsset) return;
+      const spriteAsset = needCore
+        ? this.sprites.assets.values().next().value
+        : undefined;
+      const effectAsset = needEffects ? this.effects.asset : null;
       const warmupScene = new T.Scene();
       const tempDisposables: { dispose(): void }[] = [];
       const verts = new Float32Array(36);
@@ -448,52 +573,60 @@ export class Arena {
         });
         warmupScene.add(new T.Mesh(geo, filtered[0]));
         this.prewarmMaterials.push(filtered[0]);
+        const instShadow = new T.InstancedMesh(
+          this.shadowGeometry,
+          this.shadowMaterial,
+          1,
+        );
+        const instRing = new T.InstancedMesh(
+          this.ringGeometry,
+          this.ringMaterials.blue,
+          1,
+        );
+        const sparkGeo = new T.IcosahedronGeometry(1, 0);
+        const instSpark = new T.InstancedMesh(sparkGeo, mat(0xffffff), 1);
+        instSpark.setColorAt(0, new T.Color(0xffffff));
+        warmupScene.add(
+          new T.Mesh(this.shadowGeometry, this.shadowMaterial),
+          new T.Mesh(this.ringGeometry, this.ringMaterials.blue),
+          instShadow,
+          instRing,
+          instSpark,
+        );
+        tempDisposables.push(instShadow, instRing, sparkGeo, instSpark);
+        this.warmedCoreShaders = true;
       }
       if (effectAsset && effectAsset.textures.length > 0) {
         const texCount = effectAsset.textures.length;
-        for (let b = 0; b < 4; b++) {
-          const mat = effectAsset.materials[b * texCount];
-          if (mat) warmupScene.add(new T.Mesh(geo, mat));
-        }
-        const particleMats = effectMaterials([effectAsset.textures[0]], (t) =>
-          particleMaterial(t, false),
-        );
-        for (let i = 0; i < particleMats.length; i++) {
-          const instParticle = new T.InstancedMesh(geo, particleMats[i], 1);
+        // Blends 0/8 share normal shader (already warmed in core); blends 3/4 share premultipliedAlpha shader.
+        const premulMat = effectAsset.materials[texCount];
+        if (premulMat) warmupScene.add(new T.Mesh(geo, premulMat));
+        const normalParticle = particleMaterial(effectAsset.textures[0], false);
+        const premulParticle = particleMaterial(effectAsset.textures[0], false);
+        premulParticle.premultipliedAlpha = true;
+        for (const pMat of [normalParticle, premulParticle]) {
+          const instParticle = new T.InstancedMesh(geo, pMat, 1);
           warmupScene.add(instParticle);
           tempDisposables.push(instParticle);
-          this.prewarmMaterials.push(particleMats[i]);
+          this.prewarmMaterials.push(pMat);
         }
+        this.warmedEffectShaders = true;
       }
-      const instShadow = new T.InstancedMesh(
-        this.shadowGeometry,
-        this.shadowMaterial,
-        1,
-      );
-      const instRing = new T.InstancedMesh(
-        this.ringGeometry,
-        this.ringMaterials.blue,
-        1,
-      );
-      const sparkGeo = new T.IcosahedronGeometry(1, 0);
-      const instSpark = new T.InstancedMesh(sparkGeo, mat(0xffffff), 1);
-      instSpark.setColorAt(0, new T.Color(0xffffff));
-      warmupScene.add(instShadow, instRing, instSpark);
-      tempDisposables.push(instShadow, instRing, sparkGeo, instSpark);
-      this.renderer.compile(warmupScene, this.camera, this.scene);
-      for (let i = 0; i < tempDisposables.length; i++)
-        tempDisposables[i].dispose();
+      const disposeTemp = () => {
+        for (let i = 0; i < tempDisposables.length; i++)
+          tempDisposables[i].dispose();
+      };
+      if (typeof this.renderer.compileAsync === "function") {
+        void this.renderer
+          .compileAsync(warmupScene, this.camera, this.scene)
+          .then(disposeTemp, disposeTemp);
+      } else {
+        this.renderer.compile(warmupScene, this.camera, this.scene);
+        disposeTemp();
+      }
     } catch {
       /* Shader prewarming is best-effort; fallback to lazy compilation. */
     }
-  }
-  private async loadArtwork() {
-    const loader = new T.TextureLoader();
-    await Promise.all([
-      this.loadArenaFloor(loader),
-      this.loadSceneryBillboards(loader),
-      this.loadFallbackArtwork(loader),
-    ]);
   }
   private async loadSceneryTexture(loader: T.TextureLoader, file: string) {
     let texture: T.Texture;
@@ -1113,6 +1246,14 @@ export class Arena {
     this.sprites.trimGeometryCache();
     this.battle = battle;
     this.lastEvent = battle.events.at(-1)?.id ?? 0;
+    if (this.loadingAssets) {
+      this.sprites.prioritize([
+        ...battle.players.blue.hand,
+        ...battle.players.red.hand,
+        ...battle.players.blue.queue,
+        ...battle.players.red.queue,
+      ]);
+    }
   }
   /** Repaint a frozen scene after an external presentation change. */
   requestFrame() {
@@ -1332,6 +1473,8 @@ export class Arena {
   private resize() {
     const { width, height } = this.host.getBoundingClientRect();
     if (!width || !height) return;
+    if (this.resized && width === this.width && height === this.height) return;
+    this.resized = true;
     this.width = width;
     this.height = height;
     this.placementFeedback.style.setProperty("--placement-width", `${width}px`);
@@ -1356,6 +1499,11 @@ export class Arena {
     const current = this.renderer.getPixelRatio();
     const target = this.quality.sample(fps, active, current);
     if (target !== current) {
+      if (
+        Math.floor(this.width * target) === Math.floor(this.width * current) &&
+        Math.floor(this.height * target) === Math.floor(this.height * current)
+      )
+        return;
       this.renderer.setPixelRatio(target);
       this.renderer.setRenderTarget(null);
     }
@@ -1563,8 +1711,10 @@ export class Arena {
       if (entity.stun > 0 || entity.slow?.remaining) entityFlags |= 32;
       if (entity.poison?.remaining) entityFlags |= 64;
       if (entity.rage?.remaining) entityFlags |= 128;
-      if (movementEffect(card)) entityFlags |= 1024;
-      if (continuousEffect(card)) entityFlags |= 2048;
+      if (kind !== "tower") {
+        if (movementEffect(card)) entityFlags |= 1024;
+        if (continuousEffect(card)) entityFlags |= 2048;
+      }
     }
     this.shake.consume(b.audioEvents, b.seed, b.time);
     this.shake.step(effectDelta, this.reducedMotionValue);
@@ -1588,7 +1738,7 @@ export class Arena {
       this.camera.clearViewOffset();
       this.projectionVersion++;
     }
-    // Authored effects use elapsed presentation time. Movement and legacy
+    // Authored effects use elapsed presentation time. Movement and spark
     // particle integration keep the bounded step supplied separately.
     this.destruction.advance(effectDelta);
     const towerRubbleDirty =

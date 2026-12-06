@@ -102,6 +102,14 @@ export function kingDefenseScore(
   );
 }
 
+const EMPTY_ATTEMPTS: {
+  attacker: Entity;
+  target: Entity;
+  order: number;
+  channel: boolean;
+  packets: DamagePacket[];
+}[] = [];
+
 /** One read-only context per decision: released damage plus every eligible
  * current King windup or uninterrupted Inferno lock. No new attacks or separation
  * is run; channels use the shared two-second defensive horizon. */
@@ -113,83 +121,169 @@ export function createKingDefense(
   knownEndingStep = Infinity,
   version = 23,
 ) {
-  const king = entities.find((e) => e.hp > 0 && e.team === team && e.king);
-  const health = createWindupHealth(projectiles, entities);
+  let king: Entity | undefined;
+  let opposingKing: Entity | undefined;
+  for (let i = 0; i < entities.length; i++) {
+    const e = entities[i];
+    if (e.hp > 0 && e.king) {
+      if (e.team === team) {
+        if (!king) king = e;
+      } else if (!opposingKing) {
+        opposingKing = e;
+      }
+    }
+  }
+  let tracksLightning = false;
+  let hasEnemyHazard = false;
+  let hasFriendlyHazard = false;
+  for (let i = 0; i < areas.length; i++) {
+    const a = areas[i];
+    if (a.remaining <= 0) continue;
+    if (a.team !== team) {
+      if (a.card === "lightning") tracksLightning = true;
+      if (a.card === "poison" || a.card === "lightning") hasEnemyHazard = true;
+    } else if (a.card === "poison" || a.card === "lightning") {
+      hasFriendlyHazard = true;
+    }
+  }
+  for (let i = 0; i < projectiles.length; i++) {
+    const p = projectiles[i];
+    if (p.remaining <= 0 || p.damage <= 0 || p.decorative) continue;
+    if (p.team !== team) hasEnemyHazard = true;
+    else hasFriendlyHazard = true;
+  }
+  let health: ReturnType<typeof createWindupHealth> | undefined;
+  const getHealth = () =>
+    (health ??= createWindupHealth(projectiles, entities));
+  let attempts: typeof EMPTY_ATTEMPTS = EMPTY_ATTEMPTS;
+  if (king) {
+    for (let index = 0; index < entities.length; index++) {
+      const attacker = entities[index];
+      if (
+        attacker.team === team ||
+        attacker.hp <= 0 ||
+        !attacker.active ||
+        attacker.deploy > 0 ||
+        (attacker.stun > 0 && !canPauseAttack(attacker)) ||
+        attacker.dash ||
+        (attacker.deploy <= 0 && attacker.burrow?.phase === "hidden")
+      )
+        continue;
+      const pending = attacker.pendingAttack;
+      const channel =
+        (attacker.card === "inferno-tower" ||
+          attacker.card === "inferno-dragon") &&
+        attacker.inferno?.target === king.id &&
+        attacker.target === king.id;
+      const nativeElectro =
+        attacker.card === "electro-wizard" && attacker.nativeExtraTargets;
+      const needsPrimary = nativeElectro || pending?.retargetedByStun;
+      if (
+        !channel &&
+        (!pending ||
+          (!needsPrimary && pending.target !== king.id) ||
+          pending.damage <= 0 ||
+          pending.remaining > 1)
+      )
+        continue;
+      let target: Entity | undefined = king;
+      if (needsPrimary) {
+        target = undefined;
+        const pt = pending?.target;
+        if (pt !== undefined) {
+          for (let j = 0; j < entities.length; j++) {
+            const ent = entities[j];
+            if (ent.id === pt && ent.hp > 0) {
+              target = ent;
+              break;
+            }
+          }
+        }
+      }
+      if (!target) continue;
+      const h = getHealth();
+      const projection = projectTornadoWindup(
+        attacker,
+        target,
+        areas,
+        undefined,
+        h,
+        entities,
+      );
+      const order = projectiles.length + index;
+      if (attempts === EMPTY_ATTEMPTS) attempts = [];
+      attempts.push({
+        attacker,
+        target,
+        order,
+        channel,
+        packets: channel
+          ? infernoKingPackets(
+              attacker,
+              king,
+              areas,
+              order,
+              h,
+              undefined,
+              version,
+            )
+          : pendingKingPackets(attacker, king, projection, order, entities, target),
+      });
+    }
+  }
+  const opposingDeath =
+    opposingKing && (hasFriendlyHazard || opposingKing.poison)
+      ? kingDeathStep(
+          opposingKing,
+          towerDamageForecast(opposingKing, projectiles, areas, entities)
+            .baseline,
+        )
+      : Infinity;
+  const endingStep =
+    knownEndingStep < opposingDeath ? knownEndingStep : opposingDeath;
+  if (!king || attempts.length === 0) {
+    const baseline =
+      king && (hasEnemyHazard || king.poison)
+        ? kingDeathStep(
+            king,
+            towerDamageForecast(king, projectiles, areas, entities).baseline,
+          )
+        : Infinity;
+    const idleResult: KingDefenseResult = {
+      baseline,
+      deathStep: baseline,
+      improves: false,
+      worsens: false,
+    };
+    return {
+      baseline,
+      endingStep,
+      attempts: EMPTY_ATTEMPTS,
+      threats: EMPTY_ATTEMPTS,
+      evaluate: (
+        _card: "freeze" | "tornado",
+        _point: Point,
+      ): KingDefenseResult => idleResult,
+    };
+  }
   // The shared health context below supplies the King's Lightning packets.
-  const released = king
-    ? towerDamageForecast(king, projectiles, areas, entities, new Map())
-    : undefined;
-  const tracksLightning = areas.some(
-    (a) => a.card === "lightning" && a.team !== team && a.remaining > 0,
-  );
-  const attempts = king
-    ? entities.flatMap((attacker, index) => {
-        const pending = attacker.pendingAttack;
-        if (
-          attacker.team === team ||
-          attacker.hp <= 0 ||
-          !attacker.active ||
-          attacker.deploy > 0 ||
-          (attacker.stun > 0 && !canPauseAttack(attacker)) ||
-          attacker.dash ||
-          (attacker.deploy <= 0 && attacker.burrow?.phase === "hidden")
-        )
-          return [];
-        const channel =
-          (attacker.card === "inferno-tower" ||
-            attacker.card === "inferno-dragon") &&
-          attacker.inferno?.target === king.id &&
-          attacker.target === king.id;
-        const nativeElectro = attacker.card === "electro-wizard" && attacker.nativeExtraTargets;
-        const needsPrimary = nativeElectro || pending?.retargetedByStun;
-        const target = needsPrimary
-          ? entities.find((entity) => entity.id === pending?.target && entity.hp > 0)
-          : king;
-        if (
-          !channel &&
-          (!pending ||
-            (!needsPrimary && pending.target !== king.id) ||
-            !target ||
-            pending.damage <= 0 ||
-            pending.remaining > 1)
-        )
-          return [];
-        if (!target) return [];
-        const projection = projectTornadoWindup(
-          attacker,
-          target,
-          areas,
-          undefined,
-          health,
-          entities,
-        );
-        const order = projectiles.length + index;
-        return [
-          {
-            attacker,
-            target,
-            order,
-            channel,
-            packets: channel
-              ? infernoKingPackets(attacker, king, areas, order, health, undefined, version)
-              : pendingKingPackets(attacker, king, projection, order, entities, target),
-          },
-        ];
-      })
-    : [];
+  const released =
+    hasEnemyHazard || king.poison
+      ? towerDamageForecast(king, projectiles, areas, entities, new Map())
+      : { baseline: [] as DamagePacket[], withoutLightning: [] as DamagePacket[] };
+  const h = getHealth();
   const deathWith = (
     pending: DamagePacket[],
     projectionAreas = areas,
     proposedIndex?: number,
   ) => {
-    if (!king || !released) return Infinity;
     // A surviving hit before a pulse changes current HP and can redirect it.
     // Evaluate the original and proposed timelines independently; same-step
     // Combat and projectile packets remain after Lightning's area phase.
     const packets = tracksLightning
       ? [
           ...released.withoutLightning,
-          ...(health
+          ...(h
             .lightning(
               projectionAreas,
               60,
@@ -199,34 +293,32 @@ export function createKingDefense(
             .get(king.id) ?? []),
         ]
       : released.baseline;
-    return kingDeathStep(king, [...packets, ...pending]);
+    return kingDeathStep(
+      king,
+      packets.length === 0
+        ? pending
+        : pending.length === 0
+          ? packets
+          : [...packets, ...pending],
+    );
   };
-  const baseline = deathWith(attempts.flatMap((a) => a.packets));
-  const opposingKing = entities.find(
-    (e) => e.hp > 0 && e.team !== team && e.king,
-  );
-  const endingStep = Math.min(
-    knownEndingStep,
-    opposingKing
-      ? kingDeathStep(
-          opposingKing,
-          towerDamageForecast(opposingKing, projectiles, areas, entities)
-            .baseline,
-        )
-      : Infinity,
-  );
+  const allAttemptPackets: DamagePacket[] = [];
+  for (let i = 0; i < attempts.length; i++) {
+    const pkts = attempts[i].packets;
+    for (let j = 0; j < pkts.length; j++) allAttemptPackets.push(pkts[j]);
+  }
+  const baseline = deathWith(allAttemptPackets);
   const atRisk = Number.isFinite(baseline) && baseline <= endingStep;
   const threats = atRisk
     ? attempts.filter((a) => a.packets.some((p) => p.step <= baseline))
-    : [];
+    : EMPTY_ATTEMPTS;
   const cache = new Map<string, KingDefenseResult>();
   const freezeDuration = leveledAreaDuration("freeze", version);
   const evaluate = (
     card: "freeze" | "tornado",
     point: Point,
   ): KingDefenseResult => {
-    if (!king || !attempts.length)
-      return { baseline, deathStep: baseline, improves: false, worsens: false };
+    const health = h;
     const clouds =
       card === "freeze"
         ? [

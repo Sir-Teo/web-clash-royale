@@ -1,6 +1,6 @@
 import type { Battle, Team } from "../game/engine";
 import type { NativeData, Part } from "./native";
-import settings from "./ending-settings.json";
+import settings from "./ending-settings.json" with { type: "json" };
 export const END_MATCH_TIME = settings.matchFrames / settings.fps;
 export const END_DURATION =
   END_MATCH_TIME + settings.scoreFrames / settings.fps;

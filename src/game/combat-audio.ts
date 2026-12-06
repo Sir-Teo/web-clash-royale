@@ -1,4 +1,4 @@
-import definitions from "./combat-audio-data.json";
+import definitions from "./combat-audio-data.json" with { type: "json" };
 import type { GameAudio } from "./audio";
 import type { Team } from "./engine";
 import type { CombatAudioEvent, CombatAudioPhase } from "./combat-audio-events";

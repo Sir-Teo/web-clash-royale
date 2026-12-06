@@ -70,12 +70,6 @@ it.each([
     },
   ],
   [
-    "local rules family",
-    (r: RecordEntry) => {
-      r.replay.rulesFamily = "local";
-    },
-  ],
-  [
     "opponent perspective",
     (r: RecordEntry) => {
       r.replay.perspective = "red";

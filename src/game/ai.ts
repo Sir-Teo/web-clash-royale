@@ -1,9 +1,13 @@
 import { areaSpellTarget, isAreaSpell } from "./area-spell-targeting";
-import { damageSpellTarget, isDamageSpell, type SpellTarget } from "./spell-targeting";
+import {
+  damageSpellTarget,
+  isDamageSpell,
+  type SpellTarget,
+} from "./spell-targeting";
 import { defensiveThreats } from "./defensive-threats";
 import { buildingLureTarget } from "./building-lure";
 import { collectorTarget } from "./collector-targeting";
-import { spawnerPlan } from "./spawner-targeting";
+import { isSpawnerCard, spawnerPlan } from "./spawner-targeting";
 import { siegePlan, isSiegeCard } from "./siege-targeting";
 import { minerTarget } from "./miner-targeting";
 import { barrelTarget } from "./barrel-targeting";
@@ -18,24 +22,33 @@ import { createMatchFinisher, MATCH_DAMAGE_HORIZON } from "./match-finisher";
 import { REGULATION_SECONDS } from "./match-pacing";
 import { hasFriendlyLightning } from "./lightning-followup";
 import { CARD_MAP, type CardId } from "./cards";
+import mirror from "./mirror-data.json" with { type: "json" };
 import type { Battle, Point } from "./battle-core";
 
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
-const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
+const clamp = (n: number, a: number, b: number) =>
+  n < a ? a : n > b ? b : n;
+const FALLBACK_DX = [0, -2.5, 2.5, 0, -2.5, 2.5] as const;
+const FALLBACK_DY = [0, 0, 0, -2.5, -2.5, -2.5] as const;
+
+type HandEntry = {
+  id: CardId;
+  slot: number;
+  played: CardId;
+  cost: number | null;
+  c: (typeof CARD_MAP)[CardId];
+};
+
+const optimizedSpell = (id: CardId) => isDamageSpell(id) || isAreaSpell(id);
 
 /** Run one red-team AI decision tick against a battle instance. */
 export function thinkAI(battle: Battle) {
   const p = battle.players.red;
   const rawHand = p.hand;
   const handLen = rawHand.length;
-  const hand = new Array<{
-    id: CardId;
-    slot: number;
-    played: CardId;
-    cost: number | null;
-    c: (typeof CARD_MAP)[CardId];
-  }>(handLen);
-  const affordable: typeof hand = [];
+  const hand = new Array<HandEntry>(handLen);
+  const affordable: HandEntry[] = [];
+  const rulesVersion = battle.rulesVersion;
   let hasDamageOrPoison = false;
   let hasFreezeOrTornado = false;
   let hasSpell = false;
@@ -43,13 +56,25 @@ export function thinkAI(battle: Battle) {
   let hasCollector = false;
   let hasMiner = false;
   let hasBarrel = false;
+  let hasSpawner = false;
+  let hasSiege = false;
+  let hasGraveyard = false;
+  let hasArmy = false;
   for (let slot = 0; slot < handLen; slot++) {
     const id = rawHand[slot];
-    const played = battle.cardForPlay("red", id) ?? id;
-    const cost = battle.cardCost("red", id);
+    const resolved = battle.cardForPlay("red", id);
+    const played = resolved ?? id;
     const c = CARD_MAP[played];
-    const entry = { id, slot, played, cost, c };
+    const cost = resolved
+      ? (resolved === "bomber" && rulesVersion < 6 ? 2 : c.cost) +
+        (id === "mirror" ? mirror.surcharge : 0)
+      : null;
+    const entry: HandEntry = { id, slot, played, cost, c };
     hand[slot] = entry;
+    if (isSpawnerCard(played)) hasSpawner = true;
+    else if (isSiegeCard(played)) hasSiege = true;
+    else if (played === "graveyard") hasGraveyard = true;
+    else if (isArmyCard(played)) hasArmy = true;
     if (cost !== null && cost <= p.elixir + 1e-6) {
       affordable.push(entry);
       if (c.kind === "spell") {
@@ -67,21 +92,26 @@ export function thinkAI(battle: Battle) {
       }
     }
   }
-  if (affordable.length === 0) return;
+  const affLen = affordable.length;
+  if (affLen === 0) return;
+
+  const entities = battle.entities;
+  const projectiles = battle.projectiles;
+  const areas = battle.areas;
   const kingDeadline = hasDamageOrPoison
-    ? launchedKingDeadline("red", battle.entities, battle.projectiles, battle.areas)
+    ? launchedKingDeadline("red", entities, projectiles, areas)
     : Infinity;
   const finisher =
     (hasDamageOrPoison || hasFreezeOrTornado) &&
     (battle.time >= REGULATION_SECONDS ||
       battle.remaining <= MATCH_DAMAGE_HORIZON ||
-      hasFriendlyLightning("red", battle.areas))
+      hasFriendlyLightning("red", areas))
       ? createMatchFinisher(
           "red",
-          battle.entities,
-          battle.projectiles,
-          battle.areas,
-          { blue: battle.players.blue.crowns, red: battle.players.red.crowns },
+          entities,
+          projectiles,
+          areas,
+          { blue: battle.players.blue.crowns, red: p.crowns },
           battle.remaining,
           battle.time >= REGULATION_SECONDS,
           !battle.pacing,
@@ -90,45 +120,46 @@ export function thinkAI(battle: Battle) {
   const kingDefense = hasFreezeOrTornado
     ? createKingDefense(
         "red",
-        battle.entities,
-        battle.projectiles,
-        battle.areas,
+        entities,
+        projectiles,
+        areas,
         finisher?.baseline?.step,
-        battle.rulesVersion,
+        rulesVersion,
       )
     : undefined;
-  let spellTargets: Map<CardId, SpellTarget | undefined> | undefined;
+
+  let spellTargets: (SpellTarget | undefined)[] | undefined;
   let hasSpellTarget = false;
   let protection: SpellTarget | undefined;
   if (hasSpell) {
-    spellTargets = new Map();
-    for (let i = 0; i < affordable.length; i++) {
+    spellTargets = new Array<SpellTarget | undefined>(handLen);
+    for (let i = 0; i < affLen; i++) {
       const a = affordable[i];
       if (a.c.kind !== "spell") continue;
       const target = isDamageSpell(a.played)
         ? damageSpellTarget(
             a.played,
             "red",
-            battle.entities,
-            battle.projectiles,
-            battle.areas,
+            entities,
+            projectiles,
+            areas,
             a.cost ?? a.c.cost,
             kingDeadline,
             finisher,
-            battle.rulesVersion,
+            rulesVersion,
           )
         : areaSpellTarget(
             a.played,
             "red",
-            battle.entities,
-            battle.areas,
-            battle.projectiles,
+            entities,
+            areas,
+            projectiles,
             a.cost ?? a.c.cost,
             kingDeadline,
             finisher,
             kingDefense,
           );
-      spellTargets.set(a.id, target);
+      spellTargets[a.slot] = target;
       if (target) {
         hasSpellTarget = true;
         if (
@@ -145,14 +176,21 @@ export function thinkAI(battle: Battle) {
     // A lethal hit can still lose the match when its flight ends too late.
     // Compare the known pending attack only when an affordable defense exists.
     const deadline = protection.kingThreatStep ?? Infinity;
-    for (let i = 0; i < affordable.length; i++) {
+    for (let i = 0; i < affLen; i++) {
       const a = affordable[i];
-      const target = spellTargets.get(a.id);
+      const target = spellTargets[a.slot];
       if (!target) continue;
-      const king =
-        target.lethalTower === undefined
-          ? undefined
-          : battle.entities.find((e) => e.id === target.lethalTower && e.king);
+      let king: (typeof entities)[number] | undefined;
+      if (target.lethalTower !== undefined) {
+        const lid = target.lethalTower;
+        for (let k = 0; k < entities.length; k++) {
+          const e = entities[k];
+          if (e.id === lid && e.king) {
+            king = e;
+            break;
+          }
+        }
+      }
       if (
         target.matchDecisionStep !== undefined
           ? target.matchDecisionStep >= deadline
@@ -162,41 +200,39 @@ export function thinkAI(battle: Battle) {
               "red",
               king,
               target,
-              battle.projectiles,
-              battle.areas,
+              projectiles,
+              areas,
               deadline,
-              battle.entities,
+              entities,
             )
       )
-        spellTargets.set(a.id, {
+        spellTargets[a.slot] = {
           ...target,
           score: Math.min(target.score, protection.score - 1),
-        });
+        };
     }
   }
-  // Preserve the baseline policy for additional archive spells until they
-  // have dedicated targeting heuristics. Mirror uses its resolved card.
-  const optimizedSpell = (id: CardId) => isDamageSpell(id) || isAreaSpell(id);
-  const threats = defensiveThreats("red", battle.entities);
+
+  const threats = defensiveThreats("red", entities);
   let threat = threats[0];
-  let buildingLures: Map<CardId, Point | undefined> | undefined;
+  let buildingLures: (Point | undefined)[] | undefined;
   for (let ti = 0; ti < threats.length; ti++) {
     const enemy = threats[ti];
-    let lures: Map<CardId, Point | undefined> | undefined;
+    let lures: (Point | undefined)[] | undefined;
     let hasLure = false;
     if (hasNonCollectorBuilding) {
-      lures = new Map();
-      for (let i = 0; i < affordable.length; i++) {
+      lures = new Array<Point | undefined>(handLen);
+      for (let i = 0; i < affLen; i++) {
         const a = affordable[i];
         if (a.c.kind !== "building" || a.played === "elixir-collector") continue;
         const lure = buildingLureTarget(
           a.played,
           "red",
           enemy,
-          battle.entities,
+          entities,
           (point) => battle.canPlace("red", a.played, point.x, point.y).ok,
         );
-        lures.set(a.id, lure);
+        lures[a.slot] = lure;
         if (lure) hasLure = true;
       }
     }
@@ -205,7 +241,7 @@ export function thinkAI(battle: Battle) {
     // an affordable air response, defend the next supported push instead.
     let hasCounter = hasSpellTarget || hasLure;
     if (!hasCounter) {
-      for (let i = 0; i < affordable.length; i++) {
+      for (let i = 0; i < affLen; i++) {
         const a = affordable[i];
         if (
           a.c.kind !== "spell" &&
@@ -226,137 +262,150 @@ export function thinkAI(battle: Battle) {
   }
   if (!threat && p.elixir < 6 && battle.mode !== "training" && !hasSpellTarget)
     return;
-  const reinforcement = !threat
-    ? spawnerPlan({
-        team: "red",
-        cards: hand,
-        remaining: battle.remaining,
-        overtime: battle.time >= REGULATION_SECONDS,
-        entities: battle.entities,
-        projectiles: battle.projectiles,
-        areas: battle.areas,
-        legal: (card, point) => battle.canPlace("red", card, point.x, point.y).ok,
-      })
-    : undefined;
-  const currentPlacementPolicy = battle.rulesVersion >= 56;
+
+  const currentPlacementPolicy = rulesVersion >= 56;
+  const legalCard = (card: CardId, point: Point) =>
+    battle.canPlace("red", card, point.x, point.y).ok;
+  const overtime = battle.time >= REGULATION_SECONDS;
+  const remaining = battle.remaining;
+
+  const reinforcement =
+    !threat && hasSpawner
+      ? spawnerPlan({
+          team: "red",
+          cards: hand,
+          remaining,
+          overtime,
+          entities,
+          projectiles,
+          areas,
+          legal: legalCard,
+        })
+      : undefined;
   const siege =
-    !threat && currentPlacementPolicy
+    !threat && currentPlacementPolicy && hasSiege
       ? siegePlan({
           team: "red",
           cards: hand,
-          remaining: battle.remaining,
-          overtime: battle.time >= REGULATION_SECONDS,
-          entities: battle.entities,
-          projectiles: battle.projectiles,
-          areas: battle.areas,
-          legal: (card, point) =>
-            battle.canPlace("red", card, point.x, point.y).ok,
+          remaining,
+          overtime,
+          entities,
+          projectiles,
+          areas,
+          legal: legalCard,
         })
       : undefined;
   const graveyardPressure =
-    !threat && currentPlacementPolicy
+    !threat && currentPlacementPolicy && hasGraveyard
       ? graveyardPlan({
           team: "red",
           cards: hand,
-          remaining: battle.remaining,
-          entities: battle.entities,
-          projectiles: battle.projectiles,
-          areas: battle.areas,
-          legal: (card, point) =>
-            battle.canPlace("red", card, point.x, point.y).ok,
+          remaining,
+          entities,
+          projectiles,
+          areas,
+          legal: legalCard,
         })
       : undefined;
   const army =
-    !threat && currentPlacementPolicy
+    !threat && currentPlacementPolicy && hasArmy
       ? armyPlan({
           team: "red",
-          rulesVersion: battle.rulesVersion,
+          rulesVersion,
           cards: hand,
-          remaining: battle.remaining,
+          remaining,
           elixir: p.elixir,
           elixirRate: battle.multiplier / 2.8,
-          entities: battle.entities,
-          projectiles: battle.projectiles,
-          areas: battle.areas,
-          legal: (card, point) =>
-            battle.canPlace("red", card, point.x, point.y).ok,
+          entities,
+          projectiles,
+          areas,
+          legal: legalCard,
         })
       : undefined;
+
   let pressurePlan:
     | typeof reinforcement
     | typeof siege
     | typeof graveyardPressure
     | typeof army = reinforcement;
-  if (siege && (!pressurePlan || siege.requiredElixir < pressurePlan.requiredElixir))
+  if (
+    siege &&
+    (!pressurePlan || siege.requiredElixir < pressurePlan.requiredElixir)
+  )
     pressurePlan = siege;
   if (
     graveyardPressure &&
-    (!pressurePlan || graveyardPressure.requiredElixir < pressurePlan.requiredElixir)
+    (!pressurePlan ||
+      graveyardPressure.requiredElixir < pressurePlan.requiredElixir)
   )
     pressurePlan = graveyardPressure;
-  if (army && (!pressurePlan || army.requiredElixir < pressurePlan.requiredElixir))
+  if (
+    army &&
+    (!pressurePlan || army.requiredElixir < pressurePlan.requiredElixir)
+  )
     pressurePlan = army;
-  let collectors: Map<CardId, Point | undefined> | undefined;
+
+  let collectors: (Point | undefined)[] | undefined;
   let hasCollectorTarget = false;
   if (hasCollector) {
-    collectors = new Map();
-    for (let i = 0; i < affordable.length; i++) {
+    collectors = new Array<Point | undefined>(handLen);
+    for (let i = 0; i < affLen; i++) {
       const a = affordable[i];
       if (a.played !== "elixir-collector") continue;
       const target = collectorTarget({
         team: "red",
         elixir: p.elixir,
         cost: a.cost!,
-        remaining: battle.remaining,
-        overtime: battle.time >= REGULATION_SECONDS,
-        entities: battle.entities,
-        projectiles: battle.projectiles,
-        areas: battle.areas,
+        remaining,
+        overtime,
+        entities,
+        projectiles,
+        areas,
         legal: (point) => battle.canPlace("red", a.played, point.x, point.y).ok,
       });
-      collectors.set(a.id, target);
+      collectors[a.slot] = target;
       if (target) hasCollectorTarget = true;
     }
   }
-  let miners: Map<CardId, ReturnType<typeof minerTarget>> | undefined;
+  let miners: (ReturnType<typeof minerTarget> | undefined)[] | undefined;
   let hasHighMinerOrBarrel = false;
   if (!threat && currentPlacementPolicy && hasMiner) {
-    miners = new Map();
-    for (let i = 0; i < affordable.length; i++) {
+    miners = new Array(handLen);
+    for (let i = 0; i < affLen; i++) {
       const a = affordable[i];
       if (a.played !== "miner") continue;
       const target = minerTarget({
         team: "red",
         elixir: p.elixir,
         cost: a.cost!,
-        remaining: battle.remaining,
-        entities: battle.entities,
-        projectiles: battle.projectiles,
-        areas: battle.areas,
+        remaining,
+        entities,
+        projectiles,
+        areas,
         legal: (point) => battle.canPlace("red", a.played, point.x, point.y).ok,
       });
-      miners.set(a.id, target);
+      miners[a.slot] = target;
       if (target && (target.score > 4 || pressurePlan === army))
         hasHighMinerOrBarrel = true;
     }
   }
-  let barrels: Map<CardId, ReturnType<typeof barrelTarget>> | undefined;
+  let barrels: (ReturnType<typeof barrelTarget> | undefined)[] | undefined;
   if (!threat && currentPlacementPolicy && hasBarrel) {
-    barrels = new Map();
-    for (let i = 0; i < affordable.length; i++) {
+    barrels = new Array(handLen);
+    for (let i = 0; i < affLen; i++) {
       const a = affordable[i];
       if (a.played !== "goblin-barrel") continue;
       const target = barrelTarget({
         team: "red",
         elixir: p.elixir,
         cost: a.cost!,
-        remaining: battle.remaining,
-        entities: battle.entities,
-        projectiles: battle.projectiles,
-        areas: battle.areas,
+        remaining,
+        entities,
+        projectiles,
+        areas,
         legal: (point) => battle.canPlace("red", a.played, point.x, point.y).ok,
       });
-      barrels.set(a.id, target);
+      barrels[a.slot] = target;
       if (target && (target.score > 4 || pressurePlan === army))
         hasHighMinerOrBarrel = true;
     }
@@ -369,34 +418,33 @@ export function thinkAI(battle: Battle) {
     !hasHighMinerOrBarrel
   )
     return;
-  let bestEntry: (typeof affordable)[number] | undefined;
+
+  let bestEntry: HandEntry | undefined;
   let bestScore = -Infinity;
   let bestTarget: SpellTarget | undefined;
-  for (let i = 0; i < affordable.length; i++) {
+  for (let i = 0; i < affLen; i++) {
     const a = affordable[i];
     const jitter = battle.random() * 2;
     let score = jitter;
-    const target = spellTargets?.get(a.id);
+    const target = spellTargets?.[a.slot];
     if (a.played === "elixir-collector")
-      score = collectors?.get(a.id) ? 4 + jitter * 0.1 : -Infinity;
+      score = collectors?.[a.slot] ? 4 + jitter * 0.1 : -Infinity;
     else if (
       pressurePlan?.id === a.id &&
       p.elixir + 1e-6 >= pressurePlan.requiredElixir
     )
       score = 4 + jitter * 0.1;
-    else if (!threat && currentPlacementPolicy && a.played === "miner")
-      score = miners?.get(a.id)
-        ? miners.get(a.id)!.score + jitter * 0.1
-        : -Infinity;
-    else if (
+    else if (!threat && currentPlacementPolicy && a.played === "miner") {
+      const m = miners?.[a.slot];
+      score = m ? m.score + jitter * 0.1 : -Infinity;
+    } else if (
       !threat &&
       currentPlacementPolicy &&
       a.played === "goblin-barrel"
-    )
-      score = barrels?.get(a.id)
-        ? barrels.get(a.id)!.score + jitter * 0.1
-        : -Infinity;
-    else if (!threat && currentPlacementPolicy && a.played === "graveyard")
+    ) {
+      const b = barrels?.[a.slot];
+      score = b ? b.score + jitter * 0.1 : -Infinity;
+    } else if (!threat && currentPlacementPolicy && a.played === "graveyard")
       score = -Infinity;
     else if (!threat && currentPlacementPolicy && isArmyCard(a.played))
       score = -Infinity;
@@ -413,7 +461,7 @@ export function thinkAI(battle: Battle) {
         score += nearby > 2 ? 6 : -5;
         if (threat.hp < a.c.damage) score += 2;
       } else score -= 7;
-    } else if (buildingLures?.get(a.id))
+    } else if (buildingLures?.[a.slot])
       // A distraction buys time, but a direct air counter is preferable.
       score = 0.5 + jitter * 0.1;
     else if (threat) {
@@ -456,16 +504,21 @@ export function thinkAI(battle: Battle) {
       a.played === "graveyard" && pressurePlan?.id === a.id
         ? pressurePlan.point
         : undefined;
+    let fallbackTower: (typeof entities)[number] | undefined;
+    if (!graveyardPoint && !barrels?.[a.slot] && !bestTarget && !optimizedSpell(a.played) && !threat) {
+      for (let k = 0; k < entities.length; k++) {
+        const e = entities[k];
+        if (e.team === "blue" && e.kind === "tower" && !e.king && e.hp > 0) {
+          fallbackTower = e;
+          break;
+        }
+      }
+    }
     const target =
       graveyardPoint ??
-      barrels?.get(a.id)?.point ??
+      barrels?.[a.slot]?.point ??
       bestTarget ??
-      (!optimizedSpell(a.played)
-        ? (threat ??
-          battle.entities.find(
-            (e) => e.team === "blue" && e.kind === "tower" && !e.king && e.hp > 0,
-          ))
-        : undefined);
+      (!optimizedSpell(a.played) ? (threat ?? fallbackTower) : undefined);
     if (!target) return;
     x = target.x;
     y = target.y;
@@ -475,8 +528,8 @@ export function thinkAI(battle: Battle) {
       ? pressurePlan.point
       : undefined;
   if (a.c.kind === "building") {
-    const lure = buildingLures?.get(a.id);
-    const economy = collectors?.get(a.id);
+    const lure = buildingLures?.[a.slot];
+    const economy = collectors?.[a.slot];
     x =
       economy?.x ??
       pressurePoint?.x ??
@@ -488,7 +541,7 @@ export function thinkAI(battle: Battle) {
       lure?.y ??
       (a.played === "mortar" ? 14 : 10);
   }
-  const tunnel = miners?.get(a.id);
+  const tunnel = miners?.[a.slot];
   if (tunnel) {
     x = tunnel.point.x;
     y = tunnel.point.y;
@@ -507,17 +560,17 @@ export function thinkAI(battle: Battle) {
         ? minerInterceptTarget(
             "red",
             threat,
-            battle.entities,
+            entities,
             (point) => battle.canPlace("red", a.played, point.x, point.y).ok,
-            battle.areas,
+            areas,
           )
         : meleeInterceptTarget(
             a.played,
             "red",
             threat,
-            battle.entities,
+            entities,
             (point) => battle.canPlace("red", a.played, point.x, point.y).ok,
-            battle.areas,
+            areas,
           )
       : undefined;
   if (intercept) {
@@ -533,22 +586,18 @@ export function thinkAI(battle: Battle) {
   ) {
     // A building can still occupy the preferred tile when the deck cycles.
     // Try nearby legal tiles instead of wasting every subsequent decision.
-    const point = [
-      [0, 0],
-      [-2.5, 0],
-      [2.5, 0],
-      [0, -2.5],
-      [-2.5, -2.5],
-      [2.5, -2.5],
-    ]
-      .map(([dx, dy]) => ({
-        x: clamp(x + dx, 0.5, 17.5),
-        y: clamp(y + dy, 0.8, 14.2),
-      }))
-      .find((point) => battle.canPlace("red", a.played, point.x, point.y).ok);
-    if (!point) return;
-    x = point.x;
-    y = point.y;
+    let found = false;
+    for (let k = 0; k < 6; k++) {
+      const cx = clamp(x + FALLBACK_DX[k], 0.5, 17.5);
+      const cy = clamp(y + FALLBACK_DY[k], 0.8, 14.2);
+      if (battle.canPlace("red", a.played, cx, cy).ok) {
+        x = cx;
+        y = cy;
+        found = true;
+        break;
+      }
+    }
+    if (!found) return;
   }
   battle.play("red", a.slot, x, y);
 }

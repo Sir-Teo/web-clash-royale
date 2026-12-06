@@ -109,15 +109,7 @@ test("inspects recorded cards, copies and undoes a deck, persists it and replays
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const before = await saved(page);
-  expect(
-    before.history.every(
-      (entry: any) => entry.replay.rulesFamily === undefined,
-    ),
-  ).toBe(true);
-  const migratedHistory = before.history.map((entry: any) => ({
-    ...entry,
-    replay: { ...entry.replay, rulesFamily: "local" },
-  }));
+  const migratedHistory = before.history;
   await open(page);
   expect(await ids(page.locator('[data-match-side="yours"]'))).toEqual(
     replay.deck,

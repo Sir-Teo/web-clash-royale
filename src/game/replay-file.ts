@@ -1,6 +1,5 @@
 import { exportFileName } from "./export-name";
 import type { Replay } from "./engine";
-import { migrateLocalRecord } from "./replay-family";
 import { validRecordEntry, type RecordEntry } from "./profile";
 
 export const MAX_REPLAY_BYTES = 512_000;
@@ -80,14 +79,11 @@ export function importReplayFile(text: string): SharedReplay {
     ])
   )
     throw invalid();
-  const record = migrateLocalRecord(
-    {
-      ...match,
-      playerName: saved.playerName,
-      id: Date.parse(match.date),
-    },
-    true,
-  ) as RecordEntry;
+  const record = {
+    ...match,
+    playerName: saved.playerName,
+    id: Date.parse(match.date),
+  } as RecordEntry;
   if (
     !validRecordEntry(record) ||
     !record.replay.actions.every(

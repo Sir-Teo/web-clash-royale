@@ -118,10 +118,17 @@ function setup() {
   const selectedScene = (
     document.querySelector("#scenario") as HTMLSelectElement
   ).value;
-  battle = new Battle(selectedScene === "rage" ? {
-    replay: { rulesFamily: "local", version: 5, seed: 12, mode: "classic",
-      deck: STARTER_DECK, enemyDeck: STARTER_DECK, actions: [], duration: 0 },
-  } : { seed: selectedScene === "ai-lightning-combo" ? 8 : selectedScene === "ai-lightning-followup" ? 1 : selectedScene === "ai-spells-mirror" ? 2 : 12, ai: selectedScene.startsWith("ai-") });
+  battle = new Battle({
+    seed:
+      selectedScene === "ai-lightning-combo"
+        ? 8
+        : selectedScene === "ai-lightning-followup"
+          ? 1
+          : selectedScene === "ai-spells-mirror"
+            ? 2
+            : 12,
+    ai: selectedScene.startsWith("ai-"),
+  });
   if (selectedScene === "ai-miner-defense-legal") battle = new Battle({ seed: 73, ai: true,
     deck: ["hog-rider", "knight", "archers", "skeletons", "goblins", "fireball", "zap", "cannon"],
     enemyDeck: ["miner", "pekka", "three-musketeers", "golem", "rocket", "lightning", "freeze", "balloon"],
@@ -1470,7 +1477,23 @@ document.querySelector("#reset")!.addEventListener("click", setup);
 document.querySelector("#electro-mode")!.addEventListener("change", setup);
 document.querySelector("#warm-sprite-cache")!.addEventListener("click", () => {
   const library = (arena as any).sprites;
-  for (const id of ["inferno-dragon", "electro-wizard", "sparky", "ice-wizard", "golem", "executioner"]) {
+  for (const id of [
+    "inferno-dragon",
+    "electro-wizard",
+    "sparky",
+    "ice-wizard",
+    "golem",
+    "executioner",
+    "battle-ram",
+    "princess",
+    "night-witch",
+    "ice-golem",
+    "royal-giant",
+    "wizard",
+    "golemite",
+    "miner",
+    "ice-spirit",
+  ]) {
     const asset = library.assets.get(id);
     if (asset) for (let frame = 0; frame < asset.data.frames.length; frame++) spriteGeometry(asset, frame);
   }

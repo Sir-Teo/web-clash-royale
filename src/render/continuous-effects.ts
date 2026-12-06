@@ -3,7 +3,7 @@ import golem from "../game/golem-data.json" with { type: "json" };
 import iceSpirit from "../game/ice-spirit-data.json" with { type: "json" };
 import fireSpirits from "../game/fire-spirits-data.json" with { type: "json" };
 import infernoTower from "../game/inferno-tower-data.json" with { type: "json" };
-import definitions from "./destruction-data.json";
+import definitions from "./destruction-data.json" with { type: "json" };
 import { continuousEffect } from "./destruction";
 import type { ContinuousEffect } from "./destruction";
 

@@ -15,7 +15,6 @@ import { balloonBombProfile } from "./balloon-bomb";
 import { chargeRange, chargedAttackDamage, resetMovement } from "./charge";
 import { advanceMovement } from "./movement";
 import { isPlayableCard } from "./playable-cards";
-import { LOCAL_REPLAY_CARDS } from "./replay-family";
 import { captureReplayState } from "./replay-checkpoint";
 import { CARD_MAP, LEGACY_BALLOON_STATS, LEGACY_BUILDING_STATS, LEGACY_CARD_SPLASH, LEGACY_CARD_STATS, LEGACY_CARD_VITALS, STARTER_DECK } from "./cards";
 import type { CardId } from "./cards";
@@ -317,7 +316,7 @@ export interface Action extends Point {
 }
 export interface Replay {
   perspective?: Team;
-  rulesFamily?: "local" | "origin";
+  rulesFamily?: "origin";
   version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 60 | 61 | 62 | 63 | 64 | 65 | 66;
   seed: number;
   mode: Mode;
@@ -890,7 +889,7 @@ export class Battle {
   readonly mode: Mode;
   readonly deck: CardId[];
   readonly enemyDeck: CardId[];
-  readonly rulesFamily: "local" | "origin" = "origin";
+  readonly rulesFamily: "origin" = "origin";
   readonly rulesVersion: Replay["version"];
   pacing?: MatchPacing;
   /** Rules 31 world layout; snapshots also preserve older hosts' policy. */
@@ -948,6 +947,8 @@ export class Battle {
   private redMaxY = -Infinity;
   private idDirSlots = new Int32Array(256);
   private idDirStamp = new Int32Array(256);
+  private idDirEntity: (Entity | undefined)[] = [];
+  private idDirMeta: (CardHotMeta | undefined)[] = [];
   private idHashUsed = false;
   private idHashKeys = new Float64Array(256);
   private idHashSlots = new Int32Array(256);
@@ -968,34 +969,40 @@ export class Battle {
   private redPrincess0: Entity | undefined;
   private redPrincess1: Entity | undefined;
   private redPrincessCount = 0;
+  private lastAcquiredInRange = false;
   private blueX = new Float64Array(64);
   private blueY = new Float64Array(64);
   private blueR = new Float64Array(64);
   private blueFlags = new Uint8Array(64);
-  private blueMaskBuilt = false;
-  private blueMaskWords = 0;
-  private blueXMask = new Uint32Array(18 * 4);
-  private blueYMask = new Uint32Array(32 * 4);
-  private blueXOcc = new Uint32Array(4);
-  private blueYOcc = new Uint32Array(4);
-  private blueLiveMask = new Uint32Array(4);
-  private blueLiveGroundMask = new Uint32Array(4);
-  private blueCellX = new Int8Array(64);
-  private blueCellY = new Int8Array(64);
+  private blueColBuilt = false;
+  private blueColOccCount = 0;
+  private blueColStart = new Int32Array(37);
+  private blueColOcc = new Int8Array(36);
+  private blueColX = new Float64Array(64);
+  private blueColY = new Float64Array(64);
+  private blueColR = new Float64Array(64);
+  private blueColFlags = new Uint8Array(64);
+  private blueColSlot = new Int32Array(64);
+  private blueSlotPos = new Int32Array(64);
+  private blueColIdx = new Int8Array(64);
   private redX = new Float64Array(64);
   private redY = new Float64Array(64);
   private redR = new Float64Array(64);
   private redFlags = new Uint8Array(64);
-  private redMaskBuilt = false;
-  private redMaskWords = 0;
-  private redXMask = new Uint32Array(18 * 4);
-  private redYMask = new Uint32Array(32 * 4);
-  private redXOcc = new Uint32Array(4);
-  private redYOcc = new Uint32Array(4);
-  private redLiveMask = new Uint32Array(4);
-  private redLiveGroundMask = new Uint32Array(4);
-  private redCellX = new Int8Array(64);
-  private redCellY = new Int8Array(64);
+  private redColBuilt = false;
+  private redColOccCount = 0;
+  private redColStart = new Int32Array(37);
+  private redColOcc = new Int8Array(36);
+  private redColX = new Float64Array(64);
+  private redColY = new Float64Array(64);
+  private redColR = new Float64Array(64);
+  private redColFlags = new Uint8Array(64);
+  private redColSlot = new Int32Array(64);
+  private redSlotPos = new Int32Array(64);
+  private redColIdx = new Int8Array(64);
+  private colScratchCounts = new Int32Array(36);
+  private denseTieIdx = new Int32Array(64);
+  private denseTieScore = new Float64Array(64);
   private entityTeamSlot = new Int32Array(128);
   private sepUnits: Entity[] = [];
   private sepGround: Entity[] = [];
@@ -1006,26 +1013,16 @@ export class Battle {
   private sepX = new Float64Array(128);
   private sepY = new Float64Array(128);
   private sepR = new Float64Array(128);
-  private sepXMask = new Uint32Array(18 * 4);
+  private sepXMask = new Uint32Array(32 * 4);
   private sepYMask = new Uint32Array(32 * 4);
-  private sepXOcc = new Uint32Array(4);
-  private sepYOcc = new Uint32Array(4);
   private sepCellX = new Int8Array(128);
   private sepCellY = new Int8Array(128);
   private readonly runThink?: (battle: Battle) => void;
   constructor(options: EngineOptions = {}) {
     this.runThink = options.think;
     const family = options.replay?.rulesFamily;
-    if (family !== undefined && family !== "local" && family !== "origin")
+    if (family !== undefined && family !== "origin")
       throw new Error("Unknown replay rules family.");
-    if (family === "local") {
-      const replay = options.replay!;
-      if (!Number.isInteger(replay.version) || replay.version < 1 || replay.version > 5)
-        throw new Error("Local replay rules support versions 1 through 5.");
-      if ([...replay.deck, ...replay.enemyDeck, ...replay.actions.map((action) => action.card)]
-        .some((card) => !LOCAL_REPLAY_CARDS.has(card)))
-        throw new Error("Local replay contains a card outside its historical roster.");
-    }
     const r = options.replay;
     if (r?.actions.some((action) => !isPlayableCard(action.card)))
       throw new Error("Replay contains an unplayable card.");
@@ -1076,8 +1073,7 @@ export class Battle {
     this.players = { blue: player(this.deck), red: player(this.enemyDeck) };
     for (const site of towerSites(this.nativeTowerLayout))
       this.makeTower(site.team, site.x, site.y, site.king, site.lane);
-    if (r?.rulesFamily !== "local" && this.replayDuration === 0)
-      this.applyReplayActions();
+    if (this.replayDuration === 0) this.applyReplayActions();
   }
   private validateDeck(deck: CardId[]) {
     if (
@@ -1713,21 +1709,23 @@ export class Battle {
     const nx = new Float64Array(cap),
       ny = new Float64Array(cap),
       nr = new Float64Array(cap),
-      nf = new Uint8Array(cap),
-      ncx = new Int8Array(cap),
-      ncy = new Int8Array(cap);
+      nf = new Uint8Array(cap);
     nx.set(this.blueX);
     ny.set(this.blueY);
     nr.set(this.blueR);
     nf.set(this.blueFlags);
-    ncx.set(this.blueCellX);
-    ncy.set(this.blueCellY);
     this.blueX = nx;
     this.blueY = ny;
     this.blueR = nr;
     this.blueFlags = nf;
-    this.blueCellX = ncx;
-    this.blueCellY = ncy;
+    this.blueColX = new Float64Array(cap);
+    this.blueColY = new Float64Array(cap);
+    this.blueColR = new Float64Array(cap);
+    this.blueColFlags = new Uint8Array(cap);
+    this.blueColSlot = new Int32Array(cap);
+    this.blueSlotPos = new Int32Array(cap);
+    this.blueColIdx = new Int8Array(cap);
+    this.blueColBuilt = false;
   }
   private growRedBuffers(minSize: number) {
     let cap = this.redX.length;
@@ -1735,21 +1733,23 @@ export class Battle {
     const nx = new Float64Array(cap),
       ny = new Float64Array(cap),
       nr = new Float64Array(cap),
-      nf = new Uint8Array(cap),
-      ncx = new Int8Array(cap),
-      ncy = new Int8Array(cap);
+      nf = new Uint8Array(cap);
     nx.set(this.redX);
     ny.set(this.redY);
     nr.set(this.redR);
     nf.set(this.redFlags);
-    ncx.set(this.redCellX);
-    ncy.set(this.redCellY);
     this.redX = nx;
     this.redY = ny;
     this.redR = nr;
     this.redFlags = nf;
-    this.redCellX = ncx;
-    this.redCellY = ncy;
+    this.redColX = new Float64Array(cap);
+    this.redColY = new Float64Array(cap);
+    this.redColR = new Float64Array(cap);
+    this.redColFlags = new Uint8Array(cap);
+    this.redColSlot = new Int32Array(cap);
+    this.redSlotPos = new Int32Array(cap);
+    this.redColIdx = new Int8Array(cap);
+    this.redColBuilt = false;
   }
   private ensureDirectId(id: number) {
     let cap = this.idDirSlots.length;
@@ -1805,117 +1805,93 @@ export class Battle {
     slots[h] = entityIdx;
     stamp[h] = gen;
   }
-  private buildTeamMask(isBlue: boolean) {
+  private buildTeamCols(isBlue: boolean) {
+    const len = isBlue ? this.blueEntities.length : this.redEntities.length;
+    const xs = isBlue ? this.blueX : this.redX;
+    const ys = isBlue ? this.blueY : this.redY;
+    const rs = isBlue ? this.blueR : this.redR;
+    const flags = isBlue ? this.blueFlags : this.redFlags;
+    const colStart = isBlue ? this.blueColStart : this.redColStart;
+    const occCols = isBlue ? this.blueColOcc : this.redColOcc;
+    const colX = isBlue ? this.blueColX : this.redColX;
+    const colY = isBlue ? this.blueColY : this.redColY;
+    const colR = isBlue ? this.blueColR : this.redColR;
+    const colFlags = isBlue ? this.blueColFlags : this.redColFlags;
+    const colSlot = isBlue ? this.blueColSlot : this.redColSlot;
+    const slotPos = isBlue ? this.blueSlotPos : this.redSlotPos;
+    const colIdx = isBlue ? this.blueColIdx : this.redColIdx;
+    const counts = this.colScratchCounts;
+    counts.fill(0);
+    for (let i = 0; i < len; i++) {
+      if ((flags[i] & 4) !== 0) {
+        colIdx[i] = -1;
+        slotPos[i] = -1;
+        continue;
+      }
+      const x = xs[i];
+      const c = x <= 0 ? 0 : x >= 18 ? 35 : (x * 2) | 0;
+      colIdx[i] = c;
+      counts[c]++;
+    }
+    let off = 0;
+    let occCount = 0;
+    for (let c = 0; c < 36; c++) {
+      colStart[c] = off;
+      const cnt = counts[c];
+      if (cnt > 0) {
+        occCols[occCount++] = c;
+        counts[c] = off;
+        off += cnt;
+      }
+    }
+    colStart[36] = off;
+    for (let i = 0; i < len; i++) {
+      const c = colIdx[i];
+      if (c < 0) continue;
+      const p = counts[c]++;
+      colX[p] = xs[i];
+      colY[p] = ys[i];
+      colR[p] = rs[i];
+      colFlags[p] = flags[i];
+      colSlot[p] = i;
+      slotPos[i] = p;
+    }
+    for (let o = 0; o < occCount; o++) {
+      const c = occCols[o];
+      const s = colStart[c];
+      const e = colStart[c + 1];
+      for (let a = s + 1; a < e; a++) {
+        const ky = colY[a];
+        if (ky >= colY[a - 1]) continue;
+        const kx = colX[a],
+          kr = colR[a],
+          kf = colFlags[a],
+          ks = colSlot[a];
+        let b = a - 1;
+        while (b >= s && colY[b] > ky) {
+          const bs = colSlot[b];
+          colX[b + 1] = colX[b];
+          colY[b + 1] = colY[b];
+          colR[b + 1] = colR[b];
+          colFlags[b + 1] = colFlags[b];
+          colSlot[b + 1] = bs;
+          slotPos[bs] = b + 1;
+          b--;
+        }
+        colX[b + 1] = kx;
+        colY[b + 1] = ky;
+        colR[b + 1] = kr;
+        colFlags[b + 1] = kf;
+        colSlot[b + 1] = ks;
+        slotPos[ks] = b + 1;
+      }
+    }
     if (isBlue) {
-      const len = this.blueEntities.length;
-      const words = (len + 31) >>> 5;
-      const xMaskSize = words * 18;
-      const yMaskSize = words << 5;
-      if (this.blueXMask.length < xMaskSize) {
-        this.blueXMask = new Uint32Array(xMaskSize);
-        this.blueYMask = new Uint32Array(yMaskSize);
-      } else {
-        this.blueXMask.fill(0, 0, xMaskSize);
-        this.blueYMask.fill(0, 0, yMaskSize);
-      }
-      if (this.blueLiveMask.length < words) {
-        this.blueLiveMask = new Uint32Array(words);
-        this.blueLiveGroundMask = new Uint32Array(words);
-        this.blueXOcc = new Uint32Array(words);
-        this.blueYOcc = new Uint32Array(words);
-      } else {
-        this.blueLiveMask.fill(0, 0, words);
-        this.blueLiveGroundMask.fill(0, 0, words);
-        this.blueXOcc.fill(0, 0, words);
-        this.blueYOcc.fill(0, 0, words);
-      }
-      const xs = this.blueX,
-        ys = this.blueY,
-        flags = this.blueFlags,
-        xm = this.blueXMask,
-        ym = this.blueYMask,
-        xo = this.blueXOcc,
-        yo = this.blueYOcc,
-        lm = this.blueLiveMask,
-        lgm = this.blueLiveGroundMask,
-        cellX = this.blueCellX,
-        cellY = this.blueCellY;
-      for (let i = 0; i < len; i++) {
-        const x = xs[i],
-          y = ys[i];
-        const cx = x < 0 ? 0 : x >= 18 ? 17 : x | 0;
-        const cy = y < 0 ? 0 : y >= 32 ? 31 : y | 0;
-        cellX[i] = cx;
-        cellY[i] = cy;
-        const w = i >>> 5;
-        const bit = 1 << (i & 31);
-        xm[w * 18 + cx] |= bit;
-        ym[(w << 5) + cy] |= bit;
-        xo[w] |= 1 << cx;
-        yo[w] |= 1 << cy;
-        const f = flags[i];
-        if ((f & 4) === 0) {
-          lm[w] |= bit;
-          if ((f & 1) === 0) lgm[w] |= bit;
-        }
-      }
-      this.blueMaskWords = words;
-      this.blueMaskBuilt = true;
+      this.blueColOccCount = occCount;
+      this.blueColBuilt = true;
     } else {
-      const len = this.redEntities.length;
-      const words = (len + 31) >>> 5;
-      const xMaskSize = words * 18;
-      const yMaskSize = words << 5;
-      if (this.redXMask.length < xMaskSize) {
-        this.redXMask = new Uint32Array(xMaskSize);
-        this.redYMask = new Uint32Array(yMaskSize);
-      } else {
-        this.redXMask.fill(0, 0, xMaskSize);
-        this.redYMask.fill(0, 0, yMaskSize);
-      }
-      if (this.redLiveMask.length < words) {
-        this.redLiveMask = new Uint32Array(words);
-        this.redLiveGroundMask = new Uint32Array(words);
-        this.redXOcc = new Uint32Array(words);
-        this.redYOcc = new Uint32Array(words);
-      } else {
-        this.redLiveMask.fill(0, 0, words);
-        this.redLiveGroundMask.fill(0, 0, words);
-        this.redXOcc.fill(0, 0, words);
-        this.redYOcc.fill(0, 0, words);
-      }
-      const xs = this.redX,
-        ys = this.redY,
-        flags = this.redFlags,
-        xm = this.redXMask,
-        ym = this.redYMask,
-        xo = this.redXOcc,
-        yo = this.redYOcc,
-        lm = this.redLiveMask,
-        lgm = this.redLiveGroundMask,
-        cellX = this.redCellX,
-        cellY = this.redCellY;
-      for (let i = 0; i < len; i++) {
-        const x = xs[i],
-          y = ys[i];
-        const cx = x < 0 ? 0 : x >= 18 ? 17 : x | 0;
-        const cy = y < 0 ? 0 : y >= 32 ? 31 : y | 0;
-        cellX[i] = cx;
-        cellY[i] = cy;
-        const w = i >>> 5;
-        const bit = 1 << (i & 31);
-        xm[w * 18 + cx] |= bit;
-        ym[(w << 5) + cy] |= bit;
-        xo[w] |= 1 << cx;
-        yo[w] |= 1 << cy;
-        const f = flags[i];
-        if ((f & 4) === 0) {
-          lm[w] |= bit;
-          if ((f & 1) === 0) lgm[w] |= bit;
-        }
-      }
-      this.redMaskWords = words;
-      this.redMaskBuilt = true;
+      this.redColOccCount = occCount;
+      this.redColBuilt = true;
     }
   }
   private markStepEntityDead(e: Entity) {
@@ -1925,6 +1901,7 @@ export class Battle {
     let entityIdx = -1;
     if ((id >>> 0) < this.idDirSlots.length && (id | 0) === id) {
       if (this.idDirStamp[id] === this.idHashGen) entityIdx = this.idDirSlots[id];
+      if (id < this.idDirEntity.length) this.idDirEntity[id] = undefined;
     } else if (this.idHashUsed) {
       const keys = this.idHashKeys;
       const stamp = this.idHashStamp;
@@ -1941,24 +1918,21 @@ export class Battle {
     }
     if (entityIdx < 0) return;
     const slot = this.entityTeamSlot[entityIdx];
-    const isBlue = e.team === "blue";
-    if (isBlue) {
+    if (e.team === "blue") {
       this.blueFlags[slot] |= 4;
-      if (!this.blueMaskBuilt) return;
-      const w = slot >>> 5;
-      if (w < this.blueMaskWords) {
-        const invBit = ~(1 << (slot & 31));
-        this.blueLiveMask[w] &= invBit;
-        this.blueLiveGroundMask[w] &= invBit;
+      if (!this.blueColBuilt) return;
+      const pos = this.blueSlotPos[slot];
+      if (pos >= 0) {
+        this.blueColFlags[pos] |= 4;
+        this.blueSlotPos[slot] = -1;
       }
     } else {
       this.redFlags[slot] |= 4;
-      if (!this.redMaskBuilt) return;
-      const w = slot >>> 5;
-      if (w < this.redMaskWords) {
-        const invBit = ~(1 << (slot & 31));
-        this.redLiveMask[w] &= invBit;
-        this.redLiveGroundMask[w] &= invBit;
+      if (!this.redColBuilt) return;
+      const pos = this.redSlotPos[slot];
+      if (pos >= 0) {
+        this.redColFlags[pos] |= 4;
+        this.redSlotPos[slot] = -1;
       }
     }
   }
@@ -2011,26 +1985,10 @@ export class Battle {
         if (entity.x > this.blueMaxX) this.blueMaxX = entity.x;
         if (entity.y < this.blueMinY) this.blueMinY = entity.y;
         if (entity.y > this.blueMaxY) this.blueMaxY = entity.y;
-      }
-      if (this.blueMaskBuilt) {
-        const w = slot >>> 5;
-        if (w < this.blueMaskWords) {
-          const cx = entity.x < 0 ? 0 : entity.x >= 18 ? 17 : entity.x | 0;
-          const cy = entity.y < 0 ? 0 : entity.y >= 32 ? 31 : entity.y | 0;
-          this.blueCellX[slot] = cx;
-          this.blueCellY[slot] = cy;
-          const bit = 1 << (slot & 31);
-          this.blueXMask[w * 18 + cx] |= bit;
-          this.blueYMask[(w << 5) + cy] |= bit;
-          this.blueXOcc[w] |= 1 << cx;
-          this.blueYOcc[w] |= 1 << cy;
-          if (entity.hp > 0) {
-            this.blueLiveMask[w] |= bit;
-            if ((flags & 1) === 0) this.blueLiveGroundMask[w] |= bit;
-          }
-        } else {
-          this.blueMaskBuilt = false;
-        }
+        this.blueColBuilt = false;
+      } else if (this.blueColBuilt) {
+        this.blueSlotPos[slot] = -1;
+        this.blueColIdx[slot] = -1;
       }
       if (entity.kind !== "troop") {
         this.blueBuildings.push(entity);
@@ -2060,26 +2018,10 @@ export class Battle {
         if (entity.x > this.redMaxX) this.redMaxX = entity.x;
         if (entity.y < this.redMinY) this.redMinY = entity.y;
         if (entity.y > this.redMaxY) this.redMaxY = entity.y;
-      }
-      if (this.redMaskBuilt) {
-        const w = slot >>> 5;
-        if (w < this.redMaskWords) {
-          const cx = entity.x < 0 ? 0 : entity.x >= 18 ? 17 : entity.x | 0;
-          const cy = entity.y < 0 ? 0 : entity.y >= 32 ? 31 : entity.y | 0;
-          this.redCellX[slot] = cx;
-          this.redCellY[slot] = cy;
-          const bit = 1 << (slot & 31);
-          this.redXMask[w * 18 + cx] |= bit;
-          this.redYMask[(w << 5) + cy] |= bit;
-          this.redXOcc[w] |= 1 << cx;
-          this.redYOcc[w] |= 1 << cy;
-          if (entity.hp > 0) {
-            this.redLiveMask[w] |= bit;
-            if ((flags & 1) === 0) this.redLiveGroundMask[w] |= bit;
-          }
-        } else {
-          this.redMaskBuilt = false;
-        }
+        this.redColBuilt = false;
+      } else if (this.redColBuilt) {
+        this.redSlotPos[slot] = -1;
+        this.redColIdx[slot] = -1;
       }
       if (entity.kind !== "troop") {
         this.redBuildings.push(entity);
@@ -2108,30 +2050,55 @@ export class Battle {
       if (ex > this.blueMaxX) this.blueMaxX = ex;
       if (ey < this.blueMinY) this.blueMinY = ey;
       if (ey > this.blueMaxY) this.blueMaxY = ey;
-      if (this.blueMaskBuilt) {
-        const cx = ex < 0 ? 0 : ex >= 18 ? 17 : ex | 0;
-        const ocx = this.blueCellX[slot];
-        if (cx !== ocx) {
-          const w = slot >>> 5;
-          const bit = 1 << (slot & 31);
-          const xOff = w * 18;
-          if ((this.blueXMask[xOff + ocx] ^= bit) === 0)
-            this.blueXOcc[w] ^= 1 << ocx;
-          this.blueXMask[xOff + cx] |= bit;
-          this.blueXOcc[w] |= 1 << cx;
-          this.blueCellX[slot] = cx;
-        }
-        const cy = ey < 0 ? 0 : ey >= 32 ? 31 : ey | 0;
-        const ocy = this.blueCellY[slot];
-        if (cy !== ocy) {
-          const w = slot >>> 5;
-          const bit = 1 << (slot & 31);
-          const yOff = w << 5;
-          if ((this.blueYMask[yOff + ocy] ^= bit) === 0)
-            this.blueYOcc[w] ^= 1 << ocy;
-          this.blueYMask[yOff + cy] |= bit;
-          this.blueYOcc[w] |= 1 << cy;
-          this.blueCellY[slot] = cy;
+      if (this.blueColBuilt) {
+        const pos = this.blueSlotPos[slot];
+        if (pos >= 0) {
+          const c = ex <= 0 ? 0 : ex >= 18 ? 35 : (ex * 2) | 0;
+          if (c !== this.blueColIdx[slot]) {
+            this.blueColBuilt = false;
+          } else {
+            const colX = this.blueColX,
+              colY = this.blueColY,
+              colR = this.blueColR,
+              colFlags = this.blueColFlags,
+              colSlot = this.blueColSlot,
+              slotPos = this.blueSlotPos;
+            const s = this.blueColStart[c],
+              end = this.blueColStart[c + 1];
+            colX[pos] = ex;
+            colY[pos] = ey;
+            if ((pos > s && colY[pos - 1] > ey) || (pos + 1 < end && colY[pos + 1] < ey)) {
+              const r = colR[pos],
+                f = colFlags[pos];
+              let p = pos;
+              while (p > s && colY[p - 1] > ey) {
+                const os = colSlot[p - 1];
+                colX[p] = colX[p - 1];
+                colY[p] = colY[p - 1];
+                colR[p] = colR[p - 1];
+                colFlags[p] = colFlags[p - 1];
+                colSlot[p] = os;
+                slotPos[os] = p;
+                p--;
+              }
+              while (p + 1 < end && colY[p + 1] < ey) {
+                const os = colSlot[p + 1];
+                colX[p] = colX[p + 1];
+                colY[p] = colY[p + 1];
+                colR[p] = colR[p + 1];
+                colFlags[p] = colFlags[p + 1];
+                colSlot[p] = os;
+                slotPos[os] = p;
+                p++;
+              }
+              colX[p] = ex;
+              colY[p] = ey;
+              colR[p] = r;
+              colFlags[p] = f;
+              colSlot[p] = slot;
+              slotPos[slot] = p;
+            }
+          }
         }
       }
     } else {
@@ -2141,30 +2108,55 @@ export class Battle {
       if (ex > this.redMaxX) this.redMaxX = ex;
       if (ey < this.redMinY) this.redMinY = ey;
       if (ey > this.redMaxY) this.redMaxY = ey;
-      if (this.redMaskBuilt) {
-        const cx = ex < 0 ? 0 : ex >= 18 ? 17 : ex | 0;
-        const ocx = this.redCellX[slot];
-        if (cx !== ocx) {
-          const w = slot >>> 5;
-          const bit = 1 << (slot & 31);
-          const xOff = w * 18;
-          if ((this.redXMask[xOff + ocx] ^= bit) === 0)
-            this.redXOcc[w] ^= 1 << ocx;
-          this.redXMask[xOff + cx] |= bit;
-          this.redXOcc[w] |= 1 << cx;
-          this.redCellX[slot] = cx;
-        }
-        const cy = ey < 0 ? 0 : ey >= 32 ? 31 : ey | 0;
-        const ocy = this.redCellY[slot];
-        if (cy !== ocy) {
-          const w = slot >>> 5;
-          const bit = 1 << (slot & 31);
-          const yOff = w << 5;
-          if ((this.redYMask[yOff + ocy] ^= bit) === 0)
-            this.redYOcc[w] ^= 1 << ocy;
-          this.redYMask[yOff + cy] |= bit;
-          this.redYOcc[w] |= 1 << cy;
-          this.redCellY[slot] = cy;
+      if (this.redColBuilt) {
+        const pos = this.redSlotPos[slot];
+        if (pos >= 0) {
+          const c = ex <= 0 ? 0 : ex >= 18 ? 35 : (ex * 2) | 0;
+          if (c !== this.redColIdx[slot]) {
+            this.redColBuilt = false;
+          } else {
+            const colX = this.redColX,
+              colY = this.redColY,
+              colR = this.redColR,
+              colFlags = this.redColFlags,
+              colSlot = this.redColSlot,
+              slotPos = this.redSlotPos;
+            const s = this.redColStart[c],
+              end = this.redColStart[c + 1];
+            colX[pos] = ex;
+            colY[pos] = ey;
+            if ((pos > s && colY[pos - 1] > ey) || (pos + 1 < end && colY[pos + 1] < ey)) {
+              const r = colR[pos],
+                f = colFlags[pos];
+              let p = pos;
+              while (p > s && colY[p - 1] > ey) {
+                const os = colSlot[p - 1];
+                colX[p] = colX[p - 1];
+                colY[p] = colY[p - 1];
+                colR[p] = colR[p - 1];
+                colFlags[p] = colFlags[p - 1];
+                colSlot[p] = os;
+                slotPos[os] = p;
+                p--;
+              }
+              while (p + 1 < end && colY[p + 1] < ey) {
+                const os = colSlot[p + 1];
+                colX[p] = colX[p + 1];
+                colY[p] = colY[p + 1];
+                colR[p] = colR[p + 1];
+                colFlags[p] = colFlags[p + 1];
+                colSlot[p] = os;
+                slotPos[os] = p;
+                p++;
+              }
+              colX[p] = ex;
+              colY[p] = ey;
+              colR[p] = r;
+              colFlags[p] = f;
+              colSlot[p] = slot;
+              slotPos[slot] = p;
+            }
+          }
         }
       }
     }
@@ -2197,8 +2189,8 @@ export class Battle {
   private beginStepIndex() {
     this.stepActive = true;
     this.stepPositionsDirty = false;
-    this.blueMaskBuilt = false;
-    this.redMaskBuilt = false;
+    this.blueColBuilt = false;
+    this.redColBuilt = false;
     this.idHashUsed = false;
     const entities = this.entities;
     const len = entities.length;
@@ -2261,14 +2253,30 @@ export class Battle {
     let dirSlots = this.idDirSlots;
     let dirStamp = this.idDirStamp;
     let dirCap = dirSlots.length;
+    const dirEntity = this.idDirEntity;
+    const dirMeta = this.idDirMeta;
     const gen = this.idHashGen;
     const teamSlot = this.entityTeamSlot;
     for (let i = 0; i < len; i++) {
       const entity = entities[i];
       const id = entity.id;
+      const kind = entity.kind;
+      let meta: CardHotMeta | undefined;
       if ((id >>> 0) < dirCap && (id | 0) === id) {
         dirSlots[id] = i;
         dirStamp[id] = gen;
+        if (dirEntity[id] === entity) {
+          meta = dirMeta[id];
+        } else {
+          meta =
+            kind !== "tower"
+              ? CARD_META[entity.card]
+              : entity.king
+                ? KING_PROFILE_META
+                : PRINCESS_PROFILE_META;
+          dirEntity[id] = entity;
+          dirMeta[id] = meta;
+        }
       } else if ((id >>> 0) < DIRECT_ID_MAX && (id | 0) === id) {
         this.ensureDirectId(id);
         dirSlots = this.idDirSlots;
@@ -2276,23 +2284,33 @@ export class Battle {
         dirCap = dirSlots.length;
         dirSlots[id] = i;
         dirStamp[id] = gen;
+        meta =
+          kind !== "tower"
+            ? CARD_META[entity.card]
+            : entity.king
+              ? KING_PROFILE_META
+              : PRINCESS_PROFILE_META;
+        dirEntity[id] = entity;
+        dirMeta[id] = meta;
       } else {
         if (!this.idHashUsed) {
           this.ensureIdHash(len, false);
           this.idHashUsed = true;
         }
         this.insertIdHash(id, i);
+        meta =
+          kind !== "tower"
+            ? CARD_META[entity.card]
+            : entity.king
+              ? KING_PROFILE_META
+              : PRINCESS_PROFILE_META;
       }
-      const kind = entity.kind;
+      entityMeta[i] = meta!;
       if (kind !== "tower") {
-        const meta = CARD_META[entity.card];
-        entityMeta[i] = meta;
         if (meta) stepFlags |= meta.flags;
         if (kind === "troop") stepFlags |= STEP_HAS_TROOPS;
         if (entity.burrow !== undefined) hasBurrow = true;
         if (entity.targetScoreBias !== undefined) hasScoreBias = true;
-      } else {
-        entityMeta[i] = entity.king ? KING_PROFILE_META : PRINCESS_PROFILE_META;
       }
       if (!hasBuffed && (entity.rage || entity.slow || entity.heal || entity.poison))
         hasBuffed = true;
@@ -2439,14 +2457,14 @@ export class Battle {
     this.redMaxX = rMaxX;
     this.redMinY = rMinY;
     this.redMaxY = rMaxY;
-    this.blueMaskBuilt = false;
-    this.redMaskBuilt = false;
+    this.blueColBuilt = false;
+    this.redColBuilt = false;
     this.stepPositionsDirty = false;
   }
   private endStepIndex() {
     this.stepActive = false;
-    this.blueMaskBuilt = false;
-    this.redMaskBuilt = false;
+    this.blueColBuilt = false;
+    this.redColBuilt = false;
     if (this.events.length > 160) trimHead(this.events, 160);
     if (this.audioEvents.length > 256) trimHead(this.audioEvents, 256);
     if (this.stepHasDeaths) {
@@ -3297,14 +3315,19 @@ export class Battle {
     }
     // Keep an engaged target. A distant tower is only a movement destination;
     // nearby defenders or a newly deployed building can intercept that path.
-    if (
-      current &&
-      (this.inRange(e, current) ||
-        (e.nativePendingRange &&
-          e.pendingAttack?.target === current.id &&
-          pendingAttackInRange(e, current)))
-    )
-      return current;
+    if (current) {
+      const engaged = this.inRange(e, current);
+      if (engaged) {
+        this.lastAcquiredInRange = true;
+        return current;
+      }
+      if (
+        e.nativePendingRange &&
+        e.pendingAttack?.target === current.id &&
+        pendingAttackInRange(e, current)
+      )
+        return current;
+    }
     const sight = e.sightRange ?? acquisitionSight(e);
     if (
       current &&
@@ -3466,11 +3489,18 @@ export class Battle {
     const minDx = ex < minX ? minX - ex : ex > maxX ? ex - maxX : 0;
     const minDy = ey < minY ? minY - ey : ey > maxY ? ey - maxY : 0;
     if (minDx * minDx + minDy * minDy > maxReach * maxReach) return undefined;
+    if (isBlue ? !this.redColBuilt : !this.blueColBuilt)
+      this.buildTeamCols(!isBlue);
+    const occCount = isBlue ? this.redColOccCount : this.blueColOccCount;
+    if (occCount === 0) return undefined;
     const candidates = isBlue ? this.redEntities : this.blueEntities;
-    const xs = isBlue ? this.redX : this.blueX;
-    const ys = isBlue ? this.redY : this.blueY;
-    const rs = isBlue ? this.redR : this.blueR;
-    const flags = isBlue ? this.redFlags : this.blueFlags;
+    const colStart = isBlue ? this.redColStart : this.blueColStart;
+    const occCols = isBlue ? this.redColOcc : this.blueColOcc;
+    const colX = isBlue ? this.redColX : this.blueColX;
+    const colY = isBlue ? this.redColY : this.blueColY;
+    const colR = isBlue ? this.redColR : this.blueColR;
+    const colFlags = isBlue ? this.redColFlags : this.blueColFlags;
+    const colSlot = isBlue ? this.redColSlot : this.blueColSlot;
     const len = candidates.length;
     const hasBurrow = this.stepHasBurrow;
     const minimum = isMortar ? (e.minimumRange ?? 0) : 0;
@@ -3483,114 +3513,118 @@ export class Battle {
     const side = meta ? meta.side : 0;
     const simple =
       minimum === 0 && rear === 0 && side === 0 && !hasBurrow && !isMortar;
+    const skipMask = hitsAir ? 4 : 5;
     const sightU = sight * 1000;
     const sightSq = sightU * sightU;
-    if (isBlue ? !this.redMaskBuilt : !this.blueMaskBuilt)
-      this.buildTeamMask(!isBlue);
-    const xMask = isBlue ? this.redXMask : this.blueXMask;
-    const yMask = isBlue ? this.redYMask : this.blueYMask;
-    const xOcc = isBlue ? this.redXOcc : this.blueXOcc;
-    const yOcc = isBlue ? this.redYOcc : this.blueYOcc;
-    const liveMask = isBlue
-      ? hitsAir
-        ? this.redLiveMask
-        : this.redLiveGroundMask
-      : hitsAir
-        ? this.blueLiveMask
-        : this.blueLiveGroundMask;
-    const words = isBlue ? this.redMaskWords : this.blueMaskWords;
-    const minDySq = minDy * minDy;
-    const minDxSq = minDx * minDx;
+    const c0 = ex <= 0 ? 0 : ex >= 18 ? 35 : (ex * 2) | 0;
+    let lo = 0,
+      hi = occCount;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (occCols[mid] < c0) lo = mid + 1;
+      else hi = mid;
+    }
+    let leftO = lo - 1;
+    let rightO = lo;
+    let ldx = Infinity;
+    if (leftO >= 0) {
+      const edge = (occCols[leftO] + 1) * 0.5;
+      ldx = ex > edge ? ex - edge : 0;
+    }
+    let rdx = Infinity;
+    if (rightO < occCount) {
+      const rc = occCols[rightO];
+      if (rc === c0) rdx = 0;
+      else {
+        const edge = rc * 0.5;
+        rdx = edge > ex ? edge - ex : 0;
+      }
+    }
     const minDyU = minDy * 1000;
     const minDySqU = minDyU * minDyU;
-    let bestBound = maxReach;
-    let sx0 = 18,
-      sx1 = -1,
-      sy0 = 32,
-      sy1 = -1;
-    let seedIdx = -1;
-    let seedScore = Infinity;
-    let maxSeedDxSq = maxReach * maxReach - minDySq + 1e-5;
-    if (bestBound > 2.5 && words > 1) {
-      // Seed bestBound from the nearest opposing cells (handling both
-      // adjacent melees and cross-river lineups) to prune distant words.
-      // Adding len * 1e-4 preserves every possible 1e-4 tie chain.
-      if (minDx > 0) {
-        const nearX = ex > maxX ? maxX : minX;
-        const nx = nearX < 0 ? 0 : nearX >= 18 ? 17 : nearX | 0;
-        sx0 = ex > maxX ? (nx > 0 ? nx - 1 : 0) : nx;
-        sx1 = ex > maxX ? nx : nx < 17 ? nx + 1 : 17;
+    const maxReachU = maxReach * 1000;
+    const maxReachSqU = maxReachU * maxReachU;
+    const tieBand = len * 1e-4;
+    let bestIdx = -1;
+    let bestScore = Infinity;
+    let bestLimit = maxReachSqU + 1e-4;
+    let tieCount = 0;
+    let tieIdx = this.denseTieIdx;
+    let tieScore = this.denseTieScore;
+    for (;;) {
+      let curCol: number;
+      let curDx: number;
+      if (ldx <= rdx) {
+        if (ldx === Infinity) break;
+        const dU = ldx * 1000;
+        if (ldx > maxReach || dU * dU + minDySqU > bestLimit) break;
+        curCol = occCols[leftO];
+        curDx = ldx;
+        if (--leftO >= 0) {
+          const edge = (occCols[leftO] + 1) * 0.5;
+          ldx = ex > edge ? ex - edge : 0;
+        } else {
+          ldx = Infinity;
+        }
       } else {
-        const cx0 = ex < 0 ? 0 : ex >= 18 ? 17 : ex | 0;
-        sx0 = cx0 > 0 ? cx0 - 1 : 0;
-        sx1 = cx0 < 17 ? cx0 + 1 : 17;
+        const dU = rdx * 1000;
+        if (rdx > maxReach || dU * dU + minDySqU > bestLimit) break;
+        curCol = occCols[rightO];
+        curDx = rdx;
+        if (++rightO < occCount) {
+          const edge = occCols[rightO] * 0.5;
+          rdx = edge > ex ? edge - ex : 0;
+        } else {
+          rdx = Infinity;
+        }
       }
-      if (minDy > 0) {
-        const nearY = ey > maxY ? maxY : minY;
-        const ny = nearY < 0 ? 0 : nearY >= 32 ? 31 : nearY | 0;
-        sy0 = ey > maxY ? (ny > 0 ? ny - 1 : 0) : ny;
-        sy1 = ey > maxY ? ny : ny < 31 ? ny + 1 : 31;
+      const start = colStart[curCol];
+      const end = colStart[curCol + 1];
+      const colDxU = curDx * 1000;
+      const colDx2 = colDxU * colDxU;
+      const yFirst = colY[start];
+      const yLast = colY[end - 1];
+      let k: number, kEnd: number, kStep: number;
+      if (ey < yFirst) {
+        const dyU = (yFirst - ey) * 1000;
+        if (colDx2 + dyU * dyU > bestLimit) continue;
+        k = start;
+        kEnd = end;
+        kStep = 1;
+      } else if (ey > yLast) {
+        const dyU = (ey - yLast) * 1000;
+        if (colDx2 + dyU * dyU > bestLimit) continue;
+        k = end - 1;
+        kEnd = start - 1;
+        kStep = -1;
       } else {
-        const cy0 = ey < 0 ? 0 : ey >= 32 ? 31 : ey | 0;
-        sy0 = cy0 > 0 ? cy0 - 1 : 0;
-        sy1 = cy0 < 31 ? cy0 + 1 : 31;
+        k = start;
+        kEnd = end;
+        kStep = 1;
       }
-      const seedXRange = (0xffffffff >>> (31 - sx1)) & (~0 << sx0);
-      const seedYRange = (0xffffffff >>> (31 - sy1)) & (~0 << sy0);
-      const sySpan = sy1 - sy0;
-      const sxSpan = sx1 - sx0;
-      for (let w = 0; w < words; w++) {
-        const lm = liveMask[w];
-        if (lm === 0) continue;
-        if ((yOcc[w] & seedYRange) === 0 || (xOcc[w] & seedXRange) === 0)
+      for (; k !== kEnd; k += kStep) {
+        const dy = colY[k] - ey;
+        const dyU = dy * 1000;
+        const dy2 = dyU * dyU;
+        if (colDx2 + dy2 > bestLimit) {
+          if (kStep < 0 || dy > 0) break;
           continue;
-        const yOff = w << 5;
-        let ym =
-          sySpan === 0
-            ? yMask[yOff + sy0]
-            : sySpan === 1
-              ? yMask[yOff + sy0] | yMask[yOff + sy1]
-              : yMask[yOff + sy0] | yMask[yOff + sy0 + 1] | yMask[yOff + sy1];
-        ym &= lm;
-        if (ym === 0) continue;
-        const xOff = w * 18;
-        const xm =
-          sxSpan === 0
-            ? xMask[xOff + sx0]
-            : sxSpan === 1
-              ? xMask[xOff + sx0] | xMask[xOff + sx1]
-              : xMask[xOff + sx0] | xMask[xOff + sx0 + 1] | xMask[xOff + sx1];
-        let bits = xm & ym;
-        const base = w << 5;
-        while (bits !== 0) {
-          const lowest = bits & -bits;
-          const tz = 31 - Math.clz32(lowest);
-          bits ^= lowest;
-          const i = base + tz;
-          const dx = xs[i] - ex;
-          if (dx * dx > maxSeedDxSq) continue;
-          const dxU = dx * 1000;
-          const dx2 = dxU * dxU;
-          const dy = ys[i] - ey;
-          const dyU = dy * 1000;
-          const sc = dx2 + dyU * dyU;
-          // Match exact main-loop tie-breaking so seedIdx can be returned
-          // directly whenever the tightened search box stays inside [sx0..sx1] x [sy0..sy1].
-          if (sc - seedScore >= -1e-4) continue;
-          if (simple) {
-            if (sc > sightSq) {
-              const reach = sight + rs[i] + ((flags[i] & 2) !== 0 ? 2 : 0);
-              const reachU = reach * 1000;
-              if (sc - reachU * reachU > 1e-4) continue;
-            }
-            seedScore = sc;
-            seedIdx = i;
-            const rem = sc - minDySqU;
-            maxSeedDxSq = (rem > 0 ? rem : 0) * 1e-6 + 1e-5;
-            continue;
+        }
+        const f = colFlags[k];
+        if ((f & skipMask) !== 0) continue;
+        const dx = colX[k] - ex;
+        const dxU = dx * 1000;
+        const sc = dxU * dxU + dy2;
+        if (sc > bestLimit) continue;
+        if (simple) {
+          if (sc > sightSq) {
+            const reach = sight + colR[k] + ((f & 2) !== 0 ? 2 : 0);
+            const reachU = reach * 1000;
+            if (sc - reachU * reachU > 1e-4) continue;
           }
-          const cr = rs[i];
-          const reach = sight + cr + ((flags[i] & 2) !== 0 ? 2 : 0);
+        } else {
+          const cr = colR[k];
+          const reach = sight + cr + ((f & 2) !== 0 ? 2 : 0);
           const reachU = reach * 1000;
           if (sc - reachU * reachU > 1e-4) continue;
           if (minimum > 0) {
@@ -3607,9 +3641,11 @@ export class Battle {
             (dx < 0 ? -dx : dx) > Math.max(0, reach - side) + 1e-9
           )
             continue;
-          const ent = candidates[i];
+          const ent = candidates[colSlot[k]];
           if (
-            (hasBurrow && ent.deploy <= 0 && ent.burrow?.phase === "hidden") ||
+            (hasBurrow &&
+              ent.deploy <= 0 &&
+              ent.burrow?.phase === "hidden") ||
             (isMortar &&
               distLt(
                 ex,
@@ -3620,218 +3656,61 @@ export class Battle {
               ))
           )
             continue;
-          seedScore = sc;
-          seedIdx = i;
-          const rem = sc - minDySqU;
-          maxSeedDxSq = (rem > 0 ? rem : 0) * 1e-6 + 1e-5;
         }
-      }
-      if (seedIdx >= 0) {
-        const sb = Math.sqrt(seedScore + len * 1e-4) * 0.001 + 1e-6;
-        if (sb < bestBound) bestBound = sb;
-      }
-    }
-    let xBound =
-      minDy > 0
-        ? bestBound * bestBound > minDySq
-          ? Math.sqrt(bestBound * bestBound - minDySq) + 1e-5
-          : 1e-5
-        : bestBound;
-    let yBound =
-      minDx > 0
-        ? bestBound * bestBound > minDxSq
-          ? Math.sqrt(bestBound * bestBound - minDxSq) + 1e-5
-          : 1e-5
-        : bestBound;
-    const rawExm = ex - xBound;
-    const rawExp = ex + xBound;
-    const rawEym = ey - yBound;
-    const rawEyp = ey + yBound;
-    const exm = rawExm > minX ? rawExm : minX;
-    const exp = rawExp < maxX ? rawExp : maxX;
-    const eym = rawEym > minY ? rawEym : minY;
-    const eyp = rawEyp < maxY ? rawEyp : maxY;
-    if (exm > exp || eym > eyp) return undefined;
-    let x0 = exm < 0 ? 0 : exm >= 18 ? 17 : exm | 0;
-    let x1 = exp < 0 ? 0 : exp >= 18 ? 17 : exp | 0;
-    let y0 = eym < 0 ? 0 : eym >= 32 ? 31 : eym | 0;
-    let y1 = eyp < 0 ? 0 : eyp >= 32 ? 31 : eyp | 0;
-    if (
-      seedIdx >= 0 &&
-      x0 >= sx0 &&
-      x1 <= sx1 &&
-      y0 >= sy0 &&
-      y1 <= sy1
-    ) {
-      // Every live opposing candidate within bestBound lies inside
-      // [sx0..sx1] x [sy0..sy1] and was already scanned in ascending order.
-      return candidates[seedIdx];
-    }
-    let bestIdx = -1;
-    let nearbyDistance = Infinity;
-    let xBoundSq = xBound * xBound;
-    let xRangeMask = (0xffffffff >>> (31 - x1)) & (~0 << x0);
-    let yRangeMask = (0xffffffff >>> (31 - y1)) & (~0 << y0);
-    for (let w = 0; w < words; w++) {
-      const lm = liveMask[w];
-      if (lm === 0) continue;
-      let occY = yOcc[w] & yRangeMask;
-      if (occY === 0) continue;
-      let occX = xOcc[w] & xRangeMask;
-      if (occX === 0) continue;
-      const yOff = w << 5;
-      let ym: number;
-      if ((occY & (occY - 1)) === 0) {
-        ym = yMask[yOff + 31 - Math.clz32(occY)] & lm;
-      } else if (y1 - y0 === 1) {
-        ym = (yMask[yOff + y0] | yMask[yOff + y1]) & lm;
-      } else if (y1 - y0 === 2) {
-        ym = (yMask[yOff + y0] | yMask[yOff + y0 + 1] | yMask[yOff + y1]) & lm;
-      } else {
-        ym = 0;
-        while (occY !== 0) {
-          const lo = occY & -occY;
-          occY ^= lo;
-          ym |= yMask[yOff + 31 - Math.clz32(lo)];
-        }
-        ym &= lm;
-      }
-      if (ym === 0) continue;
-      const xOff = w * 18;
-      let xm: number;
-      if ((occX & (occX - 1)) === 0) {
-        xm = xMask[xOff + 31 - Math.clz32(occX)];
-      } else if (x1 - x0 === 1) {
-        xm = xMask[xOff + x0] | xMask[xOff + x1];
-      } else if (x1 - x0 === 2) {
-        xm = xMask[xOff + x0] | xMask[xOff + x0 + 1] | xMask[xOff + x1];
-      } else {
-        xm = 0;
-        while (occX !== 0) {
-          const lo = occX & -occX;
-          occX ^= lo;
-          xm |= xMask[xOff + 31 - Math.clz32(lo)];
-        }
-      }
-      let bits = xm & ym;
-      const base = w << 5;
-      while (bits !== 0) {
-        const lowest = bits & -bits;
-        const tz = 31 - Math.clz32(lowest);
-        bits ^= lowest;
-        const i = base + tz;
-        const dx = xs[i] - ex;
-        if (dx * dx > xBoundSq) continue;
-        const dy = ys[i] - ey;
-        if (dy > yBound || dy < -yBound) continue;
-        const dxU = dx * 1000;
-        const dx2 = dxU * dxU;
-        const dyU = dy * 1000;
-        const nearbyScore = dx2 + dyU * dyU;
-        // Strictly smaller keeps the first entity on ties, matching stable sort.
-        if (nearbyScore - nearbyDistance >= -1e-4) continue;
-        if (simple) {
-          if (nearbyScore > sightSq) {
-            const reach = sight + rs[i] + ((flags[i] & 2) !== 0 ? 2 : 0);
-            const reachU = reach * 1000;
-            if (nearbyScore - reachU * reachU > 1e-4) continue;
-          }
+        const slot = colSlot[k];
+        if (bestIdx < 0 || sc < bestScore - tieBand) {
+          bestIdx = slot;
+          bestScore = sc;
+          bestLimit = sc + tieBand;
+          tieCount = 0;
         } else {
-          const cr = rs[i];
-          const reach = sight + cr + ((flags[i] & 2) !== 0 ? 2 : 0);
-          const reachU = reach * 1000;
-          if (nearbyScore - reachU * reachU > 1e-4) continue;
-          if (minimum > 0) {
-            const inner = zeroRadiusFactor
-              ? minimum
-              : Math.abs(minimum + ownAttackRadius - cr);
-            const innerU = inner * 1000;
-            if (nearbyScore - innerU * innerU < -1e-4) continue;
+          if (tieCount === 0) {
+            tieIdx[0] = bestIdx;
+            tieScore[0] = bestScore;
+            tieCount = 1;
           }
-          const behind = isBlue ? dy : -dy;
-          if (rear > 0 && behind > Math.max(0, reach - rear) + 1e-9) continue;
-          if (
-            side > 0 &&
-            (dx < 0 ? -dx : dx) > Math.max(0, reach - side) + 1e-9
-          )
-            continue;
-          const ent = candidates[i];
-          if (
-            (hasBurrow && ent.deploy <= 0 && ent.burrow?.phase === "hidden") ||
-            (isMortar &&
-              distLt(
-                ex,
-                ey,
-                ent.x,
-                ent.y,
-                minimumAttackDistance(e, ent, mortar.minimumRange),
-              ))
-          )
-            continue;
-        }
-        bestIdx = i;
-        nearbyDistance = nearbyScore;
-        const nextBound = Math.sqrt(nearbyScore) * 0.001 + 1e-6;
-        if (nextBound < bestBound) {
-          bestBound = nextBound;
-          xBound =
-            minDy > 0
-              ? bestBound * bestBound > minDySq
-                ? Math.sqrt(bestBound * bestBound - minDySq) + 1e-5
-                : 1e-5
-              : bestBound;
-          xBoundSq = xBound * xBound;
-          yBound =
-            minDx > 0
-              ? bestBound * bestBound > minDxSq
-                ? Math.sqrt(bestBound * bestBound - minDxSq) + 1e-5
-                : 1e-5
-              : bestBound;
-          const nexmRaw = ex - xBound;
-          const nexpRaw = ex + xBound;
-          const neymRaw = ey - yBound;
-          const neypRaw = ey + yBound;
-          const nexm = nexmRaw > minX ? nexmRaw : minX;
-          const nexp = nexpRaw < maxX ? nexpRaw : maxX;
-          const neym = neymRaw > minY ? neymRaw : minY;
-          const neyp = neypRaw < maxY ? neypRaw : maxY;
-          const nx0 = nexm < 0 ? 0 : nexm >= 18 ? 17 : nexm | 0;
-          const nx1 = nexp < 0 ? 0 : nexp >= 18 ? 17 : nexp | 0;
-          const ny0 = neym < 0 ? 0 : neym >= 32 ? 31 : neym | 0;
-          const ny1 = neyp < 0 ? 0 : neyp >= 32 ? 31 : neyp | 0;
-          if (nx0 !== x0 || nx1 !== x1 || ny0 !== y0 || ny1 !== y1) {
-            x0 = nx0;
-            x1 = nx1;
-            y0 = ny0;
-            y1 = ny1;
-            xRangeMask = (0xffffffff >>> (31 - x1)) & (~0 << x0);
-            yRangeMask = (0xffffffff >>> (31 - y1)) & (~0 << y0);
-            if ((bits & (bits - 1)) !== 0) {
-              let nOccX = xOcc[w] & xRangeMask;
-              let nOccY = yOcc[w] & yRangeMask;
-              if (nOccX === 0 || nOccY === 0) {
-                bits = 0;
-              } else {
-                let nxm = 0;
-                while (nOccX !== 0) {
-                  const lo = nOccX & -nOccX;
-                  nOccX ^= lo;
-                  nxm |= xMask[xOff + 31 - Math.clz32(lo)];
-                }
-                let nym = 0;
-                while (nOccY !== 0) {
-                  const lo = nOccY & -nOccY;
-                  nOccY ^= lo;
-                  nym |= yMask[yOff + 31 - Math.clz32(lo)];
-                }
-                bits &= nxm & nym;
-              }
-            }
+          if (tieCount >= tieIdx.length) {
+            const cap = tieIdx.length * 2;
+            const ni = new Int32Array(cap);
+            const ns = new Float64Array(cap);
+            ni.set(tieIdx);
+            ns.set(tieScore);
+            this.denseTieIdx = tieIdx = ni;
+            this.denseTieScore = tieScore = ns;
+          }
+          tieIdx[tieCount] = slot;
+          tieScore[tieCount] = sc;
+          tieCount++;
+          if (sc < bestScore) {
+            bestScore = sc;
+            bestLimit = sc + tieBand;
           }
         }
       }
     }
-    return bestIdx >= 0 ? candidates[bestIdx] : undefined;
+    if (tieCount === 0) return bestIdx >= 0 ? candidates[bestIdx] : undefined;
+    // Resolve exact ascending-index stable-sort tie-breaking over near-ties.
+    for (let a = 1; a < tieCount; a++) {
+      const kIdx = tieIdx[a];
+      const kScore = tieScore[a];
+      let b = a - 1;
+      while (b >= 0 && tieIdx[b] > kIdx) {
+        tieIdx[b + 1] = tieIdx[b];
+        tieScore[b + 1] = tieScore[b];
+        b--;
+      }
+      tieIdx[b + 1] = kIdx;
+      tieScore[b + 1] = kScore;
+    }
+    let winIdx = tieIdx[0];
+    let winScore = tieScore[0];
+    for (let t = 1; t < tieCount; t++) {
+      if (tieScore[t] - winScore < -1e-4) {
+        winIdx = tieIdx[t];
+        winScore = tieScore[t];
+      }
+    }
+    return candidates[winIdx];
   }
   private acquireTargetFallback(
     e: Entity,
@@ -4520,7 +4399,14 @@ export class Battle {
             1e-6;
           const oppMinY = isBlue ? this.redMinY : this.blueMinY;
           const oppMaxY = isBlue ? this.redMaxY : this.blueMaxY;
-          if (e.y + maxSight < oppMinY || e.y - maxSight > oppMaxY) {
+          const oppMinX = isBlue ? this.redMinX : this.blueMinX;
+          const oppMaxX = isBlue ? this.redMaxX : this.blueMaxX;
+          if (
+            e.y + maxSight < oppMinY ||
+            e.y - maxSight > oppMaxY ||
+            e.x + maxSight < oppMinX ||
+            e.x - maxSight > oppMaxX
+          ) {
             e.age += STEP;
             if (e.attack > 0) {
               const na = e.attack - STEP;
@@ -4712,8 +4598,14 @@ export class Battle {
             e.banditRecovery = waiting;
           }
         } else {
-          if (target && e.nativeLostAttack === "point")
-            pending.lastPoint = { x: target.x, y: target.y };
+          if (target && e.nativeLostAttack === "point") {
+            if (pending.lastPoint) {
+              pending.lastPoint.x = target.x;
+              pending.lastPoint.y = target.y;
+            } else {
+              pending.lastPoint = { x: target.x, y: target.y };
+            }
+          }
           if (pending.recovery) {
             if (!this.advanceBanditRecoveryAttack(e, hitSpeed)) continue;
             // Resume the shared ordinary cadence from its post-windup phase.
@@ -4743,6 +4635,7 @@ export class Battle {
         resetMovement(e);
         continue;
       }
+      this.lastAcquiredInRange = false;
       const target =
         isSparky && e.nativeSparkyPreload
           ? preloadTarget
@@ -4751,11 +4644,12 @@ export class Battle {
         bindBanditRecovery(
           e.banditRecovery,
           target?.id,
-          !!target && this.inRange(e, target),
+          !!target && (this.lastAcquiredInRange || this.inRange(e, target)),
         );
       if (!target) {
         if (isBandit) this.stepBanditTargetless(e, hitSpeed);
-        else resetMovement(e);
+        else if (e.move !== 0 || e.chargeDistance !== undefined)
+          resetMovement(e);
         continue;
       }
       const committedCycle =
@@ -4767,15 +4661,16 @@ export class Battle {
         this.stepBanditDashCheck(e, target, hitSpeed, committedCycle)
       )
         continue;
-      if (this.inRange(e, target) || committedCycle) {
+      if (this.lastAcquiredInRange || committedCycle || this.inRange(e, target)) {
         if (
           isBandit &&
           this.stepBanditInRange(e, target, hitSpeed, banditCycleReleased)
         )
           continue;
         if (e.cooldown <= 1e-8) {
-          const damage = chargedAttackDamage(e);
-          resetMovement(e);
+          const damage =
+            meta && meta.isCharger ? chargedAttackDamage(e) : e.damage;
+          if (e.move !== 0 || e.chargeDistance !== undefined) resetMovement(e);
           e.cooldown = e.interval;
           e.attack = e.interval;
           const windup = meta
@@ -5587,7 +5482,8 @@ export class Battle {
       if (p.remaining > 1e-8) continue;
       p.remaining = 0;
       hasExpired = true;
-      const point = { x: p.tx, y: p.ty };
+      const ptx = p.tx,
+        pty = p.ty;
       if (p.splash > 0) {
         // A death-triggered spawn begins after this impact. Do not include
         // newborn troops in the same damage packet that killed their parent.
@@ -5597,14 +5493,16 @@ export class Battle {
             : this.blueEntities
           : this.entities;
         const snapshotCount = enemies.length;
+        const hasBurrow = !this.stepActive || this.stepHasBurrow;
+        let kbPoint: Point | undefined;
         for (let i = 0; i < snapshotCount; i++) {
           const e = enemies[i];
           if (
             e.hp <= 0 ||
-            this.isHidden(e) ||
-            e.team === p.team ||
+            (hasBurrow && this.isHidden(e)) ||
+            (!this.stepActive && e.team === p.team) ||
             (e.air && !p.air) ||
-            !distLt(e.x, e.y, point.x, point.y, p.splash + e.radius)
+            !distLt(e.x, e.y, ptx, pty, p.splash + e.radius)
           )
             continue;
           this.hurt(
@@ -5626,14 +5524,17 @@ export class Battle {
             e.slow.remaining = Math.max(e.slow.remaining, p.slow);
             this.stepHasBuffed = true;
           }
-          if (p.knockback) this.knockback(e, point, p.knockback);
+          if (p.knockback) {
+            kbPoint ??= { x: ptx, y: pty };
+            this.knockback(e, kbPoint, p.knockback);
+          }
         }
       } else if (target) this.hurt(target, p.damage);
       this.emit(
         "hit",
         p.team,
-        point.x,
-        point.y,
+        ptx,
+        pty,
         GENERIC_PROJECTILE_STYLES.has(p.style)
           ? undefined
           : (p.style as CardId),
@@ -5659,7 +5560,7 @@ export class Battle {
       );
       if (p.style === "giant-skeleton-bomb")
         this.emitAudio("death-impact", p.team, "giant-skeleton", p.source,
-          undefined, point);
+          undefined, { x: ptx, y: pty });
       else this.projectileAudio(p);
     }
     if (hasExpired && this.projectiles.length > 0) {
@@ -5724,29 +5625,10 @@ export class Battle {
     let maxR = 0;
     let minR = Infinity;
     if (len >= 20) {
-      const words = (len + 31) >>> 5;
-      const xMaskSize = words * 18;
-      const yMaskSize = words << 5;
-      if (this.sepXMask.length < xMaskSize) {
-        this.sepXMask = new Uint32Array(xMaskSize);
-        this.sepYMask = new Uint32Array(yMaskSize);
-      } else {
-        this.sepXMask.fill(0, 0, xMaskSize);
-        this.sepYMask.fill(0, 0, yMaskSize);
-      }
-      if (this.sepXOcc.length < words) {
-        this.sepXOcc = new Uint32Array(words);
-        this.sepYOcc = new Uint32Array(words);
-      } else {
-        this.sepXOcc.fill(0, 0, words);
-        this.sepYOcc.fill(0, 0, words);
-      }
-      const xMask = this.sepXMask;
-      const yMask = this.sepYMask;
-      const xOcc = this.sepXOcc;
-      const yOcc = this.sepYOcc;
-      const cellX = this.sepCellX;
-      const cellY = this.sepCellY;
+      let minX = Infinity,
+        maxX = -Infinity,
+        minY = Infinity,
+        maxY = -Infinity;
       for (let i = 0; i < len; i++) {
         const e = group[i];
         const x = e.x;
@@ -5757,86 +5639,90 @@ export class Battle {
         rs[i] = r;
         if (r > maxR) maxR = r;
         if (r < minR) minR = r;
-        const cx = x < 0 ? 0 : x >= 18 ? 17 : x | 0;
-        const cy = y < 0 ? 0 : y >= 32 ? 31 : y | 0;
-        cellX[i] = cx;
-        cellY[i] = cy;
-        const w = i >>> 5;
-        const bit = 1 << (i & 31);
-        xMask[w * 18 + cx] |= bit;
-        yMask[(w << 5) + cy] |= bit;
-        xOcc[w] |= 1 << cx;
-        yOcc[w] |= 1 << cy;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+      const words = (len + 31) >>> 5;
+      const maskSize = words << 5;
+      if (this.sepXMask.length < maskSize) {
+        this.sepXMask = new Uint32Array(maskSize);
+        this.sepYMask = new Uint32Array(maskSize);
+      } else {
+        this.sepXMask.fill(0, 0, maskSize);
+        this.sepYMask.fill(0, 0, maskSize);
       }
       const uniform = minR === maxR;
       const uniformMin = (maxR + maxR) * 0.86;
       const uniformMinSq = uniformMin * uniformMin * (1 + 1e-12);
+      const maxPad = uniformMin + 1e-9;
+      // Guarantee padX, padY <= 0.99 so every query spans at most 3 adjacent buckets
+      // (x0, (x0+x1)>>1, x1) with zero inner bucket loops or occupancy bitmasks.
+      const xOrigin = minX - maxPad;
+      const yOrigin = minY - maxPad;
+      const maxScale = 0.99 / Math.max(maxPad, 0.05);
+      const xScale = Math.min(
+        31 / Math.max(maxX - minX + maxPad * 2, 0.001),
+        maxScale,
+      );
+      const yScale = Math.min(
+        31 / Math.max(maxY - minY + maxPad * 2, 0.001),
+        maxScale,
+      );
+      const xMask = this.sepXMask;
+      const yMask = this.sepYMask;
+      const cellX = this.sepCellX;
+      const cellY = this.sepCellY;
+      for (let i = 0; i < len; i++) {
+        const fx = (xs[i] - xOrigin) * xScale;
+        const fy = (ys[i] - yOrigin) * yScale;
+        const cx = fx <= 0 ? 0 : fx >= 31 ? 31 : fx | 0;
+        const cy = fy <= 0 ? 0 : fy >= 31 ? 31 : fy | 0;
+        cellX[i] = cx;
+        cellY[i] = cy;
+        const off = (i >>> 5) << 5;
+        const bit = 1 << (i & 31);
+        xMask[off + cx] |= bit;
+        yMask[off + cy] |= bit;
+      }
       for (let i = 0; i < len - 1; i++) {
         const ar = rs[i];
         const arMaxMin = uniform ? uniformMin : (ar + maxR) * 0.86;
         const pad = arMaxMin + 1e-9;
+        const padX = pad * xScale;
+        const padY = pad * yScale;
         let ax = xs[i];
         let ay = ys[i];
         let a: Entity | undefined;
-        const axm = ax - pad;
-        const axp = ax + pad;
-        const aym = ay - pad;
-        const ayp = ay + pad;
-        let x0 = axm < 0 ? 0 : axm >= 18 ? 17 : axm | 0;
-        let x1 = axp < 0 ? 0 : axp >= 18 ? 17 : axp | 0;
-        let y0 = aym < 0 ? 0 : aym >= 32 ? 31 : aym | 0;
-        let y1 = ayp < 0 ? 0 : ayp >= 32 ? 31 : ayp | 0;
-        let xRangeMask = (0xffffffff >>> (31 - x1)) & (~0 << x0);
-        let yRangeMask = (0xffffffff >>> (31 - y1)) & (~0 << y0);
-        const startWord = i >>> 5;
-        const startBit = i & 31;
+        const fax = (ax - xOrigin) * xScale;
+        const fay = (ay - yOrigin) * yScale;
+        const axm = fax - padX;
+        const axp = fax + padX;
+        const aym = fay - padY;
+        const ayp = fay + padY;
+        let x0 = axm <= 0 ? 0 : axm >= 31 ? 31 : axm | 0;
+        let x1 = axp <= 0 ? 0 : axp >= 31 ? 31 : axp | 0;
+        let xMid = (x0 + x1) >> 1;
+        let y0 = aym <= 0 ? 0 : aym >= 31 ? 31 : aym | 0;
+        let y1 = ayp <= 0 ? 0 : ayp >= 31 ? 31 : ayp | 0;
+        let yMid = (y0 + y1) >> 1;
+        const nextI = i + 1;
+        const startWord = nextI >>> 5;
+        let wordMask = ~0 << (nextI & 31);
         for (let w = startWord; w < words; w++) {
-          if (w === startWord && startBit === 31) continue;
-          let occY = yOcc[w] & yRangeMask;
-          if (occY === 0) continue;
-          let occX = xOcc[w] & xRangeMask;
-          if (occX === 0) continue;
-          const yOff = w << 5;
-          let ym: number;
-          if ((occY & (occY - 1)) === 0) {
-            ym = yMask[yOff + 31 - Math.clz32(occY)];
-          } else if (y1 - y0 === 1) {
-            ym = yMask[yOff + y0] | yMask[yOff + y1];
-          } else if (y1 - y0 === 2) {
-            ym = yMask[yOff + y0] | yMask[yOff + y0 + 1] | yMask[yOff + y1];
-          } else {
-            ym = 0;
-            while (occY !== 0) {
-              const lo = occY & -occY;
-              occY ^= lo;
-              ym |= yMask[yOff + 31 - Math.clz32(lo)];
-            }
-          }
-          if (w === startWord) ym &= (~0) << (startBit + 1);
+          const off = w << 5;
+          const ym =
+            (yMask[off + y0] | yMask[off + yMid] | yMask[off + y1]) & wordMask;
+          wordMask = -1;
           if (ym === 0) continue;
-          const xOff = w * 18;
-          let xm: number;
-          if ((occX & (occX - 1)) === 0) {
-            xm = xMask[xOff + 31 - Math.clz32(occX)];
-          } else if (x1 - x0 === 1) {
-            xm = xMask[xOff + x0] | xMask[xOff + x1];
-          } else if (x1 - x0 === 2) {
-            xm = xMask[xOff + x0] | xMask[xOff + x0 + 1] | xMask[xOff + x1];
-          } else {
-            xm = 0;
-            while (occX !== 0) {
-              const lo = occX & -occX;
-              occX ^= lo;
-              xm |= xMask[xOff + 31 - Math.clz32(lo)];
-            }
-          }
-          let bits = xm & ym;
-          const base = w << 5;
+          let bits =
+            ym & (xMask[off + x0] | xMask[off + xMid] | xMask[off + x1]);
           while (bits !== 0) {
             const lowest = bits & -bits;
             const tz = 31 - Math.clz32(lowest);
             bits ^= lowest;
-            const j = base + tz;
+            const j = off + tz;
             const bx = xs[j];
             const dxRaw = ax - bx;
             if (dxRaw >= arMaxMin || dxRaw <= -arMaxMin) continue;
@@ -5857,10 +5743,16 @@ export class Battle {
             if (d < min && (d > 0.001 || coincident)) {
               a ??= group[i];
               const b = group[j];
-              const axis = (a.id ^ b.id) & 1;
-              const push = (min - d) * 0.18,
-                dx = (coincident ? axis : dxRaw / d) * push,
-                dy = (coincident ? 1 - axis : dyRaw / d) * push;
+              const push = (min - d) * 0.18;
+              let dx: number, dy: number;
+              if (coincident) {
+                const axis = (a.id ^ b.id) & 1;
+                dx = axis * push;
+                dy = (1 - axis) * push;
+              } else {
+                dx = (dxRaw / d) * push;
+                dy = (dyRaw / d) * push;
+              }
               let t = ax + dx;
               ax = t < 0.5 ? 0.5 : t > 17.5 ? 17.5 : t;
               t = bx - dx;
@@ -5873,60 +5765,45 @@ export class Battle {
               const nby = t < 0.6 ? 0.6 : t > 31.4 ? 31.4 : t;
               ys[j] = nby;
               b.y = nby;
-              const ncxJ = nbx < 0 ? 0 : nbx >= 18 ? 17 : nbx | 0;
+              const fbx = (nbx - xOrigin) * xScale;
+              const ncxJ = fbx <= 0 ? 0 : fbx >= 31 ? 31 : fbx | 0;
               const ocxJ = cellX[j];
               if (ncxJ !== ocxJ) {
-                if ((xMask[xOff + ocxJ] ^= lowest) === 0) xOcc[w] ^= 1 << ocxJ;
-                xMask[xOff + ncxJ] |= lowest;
-                xOcc[w] |= 1 << ncxJ;
+                xMask[off + ocxJ] ^= lowest;
+                xMask[off + ncxJ] |= lowest;
                 cellX[j] = ncxJ;
               }
-              const ncyJ = nby < 0 ? 0 : nby >= 32 ? 31 : nby | 0;
+              const fby = (nby - yOrigin) * yScale;
+              const ncyJ = fby <= 0 ? 0 : fby >= 31 ? 31 : fby | 0;
               const ocyJ = cellY[j];
               if (ncyJ !== ocyJ) {
-                if ((yMask[yOff + ocyJ] ^= lowest) === 0) yOcc[w] ^= 1 << ocyJ;
-                yMask[yOff + ncyJ] |= lowest;
-                yOcc[w] |= 1 << ncyJ;
+                yMask[off + ocyJ] ^= lowest;
+                yMask[off + ncyJ] |= lowest;
                 cellY[j] = ncyJ;
               }
-              const naxm = ax - pad;
-              const naxp = ax + pad;
-              const naym = ay - pad;
-              const nayp = ay + pad;
-              const nx0 = naxm < 0 ? 0 : naxm >= 18 ? 17 : naxm | 0;
-              const nx1 = naxp < 0 ? 0 : naxp >= 18 ? 17 : naxp | 0;
-              const ny0 = naym < 0 ? 0 : naym >= 32 ? 31 : naym | 0;
-              const ny1 = nayp < 0 ? 0 : nayp >= 32 ? 31 : nayp | 0;
+              const nfax = (ax - xOrigin) * xScale;
+              const nfay = (ay - yOrigin) * yScale;
+              const naxm = nfax - padX;
+              const naxp = nfax + padX;
+              const naym = nfay - padY;
+              const nayp = nfay + padY;
+              const nx0 = naxm <= 0 ? 0 : naxm >= 31 ? 31 : naxm | 0;
+              const nx1 = naxp <= 0 ? 0 : naxp >= 31 ? 31 : naxp | 0;
+              const ny0 = naym <= 0 ? 0 : naym >= 31 ? 31 : naym | 0;
+              const ny1 = nayp <= 0 ? 0 : nayp >= 31 ? 31 : nayp | 0;
               if (nx0 !== x0 || nx1 !== x1 || ny0 !== y0 || ny1 !== y1) {
                 x0 = nx0;
                 x1 = nx1;
+                xMid = (nx0 + nx1) >> 1;
                 y0 = ny0;
                 y1 = ny1;
-                xRangeMask = (0xffffffff >>> (31 - x1)) & (~0 << x0);
-                yRangeMask = (0xffffffff >>> (31 - y1)) & (~0 << y0);
-                if (tz < 31) {
-                  let nOccX = xOcc[w] & xRangeMask;
-                  let nOccY = yOcc[w] & yRangeMask;
-                  if (nOccX === 0 || nOccY === 0) {
-                    bits = 0;
-                  } else {
-                    let nxm = 0;
-                    while (nOccX !== 0) {
-                      const lo = nOccX & -nOccX;
-                      nOccX ^= lo;
-                      nxm |= xMask[xOff + 31 - Math.clz32(lo)];
-                    }
-                    let nym = 0;
-                    while (nOccY !== 0) {
-                      const lo = nOccY & -nOccY;
-                      nOccY ^= lo;
-                      nym |= yMask[yOff + 31 - Math.clz32(lo)];
-                    }
-                    bits = (nxm & nym) & ((~0) << (tz + 1));
-                  }
-                } else {
-                  bits = 0;
-                }
+                yMid = (ny0 + ny1) >> 1;
+                bits =
+                  tz < 31
+                    ? (xMask[off + x0] | xMask[off + xMid] | xMask[off + x1]) &
+                      (yMask[off + y0] | yMask[off + yMid] | yMask[off + y1]) &
+                      (~0 << (tz + 1))
+                    : 0;
               }
             }
           }
@@ -5947,80 +5824,46 @@ export class Battle {
       if (r > maxR) maxR = r;
       if (r < minR) minR = r;
     }
-    if (minR === maxR) {
-      const min = (maxR + maxR) * 0.86;
-      const minSq = min * min * (1 + 1e-12);
-      for (let i = 0; i < len - 1; i++) {
-        let ax = xs[i];
-        let ay = ys[i];
-        let a: Entity | undefined;
-        for (let j = i + 1; j < len; j++) {
-          const bx = xs[j];
-          const dxRaw = ax - bx;
-          if (dxRaw >= min || dxRaw <= -min) continue;
-          const by = ys[j];
-          const dyRaw = ay - by;
-          if (dyRaw >= min || dyRaw <= -min) continue;
-          if (dxRaw * dxRaw + dyRaw * dyRaw > minSq) continue;
-          const d = Math.hypot(dxRaw, dyRaw);
-          const coincident = d <= 0.001 && nativeArmy;
-          if (d < min && (d > 0.001 || coincident)) {
-            a ??= group[i];
-            const b = group[j];
-            const axis = (a.id ^ b.id) & 1;
-            const push = (min - d) * 0.18,
-              dx = (coincident ? axis : dxRaw / d) * push,
-              dy = (coincident ? 1 - axis : dyRaw / d) * push;
-            let t = ax + dx;
-            ax = t < 0.5 ? 0.5 : t > 17.5 ? 17.5 : t;
-            t = bx - dx;
-            const nbx = t < 0.5 ? 0.5 : t > 17.5 ? 17.5 : t;
-            xs[j] = nbx;
-            b.x = nbx;
-            t = ay + dy;
-            ay = t < 0.6 ? 0.6 : t > 31.4 ? 31.4 : t;
-            t = by - dy;
-            const nby = t < 0.6 ? 0.6 : t > 31.4 ? 31.4 : t;
-            ys[j] = nby;
-            b.y = nby;
-          }
-        }
-        if (a !== undefined) {
-          a.x = ax;
-          a.y = ay;
-        }
-      }
-      return;
-    }
+    const uniform = minR === maxR;
+    const uniformMin = (maxR + maxR) * 0.86;
+    const uniformMinSq = uniformMin * uniformMin * (1 + 1e-12);
     for (let i = 0; i < len - 1; i++) {
       const ar = rs[i];
-      const arMaxMin = (ar + maxR) * 0.86;
+      const arMaxMin = uniform ? uniformMin : (ar + maxR) * 0.86;
       let ax = xs[i];
       let ay = ys[i];
       let a: Entity | undefined;
       for (let j = i + 1; j < len; j++) {
-        // A full distance cannot overlap when either axis is already outside.
-        // Keep the existing pair order and exact distance for possible overlaps.
         const bx = xs[j];
         const dxRaw = ax - bx;
         if (dxRaw >= arMaxMin || dxRaw <= -arMaxMin) continue;
         const by = ys[j];
         const dyRaw = ay - by;
         if (dyRaw >= arMaxMin || dyRaw <= -arMaxMin) continue;
-        const min = (ar + rs[j]) * 0.86;
-        if (dxRaw >= min || dxRaw <= -min || dyRaw >= min || dyRaw <= -min) continue;
-        if (dxRaw * dxRaw + dyRaw * dyRaw > min * min * (1 + 1e-12)) continue;
+        let min = arMaxMin;
+        let minSq = uniformMinSq;
+        if (!uniform) {
+          min = (ar + rs[j]) * 0.86;
+          if (dxRaw >= min || dxRaw <= -min || dyRaw >= min || dyRaw <= -min)
+            continue;
+          minSq = min * min * (1 + 1e-12);
+        }
+        if (dxRaw * dxRaw + dyRaw * dyRaw > minSq) continue;
         const d = Math.hypot(dxRaw, dyRaw);
         const coincident = d <= 0.001 && nativeArmy;
         if (d < min && (d > 0.001 || coincident)) {
-          // Native Army requests include coincident centers. Give the browser's
-          // existing separation rule a stable axis instead of dividing by zero.
           a ??= group[i];
           const b = group[j];
-          const axis = (a.id ^ b.id) & 1;
-          const push = (min - d) * 0.18,
-            dx = (coincident ? axis : dxRaw / d) * push,
-            dy = (coincident ? 1 - axis : dyRaw / d) * push;
+          const push = (min - d) * 0.18;
+          let dx: number, dy: number;
+          if (coincident) {
+            const axis = (a.id ^ b.id) & 1;
+            dx = axis * push;
+            dy = (1 - axis) * push;
+          } else {
+            dx = (dxRaw / d) * push;
+            dy = (dyRaw / d) * push;
+          }
           let t = ax + dx;
           ax = t < 0.5 ? 0.5 : t > 17.5 ? 17.5 : t;
           t = bx - dx;

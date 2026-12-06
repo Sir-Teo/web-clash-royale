@@ -12,10 +12,8 @@ import type {
   Replay,
   Team,
 } from "../game/engine";
-export const PROTOCOL = 10;
 // A peer must understand the current card rules and snapshot fields.
 export const PEER_PROTOCOL = 13;
-export const RECONNECT_MS = 30_000;
 export type RoomPhase = "waiting" | "countdown" | "playing" | "finished";
 export interface RoomState {
   code: string;

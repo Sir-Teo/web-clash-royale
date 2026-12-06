@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DeploymentFeedback } from "../src/ui/deployment-feedback";
-import { DirectRoomClient } from "../src/network/client-core";
 import { PeerRoomClient } from "../src/network/peer-client";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -86,37 +85,33 @@ describe("deployment acknowledgement feedback", () => {
         ?.announcement,
     ).toBe("Archers deployed.");
   });
-  it.each(["legacy", "peer"] as const)(
-    "uses the sequence actually sent by the %s client",
-    (kind) => {
-      vi.stubGlobal("document", { addEventListener: vi.fn(), hidden: false });
-      const client =
-        kind === "legacy" ? new DirectRoomClient() : new PeerRoomClient();
-      client.connected = true;
-      const send = vi.spyOn(client, "send").mockReturnValue(true);
-      const feedback = new DeploymentFeedback();
-      expect(client.play("knight", 4, 24)).toBe(true);
-      const message = send.mock.calls[0][0];
-      expect(message.type).toBe("play");
-      if (message.type !== "play") throw new Error("missing deployment");
-      expect(client.playSequence).toBe(message.seq);
-      feedback.submit(client.playSequence, message.card);
-      expect(
-        feedback.acknowledge({
-          type: "ack",
-          seq: message.seq,
-          ok: true,
-          reason: "",
-        })?.announcement,
-      ).toBe("Knight deployed.");
-      expect(client.play("goblins", 4, 24)).toBe(false);
-      expect(send).toHaveBeenCalledTimes(1);
-      client.pending = false;
-      expect(client.play("goblins", 4, 24)).toBe(true);
-      const next = send.mock.calls[1][0];
-      if (next.type !== "play") throw new Error("missing second deployment");
-      expect(client.playSequence).toBe(next.seq);
-      expect(next.seq).toBeGreaterThan(message.seq);
-    },
-  );
+  it("uses the sequence actually sent by the peer client", () => {
+    vi.stubGlobal("document", { addEventListener: vi.fn(), hidden: false });
+    const client = new PeerRoomClient();
+    client.connected = true;
+    const send = vi.spyOn(client, "send").mockReturnValue(true);
+    const feedback = new DeploymentFeedback();
+    expect(client.play("knight", 4, 24)).toBe(true);
+    const message = send.mock.calls[0][0];
+    expect(message.type).toBe("play");
+    if (message.type !== "play") throw new Error("missing deployment");
+    expect(client.playSequence).toBe(message.seq);
+    feedback.submit(client.playSequence, message.card);
+    expect(
+      feedback.acknowledge({
+        type: "ack",
+        seq: message.seq,
+        ok: true,
+        reason: "",
+      })?.announcement,
+    ).toBe("Knight deployed.");
+    expect(client.play("goblins", 4, 24)).toBe(false);
+    expect(send).toHaveBeenCalledTimes(1);
+    client.pending = false;
+    expect(client.play("goblins", 4, 24)).toBe(true);
+    const next = send.mock.calls[1][0];
+    if (next.type !== "play") throw new Error("missing second deployment");
+    expect(client.playSequence).toBe(next.seq);
+    expect(next.seq).toBeGreaterThan(message.seq);
+  });
 });

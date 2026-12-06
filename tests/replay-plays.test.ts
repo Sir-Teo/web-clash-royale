@@ -14,13 +14,13 @@ const deck: CardId[] = [
   "arrows",
   "bomber",
 ];
-function recording(family: "origin" | "local" = "origin") {
+function recording() {
   const initial = new Battle({ seed: 1, ai: false, deck, enemyDeck: deck });
   const battle = new Battle({
     replay: {
       ...initial.exportReplay(),
-      rulesFamily: family,
-      version: family === "local" ? 5 : 56,
+      rulesFamily: "origin",
+      version: 56,
     },
   });
   const play = (team: Team) => {
@@ -82,19 +82,18 @@ it("labels the recorded player correctly in shared red-side playback", () => {
 });
 
 it("lands after each accepted play while keeping the actual recorded endpoint", () => {
-  for (const family of ["origin", "local"] as const)
-    for (const perspective of ["blue", "red"] as const) {
-      const replay = { ...recording(family), perspective };
-      for (const play of buildReplayPlays(replay)) {
-        const playback = createReplayPlayback(replay, play.targetTick),
-          canonical = playback.source ?? playback.battle;
-        expect(canonical.exportReplay().actions).toEqual(
-          replay.actions.filter((a) => a.tick <= play.tick),
-        );
-        expect(canonical.tick).toBe(play.targetTick);
-        expect(playback.battle.tick).toBe(play.targetTick);
-      }
+  for (const perspective of ["blue", "red"] as const) {
+    const replay = { ...recording(), perspective };
+    for (const play of buildReplayPlays(replay)) {
+      const playback = createReplayPlayback(replay, play.targetTick),
+        canonical = playback.source ?? playback.battle;
+      expect(canonical.exportReplay().actions).toEqual(
+        replay.actions.filter((a) => a.tick <= play.tick),
+      );
+      expect(canonical.tick).toBe(play.targetTick);
+      expect(playback.battle.tick).toBe(play.targetTick);
     }
+  }
 });
 
 it("keeps a final-tick play visible in a zero-duration recording", () => {

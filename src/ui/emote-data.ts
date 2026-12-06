@@ -1,7 +1,7 @@
 import type { Team } from "../game/engine";
 import { isEmote, type EmoteKind, type ReactionKind } from "../game/emotes";
 import type { NativeData, Part } from "./native";
-import settings from "./emote-settings.json";
+import settings from "./emote-settings.json" with { type: "json" };
 export interface EmoteData extends NativeData {
   voices: Record<EmoteKind, { files: string[]; volume: number }>;
 }

@@ -461,6 +461,12 @@ export function buildFilterTimelineModule(raw: any): string {
   };
   const tree = encodeNode(raw);
   const payload = JSON.stringify({ c: colors, t: tree });
+  const getters = Object.keys(tree)
+    .map((k) => {
+      const pub = k === "$f" ? "frames" : k.startsWith("$c_") ? k.slice(3) : k;
+      return `get ${JSON.stringify(pub)}(){return U()[${JSON.stringify(pub)}];}`;
+    })
+    .join(",");
   return `const R=${JSON.stringify(payload)};
 let C;
 function U(){
@@ -480,7 +486,163 @@ function U(){
   };
   return C=dec(d.t);
 }
-export default U();
+export default {${getters}};
+`;
+}
+
+/**
+ * Compacts `src/render/charge-marker-data.json` (18.5 kB -> ~2 kB) with lazy
+ * hydration that reconstructs every NativeData field read by `charge-marker.ts`.
+ */
+export function buildChargeMarkerModule(raw: any): string {
+  const colors: number[][] = [];
+  const colorMap = new Map<string, number>();
+  const internColor = (c: number[]) => {
+    const key = c.join(",");
+    let idx = colorMap.get(key);
+    if (idx === undefined) {
+      idx = colors.length;
+      colors.push(c);
+      colorMap.set(key, idx);
+    }
+    return idx;
+  };
+  const bindings: string[] = [];
+  const bindingMap = new Map<string, number>();
+  const internBinding = (b: string) => {
+    let idx = bindingMap.get(b);
+    if (idx === undefined) {
+      idx = bindings.length;
+      bindings.push(b);
+      bindingMap.set(b, idx);
+    }
+    return idx;
+  };
+  const clips: Record<string, unknown> = {};
+  for (const [name, clip] of Object.entries<any>(raw.clips)) {
+    const frames = clip.frames.map((frame: any[]) =>
+      frame.map((part) => {
+        const m = part.matrix;
+        const pm = m[1] === 0 && m[2] === 0 ? [m[0], m[3], m[4], m[5]] : m;
+        return [
+          part.text,
+          internBinding(part.binding),
+          pm,
+          internColor(part.color),
+        ];
+      }),
+    );
+    clips[name] = [clip.fps, frames];
+  }
+  const payload = JSON.stringify({
+    c: colors,
+    b: packPipeStrings(bindings),
+    l: clips,
+    t: raw.texts,
+    tr: raw.translations,
+    s: raw.shapes,
+    a: raw.audio,
+  });
+  return `const R=${JSON.stringify(payload)};
+let C;
+function U(){
+  if(C)return C;
+  const d=JSON.parse(R),cols=d.c,B=d.b?d.b.split("|"):[],clips={};
+  const decM=m=>m.length===4?[m[0],0,0,m[1],m[2],m[3]]:m;
+  for(const k in d.l){
+    const cl=d.l[k];
+    clips[k]={fps:cl[0],frames:cl[1].map(fr=>fr.map(p=>({text:p[0],binding:B[p[1]],matrix:decM(p[2]),color:cols[p[3]]})))};
+  }
+  return C={clips,texts:d.t,translations:d.tr,shapes:d.s,audio:d.a};
+}
+export default {get clips(){return U().clips;},get texts(){return U().texts;},get translations(){return U().translations;},get shapes(){return U().shapes;},get audio(){return U().audio;}};
+`;
+}
+
+/**
+ * Compacts `src/render/screen-shake-data.json` (6.4 kB -> ~1.2 kB) with lazy
+ * hydration and interned component lists.
+ */
+export function buildScreenShakeModule(raw: any): string {
+  const compTable: unknown[] = [];
+  const compMap = new Map<string, number>();
+  const intern = (arr: any[]) => {
+    const packed = arr.map((c) => [c.effect, c.delay, c.duration]);
+    const key = JSON.stringify(packed);
+    let idx = compMap.get(key);
+    if (idx === undefined) {
+      idx = compTable.length;
+      compTable.push(packed);
+      compMap.set(key, idx);
+    }
+    return idx;
+  };
+  const profiles: Record<string, Record<string, unknown>> = {};
+  for (const [profile, phases] of Object.entries<Record<string, any>>(
+    raw.profiles,
+  )) {
+    const out: Record<string, unknown> = {};
+    for (const [phase, entry] of Object.entries<any>(phases)) {
+      const ci = intern(entry.components ?? []);
+      const ei = intern(entry.enemyComponents ?? []);
+      out[phase] = ci === ei ? ci : [ci, ei];
+    }
+    profiles[profile] = out;
+  }
+  const payload = JSON.stringify({ c: compTable, p: profiles });
+  return `const R=${JSON.stringify(payload)};
+let C;
+function U(){
+  if(C)return C;
+  const d=JSON.parse(R),comps=d.c.map(a=>a.map(x=>({effect:x[0],delay:x[1],duration:x[2]}))),profiles={};
+  for(const k in d.p){
+    const src=d.p[k],dst={};
+    for(const ph in src){
+      const v=src[ph];
+      if(Array.isArray(v))dst[ph]={components:comps[v[0]],enemyComponents:comps[v[1]]};
+      else{const c=comps[v];dst[ph]={components:c,enemyComponents:c};}
+    }
+    profiles[k]=dst;
+  }
+  return C=profiles;
+}
+export default {radiusFactor:${JSON.stringify(raw.radiusFactor)},angleFactor:${JSON.stringify(raw.angleFactor)},get profiles(){return U();}};
+`;
+}
+
+/**
+ * Compacts `src/game/placement-bounds-data.json` (5.5 kB -> ~1.3 kB) using
+ * bitmask card flags and compact body footprints.
+ */
+export function buildPlacementBoundsModule(raw: any): string {
+  const cards: Record<string, number> = {};
+  for (const [k, v] of Object.entries<any>(raw.cards)) {
+    cards[k] = (v.flying ? 1 : 0) | (v.canDeployOnEnemySide ? 2 : 0);
+  }
+  const bodies: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries<any>(raw.bodies)) {
+    bodies[k] =
+      v.noDeployWidth === 0 && v.noDeployHeight === 0
+        ? v.tileSize
+        : [v.tileSize, v.noDeployWidth, v.noDeployHeight];
+  }
+  const payload = JSON.stringify({
+    u: raw.sourceUnitsPerTile,
+    w: raw.width,
+    h: raw.height,
+    c: cards,
+    b: bodies,
+  });
+  return `const R=${JSON.stringify(payload)};
+let C;
+function U(){
+  if(C)return C;
+  const d=JSON.parse(R),cards={},bodies={};
+  for(const k in d.c){const f=d.c[k];cards[k]={flying:!!(f&1),canDeployOnEnemySide:!!(f&2)};}
+  for(const k in d.b){const v=d.b[k];bodies[k]=Array.isArray(v)?{tileSize:v[0],noDeployWidth:v[1],noDeployHeight:v[2]}:{tileSize:v,noDeployWidth:0,noDeployHeight:0};}
+  return C={sourceUnitsPerTile:d.u,width:d.w,height:d.h,cards,bodies};
+}
+export default {get sourceUnitsPerTile(){return U().sourceUnitsPerTile;},get width(){return U().width;},get height(){return U().height;},get cards(){return U().cards;},get bodies(){return U().bodies;}};
 `;
 }
 
@@ -546,8 +708,14 @@ export function compactGameDataPlugin(): Plugin {
         return buildDeathAudioModule(data);
       if (clean.endsWith("/src/game/combat-data.json"))
         return buildCombatDataModule(data);
+      if (clean.endsWith("/src/game/placement-bounds-data.json"))
+        return buildPlacementBoundsModule(data);
       if (clean.endsWith("/src/render/destruction-data.json"))
         return buildDestructionModule(data);
+      if (clean.endsWith("/src/render/charge-marker-data.json"))
+        return buildChargeMarkerModule(data);
+      if (clean.endsWith("/src/render/screen-shake-data.json"))
+        return buildScreenShakeModule(data);
       for (const suffix of FILTER_TIMELINE_FILES) {
         if (clean.endsWith(suffix)) return buildFilterTimelineModule(data);
       }

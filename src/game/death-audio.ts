@@ -1,4 +1,4 @@
-import definitions from "./death-audio-data.json";
+import definitions from "./death-audio-data.json" with { type: "json" };
 import { towerSites } from "./arena-layout";
 import type { BattleEvent, Team } from "./engine";
 import type { GameAudio } from "./audio";

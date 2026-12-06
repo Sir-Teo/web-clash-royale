@@ -7,7 +7,7 @@ import { EMOTE_COOLDOWN, isEmote, isQuickChat } from "../game/emotes";
 import type { ClientMessage, RoomState, ServerMessage } from "./protocol";
 import { PEER_PROTOCOL } from "./protocol";
 import { snapshot } from "./perspective";
-import intro from "../ui/intro-settings.json";
+import intro from "../ui/intro-settings.json" with { type: "json" };
 
 const MASKED_HAND = STARTER_DECK.slice(0, 4);
 const MASKED_QUEUE = STARTER_DECK.slice(4);

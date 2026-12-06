@@ -1,46 +1,134 @@
-import { RoomClient } from "./client";
-import { PeerRoomClient } from "./peer-client";
-import type { ServerMessage } from "./protocol";
+import type { Mode, Team } from "../game/engine";
+import type { CardId } from "../game/cards";
+import type { ClientMessage, RoomState, ServerMessage } from "./protocol";
+import type { PeerPlayer } from "./peer-player";
+import type { PeerRoomClient, PeerSetup } from "./peer-client";
 
-// The shipped app is static. Keep the old room adapter only for explicit
-// historical regressions; it is tree-shaken out of the normal build.
-export const legacyNetwork =
-  import.meta.env.VITE_LEGACY_ROOMS === "1" ? new RoomClient() : null;
-export const peerNetwork = legacyNetwork ? null : new PeerRoomClient();
-export const network = peerNetwork ?? legacyNetwork!;
-export let startupRoomRequested = false;
-const buffered = new Map<string, ServerMessage>();
-let status: Parameters<RoomClient["onConnection"]>[0] = "closed";
-
-// Reserve the saved seat before importing Three.js or constructing the arena.
-// Keep only the latest room/snapshot while the graphics code is loading.
-export async function resumeBeforeGraphics() {
-  if (!legacyNetwork) return;
-  const saved = legacyNetwork.saved;
-  const invited = new URL(location.href).searchParams.get("room");
-  if (!saved || (invited && invited.toUpperCase() !== saved.code)) return;
-  startupRoomRequested = true;
-  await new Promise<void>((resolve) => {
-    const timer = window.setTimeout(resolve, 8000);
-    network.onConnection = (value) => (status = value);
-    network.onMessage = (message) => {
-      if (message.type === "error" && message.fatal) buffered.clear();
-      if (["room", "state", "error"].includes(message.type))
-        buffered.set(message.type, message);
-      if (message.type === "welcome" || message.type === "error") {
-        clearTimeout(timer);
-        resolve();
-      }
-    };
-    legacyNetwork.resume();
-  });
+export function signalLink(signal: string) {
+  const url = new URL(location.href);
+  url.search = "";
+  url.hash = new URLSearchParams({ battle: signal }).toString();
+  return url.href;
 }
 
-export function flushStartupRoom() {
-  network.onConnection(status);
-  for (const kind of ["room", "state", "error"]) {
-    const message = buffered.get(kind);
-    if (message) network.onMessage(message);
+class LazyPeerSession {
+  readonly transport = "peer" as const;
+  readonly saved = null;
+  private client: PeerRoomClient | null = null;
+  private loading: Promise<PeerRoomClient> | null = null;
+  private gameplayAvailable = true;
+  private _onMessage: (message: ServerMessage) => void = () => {};
+  private _onConnection: (
+    status: "connecting" | "connected" | "reconnecting" | "closed",
+  ) => void = () => {};
+  private _onSetup: () => void = () => {};
+
+  get room(): RoomState | null {
+    return this.client?.room ?? null;
   }
-  buffered.clear();
+  get team(): Team {
+    return this.client?.team ?? "blue";
+  }
+  get connected(): boolean {
+    return this.client?.connected ?? false;
+  }
+  get latency(): number {
+    return this.client?.latency ?? 0;
+  }
+  get pending(): boolean {
+    return this.client?.pending ?? false;
+  }
+  get actionCount(): number {
+    return this.client?.actionCount ?? 0;
+  }
+  get setup(): PeerSetup {
+    return this.client?.setup ?? "idle";
+  }
+  get signal(): string {
+    return this.client?.signal ?? "";
+  }
+  get playSequence(): number {
+    return this.client?.playSequence ?? 0;
+  }
+  get loadout(): PeerPlayer | null {
+    return this.client?.loadout ?? null;
+  }
+
+  get onMessage() {
+    return this._onMessage;
+  }
+  set onMessage(fn: (message: ServerMessage) => void) {
+    this._onMessage = fn;
+    if (this.client) this.client.onMessage = fn;
+  }
+  get onConnection() {
+    return this._onConnection;
+  }
+  set onConnection(
+    fn: (
+      status: "connecting" | "connected" | "reconnecting" | "closed",
+    ) => void,
+  ) {
+    this._onConnection = fn;
+    if (this.client) this.client.onConnection = fn;
+  }
+  get onSetup() {
+    return this._onSetup;
+  }
+  set onSetup(fn: () => void) {
+    this._onSetup = fn;
+    if (this.client) this.client.onSetup = fn;
+  }
+
+  private async ensureClient(): Promise<PeerRoomClient> {
+    if (this.client) return this.client;
+    if (!this.loading) {
+      this.loading = import("./peer-client")
+        .then(({ PeerRoomClient }) => {
+          const client = new PeerRoomClient();
+          client.onMessage = this._onMessage;
+          client.onConnection = this._onConnection;
+          client.onSetup = this._onSetup;
+          client.setGameplayAvailable(this.gameplayAvailable);
+          this.client = client;
+          return client;
+        })
+        .catch((error) => {
+          this.loading = null;
+          throw error;
+        });
+    }
+    return this.loading;
+  }
+
+  setGameplayAvailable(available: boolean) {
+    this.gameplayAvailable = available;
+    this.client?.setGameplayAvailable(available);
+  }
+  updatePlayer(player: PeerPlayer) {
+    return this.client ? this.client.updatePlayer(player) : false;
+  }
+  async offer(player: PeerPlayer, mode: Mode) {
+    return (await this.ensureClient()).offer(player, mode);
+  }
+  async answer(input: string, player: PeerPlayer) {
+    return (await this.ensureClient()).answer(input, player);
+  }
+  async accept(input: string) {
+    return (await this.ensureClient()).accept(input);
+  }
+  send(message: ClientMessage) {
+    return this.client ? this.client.send(message) : false;
+  }
+  play(card: CardId, x: number, y: number) {
+    return this.client ? this.client.play(card, x, y) : false;
+  }
+  disconnect(clear = true) {
+    this.client?.disconnect(clear);
+  }
+  leave() {
+    this.client?.leave();
+  }
 }
+
+export const network = new LazyPeerSession();

@@ -589,7 +589,7 @@ test("starts the selected practice, saves reward-free replays and repeats the sa
       opponentType: "ai",
       playerName: before.name,
       replay: {
-        version: 56,
+        version: 66,
         rulesFamily: "origin",
         mode: "training",
         deck: before.decks[0],

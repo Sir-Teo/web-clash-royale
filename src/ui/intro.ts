@@ -1,6 +1,6 @@
 import { preloadNativeImages } from "./native-assets";
 import type { Mode } from "../game/engine";
-import settings from "./intro-settings.json";
+import settings from "./intro-settings.json" with { type: "json" };
 import {
   freezeNativeArtwork,
   renderRetainedNativeFrame,

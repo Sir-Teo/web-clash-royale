@@ -186,7 +186,7 @@ for (const red of [false, true])
           opponentType: "ai",
           mode,
           replay: {
-            version: 56,
+            version: 66,
             rulesFamily: "origin",
             mode,
             deck: before.deck,
@@ -208,6 +208,8 @@ for (const red of [false, true])
       );
       expect((await state(page)).enemyDeck).toEqual(enemyDeck);
       await page.locator("#replay-exit").click();
+      await expect(page.locator("#watch-replay")).toBeFocused();
+      await page.locator("#return-home").click();
       await expect(page.locator("#mode-name")).toHaveText("Classic 1v1");
       await page
         .getByRole("button", { name: "Battle log", exact: true })

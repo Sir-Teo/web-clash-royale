@@ -1,11 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  buildChargeMarkerModule,
   buildCombatAudioModule,
   buildCombatDataModule,
   buildDeathAudioModule,
   buildDestructionModule,
   buildFilterTimelineModule,
+  buildPlacementBoundsModule,
+  buildScreenShakeModule,
 } from "../scripts/lib/pack-data";
 
 function evalDefaultExport<T>(code: string): T {
@@ -185,7 +188,53 @@ describe("compact game data packer", () => {
       const unpacked = evalDefaultExport<typeof raw>(
         buildFilterTimelineModule(raw),
       );
-      expect(unpacked).toEqual(strip(raw));
+      expect({ ...unpacked }).toEqual(strip(raw));
     }
+  });
+
+  it("preserves every runtime field of charge-marker-data.json", () => {
+    const raw = JSON.parse(
+      readFileSync("src/render/charge-marker-data.json", "utf8"),
+    );
+    const code = buildChargeMarkerModule(raw);
+    expect(code.length).toBeLessThan(3500);
+    const unpacked = evalDefaultExport<typeof raw>(code);
+    expect({ ...unpacked }).toEqual(raw);
+  });
+
+  it("preserves every runtime field of screen-shake-data.json", () => {
+    const raw = JSON.parse(
+      readFileSync("src/render/screen-shake-data.json", "utf8"),
+    );
+    const code = buildScreenShakeModule(raw);
+    expect(code.length).toBeLessThan(2500);
+    const unpacked = evalDefaultExport<typeof raw>(code);
+    expect(unpacked.radiusFactor).toBe(raw.radiusFactor);
+    expect(unpacked.angleFactor).toBe(raw.angleFactor);
+    expect(Object.keys(unpacked.profiles).sort()).toEqual(
+      Object.keys(raw.profiles).sort(),
+    );
+    for (const [profile, phases] of Object.entries<Record<string, any>>(
+      raw.profiles,
+    )) {
+      for (const [phase, entry] of Object.entries<any>(phases)) {
+        expect(unpacked.profiles[profile][phase].components).toEqual(
+          entry.components,
+        );
+        expect(unpacked.profiles[profile][phase].enemyComponents).toEqual(
+          entry.enemyComponents,
+        );
+      }
+    }
+  });
+
+  it("preserves every runtime field of placement-bounds-data.json", () => {
+    const raw = JSON.parse(
+      readFileSync("src/game/placement-bounds-data.json", "utf8"),
+    );
+    const code = buildPlacementBoundsModule(raw);
+    expect(code.length).toBeLessThan(2500);
+    const unpacked = evalDefaultExport<typeof raw>(code);
+    expect({ ...unpacked }).toEqual(raw);
   });
 });

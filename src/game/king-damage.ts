@@ -38,7 +38,27 @@ export function towerDamageState(
   let hp = target.hp,
     shield = target.shield ?? 0;
   if (hp <= 0) return { hp, shield, deathStep: 0 };
-  for (const packet of [...packets].sort(damagePacketOrder)) {
+  const len = packets.length;
+  if (len === 0) return { hp, shield, deathStep: Infinity };
+  if (len === 1) {
+    const packet = packets[0];
+    if (packet.step <= throughStep) {
+      if (shield > 0) shield = Math.max(0, shield - packet.damage);
+      else hp -= packet.damage;
+      if (hp <= 0) return { hp, shield, deathStep: packet.step };
+    }
+    return { hp, shield, deathStep: Infinity };
+  }
+  let sorted = true;
+  for (let i = 1; i < len; i++) {
+    if (damagePacketOrder(packets[i - 1], packets[i]) > 0) {
+      sorted = false;
+      break;
+    }
+  }
+  const ordered = sorted ? packets : [...packets].sort(damagePacketOrder);
+  for (let i = 0; i < len; i++) {
+    const packet = ordered[i];
     if (packet.step > throughStep) break;
     if (shield > 0) shield = Math.max(0, shield - packet.damage);
     else hp -= packet.damage;
@@ -53,19 +73,44 @@ export function launchedKingDeadline(
   projectiles: readonly Projectile[],
   areas: readonly AreaEffect[] = [],
 ): number {
-  const king = entities.find((e) => e.team === team && e.king && e.hp > 0);
-  return king
-    ? kingDeathStep(
-        king,
-        towerDamageForecast(
-          king,
-          projectiles,
-          areas,
-          entities,
-          currentLightningDamage(entities, areas, projectiles),
-        ).baseline,
-      )
-    : Infinity;
+  let king: Entity | undefined;
+  for (let i = 0; i < entities.length; i++) {
+    const e = entities[i];
+    if (e.team === team && e.king && e.hp > 0) {
+      king = e;
+      break;
+    }
+  }
+  if (!king) return Infinity;
+  let hasEnemyLightning = false;
+  let hasEnemyPoison = !!king.poison;
+  for (let i = 0; i < areas.length; i++) {
+    const a = areas[i];
+    if (a.team !== team && a.remaining > 0) {
+      if (a.card === "lightning") hasEnemyLightning = true;
+      else if (a.card === "poison") hasEnemyPoison = true;
+    }
+  }
+  if (projectiles.length === 0 && !hasEnemyLightning && !hasEnemyPoison)
+    return Infinity;
+  const shots = projectileDamagePackets(king, projectiles, entities);
+  const currentPoison = hasEnemyPoison ? poisonDamagePackets(king, areas) : [];
+  const currentLightning = hasEnemyLightning
+    ? (currentLightningDamage(entities, areas, projectiles).get(king.id) ?? [])
+    : [];
+  if (
+    shots.length === 0 &&
+    currentPoison.length === 0 &&
+    currentLightning.length === 0
+  )
+    return Infinity;
+  const baseline =
+    currentPoison.length === 0 && currentLightning.length === 0
+      ? shots
+      : shots.length === 0 && currentLightning.length === 0
+        ? currentPoison
+        : [...shots, ...currentPoison, ...currentLightning];
+  return kingDeathStep(king, baseline);
 }
 
 /** Cache by arrival step, keeping future damage scans outside the candidate

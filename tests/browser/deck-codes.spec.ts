@@ -596,7 +596,7 @@ test("practices the shared code with the active deck, repeats it and preserves s
       opponentType: "ai",
       playerName: before.name,
       replay: {
-        version: 56,
+        version: 66,
         rulesFamily: "origin",
         mode: "training",
         deck: before.deck,

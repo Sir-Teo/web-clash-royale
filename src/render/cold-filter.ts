@@ -6,10 +6,10 @@ import {
   filteredSpriteMaterials,
   SpriteFilterStack,
 } from "./sprite-filter";
-import source from "./cold-filter-data.json";
-import rageSource from "./rage-filter-data.json";
+import source from "./cold-filter-data.json" with { type: "json" };
+import rageSource from "./rage-filter-data.json" with { type: "json" };
 import { rageFilterFrame } from "./rage-filter";
-import poisonSource from "./poison-filter-data.json";
+import poisonSource from "./poison-filter-data.json" with { type: "json" };
 import { poisonFilterFrame } from "./poison-filter";
 
 interface ColdActor {

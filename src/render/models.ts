@@ -558,7 +558,7 @@ export function troopModel(id: CardId, team: Team): Model {
     sphere(group, 0, 1.17, 0.3, 0.14, 0xf6cd55, 1.6, 0.5, 0.5);
     arms.push(sword(group, 0.48, 0.7, 0.2));
   }
-  batchGeometry(group, [...legs, ...arms, ...wings]);
+  batchSceneryColors(group, [...legs, ...arms, ...wings]);
   group.scale.setScalar(scale);
   return { group, legs, arms, wings, scale };
 }
@@ -646,7 +646,7 @@ export function towerModel(team: Team, king = false): T.Group {
     bow.position.set(0.3, 2.5, 0.2);
     g.add(bow);
   }
-  batchGeometry(g);
+  batchSceneryColors(g);
   return g;
 }
 export function buildingModel(id: CardId, team: Team) {
@@ -668,5 +668,6 @@ export function buildingModel(id: CardId, team: Team) {
       wheel.rotation.z = Math.PI / 2;
     }
   }
+  batchSceneryColors(g);
   return g;
 }

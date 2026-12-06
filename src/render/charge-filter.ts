@@ -1,9 +1,8 @@
 import type { Entity } from "../game/engine";
 import type { AnimatedSprite } from "./sprites";
 import { SpriteFilterStack } from "./sprite-filter";
-import source from "./charge-filter-data.json";
+import source from "./charge-filter-data.json" with { type: "json" };
 
-const life = source.colors.length / source.fps;
 interface FilteredActor {
   start: number;
   frame: number;
@@ -11,6 +10,7 @@ interface FilteredActor {
 }
 
 export function chargeFilterFrame(age: number) {
+  const life = source.colors.length / source.fps;
   return age >= 0 && age < life
     ? Math.min(source.colors.length - 1, Math.floor(age * source.fps))
     : -1;

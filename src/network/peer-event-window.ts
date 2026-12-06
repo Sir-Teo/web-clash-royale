@@ -1,4 +1,10 @@
 import type { BattleSnapshot, ServerMessage } from "./protocol";
+import {
+  cloneAreaFast,
+  cloneEntityFast,
+  clonePlayerFast,
+  cloneProjectileFast,
+} from "../game/replay-checkpoint";
 
 const SIM_STEP = 1 / 30;
 const ELIXIR_STEP = SIM_STEP / 2.8;
@@ -68,6 +74,251 @@ const DELTA_MANAGED_KEYS: Record<string, 1> = Object.assign(
     players: 1,
   },
 );
+
+// All keys belonging to normalized modern tower/unit hidden classes.
+const NORMALIZED_ENTITY_KEYS: Record<string, 1> = Object.assign(
+  Object.create(null),
+  {
+    id: 1,
+    team: 1,
+    x: 1,
+    y: 1,
+    card: 1,
+    kind: 1,
+    hp: 1,
+    maxHp: 1,
+    shield: 1,
+    maxShield: 1,
+    clone: 1,
+    radius: 1,
+    rangeRadiusFactor: 1,
+    sightRange: 1,
+    minimumRange: 1,
+    nativeProjectileCrownDamage: 1,
+    nativeAreaCrownDamage: 1,
+    nativeBuffCrownDamage: 1,
+    nativeExtraTargets: 1,
+    nativePendingRange: 1,
+    nativeProjectileMuzzle: 1,
+    nativeProjectileVolley: 1,
+    nativeProjectileRange: 1,
+    nativeProjectileStep: 1,
+    nativeLostAttack: 1,
+    nativeRetainedPoison: 1,
+    nativeBanditDash: 1,
+    nativeBanditGoal: 1,
+    nativeBanditStartup: 1,
+    nativeBanditReentry: 1,
+    nativeBanditRecovery: 1,
+    nativeBanditCadence: 1,
+    nativeBanditTransitions: 1,
+    nativeBanditOrdinary: 1,
+    nativeBanditTargetReset: 1,
+    nativeAttackClock: 1,
+    nativeStunPause: 1,
+    nativePrimaryScore: 1,
+    nativePrimaryGeometry: 1,
+    nativeDistantTargets: 1,
+    nativeDistantMirrored: 1,
+    nativeLane: 1,
+    air: 1,
+    damage: 1,
+    range: 1,
+    cooldown: 1,
+    interval: 1,
+    speed: 1,
+    target: 1,
+    age: 1,
+    deploy: 1,
+    deployVisualDelay: 1,
+    stun: 1,
+    attack: 1,
+    sparkyCharge: 1,
+    nativeSparkyPreload: 1,
+    move: 1,
+    chargeDistance: 1,
+    king: 1,
+    lane: 1,
+    active: 1,
+    lifetime: 1,
+    spawnIndex: 1,
+    spawnTimer: 1,
+    activation: 1,
+    burrow: 1,
+    pendingAttack: 1,
+    animationTime: 1,
+    rage: 1,
+    slow: 1,
+    heal: 1,
+    poison: 1,
+    inferno: 1,
+    banditRecovery: 1,
+    dash: 1,
+    attackPausedByStun: 1,
+    spawnBurst: 1,
+    volleyRandomState: 1,
+    dashReentry: 1,
+    dashCharge: 1,
+    dashAttraction: 1,
+    dashCooldown: 1,
+    targetScoreBias: 1,
+  },
+);
+
+const NORMALIZED_STATES = new WeakSet<BattleSnapshot>();
+
+function canNormalizeEntity(e: EntityItem): boolean {
+  if (e.nativeAttackClock !== true) return false;
+  const rec = e as unknown as Record<string, unknown>;
+  for (const k in rec) {
+    if (NORMALIZED_ENTITY_KEYS[k] === undefined) return false;
+  }
+  return true;
+}
+
+/**
+ * Normalize a JSON-parsed modern entity into one of 2 fixed V8 hidden classes
+ * (tower vs unit) so subsequent `{ ...prev }` spreads stay 2-map polymorphic
+ * instead of degrading into megamorphic C++ `Runtime_CopyDataProperties`.
+ */
+function normalizeEntity(e: EntityItem): EntityItem | undefined {
+  if (!canNormalizeEntity(e)) return undefined;
+  if (e.kind === "tower") {
+    return {
+      id: e.id,
+      team: e.team,
+      x: e.x,
+      y: e.y,
+      card: e.card,
+      kind: e.kind,
+      nativeProjectileCrownDamage: e.nativeProjectileCrownDamage,
+      nativeAreaCrownDamage: e.nativeAreaCrownDamage,
+      nativeBuffCrownDamage: e.nativeBuffCrownDamage,
+      hp: e.hp,
+      maxHp: e.maxHp,
+      radius: e.radius,
+      rangeRadiusFactor: e.rangeRadiusFactor,
+      sightRange: e.sightRange,
+      nativeAttackClock: e.nativeAttackClock,
+      nativeStunPause: e.nativeStunPause,
+      nativePendingRange: e.nativePendingRange,
+      nativeProjectileMuzzle: e.nativeProjectileMuzzle,
+      nativeProjectileStep: e.nativeProjectileStep,
+      nativePrimaryScore: e.nativePrimaryScore,
+      nativePrimaryGeometry: e.nativePrimaryGeometry,
+      nativeDistantTargets: e.nativeDistantTargets,
+      nativeDistantMirrored: e.nativeDistantMirrored,
+      nativeLane: e.nativeLane,
+      air: e.air,
+      damage: e.damage,
+      range: e.range,
+      cooldown: e.cooldown,
+      interval: e.interval,
+      speed: e.speed,
+      target: e.target,
+      age: e.age,
+      deploy: e.deploy,
+      stun: e.stun,
+      attack: e.attack,
+      move: e.move,
+      king: e.king,
+      lane: e.lane,
+      active: e.active,
+      spawnTimer: e.spawnTimer,
+      activation: e.activation,
+      pendingAttack: e.pendingAttack,
+      animationTime: e.animationTime,
+      rage: e.rage,
+      slow: e.slow,
+      heal: e.heal,
+      poison: e.poison,
+      burrow: e.burrow,
+      inferno: e.inferno,
+      banditRecovery: e.banditRecovery,
+      dash: e.dash,
+      attackPausedByStun: e.attackPausedByStun,
+    };
+  }
+  return {
+    id: e.id,
+    team: e.team,
+    x: e.x,
+    y: e.y,
+    card: e.card,
+    kind: e.kind,
+    hp: e.hp,
+    maxHp: e.maxHp,
+    shield: e.shield,
+    maxShield: e.maxShield,
+    clone: e.clone,
+    radius: e.radius,
+    rangeRadiusFactor: e.rangeRadiusFactor,
+    sightRange: e.sightRange,
+    minimumRange: e.minimumRange,
+    nativeExtraTargets: e.nativeExtraTargets,
+    nativePendingRange: e.nativePendingRange,
+    nativeProjectileMuzzle: e.nativeProjectileMuzzle,
+    nativeProjectileVolley: e.nativeProjectileVolley,
+    nativeProjectileRange: e.nativeProjectileRange,
+    nativeProjectileStep: e.nativeProjectileStep,
+    nativeLostAttack: e.nativeLostAttack,
+    nativeRetainedPoison: e.nativeRetainedPoison,
+    nativeBanditDash: e.nativeBanditDash,
+    nativeBanditGoal: e.nativeBanditGoal,
+    nativeBanditStartup: e.nativeBanditStartup,
+    nativeBanditReentry: e.nativeBanditReentry,
+    nativeBanditRecovery: e.nativeBanditRecovery,
+    nativeBanditCadence: e.nativeBanditCadence,
+    nativeBanditTransitions: e.nativeBanditTransitions,
+    nativeBanditOrdinary: e.nativeBanditOrdinary,
+    nativeBanditTargetReset: e.nativeBanditTargetReset,
+    nativeAttackClock: e.nativeAttackClock,
+    nativeStunPause: e.nativeStunPause,
+    nativePrimaryScore: e.nativePrimaryScore,
+    nativePrimaryGeometry: e.nativePrimaryGeometry,
+    nativeDistantTargets: e.nativeDistantTargets,
+    nativeDistantMirrored: e.nativeDistantMirrored,
+    nativeLane: e.nativeLane,
+    air: e.air,
+    damage: e.damage,
+    range: e.range,
+    cooldown: e.cooldown,
+    interval: e.interval,
+    speed: e.speed,
+    target: e.target,
+    age: e.age,
+    deploy: e.deploy,
+    deployVisualDelay: e.deployVisualDelay,
+    stun: e.stun,
+    attack: e.attack,
+    sparkyCharge: e.sparkyCharge,
+    nativeSparkyPreload: e.nativeSparkyPreload,
+    move: e.move,
+    chargeDistance: e.chargeDistance,
+    active: e.active,
+    lifetime: e.lifetime,
+    spawnIndex: e.spawnIndex,
+    spawnTimer: e.spawnTimer,
+    burrow: e.burrow,
+    pendingAttack: e.pendingAttack,
+    animationTime: e.animationTime,
+    rage: e.rage,
+    slow: e.slow,
+    heal: e.heal,
+    poison: e.poison,
+    inferno: e.inferno,
+    banditRecovery: e.banditRecovery,
+    dash: e.dash,
+    attackPausedByStun: e.attackPausedByStun,
+    spawnBurst: e.spawnBurst,
+    volleyRandomState: e.volleyRandomState,
+    dashReentry: e.dashReentry,
+    dashCharge: e.dashCharge,
+    dashAttraction: e.dashAttraction,
+    dashCooldown: e.dashCooldown,
+    targetScoreBias: e.targetScoreBias,
+  };
+}
 
 function stepElixir(
   elixir: number,
@@ -148,57 +399,23 @@ function sameJsonValue(a: unknown, b: unknown): boolean {
   return aCount === bCount;
 }
 
-function cloneEntityFast(e: EntityItem): EntityItem {
-  const out = { ...e };
-  if (out.burrow !== undefined) out.burrow = { ...out.burrow };
-  if (out.pendingAttack !== undefined) {
-    const pa = { ...out.pendingAttack };
-    if (pa.lastPoint !== undefined)
-      pa.lastPoint = { x: pa.lastPoint.x, y: pa.lastPoint.y };
-    if (pa.recovery !== undefined) pa.recovery = { ...pa.recovery };
-    out.pendingAttack = pa;
+function omitKeys(
+  src: Record<string, unknown>,
+  removed: readonly string[],
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (removed.length === 1) {
+    const r0 = removed[0];
+    for (const k in src) if (k !== r0) out[k] = src[k];
+  } else {
+    for (const k in src) if (!removed.includes(k)) out[k] = src[k];
   }
-  if (out.rage !== undefined) out.rage = { remaining: out.rage.remaining };
-  if (out.slow !== undefined) out.slow = { remaining: out.slow.remaining };
-  if (out.heal !== undefined)
-    out.heal = { remaining: out.heal.remaining, elapsed: out.heal.elapsed };
-  if (out.poison !== undefined)
-    out.poison = {
-      remaining: out.poison.remaining,
-      elapsed: out.poison.elapsed,
-    };
-  if (out.inferno !== undefined) out.inferno = { ...out.inferno };
-  if (out.banditRecovery !== undefined)
-    out.banditRecovery = { ...out.banditRecovery };
-  if (out.dash !== undefined) {
-    const d = { ...out.dash };
-    if (d.goal !== undefined) d.goal = { x: d.goal.x, y: d.goal.y };
-    out.dash = d;
-  }
-  if (out.dashCharge !== undefined) out.dashCharge = { ...out.dashCharge };
   return out;
 }
 
-function cloneProjectileFast(p: ProjectileItem): ProjectileItem {
-  const out = { ...p };
-  if (out.flight !== undefined)
-    out.flight = { x: out.flight.x, y: out.flight.y };
-  if (out.rollHits !== undefined) out.rollHits = out.rollHits.slice();
-  if (out.turn !== undefined) out.turn = { x: out.turn.x, y: out.turn.y };
-  return out;
-}
-
-function cloneAreaFast(a: AreaItem): AreaItem {
-  const out = { ...a };
-  if (out.struck !== undefined) out.struck = out.struck.slice();
-  return out;
-}
-
-function clonePlayerFast(p: Players["blue"]): Players["blue"] {
-  const out = { ...p };
-  out.hand = p.hand.slice();
-  out.queue = p.queue.slice();
-  return out;
+function hasKey(list: readonly string[] | undefined, key: string): boolean {
+  if (!list || list.length === 0) return false;
+  return list.length === 1 ? list[0] === key : list.includes(key);
 }
 
 // Reusable scratch buffers for allocation-free entity & projectile prediction.
@@ -364,23 +581,7 @@ function computeEntityPrediction(
       (activation === undefined || activation <= 0)
     ) {
       for (let t = 0; t < ticks; t++) age += SIM_STEP;
-      predEntityScratch.x = x;
-      predEntityScratch.y = y;
-      predEntityScratch.hp = hp;
       predEntityScratch.age = age;
-      predEntityScratch.move = move;
-      predEntityScratch.cooldown = cooldown;
-      predEntityScratch.attack = attack;
-      predEntityScratch.deploy = deploy;
-      predEntityScratch.stun = stun;
-      predEntityScratch.activation = activation;
-      predEntityScratch.chargeDistance = chargeDistance;
-      predEntityScratch.paChanged = false;
-      predEntityScratch.paRemaining = 0;
-      predEntityScratch.rageChanged = false;
-      predEntityScratch.rageRemaining = 0;
-      predEntityScratch.slowChanged = false;
-      predEntityScratch.slowRemaining = 0;
       predEntityScratch.ageOnly = true;
       return;
     }
@@ -414,7 +615,6 @@ function computeEntityPrediction(
       prev.card === "sparky" &&
       prev.nativeSparkyPreload === true &&
       pa === undefined;
-
     const canWalk =
       prev.kind === "troop" &&
       prev.speed > 0 &&
@@ -461,7 +661,11 @@ function computeEntityPrediction(
           continue;
         }
       }
-      if (prev.kind === "tower" && activation !== undefined && activation > 0) {
+      if (
+        prev.kind === "tower" &&
+        activation !== undefined &&
+        activation > 0
+      ) {
         activation = Math.max(0, activation - SIM_STEP);
         if (activation < 1e-8) activation = 0;
         continue;
@@ -541,11 +745,27 @@ const PRED_ENTITY_KEY: Record<string, number> = Object.assign(
   },
 );
 
+function sameSingleRemaining(expected: number, nv: unknown): boolean {
+  if (!nv || typeof nv !== "object" || Array.isArray(nv)) return false;
+  const rec = nv as Record<string, unknown>;
+  if (!Object.is(expected, rec.remaining)) return false;
+  let count = 0;
+  for (const k in rec) if (rec[k] !== undefined) count++;
+  return count === 1;
+}
+
 function sameEntityField(
   predIdx: number,
   prev: EntityItem,
   nv: unknown,
 ): boolean {
+  if (predEntityScratch.ageOnly) {
+    if (predIdx === 4) return Object.is(predEntityScratch.age, nv);
+    const pv = (prev as unknown as Record<string, unknown>)[
+      Object.keys(PRED_ENTITY_KEY)[predIdx - 1]
+    ];
+    return Object.is(pv, nv) || sameJsonValue(pv, nv);
+  }
   switch (predIdx) {
     case 1:
       return Object.is(predEntityScratch.x, nv);
@@ -572,12 +792,7 @@ function sameEntityField(
     case 12: {
       const pa = prev.pendingAttack;
       if (!predEntityScratch.paChanged) return sameJsonValue(pa, nv);
-      if (
-        !pa ||
-        !nv ||
-        typeof nv !== "object" ||
-        Array.isArray(nv)
-      )
+      if (!pa || !nv || typeof nv !== "object" || Array.isArray(nv))
         return false;
       const nPa = nv as Record<string, unknown>;
       if (!Object.is(predEntityScratch.paRemaining, nPa.remaining))
@@ -587,33 +802,20 @@ function sameEntityField(
       for (const k in pPa) {
         if (pPa[k] === undefined) continue;
         pCount++;
-        if (k === "remaining") continue;
-        if (!sameJsonValue(pPa[k], nPa[k])) return false;
+        if (k !== "remaining" && !sameJsonValue(pPa[k], nPa[k])) return false;
       }
       let nCount = 0;
       for (const k in nPa) if (nPa[k] !== undefined) nCount++;
       return pCount === nCount;
     }
-    case 13: {
-      if (!predEntityScratch.rageChanged) return sameJsonValue(prev.rage, nv);
-      if (!nv || typeof nv !== "object" || Array.isArray(nv)) return false;
-      const nr = nv as Record<string, unknown>;
-      if (!Object.is(predEntityScratch.rageRemaining, nr.remaining))
-        return false;
-      let count = 0;
-      for (const k in nr) if (nr[k] !== undefined) count++;
-      return count === 1;
-    }
-    case 14: {
-      if (!predEntityScratch.slowChanged) return sameJsonValue(prev.slow, nv);
-      if (!nv || typeof nv !== "object" || Array.isArray(nv)) return false;
-      const ns = nv as Record<string, unknown>;
-      if (!Object.is(predEntityScratch.slowRemaining, ns.remaining))
-        return false;
-      let count = 0;
-      for (const k in ns) if (ns[k] !== undefined) count++;
-      return count === 1;
-    }
+    case 13:
+      return predEntityScratch.rageChanged
+        ? sameSingleRemaining(predEntityScratch.rageRemaining, nv)
+        : sameJsonValue(prev.rage, nv);
+    case 14:
+      return predEntityScratch.slowChanged
+        ? sameSingleRemaining(predEntityScratch.slowRemaining, nv)
+        : sameJsonValue(prev.slow, nv);
     default:
       return false;
   }
@@ -627,94 +829,41 @@ function applyPredictedEntityFields(
 ) {
   if (ticks <= 0) return;
   if (predEntityScratch.ageOnly) {
-    if (
-      !removed ||
-      removed.length === 0 ||
-      (removed.length === 1 ? removed[0] !== "age" : !removed.includes("age"))
-    ) {
-      out.age = predEntityScratch.age;
-    }
+    if (!hasKey(removed, "age")) out.age = predEntityScratch.age;
     return;
   }
-  if (!removed || removed.length === 0) {
-    if (predEntityScratch.x !== prev.x) out.x = predEntityScratch.x;
-    if (predEntityScratch.y !== prev.y) out.y = predEntityScratch.y;
-    if (predEntityScratch.hp !== prev.hp) out.hp = predEntityScratch.hp;
-    if (predEntityScratch.age !== prev.age) out.age = predEntityScratch.age;
-    if (predEntityScratch.move !== prev.move) out.move = predEntityScratch.move;
-    if (predEntityScratch.cooldown !== prev.cooldown)
-      out.cooldown = predEntityScratch.cooldown;
-    if (predEntityScratch.attack !== prev.attack)
-      out.attack = predEntityScratch.attack;
-    if (predEntityScratch.deploy !== prev.deploy)
-      out.deploy = predEntityScratch.deploy;
-    if (predEntityScratch.stun !== prev.stun) out.stun = predEntityScratch.stun;
-    if (
-      prev.activation !== undefined &&
-      predEntityScratch.activation !== prev.activation
-    )
-      out.activation = predEntityScratch.activation;
-    if (
-      prev.chargeDistance !== undefined &&
-      predEntityScratch.chargeDistance !== prev.chargeDistance
-    )
-      out.chargeDistance = predEntityScratch.chargeDistance;
-    if (predEntityScratch.paChanged && prev.pendingAttack) {
-      out.pendingAttack = {
-        ...prev.pendingAttack,
-        remaining: predEntityScratch.paRemaining,
-      };
-    }
-    if (predEntityScratch.rageChanged) {
-      out.rage = { remaining: predEntityScratch.rageRemaining };
-    }
-    if (predEntityScratch.slowChanged) {
-      out.slow = { remaining: predEntityScratch.slowRemaining };
-    }
-    return;
-  }
-  const has = (k: string) =>
-    removed.length === 1 ? removed[0] === k : removed.includes(k);
-  if (predEntityScratch.x !== prev.x && !has("x")) out.x = predEntityScratch.x;
-  if (predEntityScratch.y !== prev.y && !has("y")) out.y = predEntityScratch.y;
-  if (predEntityScratch.hp !== prev.hp && !has("hp"))
-    out.hp = predEntityScratch.hp;
-  if (predEntityScratch.age !== prev.age && !has("age"))
-    out.age = predEntityScratch.age;
-  if (predEntityScratch.move !== prev.move && !has("move"))
-    out.move = predEntityScratch.move;
-  if (predEntityScratch.cooldown !== prev.cooldown && !has("cooldown"))
-    out.cooldown = predEntityScratch.cooldown;
-  if (predEntityScratch.attack !== prev.attack && !has("attack"))
-    out.attack = predEntityScratch.attack;
-  if (predEntityScratch.deploy !== prev.deploy && !has("deploy"))
-    out.deploy = predEntityScratch.deploy;
-  if (predEntityScratch.stun !== prev.stun && !has("stun"))
-    out.stun = predEntityScratch.stun;
+  const s = predEntityScratch;
+  if (s.x !== prev.x && !hasKey(removed, "x")) out.x = s.x;
+  if (s.y !== prev.y && !hasKey(removed, "y")) out.y = s.y;
+  if (s.hp !== prev.hp && !hasKey(removed, "hp")) out.hp = s.hp;
+  if (s.age !== prev.age && !hasKey(removed, "age")) out.age = s.age;
+  if (s.move !== prev.move && !hasKey(removed, "move")) out.move = s.move;
+  if (s.cooldown !== prev.cooldown && !hasKey(removed, "cooldown"))
+    out.cooldown = s.cooldown;
+  if (s.attack !== prev.attack && !hasKey(removed, "attack"))
+    out.attack = s.attack;
+  if (s.deploy !== prev.deploy && !hasKey(removed, "deploy"))
+    out.deploy = s.deploy;
+  if (s.stun !== prev.stun && !hasKey(removed, "stun")) out.stun = s.stun;
   if (
     prev.activation !== undefined &&
-    predEntityScratch.activation !== prev.activation &&
-    !has("activation")
+    s.activation !== prev.activation &&
+    !hasKey(removed, "activation")
   )
-    out.activation = predEntityScratch.activation;
+    out.activation = s.activation;
   if (
     prev.chargeDistance !== undefined &&
-    predEntityScratch.chargeDistance !== prev.chargeDistance &&
-    !has("chargeDistance")
+    s.chargeDistance !== prev.chargeDistance &&
+    !hasKey(removed, "chargeDistance")
   )
-    out.chargeDistance = predEntityScratch.chargeDistance;
-  if (predEntityScratch.paChanged && prev.pendingAttack && !has("pendingAttack")) {
-    out.pendingAttack = {
-      ...prev.pendingAttack,
-      remaining: predEntityScratch.paRemaining,
-    };
+    out.chargeDistance = s.chargeDistance;
+  if (s.paChanged && prev.pendingAttack && !hasKey(removed, "pendingAttack")) {
+    out.pendingAttack = { ...prev.pendingAttack, remaining: s.paRemaining };
   }
-  if (predEntityScratch.rageChanged && !has("rage")) {
-    out.rage = { remaining: predEntityScratch.rageRemaining };
-  }
-  if (predEntityScratch.slowChanged && !has("slow")) {
-    out.slow = { remaining: predEntityScratch.slowRemaining };
-  }
+  if (s.rageChanged && !hasKey(removed, "rage"))
+    out.rage = { remaining: s.rageRemaining };
+  if (s.slowChanged && !hasKey(removed, "slow"))
+    out.slow = { remaining: s.slowRemaining };
 }
 
 function buildPredictedEntity(
@@ -723,11 +872,14 @@ function buildPredictedEntity(
   prevEntities: readonly EntityItem[],
   prevSorted: boolean,
   mirrored: boolean,
-): Record<string, unknown> {
+): EntityItem {
   computeEntityPrediction(prev, ticks, prevEntities, prevSorted, mirrored);
   const out = { ...(prev as unknown as Record<string, unknown>) };
-  applyPredictedEntityFields(prev, out, ticks);
-  return out;
+  if (ticks > 0) {
+    if (predEntityScratch.ageOnly) out.age = predEntityScratch.age;
+    else applyPredictedEntityFields(prev, out, ticks);
+  }
+  return out as unknown as EntityItem;
 }
 
 const predProjScratch = {
@@ -958,8 +1110,7 @@ function sameProjField(
       for (const k in pf) {
         if (pf[k] === undefined) continue;
         pCount++;
-        if (k === "x" || k === "y") continue;
-        if (!sameJsonValue(pf[k], nf[k])) return false;
+        if (k !== "x" && k !== "y" && !sameJsonValue(pf[k], nf[k])) return false;
       }
       let nCount = 0;
       for (const k in nf) if (nf[k] !== undefined) nCount++;
@@ -1065,45 +1216,220 @@ function unpackCompactWindow<T extends { id: number }>(
     : history.slice(first);
 }
 
+function packDeltaList<T extends { id: number }>(
+  prevList: readonly T[],
+  nextList: readonly T[],
+  diffItem: (prev: T, next: T, sorted: boolean) => RecordDelta<T>,
+): ListDelta<T> {
+  const prevLen = prevList.length;
+  const nextLen = nextList.length;
+  const sorted = isSortedById(prevList);
+  let prevMap: Map<number, T> | undefined;
+  if (!sorted) {
+    prevMap = new Map<number, T>();
+    for (let i = 0; i < prevLen; i++) prevMap.set(prevList[i].id, prevList[i]);
+  }
+  const out = new Array<RecordDelta<T>>(nextLen);
+  let allUnchanged = nextLen === prevLen;
+  let pi = 0;
+  for (let i = 0; i < nextLen; i++) {
+    const next = nextList[i];
+    const id = next.id;
+    let prev: T | undefined;
+    if (sorted) {
+      if (pi < prevLen && prevList[pi].id <= id) {
+        while (pi < prevLen && prevList[pi].id < id) pi++;
+        if (pi < prevLen && prevList[pi].id === id) prev = prevList[pi++];
+      } else {
+        const idx = findById(prevList, id);
+        if (idx >= 0) prev = prevList[idx];
+      }
+    } else {
+      prev = prevMap!.get(id);
+    }
+    if (!prev) {
+      out[i] = next;
+      allUnchanged = false;
+      continue;
+    }
+    if (allUnchanged && prev !== prevList[i]) allUnchanged = false;
+    const entry = diffItem(prev, next, sorted);
+    out[i] = entry;
+    if (typeof entry !== "number") allUnchanged = false;
+  }
+  return allUnchanged ? 1 : out;
+}
+
+function unpackDeltaList<T extends { id: number }>(
+  deltas: ListDelta<T>,
+  prevList: readonly T[] | undefined,
+  label: string,
+  buildUnchanged: (prev: T, sorted: boolean) => T,
+  applyDelta: (
+    prev: T,
+    patch: Record<string, unknown>,
+    removed: readonly string[] | undefined,
+    sorted: boolean,
+  ) => T,
+): T[] {
+  if (!prevList)
+    throw new Error(`Battle ${label} delta has no matching baseline`);
+  const prevLen = prevList.length;
+  const sorted = isSortedById(prevList);
+  if (deltas === 1) {
+    const out = new Array<T>(prevLen);
+    for (let i = 0; i < prevLen; i++) out[i] = buildUnchanged(prevList[i], sorted);
+    return out;
+  }
+  if (!Array.isArray(deltas))
+    throw new Error(`Battle ${label} delta has no matching baseline`);
+  let prevMap: Map<number, T> | undefined;
+  if (!sorted) {
+    prevMap = new Map<number, T>();
+    for (let i = 0; i < prevLen; i++) prevMap.set(prevList[i].id, prevList[i]);
+  }
+  const out = new Array<T>(deltas.length);
+  let pi = 0;
+  const lookup = (id: number): T | undefined => {
+    if (sorted) {
+      if (pi < prevLen && prevList[pi].id <= id) {
+        while (pi < prevLen && prevList[pi].id < id) pi++;
+        if (pi < prevLen && prevList[pi].id === id) return prevList[pi++];
+      }
+      const idx = findById(prevList, id);
+      return idx >= 0 ? prevList[idx] : undefined;
+    }
+    return prevMap!.get(id);
+  };
+  for (let i = 0; i < deltas.length; i++) {
+    const entry = deltas[i];
+    if (typeof entry === "number") {
+      const prev = lookup(entry);
+      if (!prev)
+        throw new Error(`Battle ${label} delta has no matching baseline`);
+      out[i] = buildUnchanged(prev, sorted);
+      continue;
+    }
+    if (!Array.isArray(entry)) {
+      if (!entry || typeof entry !== "object")
+        throw new Error(`Invalid battle ${label} entry`);
+      out[i] = entry;
+      continue;
+    }
+    const [id, patch, removed] = entry;
+    const prev = lookup(id);
+    if (!prev || !patch || typeof patch !== "object")
+      throw new Error(`Battle ${label} delta has no matching baseline`);
+    out[i] = applyDelta(prev, patch, removed, sorted);
+  }
+  return out;
+}
+
 function diffModernEntity(
   prev: EntityItem,
   next: EntityItem,
 ): RecordDelta<EntityItem> | undefined {
+  // Fast exit for idle towers (~65% of all entity frames) whose only change is age.
+  if (
+    predEntityScratch.ageOnly &&
+    next.kind === "tower" &&
+    Object.is(predEntityScratch.age, next.age) &&
+    prev.hp === next.hp &&
+    prev.x === next.x &&
+    prev.y === next.y &&
+    prev.target === next.target &&
+    prev.active === next.active &&
+    prev.cooldown === next.cooldown &&
+    prev.attack === next.attack &&
+    prev.deploy === next.deploy &&
+    prev.stun === next.stun &&
+    prev.move === next.move &&
+    prev.activation === next.activation &&
+    prev.spawnTimer === next.spawnTimer &&
+    prev.pendingAttack === next.pendingAttack &&
+    prev.rage === next.rage &&
+    prev.slow === next.slow &&
+    prev.poison === next.poison &&
+    prev.heal === next.heal &&
+    prev.attackPausedByStun === next.attackPausedByStun &&
+    prev.animationTime === next.animationTime &&
+    prev.team === next.team &&
+    prev.card === next.card &&
+    prev.maxHp === next.maxHp &&
+    prev.king === next.king &&
+    prev.lane === next.lane &&
+    prev.nativeLane === next.nativeLane &&
+    prev.nativeDistantMirrored === next.nativeDistantMirrored &&
+    prev.shield === next.shield &&
+    prev.burrow === next.burrow &&
+    prev.inferno === next.inferno &&
+    prev.banditRecovery === next.banditRecovery &&
+    prev.dash === next.dash
+  ) {
+    return next.id;
+  }
+
   let patch: Record<string, unknown> | undefined;
   let removed: string[] | undefined;
 
-  // Predicted scalar fields (compared against predEntityScratch).
-  if (!Object.is(predEntityScratch.x, next.x)) (patch ??= {}).x = next.x;
-  if (!Object.is(predEntityScratch.y, next.y)) (patch ??= {}).y = next.y;
-  if (!Object.is(predEntityScratch.hp, next.hp)) (patch ??= {}).hp = next.hp;
-  if (!Object.is(predEntityScratch.age, next.age)) (patch ??= {}).age = next.age;
-  if (!Object.is(predEntityScratch.move, next.move))
-    (patch ??= {}).move = next.move;
-  if (!Object.is(predEntityScratch.cooldown, next.cooldown))
-    (patch ??= {}).cooldown = next.cooldown;
-  if (!Object.is(predEntityScratch.attack, next.attack))
-    (patch ??= {}).attack = next.attack;
-  if (!Object.is(predEntityScratch.deploy, next.deploy))
-    (patch ??= {}).deploy = next.deploy;
-  if (!Object.is(predEntityScratch.stun, next.stun))
-    (patch ??= {}).stun = next.stun;
-  if (prev.activation !== undefined || next.activation !== undefined) {
-    if (next.activation === undefined) (removed ??= []).push("activation");
-    else if (!Object.is(predEntityScratch.activation, next.activation))
-      (patch ??= {}).activation = next.activation;
-  }
-  if (prev.chargeDistance !== undefined || next.chargeDistance !== undefined) {
-    if (next.chargeDistance === undefined)
-      (removed ??= []).push("chargeDistance");
-    else if (!Object.is(predEntityScratch.chargeDistance, next.chargeDistance))
-      (patch ??= {}).chargeDistance = next.chargeDistance;
+  if (predEntityScratch.ageOnly) {
+    if (!Object.is(prev.x, next.x)) (patch ??= {}).x = next.x;
+    if (!Object.is(prev.y, next.y)) (patch ??= {}).y = next.y;
+    if (!Object.is(prev.hp, next.hp)) (patch ??= {}).hp = next.hp;
+    if (!Object.is(predEntityScratch.age, next.age))
+      (patch ??= {}).age = next.age;
+    if (!Object.is(prev.move, next.move)) (patch ??= {}).move = next.move;
+    if (!Object.is(prev.cooldown, next.cooldown))
+      (patch ??= {}).cooldown = next.cooldown;
+    if (!Object.is(prev.attack, next.attack))
+      (patch ??= {}).attack = next.attack;
+    if (!Object.is(prev.deploy, next.deploy))
+      (patch ??= {}).deploy = next.deploy;
+    if (!Object.is(prev.stun, next.stun)) (patch ??= {}).stun = next.stun;
+    if (prev.activation !== next.activation) {
+      if (next.activation === undefined) (removed ??= []).push("activation");
+      else if (!Object.is(prev.activation, next.activation))
+        (patch ??= {}).activation = next.activation;
+    }
+    if (prev.chargeDistance !== next.chargeDistance) {
+      if (next.chargeDistance === undefined)
+        (removed ??= []).push("chargeDistance");
+      else if (!Object.is(prev.chargeDistance, next.chargeDistance))
+        (patch ??= {}).chargeDistance = next.chargeDistance;
+    }
+  } else {
+    const s = predEntityScratch;
+    if (!Object.is(s.x, next.x)) (patch ??= {}).x = next.x;
+    if (!Object.is(s.y, next.y)) (patch ??= {}).y = next.y;
+    if (!Object.is(s.hp, next.hp)) (patch ??= {}).hp = next.hp;
+    if (!Object.is(s.age, next.age)) (patch ??= {}).age = next.age;
+    if (!Object.is(s.move, next.move)) (patch ??= {}).move = next.move;
+    if (!Object.is(s.cooldown, next.cooldown))
+      (patch ??= {}).cooldown = next.cooldown;
+    if (!Object.is(s.attack, next.attack)) (patch ??= {}).attack = next.attack;
+    if (!Object.is(s.deploy, next.deploy)) (patch ??= {}).deploy = next.deploy;
+    if (!Object.is(s.stun, next.stun)) (patch ??= {}).stun = next.stun;
+    if (prev.activation !== undefined || next.activation !== undefined) {
+      if (next.activation === undefined) (removed ??= []).push("activation");
+      else if (!Object.is(s.activation, next.activation))
+        (patch ??= {}).activation = next.activation;
+    }
+    if (
+      prev.chargeDistance !== undefined ||
+      next.chargeDistance !== undefined
+    ) {
+      if (next.chargeDistance === undefined)
+        (removed ??= []).push("chargeDistance");
+      else if (!Object.is(s.chargeDistance, next.chargeDistance))
+        (patch ??= {}).chargeDistance = next.chargeDistance;
+    }
   }
 
-  // Mutable unpredicted scalar fields.
   if (!Object.is(prev.target, next.target)) (patch ??= {}).target = next.target;
   if (!Object.is(prev.active, next.active)) (patch ??= {}).active = next.active;
   if (!Object.is(prev.spawnTimer, next.spawnTimer))
     (patch ??= {}).spawnTimer = next.spawnTimer;
+
   if (prev.shield !== next.shield) {
     if (next.shield === undefined) (removed ??= []).push("shield");
     else if (!Object.is(prev.shield, next.shield))
@@ -1115,8 +1441,7 @@ function diffModernEntity(
     else (patch ??= {}).attackPausedByStun = next.attackPausedByStun;
   }
   if (prev.animationTime !== next.animationTime) {
-    if (next.animationTime === undefined)
-      (removed ??= []).push("animationTime");
+    if (next.animationTime === undefined) (removed ??= []).push("animationTime");
     else if (!Object.is(prev.animationTime, next.animationTime))
       (patch ??= {}).animationTime = next.animationTime;
   }
@@ -1155,7 +1480,6 @@ function diffModernEntity(
       (patch ??= {}).spawnBurst = next.spawnBurst;
   }
 
-  // Nested optional objects (skipped when both undefined).
   if (prev.pendingAttack !== undefined || next.pendingAttack !== undefined) {
     if (next.pendingAttack === undefined)
       (removed ??= []).push("pendingAttack");
@@ -1222,7 +1546,6 @@ function diffModernEntity(
       (patch ??= {}).burrow = next.burrow;
   }
 
-  // Immutable-in-practice identity/stat fields (checked only if ever altered).
   if (
     prev.team !== next.team ||
     prev.card !== next.card ||
@@ -1244,9 +1567,51 @@ function diffModernEntity(
     prev.clone !== next.clone ||
     prev.deployVisualDelay !== next.deployVisualDelay
   ) {
-    return undefined; // Rare fallback to full generic key diff.
+    return undefined;
   }
 
+  if (removed) return [next.id, patch ?? {}, removed];
+  if (patch) return [next.id, patch];
+  return next.id;
+}
+
+function diffGenericRecord<T extends { id: number }>(
+  prev: T,
+  next: T,
+  predMap: Record<string, number> | null,
+  samePred?: (idx: number, prev: T, nv: unknown) => boolean,
+  singlePredKey?: string,
+  singlePredVal?: unknown,
+  extraRemovedKey?: string,
+): RecordDelta<T> {
+  const prevRec = prev as unknown as Record<string, unknown>;
+  const nextRec = next as unknown as Record<string, unknown>;
+  let patch: Record<string, unknown> | undefined;
+  for (const k in nextRec) {
+    const nv = nextRec[k];
+    if (nv === undefined) continue;
+    if (predMap && samePred) {
+      const idx = predMap[k];
+      if (idx !== undefined) {
+        if (!samePred(idx, prev, nv)) (patch ??= {})[k] = nv;
+        continue;
+      }
+    }
+    const pv = k === singlePredKey ? singlePredVal : prevRec[k];
+    if (!Object.is(pv, nv) && !sameJsonValue(pv, nv)) (patch ??= {})[k] = nv;
+  }
+  let removed: string[] | undefined;
+  for (const k in prevRec) {
+    if (prevRec[k] !== undefined && nextRec[k] === undefined)
+      (removed ??= []).push(k);
+  }
+  if (
+    extraRemovedKey !== undefined &&
+    prevRec[extraRemovedKey] === undefined &&
+    nextRec[extraRemovedKey] === undefined
+  ) {
+    (removed ??= []).push(extraRemovedKey);
+  }
   if (removed) return [next.id, patch ?? {}, removed];
   if (patch) return [next.id, patch];
   return next.id;
@@ -1299,38 +1664,14 @@ function packEntities(
         continue;
       }
     }
-    const prevRec = prev as unknown as Record<string, unknown>;
-    const nextRec = next as unknown as Record<string, unknown>;
-    let patch: Record<string, unknown> | undefined;
-    for (const k in nextRec) {
-      const nv = nextRec[k];
-      if (nv === undefined) continue;
-      const predIdx = PRED_ENTITY_KEY[k];
-      if (predIdx !== undefined) {
-        if (!sameEntityField(predIdx, prev, nv)) {
-          (patch ??= {})[k] = nv;
-        }
-      } else {
-        const pv = prevRec[k];
-        if (!Object.is(pv, nv) && !sameJsonValue(pv, nv)) {
-          (patch ??= {})[k] = nv;
-        }
-      }
-    }
-    let removed: string[] | undefined;
-    for (const k in prevRec) {
-      if (prevRec[k] !== undefined && nextRec[k] === undefined)
-        (removed ??= []).push(k);
-    }
-    if (removed) {
-      out[i] = [id, patch ?? {}, removed];
-      allUnchanged = false;
-    } else if (patch) {
-      out[i] = [id, patch];
-      allUnchanged = false;
-    } else {
-      out[i] = id;
-    }
+    const entry = diffGenericRecord(
+      prev,
+      next,
+      PRED_ENTITY_KEY,
+      sameEntityField,
+    );
+    out[i] = entry;
+    if (typeof entry !== "number") allUnchanged = false;
   }
   return allUnchanged ? 1 : out;
 }
@@ -1340,7 +1681,8 @@ function unpackEntities(
   prevList: readonly EntityItem[] | undefined,
   ticks: number,
   mirrored: boolean,
-): EntityItem[] {
+  prevNormalized: boolean,
+): { entities: EntityItem[]; normalized: boolean } {
   if (!prevList)
     throw new Error("Battle entity delta has no matching baseline");
   const prevLen = prevList.length;
@@ -1354,9 +1696,9 @@ function unpackEntities(
         prevList,
         sorted,
         mirrored,
-      ) as unknown as EntityItem;
+      );
     }
-    return out;
+    return { entities: out, normalized: prevNormalized };
   }
   if (!Array.isArray(deltas))
     throw new Error("Battle entity delta has no matching baseline");
@@ -1366,6 +1708,7 @@ function unpackEntities(
     for (let i = 0; i < prevLen; i++) prevMap.set(prevList[i].id, prevList[i]);
   }
   const out = new Array<EntityItem>(deltas.length);
+  let normalized = prevNormalized;
   let pi = 0;
   for (let i = 0; i < deltas.length; i++) {
     const entry = deltas[i];
@@ -1384,19 +1727,22 @@ function unpackEntities(
       }
       if (!prev)
         throw new Error("Battle entity delta has no matching baseline");
-      out[i] = buildPredictedEntity(
-        prev,
-        ticks,
-        prevList,
-        sorted,
-        mirrored,
-      ) as unknown as EntityItem;
+      out[i] = buildPredictedEntity(prev, ticks, prevList, sorted, mirrored);
       continue;
     }
     if (!Array.isArray(entry)) {
       if (!entry || typeof entry !== "object")
         throw new Error("Invalid battle entity entry");
-      out[i] = entry;
+      if (normalized) {
+        const norm = normalizeEntity(entry);
+        if (norm) out[i] = norm;
+        else {
+          out[i] = entry;
+          normalized = false;
+        }
+      } else {
+        out[i] = entry;
+      }
       continue;
     }
     const [id, patch, removed] = entry;
@@ -1415,20 +1761,43 @@ function unpackEntities(
     if (!prev || !patch || typeof patch !== "object")
       throw new Error("Battle entity delta has no matching baseline");
     computeEntityPrediction(prev, ticks, prevList, sorted, mirrored);
-    let rec: Record<string, unknown>;
-    if (removed && removed.length > 0) {
-      const prevRec = prev as unknown as Record<string, unknown>;
-      rec = {};
-      if (removed.length === 1) {
-        const r0 = removed[0];
-        for (const k in prevRec) {
-          if (k !== r0) rec[k] = prevRec[k];
-        }
-      } else {
-        for (const k in prevRec) {
-          if (!removed.includes(k)) rec[k] = prevRec[k];
+    let canStayNorm = normalized;
+    if (canStayNorm && removed) {
+      for (let r = 0; r < removed.length; r++) {
+        if (NORMALIZED_ENTITY_KEYS[removed[r]] === undefined) {
+          canStayNorm = false;
+          break;
         }
       }
+    }
+    if (canStayNorm) {
+      for (const k in patch) {
+        if (NORMALIZED_ENTITY_KEYS[k] === undefined) {
+          canStayNorm = false;
+          break;
+        }
+      }
+    }
+    let rec: Record<string, unknown>;
+    if (canStayNorm) {
+      rec = { ...(prev as unknown as Record<string, unknown>) };
+      if (removed) {
+        for (let r = 0; r < removed.length; r++) rec[removed[r]] = undefined;
+      }
+      if (ticks > 0) {
+        if (predEntityScratch.ageOnly) {
+          if (!hasKey(removed, "age")) rec.age = predEntityScratch.age;
+        } else {
+          applyPredictedEntityFields(prev, rec, ticks, removed);
+        }
+      }
+      for (const k in patch) rec[k] = patch[k];
+      out[i] = rec as unknown as EntityItem;
+      continue;
+    }
+    normalized = false;
+    if (removed && removed.length > 0) {
+      rec = omitKeys(prev as unknown as Record<string, unknown>, removed);
       applyPredictedEntityFields(prev, rec, ticks, removed);
     } else {
       rec = { ...(prev as unknown as Record<string, unknown>) };
@@ -1437,7 +1806,7 @@ function unpackEntities(
     for (const k in patch) rec[k] = patch[k];
     out[i] = rec as unknown as EntityItem;
   }
-  return out;
+  return { entities: out, normalized };
 }
 
 function packProjectiles(
@@ -1448,40 +1817,9 @@ function packProjectiles(
   ticks: number,
   mirrored: boolean,
 ): ListDelta<ProjectileItem> {
-  const prevLen = prevList.length;
-  const nextLen = nextList.length;
-  const sorted = isSortedById(prevList);
   const prevEntSorted = isSortedById(prevEntities);
   const nextEntSorted = isSortedById(nextEntities);
-  let prevMap: Map<number, ProjectileItem> | undefined;
-  if (!sorted) {
-    prevMap = new Map<number, ProjectileItem>();
-    for (let i = 0; i < prevLen; i++) prevMap.set(prevList[i].id, prevList[i]);
-  }
-  const out = new Array<RecordDelta<ProjectileItem>>(nextLen);
-  let allUnchanged = nextLen === prevLen;
-  let pi = 0;
-  for (let i = 0; i < nextLen; i++) {
-    const next = nextList[i];
-    const id = next.id;
-    let prev: ProjectileItem | undefined;
-    if (sorted) {
-      if (pi < prevLen && prevList[pi].id <= id) {
-        while (pi < prevLen && prevList[pi].id < id) pi++;
-        if (pi < prevLen && prevList[pi].id === id) prev = prevList[pi++];
-      } else {
-        const idx = findById(prevList, id);
-        if (idx >= 0) prev = prevList[idx];
-      }
-    } else {
-      prev = prevMap!.get(id);
-    }
-    if (!prev) {
-      out[i] = next;
-      allUnchanged = false;
-      continue;
-    }
-    if (allUnchanged && prev !== prevList[i]) allUnchanged = false;
+  return packDeltaList(prevList, nextList, (prev, next) => {
     computeProjectilePrediction(
       prev,
       ticks,
@@ -1491,47 +1829,16 @@ function packProjectiles(
       nextEntSorted,
       mirrored,
     );
-    const prevRec = prev as unknown as Record<string, unknown>;
-    const nextRec = next as unknown as Record<string, unknown>;
-    let patch: Record<string, unknown> | undefined;
-    for (const k in nextRec) {
-      const nv = nextRec[k];
-      if (nv === undefined) continue;
-      const predIdx = PRED_PROJ_KEY[k];
-      if (predIdx !== undefined) {
-        if (!sameProjField(predIdx, prev, nv)) {
-          (patch ??= {})[k] = nv;
-        }
-      } else {
-        const pv = prevRec[k];
-        if (!Object.is(pv, nv) && !sameJsonValue(pv, nv)) {
-          (patch ??= {})[k] = nv;
-        }
-      }
-    }
-    let removed: string[] | undefined;
-    for (const k in prevRec) {
-      if (prevRec[k] !== undefined && nextRec[k] === undefined)
-        (removed ??= []).push(k);
-    }
-    if (
-      predProjScratch.hasElapsed &&
-      prevRec.elapsed === undefined &&
-      nextRec.elapsed === undefined
-    ) {
-      (removed ??= []).push("elapsed");
-    }
-    if (removed) {
-      out[i] = [id, patch ?? {}, removed];
-      allUnchanged = false;
-    } else if (patch) {
-      out[i] = [id, patch];
-      allUnchanged = false;
-    } else {
-      out[i] = id;
-    }
-  }
-  return allUnchanged ? 1 : out;
+    return diffGenericRecord(
+      prev,
+      next,
+      PRED_PROJ_KEY,
+      sameProjField,
+      undefined,
+      undefined,
+      predProjScratch.hasElapsed ? "elapsed" : undefined,
+    );
+  });
 }
 
 function unpackProjectiles(
@@ -1542,54 +1849,14 @@ function unpackProjectiles(
   ticks: number,
   mirrored: boolean,
 ): ProjectileItem[] {
-  if (!prevList)
-    throw new Error("Battle projectile delta has no matching baseline");
-  const prevLen = prevList.length;
-  const sorted = isSortedById(prevList);
   const prevEntSorted = isSortedById(prevEntities);
   const nextEntSorted = isSortedById(nextEntities);
-  if (deltas === 1) {
-    const out = new Array<ProjectileItem>(prevLen);
-    for (let i = 0; i < prevLen; i++) {
-      out[i] = buildPredictedProjectile(
-        prevList[i],
-        ticks,
-        prevEntities,
-        prevEntSorted,
-        nextEntities,
-        nextEntSorted,
-        mirrored,
-      ) as unknown as ProjectileItem;
-    }
-    return out;
-  }
-  if (!Array.isArray(deltas))
-    throw new Error("Battle projectile delta has no matching baseline");
-  let prevMap: Map<number, ProjectileItem> | undefined;
-  if (!sorted) {
-    prevMap = new Map<number, ProjectileItem>();
-    for (let i = 0; i < prevLen; i++) prevMap.set(prevList[i].id, prevList[i]);
-  }
-  const out = new Array<ProjectileItem>(deltas.length);
-  let pi = 0;
-  for (let i = 0; i < deltas.length; i++) {
-    const entry = deltas[i];
-    if (typeof entry === "number") {
-      let prev: ProjectileItem | undefined;
-      if (sorted) {
-        if (pi < prevLen && prevList[pi].id <= entry) {
-          while (pi < prevLen && prevList[pi].id < entry) pi++;
-          if (pi < prevLen && prevList[pi].id === entry) prev = prevList[pi++];
-        } else {
-          const idx = findById(prevList, entry);
-          if (idx >= 0) prev = prevList[idx];
-        }
-      } else {
-        prev = prevMap!.get(entry);
-      }
-      if (!prev)
-        throw new Error("Battle projectile delta has no matching baseline");
-      out[i] = buildPredictedProjectile(
+  return unpackDeltaList(
+    deltas,
+    prevList,
+    "projectile",
+    (prev) =>
+      buildPredictedProjectile(
         prev,
         ticks,
         prevEntities,
@@ -1597,52 +1864,23 @@ function unpackProjectiles(
         nextEntities,
         nextEntSorted,
         mirrored,
-      ) as unknown as ProjectileItem;
-      continue;
-    }
-    if (!Array.isArray(entry)) {
-      if (!entry || typeof entry !== "object")
-        throw new Error("Invalid battle projectile entry");
-      out[i] = entry;
-      continue;
-    }
-    const [id, patch, removed] = entry;
-    let prev: ProjectileItem | undefined;
-    if (sorted) {
-      if (pi < prevLen && prevList[pi].id <= id) {
-        while (pi < prevLen && prevList[pi].id < id) pi++;
-        if (pi < prevLen && prevList[pi].id === id) prev = prevList[pi++];
-      } else {
-        const idx = findById(prevList, id);
-        if (idx >= 0) prev = prevList[idx];
-      }
-    } else {
-      prev = prevMap!.get(id);
-    }
-    if (!prev || !patch || typeof patch !== "object")
-      throw new Error("Battle projectile delta has no matching baseline");
-    const predRec = buildPredictedProjectile(
-      prev,
-      ticks,
-      prevEntities,
-      prevEntSorted,
-      nextEntities,
-      nextEntSorted,
-      mirrored,
-    );
-    let rec: Record<string, unknown>;
-    if (removed && removed.length > 0) {
-      rec = {};
-      for (const k in predRec) {
-        if (!removed.includes(k)) rec[k] = predRec[k];
-      }
-    } else {
-      rec = predRec;
-    }
-    for (const k in patch) rec[k] = patch[k];
-    out[i] = rec as unknown as ProjectileItem;
-  }
-  return out;
+      ) as unknown as ProjectileItem,
+    (prev, patch, removed) => {
+      const predRec = buildPredictedProjectile(
+        prev,
+        ticks,
+        prevEntities,
+        prevEntSorted,
+        nextEntities,
+        nextEntSorted,
+        mirrored,
+      );
+      const rec =
+        removed && removed.length > 0 ? omitKeys(predRec, removed) : predRec;
+      for (const k in patch) rec[k] = patch[k];
+      return rec as unknown as ProjectileItem;
+    },
+  );
 }
 
 function packAreas(
@@ -1650,66 +1888,16 @@ function packAreas(
   nextList: readonly AreaItem[],
   ticks: number,
 ): ListDelta<AreaItem> {
-  const prevLen = prevList.length;
-  const nextLen = nextList.length;
-  const sorted = isSortedById(prevList);
-  let prevMap: Map<number, AreaItem> | undefined;
-  if (!sorted) {
-    prevMap = new Map<number, AreaItem>();
-    for (let i = 0; i < prevLen; i++) prevMap.set(prevList[i].id, prevList[i]);
-  }
-  const out = new Array<RecordDelta<AreaItem>>(nextLen);
-  let allUnchanged = nextLen === prevLen;
-  let pi = 0;
-  for (let i = 0; i < nextLen; i++) {
-    const next = nextList[i];
-    const id = next.id;
-    let prev: AreaItem | undefined;
-    if (sorted) {
-      if (pi < prevLen && prevList[pi].id <= id) {
-        while (pi < prevLen && prevList[pi].id < id) pi++;
-        if (pi < prevLen && prevList[pi].id === id) prev = prevList[pi++];
-      } else {
-        const idx = findById(prevList, id);
-        if (idx >= 0) prev = prevList[idx];
-      }
-    } else {
-      prev = prevMap!.get(id);
-    }
-    if (!prev) {
-      out[i] = next;
-      allUnchanged = false;
-      continue;
-    }
-    if (allUnchanged && prev !== prevList[i]) allUnchanged = false;
-    const predRem = predictAreaRemaining(prev, ticks);
-    const prevRec = prev as unknown as Record<string, unknown>;
-    const nextRec = next as unknown as Record<string, unknown>;
-    let patch: Record<string, unknown> | undefined;
-    for (const k in nextRec) {
-      const nv = nextRec[k];
-      if (nv === undefined) continue;
-      const pv = k === "remaining" ? predRem : prevRec[k];
-      if (!Object.is(pv, nv) && !sameJsonValue(pv, nv)) {
-        (patch ??= {})[k] = nv;
-      }
-    }
-    let removed: string[] | undefined;
-    for (const k in prevRec) {
-      if (prevRec[k] !== undefined && nextRec[k] === undefined)
-        (removed ??= []).push(k);
-    }
-    if (removed) {
-      out[i] = [id, patch ?? {}, removed];
-      allUnchanged = false;
-    } else if (patch) {
-      out[i] = [id, patch];
-      allUnchanged = false;
-    } else {
-      out[i] = id;
-    }
-  }
-  return allUnchanged ? 1 : out;
+  return packDeltaList(prevList, nextList, (prev, next) =>
+    diffGenericRecord(
+      prev,
+      next,
+      null,
+      undefined,
+      "remaining",
+      predictAreaRemaining(prev, ticks),
+    ),
+  );
 }
 
 function unpackAreas(
@@ -1717,83 +1905,28 @@ function unpackAreas(
   prevList: readonly AreaItem[] | undefined,
   ticks: number,
 ): AreaItem[] {
-  if (!prevList) throw new Error("Battle area delta has no matching baseline");
-  const prevLen = prevList.length;
-  const sorted = isSortedById(prevList);
-  if (deltas === 1) {
-    const out = new Array<AreaItem>(prevLen);
-    for (let i = 0; i < prevLen; i++) {
-      const prev = prevList[i];
-      out[i] = { ...prev, remaining: predictAreaRemaining(prev, ticks) };
-    }
-    return out;
-  }
-  if (!Array.isArray(deltas))
-    throw new Error("Battle area delta has no matching baseline");
-  let prevMap: Map<number, AreaItem> | undefined;
-  if (!sorted) {
-    prevMap = new Map<number, AreaItem>();
-    for (let i = 0; i < prevLen; i++) prevMap.set(prevList[i].id, prevList[i]);
-  }
-  const out = new Array<AreaItem>(deltas.length);
-  let pi = 0;
-  for (let i = 0; i < deltas.length; i++) {
-    const entry = deltas[i];
-    if (typeof entry === "number") {
-      let prev: AreaItem | undefined;
-      if (sorted) {
-        if (pi < prevLen && prevList[pi].id <= entry) {
-          while (pi < prevLen && prevList[pi].id < entry) pi++;
-          if (pi < prevLen && prevList[pi].id === entry) prev = prevList[pi++];
-        } else {
-          const idx = findById(prevList, entry);
-          if (idx >= 0) prev = prevList[idx];
-        }
-      } else {
-        prev = prevMap!.get(entry);
-      }
-      if (!prev) throw new Error("Battle area delta has no matching baseline");
-      out[i] = { ...prev, remaining: predictAreaRemaining(prev, ticks) };
-      continue;
-    }
-    if (!Array.isArray(entry)) {
-      if (!entry || typeof entry !== "object")
-        throw new Error("Invalid battle area entry");
-      out[i] = entry;
-      continue;
-    }
-    const [id, patch, removed] = entry;
-    let prev: AreaItem | undefined;
-    if (sorted) {
-      if (pi < prevLen && prevList[pi].id <= id) {
-        while (pi < prevLen && prevList[pi].id < id) pi++;
-        if (pi < prevLen && prevList[pi].id === id) prev = prevList[pi++];
-      } else {
-        const idx = findById(prevList, id);
-        if (idx >= 0) prev = prevList[idx];
-      }
-    } else {
-      prev = prevMap!.get(id);
-    }
-    if (!prev || !patch || typeof patch !== "object")
-      throw new Error("Battle area delta has no matching baseline");
-    const predRec: Record<string, unknown> = {
-      ...(prev as unknown as Record<string, unknown>),
-      remaining: predictAreaRemaining(prev, ticks),
-    };
-    let rec: Record<string, unknown>;
-    if (removed && removed.length > 0) {
-      rec = {};
-      for (const k in predRec) {
-        if (!removed.includes(k)) rec[k] = predRec[k];
-      }
-    } else {
-      rec = predRec;
-    }
-    for (const k in patch) rec[k] = patch[k];
-    out[i] = rec as unknown as AreaItem;
-  }
-  return out;
+  return unpackDeltaList(
+    deltas,
+    prevList,
+    "area",
+    (prev) => ({ ...prev, remaining: predictAreaRemaining(prev, ticks) }),
+    (prev, patch, removed) => {
+      const predRec: Record<string, unknown> = {
+        ...(prev as unknown as Record<string, unknown>),
+        remaining: predictAreaRemaining(prev, ticks),
+      };
+      const rec =
+        removed && removed.length > 0 ? omitKeys(predRec, removed) : predRec;
+      for (const k in patch) rec[k] = patch[k];
+      return rec as unknown as AreaItem;
+    },
+  );
+}
+
+function sameStringArray(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
 }
 
 function packPlayerSide(
@@ -1804,18 +1937,21 @@ function packPlayerSide(
   let patch: Record<string, unknown> | undefined;
   const pRec = prev as unknown as Record<string, unknown>;
   const nRec = next as unknown as Record<string, unknown>;
+  const baseElixir = predictedElixir !== undefined ? predictedElixir : prev.elixir;
+  if (!Object.is(baseElixir, next.elixir)) (patch ??= {}).elixir = next.elixir;
+  if (prev.crowns !== next.crowns) (patch ??= {}).crowns = next.crowns;
+  if (!sameStringArray(prev.hand, next.hand)) (patch ??= {}).hand = next.hand;
+  if (!sameStringArray(prev.queue, next.queue))
+    (patch ??= {}).queue = next.queue;
+  let removed: string[] | undefined;
   for (const k in nRec) {
+    if (k === "elixir" || k === "crowns" || k === "hand" || k === "queue")
+      continue;
     const nv = nRec[k];
     if (nv === undefined) continue;
-    const baselineVal =
-      k === "elixir" && predictedElixir !== undefined
-        ? predictedElixir
-        : pRec[k];
-    if (!Object.is(baselineVal, nv) && !sameJsonValue(baselineVal, nv)) {
+    if (!Object.is(pRec[k], nv) && !sameJsonValue(pRec[k], nv))
       (patch ??= {})[k] = nv;
-    }
   }
-  let removed: string[] | undefined;
   for (const k in pRec) {
     if (pRec[k] !== undefined && nRec[k] === undefined)
       (removed ??= []).push(k);
@@ -1835,15 +1971,7 @@ function unpackPlayerSide(
     base.elixir = predictedElixir;
   if (!delta) return base as unknown as Players["blue"];
   const [patch, removed] = delta;
-  let rec: Record<string, unknown>;
-  if (removed && removed.length > 0) {
-    rec = {};
-    for (const k in base) {
-      if (!removed.includes(k)) rec[k] = base[k];
-    }
-  } else {
-    rec = base;
-  }
+  const rec = removed && removed.length > 0 ? omitKeys(base, removed) : base;
   for (const k in patch) rec[k] = patch[k];
   return rec as unknown as Players["blue"];
 }
@@ -1851,7 +1979,8 @@ function unpackPlayerSide(
 function cloneSnapshotBaseline(state: BattleSnapshot): BattleSnapshot {
   const entLen = state.entities.length;
   const entities = new Array<EntityItem>(entLen);
-  for (let i = 0; i < entLen; i++) entities[i] = cloneEntityFast(state.entities[i]);
+  for (let i = 0; i < entLen; i++)
+    entities[i] = cloneEntityFast(state.entities[i]);
   const projLen = state.projectiles.length;
   const projectiles = new Array<ProjectileItem>(projLen);
   for (let i = 0; i < projLen; i++)
@@ -2110,15 +2239,8 @@ export function unpackPeerState(
   const patchRec = message.state as unknown as Record<string, unknown>;
   const prevRec = prevState as unknown as Record<string, unknown>;
   const removed = delta.r;
-  let nextRec: Record<string, unknown>;
-  if (removed && removed.length > 0) {
-    nextRec = {};
-    for (const k in prevRec) {
-      if (!removed.includes(k)) nextRec[k] = prevRec[k];
-    }
-  } else {
-    nextRec = { ...prevRec };
-  }
+  const nextRec =
+    removed && removed.length > 0 ? omitKeys(prevRec, removed) : { ...prevRec };
   for (const k in patchRec) nextRec[k] = patchRec[k];
 
   if (delta.ew !== undefined)
@@ -2141,19 +2263,44 @@ export function unpackPeerState(
     nextState.tick > prevState.tick ? nextState.tick - prevState.tick : 0;
   const mirrored = prevState.nativeArmyViewMirrored === true;
 
+  // Normalize baseline entities once on first delta frame so subsequent spreads stay 2-map polymorphic.
+  let prevEntities = prevState.entities;
+  let prevNormalized = NORMALIZED_STATES.has(prevState);
+  if (!prevNormalized && prevEntities.length > 0) {
+    let allNorm = true;
+    const normalized = new Array<EntityItem>(prevEntities.length);
+    for (let i = 0; i < prevEntities.length; i++) {
+      const norm = normalizeEntity(prevEntities[i]);
+      if (norm) normalized[i] = norm;
+      else {
+        allNorm = false;
+        break;
+      }
+    }
+    if (allNorm) {
+      prevEntities = normalized;
+      prevNormalized = true;
+    }
+  }
+
+  let nextNormalized = prevNormalized;
   if (delta.e !== undefined) {
-    nextState.entities = unpackEntities(
+    const res = unpackEntities(
       delta.e,
-      prevState.entities,
+      prevEntities,
       tickDelta,
       mirrored,
+      prevNormalized,
     );
+    nextState.entities = res.entities;
+    nextNormalized = res.normalized;
   }
+  if (nextNormalized) NORMALIZED_STATES.add(nextState);
   if (delta.p !== undefined) {
     nextState.projectiles = unpackProjectiles(
       delta.p,
       prevState.projectiles,
-      prevState.entities,
+      prevEntities,
       nextState.entities,
       tickDelta,
       mirrored,
@@ -2191,4 +2338,3 @@ export function unpackPeerState(
 
   return { ...message, state: nextState };
 }
-

@@ -26,54 +26,78 @@ export function createSpellApproachPaths(
   projectiles: readonly Projectile[],
   steps: number,
 ) {
-  if (
-    steps <= 0 ||
-    projectiles.some(
-      (p) =>
-        p.remaining > 0 &&
-        (p.damage <= 0 ||
-          p.stun > 0 ||
-          (p.slow ?? 0) > 0 ||
-          (p.knockback ?? 0) > 0 ||
-          !(
-            (p.homing && p.source !== 0 && p.splash === 0) ||
-            (!p.homing &&
-              p.source === 0 &&
-              p.style === "arrows" &&
-              p.splash > 0 &&
-              p.target === null)
-          )),
-    ) ||
-    areas.some((a) => a.remaining > 0 && !controls.has(a.card))
-  )
-    return;
+  if (steps <= 0) return;
+  let hasMover = false;
+  for (let i = 0; i < entities.length; i++) {
+    const e = entities[i];
+    if (
+      e.hp > 0 &&
+      e.active &&
+      e.kind === "troop" &&
+      e.speed > 0 &&
+      !e.dash &&
+      (e.card === "hog-rider" || e.card === "balloon")
+    ) {
+      hasMover = true;
+      break;
+    }
+  }
+  if (!hasMover) return;
+  for (let i = 0; i < projectiles.length; i++) {
+    const p = projectiles[i];
+    if (
+      p.remaining > 0 &&
+      (p.damage <= 0 ||
+        p.stun > 0 ||
+        (p.slow ?? 0) > 0 ||
+        (p.knockback ?? 0) > 0 ||
+        !(
+          (p.homing && p.source !== 0 && p.splash === 0) ||
+          (!p.homing &&
+            p.source === 0 &&
+            p.style === "arrows" &&
+            p.splash > 0 &&
+            p.target === null)
+        ))
+    )
+      return;
+  }
+  for (let i = 0; i < areas.length; i++) {
+    const a = areas[i];
+    if (a.remaining > 0 && !controls.has(a.card)) return;
+  }
   // Another troop's current death can create bodies, damage or a Rage/slow
   // effect. These side effects are outside the approach path's status clocks.
   // Ignore shields and healing here to keep this rejection conservative.
-  const releasedByTarget = new Map<number, number>();
-  const arrows = projectiles.filter(
-    (p) => p.remaining > 0 && p.source === 0 && p.style === "arrows",
-  );
-  for (const p of projectiles)
-    if (p.remaining > 0 && p.target !== null)
+  let releasedByTarget: Map<number, number> | null = null;
+  let arrows: Projectile[] | null = null;
+  for (let i = 0; i < projectiles.length; i++) {
+    const p = projectiles[i];
+    if (p.remaining <= 0) continue;
+    if (p.source === 0 && p.style === "arrows") (arrows ??= []).push(p);
+    if (p.target !== null) {
+      releasedByTarget ??= new Map();
       releasedByTarget.set(
         p.target,
         (releasedByTarget.get(p.target) ?? 0) + p.damage,
       );
-  const doomedOthers = entities.filter(
-    (e) =>
-      e.kind === "troop" &&
-      e.hp > 0 &&
-      (releasedByTarget.get(e.id) ?? 0) +
-        // Another troop's route is unknown here. Any compatible blast may
-        // reach it; this upper bound deliberately omits distance and shields.
-        arrows.reduce(
-          (damage, p) =>
-            damage + (p.team !== e.team && (p.air || !e.air) ? p.damage : 0),
-          0,
-        ) >=
-        e.hp,
-  );
+    }
+  }
+  const doomedOthers: Entity[] = [];
+  if (releasedByTarget !== null || arrows !== null) {
+    for (let i = 0; i < entities.length; i++) {
+      const e = entities[i];
+      if (e.kind !== "troop" || e.hp <= 0) continue;
+      let dmg = releasedByTarget?.get(e.id) ?? 0;
+      if (arrows !== null) {
+        for (let j = 0; j < arrows.length; j++) {
+          const p = arrows[j];
+          if (p.team !== e.team && (p.air || !e.air)) dmg += p.damage;
+        }
+      }
+      if (dmg >= e.hp) doomedOthers.push(e);
+    }
+  }
   const cache = new Map<
     Entity,
     { positions: readonly Point[]; frames: readonly WindupFrame[] }

@@ -4,12 +4,20 @@ import {
   renderRetainedNativeFrame,
   type NativeData,
 } from "../ui/native";
-import source from "./charge-marker-data.json";
+import source from "./charge-marker-data.json" with { type: "json" };
 
-const data = source as NativeData;
-freezeNativeArtwork(data);
-const clip = data.clips.effect_charge;
-const life = clip.frames.length / clip.fps;
+let cachedData: NativeData | null = null;
+let cachedClip: NativeData["clips"][string] | null = null;
+let cachedLife = 0;
+function getChargeMarkerData() {
+  if (!cachedData) {
+    cachedData = source as NativeData;
+    freezeNativeArtwork(cachedData);
+    cachedClip = cachedData.clips.effect_charge;
+    cachedLife = cachedClip.frames.length / cachedClip.fps;
+  }
+  return { data: cachedData, clip: cachedClip!, life: cachedLife };
+}
 interface Marker {
   host: HTMLDivElement;
   start: number;
@@ -44,6 +52,7 @@ export class NativeChargeMarkers {
     return this.markers.size;
   }
   burst(actor: number, time: number, age: number) {
+    const { life } = getChargeMarkerData();
     if (age >= life) return;
     this.markers.get(actor)?.host.remove();
     const host = document.createElement("div");
@@ -70,6 +79,7 @@ export class NativeChargeMarkers {
   }
   update(entities: readonly Entity[], time: number, width: number) {
     if (this.markers.size === 0) return;
+    const { data, clip, life } = getChargeMarkerData();
     const actors = this.actorsById;
     actors.clear();
     for (let i = 0; i < entities.length; i++) {

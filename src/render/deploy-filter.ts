@@ -1,11 +1,18 @@
 import type { Entity } from "../game/engine";
 import type { AnimatedSprite } from "./sprites";
 import { SpriteFilterStack } from "./sprite-filter";
-import source from "./deploy-filter-data.json";
+import source from "./deploy-filter-data.json" with { type: "json" };
 
-const cards = new Set<string>(source.cards);
-const legendaryCards = new Set<string>(source.legendary.cards);
-const minerCards = new Set<string>(source.miner.cards);
+let cards: Set<string> | null = null;
+let legendaryCards: Set<string> | null = null;
+let minerCards: Set<string> | null = null;
+function ensureDeploySets() {
+  if (!cards) {
+    cards = new Set<string>(source.cards);
+    legendaryCards = new Set<string>(source.legendary.cards);
+    minerCards = new Set<string>(source.miner.cards);
+  }
+}
 interface FilteredActor {
   sprite: AnimatedSprite;
   frame: number;
@@ -14,7 +21,8 @@ interface FilteredActor {
 }
 
 export function hasNativeDeployFilter(card: string) {
-  return cards.has(card) || legendaryCards.has(card) || minerCards.has(card);
+  if (!cards) ensureDeploySets();
+  return cards!.has(card) || legendaryCards!.has(card) || minerCards!.has(card);
 }
 
 export function deployFilterFrame(age: number, legendary = false, miner = false) {
@@ -49,14 +57,15 @@ export class NativeDeployFilter {
     entities: readonly Entity[],
     spriteFor: (id: number) => AnimatedSprite | undefined,
   ) {
+    if (!cards) ensureDeploySets();
     const active = this.active;
     active.clear();
     for (let i = 0; i < entities.length; i++) {
       const entity = entities[i];
       if (entity.kind !== "troop" || entity.hp <= 0 || entity.clone) continue;
-      const legendary = legendaryCards.has(entity.card);
-      const miner = minerCards.has(entity.card);
-      if (!legendary && !miner && !cards.has(entity.card)) continue;
+      const legendary = legendaryCards!.has(entity.card);
+      const miner = minerCards!.has(entity.card);
+      if (!legendary && !miner && !cards!.has(entity.card)) continue;
       // Hold the first authored pose until this body's visual offset elapses.
       const visualAge = entity.age < 0 ? entity.age :
         Math.max(0, entity.age - (entity.deployVisualDelay ?? 0));

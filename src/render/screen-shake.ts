@@ -1,4 +1,4 @@
-import definitions from "./screen-shake-data.json";
+import definitions from "./screen-shake-data.json" with { type: "json" };
 import type {
   CombatAudioEvent,
   CombatAudioPhase,
@@ -11,15 +11,15 @@ interface ShakeCue {
   duration: number;
 }
 type Composition = { components: ShakeCue[]; enemyComponents: ShakeCue[] };
-const profiles = definitions.profiles as Record<
-  string,
-  Partial<Record<CombatAudioPhase, Composition>>
->;
 export function screenShakePlan(
   profile: string,
   phase: CombatAudioPhase,
   team: Team,
 ): readonly ShakeCue[] {
+  const profiles = definitions.profiles as Record<
+    string,
+    Partial<Record<CombatAudioPhase, Composition>>
+  >;
   return (
     profiles[profile]?.[phase]?.[
       team === "red" ? "enemyComponents" : "components"

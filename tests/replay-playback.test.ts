@@ -30,14 +30,11 @@ const fixtures = [
 fixtures.push({ ...fixtures[3], version: 5 });
 
 describe("canonical replay seeking", () => {
-  for (const local of [false, true]) {
-    it(`reuses ${local ? "local-rules" : "current-rules"} checkpoints across rewinds, resumption and side changes`, () => {
-      const live = new Battle({ seed: 7251 });
-      while (live.tick < 2400 && !live.winner) live.step();
-      const replay: Replay = local
-        ? { ...fixtures[4], rulesFamily: "local" }
-        : live.exportReplay();
-      expect(replay.duration).toBeGreaterThan(900);
+  it("reuses current-rules checkpoints across rewinds, resumption and side changes", () => {
+    const live = new Battle({ seed: 7251 });
+    while (live.tick < 2400 && !live.winner) live.step();
+    const replay: Replay = live.exportReplay();
+    expect(replay.duration).toBeGreaterThan(900);
       const timeline = new ReplayTimeline(
         replay,
         (options) => new Battle(options),
@@ -74,7 +71,6 @@ describe("canonical replay seeking", () => {
       expect(snapshot(timeline.source)).toEqual(snapshot(canonical));
       expect(timeline.source.audioEvents).toEqual(canonical.audioEvents);
     });
-  }
 
   for (const replay of fixtures)
     for (const viewer of ["blue", "red"] as const)

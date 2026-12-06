@@ -1,7 +1,7 @@
 import type { Entity } from "../game/engine";
 import type { AnimatedSprite } from "./sprites";
 import { SpriteFilterStack } from "./sprite-filter";
-import source from "./bandit-filter-data.json";
+import source from "./bandit-filter-data.json" with { type: "json" };
 
 interface FilteredActor {
   sprite: AnimatedSprite;

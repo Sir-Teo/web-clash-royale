@@ -90,26 +90,27 @@ for (const scene of ["early", "shield", "late"])
       if (i < 2) expect(await actions()).toEqual([]);
     }
     const late = scene === "late";
+    const defend = scene !== "early";
     expect(
       (await actions()).map((a: any) => ({ card: a.card, tick: a.tick })),
     ).toEqual([
       { card: "lightning", tick: late ? 70 : 60 },
-      ...(late ? [{ card: "freeze", tick: 74 }] : []),
+      ...(defend ? [{ card: "freeze", tick: 74 }] : []),
     ]);
     const result = await state();
     expect(result.winner).toBeNull();
     expect(result.kings.find((e: any) => e.team === "red").hp).toBe(
-      late
-        ? 300
-        : 300 -
-            CARD_MAP[scene === "shield" ? "dark-prince" : "lumberjack"].damage,
+      defend ? 300 : 300 - CARD_MAP.lumberjack.damage,
     );
-    if (!late) {
+    if (!defend) {
       const hand = JSON.parse((await output.getAttribute("data-ai-spells"))!);
       expect(hand.hand).toContain("freeze");
       expect(hand.elixir).toBeGreaterThan(4);
       const remaining = result.entities.filter((e: any) => e.team === "blue");
-      expect(remaining).toHaveLength(scene === "shield" ? 2 : 0);
+      expect(remaining).toHaveLength(0);
+    } else if (scene === "shield") {
+      const remaining = result.entities.filter((e: any) => e.team === "blue");
+      expect(remaining).toHaveLength(2);
       for (const body of remaining) expect(body.hp).toBe(200);
     }
     if (scene === "early")

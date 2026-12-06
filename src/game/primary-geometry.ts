@@ -32,7 +32,7 @@ export interface PrimaryViewerProfile {
   side: number;
 }
 
-import combatData from "./combat-data.json";
+import combatData from "./combat-data.json" with { type: "json" };
 
 const PROFILES = source.profiles as Record<string, PrimaryViewerProfile>;
 const PROFILE_BY_CARD: Record<string, PrimaryViewerProfile> = Object.create(null);

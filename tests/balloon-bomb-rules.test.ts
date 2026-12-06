@@ -27,14 +27,10 @@ const digest = (battle: Battle) =>
       ),
     )
     .digest("hex");
-function setup(
-  team: Team = "blue",
-  version: Replay["version"] = 20,
-  rulesFamily: "origin" | "local" = "origin",
-) {
+function setup(team: Team = "blue", version: Replay["version"] = 20) {
   const initial = new Battle({ seed: 91, ai: false });
   const battle = new Battle({
-    replay: { ...initial.exportReplay(), version, rulesFamily },
+    replay: { ...initial.exportReplay(), version },
   });
   for (const body of battle.entities) body.active = false;
   battle.players[team].hand[0] = "balloon";
@@ -164,16 +160,6 @@ describe("source-backed Balloon death bomb", () => {
   it("keeps the exact previous packet in every origin rules version through 19", () => {
     for (let version = 1; version <= 19; version++)
       expect(setup("blue", version as Replay["version"]).drop()).toMatchObject({
-        damage: 240,
-        remaining: 0.8,
-        duration: 0.8,
-        splash: 2.2,
-        air: false,
-      });
-  });
-  it("keeps the frozen local bomb in every supported local version", () => {
-    for (const version of [1, 2, 3, 4, 5] as const)
-      expect(setup("blue", version, "local").drop()).toMatchObject({
         damage: 240,
         remaining: 0.8,
         duration: 0.8,

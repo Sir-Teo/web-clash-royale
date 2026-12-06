@@ -6,6 +6,8 @@ import {
   buildingSpellDanger,
 } from "./building-investment";
 
+export const isSpawnerCard = (card: CardId) =>
+  card === "goblin-hut" || card === "barbarian-hut" || card === "furnace";
 const pressureSpawners = new Set<CardId>([
   "goblin-hut",
   "barbarian-hut",

@@ -114,17 +114,7 @@ for (const red of [false, true])
     await page.locator('[data-mode="double"]').click();
     const before = await saved(page),
       record = before.history[red ? 1 : 0];
-    // Selecting a mode does not write the profile. These authentic local
-    // recordings acquire their family tag on the first subsequent save.
-    expect(
-      before.history.every(
-        (entry: any) => entry.replay.rulesFamily === undefined,
-      ),
-    ).toBe(true);
-    const migratedHistory = before.history.map((entry: any) => ({
-      ...entry,
-      replay: { ...entry.replay, rulesFamily: "local" },
-    }));
+    const migratedHistory = before.history;
     const opponentDeck = red ? legacy.deck : [...marshal.deck];
     await page.getByRole("button", { name: "Battle log", exact: true }).click();
     await page.locator(`[data-match-details="${red ? 1 : 0}"]`).click();
@@ -224,7 +214,7 @@ for (const red of [false, true])
         opponentType: "ai",
         playerName: before.name,
         replay: {
-          version: 56,
+          version: 66,
           rulesFamily: "origin",
           mode: "training",
           deck: before.deck,
@@ -268,6 +258,8 @@ for (const red of [false, true])
       "Restart replay",
     );
     await page.locator("#replay-exit").click();
+    await expect(page.locator("#watch-replay")).toBeFocused();
+    await page.locator("#return-home").click();
     await expect(page.locator("#mode-name")).toHaveText("Double elixir");
     await page.locator("#battle-button").click();
     await expect(page.locator(".competitor.enemy div > span")).toContainText(

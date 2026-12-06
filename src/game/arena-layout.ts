@@ -31,7 +31,7 @@ export const TOWER_SITES: readonly TowerSite[] = (
 export const NATIVE_TOWER_SITES: readonly TowerSite[] =
   native.sites as TowerSite[];
 
-/** The legacy constant remains stable for historical and local recordings. */
+/** The legacy constant remains stable for historical recordings. */
 export const towerSites = (nativeLayout?: true) =>
   nativeLayout ? NATIVE_TOWER_SITES : TOWER_SITES;
 

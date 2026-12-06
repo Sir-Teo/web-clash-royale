@@ -2,7 +2,7 @@ import * as T from "three";
 import type { BattleEvent, Entity, Team } from "../game/engine";
 import { facing, selectClip } from "./animation";
 import { spriteGeometry, type SpriteAsset } from "./sprites";
-import source from "./bandit-trail-data.json";
+import source from "./bandit-trail-data.json" with { type: "json" };
 
 export interface BanditAfterimage {
   key: string;

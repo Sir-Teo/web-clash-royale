@@ -30,42 +30,63 @@ export interface BuildingSprite {
     frontFrame: number;
   };
 }
+const ALL_BUILDINGS = [
+  "king",
+  "cannon",
+  "tesla",
+  "mortar",
+  "bomb-tower",
+  "inferno-tower",
+  "x-bow",
+  "elixir-collector",
+  "goblin-hut",
+  "tombstone",
+  "furnace",
+  "barbarian-hut",
+] as const;
+
 export class BuildingLibrary {
   assets = new Map<string, SpriteAsset>();
   private princessAsset?: SpriteAsset;
+  private loader = new T.TextureLoader();
+  private inFlight = new Map<string, Promise<void>>();
+  private disposed = false;
   constructor(private readonly textureLimit = Infinity) {}
-  async load() {
-    const loader = new T.TextureLoader();
-    await loadLimited(
-      [
-        "cannon",
-        "tesla",
-        "mortar",
-        "bomb-tower",
-        "inferno-tower",
-        "x-bow",
-        "elixir-collector",
-        "goblin-hut",
-        "tombstone",
-        "furnace",
-        "barbarian-hut",
-        "king",
-      ],
-      Number.isFinite(this.textureLimit) ? 3 : Infinity,
-      async (id) => {
+  async load(ids: readonly string[] = ALL_BUILDINGS, onLoaded?: (id: string) => void) {
+    const pending: string[] = [];
+    const waitExisting: Promise<void>[] = [];
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i];
+      if (this.assets.has(id)) continue;
+      const existing = this.inFlight.get(id);
+      if (existing) {
+        waitExisting.push(existing);
+        continue;
+      }
+      pending.push(id);
+    }
+    const loadOne = (id: string) => {
+      const existing = this.inFlight.get(id);
+      if (existing) return existing;
+      const task = (async () => {
         try {
           const response = await fetch(
             `${import.meta.env.BASE_URL}assets/buildings/${id}.json`,
           );
           if (!response.ok) throw new Error(`Missing building ${id}`);
           const data: SpriteData = await response.json();
+          if (this.disposed) return;
           const textures = await Promise.all(
             data.textures.map((t) =>
-              loader.loadAsync(
+              this.loader.loadAsync(
                 `${import.meta.env.BASE_URL}assets/buildings/${t.file}`,
               ),
             ),
           );
+          if (this.disposed) {
+            for (const texture of textures) texture.dispose();
+            return;
+          }
           for (const texture of textures) {
             limitTexture(texture, this.textureLimit);
             texture.colorSpace = T.SRGBColorSpace;
@@ -108,11 +129,24 @@ export class BuildingLibrary {
                                   : 2.2) /
               (data.bounds[2] - data.bounds[0]),
           });
+          onLoaded?.(id);
         } catch (error) {
           console.warn(`Using static building artwork for ${id}`, error);
+        } finally {
+          this.inFlight.delete(id);
         }
-      },
-    );
+      })();
+      this.inFlight.set(id, task);
+      return task;
+    };
+    await Promise.all([
+      ...waitExisting,
+      loadLimited(
+        pending,
+        Number.isFinite(this.textureLimit) ? 3 : 6,
+        (id) => loadOne(id),
+      ),
+    ]);
   }
   make(id: string, team: Team): BuildingSprite | null {
     let asset = this.assets.get(id === "princess" ? "king" : id);
@@ -369,6 +403,7 @@ export class BuildingLibrary {
       sprite.mesh.scale.set(sx, scale, scale);
   }
   destroy() {
+    this.disposed = true;
     this.princessAsset?.geometry.forEach((g) => g.dispose());
     this.princessAsset = undefined;
     for (const asset of this.assets.values()) {

@@ -1,7 +1,7 @@
 import type { Entity } from "../game/engine";
 import type { AnimatedSprite } from "./sprites";
 import { SpriteFilterStack } from "./sprite-filter";
-import source from "./bat-wiggle-data.json";
+import source from "./bat-wiggle-data.json" with { type: "json" };
 
 interface WiggleActor {
   sprite: AnimatedSprite;

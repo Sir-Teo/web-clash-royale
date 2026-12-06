@@ -1,5 +1,5 @@
-import data from "./combat-data.json";
-import settings from "./combat-settings.json";
+import data from "./combat-data.json" with { type: "json" };
+import settings from "./combat-settings.json" with { type: "json" };
 import heal from "./heal-data.json" with { type: "json" };
 import rocket from "./rocket-data.json" with { type: "json" };
 import guards from "./guards-data.json" with { type: "json" };

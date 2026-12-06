@@ -45,16 +45,6 @@
   color: #9fb2c6;
   margin: 16px 0;
 }
-.room-code {
-  text-align: center;
-  font:
-    36px "Lilita One",
-    sans-serif;
-  color: #f6d16b;
-  letter-spacing: 8px;
-  padding: 8px 0 16px;
-  user-select: all;
-}
 .room-players {
   display: grid;
   gap: 10px;
@@ -99,24 +89,6 @@
   color: #dfc571;
   width: 22px;
 }
-.room-link {
-  font-size: 13px;
-  margin-bottom: 10px;
-  width: 100%;
-}
-.room-join {
-  display: flex;
-  gap: 10px;
-}
-.room-join input {
-  min-width: 0;
-  width: 100%;
-  text-transform: uppercase;
-  letter-spacing: 3px;
-}
-.room-join button {
-  flex-shrink: 0;
-}
 .room-divider {
   display: flex;
   align-items: center;
@@ -151,15 +123,10 @@
 #peer-accept-form {
   scroll-margin-block: 8px;
 }
-#room-ready,
-#create-room {
+#room-ready {
   width: 100%;
   min-height: 48px;
 }
-#create-room {
-  margin-top: 8px;
-}
-#leave-room,
 #online-surrender {
   display: block;
   margin: 12px auto 0;
@@ -186,23 +153,6 @@
   color: #ffd388;
   background: #4c302bed;
 }
-@media (max-width: 480px) {
-  .friend-button {
-    margin-top: 8px;
-    min-height: 44px;
-    padding: 7px 16px;
-  }
-  .room-code {
-    font-size: 32px;
-    letter-spacing: 6px;
-  }
-  .room-join {
-    gap: 6px;
-  }
-  .room-join button {
-    padding: 10px;
-  }
-}
 @media (orientation: landscape) and (max-height: 540px) {
   .friend-button {
     min-height: 44px;
@@ -228,38 +178,6 @@
 body.in-battle {
   overflow-anchor: none;
 }
-@media (max-width: 480px) {
-  .room-banner {
-    padding: 12px;
-    gap: 10px;
-  }
-  .room-banner svg {
-    width: 24px;
-    height: 24px;
-  }
-  .room-note {
-    font-size: 12px;
-    line-height: 1.5;
-    margin: 10px 0;
-  }
-  .room-code {
-    padding: 6px 0 12px;
-  }
-  .room-players {
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-  .room-player {
-    padding: 10px;
-  }
-  .room-link {
-    margin-bottom: 8px;
-  }
-  #room-ready {
-    margin-top: 12px;
-  }
-}
-
 .peer-code {
   width: 100%;
   min-height: 64px;
@@ -299,6 +217,34 @@ body.in-battle {
   min-height: 44px;
 }
 @media (max-width: 480px) {
+  .friend-button {
+    margin-top: 8px;
+    min-height: 44px;
+    padding: 7px 16px;
+  }
+  .room-banner {
+    padding: 12px;
+    gap: 10px;
+  }
+  .room-banner svg {
+    width: 24px;
+    height: 24px;
+  }
+  .room-note {
+    font-size: 12px;
+    line-height: 1.5;
+    margin: 10px 0;
+  }
+  .room-players {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .room-player {
+    padding: 10px;
+  }
+  #room-ready {
+    margin-top: 12px;
+  }
   .peer-code {
     font-size: 16px;
   }

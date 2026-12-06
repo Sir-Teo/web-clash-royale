@@ -1,7 +1,7 @@
 import type { Entity } from "../game/engine";
 import type { AnimatedSprite } from "./sprites";
 import { SpriteFilterStack } from "./sprite-filter";
-import source from "./rage-filter-data.json";
+import source from "./rage-filter-data.json" with { type: "json" };
 
 interface RageActor {
   start: number;

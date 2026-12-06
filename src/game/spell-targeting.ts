@@ -109,11 +109,20 @@ export function damageSpellTarget(
     radius = rules.radius!;
   const enemies: Entity[] = [];
   let enemyKing: Entity | undefined;
+  let hasApproachRunner = false;
   for (let i = 0; i < entities.length; i++) {
     const e = entities[i];
+    if (e.hp <= 0) continue;
+    if (
+      !hasApproachRunner &&
+      (e.card === "hog-rider" || e.card === "balloon") &&
+      e.deploy <= 0 &&
+      e.stun <= 0 &&
+      !e.pendingAttack
+    )
+      hasApproachRunner = true;
     if (
       e.team !== team &&
-      e.hp > 0 &&
       !hiddenSpellTarget(e) &&
       !e.dash &&
       (!e.air || rules.hitsAir)
@@ -129,12 +138,26 @@ export function damageSpellTarget(
       : undefined;
   const castStep = (point: Point) =>
     impactSteps(directSpellFlight(card, team, point).duration);
+  let hasTornado = false;
+  for (let i = 0; i < areas.length; i++) {
+    if (areas[i].card === "tornado" && areas[i].remaining > 0) {
+      hasTornado = true;
+      break;
+    }
+  }
   // This corner bounds the flight time of every legal aim point. Paths cover
   // the whole flight, including a Rocket arriving after the pull expires.
-  const pathSteps = castStep({ x: 0.5, y: team === "red" ? 31.3 : 0.7 }) + 3;
-  const motionPath =
-    createSpellPullPaths(areas, pathSteps) ??
-    createSpellApproachPaths(entities, areas, projectiles, pathSteps);
+  let motionPath:
+    | ReturnType<typeof createSpellPullPaths>
+    | ReturnType<typeof createSpellApproachPaths>;
+  if (hasTornado || hasApproachRunner) {
+    const pathSteps = castStep({ x: 0.5, y: team === "red" ? 31.3 : 0.7 }) + 3;
+    motionPath =
+      (hasTornado ? createSpellPullPaths(areas, pathSteps) : undefined) ??
+      (hasApproachRunner
+        ? createSpellApproachPaths(entities, areas, projectiles, pathSteps)
+        : undefined);
+  }
   const reservedDamage = createSpellDamageReservation(
     team,
     entities,
@@ -156,10 +179,10 @@ export function damageSpellTarget(
     penalty: number;
     lethal: boolean;
   }[] = [];
-  const health = motionPath
-    ? createWindupHealth(projectiles, entities)
-    : undefined;
+  let health: ReturnType<typeof createWindupHealth> | undefined;
   let hasMotions = false;
+  let totalMaxValue = 0;
+  let hasAnyLethal = false;
   for (let i = 0; i < enemies.length; i++) {
     const e = enemies[i];
     const reserved = reservedDamage(e);
@@ -178,7 +201,8 @@ export function damageSpellTarget(
       path = motionPath(e);
       if (path) {
         hasMotions = true;
-        survival = health!.survival(e, motionPath.frames(e)!, areas);
+        health ??= createWindupHealth(projectiles, entities);
+        survival = health.survival(e, motionPath.frames(e)!, areas);
       }
     }
     const packet = projectileCrownDamage(card, e, rules.damage, crownFraction);
@@ -186,6 +210,10 @@ export function damageSpellTarget(
     const r = radius + e.radius;
     targetEntities.push(e);
     if (e.kind === "tower") {
+      const value = hp <= damage + 1e-6 ? 0 : (Math.min(damage, hp) / e.maxHp) * 2;
+      const lethal = hp > 1e-6 && hp <= damage + 1e-6;
+      totalMaxValue += value;
+      if (lethal) hasAnyLethal = true;
       evaluated.push({
         entity: e,
         x: e.x,
@@ -193,14 +221,22 @@ export function damageSpellTarget(
         path,
         survival,
         radiusSq: r * r,
-        value: hp <= damage + 1e-6 ? 0 : (Math.min(damage, hp) / e.maxHp) * 2,
+        value,
         penalty: hp > damage + 1e-6 && e.king && !e.active ? cost + 8 : 0,
-        lethal: hp > 1e-6 && hp <= damage + 1e-6,
+        lethal,
       });
     } else {
       const bodyCost = aiBodyValue(e);
       const removal = hp > 1e-6 && hp <= damage + 1e-6 ? 0.35 : 0;
       const defense = (isRed ? e.y < 15 : e.y > 17) ? 1.2 : 1;
+      const value =
+        bodyCost *
+        Math.min(
+          1,
+          Math.min(damage, hp) / (e.maxHp + (e.maxShield ?? 0)) + removal,
+        ) *
+        defense;
+      totalMaxValue += value;
       evaluated.push({
         entity: e,
         x: e.x,
@@ -208,19 +244,14 @@ export function damageSpellTarget(
         path,
         survival,
         radiusSq: r * r,
-        value:
-          bodyCost *
-          Math.min(
-            1,
-            Math.min(damage, hp) / (e.maxHp + (e.maxShield ?? 0)) + removal,
-          ) *
-          defense,
+        value,
         penalty: 0,
         lethal: false,
       });
     }
   }
   if (!evaluated.length) return;
+  if (!finisher && !hasAnyLethal && !race && totalMaxValue < cost * 0.8) return;
   const points = spellCandidatePoints(targetEntities, radius);
   if (hasMotions) {
     const led = evaluated.map(({ entity, path }) => {

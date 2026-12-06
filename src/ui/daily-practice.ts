@@ -44,7 +44,6 @@ export function recordedDailyDate(record: RecordEntry): string | undefined {
     record.opponentType !== "ai" ||
     record.mode !== "classic" ||
     replay.mode !== "classic" ||
-    replay.rulesFamily === "local" ||
     replay.version < 56 ||
     replay.perspective === "red"
   )

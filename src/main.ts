@@ -54,15 +54,7 @@ import { NativeEnding } from "./ui/ending";
 import { NativeEmotes } from "./ui/emotes";
 import { isEmote } from "./game/emotes";
 import { endResult } from "./ui/ending-data";
-import {
-  network,
-  peerNetwork,
-  legacyNetwork,
-  startupRoomRequested,
-  flushStartupRoom,
-} from "./network/session";
-import { signalLink } from "./network/peer-signaling";
-import { PROTOCOL } from "./network/protocol";
+import { network, signalLink } from "./network/session";
 import { applySnapshot } from "./network/perspective";
 import { NativeIntro, INTRO_ACTION_TIME } from "./ui/intro";
 import { NativeElixir, elixirMarkup } from "./ui/elixir";
@@ -230,7 +222,7 @@ import {
   MAX_DECK_CODE_BYTES,
 } from "./game/deck-code";
 import type { DeckSelection } from "./game/match-decks";
-import type { EngineOptions, Mode, Point, Replay } from "./game/battle-core";
+import type { Mode, Point, Replay } from "./game/battle-core";
 import { CARDS, CARD_MAP, PRESETS, cardArt } from "./game/cards";
 import type { CardId } from "./game/cards";
 import {
@@ -304,7 +296,7 @@ const profile = loadProfile(),
   audio = new GameAudio();
 function saveProfile(value: Profile) {
   persistProfile(value);
-  peerNetwork?.updatePlayer({ name: value.name, deck: value.deck });
+  network.updatePlayer({ name: value.name, deck: value.deck });
 }
 let battlePlayerName = profile.name;
 const deathAudio = new NativeDeathAudio(audio);
@@ -320,7 +312,6 @@ let endingBattle: Battle | null = null;
 let endingFrameTime = 0;
 let roomError = "";
 let connectionStatus = "";
-let lanOrigin = "";
 let networkBattleCode = "";
 let opponentName = "Royal Trainer";
 let practiceMatch: PracticeOpponent | null = null;
@@ -365,23 +356,6 @@ let replayOwnerName: string | null = null;
 let replayRecordedName: string | null = null;
 let replayOpponentView = false;
 let replayReturn: { restore: () => void; label: string } | null = null;
-let playReplayToken = 0;
-let legacyLocalBattleCtor: (new (options: EngineOptions) => Battle) | null =
-  null;
-let legacyLocalBattlePromise: Promise<
-  new (options: EngineOptions) => Battle
-> | null = null;
-function loadLegacyLocalBattle() {
-  if (legacyLocalBattleCtor) return Promise.resolve(legacyLocalBattleCtor);
-  return (legacyLocalBattlePromise ??= import("./game/legacy-local-engine").then(
-    (mod) => {
-      legacyLocalBattleCtor = mod.Battle as unknown as new (
-        options: EngineOptions,
-      ) => Battle;
-      return legacyLocalBattleCtor;
-    },
-  ));
-}
 let replayPlays: ReplayPlay[] = [];
 const replaySeeks = new ReplaySeekQueue((tick) => seekReplay(tick));
 let replayScrubPointer: number | null = null;
@@ -585,18 +559,15 @@ let lastGfxScreen = "";
 let lastGfxModal = "";
 let lastGfxModalRev = -1;
 let lastGfxMulti: boolean | null = null;
-let lastGfxPeer: boolean | null = null;
 
 function syncGraphicsStatus() {
-  const hasPeer = !!peerNetwork;
   if (
     graphicsAvailable &&
     lastGfxAvail === graphicsAvailable &&
     lastGfxScreen === screen &&
     lastGfxModal === modalKey &&
     lastGfxModalRev === modalRevision &&
-    lastGfxMulti === multiplayer &&
-    lastGfxPeer === hasPeer
+    lastGfxMulti === multiplayer
   )
     return;
   lastGfxAvail = graphicsAvailable;
@@ -604,7 +575,6 @@ function syncGraphicsStatus() {
   lastGfxModal = modalKey;
   lastGfxModalRev = modalRevision;
   lastGfxMulti = multiplayer;
-  lastGfxPeer = hasPeer;
   const warning = graphicsWarningEl;
   const resultOpen = modalKey === "result";
   const message =
@@ -612,9 +582,7 @@ function syncGraphicsStatus() {
       ? "Graphics interrupted. Waiting for the arena to recover. Reload if it does not recover."
       : screen === "replay"
         ? "Graphics interrupted. Replay paused until the arena recovers."
-        : multiplayer && !peerNetwork
-          ? "Graphics interrupted. Online battle continues. Recover graphics or surrender."
-          : "Graphics interrupted. Battle paused while the arena recovers. Reload if it does not recover.";
+        : "Graphics interrupted. Battle paused while the arena recovers. Reload if it does not recover.";
   const hideWarning = graphicsAvailable || resultOpen;
   if (warning.hidden !== hideWarning) warning.hidden = hideWarning;
   if (warning.textContent !== message) warning.textContent = message;
@@ -878,7 +846,7 @@ function refreshDeck() {
         (e.onclick = () => {
           if (screen !== "lobby") return;
           if (!selectSavedDeck(profile, Number(e.dataset.deck))) return;
-          peerNetwork?.updatePlayer({ name: profile.name, deck: profile.deck });
+          network.updatePlayer({ name: profile.name, deck: profile.deck });
           applyProfilePreferences();
           refreshProfile();
           e.focus({ preventScroll: true });
@@ -978,7 +946,6 @@ function enterLobby(keepPeerConnection: boolean) {
   audio.setRate(speed);
   $(".match-bottom .competitor div > span").textContent = "Browser kingdom";
   resultShown = false;
-  playReplayToken++;
   replayData = null;
   replayRecord = null;
   replayOwnerName = null;
@@ -1021,13 +988,12 @@ function startBattle(
   cancelReplaySeeks();
   deploymentFeedback.reset();
   clearKeyboardAim(true);
-  playReplayToken++;
   replayOwnerName = null;
   replayRecordedName = null;
   replayOpponentView = false;
   replayReturn = null;
   practiceSetupBack = null;
-  const loadout = online ? peerNetwork?.loadout : null;
+  const loadout = online ? network.loadout : null;
   battlePlayerName = online
     ? (loadout?.name ??
       network.room?.players.find((p) => p.team === network.team)?.name ??
@@ -1830,7 +1796,7 @@ function showResult() {
           : win
             ? "Victory is yours!"
             : "A crown to chase.",
-        `<div class="result-content ${win ? "victory" : "defeat"}"><div class="result-crown">${icon("crown")}</div><span class="eyebrow">${esc(battle.reason)}</span><div class="result-score"><span class="blue">${icon("crown")} ${battle.players.blue.crowns}</span><b>–</b><span class="red">${battle.players.red.crowns} ${icon("crown")}</span></div><p>${win ? "Your kingdom stands tall. Well played." : draw ? "An even battle. A rematch awaits." : "Every great king learns from a battle."}</p><div class="result-rewards"><div>${icon("trophy")}<b>${reward.trophies > 0 ? "+" : ""}${reward.trophies}</b><small>TROPHIES</small></div><div>${icon("coins")}<b>+${reward.gold}</b><small>GOLD</small></div>${reward.chest ? `<div><img src="${import.meta.env.BASE_URL}assets/chests/${reward.chest}.png" alt="${reward.chest} chest"/><b>+1</b><small>${reward.chest.toUpperCase()} CHEST</small></div>` : ""}</div>${completedPractice ? `<p class="practice-result-note">Practice AI · no trophies or rewards</p>` : ""}${wasMultiplayer && peerNetwork ? `<p id="rematch-status" role="status"></p>` : ""}<p id="result-graphics-note" role="status" hidden></p><button class="primary-button" id="rematch">${icon("swords")} ${completedPractice ? "Practice again" : "Battle again"}</button>${completedPractice ? `<button class="secondary-button practice-change-matchup" id="change-practice-matchup">${icon("target")} Change practice matchup</button>` : ""}${practiceRecord ? `<button class="secondary-button practice-change-matchup" id="practice-result-decks">${icon("layers-2")} View practice decks</button>` : ""}<div class="result-links"><button class="text-button" id="watch-replay">${icon("play")} Watch replay</button><button class="text-button" id="return-home">Back to arena ${icon("arrow-right")}</button></div></div>`,
+        `<div class="result-content ${win ? "victory" : "defeat"}"><div class="result-crown">${icon("crown")}</div><span class="eyebrow">${esc(battle.reason)}</span><div class="result-score"><span class="blue">${icon("crown")} ${battle.players.blue.crowns}</span><b>–</b><span class="red">${battle.players.red.crowns} ${icon("crown")}</span></div><p>${win ? "Your kingdom stands tall. Well played." : draw ? "An even battle. A rematch awaits." : "Every great king learns from a battle."}</p><div class="result-rewards"><div>${icon("trophy")}<b>${reward.trophies > 0 ? "+" : ""}${reward.trophies}</b><small>TROPHIES</small></div><div>${icon("coins")}<b>+${reward.gold}</b><small>GOLD</small></div>${reward.chest ? `<div><img src="${import.meta.env.BASE_URL}assets/chests/${reward.chest}.png" alt="${reward.chest} chest"/><b>+1</b><small>${reward.chest.toUpperCase()} CHEST</small></div>` : ""}</div>${completedPractice ? `<p class="practice-result-note">Practice AI · no trophies or rewards</p>` : ""}${wasMultiplayer ? `<p id="rematch-status" role="status"></p>` : ""}<p id="result-graphics-note" role="status" hidden></p><button class="primary-button" id="rematch">${icon("swords")} ${completedPractice ? "Practice again" : "Battle again"}</button>${completedPractice ? `<button class="secondary-button practice-change-matchup" id="change-practice-matchup">${icon("target")} Change practice matchup</button>` : ""}${practiceRecord ? `<button class="secondary-button practice-change-matchup" id="practice-result-decks">${icon("layers-2")} View practice decks</button>` : ""}<div class="result-links"><button class="text-button" id="watch-replay">${icon("play")} Watch replay</button><button class="text-button" id="return-home">Back to arena ${icon("arrow-right")}</button></div></div>`,
         "result",
       );
       if (wasMultiplayer)
@@ -1838,7 +1804,7 @@ function showResult() {
           "<p>Friendly battle · no trophies or rewards</p>";
       $("#rematch").onclick = () => {
         if (wasMultiplayer) {
-          const peer = peerNetwork;
+          const peer = network;
           if (
             peer?.connected &&
             peer.room?.phase === "finished" &&
@@ -1877,8 +1843,8 @@ function showResult() {
   };
 }
 function syncPeerRematch() {
-  const peer = peerNetwork;
-  if (!peer || !multiplayer || modalKey !== "result") return;
+  const peer = network;
+  if (!multiplayer || modalKey !== "result") return;
   const status = document.querySelector<HTMLElement>("#rematch-status");
   if (!status) return;
   const own = peer.room?.players.find((p) => p.team === peer.team);
@@ -1909,20 +1875,6 @@ function playReplay(
 ) {
   if (!graphicsAvailable) {
     toast("Wait for the arena graphics to recover before watching a replay.");
-    return;
-  }
-  const token = ++playReplayToken;
-  if (record.replay.rulesFamily === "local" && !legacyLocalBattleCtor) {
-    loadLegacyLocalBattle().then(
-      () => {
-        if (token === playReplayToken)
-          playReplay(record, ownerName, opponentView, playbackSpeed, nextReturn);
-      },
-      () => {
-        if (token === playReplayToken)
-          toast("Unable to load historical replay rules.");
-      },
-    );
     return;
   }
   const returnTo =
@@ -2168,12 +2120,6 @@ function setReplayView(
   return view.replay;
 }
 function createReplayBattle(options: ConstructorParameters<typeof Battle>[0]) {
-  if (options?.replay?.rulesFamily === "local") {
-    new Battle(options);
-    if (!legacyLocalBattleCtor)
-      throw new Error("Historical replay rules are not loaded yet.");
-    return new legacyLocalBattleCtor(options);
-  }
   return new Battle(options);
 }
 function projectReplay() {
@@ -2187,13 +2133,9 @@ function updateConnection() {
   const opponent = network.room?.players.find((p) => p.team !== network.team);
   const status = $("#connection-status");
   const message = !network.connected
-    ? peerNetwork
-      ? "Reconnecting… battle paused"
-      : "Reconnecting… battle continues"
+    ? "Reconnecting… battle paused"
     : opponent && !opponent.connected
-      ? peerNetwork
-        ? "Friend disconnected · battle paused"
-        : "Opponent reconnecting · 30s grace"
+      ? "Friend disconnected · battle paused"
       : network.room?.paused
         ? "Battle paused · return to both game tabs"
         : `FRIENDLY · ${network.latency ? `${network.latency} ms` : "Connected"}`;
@@ -2205,83 +2147,9 @@ function updateConnection() {
       (!!opponent && !opponent.connected),
   );
 }
-function roomLink(code: string) {
-  return `${lanOrigin || location.origin}/?room=${code}`;
-}
-function showMultiplayer(code = "") {
+function showMultiplayer() {
   if (screen !== "lobby") return;
-  if (peerNetwork) {
-    showPeerMultiplayer();
-    return;
-  }
-  const room = network.room;
-  if (room) {
-    modal(
-      "Friendly battle",
-      `<div class="room-banner">${icon("swords")}<span>${modeNames[room.mode]} · Level 11</span></div><p class="room-note">Share this room with a friend. Both players must open the same server.</p><div class="room-code" aria-label="Room code">${room.code}</div><div class="room-players">${(
-        ["blue", "red"] as const
-      )
-        .map((team) => {
-          const p = room.players.find((p) => p.team === team);
-          return `<div class="room-player ${team}">${icon("shield")}<div><b>${esc(p?.name ?? "Waiting for a friend…")}</b><span>${!p ? "Share the link below" : !p.connected ? "Reconnecting…" : p.ready ? "Ready for battle" : "Preparing deck"}</span></div><span class="room-ready">${p?.ready ? icon("check") : icon("swords")}</span></div>`;
-        })
-        .join(
-          "",
-        )}</div><label class="field-label" for="room-link">INVITE LINK</label><input id="room-link" class="name-input room-link" readonly value="${esc(roomLink(room.code))}"/><button class="secondary-button" id="copy-room">Copy invite link</button><p class="room-error" role="status">${esc(roomError)}</p><button class="primary-button" id="room-ready">${room.players.find((p) => p.team === network.team)?.ready ? "Cancel ready" : "Ready for battle"}</button><button class="text-button" id="leave-room">Leave room</button>`,
-      "room",
-    );
-    $("#room-ready").onclick = () =>
-      network.send({
-        type: "ready",
-        ready: !network.room?.players.find((p) => p.team === network.team)
-          ?.ready,
-      });
-    $("#leave-room").onclick = () => {
-      network.leave();
-      closeModal();
-    };
-    $("#copy-room").onclick = async () => {
-      const field = $<HTMLInputElement>("#room-link");
-      try {
-        await navigator.clipboard.writeText(field.value);
-        toast("Invite link copied.");
-      } catch {
-        field.focus();
-        field.select();
-        toast("Select and copy the invite link.");
-      }
-    };
-    return;
-  }
-  modal(
-    "Play with a friend",
-    `<div class="room-banner">${icon("users")}<span>Two players. One crown.</span></div><p class="room-note">Play on the same Wi-Fi, or open a hosted game link to battle from anywhere.</p>${network.saved ? '<button class="secondary-button" id="resume-room">Reconnect to your room</button>' : ""}<button class="primary-button" id="create-room">Create a room</button><div class="room-divider">OR JOIN A FRIEND</div><form id="join-room-form"><label class="field-label" for="join-code">ROOM CODE</label><div class="room-join"><input id="join-code" class="name-input" maxlength="6" minlength="6" pattern="[A-Za-z2-9]{6}" placeholder="ABC123" value="${esc(code)}" autocapitalize="characters" autocomplete="off" spellcheck="false" required/><button class="secondary-button" type="submit">Join room</button></div></form><p class="room-error" role="status">${esc(roomError || connectionStatus)}</p><p class="modal-footnote">${lanOrigin ? `On your Wi-Fi, open <a href="${esc(lanOrigin)}">${esc(lanOrigin)}</a> on the other phone.` : "Open this same address on both devices. Room codes work on the server that created them."}<br>Friendly battles keep running if you switch apps. Rejoin within 30 seconds after losing connection.</p>`,
-    "room",
-  );
-  $("#create-room").onclick = () => {
-    roomError = "";
-    legacyNetwork!.connect({
-      type: "create",
-      version: PROTOCOL,
-      name: profile.name,
-      deck: profile.deck,
-      mode: mode === "double" ? "double" : "classic",
-    });
-  };
-  $("#join-room-form").onsubmit = (e) => {
-    e.preventDefault();
-    roomError = "";
-    legacyNetwork!.connect({
-      type: "join",
-      version: PROTOCOL,
-      name: profile.name,
-      deck: profile.deck,
-      code: $<HTMLInputElement>("#join-code").value.trim().toUpperCase(),
-    });
-  };
-  document
-    .querySelector<HTMLButtonElement>("#resume-room")
-    ?.addEventListener("click", () => legacyNetwork!.resume());
+  showPeerMultiplayer();
 }
 let peerDraft = new URLSearchParams(location.hash.slice(1)).get("battle") ?? "";
 let peerReply = "";
@@ -2414,7 +2282,7 @@ function bindDeckCodeCopy(
   };
 }
 function showPeerMultiplayer() {
-  const peer = peerNetwork!;
+  const peer = network;
   const room = peer.room;
   const loadout = peer.loadout;
   const footnote =
@@ -2544,12 +2412,12 @@ function bindPeerRoomCards(deck: HTMLElement) {
   deck.querySelectorAll<HTMLButtonElement>("[data-peer-card]").forEach((button) => {
     button.onclick = () => {
       const id = button.dataset.peerCard as CardId;
-      const current = peerNetwork!.room;
+      const current = network.room;
       const restore = returnToModal(button);
       showCard(
         id,
         () => {
-          const room = peerNetwork!.room;
+          const room = network.room;
           if (
             !room ||
             room.code !== current?.code ||
@@ -2580,11 +2448,11 @@ function bindPeerRoomCards(deck: HTMLElement) {
 // and its click listener in place so a simultaneous status update cannot drop
 // that press between pointer-down and click (notably across Chrome/WebKit).
 function refreshPeerRoom() {
-  const peer = peerNetwork;
-  const room = peer?.room;
+  const peer = network;
+  const room = peer.room;
   const ready = document.querySelector<HTMLButtonElement>("#room-ready");
   const list = document.querySelector<HTMLElement>(".room-players");
-  if (!peer || !room || !ready || !list) return false;
+  if (!room || !ready || !list) return false;
   setText($("#peer-room-error"), roomError || connectionStatus);
   const rows = room.players.map((player) => ({
     player,
@@ -2622,10 +2490,9 @@ function refreshPeerRoom() {
   syncGraphicsStatus();
   return true;
 }
-if (peerNetwork)
-  peerNetwork.onSetup = () => {
-    if (screen === "lobby" && modalKey === "room") showPeerMultiplayer();
-  };
+network.onSetup = () => {
+  if (screen === "lobby" && modalKey === "room") showPeerMultiplayer();
+};
 network.onConnection = (status) => {
   connectionStatus =
     status === "connecting"
@@ -2637,18 +2504,13 @@ network.onConnection = (status) => {
     updateConnection();
     syncPeerRematch();
   } else if (modalKey === "room") {
-    $(".room-error").textContent = connectionStatus;
-    document
-      .querySelectorAll<HTMLButtonElement>(
-        "#create-room,#join-room-form button",
-      )
-      .forEach((b) => (b.disabled = status === "connecting"));
+    const err = document.querySelector<HTMLElement>(".room-error");
+    if (err) err.textContent = connectionStatus;
   }
 };
 network.onMessage = (message) => {
   if (message.type === "room") {
     if (
-      peerNetwork &&
       screen === "battle" &&
       battle.winner &&
       message.room.phase === "waiting" &&
@@ -2659,7 +2521,7 @@ network.onMessage = (message) => {
     }
     syncPeerRematch();
     if (screen === "lobby" && message.room.phase === "waiting")
-      peerNetwork?.updatePlayer({ name: profile.name, deck: profile.deck });
+      network.updatePlayer({ name: profile.name, deck: profile.deck });
     if (screen === "lobby" && modalKey === "room" && !refreshPeerRoom())
       showMultiplayer();
     if (multiplayer) updateConnection();
@@ -4678,7 +4540,7 @@ try {
   };
   arena.onContextLost = () => {
     graphicsAvailable = false;
-    peerNetwork?.setGameplayAvailable(false);
+    network.setGameplayAvailable(false);
     cancelPointer();
     selected = -1;
     $("#hand-caption").textContent =
@@ -4706,7 +4568,7 @@ try {
     frameTime = performance.now();
     lastRenderTime = lastFpsTime = frameTime;
     fpsFrames = 0;
-    peerNetwork?.setGameplayAvailable(true);
+    network.setGameplayAvailable(true);
   };
   arena.onCharge = (burst) => {
     if (
@@ -5313,23 +5175,7 @@ initialized = true;
 // cold startup avoids parsing ~120 kB of targeting logic before first paint.
 setTimeout(() => void ensureAI(), 0);
 setTimeout(() => void ensureCardDetails().catch(() => {}), 1500);
-const invitedRoom = new URL(location.href).searchParams.get("room");
-if (startupRoomRequested) {
-  showMultiplayer();
-  flushStartupRoom();
-} else if (peerNetwork && peerDraft) {
-  showPeerMultiplayer();
-} else if (invitedRoom && /^[a-z2-9]{6}$/i.test(invitedRoom)) {
-  showMultiplayer(invitedRoom.toUpperCase());
-}
-if (legacyNetwork && ["localhost", "127.0.0.1"].includes(location.hostname)) {
-  void fetch("/api/lan")
-    .then((r) => r.json())
-    .then((data) => {
-      lanOrigin = data.origins?.[0] ?? "";
-    })
-    .catch(() => {});
-}
+if (peerDraft) showPeerMultiplayer();
 if (!storageAvailable)
   toast("Browser storage is unavailable. Progress lasts for this session.");
 let uiSyncBattle: Battle | null = null;

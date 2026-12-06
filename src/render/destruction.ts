@@ -1,5 +1,5 @@
 import * as T from "three";
-import definitions from "./destruction-data.json";
+import definitions from "./destruction-data.json" with { type: "json" };
 import { makeMaterial, effectMaterials, spriteGeometry } from "./sprites";
 import type { EffectLibrary } from "./effects";
 import type { Team } from "../game/engine";
@@ -34,75 +34,85 @@ type NativeEffect =
 // Two native Zaps plus a full Skeleton Army swarm schedule 1,028 particles.
 // Keep the cap bounded while retaining every authored fragment in that scene.
 const MAX_NATIVE_PARTICLES = 1280;
-const DEPLOYMENT_EFFECT_MAP: Record<string, DeploymentEffect> = Object.create(null);
-for (const card in definitions.deployments)
-  DEPLOYMENT_EFFECT_MAP[card] = `deploy:${card as DeploymentCard}`;
-
+let effectMapsReady = false;
+const DEPLOYMENT_EFFECT_MAP: Record<string, DeploymentEffect> =
+  Object.create(null);
 const IMPACT_EFFECT_MAP: Record<string, ImpactEffect> = Object.create(null);
-for (const key in definitions.impacts) {
-  IMPACT_EFFECT_MAP[key] = key as ImpactEffect;
-  if (key.startsWith("hit:")) {
-    const bare = key.slice(4);
-    if (!Object.hasOwn(definitions.impacts, bare))
-      IMPACT_EFFECT_MAP[bare] = key as ImpactEffect;
-  }
-}
-if (IMPACT_EFFECT_MAP.musketeer)
-  IMPACT_EFFECT_MAP["three-musketeers"] = IMPACT_EFFECT_MAP.musketeer;
-if (IMPACT_EFFECT_MAP.minions)
-  IMPACT_EFFECT_MAP["minion-horde"] = IMPACT_EFFECT_MAP.minions;
-
 const LAUNCH_EFFECT_MAP: Record<string, LaunchEffect> = Object.create(null);
-for (const card in definitions.launches)
-  LAUNCH_EFFECT_MAP[card] = `launch:${card as keyof typeof definitions.launches}`;
-
 const MOVEMENT_EFFECT_MAP: Record<string, MovementEffect> = Object.create(null);
-for (const card in definitions.movements)
-  MOVEMENT_EFFECT_MAP[card] = `move:${card as keyof typeof definitions.movements}`;
-
-const CONTINUOUS_EFFECT_MAP: Record<string, ContinuousEffect> = Object.create(null);
-for (const card in definitions.continuities)
-  CONTINUOUS_EFFECT_MAP[card] = `continuous:${card as keyof typeof definitions.continuities}`;
-
+const CONTINUOUS_EFFECT_MAP: Record<string, ContinuousEffect> =
+  Object.create(null);
 const CHARGE_EFFECT_MAP: Record<string, ChargeEffect> = Object.create(null);
-for (const card in definitions.charges)
-  CHARGE_EFFECT_MAP[card] = `charge:${card as keyof typeof definitions.charges}`;
-
 const LANDING_EFFECT_MAP: Record<string, LandingEffect> = Object.create(null);
-for (const card in definitions.landings)
-  LANDING_EFFECT_MAP[card] = `land:${card as keyof typeof definitions.landings}`;
-
 const DEATH_EFFECT_MAP: Record<string, DeathEffect> = Object.create(null);
-for (const key in definitions.effects)
-  DEATH_EFFECT_MAP[key] = key as DeathEffect;
+
+function ensureEffectMaps() {
+  if (effectMapsReady) return;
+  effectMapsReady = true;
+  for (const card in definitions.deployments)
+    DEPLOYMENT_EFFECT_MAP[card] = `deploy:${card as DeploymentCard}`;
+  for (const key in definitions.impacts) {
+    IMPACT_EFFECT_MAP[key] = key as ImpactEffect;
+    if (key.startsWith("hit:")) {
+      const bare = key.slice(4);
+      if (!Object.hasOwn(definitions.impacts, bare))
+        IMPACT_EFFECT_MAP[bare] = key as ImpactEffect;
+    }
+  }
+  if (IMPACT_EFFECT_MAP.musketeer)
+    IMPACT_EFFECT_MAP["three-musketeers"] = IMPACT_EFFECT_MAP.musketeer;
+  if (IMPACT_EFFECT_MAP.minions)
+    IMPACT_EFFECT_MAP["minion-horde"] = IMPACT_EFFECT_MAP.minions;
+  for (const card in definitions.launches)
+    LAUNCH_EFFECT_MAP[card] = `launch:${card as keyof typeof definitions.launches}`;
+  for (const card in definitions.movements)
+    MOVEMENT_EFFECT_MAP[card] = `move:${card as keyof typeof definitions.movements}`;
+  for (const card in definitions.continuities)
+    CONTINUOUS_EFFECT_MAP[card] =
+      `continuous:${card as keyof typeof definitions.continuities}`;
+  for (const card in definitions.charges)
+    CHARGE_EFFECT_MAP[card] = `charge:${card as keyof typeof definitions.charges}`;
+  for (const card in definitions.landings)
+    LANDING_EFFECT_MAP[card] = `land:${card as keyof typeof definitions.landings}`;
+  for (const key in definitions.effects)
+    DEATH_EFFECT_MAP[key] = key as DeathEffect;
+}
 
 export function deploymentEffect(card: string): DeploymentEffect | undefined {
+  if (!effectMapsReady) ensureEffectMaps();
   return DEPLOYMENT_EFFECT_MAP[card];
 }
 // Historical local replays label swarm bodies by their card; the archived
 // roster labels them by the underlying actor. Both use the same native hit.
 export function impactEffect(card: string): ImpactEffect | undefined {
+  if (!effectMapsReady) ensureEffectMaps();
   return IMPACT_EFFECT_MAP[card];
 }
 export function launchEffect(card: string): LaunchEffect | undefined {
+  if (!effectMapsReady) ensureEffectMaps();
   return LAUNCH_EFFECT_MAP[card];
 }
 export function movementEffect(card: string): MovementEffect | undefined {
+  if (!effectMapsReady) ensureEffectMaps();
   return MOVEMENT_EFFECT_MAP[card];
 }
 export function continuousEffect(card: string): ContinuousEffect | undefined {
+  if (!effectMapsReady) ensureEffectMaps();
   return CONTINUOUS_EFFECT_MAP[card];
 }
 export function chargeEffect(card: string): ChargeEffect | undefined {
+  if (!effectMapsReady) ensureEffectMaps();
   return CHARGE_EFFECT_MAP[card];
 }
 export function landingEffect(card: string): LandingEffect | undefined {
+  if (!effectMapsReady) ensureEffectMaps();
   return LANDING_EFFECT_MAP[card];
 }
 export function deathEffect(
   card: string,
   king = false,
 ): DeathEffect | undefined {
+  if (!effectMapsReady) ensureEffectMaps();
   const key = card === "tower" ? (king ? "king" : "tower") : card;
   return DEATH_EFFECT_MAP[key];
 }
