@@ -160,6 +160,103 @@ function rotateEventList(srcEvents: readonly BattleEvent[]): BattleEvent[] {
   return events.slice();
 }
 
+type AudioListCache = {
+  src: readonly CombatAudioEvent[];
+  rot: CombatAudioEvent[];
+  len: number;
+  first: CombatAudioEvent | undefined;
+  last: CombatAudioEvent | undefined;
+};
+
+const regularAudioListCache: AudioListCache = {
+  src: [],
+  rot: [],
+  len: 0,
+  first: undefined,
+  last: undefined,
+};
+const lifecycleAudioListCache: AudioListCache = {
+  src: [],
+  rot: [],
+  len: 0,
+  first: undefined,
+  last: undefined,
+};
+
+function rotateAudioList(
+  srcAudio: readonly CombatAudioEvent[],
+  cache: AudioListCache,
+): CombatAudioEvent[] {
+  const aLen = srcAudio.length;
+  if (aLen === 0) return [];
+  const first = srcAudio[0];
+  const last = srcAudio[aLen - 1];
+  if (
+    aLen === cache.len &&
+    first === cache.first &&
+    last === cache.last &&
+    cache.rot[0].team !== first.team &&
+    cache.rot[aLen - 1].team !== last.team
+  ) {
+    return cache.rot.slice();
+  }
+  if (cache.len > 0) {
+    let shift = -1;
+    if (cache.src[0] === first) shift = 0;
+    else if (cache.len > 1 && cache.src[1] === first) shift = 1;
+    else if (cache.len > 2 && cache.src[2] === first) shift = 2;
+    else {
+      const idx = cache.src.indexOf(first);
+      if (idx >= 0) shift = idx;
+    }
+    if (shift >= 0) {
+      const overlap = Math.min(cache.len - shift, aLen);
+      if (
+        overlap > 0 &&
+        cache.src[shift + overlap - 1] === srcAudio[overlap - 1] &&
+        cache.rot[shift].team !== first.team
+      ) {
+        const out = new Array<CombatAudioEvent>(aLen);
+        for (let i = 0; i < overlap; i++) out[i] = cache.rot[shift + i];
+        for (let i = overlap; i < aLen; i++)
+          out[i] = rotateAudioEvent(srcAudio[i]);
+        cache.src = srcAudio.slice();
+        cache.rot = out;
+        cache.len = aLen;
+        cache.first = first;
+        cache.last = last;
+        return out.slice();
+      }
+    }
+  }
+  const out = new Array<CombatAudioEvent>(aLen);
+  for (let i = 0; i < aLen; i++) {
+    const e = srcAudio[i];
+    const slot = e.id & CACHE_MASK;
+    if (audioCacheSrc[slot] === e) {
+      const c = audioCacheRot[slot]!;
+      if (
+        c.team !== e.team &&
+        (e.origin === undefined
+          ? c.origin === undefined
+          : c.origin !== undefined &&
+            c.origin.x === 18 - e.origin.x &&
+            c.origin.y === 32 - e.origin.y)
+      ) {
+        out[i] = c;
+        continue;
+      }
+    }
+    out[i] = rotateAudioEvent(e);
+  }
+  cache.src = srcAudio.slice();
+  cache.rot = out;
+  cache.len = aLen;
+  cache.first = first;
+  cache.last = last;
+  return out.slice();
+}
+
 /** Keep simulation coordinates canonical; only the presentation rotates. */
 export function perspective(s: BattleSnapshot, team: Team): BattleSnapshot {
   if (team === "blue") return s;
@@ -236,56 +333,12 @@ export function perspective(s: BattleSnapshot, team: Team): BattleSnapshot {
     }
   }
   const events = rotateEventList(s.events);
-  let audioEvents: BattleSnapshot["audioEvents"];
-  if (s.audioEvents) {
-    const srcAudio = s.audioEvents;
-    const aLen = srcAudio.length;
-    audioEvents = new Array(aLen);
-    for (let i = 0; i < aLen; i++) {
-      const e = srcAudio[i];
-      const slot = e.id & CACHE_MASK;
-      if (audioCacheSrc[slot] === e) {
-        const c = audioCacheRot[slot]!;
-        if (
-          c.team !== e.team &&
-          (e.origin === undefined
-            ? c.origin === undefined
-            : c.origin !== undefined &&
-              c.origin.x === 18 - e.origin.x &&
-              c.origin.y === 32 - e.origin.y)
-        ) {
-          audioEvents[i] = c;
-          continue;
-        }
-      }
-      audioEvents[i] = rotateAudioEvent(e);
-    }
-  }
-  let lifecycleAudioEvents: BattleSnapshot["lifecycleAudioEvents"];
-  if (s.lifecycleAudioEvents) {
-    const srcLifecycle = s.lifecycleAudioEvents;
-    const lLen = srcLifecycle.length;
-    lifecycleAudioEvents = new Array(lLen);
-    for (let i = 0; i < lLen; i++) {
-      const e = srcLifecycle[i];
-      const slot = e.id & CACHE_MASK;
-      if (audioCacheSrc[slot] === e) {
-        const c = audioCacheRot[slot]!;
-        if (
-          c.team !== e.team &&
-          (e.origin === undefined
-            ? c.origin === undefined
-            : c.origin !== undefined &&
-              c.origin.x === 18 - e.origin.x &&
-              c.origin.y === 32 - e.origin.y)
-        ) {
-          lifecycleAudioEvents[i] = c;
-          continue;
-        }
-      }
-      lifecycleAudioEvents[i] = rotateAudioEvent(e);
-    }
-  }
+  const audioEvents = s.audioEvents
+    ? rotateAudioList(s.audioEvents, regularAudioListCache)
+    : undefined;
+  const lifecycleAudioEvents = s.lifecycleAudioEvents
+    ? rotateAudioList(s.lifecycleAudioEvents, lifecycleAudioListCache)
+    : undefined;
   const winner: BattleSnapshot["winner"] =
     s.winner && s.winner !== "draw"
       ? s.winner === "blue"

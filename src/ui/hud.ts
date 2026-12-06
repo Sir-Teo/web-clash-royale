@@ -32,10 +32,13 @@ export class NativeBattleHud {
   private starRed: Element | null = null;
   private timerOverrides = { "timeLeft/txt": "" };
   private scoreOverrides = { "scorePlayer/txt": "", "scoreEnemy/txt": "" };
+  private scoreReady = false;
   private landscape = matchMedia(
     "(orientation: landscape) and (max-height: 540px)",
   );
   private motion = matchMedia("(prefers-reduced-motion: reduce)");
+  private landscapeValue = this.landscape.matches;
+  private reducedValue = this.motion.matches;
   private prefix = `hud-${hudSerial++}`;
   constructor(
     private timer: HTMLElement,
@@ -50,7 +53,14 @@ export class NativeBattleHud {
     this.scoreArt.className = "native-score-art";
     this.scoreArt.setAttribute("aria-hidden", "true");
     score.append(this.scoreArt);
-    this.landscape.addEventListener("change", invalidate);
+    this.landscape.addEventListener?.("change", (e) => {
+      this.landscapeValue = e.matches;
+      invalidate();
+    });
+    this.motion.addEventListener?.("change", (e) => {
+      this.reducedValue = e.matches;
+      invalidate();
+    });
     void this.load();
   }
   get loaded() {
@@ -58,9 +68,9 @@ export class NativeBattleHud {
   }
   get state() {
     return {
-      landscape: this.landscape.matches,
-      blueFrame: this.crowns.frame("blue", this.motion.matches),
-      redFrame: this.crowns.frame("red", this.motion.matches),
+      landscape: this.landscapeValue,
+      blueFrame: this.crowns.frame("blue", this.reducedValue),
+      redFrame: this.crowns.frame("red", this.reducedValue),
     };
   }
   private async load() {
@@ -112,7 +122,7 @@ export class NativeBattleHud {
   update(b: BattleTiming, counts: CrownCounts, presentationTime = b.time) {
     this.crowns.update(presentationTime, counts);
     if (!this.data) return;
-    const reduced = this.motion.matches;
+    const reduced = this.reducedValue;
     const clock = hudClock(b, reduced);
     if (
       clock.name !== this.lastTimerName ||
@@ -154,7 +164,7 @@ export class NativeBattleHud {
       this.lastTimerSeconds = clock.seconds;
       this.lastTimerRemaining = clock.remainingSeconds;
     }
-    const landscape = this.landscape.matches;
+    const landscape = this.landscapeValue;
     const blueFrame = this.crowns.frame("blue", reduced);
     const redFrame = this.crowns.frame("red", reduced);
     if (
@@ -181,17 +191,25 @@ export class NativeBattleHud {
       );
       this.scoreArt.dataset.blueFrame = String(blueFrame);
       this.scoreArt.dataset.redFrame = String(redFrame);
-      this.score.classList.add("native-score-ready");
+      if (!this.scoreReady) {
+        this.scoreReady = true;
+        this.score.classList.add("native-score-ready");
+        this.score.setAttribute("role", "img");
+      }
       if (landscape !== this.lastLandscape) {
         this.score.classList.toggle("landscape-score", landscape);
         this.starBlue = null;
         this.starRed = null;
       }
-      this.score.setAttribute("role", "img");
-      this.score.setAttribute(
-        "aria-label",
-        `Crowns: Blue ${counts.blue}, Red ${counts.red}`,
-      );
+      if (
+        counts.blue !== this.lastBlueCrowns ||
+        counts.red !== this.lastRedCrowns
+      ) {
+        this.score.setAttribute(
+          "aria-label",
+          `Crowns: Blue ${counts.blue}, Red ${counts.red}`,
+        );
+      }
       this.lastLandscape = landscape;
       this.lastBlueFrame = blueFrame;
       this.lastRedFrame = redFrame;

@@ -203,3 +203,63 @@ export function distantTarget(
   }
   return winner;
 }
+
+/** Fast path when the step index already tracks opposing King and Princess towers. */
+export function distantTargetFromTowers(
+  actor: Actor,
+  king: Entity | undefined,
+  princess0: Entity | undefined,
+  princess1: Entity | undefined,
+): Entity | undefined {
+  if (!king) return undefined;
+  const alive0 = princess0 !== undefined && princess0.hp > 0;
+  const alive1 = princess1 !== undefined && princess1.hp > 0;
+  const princessCount = (alive0 ? 1 : 0) + (alive1 ? 1 : 0);
+  if (princessCount === 0) return king;
+  const ax = actor.x,
+    ay = actor.y;
+  const dx = (ax - king.x) * UNITS_PER_TILE;
+  const dy = (ay - king.y) * UNITS_PER_TILE;
+  let score = dx * dx + dy * dy;
+  let winner = king;
+  const partial = princessCount < EXPECTED_PRINCESSES;
+  const actorLane = actor.nativeLane;
+  const rawY =
+    (actor.nativeDistantMirrored ? 32 - ay : ay) * UNITS_PER_TILE;
+  const ry = Math.round(rawY);
+  const gridY = Math.trunc(
+    (Math.abs(rawY - ry) <= 1e-7 ? ry : rawY) / UNITS_PER_CELL,
+  );
+  const laneBias =
+    gridY >= BOUNDARY_CELLS && gridY < MAX_INTERIOR_Y
+      ? INTERIOR_LANE_BIAS
+      : BOUNDARY_LANE_BIAS;
+  if (alive0 && (!partial || princess0.nativeLane === actorLane)) {
+    const candidateScore = scoreWithLaneBias(
+      ax,
+      ay,
+      actorLane,
+      laneBias,
+      princess0,
+    );
+    if (candidateScore < score - 1e-4) {
+      winner = princess0;
+      score = candidateScore;
+    }
+  }
+  if (alive1 && (!partial || princess1.nativeLane === actorLane)) {
+    const candidateScore = scoreWithLaneBias(
+      ax,
+      ay,
+      actorLane,
+      laneBias,
+      princess1,
+    );
+    if (candidateScore < score - 1e-4) {
+      winner = princess1;
+      score = candidateScore;
+    }
+  }
+  return winner;
+}
+

@@ -41,30 +41,196 @@ export interface SpriteAsset {
 }
 export const SPRITE_GEOMETRY_BUDGET = 8 * 1024 * 1024;
 let geometryUse = 0;
-const BYTE_NORM = new Float64Array(256);
+const BYTE_NORM = new Float32Array(256);
 for (let i = 0; i < 256; i++) BYTE_NORM[i] = i / 255;
-// Cache [vertexCount, indexCount] per shape ID per SpriteData (unbounded for 32-bit indices).
-const shapeCountsCache = new WeakMap<SpriteData, Map<number, [number, number]>>();
-function getShapeCounts(data: SpriteData) {
-  let map = shapeCountsCache.get(data);
-  if (!map) {
-    map = new Map();
-    const shapes = data.shapes;
-    for (const key in shapes) {
-      const polys = shapes[key as unknown as number];
-      let vc = 0,
-        ic = 0;
-      for (let p = 0, pl = polys.length; p < pl; p++) {
-        const len = polys[p].xy.length;
-        if (len < 3) continue;
-        vc += len;
-        ic += (len - 2) * 3;
-      }
-      map.set(Number(key), [vc, ic]);
-    }
-    shapeCountsCache.set(data, map);
+
+interface CompiledSpriteShapes {
+  idToIdx: Int32Array;
+  maxDirectId: number;
+  extraIds: Map<number, number> | null;
+  shapeVertCount: Int32Array;
+  shapeIndexCount: Int32Array;
+  shapePolyStart: Int32Array;
+  shapePolyCount: Int32Array;
+  shapeRawPolyCount: Int32Array;
+  polySheet: Int32Array;
+  polyVertStart: Int32Array;
+  polyVertCount: Int32Array;
+  xy: Float64Array;
+  uv: Float32Array;
+}
+
+const compiledShapesCache = new WeakMap<SpriteData, CompiledSpriteShapes>();
+let lastCompiledData: SpriteData | null = null;
+let lastCompiledShapes: CompiledSpriteShapes | null = null;
+
+const SLAB_BYTES = 65536;
+
+interface AssetBytesMeta {
+  bytes: number;
+  size: number;
+  slab: ArrayBuffer | null;
+  slabOffset: number;
+}
+const assetBytesCache = new WeakMap<SpriteAsset, AssetBytesMeta>();
+let lastBytesAsset: SpriteAsset | null = null;
+let lastBytesMeta: AssetBytesMeta | null = null;
+
+function getOrCreateAssetMeta(asset: SpriteAsset): AssetBytesMeta {
+  if (asset === lastBytesAsset && lastBytesMeta !== null) return lastBytesMeta;
+  let meta = assetBytesCache.get(asset);
+  if (!meta) {
+    meta = { bytes: 0, size: asset.geometry.size === 0 ? 0 : -1, slab: null, slabOffset: 0 };
+    assetBytesCache.set(asset, meta);
   }
-  return map;
+  lastBytesAsset = asset;
+  lastBytesMeta = meta;
+  return meta;
+}
+
+function getAssetBytesMeta(asset: SpriteAsset): AssetBytesMeta | undefined {
+  if (asset === lastBytesAsset) return lastBytesMeta ?? undefined;
+  const meta = assetBytesCache.get(asset);
+  lastBytesAsset = asset;
+  lastBytesMeta = meta ?? null;
+  return meta;
+}
+
+function getCompiledShapes(data: SpriteData): CompiledSpriteShapes {
+  if (data === lastCompiledData) return lastCompiledShapes!;
+  let compiled = compiledShapesCache.get(data);
+  if (compiled) {
+    lastCompiledData = data;
+    lastCompiledShapes = compiled;
+    return compiled;
+  }
+  const shapes = data.shapes;
+  const keys = Object.keys(shapes);
+  const shapeCount = keys.length;
+  let maxDirectId = -1;
+  let hasExtra = false;
+  let totalValidPolys = 0;
+  let totalVerts = 0;
+  const shapeIds = new Int32Array(shapeCount);
+  for (let s = 0; s < shapeCount; s++) {
+    const id = Number(keys[s]);
+    shapeIds[s] = id;
+    if (Number.isInteger(id) && id >= 0 && id <= 8192) {
+      if (id > maxDirectId) maxDirectId = id;
+    } else {
+      hasExtra = true;
+    }
+    const polys = shapes[id];
+    for (let p = 0, pl = polys.length; p < pl; p++) {
+      const len = polys[p].xy.length;
+      if (len < 3) continue;
+      totalValidPolys++;
+      totalVerts += len;
+    }
+  }
+  const idToIdx = new Int32Array(maxDirectId + 1);
+  idToIdx.fill(-1);
+  const extraIds = hasExtra ? new Map<number, number>() : null;
+  const shapeVertCount = new Int32Array(shapeCount);
+  const shapeIndexCount = new Int32Array(shapeCount);
+  const shapePolyStart = new Int32Array(shapeCount);
+  const shapePolyCount = new Int32Array(shapeCount);
+  const shapeRawPolyCount = new Int32Array(shapeCount);
+  const polySheet = new Int32Array(totalValidPolys);
+  const polyVertStart = new Int32Array(totalValidPolys);
+  const polyVertCount = new Int32Array(totalValidPolys);
+  const xy = new Float64Array(totalVerts * 2);
+  const uv = new Float32Array(totalVerts * 2);
+  let polyCursor = 0;
+  let vertCursor = 0;
+  for (let s = 0; s < shapeCount; s++) {
+    const id = shapeIds[s];
+    if (id >= 0 && id <= maxDirectId) idToIdx[id] = s;
+    else extraIds!.set(id, s);
+    const polys = shapes[id];
+    const rawCount = polys.length;
+    shapeRawPolyCount[s] = rawCount;
+    shapePolyStart[s] = polyCursor;
+    let vc = 0;
+    let ic = 0;
+    let validPolys = 0;
+    for (let p = 0; p < rawCount; p++) {
+      const poly = polys[p];
+      const pxy = poly.xy;
+      const len = pxy.length;
+      if (len < 3) continue;
+      const puv = poly.uv;
+      polySheet[polyCursor] = poly.sheet;
+      polyVertStart[polyCursor] = vertCursor;
+      polyVertCount[polyCursor] = len;
+      let o = vertCursor * 2;
+      for (let j = 0; j < len; j++, o += 2) {
+        const pt = pxy[j];
+        const tex = puv[j];
+        xy[o] = pt[0];
+        xy[o + 1] = pt[1];
+        uv[o] = tex[0];
+        uv[o + 1] = 1 - tex[1];
+      }
+      polyCursor++;
+      vertCursor += len;
+      validPolys++;
+      vc += len;
+      ic += (len - 2) * 3;
+    }
+    shapePolyCount[s] = validPolys;
+    shapeVertCount[s] = vc;
+    shapeIndexCount[s] = ic;
+  }
+  compiled = {
+    idToIdx,
+    maxDirectId,
+    extraIds,
+    shapeVertCount,
+    shapeIndexCount,
+    shapePolyStart,
+    shapePolyCount,
+    shapeRawPolyCount,
+    polySheet,
+    polyVertStart,
+    polyVertCount,
+    xy,
+    uv,
+  };
+  compiledShapesCache.set(data, compiled);
+  lastCompiledData = data;
+  lastCompiledShapes = compiled;
+  return compiled;
+}
+
+function syncAssetBytes(asset: SpriteAsset): number {
+  const size = asset.geometry.size;
+  const meta = getAssetBytesMeta(asset);
+  if (size === 0) {
+    if (meta) {
+      meta.bytes = 0;
+      meta.size = 0;
+      meta.slab = null;
+      meta.slabOffset = 0;
+    }
+    return 0;
+  }
+  if (meta && meta.size === size) return meta.bytes;
+  let bytes = 0;
+  for (const geometry of asset.geometry.values()) {
+    const fb = geometry.userData.spriteFrameBytes;
+    if (fb) bytes += +fb;
+  }
+  if (meta) {
+    meta.bytes = bytes;
+    meta.size = size;
+  } else {
+    const created: AssetBytesMeta = { bytes, size, slab: null, slabOffset: 0 };
+    assetBytesCache.set(asset, created);
+    lastBytesAsset = asset;
+    lastBytesMeta = created;
+  }
+  return bytes;
 }
 export interface AnimatedSprite {
   mesh: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial[]>;
@@ -192,6 +358,8 @@ export function effectMaterials(
     }),
   );
 }
+let scratchPartShapeIdx = new Int32Array(256);
+
 export function spriteGeometry(asset: SpriteAsset, index: number) {
   const cached = asset.geometry.get(index);
   if (cached) {
@@ -200,19 +368,33 @@ export function spriteGeometry(asset: SpriteAsset, index: number) {
   }
   // Store each polygon corner once, then reuse it through the original fan.
   const data = asset.data;
-  const shapes = data.shapes;
   const parts = data.frames[index];
   const partCount = parts.length;
-  const shapeCounts = getShapeCounts(data);
+  const compiled = getCompiledShapes(data);
+  const idToIdx = compiled.idToIdx;
+  const maxDirectId = compiled.maxDirectId;
+  const extraIds = compiled.extraIds;
+  const shapeVertCount = compiled.shapeVertCount;
+  const shapeIndexCount = compiled.shapeIndexCount;
+  if (partCount > scratchPartShapeIdx.length) {
+    scratchPartShapeIdx = new Int32Array(partCount * 2);
+  }
   let vertexCount = 0,
     indexCount = 0;
   for (let i = 0; i < partCount; i++) {
-    const pair = shapeCounts.get(parts[i].shape);
-    if (pair !== undefined) {
-      vertexCount += pair[0];
-      indexCount += pair[1];
+    const sid = parts[i].shape;
+    const sIdx =
+      sid >= 0 && sid <= maxDirectId
+        ? idToIdx[sid]
+        : extraIds !== null
+          ? (extraIds.get(sid) ?? -1)
+          : -1;
+    scratchPartShapeIdx[i] = sIdx;
+    if (sIdx >= 0) {
+      vertexCount += shapeVertCount[sIdx];
+      indexCount += shapeIndexCount[sIdx];
     } else {
-      const polys = shapes[parts[i].shape];
+      const polys = data.shapes[sid];
       for (let p = 0, pl = polys.length; p < pl; p++) {
         const len = polys[p].xy.length;
         if (len < 3) continue;
@@ -221,17 +403,45 @@ export function spriteGeometry(asset: SpriteAsset, index: number) {
       }
     }
   }
-  const vertices = new Float32Array(vertexCount * 12);
+  const meta = getOrCreateAssetMeta(asset);
+  const vLen = vertexCount * 12;
+  const vBytes = vLen * 4;
   // WebGL reserves the largest index for primitive restart.
-  const indices =
-    vertexCount > 65535
-      ? new Uint32Array(indexCount)
-      : new Uint16Array(indexCount);
+  const is32 = vertexCount > 65535;
+  const iBytes = is32 ? indexCount * 4 : indexCount * 2;
+  const needBytes = (vBytes + iBytes + 3) & ~3;
+  let vertices: Float32Array;
+  let indices: Uint16Array | Uint32Array;
+  if (needBytes <= SLAB_BYTES) {
+    let slab = meta.slab;
+    let slabOffset = meta.slabOffset;
+    if (slab === null || slabOffset + needBytes > SLAB_BYTES) {
+      slab = new ArrayBuffer(SLAB_BYTES);
+      meta.slab = slab;
+      slabOffset = 0;
+    }
+    vertices = new Float32Array(slab, slabOffset, vLen);
+    indices = is32
+      ? new Uint32Array(slab, slabOffset + vBytes, indexCount)
+      : new Uint16Array(slab, slabOffset + vBytes, indexCount);
+    meta.slabOffset = slabOffset + needBytes;
+  } else {
+    vertices = new Float32Array(vLen);
+    indices = is32 ? new Uint32Array(indexCount) : new Uint16Array(indexCount);
+  }
   const geometry = new T.BufferGeometry();
   const anchorX = data.anchor[0];
   const anchorY = data.anchor[1];
   const scale = asset.scale;
   const texCount = asset.textures.length;
+  const shapePolyStart = compiled.shapePolyStart;
+  const shapePolyCount = compiled.shapePolyCount;
+  const shapeRawPolyCount = compiled.shapeRawPolyCount;
+  const polySheet = compiled.polySheet;
+  const polyVertStart = compiled.polyVertStart;
+  const polyVertCount = compiled.polyVertCount;
+  const flatXy = compiled.xy;
+  const flatUv = compiled.uv;
   let sheet = -1,
     start = 0,
     vertex = 0,
@@ -242,11 +452,11 @@ export function spriteGeometry(asset: SpriteAsset, index: number) {
     maxX = -Infinity,
     maxY = -Infinity,
     maxZ = -Infinity;
+  let offset = 0;
   for (let layer = 0; layer < partCount; layer++) {
+    const sIdx = scratchPartShapeIdx[layer];
+    if (sIdx >= 0 && shapeRawPolyCount[sIdx] === 0) continue;
     const part = parts[layer];
-    const polys = shapes[part.shape];
-    const polyCount = polys.length;
-    if (polyCount === 0) continue;
     const bVal = part.blend ?? 0;
     const blend =
       bVal === 0 ? 0 : bVal === 3 ? 1 : bVal === 4 ? 2 : bVal === 8 ? 3 : -1;
@@ -270,57 +480,106 @@ export function spriteGeometry(asset: SpriteAsset, index: number) {
     if (z < minZ) minZ = z;
     if (z > maxZ) maxZ = z;
     const blendOffset = blend * texCount;
-    let offset = vertex * 12;
-    for (let p = 0; p < polyCount; p++) {
-      const poly = polys[p];
-      const xy = poly.xy;
-      const count = xy.length;
-      if (count < 3) continue;
-      const uv = poly.uv;
-      const material = poly.sheet + blendOffset;
-      if (material !== sheet) {
-        if (sheet >= 0) geometry.addGroup(start, cursor - start, sheet);
-        sheet = material;
-        start = cursor;
+    if (sIdx >= 0) {
+      const pStart = shapePolyStart[sIdx];
+      const pEnd = pStart + shapePolyCount[sIdx];
+      for (let p = pStart; p < pEnd; p++) {
+        const count = polyVertCount[p];
+        const material = polySheet[p] + blendOffset;
+        if (material !== sheet) {
+          if (sheet >= 0) geometry.addGroup(start, cursor - start, sheet);
+          sheet = material;
+          start = cursor;
+        }
+        const base = vertex;
+        let vo = polyVertStart[p] * 2;
+        const voEnd = vo + count * 2;
+        for (; vo < voEnd; vo += 2, offset += 12) {
+          const x = flatXy[vo];
+          const y = flatXy[vo + 1];
+          const vx = (m0 * x + m2 * y + m4) * scale;
+          const vy = -(m1 * x + m3 * y + m5) * scale;
+          if (vx < minX) minX = vx;
+          if (vx > maxX) maxX = vx;
+          if (vy < minY) minY = vy;
+          if (vy > maxY) maxY = vy;
+          vertices[offset] = vx;
+          vertices[offset + 1] = vy;
+          vertices[offset + 2] = z;
+          vertices[offset + 3] = flatUv[vo];
+          vertices[offset + 4] = flatUv[vo + 1];
+          vertices[offset + 5] = mulR;
+          vertices[offset + 6] = mulG;
+          vertices[offset + 7] = mulB;
+          vertices[offset + 8] = mulA;
+          vertices[offset + 9] = addR;
+          vertices[offset + 10] = addG;
+          vertices[offset + 11] = addB;
+        }
+        vertex += count;
+        if (count === 4) {
+          indices[cursor] = base;
+          indices[cursor + 1] = base + 1;
+          indices[cursor + 2] = base + 2;
+          indices[cursor + 3] = base;
+          indices[cursor + 4] = base + 2;
+          indices[cursor + 5] = base + 3;
+          cursor += 6;
+        } else if (count === 3) {
+          indices[cursor] = base;
+          indices[cursor + 1] = base + 1;
+          indices[cursor + 2] = base + 2;
+          cursor += 3;
+        } else {
+          for (let j = 1; j < count - 1; j++) {
+            indices[cursor++] = base;
+            indices[cursor++] = base + j;
+            indices[cursor++] = base + j + 1;
+          }
+        }
       }
-      const base = vertex;
-      for (let j = 0; j < count; j++, offset += 12) {
-        const pt = xy[j];
-        const tex = uv[j];
-        const x = pt[0];
-        const y = pt[1];
-        const vx = (m0 * x + m2 * y + m4) * scale;
-        const vy = -(m1 * x + m3 * y + m5) * scale;
-        if (vx < minX) minX = vx;
-        if (vx > maxX) maxX = vx;
-        if (vy < minY) minY = vy;
-        if (vy > maxY) maxY = vy;
-        vertices[offset] = vx;
-        vertices[offset + 1] = vy;
-        vertices[offset + 2] = z;
-        vertices[offset + 3] = tex[0];
-        vertices[offset + 4] = 1 - tex[1];
-        vertices[offset + 5] = mulR;
-        vertices[offset + 6] = mulG;
-        vertices[offset + 7] = mulB;
-        vertices[offset + 8] = mulA;
-        vertices[offset + 9] = addR;
-        vertices[offset + 10] = addG;
-        vertices[offset + 11] = addB;
-      }
-      vertex += count;
-      if (count === 4) {
-        indices[cursor++] = base;
-        indices[cursor++] = base + 1;
-        indices[cursor++] = base + 2;
-        indices[cursor++] = base;
-        indices[cursor++] = base + 2;
-        indices[cursor++] = base + 3;
-      } else if (count === 3) {
-        indices[cursor++] = base;
-        indices[cursor++] = base + 1;
-        indices[cursor++] = base + 2;
-      } else {
+    } else {
+      const polys = data.shapes[part.shape];
+      const polyCount = polys.length;
+      if (polyCount === 0) continue;
+      for (let p = 0; p < polyCount; p++) {
+        const poly = polys[p];
+        const xy = poly.xy;
+        const count = xy.length;
+        if (count < 3) continue;
+        const uv = poly.uv;
+        const material = poly.sheet + blendOffset;
+        if (material !== sheet) {
+          if (sheet >= 0) geometry.addGroup(start, cursor - start, sheet);
+          sheet = material;
+          start = cursor;
+        }
+        const base = vertex;
+        for (let j = 0; j < count; j++, offset += 12) {
+          const pt = xy[j];
+          const tex = uv[j];
+          const x = pt[0];
+          const y = pt[1];
+          const vx = (m0 * x + m2 * y + m4) * scale;
+          const vy = -(m1 * x + m3 * y + m5) * scale;
+          if (vx < minX) minX = vx;
+          if (vx > maxX) maxX = vx;
+          if (vy < minY) minY = vy;
+          if (vy > maxY) maxY = vy;
+          vertices[offset] = vx;
+          vertices[offset + 1] = vy;
+          vertices[offset + 2] = z;
+          vertices[offset + 3] = tex[0];
+          vertices[offset + 4] = 1 - tex[1];
+          vertices[offset + 5] = mulR;
+          vertices[offset + 6] = mulG;
+          vertices[offset + 7] = mulB;
+          vertices[offset + 8] = mulA;
+          vertices[offset + 9] = addR;
+          vertices[offset + 10] = addG;
+          vertices[offset + 11] = addB;
+        }
+        vertex += count;
         for (let j = 1; j < count - 1; j++) {
           indices[cursor++] = base;
           indices[cursor++] = base + j;
@@ -372,10 +631,18 @@ export function spriteGeometry(asset: SpriteAsset, index: number) {
       Math.sqrt(maxRadiusSq),
     );
   }
+  const frameBytes = vBytes + iBytes;
   geometry.userData.shared = true;
-  geometry.userData.spriteFrameBytes = vertices.byteLength + indices.byteLength;
+  geometry.userData.spriteFrameBytes = frameBytes;
   geometry.userData.spriteLastUse = ++geometryUse;
+  const prevSize = asset.geometry.size;
   asset.geometry.set(index, geometry);
+  if (meta.size === prevSize) {
+    meta.bytes += frameBytes;
+    meta.size = asset.geometry.size;
+  } else {
+    meta.size = -1;
+  }
   return geometry;
 }
 export class SpriteLibrary {
@@ -587,12 +854,15 @@ export class SpriteLibrary {
       ms.set(sx, scale, scale);
   }
   get geometryCacheState() {
-    let frames = 0, bytes = 0;
-    for (const asset of new Set(this.assets.values()))
-      for (const geometry of asset.geometry.values()) {
-        frames++;
-        bytes += Number(geometry.userData.spriteFrameBytes ?? 0);
-      }
+    let frames = 0,
+      bytes = 0;
+    const seen = new Set<SpriteAsset>();
+    for (const asset of this.assets.values()) {
+      if (seen.has(asset)) continue;
+      seen.add(asset);
+      frames += asset.geometry.size;
+      bytes += syncAssetBytes(asset);
+    }
     return { frames, bytes };
   }
 
@@ -600,68 +870,105 @@ export class SpriteLibrary {
   trimGeometryCache(budgetBytes = SPRITE_GEOMETRY_BUDGET) {
     if (!Number.isFinite(budgetBytes) || budgetBytes < 0)
       throw new RangeError("Invalid sprite geometry budget");
-    const uniqueAssets = new Set(this.assets.values());
+    const uniqueAssets: SpriteAsset[] = [];
+    let seen: Set<SpriteAsset> | null = null;
     let totalFrames = 0;
     let bytes = 0;
-    let minUsed = Infinity;
-    let maxUsed = -Infinity;
-    let allIntUsed = true;
-    for (const asset of uniqueAssets) {
-      totalFrames += asset.geometry.size;
-      for (const geometry of asset.geometry.values()) {
-        const ud = geometry.userData;
-        const fb = ud.spriteFrameBytes;
-        if (fb) bytes += +fb;
-        const rawUsed = ud.spriteLastUse;
-        const used = rawUsed === undefined ? 0 : +rawUsed;
-        if (used < minUsed) minUsed = used;
-        if (used > maxUsed) maxUsed = used;
-        if (allIntUsed && !Number.isInteger(used)) allIntUsed = false;
+    for (const asset of this.assets.values()) {
+      if (uniqueAssets.length > 0) {
+        if (seen !== null) {
+          if (seen.has(asset)) continue;
+          seen.add(asset);
+        } else if (uniqueAssets.length <= 8) {
+          let dup = false;
+          for (let j = 0; j < uniqueAssets.length; j++) {
+            if (uniqueAssets[j] === asset) {
+              dup = true;
+              break;
+            }
+          }
+          if (dup) continue;
+        } else {
+          seen = new Set(uniqueAssets);
+          if (seen.has(asset)) continue;
+          seen.add(asset);
+        }
       }
+      uniqueAssets.push(asset);
+      totalFrames += asset.geometry.size;
+      bytes += syncAssetBytes(asset);
     }
-    let releasedFrames = 0, releasedBytes = 0;
+    let releasedFrames = 0,
+      releasedBytes = 0;
     if (bytes <= budgetBytes || totalFrames === 0)
       return { releasedFrames, releasedBytes };
-    const entryAssets = new Array<SpriteAsset>(totalFrames);
+    const assetCount = uniqueAssets.length;
+    const assetMetas = new Array<AssetBytesMeta | undefined>(assetCount);
+    for (let a = 0; a < assetCount; a++) {
+      assetMetas[a] = getAssetBytesMeta(uniqueAssets[a]);
+    }
+    const entryAssetIdx = new Uint16Array(totalFrames);
     const entryGeoms = new Array<T.BufferGeometry>(totalFrames);
     const entryFrames = new Int32Array(totalFrames);
     const entryBytes = new Int32Array(totalFrames);
+    const entryUsed = new Float64Array(totalFrames);
+    let minUsed = Infinity;
+    let maxUsed = -Infinity;
+    let allIntUsed = true;
+    let idx = 0;
+    for (let a = 0; a < assetCount; a++) {
+      const asset = uniqueAssets[a];
+      for (const [frame, geometry] of asset.geometry) {
+        const ud = geometry.userData;
+        entryAssetIdx[idx] = a;
+        entryGeoms[idx] = geometry;
+        entryFrames[idx] = frame;
+        entryBytes[idx] = ud.spriteFrameBytes ? +ud.spriteFrameBytes : 0;
+        const rawUsed = ud.spriteLastUse;
+        const used = rawUsed === undefined ? 0 : +rawUsed;
+        entryUsed[idx] = used;
+        if (used < minUsed) minUsed = used;
+        if (used > maxUsed) maxUsed = used;
+        if (allIntUsed && !Number.isInteger(used)) allIntUsed = false;
+        idx++;
+      }
+    }
     const span = maxUsed - minUsed + 1;
     // Fast O(N + span) bucket eviction when monotonic integer timestamps fit cleanly.
     if (allIntUsed && span > 0 && span <= Math.max(totalFrames * 4, 65536)) {
       const bucketHead = new Int32Array(span).fill(-1);
       let bucketTail: Int32Array | null = null;
       let bucketNext: Int32Array | null = null;
-      let idx = 0;
-      for (const asset of uniqueAssets) {
-        for (const [frame, geometry] of asset.geometry) {
-          const ud = geometry.userData;
-          entryAssets[idx] = asset;
-          entryGeoms[idx] = geometry;
-          entryFrames[idx] = frame;
-          entryBytes[idx] = ud.spriteFrameBytes ? +ud.spriteFrameBytes : 0;
-          const rawUsed = ud.spriteLastUse;
-          const b = (rawUsed === undefined ? 0 : +rawUsed) - minUsed;
-          if (bucketHead[b] === -1) {
-            bucketHead[b] = idx;
-          } else {
-            if (!bucketNext) {
-              bucketNext = new Int32Array(totalFrames).fill(-1);
-              bucketTail = new Int32Array(span).fill(-1);
-            }
-            const tail = bucketTail![b] !== -1 ? bucketTail![b] : bucketHead[b];
-            bucketNext[tail] = idx;
-            bucketTail![b] = idx;
+      for (let i = 0; i < totalFrames; i++) {
+        const b = entryUsed[i] - minUsed;
+        if (bucketHead[b] === -1) {
+          bucketHead[b] = i;
+        } else {
+          if (!bucketNext) {
+            bucketNext = new Int32Array(totalFrames).fill(-1);
+            bucketTail = new Int32Array(span).fill(-1);
           }
-          idx++;
+          const tail = bucketTail![b] !== -1 ? bucketTail![b] : bucketHead[b];
+          bucketNext[tail] = i;
+          bucketTail![b] = i;
         }
       }
       for (let b = 0; b < span && bytes > budgetBytes; b++) {
         let i = bucketHead[b];
         while (i !== -1 && bytes > budgetBytes) {
-          entryAssets[i].geometry.delete(entryFrames[i]);
+          const a = entryAssetIdx[i];
+          uniqueAssets[a].geometry.delete(entryFrames[i]);
           entryGeoms[i].dispose();
           const frameBytes = entryBytes[i];
+          const meta = assetMetas[a];
+          if (meta && meta.size > 0) {
+            meta.bytes -= frameBytes;
+            meta.size--;
+            if (meta.size === 0) {
+              meta.slab = null;
+              meta.slabOffset = 0;
+            }
+          }
           bytes -= frameBytes;
           releasedBytes += frameBytes;
           releasedFrames++;
@@ -670,29 +977,25 @@ export class SpriteLibrary {
       }
       return { releasedFrames, releasedBytes };
     }
-    const entryUsed = new Float64Array(totalFrames);
     const order = new Int32Array(totalFrames);
-    let idx = 0;
-    for (const asset of uniqueAssets) {
-      for (const [frame, geometry] of asset.geometry) {
-        const ud = geometry.userData;
-        entryAssets[idx] = asset;
-        entryGeoms[idx] = geometry;
-        entryFrames[idx] = frame;
-        entryBytes[idx] = ud.spriteFrameBytes ? +ud.spriteFrameBytes : 0;
-        const rawUsed = ud.spriteLastUse;
-        entryUsed[idx] = rawUsed === undefined ? 0 : +rawUsed;
-        order[idx] = idx;
-        idx++;
-      }
-    }
+    for (let i = 0; i < totalFrames; i++) order[i] = i;
     order.sort((a, b) => entryUsed[a] - entryUsed[b]);
     for (let k = 0; k < totalFrames; k++) {
       if (bytes <= budgetBytes) break;
       const i = order[k];
-      entryAssets[i].geometry.delete(entryFrames[i]);
+      const a = entryAssetIdx[i];
+      uniqueAssets[a].geometry.delete(entryFrames[i]);
       entryGeoms[i].dispose();
       const frameBytes = entryBytes[i];
+      const meta = assetMetas[a];
+      if (meta && meta.size > 0) {
+        meta.bytes -= frameBytes;
+        meta.size--;
+        if (meta.size === 0) {
+          meta.slab = null;
+          meta.slabOffset = 0;
+        }
+      }
       bytes -= frameBytes;
       releasedBytes += frameBytes;
       releasedFrames++;
@@ -704,6 +1007,13 @@ export class SpriteLibrary {
     for (const asset of this.assets.values()) {
       asset.materials.forEach((material) => material.dispose());
       asset.geometry.forEach((geometry) => geometry.dispose());
+      const meta = getAssetBytesMeta(asset);
+      if (meta) {
+        meta.bytes = 0;
+        meta.size = 0;
+        meta.slab = null;
+        meta.slabOffset = 0;
+      }
     }
     for (const texture of new Set([...this.assets.values()].flatMap((asset) => asset.textures)))
       texture.dispose();

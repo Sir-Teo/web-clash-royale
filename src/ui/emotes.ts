@@ -43,6 +43,7 @@ export class NativeEmotes {
   private muted = false;
   private open = false;
   private readonly reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  private reducedValue = this.reduced.matches;
   private bubbles: Record<Team, HTMLElement>;
   private menu: HTMLElement;
   private muteButton: HTMLButtonElement;
@@ -62,6 +63,10 @@ export class NativeEmotes {
     muted = false,
     private invalidate = () => {},
   ) {
+    this.reduced.addEventListener?.("change", (e) => {
+      this.reducedValue = e.matches;
+      this.invalidate();
+    });
     this.muted = muted;
     this.buttonDisabled = button.disabled;
     host.classList.add("native-emotes");
@@ -140,8 +145,8 @@ export class NativeEmotes {
     return {
       muted: this.muted,
       open: this.open,
-      blue: this.clock.frame("blue", this.reduced.matches),
-      red: this.clock.frame("red", this.reduced.matches),
+      blue: this.clock.frame("blue", this.reducedValue),
+      red: this.clock.frame("red", this.reducedValue),
     };
   }
   private async load() {
@@ -325,7 +330,7 @@ export class NativeEmotes {
     for (const control of this.reactionButtons) control.disabled = disabled;
   }
   private render() {
-    const reduced = this.reduced.matches;
+    const reduced = this.reducedValue;
     for (const team of ["blue", "red"] as const) {
       const frame = this.clock.frame(team, reduced),
         host = this.bubbles[team];

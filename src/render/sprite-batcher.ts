@@ -40,6 +40,10 @@ export class SpriteBatcher {
   private groupPool: Group[] = [];
   private activeGroups: Group[] = [];
   private normal = new T.Vector3();
+  private lastCamQx = NaN;
+  private lastCamQy = NaN;
+  private lastCamQz = NaN;
+  private lastCamQw = NaN;
   private depths = new Float64Array(64);
   private shiftedMatrix = new T.Matrix4();
   private frame = 0;
@@ -143,10 +147,22 @@ export class SpriteBatcher {
       return;
     }
     if (camera.matrixWorldAutoUpdate) camera.updateWorldMatrix(true, false);
-    const normal = this.normal.set(0, 0, 1).applyQuaternion(camera.quaternion);
-    const nx = normal.x,
-      ny = normal.y,
-      nz = normal.z;
+    const cq = camera.quaternion;
+    if (
+      cq.x !== this.lastCamQx ||
+      cq.y !== this.lastCamQy ||
+      cq.z !== this.lastCamQz ||
+      cq.w !== this.lastCamQw
+    ) {
+      this.lastCamQx = cq.x;
+      this.lastCamQy = cq.y;
+      this.lastCamQz = cq.z;
+      this.lastCamQw = cq.w;
+      this.normal.set(0, 0, 1).applyQuaternion(cq);
+    }
+    const nx = this.normal.x,
+      ny = this.normal.y,
+      nz = this.normal.z;
     for (let g = 0; g < activeGroups.length; g++) {
       const group = activeGroups[g];
       const meshes = group.meshes;

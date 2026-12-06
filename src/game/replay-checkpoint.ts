@@ -1,56 +1,146 @@
+import type { AreaEffect, Entity, PlayerState, Projectile, Team } from "./battle-core";
+
 type ReplayHistory = {
   events: readonly unknown[];
   audioEvents: readonly unknown[];
   actions: readonly unknown[];
 };
 
-function cloneArray(arr: readonly unknown[]): unknown[] {
-  const len = arr.length;
-  const out = new Array(len);
-  for (let i = 0; i < len; i++) {
-    const item = arr[i];
-    out[i] =
-      item === null || typeof item !== "object" ? item : cloneObject(item);
+export interface ReplayMutableState {
+  tick: number;
+  entities: Entity[];
+  projectiles: Projectile[];
+  areas: AreaEffect[];
+  nextAudioId: number;
+  audioAttacks: Map<number, number>;
+  audioProjectiles: Map<number, unknown>;
+  players: Record<Team, PlayerState>;
+  winner: Team | "draw" | null;
+  reason: string;
+  randomState: number;
+  nextId: number;
+  replayIndex: number;
+}
+
+export function cloneEntityFast(e: Entity): Entity {
+  // Spread uses V8 CloneObjectIC so cloned entities retain fast-property maps
+  // instead of transitioning into slow dictionary mode.
+  const out = { ...e };
+  if (out.burrow !== undefined) out.burrow = { ...out.burrow };
+  if (out.pendingAttack !== undefined) {
+    const pa = { ...out.pendingAttack };
+    if (pa.lastPoint !== undefined)
+      pa.lastPoint = { x: pa.lastPoint.x, y: pa.lastPoint.y };
+    if (pa.recovery !== undefined) pa.recovery = { ...pa.recovery };
+    out.pendingAttack = pa;
   }
+  if (out.rage !== undefined) out.rage = { remaining: out.rage.remaining };
+  if (out.slow !== undefined) out.slow = { remaining: out.slow.remaining };
+  if (out.heal !== undefined)
+    out.heal = { remaining: out.heal.remaining, elapsed: out.heal.elapsed };
+  if (out.poison !== undefined)
+    out.poison = {
+      remaining: out.poison.remaining,
+      elapsed: out.poison.elapsed,
+    };
+  if (out.inferno !== undefined) out.inferno = { ...out.inferno };
+  if (out.banditRecovery !== undefined)
+    out.banditRecovery = { ...out.banditRecovery };
+  if (out.dash !== undefined) {
+    const d = { ...out.dash };
+    if (d.goal !== undefined) d.goal = { x: d.goal.x, y: d.goal.y };
+    out.dash = d;
+  }
+  if (out.dashCharge !== undefined) out.dashCharge = { ...out.dashCharge };
   return out;
 }
 
-function cloneObject(value: object): object {
-  if (Array.isArray(value)) return cloneArray(value);
-  if (value instanceof Map) {
-    const out = new Map();
-    for (const [k, v] of value)
-      out.set(k, v === null || typeof v !== "object" ? v : cloneObject(v));
-    return out;
-  }
-  if (value instanceof Set) {
-    const out = new Set();
-    for (const v of value)
-      out.add(v === null || typeof v !== "object" ? v : cloneObject(v));
-    return out;
-  }
-  // Spread uses V8 CloneObjectIC so cloned entities retain fast-property maps
-  // instead of transitioning into slow dictionary mode.
-  const out = { ...(value as Record<string, unknown>) };
-  for (const key in out) {
-    const item = out[key];
-    if (item !== null && typeof item === "object")
-      out[key] = cloneObject(item);
-  }
+export function cloneProjectileFast(p: Projectile): Projectile {
+  const out = { ...p };
+  if (out.flight !== undefined)
+    out.flight = { x: out.flight.x, y: out.flight.y };
+  if (out.rollHits !== undefined) out.rollHits = out.rollHits.slice();
+  if (out.turn !== undefined) out.turn = { x: out.turn.x, y: out.turn.y };
+  return out;
+}
+
+export function cloneAreaFast(a: AreaEffect): AreaEffect {
+  const out = { ...a };
+  if (out.struck !== undefined) out.struck = out.struck.slice();
+  return out;
+}
+
+export function clonePlayerFast(p: PlayerState): PlayerState {
+  const out = { ...p };
+  out.hand = p.hand.slice();
+  out.queue = p.queue.slice();
+  return out;
+}
+
+function cloneEntities(list: readonly Entity[]): Entity[] {
+  const len = list.length;
+  const out = new Array<Entity>(len);
+  for (let i = 0; i < len; i++) out[i] = cloneEntityFast(list[i]);
+  return out;
+}
+
+function cloneProjectiles(list: readonly Projectile[]): Projectile[] {
+  const len = list.length;
+  const out = new Array<Projectile>(len);
+  for (let i = 0; i < len; i++) out[i] = cloneProjectileFast(list[i]);
+  return out;
+}
+
+function cloneAreas(list: readonly AreaEffect[]): AreaEffect[] {
+  const len = list.length;
+  const out = new Array<AreaEffect>(len);
+  for (let i = 0; i < len; i++) out[i] = cloneAreaFast(list[i]);
   return out;
 }
 
 /** History entries are append-only; only their arrays need private copies. */
-export function captureReplayState(battle: ReplayHistory, mutable: object) {
-  const state = cloneObject(mutable);
+export function captureReplayState(
+  battle: ReplayHistory,
+  mutable: ReplayMutableState,
+) {
+  const tick = mutable.tick;
+  const entities = cloneEntities(mutable.entities);
+  const projectiles = cloneProjectiles(mutable.projectiles);
+  const areas = cloneAreas(mutable.areas);
+  const nextAudioId = mutable.nextAudioId;
+  const audioAttacks = new Map(mutable.audioAttacks);
+  const audioProjectiles = new Map(mutable.audioProjectiles);
+  const bluePlayer = clonePlayerFast(mutable.players.blue);
+  const redPlayer = clonePlayerFast(mutable.players.red);
+  const winner = mutable.winner;
+  const reason = mutable.reason;
+  const randomState = mutable.randomState;
+  const nextId = mutable.nextId;
+  const replayIndex = mutable.replayIndex;
   const events = battle.events.slice();
   const audioEvents = battle.audioEvents.slice();
   const actions = battle.actions.slice();
+  const target = battle as ReplayHistory & ReplayMutableState;
   return () => {
-    Object.assign(battle, cloneObject(state), {
-      events: events.slice(),
-      audioEvents: audioEvents.slice(),
-      actions: actions.slice(),
-    });
+    target.tick = tick;
+    target.entities = cloneEntities(entities);
+    target.projectiles = cloneProjectiles(projectiles);
+    target.areas = cloneAreas(areas);
+    target.nextAudioId = nextAudioId;
+    target.audioAttacks = new Map(audioAttacks);
+    target.audioProjectiles = new Map(audioProjectiles);
+    target.players = {
+      blue: clonePlayerFast(bluePlayer),
+      red: clonePlayerFast(redPlayer),
+    };
+    target.winner = winner;
+    target.reason = reason;
+    target.randomState = randomState;
+    target.nextId = nextId;
+    target.replayIndex = replayIndex;
+    target.events = events.slice();
+    target.audioEvents = audioEvents.slice();
+    target.actions = actions.slice();
   };
 }
+

@@ -4,7 +4,7 @@ import { banditDashSpeed, banditDashGoal, banditGoalFrame } from "./bandit-dash"
 import { advanceBanditRecovery, banditRecoveryRemaining, banditOrdinaryCommitted, bindBanditRecovery, type BanditRecoveryClock } from "./bandit-recovery";
 import { banditChargeInRange } from "./bandit-startup";
 import { barrelFormation } from "./barrel-formation";
-import { distantTarget, spawnLane, type NativeLane } from "./distant-targets";
+import { distantTarget, distantTargetFromTowers, spawnLane, type NativeLane } from "./distant-targets";
 import { attackRadius, minimumAttackDistance, NATIVE_RANGE_RADIUS_FACTOR } from "./attack-range";
 import { areaRandom, areaRandomSeed } from "./area-random";
 import { acquisitionSight, nativeSightRange } from "./sight-range";
@@ -521,7 +521,358 @@ const PRINCESS_PROFILE_META: CardHotMeta = (() => {
 })();
 CARD_FLAGS["tower"] = CF_HITS_AIR;
 const DIRECT_ID_MAX = 8192;
+function trimHead<T>(list: T[], max: number) {
+  const excess = list.length - max;
+  if (excess <= 0) return;
+  for (let i = 0; i < max; i++) list[i] = list[i + excess];
+  list.length = max;
+}
 const initialSparkyCooldown = (deploy: number) => sparky.sourceLoadTime + deploy;
+
+function createModernTowerEntity(
+  id: number,
+  team: Team,
+  x: number,
+  y: number,
+  hp: number,
+  radius: number,
+  sightRange: number,
+  king: boolean,
+  lane: "left" | "right" | undefined,
+): Entity {
+  return {
+    id,
+    team,
+    x,
+    y,
+    card: "tower",
+    kind: "tower",
+    nativeProjectileCrownDamage: true,
+    nativeAreaCrownDamage: true,
+    nativeBuffCrownDamage: true,
+    hp,
+    maxHp: hp,
+    radius,
+    rangeRadiusFactor: NATIVE_RANGE_RADIUS_FACTOR,
+    sightRange,
+    nativeAttackClock: true,
+    nativeStunPause: true,
+    nativePendingRange: true,
+    nativeProjectileMuzzle: true,
+    nativeProjectileStep: true,
+    nativePrimaryScore: true,
+    nativePrimaryGeometry: true,
+    nativeDistantTargets: true,
+    nativeLane: king ? 0 : lane === "left" ? 1 : 2,
+    air: false,
+    damage: 109,
+    range: king ? 7 : 7.5,
+    cooldown: 0,
+    interval: king ? 1 : 0.8,
+    speed: 0,
+    target: null,
+    age: 0,
+    deploy: 0,
+    stun: 0,
+    attack: 0,
+    move: 0,
+    king,
+    lane,
+    active: !king,
+    spawnTimer: 0,
+    activation: king ? 0 : undefined,
+    pendingAttack: undefined,
+    animationTime: undefined,
+    rage: undefined,
+    slow: undefined,
+    heal: undefined,
+    poison: undefined,
+    burrow: undefined,
+    inferno: undefined,
+    banditRecovery: undefined,
+    dash: undefined,
+    attackPausedByStun: undefined,
+  };
+}
+
+function createModernUnitEntity(
+  entityId: number,
+  id: CardId,
+  team: Team,
+  x: number,
+  y: number,
+  kind: "troop" | "building",
+  hp: number,
+  shield: number,
+  cloned: boolean,
+  meta: CardHotMeta,
+  c: (typeof CARD_MAP)[CardId],
+  deploy: number,
+  visualDelay: number,
+  laneHintX: number | undefined,
+): Entity {
+  const isBandit = id === "bandit";
+  const isSparky = id === "sparky";
+  const isTesla = id === "tesla";
+  return {
+    id: entityId,
+    team,
+    x,
+    y,
+    card: id,
+    kind,
+    hp,
+    maxHp: hp,
+    shield: shield ? shield : undefined,
+    maxShield: shield ? shield : undefined,
+    clone: cloned ? true : undefined,
+    radius: meta.radius,
+    rangeRadiusFactor: NATIVE_RANGE_RADIUS_FACTOR,
+    sightRange: meta.sightRange,
+    minimumRange: id === "mortar" ? mortar.minimumRange : undefined,
+    nativeExtraTargets: id === "electro-wizard" ? true : undefined,
+    nativePendingRange: meta.pendingRange,
+    nativeProjectileMuzzle: meta.projectileMuzzle,
+    nativeProjectileVolley: meta.projectileVolley,
+    nativeProjectileRange: meta.projectileRange,
+    nativeProjectileStep: true,
+    nativeLostAttack: meta.lostAttack,
+    nativeRetainedPoison: isTesla ? true : undefined,
+    nativeBanditDash: isBandit ? true : undefined,
+    nativeBanditGoal: isBandit ? true : undefined,
+    nativeBanditStartup: isBandit ? true : undefined,
+    nativeBanditReentry: isBandit ? true : undefined,
+    nativeBanditRecovery: isBandit ? true : undefined,
+    nativeBanditCadence: isBandit ? true : undefined,
+    nativeBanditTransitions: isBandit ? true : undefined,
+    nativeBanditOrdinary: isBandit ? true : undefined,
+    nativeBanditTargetReset: isBandit ? true : undefined,
+    nativeAttackClock: true,
+    nativeStunPause: meta.ordinaryStunPause,
+    nativePrimaryScore: true,
+    nativePrimaryGeometry: true,
+    nativeDistantTargets: true,
+    nativeLane: spawnLane(x, laneHintX),
+    air: !!c.air,
+    damage: c.damage,
+    range: c.range,
+    cooldown: isSparky ? initialSparkyCooldown(deploy) : 0.4,
+    interval: c.interval,
+    speed: c.speed,
+    target: null,
+    age: 0,
+    deploy,
+    deployVisualDelay: visualDelay > 0 ? visualDelay : undefined,
+    stun: 0,
+    attack: 0,
+    sparkyCharge: isSparky ? 0 : undefined,
+    nativeSparkyPreload: isSparky ? true : undefined,
+    move: 0,
+    chargeDistance: meta.isCharger ? 0 : undefined,
+    active: true,
+    lifetime: c.lifetime,
+    spawnIndex: meta.summon ? 0 : undefined,
+    spawnTimer: meta.spawnTimer,
+    burrow: isTesla
+      ? { exposure: 0, idle: 0, phase: "hidden" as const }
+      : undefined,
+    pendingAttack: undefined,
+    animationTime: undefined,
+    rage: undefined,
+    slow: undefined,
+    heal: undefined,
+    poison: undefined,
+    inferno: undefined,
+    banditRecovery: undefined,
+    dash: undefined,
+    attackPausedByStun: undefined,
+    spawnBurst: undefined,
+    volleyRandomState: undefined,
+    dashReentry: undefined,
+    dashCharge: undefined,
+    dashAttraction: undefined,
+    dashCooldown: undefined,
+  };
+}
+
+function cloneModernUnitEntity(
+  entity: Entity,
+  id: number,
+  x: number,
+  y: number,
+  shield: number,
+  resetSparky: boolean,
+  resetFreeze: boolean,
+): Entity {
+  return {
+    id,
+    team: entity.team,
+    x,
+    y,
+    card: entity.card,
+    kind: entity.kind,
+    hp: 1,
+    maxHp: 1,
+    shield,
+    maxShield: shield,
+    clone: true,
+    radius: entity.radius,
+    rangeRadiusFactor: entity.rangeRadiusFactor,
+    sightRange: entity.sightRange,
+    minimumRange: entity.minimumRange,
+    nativeExtraTargets: entity.nativeExtraTargets,
+    nativePendingRange: entity.nativePendingRange,
+    nativeProjectileMuzzle: entity.nativeProjectileMuzzle,
+    nativeProjectileVolley: entity.nativeProjectileVolley,
+    nativeProjectileRange: entity.nativeProjectileRange,
+    nativeProjectileStep: entity.nativeProjectileStep,
+    nativeLostAttack: entity.nativeLostAttack,
+    nativeRetainedPoison: entity.nativeRetainedPoison,
+    nativeBanditDash: entity.nativeBanditDash,
+    nativeBanditGoal: entity.nativeBanditGoal,
+    nativeBanditStartup: entity.nativeBanditStartup,
+    nativeBanditReentry: entity.nativeBanditReentry,
+    nativeBanditRecovery: entity.nativeBanditRecovery,
+    nativeBanditCadence: entity.nativeBanditCadence,
+    nativeBanditTransitions: entity.nativeBanditTransitions,
+    nativeBanditOrdinary: entity.nativeBanditOrdinary,
+    nativeBanditTargetReset: entity.nativeBanditTargetReset,
+    nativeAttackClock: entity.nativeAttackClock,
+    nativeStunPause: entity.nativeStunPause,
+    nativePrimaryScore: entity.nativePrimaryScore,
+    nativePrimaryGeometry: entity.nativePrimaryGeometry,
+    nativeDistantTargets: entity.nativeDistantTargets,
+    nativeLane: entity.nativeDistantTargets
+      ? spawnLane(x, undefined, entity.nativeDistantMirrored)
+      : entity.nativeLane,
+    air: entity.air,
+    damage: entity.damage,
+    range: entity.range,
+    cooldown: resetSparky ? initialSparkyCooldown(clone.buffDuration) : 0.4,
+    interval: entity.interval,
+    speed: entity.speed,
+    target: null,
+    age: 0,
+    deploy: clone.buffDuration,
+    deployVisualDelay: entity.deployVisualDelay,
+    stun: resetFreeze ? 0 : entity.stun,
+    attack: 0,
+    sparkyCharge: resetSparky ? 0 : entity.sparkyCharge,
+    nativeSparkyPreload: entity.nativeSparkyPreload,
+    move: 0,
+    chargeDistance: entity.chargeDistance !== undefined ? 0 : undefined,
+    active: entity.active,
+    lifetime: entity.lifetime,
+    spawnIndex: entity.spawnIndex,
+    spawnTimer: entity.spawnTimer,
+    burrow: undefined,
+    pendingAttack: undefined,
+    animationTime: entity.animationTime,
+    rage: entity.rage ? { remaining: entity.rage.remaining } : undefined,
+    slow: entity.slow ? { remaining: entity.slow.remaining } : undefined,
+    heal: entity.heal
+      ? { remaining: entity.heal.remaining, elapsed: entity.heal.elapsed }
+      : undefined,
+    poison: entity.poison
+      ? { remaining: entity.poison.remaining, elapsed: entity.poison.elapsed }
+      : undefined,
+    inferno: undefined,
+    banditRecovery: undefined,
+    dash: undefined,
+    attackPausedByStun: undefined,
+    spawnBurst: undefined,
+    volleyRandomState: undefined,
+    dashReentry: undefined,
+    dashCharge: undefined,
+    dashAttraction: entity.dashAttraction,
+    dashCooldown: undefined,
+  };
+}
+
+// Generalize V8 field representations (Smi->Double, None->HeapObject/Tagged) once
+// at module load so TurboFan never aborts or deoptimizes mid-battle on map deprecation.
+{
+  const wt1 = createModernTowerEntity(1, "blue", 3.5, 25.5, 3052.5, 1.4, 7.5, true, undefined);
+  const wt2 = createModernTowerEntity(2, "red", 14.5, 6.5, 3052, 1.4, 7.5, false, "left");
+  wt1.age = 0.5;
+  wt1.cooldown = 0.5;
+  wt1.attack = 0.5;
+  wt1.stun = 0.5;
+  wt1.deploy = 0.5;
+  wt1.move = 0.5;
+  wt1.spawnTimer = 0.5;
+  wt1.activation = 0.5;
+  wt1.target = 2;
+  wt1.pendingAttack = { target: 2, remaining: 0.2, damage: 109 };
+  wt1.animationTime = 0.5;
+  wt1.rage = { remaining: 1 };
+  wt1.slow = { remaining: 1 };
+  wt1.heal = { remaining: 1, elapsed: 0.1 };
+  wt1.poison = { remaining: 1, elapsed: 0.1 };
+  wt1.attackPausedByStun = true;
+  wt2.hp = 3000.5;
+
+  const wu1 = createModernUnitEntity(
+    3, "knight", "blue", 4.5, 20.5, "troop", 1400.5, 199.5, true,
+    CARD_META.knight, CARD_MAP.knight, 1.5, 0.1, 4.5,
+  );
+  const wu2 = createModernUnitEntity(
+    4, "bandit", "red", 14.5, 12.5, "building", 1400, 0, false,
+    CARD_META.bandit, CARD_MAP.bandit, 1, 0, undefined,
+  );
+  wu1.range = 1.5;
+  wu1.interval = 1.2;
+  wu1.speed = 2.5;
+  wu1.age = 0.5;
+  wu1.stun = 0.5;
+  wu1.attack = 0.5;
+  wu1.move = 0.5;
+  wu1.target = 4;
+  wu1.minimumRange = 3.5;
+  wu1.nativeExtraTargets = true;
+  wu1.nativePendingRange = true;
+  wu1.nativeProjectileMuzzle = true;
+  wu1.nativeProjectileVolley = true;
+  wu1.nativeProjectileRange = true;
+  wu1.nativeLostAttack = "point";
+  wu1.nativeRetainedPoison = true;
+  wu1.nativeBanditDash = true;
+  wu1.nativeBanditGoal = true;
+  wu1.nativeBanditStartup = true;
+  wu1.nativeBanditReentry = true;
+  wu1.nativeBanditRecovery = true;
+  wu1.nativeBanditCadence = true;
+  wu1.nativeBanditTransitions = true;
+  wu1.nativeBanditOrdinary = true;
+  wu1.nativeBanditTargetReset = true;
+  wu1.nativeStunPause = true;
+  wu1.sparkyCharge = 0.5;
+  wu1.nativeSparkyPreload = true;
+  wu1.chargeDistance = 0.5;
+  wu1.lifetime = 30.5;
+  wu1.spawnIndex = 1;
+  wu1.spawnTimer = 0.5;
+  wu1.spawnBurst = 0.5;
+  wu1.burrow = { exposure: 0.5, idle: 0.5, phase: "hidden" };
+  wu1.pendingAttack = { target: 4, remaining: 0.2, damage: 100 };
+  wu1.animationTime = 0.5;
+  wu1.rage = { remaining: 1 };
+  wu1.slow = { remaining: 1 };
+  wu1.heal = { remaining: 1, elapsed: 0.1 };
+  wu1.poison = { remaining: 1, elapsed: 0.1 };
+  wu1.inferno = { target: 4, elapsed: 0.1, hitTimer: 0.4, stage: 0 };
+  wu1.banditRecovery = { elapsedMs: 0, reloadMs: 0, carry: 0 };
+  wu1.dash = { target: 4, elapsed: 0.1, remaining: 0.3 };
+  wu1.attackPausedByStun = true;
+  wu1.volleyRandomState = 1;
+  wu1.dashReentry = true;
+  wu1.dashCharge = { target: 4, remainingMs: 500, carry: 0 };
+  wu1.dashAttraction = 0.5;
+  wu1.dashCooldown = 0.5;
+  wu2.hp = 1399.5;
+  cloneModernUnitEntity(wu1, 5, 4.5, 20.5, 0, false, false);
+}
+
 export function entityVisualHeight(e: Pick<Entity, "card" | "air">): number {
   if (!e.air) return 0.2;
   return flyingHeights[e.card as keyof typeof flyingHeights]?.flyingHeight ?? 2.2;
@@ -602,12 +953,21 @@ export class Battle {
   private idHashSlots = new Int32Array(256);
   private idHashStamp = new Int32Array(256);
   private idHashGen = 0;
+  private entityMeta: CardHotMeta[] = [];
   private blueEntities: Entity[] = [];
   private redEntities: Entity[] = [];
   private blueBuildings: Entity[] = [];
   private redBuildings: Entity[] = [];
   private blueTowers: Entity[] = [];
   private redTowers: Entity[] = [];
+  private blueKing: Entity | undefined;
+  private bluePrincess0: Entity | undefined;
+  private bluePrincess1: Entity | undefined;
+  private bluePrincessCount = 0;
+  private redKing: Entity | undefined;
+  private redPrincess0: Entity | undefined;
+  private redPrincess1: Entity | undefined;
+  private redPrincessCount = 0;
   private blueX = new Float64Array(64);
   private blueY = new Float64Array(64);
   private blueR = new Float64Array(64);
@@ -778,61 +1138,20 @@ export class Battle {
     const sightRange =
       rv >= 25 ? nativeSightRange({ card: "tower", king, radius }) : undefined;
     if (rv >= 64) {
-      // Single monomorphic shape shared by all King and Princess towers.
-      const entity: Entity = {
-        id: this.nextId++,
-        team,
-        x,
-        y,
-        card: "tower",
-        kind: "tower",
-        nativeProjectileCrownDamage: true,
-        nativeAreaCrownDamage: true,
-        nativeBuffCrownDamage: true,
-        hp,
-        maxHp: hp,
-        radius,
-        rangeRadiusFactor: NATIVE_RANGE_RADIUS_FACTOR,
-        sightRange: sightRange!,
-        nativeAttackClock: true,
-        nativeStunPause: true,
-        nativePendingRange: true,
-        nativeProjectileMuzzle: true,
-        nativeProjectileStep: true,
-        nativePrimaryScore: true,
-        nativePrimaryGeometry: true,
-        nativeDistantTargets: true,
-        nativeLane: king ? 0 : lane === "left" ? 1 : 2,
-        air: false,
-        damage: 109,
-        range: king ? 7 : 7.5,
-        cooldown: 0,
-        interval: king ? 1 : 0.8,
-        speed: 0,
-        target: null,
-        age: 0,
-        deploy: 0,
-        stun: 0,
-        attack: 0,
-        move: 0,
-        king,
-        lane,
-        active: !king,
-        spawnTimer: 0,
-        activation: king ? 0 : undefined,
-        pendingAttack: undefined,
-        animationTime: undefined,
-        rage: undefined,
-        slow: undefined,
-        heal: undefined,
-        poison: undefined,
-        burrow: undefined,
-        inferno: undefined,
-        banditRecovery: undefined,
-        dash: undefined,
-        attackPausedByStun: undefined,
-      };
-      this.addEntity(entity);
+      // Single pre-warmed monomorphic shape shared by all King and Princess towers.
+      this.addEntity(
+        createModernTowerEntity(
+          this.nextId++,
+          team,
+          x,
+          y,
+          hp,
+          radius,
+          sightRange!,
+          king,
+          lane,
+        ),
+      );
       return;
     }
     this.addEntity({
@@ -1231,87 +1550,29 @@ export class Battle {
     const entityId = this.nextId++;
     const kind = c.kind === "building" ? "building" : "troop";
     if (rv >= 64) {
-      // Single monomorphic V8 shape shared by every troop and building in current rules,
+      // Single pre-warmed monomorphic V8 shape shared by every troop and building in current rules,
       // keeping exact JSON key insertion order and omitting targetScoreBias/nativeDistantMirrored.
       const meta = CARD_META[id];
       const hp = cloned ? 1 : c.hp;
       const shield = cloned ? Math.min(1, meta.baseShield) : meta.baseShield;
-      const isBandit = id === "bandit";
-      const isSparky = id === "sparky";
-      const isTesla = id === "tesla";
-      this.addEntity({
-        id: entityId,
-        team,
-        x,
-        y,
-        card: id,
-        kind,
-        hp,
-        maxHp: hp,
-        shield: shield ? shield : undefined,
-        maxShield: shield ? shield : undefined,
-        clone: cloned ? true : undefined,
-        radius: meta.radius,
-        rangeRadiusFactor: NATIVE_RANGE_RADIUS_FACTOR,
-        sightRange: meta.sightRange,
-        minimumRange: id === "mortar" ? mortar.minimumRange : undefined,
-        nativeExtraTargets: id === "electro-wizard" ? true : undefined,
-        nativePendingRange: meta.pendingRange,
-        nativeProjectileMuzzle: meta.projectileMuzzle,
-        nativeProjectileVolley: meta.projectileVolley,
-        nativeProjectileRange: meta.projectileRange,
-        nativeProjectileStep: true,
-        nativeLostAttack: meta.lostAttack,
-        nativeRetainedPoison: isTesla ? true : undefined,
-        nativeBanditDash: isBandit ? true : undefined,
-        nativeBanditGoal: isBandit ? true : undefined,
-        nativeBanditStartup: isBandit ? true : undefined,
-        nativeBanditReentry: isBandit ? true : undefined,
-        nativeBanditRecovery: isBandit ? true : undefined,
-        nativeBanditCadence: isBandit ? true : undefined,
-        nativeBanditTransitions: isBandit ? true : undefined,
-        nativeBanditOrdinary: isBandit ? true : undefined,
-        nativeBanditTargetReset: isBandit ? true : undefined,
-        nativeAttackClock: true,
-        nativeStunPause: meta.ordinaryStunPause,
-        nativePrimaryScore: true,
-        nativePrimaryGeometry: true,
-        nativeDistantTargets: true,
-        nativeLane: spawnLane(x, laneHintX),
-        air: !!c.air,
-        damage: c.damage,
-        range: c.range,
-        cooldown: isSparky ? initialSparkyCooldown(deploy) : 0.4,
-        interval: c.interval,
-        speed: c.speed,
-        target: null,
-        age: 0,
-        deploy,
-        deployVisualDelay: visualDelay > 0 ? visualDelay : undefined,
-        stun: 0,
-        attack: 0,
-        sparkyCharge: isSparky ? 0 : undefined,
-        nativeSparkyPreload: isSparky ? true : undefined,
-        move: 0,
-        chargeDistance: meta.isCharger ? 0 : undefined,
-        active: true,
-        lifetime: c.lifetime,
-        spawnIndex: meta.summon ? 0 : undefined,
-        spawnTimer: meta.spawnTimer,
-        burrow: isTesla
-          ? { exposure: 0, idle: 0, phase: "hidden" as const }
-          : undefined,
-        pendingAttack: undefined,
-        animationTime: undefined,
-        rage: undefined,
-        slow: undefined,
-        heal: undefined,
-        poison: undefined,
-        inferno: undefined,
-        banditRecovery: undefined,
-        dash: undefined,
-        attackPausedByStun: undefined,
-      });
+      this.addEntity(
+        createModernUnitEntity(
+          entityId,
+          id,
+          team,
+          x,
+          y,
+          kind,
+          hp,
+          shield,
+          cloned,
+          meta,
+          c,
+          deploy,
+          visualDelay,
+          laneHintX,
+        ),
+      );
       if (audio)
         this.emitAudio("spawn", team, id, entityId, undefined, { x, y });
       return;
@@ -1444,9 +1705,7 @@ export class Battle {
         event.arrowVolley = details.arrowVolley;
     }
     this.events.push(event);
-    if (this.events.length === 161) this.events.shift();
-    else if (this.events.length > 161)
-      this.events.splice(0, this.events.length - 160);
+    if (!this.stepActive && this.events.length > 160) trimHead(this.events, 160);
   }
   private growBlueBuffers(minSize: number) {
     let cap = this.blueX.length;
@@ -1548,15 +1807,16 @@ export class Battle {
   }
   private buildTeamMask(isBlue: boolean) {
     if (isBlue) {
-      const list = this.blueEntities;
-      const len = list.length;
+      const len = this.blueEntities.length;
       const words = (len + 31) >>> 5;
-      if (this.blueXMask.length < 18 * words) {
-        this.blueXMask = new Uint32Array(18 * words);
-        this.blueYMask = new Uint32Array(32 * words);
+      const xMaskSize = words * 18;
+      const yMaskSize = words << 5;
+      if (this.blueXMask.length < xMaskSize) {
+        this.blueXMask = new Uint32Array(xMaskSize);
+        this.blueYMask = new Uint32Array(yMaskSize);
       } else {
-        this.blueXMask.fill(0, 0, 18 * words);
-        this.blueYMask.fill(0, 0, 32 * words);
+        this.blueXMask.fill(0, 0, xMaskSize);
+        this.blueYMask.fill(0, 0, yMaskSize);
       }
       if (this.blueLiveMask.length < words) {
         this.blueLiveMask = new Uint32Array(words);
@@ -1590,26 +1850,28 @@ export class Battle {
         const w = i >>> 5;
         const bit = 1 << (i & 31);
         xm[w * 18 + cx] |= bit;
-        ym[w * 32 + cy] |= bit;
+        ym[(w << 5) + cy] |= bit;
         xo[w] |= 1 << cx;
         yo[w] |= 1 << cy;
-        if (list[i].hp > 0) {
+        const f = flags[i];
+        if ((f & 4) === 0) {
           lm[w] |= bit;
-          if ((flags[i] & 1) === 0) lgm[w] |= bit;
+          if ((f & 1) === 0) lgm[w] |= bit;
         }
       }
       this.blueMaskWords = words;
       this.blueMaskBuilt = true;
     } else {
-      const list = this.redEntities;
-      const len = list.length;
+      const len = this.redEntities.length;
       const words = (len + 31) >>> 5;
-      if (this.redXMask.length < 18 * words) {
-        this.redXMask = new Uint32Array(18 * words);
-        this.redYMask = new Uint32Array(32 * words);
+      const xMaskSize = words * 18;
+      const yMaskSize = words << 5;
+      if (this.redXMask.length < xMaskSize) {
+        this.redXMask = new Uint32Array(xMaskSize);
+        this.redYMask = new Uint32Array(yMaskSize);
       } else {
-        this.redXMask.fill(0, 0, 18 * words);
-        this.redYMask.fill(0, 0, 32 * words);
+        this.redXMask.fill(0, 0, xMaskSize);
+        this.redYMask.fill(0, 0, yMaskSize);
       }
       if (this.redLiveMask.length < words) {
         this.redLiveMask = new Uint32Array(words);
@@ -1643,12 +1905,13 @@ export class Battle {
         const w = i >>> 5;
         const bit = 1 << (i & 31);
         xm[w * 18 + cx] |= bit;
-        ym[w * 32 + cy] |= bit;
+        ym[(w << 5) + cy] |= bit;
         xo[w] |= 1 << cx;
         yo[w] |= 1 << cy;
-        if (list[i].hp > 0) {
+        const f = flags[i];
+        if ((f & 4) === 0) {
           lm[w] |= bit;
-          if ((flags[i] & 1) === 0) lgm[w] |= bit;
+          if ((f & 1) === 0) lgm[w] |= bit;
         }
       }
       this.redMaskWords = words;
@@ -1710,7 +1973,14 @@ export class Battle {
     }
     this.ensureIdHash(entityIdx + 1, true);
     this.insertIdIndex(entity.id, entityIdx);
-    const cf = CARD_FLAGS[entity.card] | 0;
+    const meta =
+      entity.kind === "tower"
+        ? entity.king
+          ? KING_PROFILE_META
+          : PRINCESS_PROFILE_META
+        : CARD_META[entity.card];
+    this.entityMeta[entityIdx] = meta;
+    const cf = meta ? meta.flags : 0;
     if (entity.burrow !== undefined || (cf & CF_TESLA) !== 0)
       this.stepHasBurrow = true;
     if (entity.targetScoreBias !== undefined) this.stepHasScoreBias = true;
@@ -1751,7 +2021,7 @@ export class Battle {
           this.blueCellY[slot] = cy;
           const bit = 1 << (slot & 31);
           this.blueXMask[w * 18 + cx] |= bit;
-          this.blueYMask[w * 32 + cy] |= bit;
+          this.blueYMask[(w << 5) + cy] |= bit;
           this.blueXOcc[w] |= 1 << cx;
           this.blueYOcc[w] |= 1 << cy;
           if (entity.hp > 0) {
@@ -1764,7 +2034,16 @@ export class Battle {
       }
       if (entity.kind !== "troop") {
         this.blueBuildings.push(entity);
-        if (entity.kind === "tower") this.blueTowers.push(entity);
+        if (entity.kind === "tower") {
+          this.blueTowers.push(entity);
+          if (entity.king) {
+            if (!this.blueKing) this.blueKing = entity;
+          } else if (entity.hp > 0) {
+            if (this.bluePrincessCount === 0) this.bluePrincess0 = entity;
+            else if (this.bluePrincessCount === 1) this.bluePrincess1 = entity;
+            this.bluePrincessCount++;
+          }
+        }
       }
     } else {
       const slot = this.redEntities.length;
@@ -1791,7 +2070,7 @@ export class Battle {
           this.redCellY[slot] = cy;
           const bit = 1 << (slot & 31);
           this.redXMask[w * 18 + cx] |= bit;
-          this.redYMask[w * 32 + cy] |= bit;
+          this.redYMask[(w << 5) + cy] |= bit;
           this.redXOcc[w] |= 1 << cx;
           this.redYOcc[w] |= 1 << cy;
           if (entity.hp > 0) {
@@ -1804,7 +2083,16 @@ export class Battle {
       }
       if (entity.kind !== "troop") {
         this.redBuildings.push(entity);
-        if (entity.kind === "tower") this.redTowers.push(entity);
+        if (entity.kind === "tower") {
+          this.redTowers.push(entity);
+          if (entity.king) {
+            if (!this.redKing) this.redKing = entity;
+          } else if (entity.hp > 0) {
+            if (this.redPrincessCount === 0) this.redPrincess0 = entity;
+            else if (this.redPrincessCount === 1) this.redPrincess1 = entity;
+            this.redPrincessCount++;
+          }
+        }
       }
     }
   }
@@ -1838,7 +2126,7 @@ export class Battle {
         if (cy !== ocy) {
           const w = slot >>> 5;
           const bit = 1 << (slot & 31);
-          const yOff = w * 32;
+          const yOff = w << 5;
           if ((this.blueYMask[yOff + ocy] ^= bit) === 0)
             this.blueYOcc[w] ^= 1 << ocy;
           this.blueYMask[yOff + cy] |= bit;
@@ -1871,7 +2159,7 @@ export class Battle {
         if (cy !== ocy) {
           const w = slot >>> 5;
           const bit = 1 << (slot & 31);
-          const yOff = w * 32;
+          const yOff = w << 5;
           if ((this.redYMask[yOff + ocy] ^= bit) === 0)
             this.redYOcc[w] ^= 1 << ocy;
           this.redYMask[yOff + cy] |= bit;
@@ -1947,12 +2235,21 @@ export class Battle {
     const redBuildings = this.redBuildings;
     const blueTowers = this.blueTowers;
     const redTowers = this.redTowers;
+    const entityMeta = this.entityMeta;
     let blueCount = 0;
     let redCount = 0;
     let blueBldgCount = 0;
     let redBldgCount = 0;
     let blueTowerCount = 0;
     let redTowerCount = 0;
+    let blueKing: Entity | undefined;
+    let bluePrincess0: Entity | undefined;
+    let bluePrincess1: Entity | undefined;
+    let bluePrincessCount = 0;
+    let redKing: Entity | undefined;
+    let redPrincess0: Entity | undefined;
+    let redPrincess1: Entity | undefined;
+    let redPrincessCount = 0;
     const blueX = this.blueX;
     const blueY = this.blueY;
     const blueR = this.blueR;
@@ -1988,10 +2285,14 @@ export class Battle {
       }
       const kind = entity.kind;
       if (kind !== "tower") {
-        stepFlags |= CARD_FLAGS[entity.card] | 0;
+        const meta = CARD_META[entity.card];
+        entityMeta[i] = meta;
+        if (meta) stepFlags |= meta.flags;
         if (kind === "troop") stepFlags |= STEP_HAS_TROOPS;
         if (entity.burrow !== undefined) hasBurrow = true;
         if (entity.targetScoreBias !== undefined) hasScoreBias = true;
+      } else {
+        entityMeta[i] = entity.king ? KING_PROFILE_META : PRINCESS_PROFILE_META;
       }
       if (!hasBuffed && (entity.rage || entity.slow || entity.heal || entity.poison))
         hasBuffed = true;
@@ -2019,7 +2320,16 @@ export class Battle {
         }
         if (kind !== "troop") {
           blueBuildings[blueBldgCount++] = entity;
-          if (kind === "tower") blueTowers[blueTowerCount++] = entity;
+          if (kind === "tower") {
+            blueTowers[blueTowerCount++] = entity;
+            if (entity.king) {
+              if (!blueKing) blueKing = entity;
+            } else if (alive) {
+              if (bluePrincessCount === 0) bluePrincess0 = entity;
+              else if (bluePrincessCount === 1) bluePrincess1 = entity;
+              bluePrincessCount++;
+            }
+          }
         }
       } else {
         const slot = redCount++;
@@ -2038,16 +2348,34 @@ export class Battle {
         }
         if (kind !== "troop") {
           redBuildings[redBldgCount++] = entity;
-          if (kind === "tower") redTowers[redTowerCount++] = entity;
+          if (kind === "tower") {
+            redTowers[redTowerCount++] = entity;
+            if (entity.king) {
+              if (!redKing) redKing = entity;
+            } else if (alive) {
+              if (redPrincessCount === 0) redPrincess0 = entity;
+              else if (redPrincessCount === 1) redPrincess1 = entity;
+              redPrincessCount++;
+            }
+          }
         }
       }
     }
+    if (entityMeta.length !== len) entityMeta.length = len;
     if (blueEntities.length !== blueCount) blueEntities.length = blueCount;
     if (redEntities.length !== redCount) redEntities.length = redCount;
     if (blueBuildings.length !== blueBldgCount) blueBuildings.length = blueBldgCount;
     if (redBuildings.length !== redBldgCount) redBuildings.length = redBldgCount;
     if (blueTowers.length !== blueTowerCount) blueTowers.length = blueTowerCount;
     if (redTowers.length !== redTowerCount) redTowers.length = redTowerCount;
+    this.blueKing = blueKing;
+    this.bluePrincess0 = bluePrincess0;
+    this.bluePrincess1 = bluePrincess1;
+    this.bluePrincessCount = bluePrincessCount;
+    this.redKing = redKing;
+    this.redPrincess0 = redPrincess0;
+    this.redPrincess1 = redPrincess1;
+    this.redPrincessCount = redPrincessCount;
     this.stepHasBurrow = hasBurrow || (stepFlags & CF_TESLA) !== 0;
     this.stepHasScoreBias = hasScoreBias;
     this.stepHasBuffed = hasBuffed;
@@ -2119,13 +2447,22 @@ export class Battle {
     this.stepActive = false;
     this.blueMaskBuilt = false;
     this.redMaskBuilt = false;
+    if (this.events.length > 160) trimHead(this.events, 160);
+    if (this.audioEvents.length > 256) trimHead(this.audioEvents, 256);
     if (this.stepHasDeaths) {
+      this.entityMeta.length = 0;
       this.blueEntities.length = 0;
       this.redEntities.length = 0;
       this.blueBuildings.length = 0;
       this.redBuildings.length = 0;
       this.blueTowers.length = 0;
       this.redTowers.length = 0;
+      this.blueKing = undefined;
+      this.bluePrincess0 = undefined;
+      this.bluePrincess1 = undefined;
+      this.redKing = undefined;
+      this.redPrincess0 = undefined;
+      this.redPrincess1 = undefined;
       this.sepUnits.length = 0;
       this.sepGround.length = 0;
       this.sepAir.length = 0;
@@ -2140,7 +2477,7 @@ export class Battle {
     origin?: Point,
   ) {
     let pitchMultiplier = 1;
-    if (actor !== undefined) {
+    if (actor !== undefined && (!this.stepActive || this.stepHasBuffed)) {
       const entity = this.findEntity(actor);
       if (entity) {
         pitchMultiplier =
@@ -2160,9 +2497,8 @@ export class Battle {
     if (pitchMultiplier !== 1) event.pitchMultiplier = pitchMultiplier;
     if (origin) event.origin = origin;
     this.audioEvents.push(event);
-    if (this.audioEvents.length === 257) this.audioEvents.shift();
-    else if (this.audioEvents.length > 257)
-      this.audioEvents.splice(0, this.audioEvents.length - 256);
+    if (!this.stepActive && this.audioEvents.length > 256)
+      trimHead(this.audioEvents, 256);
     return event.id;
   }
   private emitImpactAudio(e: Entity, damage: number) {
@@ -2404,39 +2740,56 @@ export class Battle {
           // Remove only the short stun maintained by a captured Freeze.
           const resetFreeze = entity.stun > 0 && entity.stun <= STEP * 2 &&
             this.areas.some((cloud) => freezeTargetWasHit(cloud, entity.id));
-          const copy: Entity = {
-            ...structuredClone(entity),
-            ...(entity.nativeDistantTargets ? { nativeLane: spawnLane(x, undefined, entity.nativeDistantMirrored) } : {}),
-            id: this.nextId++,
-            x,
-            y,
-            hp: 1,
-            maxHp: 1,
-            shield,
-            maxShield: shield,
-            target: null,
-            age: 0,
-            deploy: clone.buffDuration,
-            cooldown: resetSparky ? initialSparkyCooldown(clone.buffDuration) : 0.4,
-            attack: 0,
-            move: 0,
-            ...(entity.chargeDistance !== undefined ? { chargeDistance: 0 } : {}),
-            ...(resetSparky ? { sparkyCharge: 0 } : {}),
-            ...(this.rulesVersion >= 62 && entity.inferno ? { inferno: undefined } : {}),
-            ...(resetFreeze ? { stun: 0 } : {}),
-            pendingAttack: undefined,
-            clone: true,
-          };
-          if (entity.attackPausedByStun) delete copy.attackPausedByStun;
-          // A new copy has no projectile-spawn ordinal of its own.
-          if (this.rulesVersion >= 29) delete copy.targetScoreBias;
-          if (this.rulesVersion >= 41) delete copy.volleyRandomState;
-          if (entity.nativeBanditCadence) delete copy.banditRecovery;
-          if (this.rulesVersion >= 65 && entity.card === "bandit") {
-            delete copy.dashCharge;
-            delete copy.dash;
-            delete copy.dashReentry;
-            delete copy.dashCooldown;
+          let copy: Entity;
+          if (
+            this.rulesVersion >= 65 &&
+            !entity.nativeDistantMirrored &&
+            (!entity.banditRecovery || entity.nativeBanditCadence)
+          ) {
+            copy = cloneModernUnitEntity(
+              entity,
+              this.nextId++,
+              x,
+              y,
+              shield,
+              resetSparky,
+              resetFreeze,
+            );
+          } else {
+            copy = {
+              ...structuredClone(entity),
+              ...(entity.nativeDistantTargets ? { nativeLane: spawnLane(x, undefined, entity.nativeDistantMirrored) } : {}),
+              id: this.nextId++,
+              x,
+              y,
+              hp: 1,
+              maxHp: 1,
+              shield,
+              maxShield: shield,
+              target: null,
+              age: 0,
+              deploy: clone.buffDuration,
+              cooldown: resetSparky ? initialSparkyCooldown(clone.buffDuration) : 0.4,
+              attack: 0,
+              move: 0,
+              ...(entity.chargeDistance !== undefined ? { chargeDistance: 0 } : {}),
+              ...(resetSparky ? { sparkyCharge: 0 } : {}),
+              ...(this.rulesVersion >= 62 && entity.inferno ? { inferno: undefined } : {}),
+              ...(resetFreeze ? { stun: 0 } : {}),
+              pendingAttack: undefined,
+              clone: true,
+            };
+            if (entity.attackPausedByStun) delete copy.attackPausedByStun;
+            // A new copy has no projectile-spawn ordinal of its own.
+            if (this.rulesVersion >= 29) delete copy.targetScoreBias;
+            if (this.rulesVersion >= 41) delete copy.volleyRandomState;
+            if (entity.nativeBanditCadence) delete copy.banditRecovery;
+            if (this.rulesVersion >= 65 && entity.card === "bandit") {
+              delete copy.dashCharge;
+              delete copy.dash;
+              delete copy.dashReentry;
+              delete copy.dashCooldown;
+            }
           }
           this.addEntity(copy);
           this.emit("deploy", area.team, x, y, entity.card, 0, {
@@ -2912,10 +3265,36 @@ export class Battle {
       e.range + target.radius + e.radius * (e.rangeRadiusFactor ?? 0.35);
     return distLe(e.x, e.y, target.x, target.y, reach);
   }
-  private acquireTarget(e: Entity) {
-    const currentRaw = this.findEntity(e.target);
-    const current =
-      currentRaw && this.validTarget(e, currentRaw) ? currentRaw : undefined;
+  private acquireTarget(e: Entity, metaArg?: CardHotMeta) {
+    const meta =
+      metaArg ??
+      (e.card === "tower"
+        ? e.king
+          ? KING_PROFILE_META
+          : PRINCESS_PROFILE_META
+        : CARD_META[e.card]);
+    const cf = meta ? meta.flags : 0;
+    const hitsAir = (cf & CF_HITS_AIR) !== 0 || e.kind === "tower";
+    const buildingsOnly = (cf & CF_BUILDINGS_ONLY) !== 0;
+    const isMortar = (cf & CF_MORTAR) !== 0;
+    let current: Entity | undefined;
+    if (e.target !== null) {
+      const currentRaw = this.findEntity(e.target);
+      if (
+        currentRaw &&
+        currentRaw.hp > 0 &&
+        currentRaw.team !== e.team &&
+        ((this.stepActive && !this.stepHasBurrow) || !this.isHidden(currentRaw)) &&
+        (e.card === "tower" ||
+          ((!currentRaw.air || hitsAir) &&
+            (!buildingsOnly || currentRaw.kind !== "troop") &&
+            (!isMortar ||
+              dist(e, currentRaw) >=
+                minimumAttackDistance(e, currentRaw, mortar.minimumRange))))
+      ) {
+        current = currentRaw;
+      }
+    }
     // Keep an engaged target. A distant tower is only a movement destination;
     // nearby defenders or a newly deployed building can intercept that path.
     if (
@@ -2933,373 +3312,53 @@ export class Battle {
       distLe(e.x, e.y, current.x, current.y, sight + current.radius)
     )
       return current;
-    const meta =
-      e.card === "tower"
-        ? e.king
-          ? KING_PROFILE_META
-          : PRINCESS_PROFILE_META
-        : CARD_META[e.card];
-    const cf = meta ? meta.flags : 0;
-    const hitsAir = (cf & CF_HITS_AIR) !== 0 || e.kind === "tower";
-    const buildingsOnly = (cf & CF_BUILDINGS_ONLY) !== 0;
-    const isMortar = (cf & CF_MORTAR) !== 0;
     const usePrimaryScore = !!e.nativePrimaryScore;
     const usePrimaryGeometry = !!e.nativePrimaryGeometry;
     const useDistantTargets = !!e.nativeDistantTargets;
-    const candidates = this.stepActive
-      ? e.team === "blue"
-        ? buildingsOnly
-          ? this.redBuildings
-          : this.redEntities
-        : buildingsOnly
-          ? this.blueBuildings
-          : this.blueEntities
-      : this.entities;
-    const ex = e.x,
-      ey = e.y;
-    let nearby: Entity | undefined;
-    let nearbyDistance = Infinity;
-    let structure: Entity | undefined;
-    let structureDistance = Infinity;
-    if (usePrimaryScore && usePrimaryGeometry && useDistantTargets) {
+    let target: Entity | undefined;
+    if (
+      this.stepActive &&
+      !buildingsOnly &&
+      !this.stepHasScoreBias &&
+      usePrimaryScore &&
+      usePrimaryGeometry &&
+      useDistantTargets
+    ) {
+      // Death blasts and area pulls can move other bodies between scans.
+      if (this.stepPositionsDirty) this.refreshStepPositions();
       const isBlue = e.team === "blue";
-      const hasBurrow = this.stepActive ? this.stepHasBurrow : true;
-      const hasScoreBias = this.stepActive ? this.stepHasScoreBias : true;
-      const minimum = isMortar ? (e.minimumRange ?? 0) : 0;
-      const zeroRadiusFactor = e.rangeRadiusFactor === 0;
-      const ownAttackRadius =
-        minimum > 0 && !zeroRadiusFactor
-          ? e.radius * (e.rangeRadiusFactor ?? 0.35)
-          : 0;
-      const rear = meta ? meta.rear : 0;
-      const side = meta ? meta.side : 0;
-      const maxReach =
-        sight +
-        (this.stepActive
-          ? isBlue
-            ? this.redMaxRadius
-            : this.blueMaxRadius
-          : 2) +
-        2 +
-        1e-6;
-      let bestBound = maxReach;
-      if (this.stepActive && !buildingsOnly) {
-        // Death blasts and area pulls can move other bodies between scans.
-        if (this.stepPositionsDirty) this.refreshStepPositions();
-        const xs = isBlue ? this.redX : this.blueX;
-        const ys = isBlue ? this.redY : this.blueY;
-        const rs = isBlue ? this.redR : this.blueR;
-        const flags = isBlue ? this.redFlags : this.blueFlags;
-        const len = candidates.length;
+      const candidates = isBlue ? this.redEntities : this.blueEntities;
+      const len = candidates.length;
+      if (len >= 16) {
+        target = this.acquireTargetDense(e, meta, isBlue, hitsAir, isMortar);
+      } else if (len > 0) {
+        const ex = e.x,
+          ey = e.y;
+        const maxReach =
+          sight + (isBlue ? this.redMaxRadius : this.blueMaxRadius) + 2 + 1e-6;
         const minX = isBlue ? this.redMinX : this.blueMinX;
         const maxX = isBlue ? this.redMaxX : this.blueMaxX;
         const minY = isBlue ? this.redMinY : this.blueMinY;
         const maxY = isBlue ? this.redMaxY : this.blueMaxY;
         const minDx = ex < minX ? minX - ex : ex > maxX ? ex - maxX : 0;
         const minDy = ey < minY ? minY - ey : ey > maxY ? ey - maxY : 0;
-        if (
-          !hasScoreBias &&
-          (len === 0 || minDx * minDx + minDy * minDy > maxReach * maxReach)
-        ) {
-          // O(1) AABB/distance rejection: no opposing entity can be within sight.
-        } else if (!hasScoreBias && len >= 16) {
-          if (isBlue ? !this.redMaskBuilt : !this.blueMaskBuilt)
-            this.buildTeamMask(!isBlue);
-          const xMask = isBlue ? this.redXMask : this.blueXMask;
-          const yMask = isBlue ? this.redYMask : this.blueYMask;
-          const xOcc = isBlue ? this.redXOcc : this.blueXOcc;
-          const yOcc = isBlue ? this.redYOcc : this.blueYOcc;
-          const liveMask = isBlue
-            ? hitsAir
-              ? this.redLiveMask
-              : this.redLiveGroundMask
-            : hitsAir
-              ? this.blueLiveMask
-              : this.blueLiveGroundMask;
-          const words = isBlue ? this.redMaskWords : this.blueMaskWords;
-          let sx0 = 18,
-            sx1 = -1,
-            sy0 = 32,
-            sy1 = -1;
-          let seedNearby: Entity | undefined;
-          let seedScore = Infinity;
-          if (bestBound > 2.5 && words > 1) {
-            // Seed bestBound from the nearest opposing cells (handling both
-            // adjacent melees and cross-river lineups) to prune distant words.
-            // Adding len * 1e-4 preserves every possible 1e-4 tie chain.
-            const cx0 = ex < 0 ? 0 : ex >= 18 ? 17 : ex | 0;
-            const cy0 = ey < 0 ? 0 : ey >= 32 ? 31 : ey | 0;
-            sx0 = cx0 > 0 ? cx0 - 1 : 0;
-            sx1 = cx0 < 17 ? cx0 + 1 : 17;
-            if (minDy > 0) {
-              const nearY = ey > maxY ? maxY : minY;
-              const ny = nearY < 0 ? 0 : nearY >= 32 ? 31 : nearY | 0;
-              sy0 = ey > maxY ? (ny > 0 ? ny - 1 : 0) : ny;
-              sy1 = ey > maxY ? ny : (ny < 31 ? ny + 1 : 31);
-            } else {
-              sy0 = cy0 > 0 ? cy0 - 1 : 0;
-              sy1 = cy0 < 31 ? cy0 + 1 : 31;
-            }
-            const seedXRange = (0xffffffff >>> (31 - sx1)) & (~0 << sx0);
-            const seedYRange = (0xffffffff >>> (31 - sy1)) & (~0 << sy0);
-            const sySpan = sy1 - sy0;
-            const sxSpan = sx1 - sx0;
-            for (let w = 0; w < words; w++) {
-              const lm = liveMask[w];
-              if (lm === 0) continue;
-              if ((yOcc[w] & seedYRange) === 0 || (xOcc[w] & seedXRange) === 0)
-                continue;
-              const yOff = w * 32;
-              let ym =
-                sySpan === 0
-                  ? yMask[yOff + sy0]
-                  : sySpan === 1
-                    ? yMask[yOff + sy0] | yMask[yOff + sy1]
-                    : yMask[yOff + sy0] | yMask[yOff + sy0 + 1] | yMask[yOff + sy1];
-              ym &= lm;
-              if (ym === 0) continue;
-              const xOff = w * 18;
-              const xm =
-                sxSpan === 0
-                  ? xMask[xOff + sx0]
-                  : sxSpan === 1
-                    ? xMask[xOff + sx0] | xMask[xOff + sx1]
-                    : xMask[xOff + sx0] | xMask[xOff + sx0 + 1] | xMask[xOff + sx1];
-              let bits = xm & ym;
-              const base = w << 5;
-              while (bits !== 0) {
-                const lowest = bits & -bits;
-                const tz = 31 - Math.clz32(lowest);
-                bits ^= lowest;
-                const i = base + tz;
-                const dx = xs[i] - ex;
-                const dy = ys[i] - ey;
-                const dxU = dx * 1000;
-                const dyU = dy * 1000;
-                const sc = dxU * dxU + dyU * dyU;
-                // Match exact main-loop tie-breaking so seedNearby can be returned
-                // directly whenever the tightened search box stays inside [sx0..sx1] x [sy0..sy1].
-                if (sc - seedScore >= -1e-4) continue;
-                const cr = rs[i];
-                const reach = sight + cr + ((flags[i] & 2) !== 0 ? 2 : 0);
-                const reachU = reach * 1000;
-                if (sc - reachU * reachU > 1e-4) continue;
-                if (minimum > 0) {
-                  const inner = zeroRadiusFactor
-                    ? minimum
-                    : Math.abs(minimum + ownAttackRadius - cr);
-                  const innerU = inner * 1000;
-                  if (sc - innerU * innerU < -1e-4) continue;
-                }
-                const behind = isBlue ? dy : -dy;
-                if (rear > 0 && behind > Math.max(0, reach - rear) + 1e-9) continue;
-                if (
-                  side > 0 &&
-                  (dx < 0 ? -dx : dx) > Math.max(0, reach - side) + 1e-9
-                )
-                  continue;
-                const ent = candidates[i];
-                if (
-                  ent.hp <= 0 ||
-                  (hasBurrow && ent.deploy <= 0 && ent.burrow?.phase === "hidden") ||
-                  (isMortar &&
-                    distLt(
-                      ex,
-                      ey,
-                      ent.x,
-                      ent.y,
-                      minimumAttackDistance(e, ent, mortar.minimumRange),
-                    ))
-                )
-                  continue;
-                seedScore = sc;
-                seedNearby = ent;
-              }
-            }
-            if (seedNearby !== undefined) {
-              const sb = Math.sqrt(seedScore + len * 1e-4) * 0.001 + 1e-6;
-              if (sb < bestBound) bestBound = sb;
-            }
-          }
-          const minDySq = minDy * minDy;
-          const minDxSq = minDx * minDx;
-          let xBound =
-            minDy > 0
-              ? (bestBound * bestBound > minDySq
-                  ? Math.sqrt(bestBound * bestBound - minDySq) + 1e-5
-                  : 1e-5)
-              : bestBound;
-          let yBound =
-            minDx > 0
-              ? (bestBound * bestBound > minDxSq
-                  ? Math.sqrt(bestBound * bestBound - minDxSq) + 1e-5
-                  : 1e-5)
-              : bestBound;
-          let x0 = ex - xBound < 0 ? 0 : ex - xBound >= 18 ? 17 : (ex - xBound) | 0;
-          let x1 = ex + xBound < 0 ? 0 : ex + xBound >= 18 ? 17 : (ex + xBound) | 0;
-          let y0 = ey - yBound < 0 ? 0 : ey - yBound >= 32 ? 31 : (ey - yBound) | 0;
-          let y1 = ey + yBound < 0 ? 0 : ey + yBound >= 32 ? 31 : (ey + yBound) | 0;
-          if (
-            seedNearby !== undefined &&
-            x0 >= sx0 &&
-            x1 <= sx1 &&
-            y0 >= sy0 &&
-            y1 <= sy1
-          ) {
-            // Every candidate within bestBound was already scanned in exact
-            // ascending index order during the seed pass.
-            nearby = seedNearby;
-            nearbyDistance = seedScore;
-          } else {
-          let xRangeMask = (0xffffffff >>> (31 - x1)) & (~0 << x0);
-          let yRangeMask = (0xffffffff >>> (31 - y1)) & (~0 << y0);
-          for (let w = 0; w < words; w++) {
-            const lm = liveMask[w];
-            if (lm === 0) continue;
-            let occY = yOcc[w] & yRangeMask;
-            if (occY === 0) continue;
-            let occX = xOcc[w] & xRangeMask;
-            if (occX === 0) continue;
-            const yOff = w * 32;
-            let ym: number;
-            if ((occY & (occY - 1)) === 0) {
-              ym = yMask[yOff + 31 - Math.clz32(occY)] & lm;
-            } else if (y1 - y0 === 1) {
-              ym = (yMask[yOff + y0] | yMask[yOff + y1]) & lm;
-            } else if (y1 - y0 === 2) {
-              ym = (yMask[yOff + y0] | yMask[yOff + y0 + 1] | yMask[yOff + y1]) & lm;
-            } else {
-              ym = 0;
-              while (occY !== 0) {
-                const lo = occY & -occY;
-                occY ^= lo;
-                ym |= yMask[yOff + 31 - Math.clz32(lo)];
-              }
-              ym &= lm;
-            }
-            if (ym === 0) continue;
-            const xOff = w * 18;
-            let xm: number;
-            if ((occX & (occX - 1)) === 0) {
-              xm = xMask[xOff + 31 - Math.clz32(occX)];
-            } else if (x1 - x0 === 1) {
-              xm = xMask[xOff + x0] | xMask[xOff + x1];
-            } else if (x1 - x0 === 2) {
-              xm = xMask[xOff + x0] | xMask[xOff + x0 + 1] | xMask[xOff + x1];
-            } else {
-              xm = 0;
-              while (occX !== 0) {
-                const lo = occX & -occX;
-                occX ^= lo;
-                xm |= xMask[xOff + 31 - Math.clz32(lo)];
-              }
-            }
-            let bits = xm & ym;
-            const base = w << 5;
-            while (bits !== 0) {
-              const lowest = bits & -bits;
-              const tz = 31 - Math.clz32(lowest);
-              bits ^= lowest;
-              const i = base + tz;
-              const dx = xs[i] - ex;
-              if (dx > xBound || dx < -xBound) continue;
-              const dy = ys[i] - ey;
-              if (dy > yBound || dy < -yBound) continue;
-              const dxU = dx * 1000;
-              const dx2 = dxU * dxU;
-              if (dx2 >= nearbyDistance) continue;
-              const dyU = dy * 1000;
-              const nearbyScore = dx2 + dyU * dyU;
-              // Strictly smaller keeps the first entity on ties, matching stable sort.
-              if (nearbyScore - nearbyDistance >= -1e-4) continue;
-              const cr = rs[i];
-              const reach = sight + cr + ((flags[i] & 2) !== 0 ? 2 : 0);
-              const reachU = reach * 1000;
-              if (nearbyScore - reachU * reachU > 1e-4) continue;
-              if (minimum > 0) {
-                const inner = zeroRadiusFactor
-                  ? minimum
-                  : Math.abs(minimum + ownAttackRadius - cr);
-                const innerU = inner * 1000;
-                if (nearbyScore - innerU * innerU < -1e-4) continue;
-              }
-              const behind = isBlue ? dy : -dy;
-              if (rear > 0 && behind > Math.max(0, reach - rear) + 1e-9) continue;
-              if (
-                side > 0 &&
-                (dx < 0 ? -dx : dx) > Math.max(0, reach - side) + 1e-9
-              )
-                continue;
-              const ent = candidates[i];
-              if (
-                ent.hp <= 0 ||
-                (hasBurrow && ent.deploy <= 0 && ent.burrow?.phase === "hidden") ||
-                (isMortar &&
-                  distLt(
-                    ex,
-                    ey,
-                    ent.x,
-                    ent.y,
-                    minimumAttackDistance(e, ent, mortar.minimumRange),
-                  ))
-              )
-                continue;
-              nearby = ent;
-              nearbyDistance = nearbyScore;
-              const nextBound = Math.sqrt(nearbyScore) * 0.001 + 1e-6;
-              if (nextBound < bestBound) {
-                bestBound = nextBound;
-                xBound =
-                  minDy > 0
-                    ? (bestBound * bestBound > minDySq
-                        ? Math.sqrt(bestBound * bestBound - minDySq) + 1e-5
-                        : 1e-5)
-                    : bestBound;
-                yBound =
-                  minDx > 0
-                    ? (bestBound * bestBound > minDxSq
-                        ? Math.sqrt(bestBound * bestBound - minDxSq) + 1e-5
-                        : 1e-5)
-                    : bestBound;
-                const nx0 = ex - xBound < 0 ? 0 : ex - xBound >= 18 ? 17 : (ex - xBound) | 0;
-                const nx1 = ex + xBound < 0 ? 0 : ex + xBound >= 18 ? 17 : (ex + xBound) | 0;
-                const ny0 = ey - yBound < 0 ? 0 : ey - yBound >= 32 ? 31 : (ey - yBound) | 0;
-                const ny1 = ey + yBound < 0 ? 0 : ey + yBound >= 32 ? 31 : (ey + yBound) | 0;
-                if (nx0 !== x0 || nx1 !== x1 || ny0 !== y0 || ny1 !== y1) {
-                  x0 = nx0;
-                  x1 = nx1;
-                  y0 = ny0;
-                  y1 = ny1;
-                  xRangeMask = (0xffffffff >>> (31 - x1)) & (~0 << x0);
-                  yRangeMask = (0xffffffff >>> (31 - y1)) & (~0 << y0);
-                  if ((bits & (bits - 1)) !== 0) {
-                    let nOccX = xOcc[w] & xRangeMask;
-                    let nOccY = yOcc[w] & yRangeMask;
-                    if (nOccX === 0 || nOccY === 0) {
-                      bits = 0;
-                    } else {
-                      let nxm = 0;
-                      while (nOccX !== 0) {
-                        const lo = nOccX & -nOccX;
-                        nOccX ^= lo;
-                        nxm |= xMask[xOff + 31 - Math.clz32(lo)];
-                      }
-                      let nym = 0;
-                      while (nOccY !== 0) {
-                        const lo = nOccY & -nOccY;
-                        nOccY ^= lo;
-                        nym |= yMask[yOff + 31 - Math.clz32(lo)];
-                      }
-                      bits &= nxm & nym;
-                    }
-                  }
-                }
-              }
-            }
-          }
-          }
-        } else if (!hasScoreBias) {
+        if (minDx * minDx + minDy * minDy <= maxReach * maxReach) {
+          const xs = isBlue ? this.redX : this.blueX;
+          const ys = isBlue ? this.redY : this.blueY;
+          const rs = isBlue ? this.redR : this.blueR;
+          const flags = isBlue ? this.redFlags : this.blueFlags;
+          const hasBurrow = this.stepHasBurrow;
+          const minimum = isMortar ? (e.minimumRange ?? 0) : 0;
+          const zeroRadiusFactor = e.rangeRadiusFactor === 0;
+          const ownAttackRadius =
+            minimum > 0 && !zeroRadiusFactor
+              ? e.radius * (e.rangeRadiusFactor ?? 0.35)
+              : 0;
+          const rear = meta ? meta.rear : 0;
+          const side = meta ? meta.side : 0;
           const skipMask = hitsAir ? 4 : 5;
+          let bestBound = maxReach;
+          let nearbyDistance = Infinity;
           for (let i = 0; i < len; i++) {
             const f = flags[i];
             if ((f & skipMask) !== 0) continue;
@@ -3345,57 +3404,533 @@ export class Battle {
                 ))
             )
               continue;
-            nearby = ent;
+            target = ent;
             nearbyDistance = nearbyScore;
             const nextBound = Math.sqrt(nearbyScore) * 0.001 + 1e-6;
             if (nextBound < bestBound) bestBound = nextBound;
           }
-        } else {
-          for (let i = 0; i < len; i++) {
-            const f = flags[i];
-            if (!hitsAir && (f & 1) !== 0) continue;
-            const dx = xs[i] - ex;
-            const dy = ys[i] - ey;
-            const dxU = dx * 1000;
-            const dyU = dy * 1000;
-            const candidate = candidates[i];
-            const raw = dxU * dxU + dyU * dyU - (candidate.targetScoreBias ?? 0);
-            const nearbyScore = raw > 0 ? raw : 0;
-            if (nearbyScore - nearbyDistance >= -1e-4) continue;
-            const cr = rs[i];
-            const reach = sight + cr + ((f & 2) !== 0 ? 2 : 0);
+        }
+      }
+      if (!target && e.kind === "troop") {
+        const destination = isBlue
+          ? this.redPrincessCount <= 2
+            ? distantTargetFromTowers(
+                e,
+                this.redKing,
+                this.redPrincess0,
+                this.redPrincess1,
+              )
+            : distantTarget(e, this.redTowers)
+          : this.bluePrincessCount <= 2
+            ? distantTargetFromTowers(
+                e,
+                this.blueKing,
+                this.bluePrincess0,
+                this.bluePrincess1,
+              )
+            : distantTarget(e, this.blueTowers);
+        if (destination && destination.hp > 0) target = destination;
+      }
+    } else {
+      target = this.acquireTargetFallback(
+        e,
+        meta,
+        sight,
+        hitsAir,
+        buildingsOnly,
+        isMortar,
+        usePrimaryScore,
+        usePrimaryGeometry,
+        useDistantTargets,
+      );
+    }
+    e.target = target?.id ?? null;
+    return target;
+  }
+  private acquireTargetDense(
+    e: Entity,
+    meta: CardHotMeta | undefined,
+    isBlue: boolean,
+    hitsAir: boolean,
+    isMortar: boolean,
+  ): Entity | undefined {
+    const ex = e.x,
+      ey = e.y;
+    const sight = e.sightRange ?? acquisitionSight(e);
+    const maxReach =
+      sight + (isBlue ? this.redMaxRadius : this.blueMaxRadius) + 2 + 1e-6;
+    const minX = isBlue ? this.redMinX : this.blueMinX;
+    const maxX = isBlue ? this.redMaxX : this.blueMaxX;
+    const minY = isBlue ? this.redMinY : this.blueMinY;
+    const maxY = isBlue ? this.redMaxY : this.blueMaxY;
+    const minDx = ex < minX ? minX - ex : ex > maxX ? ex - maxX : 0;
+    const minDy = ey < minY ? minY - ey : ey > maxY ? ey - maxY : 0;
+    if (minDx * minDx + minDy * minDy > maxReach * maxReach) return undefined;
+    const candidates = isBlue ? this.redEntities : this.blueEntities;
+    const xs = isBlue ? this.redX : this.blueX;
+    const ys = isBlue ? this.redY : this.blueY;
+    const rs = isBlue ? this.redR : this.blueR;
+    const flags = isBlue ? this.redFlags : this.blueFlags;
+    const len = candidates.length;
+    const hasBurrow = this.stepHasBurrow;
+    const minimum = isMortar ? (e.minimumRange ?? 0) : 0;
+    const zeroRadiusFactor = e.rangeRadiusFactor === 0;
+    const ownAttackRadius =
+      minimum > 0 && !zeroRadiusFactor
+        ? e.radius * (e.rangeRadiusFactor ?? 0.35)
+        : 0;
+    const rear = meta ? meta.rear : 0;
+    const side = meta ? meta.side : 0;
+    const simple =
+      minimum === 0 && rear === 0 && side === 0 && !hasBurrow && !isMortar;
+    const sightU = sight * 1000;
+    const sightSq = sightU * sightU;
+    if (isBlue ? !this.redMaskBuilt : !this.blueMaskBuilt)
+      this.buildTeamMask(!isBlue);
+    const xMask = isBlue ? this.redXMask : this.blueXMask;
+    const yMask = isBlue ? this.redYMask : this.blueYMask;
+    const xOcc = isBlue ? this.redXOcc : this.blueXOcc;
+    const yOcc = isBlue ? this.redYOcc : this.blueYOcc;
+    const liveMask = isBlue
+      ? hitsAir
+        ? this.redLiveMask
+        : this.redLiveGroundMask
+      : hitsAir
+        ? this.blueLiveMask
+        : this.blueLiveGroundMask;
+    const words = isBlue ? this.redMaskWords : this.blueMaskWords;
+    const minDySq = minDy * minDy;
+    const minDxSq = minDx * minDx;
+    const minDyU = minDy * 1000;
+    const minDySqU = minDyU * minDyU;
+    let bestBound = maxReach;
+    let sx0 = 18,
+      sx1 = -1,
+      sy0 = 32,
+      sy1 = -1;
+    let seedIdx = -1;
+    let seedScore = Infinity;
+    let maxSeedDxSq = maxReach * maxReach - minDySq + 1e-5;
+    if (bestBound > 2.5 && words > 1) {
+      // Seed bestBound from the nearest opposing cells (handling both
+      // adjacent melees and cross-river lineups) to prune distant words.
+      // Adding len * 1e-4 preserves every possible 1e-4 tie chain.
+      if (minDx > 0) {
+        const nearX = ex > maxX ? maxX : minX;
+        const nx = nearX < 0 ? 0 : nearX >= 18 ? 17 : nearX | 0;
+        sx0 = ex > maxX ? (nx > 0 ? nx - 1 : 0) : nx;
+        sx1 = ex > maxX ? nx : nx < 17 ? nx + 1 : 17;
+      } else {
+        const cx0 = ex < 0 ? 0 : ex >= 18 ? 17 : ex | 0;
+        sx0 = cx0 > 0 ? cx0 - 1 : 0;
+        sx1 = cx0 < 17 ? cx0 + 1 : 17;
+      }
+      if (minDy > 0) {
+        const nearY = ey > maxY ? maxY : minY;
+        const ny = nearY < 0 ? 0 : nearY >= 32 ? 31 : nearY | 0;
+        sy0 = ey > maxY ? (ny > 0 ? ny - 1 : 0) : ny;
+        sy1 = ey > maxY ? ny : ny < 31 ? ny + 1 : 31;
+      } else {
+        const cy0 = ey < 0 ? 0 : ey >= 32 ? 31 : ey | 0;
+        sy0 = cy0 > 0 ? cy0 - 1 : 0;
+        sy1 = cy0 < 31 ? cy0 + 1 : 31;
+      }
+      const seedXRange = (0xffffffff >>> (31 - sx1)) & (~0 << sx0);
+      const seedYRange = (0xffffffff >>> (31 - sy1)) & (~0 << sy0);
+      const sySpan = sy1 - sy0;
+      const sxSpan = sx1 - sx0;
+      for (let w = 0; w < words; w++) {
+        const lm = liveMask[w];
+        if (lm === 0) continue;
+        if ((yOcc[w] & seedYRange) === 0 || (xOcc[w] & seedXRange) === 0)
+          continue;
+        const yOff = w << 5;
+        let ym =
+          sySpan === 0
+            ? yMask[yOff + sy0]
+            : sySpan === 1
+              ? yMask[yOff + sy0] | yMask[yOff + sy1]
+              : yMask[yOff + sy0] | yMask[yOff + sy0 + 1] | yMask[yOff + sy1];
+        ym &= lm;
+        if (ym === 0) continue;
+        const xOff = w * 18;
+        const xm =
+          sxSpan === 0
+            ? xMask[xOff + sx0]
+            : sxSpan === 1
+              ? xMask[xOff + sx0] | xMask[xOff + sx1]
+              : xMask[xOff + sx0] | xMask[xOff + sx0 + 1] | xMask[xOff + sx1];
+        let bits = xm & ym;
+        const base = w << 5;
+        while (bits !== 0) {
+          const lowest = bits & -bits;
+          const tz = 31 - Math.clz32(lowest);
+          bits ^= lowest;
+          const i = base + tz;
+          const dx = xs[i] - ex;
+          if (dx * dx > maxSeedDxSq) continue;
+          const dxU = dx * 1000;
+          const dx2 = dxU * dxU;
+          const dy = ys[i] - ey;
+          const dyU = dy * 1000;
+          const sc = dx2 + dyU * dyU;
+          // Match exact main-loop tie-breaking so seedIdx can be returned
+          // directly whenever the tightened search box stays inside [sx0..sx1] x [sy0..sy1].
+          if (sc - seedScore >= -1e-4) continue;
+          if (simple) {
+            if (sc > sightSq) {
+              const reach = sight + rs[i] + ((flags[i] & 2) !== 0 ? 2 : 0);
+              const reachU = reach * 1000;
+              if (sc - reachU * reachU > 1e-4) continue;
+            }
+            seedScore = sc;
+            seedIdx = i;
+            const rem = sc - minDySqU;
+            maxSeedDxSq = (rem > 0 ? rem : 0) * 1e-6 + 1e-5;
+            continue;
+          }
+          const cr = rs[i];
+          const reach = sight + cr + ((flags[i] & 2) !== 0 ? 2 : 0);
+          const reachU = reach * 1000;
+          if (sc - reachU * reachU > 1e-4) continue;
+          if (minimum > 0) {
+            const inner = zeroRadiusFactor
+              ? minimum
+              : Math.abs(minimum + ownAttackRadius - cr);
+            const innerU = inner * 1000;
+            if (sc - innerU * innerU < -1e-4) continue;
+          }
+          const behind = isBlue ? dy : -dy;
+          if (rear > 0 && behind > Math.max(0, reach - rear) + 1e-9) continue;
+          if (
+            side > 0 &&
+            (dx < 0 ? -dx : dx) > Math.max(0, reach - side) + 1e-9
+          )
+            continue;
+          const ent = candidates[i];
+          if (
+            (hasBurrow && ent.deploy <= 0 && ent.burrow?.phase === "hidden") ||
+            (isMortar &&
+              distLt(
+                ex,
+                ey,
+                ent.x,
+                ent.y,
+                minimumAttackDistance(e, ent, mortar.minimumRange),
+              ))
+          )
+            continue;
+          seedScore = sc;
+          seedIdx = i;
+          const rem = sc - minDySqU;
+          maxSeedDxSq = (rem > 0 ? rem : 0) * 1e-6 + 1e-5;
+        }
+      }
+      if (seedIdx >= 0) {
+        const sb = Math.sqrt(seedScore + len * 1e-4) * 0.001 + 1e-6;
+        if (sb < bestBound) bestBound = sb;
+      }
+    }
+    let xBound =
+      minDy > 0
+        ? bestBound * bestBound > minDySq
+          ? Math.sqrt(bestBound * bestBound - minDySq) + 1e-5
+          : 1e-5
+        : bestBound;
+    let yBound =
+      minDx > 0
+        ? bestBound * bestBound > minDxSq
+          ? Math.sqrt(bestBound * bestBound - minDxSq) + 1e-5
+          : 1e-5
+        : bestBound;
+    const rawExm = ex - xBound;
+    const rawExp = ex + xBound;
+    const rawEym = ey - yBound;
+    const rawEyp = ey + yBound;
+    const exm = rawExm > minX ? rawExm : minX;
+    const exp = rawExp < maxX ? rawExp : maxX;
+    const eym = rawEym > minY ? rawEym : minY;
+    const eyp = rawEyp < maxY ? rawEyp : maxY;
+    if (exm > exp || eym > eyp) return undefined;
+    let x0 = exm < 0 ? 0 : exm >= 18 ? 17 : exm | 0;
+    let x1 = exp < 0 ? 0 : exp >= 18 ? 17 : exp | 0;
+    let y0 = eym < 0 ? 0 : eym >= 32 ? 31 : eym | 0;
+    let y1 = eyp < 0 ? 0 : eyp >= 32 ? 31 : eyp | 0;
+    if (
+      seedIdx >= 0 &&
+      x0 >= sx0 &&
+      x1 <= sx1 &&
+      y0 >= sy0 &&
+      y1 <= sy1
+    ) {
+      // Every live opposing candidate within bestBound lies inside
+      // [sx0..sx1] x [sy0..sy1] and was already scanned in ascending order.
+      return candidates[seedIdx];
+    }
+    let bestIdx = -1;
+    let nearbyDistance = Infinity;
+    let xBoundSq = xBound * xBound;
+    let xRangeMask = (0xffffffff >>> (31 - x1)) & (~0 << x0);
+    let yRangeMask = (0xffffffff >>> (31 - y1)) & (~0 << y0);
+    for (let w = 0; w < words; w++) {
+      const lm = liveMask[w];
+      if (lm === 0) continue;
+      let occY = yOcc[w] & yRangeMask;
+      if (occY === 0) continue;
+      let occX = xOcc[w] & xRangeMask;
+      if (occX === 0) continue;
+      const yOff = w << 5;
+      let ym: number;
+      if ((occY & (occY - 1)) === 0) {
+        ym = yMask[yOff + 31 - Math.clz32(occY)] & lm;
+      } else if (y1 - y0 === 1) {
+        ym = (yMask[yOff + y0] | yMask[yOff + y1]) & lm;
+      } else if (y1 - y0 === 2) {
+        ym = (yMask[yOff + y0] | yMask[yOff + y0 + 1] | yMask[yOff + y1]) & lm;
+      } else {
+        ym = 0;
+        while (occY !== 0) {
+          const lo = occY & -occY;
+          occY ^= lo;
+          ym |= yMask[yOff + 31 - Math.clz32(lo)];
+        }
+        ym &= lm;
+      }
+      if (ym === 0) continue;
+      const xOff = w * 18;
+      let xm: number;
+      if ((occX & (occX - 1)) === 0) {
+        xm = xMask[xOff + 31 - Math.clz32(occX)];
+      } else if (x1 - x0 === 1) {
+        xm = xMask[xOff + x0] | xMask[xOff + x1];
+      } else if (x1 - x0 === 2) {
+        xm = xMask[xOff + x0] | xMask[xOff + x0 + 1] | xMask[xOff + x1];
+      } else {
+        xm = 0;
+        while (occX !== 0) {
+          const lo = occX & -occX;
+          occX ^= lo;
+          xm |= xMask[xOff + 31 - Math.clz32(lo)];
+        }
+      }
+      let bits = xm & ym;
+      const base = w << 5;
+      while (bits !== 0) {
+        const lowest = bits & -bits;
+        const tz = 31 - Math.clz32(lowest);
+        bits ^= lowest;
+        const i = base + tz;
+        const dx = xs[i] - ex;
+        if (dx * dx > xBoundSq) continue;
+        const dy = ys[i] - ey;
+        if (dy > yBound || dy < -yBound) continue;
+        const dxU = dx * 1000;
+        const dx2 = dxU * dxU;
+        const dyU = dy * 1000;
+        const nearbyScore = dx2 + dyU * dyU;
+        // Strictly smaller keeps the first entity on ties, matching stable sort.
+        if (nearbyScore - nearbyDistance >= -1e-4) continue;
+        if (simple) {
+          if (nearbyScore > sightSq) {
+            const reach = sight + rs[i] + ((flags[i] & 2) !== 0 ? 2 : 0);
             const reachU = reach * 1000;
             if (nearbyScore - reachU * reachU > 1e-4) continue;
-            if (minimum > 0) {
-              const inner = zeroRadiusFactor
-                ? minimum
-                : Math.abs(minimum + ownAttackRadius - cr);
-              const innerU = inner * 1000;
-              if (nearbyScore - innerU * innerU < -1e-4) continue;
-            }
-            const behind = isBlue ? dy : -dy;
-            if (rear > 0 && behind > Math.max(0, reach - rear) + 1e-9) continue;
-            if (
-              side > 0 &&
-              (dx < 0 ? -dx : dx) > Math.max(0, reach - side) + 1e-9
-            )
-              continue;
-            if (
-              candidate.hp <= 0 ||
-              (hasBurrow && candidate.deploy <= 0 && candidate.burrow?.phase === "hidden") ||
-              (isMortar &&
-                distLt(
-                  ex,
-                  ey,
-                  candidate.x,
-                  candidate.y,
-                  minimumAttackDistance(e, candidate, mortar.minimumRange),
-                ))
-            )
-              continue;
-            nearby = candidate;
-            nearbyDistance = nearbyScore;
           }
+        } else {
+          const cr = rs[i];
+          const reach = sight + cr + ((flags[i] & 2) !== 0 ? 2 : 0);
+          const reachU = reach * 1000;
+          if (nearbyScore - reachU * reachU > 1e-4) continue;
+          if (minimum > 0) {
+            const inner = zeroRadiusFactor
+              ? minimum
+              : Math.abs(minimum + ownAttackRadius - cr);
+            const innerU = inner * 1000;
+            if (nearbyScore - innerU * innerU < -1e-4) continue;
+          }
+          const behind = isBlue ? dy : -dy;
+          if (rear > 0 && behind > Math.max(0, reach - rear) + 1e-9) continue;
+          if (
+            side > 0 &&
+            (dx < 0 ? -dx : dx) > Math.max(0, reach - side) + 1e-9
+          )
+            continue;
+          const ent = candidates[i];
+          if (
+            (hasBurrow && ent.deploy <= 0 && ent.burrow?.phase === "hidden") ||
+            (isMortar &&
+              distLt(
+                ex,
+                ey,
+                ent.x,
+                ent.y,
+                minimumAttackDistance(e, ent, mortar.minimumRange),
+              ))
+          )
+            continue;
+        }
+        bestIdx = i;
+        nearbyDistance = nearbyScore;
+        const nextBound = Math.sqrt(nearbyScore) * 0.001 + 1e-6;
+        if (nextBound < bestBound) {
+          bestBound = nextBound;
+          xBound =
+            minDy > 0
+              ? bestBound * bestBound > minDySq
+                ? Math.sqrt(bestBound * bestBound - minDySq) + 1e-5
+                : 1e-5
+              : bestBound;
+          xBoundSq = xBound * xBound;
+          yBound =
+            minDx > 0
+              ? bestBound * bestBound > minDxSq
+                ? Math.sqrt(bestBound * bestBound - minDxSq) + 1e-5
+                : 1e-5
+              : bestBound;
+          const nexmRaw = ex - xBound;
+          const nexpRaw = ex + xBound;
+          const neymRaw = ey - yBound;
+          const neypRaw = ey + yBound;
+          const nexm = nexmRaw > minX ? nexmRaw : minX;
+          const nexp = nexpRaw < maxX ? nexpRaw : maxX;
+          const neym = neymRaw > minY ? neymRaw : minY;
+          const neyp = neypRaw < maxY ? neypRaw : maxY;
+          const nx0 = nexm < 0 ? 0 : nexm >= 18 ? 17 : nexm | 0;
+          const nx1 = nexp < 0 ? 0 : nexp >= 18 ? 17 : nexp | 0;
+          const ny0 = neym < 0 ? 0 : neym >= 32 ? 31 : neym | 0;
+          const ny1 = neyp < 0 ? 0 : neyp >= 32 ? 31 : neyp | 0;
+          if (nx0 !== x0 || nx1 !== x1 || ny0 !== y0 || ny1 !== y1) {
+            x0 = nx0;
+            x1 = nx1;
+            y0 = ny0;
+            y1 = ny1;
+            xRangeMask = (0xffffffff >>> (31 - x1)) & (~0 << x0);
+            yRangeMask = (0xffffffff >>> (31 - y1)) & (~0 << y0);
+            if ((bits & (bits - 1)) !== 0) {
+              let nOccX = xOcc[w] & xRangeMask;
+              let nOccY = yOcc[w] & yRangeMask;
+              if (nOccX === 0 || nOccY === 0) {
+                bits = 0;
+              } else {
+                let nxm = 0;
+                while (nOccX !== 0) {
+                  const lo = nOccX & -nOccX;
+                  nOccX ^= lo;
+                  nxm |= xMask[xOff + 31 - Math.clz32(lo)];
+                }
+                let nym = 0;
+                while (nOccY !== 0) {
+                  const lo = nOccY & -nOccY;
+                  nOccY ^= lo;
+                  nym |= yMask[yOff + 31 - Math.clz32(lo)];
+                }
+                bits &= nxm & nym;
+              }
+            }
+          }
+        }
+      }
+    }
+    return bestIdx >= 0 ? candidates[bestIdx] : undefined;
+  }
+  private acquireTargetFallback(
+    e: Entity,
+    meta: CardHotMeta | undefined,
+    sight: number,
+    hitsAir: boolean,
+    buildingsOnly: boolean,
+    isMortar: boolean,
+    usePrimaryScore: boolean,
+    usePrimaryGeometry: boolean,
+    useDistantTargets: boolean,
+  ): Entity | undefined {
+    const candidates = this.stepActive
+      ? e.team === "blue"
+        ? buildingsOnly
+          ? this.redBuildings
+          : this.redEntities
+        : buildingsOnly
+          ? this.blueBuildings
+          : this.blueEntities
+      : this.entities;
+    const ex = e.x,
+      ey = e.y;
+    let nearby: Entity | undefined;
+    let nearbyDistance = Infinity;
+    let structure: Entity | undefined;
+    let structureDistance = Infinity;
+    if (usePrimaryScore && usePrimaryGeometry && useDistantTargets) {
+      const isBlue = e.team === "blue";
+      const hasBurrow = this.stepActive ? this.stepHasBurrow : true;
+      const hasScoreBias = this.stepActive ? this.stepHasScoreBias : true;
+      const minimum = isMortar ? (e.minimumRange ?? 0) : 0;
+      const zeroRadiusFactor = e.rangeRadiusFactor === 0;
+      const ownAttackRadius =
+        minimum > 0 && !zeroRadiusFactor
+          ? e.radius * (e.rangeRadiusFactor ?? 0.35)
+          : 0;
+      const rear = meta ? meta.rear : 0;
+      const side = meta ? meta.side : 0;
+      const maxReach =
+        sight +
+        (this.stepActive
+          ? isBlue
+            ? this.redMaxRadius
+            : this.blueMaxRadius
+          : 2) +
+        2 +
+        1e-6;
+      if (this.stepActive && !buildingsOnly) {
+        if (this.stepPositionsDirty) this.refreshStepPositions();
+        const xs = isBlue ? this.redX : this.blueX;
+        const ys = isBlue ? this.redY : this.blueY;
+        const rs = isBlue ? this.redR : this.blueR;
+        const flags = isBlue ? this.redFlags : this.blueFlags;
+        const len = candidates.length;
+        for (let i = 0; i < len; i++) {
+          const f = flags[i];
+          if (!hitsAir && (f & 1) !== 0) continue;
+          const dx = xs[i] - ex;
+          const dy = ys[i] - ey;
+          const dxU = dx * 1000;
+          const dyU = dy * 1000;
+          const candidate = candidates[i];
+          const raw = dxU * dxU + dyU * dyU - (candidate.targetScoreBias ?? 0);
+          const nearbyScore = raw > 0 ? raw : 0;
+          if (nearbyScore - nearbyDistance >= -1e-4) continue;
+          const cr = rs[i];
+          const reach = sight + cr + ((f & 2) !== 0 ? 2 : 0);
+          const reachU = reach * 1000;
+          if (nearbyScore - reachU * reachU > 1e-4) continue;
+          if (minimum > 0) {
+            const inner = zeroRadiusFactor
+              ? minimum
+              : Math.abs(minimum + ownAttackRadius - cr);
+            const innerU = inner * 1000;
+            if (nearbyScore - innerU * innerU < -1e-4) continue;
+          }
+          const behind = isBlue ? dy : -dy;
+          if (rear > 0 && behind > Math.max(0, reach - rear) + 1e-9) continue;
+          if (
+            side > 0 &&
+            (dx < 0 ? -dx : dx) > Math.max(0, reach - side) + 1e-9
+          )
+            continue;
+          if (
+            candidate.hp <= 0 ||
+            (hasBurrow && candidate.deploy <= 0 && candidate.burrow?.phase === "hidden") ||
+            (isMortar &&
+              distLt(
+                ex,
+                ey,
+                candidate.x,
+                candidate.y,
+                minimumAttackDistance(e, candidate, mortar.minimumRange),
+              ))
+          )
+            continue;
+          nearby = candidate;
+          nearbyDistance = nearbyScore;
         }
       } else {
         const stepActive = this.stepActive;
@@ -3509,16 +4044,32 @@ export class Battle {
     let target = nearby;
     if (!target) {
       if (useDistantTargets && e.kind === "troop") {
-        const towers = this.stepActive
-          ? e.team === "blue"
-            ? this.redTowers
-            : this.blueTowers
-          : this.entities;
-        const destination = distantTarget(e, towers);
-        if (destination && destination.hp > 0) target = destination;
+        if (this.stepActive) {
+          const destination =
+            e.team === "blue"
+              ? this.redPrincessCount <= 2
+                ? distantTargetFromTowers(
+                    e,
+                    this.redKing,
+                    this.redPrincess0,
+                    this.redPrincess1,
+                  )
+                : distantTarget(e, this.redTowers)
+              : this.bluePrincessCount <= 2
+                ? distantTargetFromTowers(
+                    e,
+                    this.blueKing,
+                    this.bluePrincess0,
+                    this.bluePrincess1,
+                  )
+                : distantTarget(e, this.blueTowers);
+          if (destination && destination.hp > 0) target = destination;
+        } else {
+          const destination = distantTarget(e, this.entities);
+          if (destination && destination.hp > 0) target = destination;
+        }
       } else target = structure;
     }
-    e.target = target?.id ?? null;
     return target;
   }
   private cancelAttack(e: Entity) {
@@ -3587,6 +4138,334 @@ export class Battle {
     }
     return false;
   }
+  private stepSpecialBuilding(
+    e: Entity,
+    hitSpeed: number,
+    raged: boolean,
+    slowed: boolean,
+    rulesVersion: number,
+  ): boolean {
+    if (e.card === "elixir-collector") {
+      const productionStep =
+        rulesVersion >= 60
+          ? STEP *
+            (raged ? rage.spawnSpeedMultiplier : 1) *
+            (slowed ? iceWizard.spawnSpeedMultiplier : 1)
+          : STEP;
+      e.spawnTimer -= productionStep;
+      if (e.spawnTimer <= 1e-8) {
+        e.spawnTimer += elixirCollector.generateInterval;
+        e.attack =
+          (elixirCollector.frames - elixirCollector.actionFrame - 1) /
+          elixirCollector.fps;
+        this.players[e.team].elixir = Math.min(
+          10,
+          this.players[e.team].elixir + elixirCollector.collectAmount,
+        );
+        this.emitAudio(
+          "collect",
+          e.team,
+          "elixir-collector",
+          e.id,
+          undefined,
+          { x: e.x, y: e.y },
+        );
+      }
+      return true;
+    }
+    if (e.card === "goblin-hut") {
+      e.spawnTimer -= STEP * hitSpeed;
+      if (e.spawnTimer <= 1e-8) {
+        e.spawnTimer += goblinHut.spawnPause;
+        this.spawn(
+          "spear-goblins",
+          e.team,
+          e.x,
+          e.y + (e.team === "blue" ? -1 : 1) * goblinHut.spawnRadius,
+          true,
+          1,
+        );
+      }
+      return true;
+    }
+    if (e.card === "tombstone") {
+      e.spawnTimer -= STEP * hitSpeed;
+      if (e.spawnTimer <= 1e-8) {
+        e.spawnTimer += tombstone.spawnPause;
+        this.spawn(
+          "skeletons",
+          e.team,
+          e.x,
+          e.y + (e.team === "blue" ? -1 : 1) * tombstone.spawnRadius,
+          true,
+          1,
+        );
+      }
+      return true;
+    }
+    if (e.card === "furnace" || e.card === "barbarian-hut") {
+      const fire = e.card === "furnace";
+      const rules = fire ? furnace : barbarianHut;
+      const unit: CardId = fire ? "fire-spirits" : "barbarians";
+      const deploy =
+        (fire ? furnace.spiritDeployTime : barbarianHut.unitDeployTime) +
+        (rulesVersion < 18
+          ? fire
+            ? furnace.spiritDeployDelay
+            : barbarianHut.unitDeployDelay
+          : 0);
+      if (e.spawnBurst !== undefined) {
+        e.spawnBurst -= STEP * hitSpeed;
+        if (e.spawnBurst <= 1e-8) {
+          e.spawnBurst = undefined;
+          this.spawn(
+            unit,
+            e.team,
+            e.x + 0.22,
+            e.y + (e.team === "blue" ? -1 : 1) * rules.spawnRadius,
+            true,
+            deploy,
+          );
+        }
+      }
+      e.spawnTimer -= STEP * hitSpeed;
+      if (e.spawnTimer <= 1e-8) {
+        e.spawnTimer += rules.spawnPause + rules.spawnInterval;
+        e.spawnBurst = rules.spawnInterval;
+        this.spawn(
+          unit,
+          e.team,
+          e.x - 0.22,
+          e.y + (e.team === "blue" ? -1 : 1) * rules.spawnRadius,
+          true,
+          deploy,
+        );
+      }
+      return true;
+    }
+    if (e.card === "tesla" && e.burrow && !this.updateTesla(e)) return true;
+    return false;
+  }
+  private stepSparkyPreload(
+    e: Entity,
+    meta: CardHotMeta | undefined,
+    cooldownBefore: number,
+    hitSpeed: number,
+  ): Entity | undefined {
+    const preloadTarget = e.nativeSparkyPreload
+      ? this.acquireTarget(e, meta)
+      : undefined;
+    const loadRate = sparkyLoadRate(
+      e,
+      !!preloadTarget && this.inRange(e, preloadTarget),
+      hitSpeed,
+    );
+    if (e.nativeSparkyPreload && !e.pendingAttack)
+      e.cooldown = Math.max(0, cooldownBefore - STEP * loadRate);
+    const before = e.sparkyCharge ?? 0;
+    const charge = Math.min(sparky.sourceLoadTime, before + STEP * loadRate);
+    e.sparkyCharge = charge;
+    const q = sparky.sourceLoadTime * 0.25;
+    if (before < q && charge >= q)
+      this.emitAudio("load-1", e.team, "sparky", e.id);
+    if (before < q * 2 && charge >= q * 2)
+      this.emitAudio("load-2", e.team, "sparky", e.id);
+    if (before < q * 3 && charge >= q * 3)
+      this.emitAudio("load-3", e.team, "sparky", e.id);
+    if (before < sparky.sourceLoadTime && charge >= sparky.sourceLoadTime)
+      this.emitAudio("load-ready", e.team, "sparky", e.id);
+    return preloadTarget;
+  }
+  private stepLegacySummoner(
+    e: Entity,
+    raged: boolean,
+    slowed: boolean,
+    rulesVersion: number,
+  ) {
+    if (e.card === "witch") {
+      e.spawnTimer -=
+        STEP *
+        (raged ? rage.spawnSpeedMultiplier : 1) *
+        (slowed ? iceWizard.spawnSpeedMultiplier : 1);
+      if (e.spawnTimer <= 0) {
+        e.spawnTimer = 7;
+        this.emitAudio("summon", e.team, audioProfile(e), e.id);
+        for (let i = 0; i < 3; i++)
+          this.spawn(
+            "skeletons",
+            e.team,
+            clamp(e.x + (i - 1) * 0.6, 0.6, 17.4),
+            clamp(e.y + (e.team === "blue" ? -0.8 : 0.8), 0.8, 31.2),
+          );
+      }
+    } else if (e.card === "night-witch") {
+      e.spawnTimer -=
+        STEP *
+        (raged ? rage.spawnSpeedMultiplier : 1) *
+        (slowed ? iceWizard.spawnSpeedMultiplier : 1);
+      if (e.spawnTimer <= 1e-8) {
+        e.spawnTimer += nightWitch.spawn.pause;
+        this.emitAudio("summon", e.team, "night-witch", e.id, undefined, {
+          x: e.x,
+          y: e.y,
+        });
+        this.emit("spell", e.team, e.x, e.y, "night-witch", 0, {
+          effect: "summon:night-witch",
+        });
+        for (let i = 0; i < nightWitch.spawn.count; i++) {
+          const side = i - (nightWitch.spawn.count - 1) / 2;
+          this.spawn(
+            "bats",
+            e.team,
+            clamp(e.x + side * nightWitch.spawn.radius * 1.2, 0.6, 17.4),
+            clamp(e.y + (e.team === "blue" ? -0.5 : 0.5), 0.8, 31.2),
+            true,
+            deploymentTime("bats", rulesVersion),
+          );
+        }
+      }
+    }
+  }
+  private resumeStunnedAttack(e: Entity, rulesVersion: number) {
+    if (rulesVersion < 64) delete e.attackPausedByStun;
+    else e.attackPausedByStun = undefined;
+    const pending = e.pendingAttack;
+    e.target = null;
+    if (pending) {
+      const target = resumeAttackTarget(
+        e,
+        e.team === "blue" ? this.redEntities : this.blueEntities,
+      );
+      if (target) {
+        e.target = target.id;
+        if (pending.target !== target.id) pending.retargetedByStun = true;
+        pending.target = target.id;
+      } else this.cancelAttack(e);
+    }
+  }
+  private stepBanditTargetless(e: Entity, hitSpeed: number) {
+    if (e.nativeBanditTargetReset && e.banditRecovery) {
+      advanceBanditRecovery(e.banditRecovery, STEP, hitSpeed, "targetless");
+      resetMovement(e);
+      return;
+    }
+    if (e.nativeBanditCadence && e.banditRecovery?.elapsedMs)
+      e.banditRecovery = undefined;
+    if (e.banditRecovery)
+      advanceBanditRecovery(e.banditRecovery, STEP, hitSpeed, false);
+    resetMovement(e);
+  }
+  private stepBanditDashCheck(
+    e: Entity,
+    target: Entity,
+    hitSpeed: number,
+    committedCycle: boolean,
+  ): boolean {
+    if (
+      e.nativeBanditCadence &&
+      !e.nativeBanditTransitions &&
+      e.banditRecovery?.elapsedMs &&
+      !this.inRange(e, target)
+    )
+      e.banditRecovery = undefined;
+    if (e.dashReentry && this.inRange(e, target)) e.dashReentry = undefined;
+    if (
+      !e.pendingAttack &&
+      !committedCycle &&
+      ((e.nativeBanditTransitions && e.banditRecovery) ||
+        e.dashReentry ||
+        ((e.dashCooldown ?? 0) <= 1e-8 && e.cooldown <= 1e-8))
+    ) {
+      const distance = dist(e, target) - target.radius;
+      const admitted = e.nativeBanditStartup
+        ? !e.dashAttraction && banditChargeInRange(e, target)
+        : distance >= bandit.dash.minimum && distance <= bandit.dash.maximum;
+      if (admitted) {
+        if (e.banditRecovery)
+          advanceBanditRecovery(e.banditRecovery, STEP, hitSpeed, false);
+        if (e.dashReentry) e.dashReentry = undefined;
+        if (e.nativeBanditStartup) {
+          const frameTime = bandit.dash.startup.stepMs / 1000;
+          const before = (this.tick - 1) * STEP;
+          e.dashCharge = {
+            target: target.id,
+            remainingMs: bandit.dash.startup.chargeMs,
+            carry: Math.max(
+              0,
+              before - Math.floor((before + 1e-8) / frameTime) * frameTime,
+            ),
+          };
+          this.advanceBanditCharge(e, target, hitSpeed);
+        } else this.beginBanditDash(e, target);
+        return true;
+      }
+    }
+    if (
+      e.nativeBanditTransitions &&
+      !e.nativeBanditTargetReset &&
+      e.banditRecovery?.elapsedMs &&
+      !committedCycle &&
+      !this.inRange(e, target)
+    )
+      e.banditRecovery = undefined;
+    return false;
+  }
+  private stepBanditInRange(
+    e: Entity,
+    target: Entity,
+    hitSpeed: number,
+    banditCycleReleased: boolean,
+  ): boolean {
+    if (e.nativeBanditOrdinary && !e.banditRecovery && e.cooldown <= 1e-8) {
+      const frameTime = bandit.dash.startup.stepMs / 1000;
+      const before = (this.tick - 1) * STEP;
+      e.banditRecovery = {
+        elapsedMs: 0,
+        reloadMs: 0,
+        carry: Math.max(
+          0,
+          before - Math.floor((before + 1e-8) / frameTime) * frameTime,
+        ),
+        ...(e.nativeBanditTargetReset ? { target: target.id } : {}),
+      };
+    }
+    if (e.banditRecovery) {
+      const continuing =
+        e.nativeBanditCadence && e.banditRecovery.elapsedMs > 0;
+      if (continuing) {
+        if (e.nativeBanditTargetReset)
+          this.previewBanditRecovery(e, e.banditRecovery);
+        const released =
+          !banditCycleReleased &&
+          advanceBanditRecovery(e.banditRecovery, STEP, hitSpeed);
+        if (e.nativeBanditTargetReset && released) {
+          delete e.banditRecovery.animating;
+          e.cooldown = Math.max(
+            0,
+            e.interval - Math.min(e.interval, combatTraits(e).windup),
+          );
+          this.releaseAttack(e, target, chargedAttackDamage(e));
+          resetMovement(e);
+          return true;
+        }
+        this.previewBanditRecovery(e, e.banditRecovery);
+        resetMovement(e);
+        // Keep choosing a target until the next attack's preparation starts.
+        if (!e.banditRecovery.animating) return true;
+      }
+      e.pendingAttack = {
+        target: target.id,
+        damage: chargedAttackDamage(e),
+        remaining: banditRecoveryRemaining(e.banditRecovery, hitSpeed),
+        recovery: e.banditRecovery,
+      };
+      e.banditRecovery = undefined;
+      resetMovement(e);
+      if (!continuing) this.advanceBanditRecoveryAttack(e, hitSpeed);
+      return true;
+    }
+    return false;
+  }
   private updateCombat(
     entityCount = this.entities.length,
     projectileCount = this.projectiles.length,
@@ -3598,6 +4477,7 @@ export class Battle {
     const hasInferno = this.stepHasInferno;
     const now = this.time;
     const entities = this.entities;
+    const entityMeta = this.entityMeta;
     for (let entityIdx = 0; entityIdx < entityCount; entityIdx++) {
       const e = entities[entityIdx];
       if (e.hp <= 0) continue;
@@ -3656,6 +4536,7 @@ export class Battle {
           }
         }
       }
+      const meta = entityMeta[entityIdx];
       const isBandit = hasBandit && e.card === "bandit";
       const isSparky = hasSparky && e.card === "sparky";
       const raged = !!e.rage;
@@ -3700,7 +4581,7 @@ export class Battle {
       }
       if (e.stun > 0) e.stun = nextStun;
       const summoner =
-        hasSummoner && rulesVersion >= 21 ? summonProfile(e.card) : undefined;
+        hasSummoner && rulesVersion >= 21 ? meta?.summon : undefined;
       if (e.deploy > 0) {
         e.deploy -= STEP;
         if (e.card === "electro-wizard" && e.deploy <= 1e-8) {
@@ -3752,96 +4633,26 @@ export class Battle {
         continue;
       }
       if (summoner) {
-        const spawn = advanceSummonClock(e, summoner, STEP *
-          (raged ? rage.spawnSpeedMultiplier : 1) *
-          (slowed ? iceWizard.spawnSpeedMultiplier : 1));
+        const spawn = advanceSummonClock(
+          e,
+          summoner,
+          STEP *
+            (raged ? rage.spawnSpeedMultiplier : 1) *
+            (slowed ? iceWizard.spawnSpeedMultiplier : 1),
+        );
         if (spawn) this.emitSummon(e, summoner, spawn);
         if (e.kind === "building") continue;
       }
-      if (e.kind === "building") {
-        if (e.card === "elixir-collector") {
-          const productionStep = rulesVersion >= 60
-            ? STEP *
-              (raged ? rage.spawnSpeedMultiplier : 1) *
-              (slowed ? iceWizard.spawnSpeedMultiplier : 1)
-            : STEP;
-          e.spawnTimer -= productionStep;
-          if (e.spawnTimer <= 1e-8) {
-            e.spawnTimer += elixirCollector.generateInterval;
-            e.attack = (elixirCollector.frames - elixirCollector.actionFrame - 1) /
-              elixirCollector.fps;
-            this.players[e.team].elixir = Math.min(10,
-              this.players[e.team].elixir + elixirCollector.collectAmount);
-            this.emitAudio("collect", e.team, "elixir-collector", e.id,
-              undefined, { x: e.x, y: e.y });
-          }
-          continue;
-        }
-        if (e.card === "goblin-hut") {
-          e.spawnTimer -= STEP * hitSpeed;
-          if (e.spawnTimer <= 1e-8) {
-            e.spawnTimer += goblinHut.spawnPause;
-            this.spawn("spear-goblins", e.team, e.x,
-              e.y + (e.team === "blue" ? -1 : 1) * goblinHut.spawnRadius,
-              true, 1);
-          }
-          continue;
-        }
-        if (e.card === "tombstone") {
-          e.spawnTimer -= STEP * hitSpeed;
-          if (e.spawnTimer <= 1e-8) {
-            e.spawnTimer += tombstone.spawnPause;
-            this.spawn("skeletons", e.team, e.x,
-              e.y + (e.team === "blue" ? -1 : 1) * tombstone.spawnRadius,
-              true, 1);
-          }
-          continue;
-        }
-        if (e.card === "furnace" || e.card === "barbarian-hut") {
-          const fire = e.card === "furnace";
-          const rules = fire ? furnace : barbarianHut;
-          const unit: CardId = fire ? "fire-spirits" : "barbarians";
-          const deploy = (fire ? furnace.spiritDeployTime : barbarianHut.unitDeployTime) +
-            (rulesVersion < 18
-              ? fire ? furnace.spiritDeployDelay : barbarianHut.unitDeployDelay
-              : 0);
-          if (e.spawnBurst !== undefined) {
-            e.spawnBurst -= STEP * hitSpeed;
-            if (e.spawnBurst <= 1e-8) {
-              e.spawnBurst = undefined;
-              this.spawn(unit, e.team, e.x + 0.22,
-                e.y + (e.team === "blue" ? -1 : 1) * rules.spawnRadius,
-                true, deploy);
-            }
-          }
-          e.spawnTimer -= STEP * hitSpeed;
-          if (e.spawnTimer <= 1e-8) {
-            e.spawnTimer += rules.spawnPause + rules.spawnInterval;
-            e.spawnBurst = rules.spawnInterval;
-            this.spawn(unit, e.team, e.x - 0.22,
-              e.y + (e.team === "blue" ? -1 : 1) * rules.spawnRadius,
-              true, deploy);
-          }
-          continue;
-        }
-        if (e.card === "tesla" && e.burrow && !this.updateTesla(e)) continue;
-      }
-      if (isSparky) {
-        if (e.nativeSparkyPreload) preloadTarget = this.acquireTarget(e);
-        const loadRate = sparkyLoadRate(e,
-          !!preloadTarget && this.inRange(e, preloadTarget), hitSpeed);
-        if (e.nativeSparkyPreload && !e.pendingAttack)
-          e.cooldown = Math.max(0, cooldownBefore - STEP * loadRate);
-        const before = e.sparkyCharge ?? 0;
-        e.sparkyCharge = Math.min(sparky.sourceLoadTime,
-          before + STEP * loadRate);
-        for (const [index, phase] of ["load-1", "load-2", "load-3", "load-ready"].entries()) {
-          const threshold = sparky.sourceLoadTime * (index + 1) / 4;
-          if (before < threshold && e.sparkyCharge >= threshold)
-            this.emitAudio(phase as "load-1" | "load-2" | "load-3" | "load-ready",
-              e.team, "sparky", e.id);
-        }
-      }
+      if (
+        e.kind === "building" &&
+        (rulesVersion < 21 ||
+          e.card === "elixir-collector" ||
+          e.card === "tesla") &&
+        this.stepSpecialBuilding(e, hitSpeed, raged, slowed, rulesVersion)
+      )
+        continue;
+      if (isSparky)
+        preloadTarget = this.stepSparkyPreload(e, meta, cooldownBefore, hitSpeed);
       if (
         hasInferno &&
         (e.card === "inferno-dragon" || e.card === "inferno-tower")
@@ -3849,45 +4660,12 @@ export class Battle {
         this.updateInferno(e, hitSpeed);
         continue;
       }
-      if (rulesVersion < 21 && !summoner && e.card === "witch") {
-        e.spawnTimer -=
-          STEP *
-          (raged ? rage.spawnSpeedMultiplier : 1) *
-          (slowed ? iceWizard.spawnSpeedMultiplier : 1);
-        if (e.spawnTimer <= 0) {
-          e.spawnTimer = 7;
-          this.emitAudio("summon", e.team, audioProfile(e), e.id);
-          for (let i = 0; i < 3; i++)
-            this.spawn(
-              "skeletons",
-              e.team,
-              clamp(e.x + (i - 1) * 0.6, 0.6, 17.4),
-              clamp(e.y + (e.team === "blue" ? -0.8 : 0.8), 0.8, 31.2),
-            );
-        }
-      }
-      if (rulesVersion < 21 && !summoner && e.card === "night-witch") {
-        e.spawnTimer -=
-          STEP *
-          (raged ? rage.spawnSpeedMultiplier : 1) *
-          (slowed ? iceWizard.spawnSpeedMultiplier : 1);
-        if (e.spawnTimer <= 1e-8) {
-          e.spawnTimer += nightWitch.spawn.pause;
-          this.emitAudio("summon", e.team, "night-witch", e.id,
-            undefined, { x: e.x, y: e.y });
-          this.emit("spell", e.team, e.x, e.y, "night-witch", 0,
-            { effect: "summon:night-witch" });
-          for (let i = 0; i < nightWitch.spawn.count; i++) {
-            const side = i - (nightWitch.spawn.count - 1) / 2;
-            this.spawn(
-              "bats", e.team,
-              clamp(e.x + side * nightWitch.spawn.radius * 1.2, 0.6, 17.4),
-              clamp(e.y + (e.team === "blue" ? -0.5 : 0.5), 0.8, 31.2),
-              true, deploymentTime("bats", rulesVersion),
-            );
-          }
-        }
-      }
+      if (
+        rulesVersion < 21 &&
+        !summoner &&
+        (e.card === "witch" || e.card === "night-witch")
+      )
+        this.stepLegacySummoner(e, raged, slowed, rulesVersion);
       if (isBandit && e.dashCharge) {
         const chargingRaw = this.findEntity(e.dashCharge.target);
         const chargingTarget =
@@ -3895,45 +4673,54 @@ export class Battle {
             ? chargingRaw
             : undefined;
         if (this.advanceBanditCharge(e, chargingTarget, hitSpeed)) {
-          if (e.banditRecovery) advanceBanditRecovery(e.banditRecovery, STEP, hitSpeed, false);
+          if (e.banditRecovery)
+            advanceBanditRecovery(e.banditRecovery, STEP, hitSpeed, false);
           continue;
         }
       }
       if (isBandit && e.nativeBanditTargetReset) this.syncBanditReference(e);
       let banditCycleReleased = false;
-      if (e.attackPausedByStun) {
-        if (rulesVersion < 64) delete e.attackPausedByStun;
-        else e.attackPausedByStun = undefined;
-        const pending = e.pendingAttack;
-        e.target = null;
-        if (pending) {
-          const target = resumeAttackTarget(e, e.team === "blue" ? this.redEntities : this.blueEntities);
-          if (target) {
-            e.target = target.id;
-            if (pending.target !== target.id) pending.retargetedByStun = true;
-            pending.target = target.id;
-          } else this.cancelAttack(e);
-        }
-      }
+      if (e.attackPausedByStun) this.resumeStunnedAttack(e, rulesVersion);
       if (e.pendingAttack) {
         const pending = e.pendingAttack;
         const previous = this.findEntity(pending.target);
-        const target = previous && this.validTarget(e, previous) ? previous : undefined;
-        const lost = !!e.nativeLostAttack && (!previous || previous.hp <= 0) &&
+        const target =
+          previous && this.validTarget(e, previous) ? previous : undefined;
+        const lost =
+          !!e.nativeLostAttack &&
+          (!previous || previous.hp <= 0) &&
           (e.nativeLostAttack === "self" || !!pending.lastPoint);
-        const committed = isBandit && e.nativeBanditTransitions && banditOrdinaryCommitted(pending.recovery);
-        if ((!target && !lost) || (target && !committed && !(e.nativePendingRange
-          ? pendingAttackInRange(e, target) : this.inRange(e, target)))) {
-          const waiting = isBandit && e.nativeBanditTransitions && target ? pending.recovery : undefined;
+        const committed =
+          isBandit &&
+          e.nativeBanditTransitions &&
+          banditOrdinaryCommitted(pending.recovery);
+        if (
+          (!target && !lost) ||
+          (target &&
+            !committed &&
+            !(e.nativePendingRange
+              ? pendingAttackInRange(e, target)
+              : this.inRange(e, target)))
+        ) {
+          const waiting =
+            isBandit && e.nativeBanditTransitions && target
+              ? pending.recovery
+              : undefined;
           this.cancelAttack(e);
-          if (waiting) { delete waiting.animating; e.banditRecovery = waiting; }
+          if (waiting) {
+            delete waiting.animating;
+            e.banditRecovery = waiting;
+          }
         } else {
           if (target && e.nativeLostAttack === "point")
             pending.lastPoint = { x: target.x, y: target.y };
           if (pending.recovery) {
             if (!this.advanceBanditRecoveryAttack(e, hitSpeed)) continue;
             // Resume the shared ordinary cadence from its post-windup phase.
-            e.cooldown = Math.max(0, e.interval - Math.min(e.interval, combatTraits(e).windup));
+            e.cooldown = Math.max(
+              0,
+              e.interval - Math.min(e.interval, combatTraits(e).windup),
+            );
           } else {
             pending.remaining -= STEP * hitSpeed;
             if (pending.remaining > 1e-8) continue;
@@ -3944,116 +4731,94 @@ export class Battle {
             banditCycleReleased = true;
           }
           e.pendingAttack = undefined;
-          this.releaseAttack(e, target, pending.damage,
-            e.nativeLostAttack === "self" ? e : pending.lastPoint);
+          this.releaseAttack(
+            e,
+            target,
+            pending.damage,
+            e.nativeLostAttack === "self" ? e : pending.lastPoint,
+          );
         }
       }
-      if (isBandit && e.nativeBanditTransitions && banditCycleReleased) { resetMovement(e); continue; }
-      const target = isSparky && e.nativeSparkyPreload ? preloadTarget : this.acquireTarget(e);
-      if (isBandit && e.nativeBanditTargetReset && e.banditRecovery)
-        bindBanditRecovery(e.banditRecovery, target?.id, !!target && this.inRange(e, target));
-      if (!target) {
-        if (isBandit) {
-          if (e.nativeBanditTargetReset && e.banditRecovery) {
-            advanceBanditRecovery(e.banditRecovery, STEP, hitSpeed, "targetless");
-            resetMovement(e);
-            continue;
-          }
-          if (e.nativeBanditCadence && e.banditRecovery?.elapsedMs) e.banditRecovery = undefined;
-          if (e.banditRecovery) advanceBanditRecovery(e.banditRecovery, STEP, hitSpeed, false);
-        }
+      if (isBandit && e.nativeBanditTransitions && banditCycleReleased) {
         resetMovement(e);
         continue;
       }
-      const committedCycle = isBandit && e.nativeBanditTransitions && banditOrdinaryCommitted(e.banditRecovery);
-      if (isBandit) {
-        if (e.nativeBanditCadence && !e.nativeBanditTransitions && e.banditRecovery?.elapsedMs && !this.inRange(e, target))
-          e.banditRecovery = undefined;
-        if (e.dashReentry && this.inRange(e, target)) e.dashReentry = undefined;
-        if (!e.pendingAttack && !committedCycle &&
-            ((e.nativeBanditTransitions && e.banditRecovery) || e.dashReentry || ((e.dashCooldown ?? 0) <= 1e-8 && e.cooldown <= 1e-8))) {
-          const distance = dist(e, target) - target.radius;
-          const admitted = e.nativeBanditStartup
-            ? !e.dashAttraction && banditChargeInRange(e, target)
-            : distance >= bandit.dash.minimum && distance <= bandit.dash.maximum;
-          if (admitted) {
-            if (e.banditRecovery) advanceBanditRecovery(e.banditRecovery, STEP, hitSpeed, false);
-            if (e.dashReentry) e.dashReentry = undefined;
-            if (e.nativeBanditStartup) {
-              const frameTime = bandit.dash.startup.stepMs / 1000;
-              const before = (this.tick - 1) * STEP;
-              e.dashCharge = { target: target.id, remainingMs: bandit.dash.startup.chargeMs,
-                carry: Math.max(0, before - Math.floor((before + 1e-8) / frameTime) * frameTime) };
-              this.advanceBanditCharge(e, target, hitSpeed);
-            } else this.beginBanditDash(e, target);
-            continue;
-          }
-        }
-        if (e.nativeBanditTransitions && !e.nativeBanditTargetReset && e.banditRecovery?.elapsedMs && !committedCycle && !this.inRange(e, target))
-          e.banditRecovery = undefined;
+      const target =
+        isSparky && e.nativeSparkyPreload
+          ? preloadTarget
+          : this.acquireTarget(e, meta);
+      if (isBandit && e.nativeBanditTargetReset && e.banditRecovery)
+        bindBanditRecovery(
+          e.banditRecovery,
+          target?.id,
+          !!target && this.inRange(e, target),
+        );
+      if (!target) {
+        if (isBandit) this.stepBanditTargetless(e, hitSpeed);
+        else resetMovement(e);
+        continue;
       }
+      const committedCycle =
+        isBandit &&
+        !!e.nativeBanditTransitions &&
+        banditOrdinaryCommitted(e.banditRecovery);
+      if (
+        isBandit &&
+        this.stepBanditDashCheck(e, target, hitSpeed, committedCycle)
+      )
+        continue;
       if (this.inRange(e, target) || committedCycle) {
-        if (isBandit) {
-          if (e.nativeBanditOrdinary && !e.banditRecovery && e.cooldown <= 1e-8) {
-            const frameTime = bandit.dash.startup.stepMs / 1000;
-            const before = (this.tick - 1) * STEP;
-            e.banditRecovery = { elapsedMs: 0, reloadMs: 0,
-              carry: Math.max(0, before - Math.floor((before + 1e-8) / frameTime) * frameTime),
-              ...(e.nativeBanditTargetReset ? { target: target.id } : {}) };
-          }
-          if (e.banditRecovery) {
-            const continuing = e.nativeBanditCadence && e.banditRecovery.elapsedMs > 0;
-            if (continuing) {
-              if (e.nativeBanditTargetReset) this.previewBanditRecovery(e, e.banditRecovery);
-              const released = !banditCycleReleased && advanceBanditRecovery(e.banditRecovery, STEP, hitSpeed);
-              if (e.nativeBanditTargetReset && released) {
-                delete e.banditRecovery.animating;
-                e.cooldown = Math.max(0, e.interval - Math.min(e.interval, combatTraits(e).windup));
-                this.releaseAttack(e, target, chargedAttackDamage(e));
-                resetMovement(e);
-                continue;
-              }
-              this.previewBanditRecovery(e, e.banditRecovery);
-              resetMovement(e);
-              // Keep choosing a target until the next attack's preparation starts.
-              if (!e.banditRecovery.animating) continue;
-            }
-            e.pendingAttack = { target: target.id, damage: chargedAttackDamage(e),
-              remaining: banditRecoveryRemaining(e.banditRecovery, hitSpeed), recovery: e.banditRecovery };
-            e.banditRecovery = undefined;
-            resetMovement(e);
-            if (!continuing) this.advanceBanditRecoveryAttack(e, hitSpeed);
-            continue;
-          }
-        }
+        if (
+          isBandit &&
+          this.stepBanditInRange(e, target, hitSpeed, banditCycleReleased)
+        )
+          continue;
         if (e.cooldown <= 1e-8) {
           const damage = chargedAttackDamage(e);
           resetMovement(e);
           e.cooldown = e.interval;
           e.attack = e.interval;
-          const windup =
-            e.card === "tower"
+          const windup = meta
+            ? meta.windup
+            : e.card === "tower"
               ? e.king
                 ? KING_PROFILE_META.windup
                 : PRINCESS_PROFILE_META.windup
               : CARD_META[e.card].windup;
-          e.pendingAttack = {
-            target: target.id,
-            remaining: Math.max(STEP, Math.min(e.interval, windup)),
-            damage,
-            ...(e.nativeLostAttack === "point" ? { lastPoint: { x: target.x, y: target.y } } : {}),
-          };
+          const remaining = Math.max(STEP, Math.min(e.interval, windup));
+          e.pendingAttack =
+            e.nativeLostAttack === "point"
+              ? {
+                  target: target.id,
+                  remaining,
+                  damage,
+                  lastPoint: { x: target.x, y: target.y },
+                }
+              : {
+                  target: target.id,
+                  remaining,
+                  damage,
+                };
           this.beginAudio(e);
         }
       } else if (e.kind === "troop") {
-        if (isBandit && e.banditRecovery) advanceBanditRecovery(e.banditRecovery, STEP, hitSpeed, false, !!e.nativeBanditTargetReset);
+        if (isBandit && e.banditRecovery)
+          advanceBanditRecovery(
+            e.banditRecovery,
+            STEP,
+            hitSpeed,
+            false,
+            !!e.nativeBanditTargetReset,
+          );
         const prevX = e.x,
           prevY = e.y;
         advanceMovement(e, target);
         if (e.x !== prevX || e.y !== prevY) this.syncStepPosition(e, entityIdx);
       }
     }
-    this.updateProjectiles(rulesVersion >= 43 ? projectileCount : this.projectiles.length);
+    this.updateProjectiles(
+      rulesVersion >= 43 ? projectileCount : this.projectiles.length,
+    );
   }
   private retainBanditRecovery(e: Entity, clock: BanditRecoveryClock, removed: boolean) {
     this.cancelAttack(e);
@@ -4859,6 +5624,7 @@ export class Battle {
           if (p.slow) {
             e.slow ??= { remaining: 0 };
             e.slow.remaining = Math.max(e.slow.remaining, p.slow);
+            this.stepHasBuffed = true;
           }
           if (p.knockback) this.knockback(e, point, p.knockback);
         }
@@ -4957,23 +5723,16 @@ export class Battle {
     const rs = this.sepR;
     let maxR = 0;
     let minR = Infinity;
-    for (let i = 0; i < len; i++) {
-      const e = group[i];
-      const r = e.radius;
-      xs[i] = e.x;
-      ys[i] = e.y;
-      rs[i] = r;
-      if (r > maxR) maxR = r;
-      if (r < minR) minR = r;
-    }
     if (len >= 20) {
       const words = (len + 31) >>> 5;
-      if (this.sepXMask.length < 18 * words) {
-        this.sepXMask = new Uint32Array(18 * words);
-        this.sepYMask = new Uint32Array(32 * words);
+      const xMaskSize = words * 18;
+      const yMaskSize = words << 5;
+      if (this.sepXMask.length < xMaskSize) {
+        this.sepXMask = new Uint32Array(xMaskSize);
+        this.sepYMask = new Uint32Array(yMaskSize);
       } else {
-        this.sepXMask.fill(0, 0, 18 * words);
-        this.sepYMask.fill(0, 0, 32 * words);
+        this.sepXMask.fill(0, 0, xMaskSize);
+        this.sepYMask.fill(0, 0, yMaskSize);
       }
       if (this.sepXOcc.length < words) {
         this.sepXOcc = new Uint32Array(words);
@@ -4989,8 +5748,15 @@ export class Battle {
       const cellX = this.sepCellX;
       const cellY = this.sepCellY;
       for (let i = 0; i < len; i++) {
-        const x = xs[i],
-          y = ys[i];
+        const e = group[i];
+        const x = e.x;
+        const y = e.y;
+        const r = e.radius;
+        xs[i] = x;
+        ys[i] = y;
+        rs[i] = r;
+        if (r > maxR) maxR = r;
+        if (r < minR) minR = r;
         const cx = x < 0 ? 0 : x >= 18 ? 17 : x | 0;
         const cy = y < 0 ? 0 : y >= 32 ? 31 : y | 0;
         cellX[i] = cx;
@@ -4998,7 +5764,7 @@ export class Battle {
         const w = i >>> 5;
         const bit = 1 << (i & 31);
         xMask[w * 18 + cx] |= bit;
-        yMask[w * 32 + cy] |= bit;
+        yMask[(w << 5) + cy] |= bit;
         xOcc[w] |= 1 << cx;
         yOcc[w] |= 1 << cy;
       }
@@ -5008,31 +5774,37 @@ export class Battle {
       for (let i = 0; i < len - 1; i++) {
         const ar = rs[i];
         const arMaxMin = uniform ? uniformMin : (ar + maxR) * 0.86;
+        const pad = arMaxMin + 1e-9;
         let ax = xs[i];
         let ay = ys[i];
         let a: Entity | undefined;
-        let x0 = ax - arMaxMin < 0 ? 0 : ax - arMaxMin >= 18 ? 17 : (ax - arMaxMin) | 0;
-        let x1 = ax + arMaxMin < 0 ? 0 : ax + arMaxMin >= 18 ? 17 : (ax + arMaxMin) | 0;
-        let y0 = ay - arMaxMin < 0 ? 0 : ay - arMaxMin >= 32 ? 31 : (ay - arMaxMin) | 0;
-        let y1 = ay + arMaxMin < 0 ? 0 : ay + arMaxMin >= 32 ? 31 : (ay + arMaxMin) | 0;
+        const axm = ax - pad;
+        const axp = ax + pad;
+        const aym = ay - pad;
+        const ayp = ay + pad;
+        let x0 = axm < 0 ? 0 : axm >= 18 ? 17 : axm | 0;
+        let x1 = axp < 0 ? 0 : axp >= 18 ? 17 : axp | 0;
+        let y0 = aym < 0 ? 0 : aym >= 32 ? 31 : aym | 0;
+        let y1 = ayp < 0 ? 0 : ayp >= 32 ? 31 : ayp | 0;
         let xRangeMask = (0xffffffff >>> (31 - x1)) & (~0 << x0);
         let yRangeMask = (0xffffffff >>> (31 - y1)) & (~0 << y0);
         const startWord = i >>> 5;
         const startBit = i & 31;
         for (let w = startWord; w < words; w++) {
           if (w === startWord && startBit === 31) continue;
-          const ySpan = y1 - y0;
-          const yOff = w * 32;
+          let occY = yOcc[w] & yRangeMask;
+          if (occY === 0) continue;
+          let occX = xOcc[w] & xRangeMask;
+          if (occX === 0) continue;
+          const yOff = w << 5;
           let ym: number;
-          if (ySpan === 0) {
-            ym = yMask[yOff + y0];
-          } else if (ySpan === 1) {
+          if ((occY & (occY - 1)) === 0) {
+            ym = yMask[yOff + 31 - Math.clz32(occY)];
+          } else if (y1 - y0 === 1) {
             ym = yMask[yOff + y0] | yMask[yOff + y1];
-          } else if (ySpan === 2) {
+          } else if (y1 - y0 === 2) {
             ym = yMask[yOff + y0] | yMask[yOff + y0 + 1] | yMask[yOff + y1];
           } else {
-            let occY = yOcc[w] & yRangeMask;
-            if (occY === 0) continue;
             ym = 0;
             while (occY !== 0) {
               const lo = occY & -occY;
@@ -5042,18 +5814,15 @@ export class Battle {
           }
           if (w === startWord) ym &= (~0) << (startBit + 1);
           if (ym === 0) continue;
-          const xSpan = x1 - x0;
           const xOff = w * 18;
           let xm: number;
-          if (xSpan === 0) {
-            xm = xMask[xOff + x0];
-          } else if (xSpan === 1) {
+          if ((occX & (occX - 1)) === 0) {
+            xm = xMask[xOff + 31 - Math.clz32(occX)];
+          } else if (x1 - x0 === 1) {
             xm = xMask[xOff + x0] | xMask[xOff + x1];
-          } else if (xSpan === 2) {
+          } else if (x1 - x0 === 2) {
             xm = xMask[xOff + x0] | xMask[xOff + x0 + 1] | xMask[xOff + x1];
           } else {
-            let occX = xOcc[w] & xRangeMask;
-            if (occX === 0) continue;
             xm = 0;
             while (occX !== 0) {
               const lo = occX & -occX;
@@ -5074,10 +5843,14 @@ export class Battle {
             const by = ys[j];
             const dyRaw = ay - by;
             if (dyRaw >= arMaxMin || dyRaw <= -arMaxMin) continue;
-            const min = uniform ? uniformMin : (ar + rs[j]) * 0.86;
-            if (!uniform && (dxRaw >= min || dxRaw <= -min || dyRaw >= min || dyRaw <= -min))
-              continue;
-            const minSq = uniform ? uniformMinSq : min * min * (1 + 1e-12);
+            let min = arMaxMin;
+            let minSq = uniformMinSq;
+            if (!uniform) {
+              min = (ar + rs[j]) * 0.86;
+              if (dxRaw >= min || dxRaw <= -min || dyRaw >= min || dyRaw <= -min)
+                continue;
+              minSq = min * min * (1 + 1e-12);
+            }
             if (dxRaw * dxRaw + dyRaw * dyRaw > minSq) continue;
             const d = Math.hypot(dxRaw, dyRaw);
             const coincident = d <= 0.001 && nativeArmy;
@@ -5116,10 +5889,14 @@ export class Battle {
                 yOcc[w] |= 1 << ncyJ;
                 cellY[j] = ncyJ;
               }
-              const nx0 = ax - arMaxMin < 0 ? 0 : ax - arMaxMin >= 18 ? 17 : (ax - arMaxMin) | 0;
-              const nx1 = ax + arMaxMin < 0 ? 0 : ax + arMaxMin >= 18 ? 17 : (ax + arMaxMin) | 0;
-              const ny0 = ay - arMaxMin < 0 ? 0 : ay - arMaxMin >= 32 ? 31 : (ay - arMaxMin) | 0;
-              const ny1 = ay + arMaxMin < 0 ? 0 : ay + arMaxMin >= 32 ? 31 : (ay + arMaxMin) | 0;
+              const naxm = ax - pad;
+              const naxp = ax + pad;
+              const naym = ay - pad;
+              const nayp = ay + pad;
+              const nx0 = naxm < 0 ? 0 : naxm >= 18 ? 17 : naxm | 0;
+              const nx1 = naxp < 0 ? 0 : naxp >= 18 ? 17 : naxp | 0;
+              const ny0 = naym < 0 ? 0 : naym >= 32 ? 31 : naym | 0;
+              const ny1 = nayp < 0 ? 0 : nayp >= 32 ? 31 : nayp | 0;
               if (nx0 !== x0 || nx1 !== x1 || ny0 !== y0 || ny1 !== y1) {
                 x0 = nx0;
                 x1 = nx1;
@@ -5160,6 +5937,15 @@ export class Battle {
         }
       }
       return;
+    }
+    for (let i = 0; i < len; i++) {
+      const e = group[i];
+      const r = e.radius;
+      xs[i] = e.x;
+      ys[i] = e.y;
+      rs[i] = r;
+      if (r > maxR) maxR = r;
+      if (r < minR) minR = r;
     }
     if (minR === maxR) {
       const min = (maxR + maxR) * 0.86;
@@ -5272,13 +6058,15 @@ export class Battle {
       bldgMaxY = -Infinity,
       topBldgMaxY = -Infinity,
       botBldgMinY = Infinity;
+    const hasBandit = !this.stepActive || this.stepHasBandit;
+    const hasBurrow = !this.stepActive || this.stepHasBurrow;
     const entities = this.entities;
     for (let i = 0; i < entities.length; i++) {
       const e = entities[i];
       if (e.hp <= 0) continue;
       if (e.kind === "troop") {
         if (e.deploy > 0) continue;
-        const isDashingBandit = e.card === "bandit" && !!e.dash;
+        const isDashingBandit = hasBandit && e.card === "bandit" && !!e.dash;
         if (!e.air && !isDashingBandit) units[unitCount++] = e;
         // The archived ram has IgnorePushback: it must pass through defenders
         // rather than become trapped behind one in front of its building.
@@ -5286,7 +6074,7 @@ export class Battle {
           if (e.air) air[airCount++] = e;
           else ground[groundCount++] = e;
         }
-      } else if (e.card !== "tesla" || !this.isHidden(e)) {
+      } else if (!hasBurrow || e.card !== "tesla" || !this.isHidden(e)) {
         if (buildingCount >= bldgX.length) {
           const cap = bldgX.length * 2;
           const nx = new Float64Array(cap),
@@ -5432,6 +6220,7 @@ export class Battle {
           victim.slow ??= { remaining: 0 };
           victim.slow.remaining = Math.max(victim.slow.remaining,
             iceGolem.slowDuration);
+          this.stepHasBuffed = true;
         }
       }
     }

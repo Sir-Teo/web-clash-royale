@@ -34,56 +34,77 @@ type NativeEffect =
 // Two native Zaps plus a full Skeleton Army swarm schedule 1,028 particles.
 // Keep the cap bounded while retaining every authored fragment in that scene.
 const MAX_NATIVE_PARTICLES = 1280;
+const DEPLOYMENT_EFFECT_MAP: Record<string, DeploymentEffect> = Object.create(null);
+for (const card in definitions.deployments)
+  DEPLOYMENT_EFFECT_MAP[card] = `deploy:${card as DeploymentCard}`;
+
+const IMPACT_EFFECT_MAP: Record<string, ImpactEffect> = Object.create(null);
+for (const key in definitions.impacts) {
+  IMPACT_EFFECT_MAP[key] = key as ImpactEffect;
+  if (key.startsWith("hit:")) {
+    const bare = key.slice(4);
+    if (!Object.hasOwn(definitions.impacts, bare))
+      IMPACT_EFFECT_MAP[bare] = key as ImpactEffect;
+  }
+}
+if (IMPACT_EFFECT_MAP.musketeer)
+  IMPACT_EFFECT_MAP["three-musketeers"] = IMPACT_EFFECT_MAP.musketeer;
+if (IMPACT_EFFECT_MAP.minions)
+  IMPACT_EFFECT_MAP["minion-horde"] = IMPACT_EFFECT_MAP.minions;
+
+const LAUNCH_EFFECT_MAP: Record<string, LaunchEffect> = Object.create(null);
+for (const card in definitions.launches)
+  LAUNCH_EFFECT_MAP[card] = `launch:${card as keyof typeof definitions.launches}`;
+
+const MOVEMENT_EFFECT_MAP: Record<string, MovementEffect> = Object.create(null);
+for (const card in definitions.movements)
+  MOVEMENT_EFFECT_MAP[card] = `move:${card as keyof typeof definitions.movements}`;
+
+const CONTINUOUS_EFFECT_MAP: Record<string, ContinuousEffect> = Object.create(null);
+for (const card in definitions.continuities)
+  CONTINUOUS_EFFECT_MAP[card] = `continuous:${card as keyof typeof definitions.continuities}`;
+
+const CHARGE_EFFECT_MAP: Record<string, ChargeEffect> = Object.create(null);
+for (const card in definitions.charges)
+  CHARGE_EFFECT_MAP[card] = `charge:${card as keyof typeof definitions.charges}`;
+
+const LANDING_EFFECT_MAP: Record<string, LandingEffect> = Object.create(null);
+for (const card in definitions.landings)
+  LANDING_EFFECT_MAP[card] = `land:${card as keyof typeof definitions.landings}`;
+
+const DEATH_EFFECT_MAP: Record<string, DeathEffect> = Object.create(null);
+for (const key in definitions.effects)
+  DEATH_EFFECT_MAP[key] = key as DeathEffect;
+
 export function deploymentEffect(card: string): DeploymentEffect | undefined {
-  return Object.hasOwn(definitions.deployments, card)
-    ? `deploy:${card as DeploymentCard}`
-    : undefined;
+  return DEPLOYMENT_EFFECT_MAP[card];
 }
 // Historical local replays label swarm bodies by their card; the archived
 // roster labels them by the underlying actor. Both use the same native hit.
 export function impactEffect(card: string): ImpactEffect | undefined {
-  card =
-    card === "three-musketeers"
-      ? "musketeer"
-      : card === "minion-horde"
-        ? "minions"
-        : card;
-  const key = Object.hasOwn(definitions.impacts, card) ? card : `hit:${card}`;
-  return Object.hasOwn(definitions.impacts, key)
-    ? (key as ImpactEffect)
-    : undefined;
+  return IMPACT_EFFECT_MAP[card];
 }
 export function launchEffect(card: string): LaunchEffect | undefined {
-  return Object.hasOwn(definitions.launches, card)
-    ? `launch:${card as keyof typeof definitions.launches}`
-    : undefined;
+  return LAUNCH_EFFECT_MAP[card];
 }
 export function movementEffect(card: string): MovementEffect | undefined {
-  return Object.hasOwn(definitions.movements, card)
-    ? `move:${card as keyof typeof definitions.movements}`
-    : undefined;
+  return MOVEMENT_EFFECT_MAP[card];
 }
 export function continuousEffect(card: string): ContinuousEffect | undefined {
-  return Object.hasOwn(definitions.continuities, card)
-    ? `continuous:${card as keyof typeof definitions.continuities}`
-    : undefined;
+  return CONTINUOUS_EFFECT_MAP[card];
 }
 export function chargeEffect(card: string): ChargeEffect | undefined {
-  return Object.hasOwn(definitions.charges, card)
-    ? `charge:${card as keyof typeof definitions.charges}`
-    : undefined;
+  return CHARGE_EFFECT_MAP[card];
 }
 export function landingEffect(card: string): LandingEffect | undefined {
-  return Object.hasOwn(definitions.landings, card)
-    ? `land:${card as keyof typeof definitions.landings}`
-    : undefined;
+  return LANDING_EFFECT_MAP[card];
 }
 export function deathEffect(
   card: string,
   king = false,
 ): DeathEffect | undefined {
   const key = card === "tower" ? (king ? "king" : "tower") : card;
-  return key in definitions.effects ? (key as DeathEffect) : undefined;
+  return DEATH_EFFECT_MAP[key];
 }
 export interface DebrisPlan {
   component: number;
@@ -101,6 +122,7 @@ export interface DebrisPlan {
   ground: boolean;
   layer: string;
   scale: number;
+  speed?: number;
 }
 // Cosmetic RNG is separate from Battle's RNG and is stable during replay.
 export function destructionPlan(
@@ -175,6 +197,8 @@ export function destructionPlan(
       if (i) delay += between(emitter.interval);
       const cosA = Math.cos(angle),
         sinA = Math.sin(angle);
+      const vx = cosA * speed,
+        vz = sinA * speed;
       result.push({
         component: componentIndex,
         emitter,
@@ -187,10 +211,11 @@ export function destructionPlan(
         life: between(emitter.life),
         x: cosA * radius,
         z: sinA * radius,
-        vx: cosA * speed,
-        vz: sinA * speed,
+        vx,
+        vz,
         vy: between(emitter.verticalSpeed),
         tailDelay: Math.floor(tailMin + tailRandom() * tailSpan) / 1000,
+        ...(emitter.inertia ? { speed: Math.hypot(vx, vz) } : {}),
       });
     }
   }
@@ -217,7 +242,7 @@ function debrisPoseInto(p: DebrisPlan, age: number, out: DebrisPose) {
   if (e.inertia) {
     const steps = Math.floor(t / step + 1e-9);
     motionTime = steps * step;
-    const speed = Math.hypot(p.vx, p.vz);
+    const speed = p.speed ?? Math.hypot(p.vx, p.vz);
     const movingSteps = Math.min(
       steps,
       Math.max(0, Math.ceil(speed / (e.inertia * step)) - 1),
@@ -323,8 +348,6 @@ export class DestructionEffects {
   private delayedVec = new T.Vector3();
   private invViewQuat = new T.Quaternion();
   private tailQuat = new T.Quaternion();
-  private matrix = new T.Matrix4();
-  private childRotation = new T.Matrix4();
   private poseOut: DebrisPose = { x: 0, y: 0, z: 0, scale: 0, opacity: 0 };
   private delayedPoseOut: DebrisPose = { x: 0, y: 0, z: 0, scale: 0, opacity: 0 };
   private tailOut: ParticleTailOut = {
@@ -480,9 +503,15 @@ export class DestructionEffects {
     if (!batch) {
       const asset = this.library.asset!;
       const capacity = Math.max(8, 2 ** Math.ceil(Math.log2(count)));
-      // Each batch owns its geometry/instance attributes. Native frame geometry
-      // and textures remain reusable by projectiles and other effects.
-      const geometry = spriteGeometry(asset, frame).clone();
+      // Share static source vertex/index buffers from spriteGeometry so each
+      // particle batch only owns its dynamic per-instance particleOpacity buffer.
+      const source = spriteGeometry(asset, frame);
+      const geometry = new T.BufferGeometry();
+      const srcAttrs = source.attributes;
+      for (const name in srcAttrs) geometry.attributes[name] = srcAttrs[name];
+      geometry.index = source.index;
+      geometry.groups = source.groups;
+      geometry.boundingSphere = source.boundingSphere;
       geometry.userData.shared = true; // DestructionEffects owns this lifecycle.
       const opacity = new T.InstancedBufferAttribute(
         new Float32Array(capacity),
@@ -515,7 +544,9 @@ export class DestructionEffects {
       return;
     this.dirty = false;
     this.viewQuaternion.copy(camera.quaternion);
-    this.tails = { active: 0, stretched: 0, maxStretch: 1 };
+    this.tails.active = 0;
+    this.tails.stretched = 0;
+    this.tails.maxStretch = 1;
     if (!this.particles.length && !this.batches.size) return;
     let liveCount = 0;
     const particles = this.particles;
@@ -651,8 +682,6 @@ export class DestructionEffects {
       inst.depth = position.dot(normal);
       group.instances.push(inst);
     }
-    const matrix = this.matrix,
-      childRotation = this.childRotation;
     for (let g = 0; g < activeGroups.length; g++) {
       const group = activeGroups[g];
       const instances = group.instances;
@@ -666,13 +695,70 @@ export class DestructionEffects {
       );
       // Transparent instances are drawn from far to near within each native frame.
       if (count > 1) instances.sort(compareInstanceDepth);
+      const matArr = batch.mesh.instanceMatrix.array as Float32Array;
+      const opArr = batch.opacity.array as Float32Array;
       for (let i = 0; i < count; i++) {
         const instance = instances[i];
-        matrix.compose(instance.position, instance.quaternion, instance.scale);
-        if (instance.childAngle)
-          matrix.multiply(childRotation.makeRotationZ(instance.childAngle));
-        batch.mesh.setMatrixAt(i, matrix);
-        batch.opacity.setX(i, instance.opacity);
+        const q = instance.quaternion;
+        const s = instance.scale;
+        const pos = instance.position;
+        const qx = q.x,
+          qy = q.y,
+          qz = q.z,
+          qw = q.w;
+        const x2 = qx + qx,
+          y2 = qy + qy,
+          z2 = qz + qz;
+        const xx = qx * x2,
+          xy = qx * y2,
+          xz = qx * z2;
+        const yy = qy * y2,
+          yz = qy * z2,
+          zz = qz * z2;
+        const wx = qw * x2,
+          wy = qw * y2,
+          wz = qw * z2;
+        const sx = s.x,
+          sy = s.y,
+          sz = s.z;
+        let m0 = (1 - (yy + zz)) * sx;
+        let m1 = (xy + wz) * sx;
+        let m2 = (xz - wy) * sx;
+        let m4 = (xy - wz) * sy;
+        let m5 = (1 - (xx + zz)) * sy;
+        let m6 = (yz + wx) * sy;
+        const angle = instance.childAngle;
+        if (angle) {
+          const c = Math.cos(angle);
+          const si = Math.sin(angle);
+          const n0 = m0 * c + m4 * si;
+          const n1 = m1 * c + m5 * si;
+          const n2 = m2 * c + m6 * si;
+          m4 = m4 * c - m0 * si;
+          m5 = m5 * c - m1 * si;
+          m6 = m6 * c - m2 * si;
+          m0 = n0;
+          m1 = n1;
+          m2 = n2;
+        }
+        const o = i * 16;
+        matArr[o] = m0;
+        matArr[o + 1] = m1;
+        matArr[o + 2] = m2;
+        matArr[o + 3] = 0;
+        matArr[o + 4] = m4;
+        matArr[o + 5] = m5;
+        matArr[o + 6] = m6;
+        matArr[o + 7] = 0;
+        matArr[o + 8] = (xz + wy) * sz;
+        matArr[o + 9] = (yz - wx) * sz;
+        matArr[o + 10] = (1 - (xx + yy)) * sz;
+        matArr[o + 11] = 0;
+        matArr[o + 12] = pos.x;
+        matArr[o + 13] = pos.y;
+        matArr[o + 14] = pos.z;
+        matArr[o + 15] = 1;
+        opArr[i] = instance.opacity;
       }
       batch.mesh.count = count;
       batch.mesh.visible = true;
@@ -705,7 +791,14 @@ export class DestructionEffects {
   }
   private removeBatch(key: number, batch: Batch) {
     this.scene.remove(batch.mesh);
-    batch.mesh.geometry.dispose();
+    // Detach shared static attributes before disposing so Three.js only frees
+    // this batch's owned particleOpacity attribute and leaves cached sprite buffers intact.
+    const geometry = batch.mesh.geometry;
+    geometry.index = null;
+    for (const name in geometry.attributes) {
+      if (name !== "particleOpacity") delete geometry.attributes[name];
+    }
+    geometry.dispose();
     batch.mesh.dispose();
     this.batches.delete(key);
   }
@@ -718,6 +811,8 @@ export class DestructionEffects {
     this.particles = [];
     this.clock = 0;
     this.dirty = false;
-    this.tails = { active: 0, stretched: 0, maxStretch: 1 };
+    this.tails.active = 0;
+    this.tails.stretched = 0;
+    this.tails.maxStretch = 1;
   }
 }

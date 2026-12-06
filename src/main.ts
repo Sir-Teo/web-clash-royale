@@ -7,7 +7,25 @@ import { exportFileName } from "./game/export-name";
 import { NativeConnectionWarning } from "./ui/connection";
 import { OfflineUpdates } from "./ui/offline-updates";
 import { ModalFocus } from "./ui/modal-focus";
-import { cardDetails } from "./ui/card-details";
+let cardDetailsFn: typeof import("./ui/card-details").cardDetails | null = null;
+let cardDetailsLoad: Promise<typeof import("./ui/card-details").cardDetails> | null =
+  null;
+function ensureCardDetails() {
+  if (cardDetailsFn) return Promise.resolve(cardDetailsFn);
+  if (!cardDetailsLoad) {
+    cardDetailsLoad = import("./ui/card-details").then(
+      (mod) => {
+        cardDetailsFn = mod.cardDetails;
+        return mod.cardDetails;
+      },
+      (err) => {
+        cardDetailsLoad = null;
+        throw err;
+      },
+    );
+  }
+  return cardDetailsLoad;
+}
 import { replayDeckUsage } from "./ui/replay-deck-usage";
 import { replayCardPlays } from "./ui/replay-card-plays";
 import { dailyPractice, recordedDailyDate, dailyPracticeResults } from "./ui/daily-practice";
@@ -695,6 +713,7 @@ function modal(
   wakeFrame();
 }
 function closeModal() {
+  cardModalRequest++;
   const revealDeck = screen === "lobby" && !!modalKey;
   const wasResult = modalKey === "result";
   const wasPause = modalKey === "pause";
@@ -3247,6 +3266,7 @@ function showPracticeOpponents() {
   }
   updateOpponent();
 }
+let cardModalRequest = 0;
 function showCard(
   id: CardId,
   back?: () => void,
@@ -3259,25 +3279,33 @@ function showCard(
     opener?: HTMLElement;
   } = {},
 ) {
-  const c = CARD_MAP[id];
-  const details = cardDetails(id);
-  const action = back
-    ? `<button class="secondary-button" id="card-back">${icon("arrow-right")} ${esc(backLabel)}</button>`
-    : screen === "lobby"
-      ? `<button class="secondary-button" id="card-edit-deck">${icon("layers-2")} Open deck builder</button>`
-      : "";
-  modal(
-    c.name,
-    `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-native-card="${id}" data-card-variant="deck">${nativeCardArt}<img src="${cardArt(id)}" alt="${c.name}"/><span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${c.description}</p><span class="level-pill">CURRENT ARENA STATS · LEVEL 11</span></div></div><div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}</div>` : ""}`,
-    "card",
-    false,
-    opener,
-  );
-  const trial = document.querySelector<HTMLElement>("#try-card-practice");
-  if (trial) trial.onclick = () => showCardTrial(id, trial);
-  if (back) $("#card-back").onclick = back;
-  else if (screen === "lobby")
-    $("#card-edit-deck").onclick = () => showDeckBuilder();
+  const req = ++cardModalRequest;
+  const renderCardModal = (
+    resolveDetails: typeof import("./ui/card-details").cardDetails,
+  ) => {
+    if (req !== cardModalRequest) return;
+    const c = CARD_MAP[id];
+    const details = resolveDetails(id);
+    const action = back
+      ? `<button class="secondary-button" id="card-back">${icon("arrow-right")} ${esc(backLabel)}</button>`
+      : screen === "lobby"
+        ? `<button class="secondary-button" id="card-edit-deck">${icon("layers-2")} Open deck builder</button>`
+        : "";
+    modal(
+      c.name,
+      `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-native-card="${id}" data-card-variant="deck">${nativeCardArt}<img src="${cardArt(id)}" alt="${c.name}"/><span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${c.description}</p><span class="level-pill">CURRENT ARENA STATS · LEVEL 11</span></div></div><div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}</div>` : ""}`,
+      "card",
+      false,
+      opener,
+    );
+    const trial = document.querySelector<HTMLElement>("#try-card-practice");
+    if (trial) trial.onclick = () => showCardTrial(id, trial);
+    if (back) $("#card-back").onclick = back;
+    else if (screen === "lobby")
+      $("#card-edit-deck").onclick = () => showDeckBuilder();
+  };
+  if (cardDetailsFn) renderCardModal(cardDetailsFn);
+  else void ensureCardDetails().then(renderCardModal);
 }
 function showCardTrial(id: CardId, opener: HTMLElement) {
   if (screen !== "lobby") return;
@@ -5284,6 +5312,7 @@ initialized = true;
 // Prefetch the AI opponent module after the lobby finishes initializing so
 // cold startup avoids parsing ~120 kB of targeting logic before first paint.
 setTimeout(() => void ensureAI(), 0);
+setTimeout(() => void ensureCardDetails().catch(() => {}), 1500);
 const invitedRoom = new URL(location.href).searchParams.get("room");
 if (startupRoomRequested) {
   showMultiplayer();

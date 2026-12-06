@@ -17,7 +17,11 @@ export class NativeConnectionWarning {
   private start: number | null = null;
   private frame = -1;
   private readonly motion = matchMedia("(prefers-reduced-motion: reduce)");
+  private reducedValue = this.motion.matches;
   constructor(private host: HTMLElement) {
+    this.motion.addEventListener?.("change", (e) => {
+      this.reducedValue = e.matches;
+    });
     host.classList.add("native-connection-warning", "hidden");
     host.setAttribute("aria-hidden", "true");
     void this.load();
@@ -29,7 +33,7 @@ export class NativeConnectionWarning {
     return {
       active: !this.hidden,
       frame: this.frame,
-      reduced: this.motion.matches,
+      reduced: this.reducedValue,
     };
   }
   private async load() {
@@ -82,7 +86,7 @@ export class NativeConnectionWarning {
     this.start ??= now;
     const clip = this.data.clips.bad_connection;
     // Frame zero is the source's highest-opacity pose.
-    const frame = this.motion.matches
+    const frame = this.reducedValue
       ? 0
       : Math.floor(Math.max(0, now - this.start) * clip.fps) %
         clip.frames.length;

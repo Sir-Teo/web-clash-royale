@@ -5,28 +5,35 @@ function packRange(range: number[]) {
   return range[0] === range[1] ? range[0] : range;
 }
 
+function packPipeStrings(list: readonly string[]): string {
+  for (let i = 0; i < list.length; i++) {
+    if (list[i].includes("|")) {
+      throw new Error(`Cannot pipe-encode string containing '|': ${list[i]}`);
+    }
+  }
+  return list.join("|");
+}
+
 /**
  * Compacts `src/game/combat-audio-data.json` into a tiny JSON payload with lazy
  * hydration that reconstructs every runtime field read by `combat-audio.ts`.
  */
 export function buildCombatAudioModule(raw: any): string {
-  const soundNames: string[] = [];
+  const soundNames = Object.keys(raw.sounds).sort();
   const soundIndex = new Map<string, number>();
-  const sounds: unknown[] = [];
-  for (const [name, list] of Object.entries<any[]>(raw.sounds)) {
-    soundIndex.set(name, soundNames.length);
-    soundNames.push(name);
-    sounds.push(
-      list.map((s) => {
-        const vol = packRange(s.volume);
-        const pit = packRange(s.pitch);
-        const del = packRange(s.startDelay);
-        const row: unknown[] = [s.file, vol, pit, s.maximum];
-        if (del !== 0 || s.repeat !== 0) row.push(del);
-        if (s.repeat !== 0) row.push(s.repeat);
-        return row;
-      }),
-    );
+  const sounds: unknown[] = new Array(soundNames.length);
+  for (let i = 0; i < soundNames.length; i++) {
+    const name = soundNames[i];
+    soundIndex.set(name, i);
+    sounds[i] = raw.sounds[name].map((s: any) => {
+      const vol = packRange(s.volume);
+      const pit = packRange(s.pitch);
+      const del = packRange(s.startDelay);
+      const row: unknown[] = [s.file, vol, pit, s.maximum];
+      if (del !== 0 || s.repeat !== 0) row.push(del);
+      if (s.repeat !== 0) row.push(s.repeat);
+      return row;
+    });
   }
   const compTable: unknown[] = [];
   const compMap = new Map<string, number>();
@@ -61,7 +68,7 @@ export function buildCombatAudioModule(raw: any): string {
     if (Object.keys(out).length > 0) profiles[profile] = out;
   }
   const payload = JSON.stringify({
-    n: soundNames,
+    n: packPipeStrings(soundNames),
     s: sounds,
     c: compTable,
     p: profiles,
@@ -71,7 +78,7 @@ let C;
 const rng=v=>Array.isArray(v)?v:[v,v];
 function U(){
   if(C)return C;
-  const d=JSON.parse(R),names=d.n,sounds={},profiles={};
+  const d=JSON.parse(R),names=d.n?d.n.split("|"):[],sounds={},profiles={};
   for(let i=0;i<names.length;i++){
     sounds[names[i]]=d.s[i].map(s=>({file:s[0],volume:rng(s[1]),pitch:rng(s[2]),startDelay:rng(s.length>4?s[4]:0),maximum:s[3],repeat:s.length>5?s[5]:0}));
   }
@@ -104,7 +111,7 @@ export function buildDeathAudioModule(raw: any): string {
     soundNames.push(name);
     const del = packRange(s.startDelay);
     const row: unknown[] = [
-      s.files,
+      s.files.length === 1 ? s.files[0] : s.files,
       packRange(s.volume),
       packRange(s.pitch),
       s.maximum,
@@ -123,16 +130,20 @@ export function buildDeathAudioModule(raw: any): string {
     if (c.length === 0 && e.length === 0) continue;
     effects[effect] = JSON.stringify(c) === JSON.stringify(e) ? [c] : [c, e];
   }
-  const payload = JSON.stringify({ n: soundNames, s: sounds, e: effects });
+  const payload = JSON.stringify({
+    n: packPipeStrings(soundNames),
+    s: sounds,
+    e: effects,
+  });
   return `const R=${JSON.stringify(payload)};
 let C;
 const rng=v=>Array.isArray(v)?v:[v,v];
 function U(){
   if(C)return C;
-  const d=JSON.parse(R),names=d.n,sounds={},effects={};
+  const d=JSON.parse(R),names=d.n?d.n.split("|"):[],sounds={},effects={};
   for(let i=0;i<names.length;i++){
     const s=d.s[i];
-    sounds[names[i]]={files:s[0],volume:rng(s[1]),pitch:rng(s[2]),startDelay:rng(s.length>4?s[4]:0),maximum:s[3]};
+    sounds[names[i]]={files:Array.isArray(s[0])?s[0]:[s[0]],volume:rng(s[1]),pitch:rng(s[2]),startDelay:rng(s.length>4?s[4]:0),maximum:s[3]};
   }
   const mapC=a=>a.map(x=>Array.isArray(x)?{sound:names[x[0]],delay:x[1]}:{sound:names[x],delay:0});
   for(const k in d.e){
@@ -142,6 +153,34 @@ function U(){
   return C={sounds,effects};
 }
 export default {get sounds(){return U().sounds;},get effects(){return U().effects;}};
+`;
+}
+
+/**
+ * Compacts `src/game/combat-data.json` (used in both the main bundle and
+ * `peer-host-worker.js`) into positional tuples that shrink both raw and gzipped size.
+ */
+export function buildCombatDataModule(raw: Record<string, any>): string {
+  const rows: Record<string, unknown[]> = {};
+  for (const [card, entry] of Object.entries(raw)) {
+    const p = entry.projectile;
+    const row: unknown[] = [
+      entry.source,
+      entry.windup,
+      entry.sight,
+      entry.ignoresKnockback ? 1 : 0,
+    ];
+    if (p) row.push([p.source, p.speed, p.homing ? 1 : 0, p.gravity]);
+    rows[card] = row;
+  }
+  const payload = JSON.stringify(rows);
+  return `const R=${JSON.stringify(payload)};
+const d=JSON.parse(R),out={};
+for(const k in d){
+  const r=d[k],p=r[4];
+  out[k]={source:r[0],windup:r[1],sight:r[2],ignoresKnockback:!!r[3],projectile:p?{source:p[0],speed:p[1],homing:!!p[2],gravity:p[3]}:null};
+}
+export default out;
 `;
 }
 
@@ -292,9 +331,9 @@ export function buildDestructionModule(raw: any): string {
     sections[sec] = out;
   }
   const payload = JSON.stringify({
-    l: layers,
-    c: clips,
-    n: emitterNames,
+    l: packPipeStrings(layers),
+    c: packPipeStrings(clips),
+    n: packPipeStrings(emitterNames),
     e: emitters,
     p: compTable,
     s: sections,
@@ -308,7 +347,7 @@ const r30=v=>Array.isArray(v)?(v.length===1?[v[0],v[0]]:v.length===3?[v[0],v[1]]
 const rad=v=>Array.isArray(v)?(v.length===1?[v[0],v[0]]:v.length===3?[v[0],v[1]]:[v[0]*PI180,v[1]*PI180]):[v*PI180,v*PI180];
 function U(){
   if(C)return C;
-  const d=JSON.parse(R),L=d.l,CL=d.c,N=d.n,emitters={};
+  const d=JSON.parse(R),L=d.l?d.l.split("|"):[],CL=d.c?d.c.split("|"):[],N=d.n?d.n.split("|"):[],emitters={};
   for(let i=0;i<N.length;i++){
     const e=d.e[i],m=e[2];let p=3;
     const g=(b,dv)=>m&(1<<(b+2))?e[p++]:dv;
@@ -442,44 +481,6 @@ function U(){
   return C=dec(d.t);
 }
 export default U();
-`;
-}
-
-/**
- * Compacts `src/game/combat-data.json` (used in both the main bundle and
- * `peer-host-worker.js`) into positional tuples with exact `/30` speed encoding.
- */
-export function buildCombatDataModule(raw: Record<string, any>): string {
-  const rows: Record<string, unknown[]> = {};
-  for (const [card, entry] of Object.entries(raw)) {
-    const p = entry.projectile;
-    let packedProj: unknown = 0;
-    if (p) {
-      const sp = encodeScaledNum(p.speed, 1);
-      packedProj = [
-        p.source,
-        sp !== null ? sp : [p.speed],
-        p.homing ? 1 : 0,
-        p.gravity,
-      ];
-    }
-    const row: unknown[] = [
-      entry.source,
-      entry.windup,
-      entry.sight,
-      entry.ignoresKnockback ? 1 : 0,
-    ];
-    if (packedProj !== 0) row.push(packedProj);
-    rows[card] = row;
-  }
-  const payload = JSON.stringify(rows);
-  return `const R=${JSON.stringify(payload)};
-const d=JSON.parse(R),out={};
-for(const k in d){
-  const r=d[k],p=r.length>4?r[4]:null;
-  out[k]={source:r[0],windup:r[1],sight:r[2],ignoresKnockback:!!r[3],projectile:p?{source:p[0],speed:Array.isArray(p[1])?p[1][0]:p[1]/30,homing:!!p[2],gravity:p[3]}:null};
-}
-export default out;
 `;
 }
 

@@ -85,6 +85,8 @@ const EMPTY_AFTERIMAGES: BanditAfterimage[] = [];
 
 export class NativeBanditTrail {
   private sprites = new Map<string, TrailSprite>();
+  private pool: TrailSprite[] = [];
+  private poolAsset: SpriteAsset | null = null;
   private activeKeys = new Set<string>();
   private visible: BanditAfterimage[] = EMPTY_AFTERIMAGES;
   private checkedEvents: readonly BattleEvent[] | null = null;
@@ -96,6 +98,16 @@ export class NativeBanditTrail {
 
   get state() { return this.visible; }
 
+  private disposePool() {
+    for (let i = 0; i < this.pool.length; i++) {
+      const visual = this.pool[i];
+      this.scene.remove(visual.mesh);
+      visual.materials.forEach((material) => material.dispose());
+    }
+    this.pool.length = 0;
+    this.poolAsset = null;
+  }
+
   update(
     events: readonly BattleEvent[], entities: readonly Entity[], time: number,
     asset: SpriteAsset | undefined, camera: T.Camera,
@@ -104,6 +116,8 @@ export class NativeBanditTrail {
       this.visible = EMPTY_AFTERIMAGES;
       if (this.sprites.size === 0) return;
     } else {
+      if (this.poolAsset !== null && this.poolAsset !== asset)
+        this.disposePool();
       const len = events.length;
       const lastId = len > 0 ? events[len - 1].id : -1;
       if (
@@ -159,16 +173,22 @@ export class NativeBanditTrail {
         Math.floor(image.age * clip.fps + 1e-6))];
       let visual = this.sprites.get(image.key);
       if (!visual) {
-        const materials = asset!.materials.map((material) => {
-          const copy = material.clone();
-          copy.transparent = true;
-          copy.depthWrite = false;
-          return copy;
-        });
-        const mesh = new T.Mesh(spriteGeometry(asset!, frame), materials);
-        mesh.renderOrder = 1;
-        this.scene.add(mesh);
-        visual = { mesh, materials };
+        visual = this.pool.pop();
+        if (visual) {
+          visual.mesh.visible = true;
+        } else {
+          const materials = asset!.materials.map((material) => {
+            const copy = material.clone();
+            copy.transparent = true;
+            copy.depthWrite = false;
+            return copy;
+          });
+          const mesh = new T.Mesh(spriteGeometry(asset!, frame), materials);
+          mesh.renderOrder = 1;
+          this.scene.add(mesh);
+          visual = { mesh, materials };
+          this.poolAsset = asset!;
+        }
         this.sprites.set(image.key, visual);
       }
       visual.mesh.geometry = spriteGeometry(asset!, frame);
@@ -181,9 +201,14 @@ export class NativeBanditTrail {
     if (this.sprites.size > active.size) {
       for (const [key, visual] of this.sprites)
         if (!active.has(key)) {
-          this.scene.remove(visual.mesh);
-          visual.materials.forEach((material) => material.dispose());
           this.sprites.delete(key);
+          if (asset && this.pool.length < 16) {
+            visual.mesh.visible = false;
+            this.pool.push(visual);
+          } else {
+            this.scene.remove(visual.mesh);
+            visual.materials.forEach((material) => material.dispose());
+          }
         }
     }
   }
@@ -194,6 +219,7 @@ export class NativeBanditTrail {
       visual.materials.forEach((material) => material.dispose());
     }
     this.sprites.clear();
+    this.disposePool();
     this.visible = EMPTY_AFTERIMAGES;
     this.checkedEvents = null;
     this.checkedLength = 0;

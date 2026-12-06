@@ -65,16 +65,22 @@ export class NativeScreenShake {
       }
     }
   }
-  update(delta: number, reduced = false) {
+  get offsetX() {
+    return this.x;
+  }
+  get offsetY() {
+    return this.y;
+  }
+  step(delta: number, reduced = false) {
     if (reduced) {
       this.x = this.y = 0;
       this.pending.length = 0;
       this.remaining = 0;
-      return this.state;
+      return;
     }
     // A paused browser still repaints UI. Hold its last rendered projection
     // instead of executing another native motion step with a zero delta.
-    if (delta <= 0) return this.state;
+    if (delta <= 0) return;
     this.x = this.y = 0;
     const pending = this.pending;
     if (pending.length > 0) {
@@ -108,6 +114,9 @@ export class NativeScreenShake {
       this.remaining = Math.max(0, this.remaining - delta);
     }
     this.clock += delta;
+  }
+  update(delta: number, reduced = false) {
+    this.step(delta, reduced);
     return this.state;
   }
   reset(events: readonly CombatAudioEvent[] = []) {

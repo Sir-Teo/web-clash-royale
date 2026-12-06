@@ -65,8 +65,13 @@ export class NativeCards {
   private handFrameNeeded = false;
   private handFrameTime: number | null = null;
   private reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  private handReduced = this.reducedMotion.matches;
+  private reducedValue = this.reducedMotion.matches;
+  private handReduced = this.reducedValue;
   constructor(private invalidate = () => {}) {
+    this.reducedMotion.addEventListener?.("change", (e) => {
+      this.reducedValue = e.matches;
+      this.invalidate();
+    });
     void this.load();
   }
   get loaded() {
@@ -103,7 +108,7 @@ export class NativeCards {
       .forEach((e) =>
         this.draw(
           e,
-          !this.reducedMotion.matches && e.dataset.cardClip === "reveal"
+          !this.reducedValue && e.dataset.cardClip === "reveal"
             ? Number(e.dataset.cardFrame)
             : null,
         ),
@@ -115,7 +120,7 @@ export class NativeCards {
     this.handFrameTime = null;
   }
   animateHand(root: ParentNode, time: number) {
-    if (this.handReduced !== this.reducedMotion.matches) {
+    if (this.handReduced !== this.reducedValue) {
       this.handFrameNeeded = true;
       this.handFrameTime = null;
     }
@@ -126,7 +131,7 @@ export class NativeCards {
     if (!this.data) return;
     this.handFrameNeeded = false;
     this.handFrameTime = time;
-    const reduced = this.reducedMotion.matches;
+    const reduced = this.reducedValue;
     this.handReduced = reduced;
     const clip = this.data.clips.reveal;
     const direct =

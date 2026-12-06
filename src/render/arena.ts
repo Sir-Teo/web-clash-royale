@@ -161,15 +161,25 @@ export class Arena {
   private projectionVersion = 0;
   private pixelsToWorld = 1;
   private ruinKeys = new Set<string>();
+  private lastTowerMask = -1;
+  private lastTowerLayout: boolean | undefined;
   private liveShots = new Set<number>();
   private liveProjectiles = new Set<number>();
-  private readonly getUnitSprite = (id: number) => this.units.get(id)?.sprite;
+  private readonly getUnitSprite = (id: number) =>
+    ((id >>> 0) < 8192 && (id | 0) === id
+      ? this.unitArr[id]
+      : this.units.get(id))?.sprite;
   private readonly getColdStructureParts = (id: number) =>
     this.coldStructureParts(id);
   private shake = new NativeScreenShake();
   private readonly reducedMotion = matchMedia(
     "(prefers-reduced-motion: reduce)",
   );
+  private reducedMotionValue = this.reducedMotion.matches;
+  private readonly onReducedMotionChange = (e: MediaQueryListEvent) => {
+    this.reducedMotionValue = e.matches;
+    this.requestFrame();
+  };
   private destruction = new DestructionEffects(this.scene, this.effects);
   private deploymentEffects = new NativeDeploymentEffects();
   private launchEffects = new NativeLaunchEffects();
@@ -240,7 +250,7 @@ export class Arena {
   private restoringContext = false;
   private frameRequested = true;
   private loadingAssets = true;
-  private lastReducedMotion = this.reducedMotion.matches;
+  private lastReducedMotion = this.reducedMotionValue;
   onFrameRequested: () => void = () => {};
   onContextLost: () => void = () => {};
   onContextRestored: () => void = () => {};
@@ -250,6 +260,7 @@ export class Arena {
     readonly host: HTMLElement,
     options: { batchScenery?: boolean } = {},
   ) {
+    this.reducedMotion.addEventListener?.("change", this.onReducedMotionChange);
     this.shadowGeometry.userData.shared = true;
     this.ringGeometry.userData.shared = true;
     this.renderer = new WebGLRenderer({
@@ -1072,6 +1083,8 @@ export class Arena {
     this.crowns.clear();
     for (const mesh of this.rubble.values()) this.scene.remove(mesh);
     this.rubble.clear();
+    this.lastTowerMask = -1;
+    this.lastTowerLayout = undefined;
     this.showPlacement(null, null);
     this.deployment.clear();
     for (const v of this.units.values()) {
@@ -1113,7 +1126,7 @@ export class Arena {
     return (
       this.frameRequested ||
       this.restoringContext ||
-      this.lastReducedMotion !== this.reducedMotion.matches
+      this.lastReducedMotion !== this.reducedMotionValue
     );
   }
   get loadedAnimations() {
@@ -1125,7 +1138,7 @@ export class Arena {
   get shakeState() {
     return {
       ...this.shake.state,
-      reduced: this.reducedMotion.matches,
+      reduced: this.reducedMotionValue,
       pixelsPerUnit: this.width / (this.camera.right - this.camera.left) / 30,
     };
   }
@@ -1405,8 +1418,9 @@ export class Arena {
     valid = true,
     reason = "",
   ) {
-    // The HUD repeatedly hides an already absent preview while paused.
-    if (id || this.placement) this.requestFrame();
+    // The HUD repeatedly hides an already absent preview while paused or idle.
+    if (!id && !this.placement) return;
+    this.requestFrame();
     this.placement = id ? { card: id, point, valid, reason } : null;
     this.block.visible = !!id;
     this.riverBlock.visible = placementTerritory(id, true).river;
@@ -1476,7 +1490,7 @@ export class Arena {
     if (this.destroyed || this.contextLost) return;
     // Consume before drawing so callbacks can request a subsequent frame.
     this.frameRequested = false;
-    this.lastReducedMotion = this.reducedMotion.matches;
+    this.lastReducedMotion = this.reducedMotionValue;
     this.updateWaterWaves(dt, time);
     this.flagUniforms.uFlagTime.value = time;
     const b = this.battle;
@@ -1494,6 +1508,7 @@ export class Arena {
     const entityArr = this.entityArr;
     let entityStamp = this.entityStamp;
     let liveTowers = 0;
+    let towerMask = 0;
     // Bitmask of active visual features found during this single entity pass:
     // 1:inferno 2:deploy 4:bats 8:banditDash 16:clone 32:cold 64:poison 128:rage
     // 256:buffedStructure 512:hog 1024:moveFx 2048:continuousFx
@@ -1519,7 +1534,13 @@ export class Arena {
       if (entity.hp <= 0) continue;
       const kind = entity.kind;
       const card = entity.card;
-      if (kind === "tower") liveTowers++;
+      if (kind === "tower") {
+        liveTowers++;
+        const bit =
+          (entity.team === "red" ? 3 : 0) +
+          (entity.king ? 0 : entity.lane === "left" ? 1 : 2);
+        towerMask |= 1 << bit;
+      }
       if (entity.inferno) entityFlags |= 1;
       if (kind === "troop") {
         if (
@@ -1546,17 +1567,19 @@ export class Arena {
       if (continuousEffect(card)) entityFlags |= 2048;
     }
     this.shake.consume(b.audioEvents, b.seed, b.time);
-    const shake = this.shake.update(effectDelta, this.reducedMotion.matches);
+    this.shake.step(effectDelta, this.reducedMotionValue);
     // Native effect points share the renderer's existing 30-points-per-tile
     // art scale. Projection shifts preserve ray picking and HUD crown anchors.
-    const pixelsPerUnit =
-      this.width / (this.camera.right - this.camera.left) / 30;
-    if (shake.x || shake.y) {
+    const shakeX = this.shake.offsetX;
+    const shakeY = this.shake.offsetY;
+    if (shakeX || shakeY) {
+      const pixelsPerUnit =
+        this.width / (this.camera.right - this.camera.left) / 30;
       this.camera.setViewOffset(
         this.width,
         this.height,
-        -shake.x * pixelsPerUnit,
-        -shake.y * pixelsPerUnit,
+        -shakeX * pixelsPerUnit,
+        -shakeY * pixelsPerUnit,
         this.width,
         this.height,
       );
@@ -1568,45 +1591,53 @@ export class Arena {
     // Authored effects use elapsed presentation time. Movement and legacy
     // particle integration keep the bounded step supplied separately.
     this.destruction.advance(effectDelta);
-    const ruins =
-      liveTowers === 6 && this.rubble.size === 0
-        ? null
-        : destroyedTowerSites(b.entities, b.nativeTowerLayout);
-    if (ruins && (ruins.length > 0 || this.rubble.size > 0)) {
-      const ruinKeys = this.ruinKeys;
-      ruinKeys.clear();
-      for (let i = 0; i < ruins.length; i++)
-        ruinKeys.add(`${ruins[i].team}-${ruins[i].x}`);
-      for (const [key, mesh] of this.rubble)
-        if (!ruinKeys.has(key)) {
-          this.scene.remove(mesh);
-          this.rubble.delete(key);
-        }
-      if (ruins.length > 0) {
-        const rubbleScaleY =
-          1 /
-          Math.abs(
-            this.scratchVec.set(0, 0, 1).applyQuaternion(this.camera.quaternion)
-              .y,
-          );
-        for (let i = 0; i < ruins.length; i++) {
-          const site = ruins[i];
-          const key = `${site.team}-${site.x}`;
-          let mesh = this.rubble.get(key);
-          if (!mesh) {
-            mesh = this.buildings.rubble(site.king) ?? undefined;
-            if (!mesh) continue;
-            this.rubble.set(key, mesh);
-            this.scene.add(mesh);
+    const towerRubbleDirty =
+      towerMask !== this.lastTowerMask ||
+      b.nativeTowerLayout !== this.lastTowerLayout ||
+      this.rubble.size !== 6 - liveTowers;
+    if (towerRubbleDirty) {
+      const ruins =
+        liveTowers === 6 && this.rubble.size === 0
+          ? null
+          : destroyedTowerSites(b.entities, b.nativeTowerLayout);
+      if (ruins && (ruins.length > 0 || this.rubble.size > 0)) {
+        const ruinKeys = this.ruinKeys;
+        ruinKeys.clear();
+        for (let i = 0; i < ruins.length; i++)
+          ruinKeys.add(`${ruins[i].team}-${ruins[i].x}`);
+        for (const [key, mesh] of this.rubble)
+          if (!ruinKeys.has(key)) {
+            this.scene.remove(mesh);
+            this.rubble.delete(key);
           }
-          // Guest snapshots can change layout policy while retaining a King key.
-          mesh.position.set(site.x - 9, 0.19, site.y - 16);
-          // Ground artwork retains its authored projected proportions without the
-          // bottom half of a billboard intersecting the opaque arena floor.
-          mesh.rotation.x = -Math.PI / 2;
-          mesh.scale.y = rubbleScaleY;
+        if (ruins.length > 0) {
+          const rubbleScaleY =
+            1 /
+            Math.abs(
+              this.scratchVec.set(0, 0, 1).applyQuaternion(this.camera.quaternion)
+                .y,
+            );
+          for (let i = 0; i < ruins.length; i++) {
+            const site = ruins[i];
+            const key = `${site.team}-${site.x}`;
+            let mesh = this.rubble.get(key);
+            if (!mesh) {
+              mesh = this.buildings.rubble(site.king) ?? undefined;
+              if (!mesh) continue;
+              this.rubble.set(key, mesh);
+              this.scene.add(mesh);
+            }
+            // Guest snapshots can change layout policy while retaining a King key.
+            mesh.position.set(site.x - 9, 0.19, site.y - 16);
+            // Ground artwork retains its authored projected proportions without the
+            // bottom half of a billboard intersecting the opaque arena floor.
+            mesh.rotation.x = -Math.PI / 2;
+            mesh.scale.y = rubbleScaleY;
+          }
         }
       }
+      this.lastTowerMask = towerMask;
+      this.lastTowerLayout = b.nativeTowerLayout;
     }
     const unitArr = this.unitArr;
     for (let i = 0; i < entities.length; i++) {
@@ -1882,7 +1913,9 @@ export class Arena {
     this.minerTrails.update(b.projectiles, this.camera);
     const liveShots = this.liveShots;
     liveShots.clear();
-    for (const p of b.projectiles) {
+    const projectiles = b.projectiles;
+    for (let pIdx = 0; pIdx < projectiles.length; pIdx++) {
+      const p = projectiles[pIdx];
       if (p.style === "miner-travel") {
         if (!this.trailCycles.has(p.id) && this.effects.asset) {
           this.destruction.burstAlong(
@@ -2857,6 +2890,10 @@ export class Arena {
   }
   destroy() {
     this.destroyed = true;
+    this.reducedMotion.removeEventListener?.(
+      "change",
+      this.onReducedMotionChange,
+    );
     this.observer.disconnect();
     this.spriteBatcher.clear();
     this.groundBatcher.clear();

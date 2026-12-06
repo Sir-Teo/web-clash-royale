@@ -113,6 +113,13 @@ export class NativeElixir {
   private lastFullHidden: boolean | null = null;
   private floatOverrides = { "icon/txt": "" };
   private rateOverrides = { "elixirRegen/elixir/txt": "" };
+  private clipOptions = {
+    path: options.path,
+    viewBox: options.viewBox,
+    prefix: options.prefix,
+    transform: undefined as string | undefined,
+  };
+  private floatCount = 0;
   private trackWidth = 400;
   private pendingTrackWidth: number | null = null;
   constructor(private host: HTMLElement, private invalidate = () => {}) {
@@ -268,17 +275,25 @@ export class NativeElixir {
     this.signatures.set(host, signature);
     const prefix =
       (host.dataset.nativePrefix ??= `elixir-effect-${this.serial++}`);
-    renderRetainedNativeFrame(host, this.data, name, frame, overrides, {
-      ...options,
-      viewBox,
-      prefix,
-      transform,
-    });
+    this.clipOptions.viewBox = viewBox;
+    this.clipOptions.prefix = prefix;
+    this.clipOptions.transform = transform;
+    renderRetainedNativeFrame(
+      host,
+      this.data,
+      name,
+      frame,
+      overrides,
+      this.clipOptions,
+    );
   }
   reset(time = 0, value = 5, multiplier = 1) {
     this.invalidateCache();
     this.feedback.reset(time, value, multiplier);
-    this.floats.replaceChildren();
+    if (this.floatCount > 0) {
+      this.floats.replaceChildren();
+      this.floatCount = 0;
+    }
     this.gain.classList.add("hidden");
     this.lastGainHidden = true;
     this.signatures = new WeakMap();
@@ -496,28 +511,33 @@ export class NativeElixir {
         "-180 -20 360 50",
       );
     }
-    while (this.floats.childElementCount > spends.length)
-      this.floats.firstElementChild!.remove();
-    for (let i = 0; i < spends.length; i++) {
-      const spend = spends[i];
-      let element = this.floats.children[i] as HTMLElement | undefined;
-      if (!element) {
-        element = document.createElement("div");
-        this.floats.append(element);
+    if (this.floatCount > 0 || spends.length > 0) {
+      while (this.floatCount > spends.length) {
+        this.floats.firstElementChild!.remove();
+        this.floatCount--;
       }
-      const floatLeft = `${((44 + Math.min(9.5, spend.after + spend.cost / 2) * unit) / total) * 100}%`;
-      if (element.style.left !== floatLeft) element.style.left = floatLeft;
-      const costText = `-${spend.cost}`;
-      this.floatOverrides["icon/txt"] = costText;
-      this.clip(
-        element,
-        "elixir_float_txt",
-        frameAt(time, spend.time, 40),
-        "-20 -80 40 100",
-        this.floatOverrides,
-        undefined,
-        costText,
-      );
+      for (let i = 0; i < spends.length; i++) {
+        const spend = spends[i];
+        let element = this.floats.children[i] as HTMLElement | undefined;
+        if (!element) {
+          element = document.createElement("div");
+          this.floats.append(element);
+          this.floatCount++;
+        }
+        const floatLeft = `${((44 + Math.min(9.5, spend.after + spend.cost / 2) * unit) / total) * 100}%`;
+        if (element.style.left !== floatLeft) element.style.left = floatLeft;
+        const costText = `-${spend.cost}`;
+        this.floatOverrides["icon/txt"] = costText;
+        this.clip(
+          element,
+          "elixir_float_txt",
+          frameAt(time, spend.time, 40),
+          "-20 -80 40 100",
+          this.floatOverrides,
+          undefined,
+          costText,
+        );
+      }
     }
     if (multiplier > 1) {
       const rateText = `x${multiplier}`;

@@ -84,12 +84,19 @@ export function areaSpellTarget(
     card === "poison"
       ? createSpellDamageReservation(team, entities, projectiles, areas)
       : undefined;
-  const living = entities.filter((e) => e.hp > 0);
-  const friends = living.filter(
-    (e) => e.team === team && e.deploy <= 0 && !hiddenSpellTarget(e),
-  );
-  const enemies = living.filter((e) => e.team !== team);
-  const enemyKing = enemies.find((e) => e.king);
+  const friends: Entity[] = [];
+  const enemies: Entity[] = [];
+  let enemyKing: Entity | undefined;
+  for (let i = 0; i < entities.length; i++) {
+    const e = entities[i];
+    if (e.hp <= 0) continue;
+    if (e.team === team) {
+      if (e.deploy <= 0 && !hiddenSpellTarget(e)) friends.push(e);
+    } else {
+      enemies.push(e);
+      if (enemyKing === undefined && e.king) enemyKing = e;
+    }
+  }
   const race =
     !finisher && card === "poison" && Number.isFinite(kingDeadline) && enemyKing
       ? createKingSpellRace(card, team, enemyKing, projectiles, areas, entities)
@@ -99,15 +106,41 @@ export function areaSpellTarget(
     card === "freeze"
       ? (kingDefense ?? createKingDefense(team, entities, projectiles, areas))
       : undefined;
-  const kingThreats = new Set(defense?.threats.map((a) => a.attacker.id));
+  const kingThreats =
+    defense && defense.threats.length > 0
+      ? new Set(defense.threats.map((a) => a.attacker.id))
+      : undefined;
   const targets: {
     entity: Entity;
+    x: number;
+    y: number;
+    radiusSq: number;
     value: number;
     penalty: number;
     lethal: boolean;
   }[] = [];
+  const targetEntities: Entity[] = [];
+  const pushTarget = (
+    entity: Entity,
+    value: number,
+    penalty: number,
+    lethal: boolean,
+  ) => {
+    const r = radius + entity.radius;
+    targets.push({
+      entity,
+      x: entity.x,
+      y: entity.y,
+      radiusSq: r * r,
+      value,
+      penalty,
+      lethal,
+    });
+    targetEntities.push(entity);
+  };
   if (card === "rage") {
-    for (const e of friends) {
+    for (let i = 0; i < friends.length; i++) {
+      const e = friends[i];
       if (
         e.kind !== "troop" ||
         e.stun > 1 ||
@@ -122,22 +155,24 @@ export function areaSpellTarget(
         )
       )
         continue;
-      const engaged = enemies.some(
-        (foe) => !hiddenSpellTarget(foe) && canHit(e, foe) && near(e, foe, 1),
-      );
-      const advancing =
-        e.kind === "troop" && (team === "red" ? e.y >= 10 : e.y <= 22);
-      if (!engaged && !advancing) continue;
-      targets.push({
-        entity: e,
-        value: bodyValue(e) * (0.25 + 0.75 * health(e)),
-        penalty: 0,
-        lethal: false,
-      });
+      const advancing = team === "red" ? e.y >= 10 : e.y <= 22;
+      let engaged = advancing;
+      if (!engaged) {
+        for (let j = 0; j < enemies.length; j++) {
+          const foe = enemies[j];
+          if (!hiddenSpellTarget(foe) && canHit(e, foe) && near(e, foe, 1)) {
+            engaged = true;
+            break;
+          }
+        }
+      }
+      if (!engaged) continue;
+      pushTarget(e, bodyValue(e) * (0.25 + 0.75 * health(e)), 0, false);
     }
   } else if (card === "freeze") {
-    for (const e of enemies) {
-      const urgentKingAttacker = kingThreats.has(e.id);
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      const urgentKingAttacker = kingThreats ? kingThreats.has(e.id) : false;
       if (
         e.deploy > 0 ||
         !!e.dash ||
@@ -146,26 +181,20 @@ export function areaSpellTarget(
         (e.kind === "tower" && !e.active)
       )
         continue;
-      const support = friends
-        .filter(
-          (friend) =>
-            canHit(e, friend) && near(friend, e, 1) && near(e, friend, 1),
-        )
-        .reduce(
-          (sum, friend) =>
-            sum + bodyValue(friend) * (0.25 + 0.75 * health(friend)),
-          0,
-        );
-      if (support < 2 && !urgentKingAttacker) continue;
-      targets.push({
-        entity: e,
-        value: bodyValue(e) * (0.5 + 0.5 * health(e)),
-        penalty: 0,
-        lethal: false,
-      });
+      let support = 0;
+      if (!urgentKingAttacker) {
+        for (let j = 0; j < friends.length; j++) {
+          const friend = friends[j];
+          if (canHit(e, friend) && near(friend, e, 1) && near(e, friend, 1))
+            support += bodyValue(friend) * (0.25 + 0.75 * health(friend));
+        }
+        if (support < 2) continue;
+      }
+      pushTarget(e, bodyValue(e) * (0.5 + 0.5 * health(e)), 0, false);
     }
   } else {
-    for (const e of enemies) {
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
       const alreadyCovered = covered(e, "poison", team, areas);
       if (
         hiddenSpellTarget(e) ||
@@ -178,7 +207,7 @@ export function areaSpellTarget(
       if (finisher && alreadyCovered && e.kind === "tower") {
         // Keep the center for a possible useful refresh, without counting
         // an existing cloud's tower damage again as ordinary spell value.
-        targets.push({ entity: e, value: 0, penalty: 0, lethal: false });
+        pushTarget(e, 0, 0, false);
         continue;
       }
       const reserved = reservedDamage!(e);
@@ -191,7 +220,15 @@ export function areaSpellTarget(
         !finisher?.reordersLightning
       )
         continue;
-      const fighting = friends.some((friend) => near(e, friend));
+      let fighting = false;
+      if (e.kind === "troop") {
+        for (let j = 0; j < friends.length; j++) {
+          if (near(e, friends[j])) {
+            fighting = true;
+            break;
+          }
+        }
+      }
       const dwell =
         e.kind !== "troop"
           ? poison.duration
@@ -201,13 +238,13 @@ export function areaSpellTarget(
       const ticks = Math.floor(dwell / poison.damageInterval);
       const packet = poisonTickDamage(e);
       let damage = 0;
-      for (let i = 0; i < ticks; i++) {
+      for (let t = 0; t < ticks; t++) {
         const hit = shield > 0 ? Math.min(shield, packet) : packet;
         damage += hit;
         shield = Math.max(0, shield - hit);
       }
       const lethal = e.kind === "tower" && hp > 1e-6 && hp <= damage + 1e-6;
-      const defense = (team === "red" ? e.y < 15 : e.y > 17) ? 1.2 : 1;
+      const defenseMul = (team === "red" ? e.y < 15 : e.y > 17) ? 1.2 : 1;
       const value =
         e.kind === "tower"
           ? lethal
@@ -219,31 +256,36 @@ export function areaSpellTarget(
               Math.min(damage, hp) / (e.maxHp + (e.maxShield ?? 0)) +
                 (hp > 1e-6 && hp <= damage ? 0.35 : 0),
             ) *
-            defense;
-      targets.push({
-        entity: e,
+            defenseMul;
+      pushTarget(
+        e,
         value,
+        e.kind === "tower" && e.king && !e.active && !lethal
+          ? CARD_MAP.poison.cost + 8
+          : 0,
         lethal,
-        penalty:
-          e.kind === "tower" && e.king && !e.active && !lethal
-            ? CARD_MAP.poison.cost + 8
-            : 0,
-      });
+      );
     }
   }
+  if (!targets.length) return;
   let best: SpellTarget | undefined;
-  for (const point of spellCandidatePoints(
-    targets.map((t) => t.entity),
-    radius,
-  )) {
+  const candidatePoints = spellCandidatePoints(targetEntities, radius);
+  const tLen = targets.length;
+  for (let pi = 0; pi < candidatePoints.length; pi++) {
+    const point = candidatePoints[pi];
+    const px = point.x;
+    const py = point.y;
     let value = 0,
       penalty = 0,
       king = false,
       protectsKing = false,
       kingStep = Infinity,
       lethalTower: number | undefined;
-    for (const t of targets) {
-      if (!spellContains(point, t.entity, radius + t.entity.radius)) continue;
+    for (let ti = 0; ti < tLen; ti++) {
+      const t = targets[ti];
+      const dx = px - t.x;
+      const dy = py - t.y;
+      if (dx * dx + dy * dy >= t.radiusSq) continue;
       if (t.entity.king && race) {
         const step = race.stepAt(point);
         if (step < race.baseline) {

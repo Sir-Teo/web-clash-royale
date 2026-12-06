@@ -2,7 +2,7 @@ import type { Battle, EngineOptions, Replay } from "./game/battle-core";
 import { applySnapshot, snapshot } from "./network/perspective";
 
 type CreateBattle = (options: EngineOptions) => Battle;
-const CHECKPOINT_TICKS = 300;
+const CHECKPOINT_TICKS = 60;
 
 function seekTarget(replay: Replay, tick: number) {
   return Number.isFinite(tick)
@@ -26,6 +26,9 @@ export class ReplayTimeline {
   readonly source: Battle;
   private readonly checkpoints: (() => void)[];
   private redView?: Battle;
+  private redViewTick = -1;
+  private redViewWinner: Battle["winner"] = null;
+  private redViewActions = -1;
 
   constructor(
     private readonly replay: Replay,
@@ -48,15 +51,27 @@ export class ReplayTimeline {
       Math.floor(target / CHECKPOINT_TICKS),
       this.checkpoints.length - 1,
     );
-    if (target < this.source.tick || index * CHECKPOINT_TICKS > this.source.tick)
+    if (target < this.source.tick || index * CHECKPOINT_TICKS > this.source.tick) {
       this.checkpoints[index]();
+      this.redViewTick = -1;
+    }
     while (this.source.tick < target && !this.source.winner) this.step();
   }
 
   display(team: Replay["perspective"]) {
     if (team !== "red") return this.source;
+    const source = this.source;
     const view = (this.redView ??= createRedView(this.replay, this.createBattle));
-    applySnapshot(view, snapshot(this.source), "red");
+    if (
+      this.redViewTick !== source.tick ||
+      this.redViewWinner !== source.winner ||
+      this.redViewActions !== source.actions.length
+    ) {
+      applySnapshot(view, snapshot(source), "red");
+      this.redViewTick = source.tick;
+      this.redViewWinner = source.winner;
+      this.redViewActions = source.actions.length;
+    }
     return view;
   }
 }

@@ -628,7 +628,7 @@ function retainPart(
         }
         if (c[3] !== pc3) {
           pc3 = c[3];
-          node.setAttribute("opacity", String(pc3 / 255));
+          node.setAttribute("opacity", BYTE_ALPHA_STR[pc3] ?? String(pc3 / 255));
         }
       };
       continue;
@@ -641,7 +641,7 @@ function retainPart(
         const c3 = next.color[3];
         if (c3 !== pc3) {
           pc3 = c3;
-          node.setAttribute("opacity", String(pc3 / 255));
+          node.setAttribute("opacity", BYTE_ALPHA_STR[pc3] ?? String(pc3 / 255));
         }
       };
       continue;
@@ -662,31 +662,31 @@ function retainPart(
       const c = next.color;
       if (c[4] !== pc4) {
         pc4 = c[4];
-        ch0.setAttribute("slope", String(pc4 / 255));
+        ch0.setAttribute("slope", BYTE_ALPHA_STR[pc4] ?? String(pc4 / 255));
       }
       if (c[0] !== pc0) {
         pc0 = c[0];
-        ch0.setAttribute("intercept", String(pc0 / 255));
+        ch0.setAttribute("intercept", BYTE_ALPHA_STR[pc0] ?? String(pc0 / 255));
       }
       if (c[5] !== pc5) {
         pc5 = c[5];
-        ch1.setAttribute("slope", String(pc5 / 255));
+        ch1.setAttribute("slope", BYTE_ALPHA_STR[pc5] ?? String(pc5 / 255));
       }
       if (c[1] !== pc1) {
         pc1 = c[1];
-        ch1.setAttribute("intercept", String(pc1 / 255));
+        ch1.setAttribute("intercept", BYTE_ALPHA_STR[pc1] ?? String(pc1 / 255));
       }
       if (c[6] !== pc6) {
         pc6 = c[6];
-        ch2.setAttribute("slope", String(pc6 / 255));
+        ch2.setAttribute("slope", BYTE_ALPHA_STR[pc6] ?? String(pc6 / 255));
       }
       if (c[2] !== pc2) {
         pc2 = c[2];
-        ch2.setAttribute("intercept", String(pc2 / 255));
+        ch2.setAttribute("intercept", BYTE_ALPHA_STR[pc2] ?? String(pc2 / 255));
       }
       if (c[3] !== pc3) {
         pc3 = c[3];
-        ch3.setAttribute("slope", String(pc3 / 255));
+        ch3.setAttribute("slope", BYTE_ALPHA_STR[pc3] ?? String(pc3 / 255));
       }
     };
   }
@@ -834,10 +834,13 @@ export function renderRetainedNativeFrame(
     const updates = retained!.update;
     for (let i = 0; i < partCount; i++)
       updates[i](scratchParts[i], scratchTexts[i]);
-    const label = retained!.customAriaLabel
-      ? retained!.label
-      : dynamicLabel || "Battle introduction";
-    setAttribute(host, "aria-label", label);
+    if (!retained!.customAriaLabel) {
+      const label = dynamicLabel || "Battle introduction";
+      if (label !== retained!.label) {
+        retained!.label = label;
+        setAttribute(host, "aria-label", label);
+      }
+    }
     scratchParts.length = 0;
     scratchTexts.length = 0;
     scratchArtRefs.length = 0;

@@ -8,10 +8,15 @@ import { arrowOffsets } from "./arrow-volley";
 export interface ProjectileVisual {
   object: T.Group;
   sprites: EffectSprite[];
+  isShadow?: boolean[];
   groundDrop: boolean;
 }
 const tmpTangent = new T.Vector3();
 const tmpInvQuat = new T.Quaternion();
+let cachedCamQx = NaN;
+let cachedCamQy = NaN;
+let cachedCamQz = NaN;
+let cachedCamQw = NaN;
 const ARROW_STYLES = new Set(["arrow", "arrows", "archers", "x-bow"]);
 const BOMB_STYLES = new Set(["bomber", "balloon"]);
 const CANNON_STYLES = new Set(["cannon", "cannonball", "royal-giant"]);
@@ -162,7 +167,8 @@ export function makeProjectile(
       sprite.name.startsWith("giant_skeleton_bomb_") ||
       sprite.name === "rage_bottle_fall",
   );
-  return { object, sprites, groundDrop };
+  const isShadow = sprites.map((sprite) => SHADOW_SPRITES.has(sprite.name));
+  return { object, sprites, isShadow, groundDrop };
 }
 export function updateProjectile(
   v: ProjectileVisual,
@@ -190,24 +196,38 @@ export function updateProjectile(
     // The native clip already contains the drop and landing. Anchor it on
     // the ground so the generic projectile arc doesn't move it a second time.
     v.object.position.y = 0.2;
+  const cq = camera.quaternion;
+  if (
+    cq.x !== cachedCamQx ||
+    cq.y !== cachedCamQy ||
+    cq.z !== cachedCamQz ||
+    cq.w !== cachedCamQw
+  ) {
+    cachedCamQx = cq.x;
+    cachedCamQy = cq.y;
+    cachedCamQz = cq.z;
+    cachedCamQw = cq.w;
+    tmpInvQuat.copy(cq).invert();
+  }
   tmpTangent.set(
     tx - p.x,
     toHeight - fromHeight + Math.cos(progress * Math.PI) * Math.PI * arc,
     ty - p.y,
   );
-  tmpTangent.applyQuaternion(tmpInvQuat.copy(camera.quaternion).invert());
+  tmpTangent.applyQuaternion(tmpInvQuat);
   const angle = Math.atan2(tmpTangent.y, tmpTangent.x);
   const sprites = v.sprites;
+  const isShadow = v.isShadow;
   for (let i = 0; i < sprites.length; i++) {
     const sprite = sprites[i];
     const name = sprite.name;
-    if (SHADOW_SPRITES.has(name)) {
+    if (isShadow ? isShadow[i] : SHADOW_SPRITES.has(name)) {
       sprite.mesh.position.set(0, -v.object.position.y + 0.045, 0);
       sprite.mesh.rotation.set(-Math.PI / 2, 0, 0);
       sprite.mesh.scale.setScalar(1.25);
       continue;
     }
-    sprite.mesh.quaternion.copy(camera.quaternion);
+    sprite.mesh.quaternion.copy(cq);
     if (name.includes("arrow_basic")) {
       library.frame(sprite, 7);
       sprite.mesh.rotateZ(angle);

@@ -6,11 +6,6 @@ import { chargeRange, chargeSpeedMultiplier } from "./charge";
 
 const RAGE_SPEED = rage.speedMultiplier;
 const SLOW_SPEED = iceWizard.speedMultiplier;
-const CHARGER_CARDS: Record<string, true> = Object.assign(Object.create(null), {
-  prince: true,
-  "dark-prince": true,
-  "battle-ram": true,
-});
 type MovingBody = Pick<
   Entity,
   "x" | "y" | "air" | "card" | "speed" | "rage" | "slow" | "move" | "chargeDistance"
@@ -51,11 +46,19 @@ export function advanceMovement(e: MovingBody, target: Point) {
     }
     return;
   }
-  const d = Math.hypot(dx, dy);
+  const d =
+    dx === 0 ? (dy < 0 ? -dy : dy) : dy === 0 ? (dx < 0 ? -dx : dx) : Math.hypot(dx, dy);
   if (d < 0.001) return;
   if (e.rage) speed *= RAGE_SPEED;
   if (e.slow) speed *= SLOW_SPEED;
-  if (e.chargeDistance !== undefined || CHARGER_CARDS[e.card])
+  if (
+    e.chargeDistance !== undefined
+      ? e.chargeDistance >= 2.5
+      : e.move > 2.3 &&
+        (e.card === "prince" ||
+          e.card === "dark-prince" ||
+          e.card === "battle-ram")
+  )
     speed *= chargeSpeedMultiplier(e);
   const step = speed * COMBAT_STEP;
   const move = d < step ? d : step;

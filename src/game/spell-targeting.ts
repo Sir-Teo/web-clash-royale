@@ -107,15 +107,22 @@ export function damageSpellTarget(
   if (!isDamageSpell(card)) return;
   const rules = CARD_MAP[card],
     radius = rules.radius!;
-  const enemies = entities.filter(
-    (e) =>
+  const enemies: Entity[] = [];
+  let enemyKing: Entity | undefined;
+  for (let i = 0; i < entities.length; i++) {
+    const e = entities[i];
+    if (
       e.team !== team &&
       e.hp > 0 &&
       !hiddenSpellTarget(e) &&
       !e.dash &&
-      (!e.air || rules.hitsAir),
-  );
-  const enemyKing = enemies.find((e) => e.king);
+      (!e.air || rules.hitsAir)
+    ) {
+      enemies.push(e);
+      if (enemyKing === undefined && e.king) enemyKing = e;
+    }
+  }
+  if (enemies.length === 0) return;
   const race =
     !finisher && Number.isFinite(kingDeadline) && enemyKing
       ? createKingSpellRace(card, team, enemyKing, projectiles, areas, entities)
@@ -135,46 +142,88 @@ export function damageSpellTarget(
     areas,
     motionPath,
   );
-  const targets = enemies
-    .map((entity) => {
-      const reserved = reservedDamage(entity);
-      return {
-        entity,
-        hp: Math.max(0, entity.hp + (entity.shield ?? 0) - reserved),
-        shield: Math.max(0, (entity.shield ?? 0) - reserved),
-      };
-    })
-    .filter((t) =>
-      finisher?.reordersLightning || (finisher && t.entity.kind === "tower")
-        ? true
-        : t.entity.king && race
-          ? race.baseline >= kingDeadline
-          : t.hp > 1e-6,
-    );
-  if (!targets.length) return;
-  const points = spellCandidatePoints(
-    targets.map((t) => t.entity),
-    radius,
-  );
-  const motions = new Map<Entity, readonly Point[]>();
-  const lives = new Map<Entity, readonly WindupHealthFrame[]>();
+  const crownFraction = card === "rocket" ? rocket.crownTowerDamageFraction : 0.4;
+  const isRed = team === "red";
+  const targetEntities: Entity[] = [];
+  const evaluated: {
+    entity: Entity;
+    x: number;
+    y: number;
+    path: readonly Point[] | undefined;
+    survival: readonly WindupHealthFrame[] | undefined;
+    radiusSq: number;
+    value: number;
+    penalty: number;
+    lethal: boolean;
+  }[] = [];
   const health = motionPath
     ? createWindupHealth(projectiles, entities)
     : undefined;
-  if (motionPath)
-    for (const { entity } of targets) {
-      const path = motionPath(entity);
+  let hasMotions = false;
+  for (let i = 0; i < enemies.length; i++) {
+    const e = enemies[i];
+    const reserved = reservedDamage(e);
+    const hp = Math.max(0, e.hp + (e.shield ?? 0) - reserved);
+    const keep =
+      finisher?.reordersLightning || (finisher && e.kind === "tower")
+        ? true
+        : e.king && race
+          ? race.baseline >= kingDeadline
+          : hp > 1e-6;
+    if (!keep) continue;
+    const shield = Math.max(0, (e.shield ?? 0) - reserved);
+    let path: readonly Point[] | undefined;
+    let survival: readonly WindupHealthFrame[] | undefined;
+    if (motionPath) {
+      path = motionPath(e);
       if (path) {
-        motions.set(entity, path);
-        lives.set(
-          entity,
-          health!.survival(entity, motionPath.frames(entity)!, areas),
-        );
+        hasMotions = true;
+        survival = health!.survival(e, motionPath.frames(e)!, areas);
       }
     }
-  if (motions.size) {
-    const led = targets.map(({ entity }) => {
-      const path = motions.get(entity);
+    const packet = projectileCrownDamage(card, e, rules.damage, crownFraction);
+    const damage = shield > 0 ? Math.min(shield, packet) : packet;
+    const r = radius + e.radius;
+    targetEntities.push(e);
+    if (e.kind === "tower") {
+      evaluated.push({
+        entity: e,
+        x: e.x,
+        y: e.y,
+        path,
+        survival,
+        radiusSq: r * r,
+        value: hp <= damage + 1e-6 ? 0 : (Math.min(damage, hp) / e.maxHp) * 2,
+        penalty: hp > damage + 1e-6 && e.king && !e.active ? cost + 8 : 0,
+        lethal: hp > 1e-6 && hp <= damage + 1e-6,
+      });
+    } else {
+      const bodyCost = aiBodyValue(e);
+      const removal = hp > 1e-6 && hp <= damage + 1e-6 ? 0.35 : 0;
+      const defense = (isRed ? e.y < 15 : e.y > 17) ? 1.2 : 1;
+      evaluated.push({
+        entity: e,
+        x: e.x,
+        y: e.y,
+        path,
+        survival,
+        radiusSq: r * r,
+        value:
+          bodyCost *
+          Math.min(
+            1,
+            Math.min(damage, hp) / (e.maxHp + (e.maxShield ?? 0)) + removal,
+          ) *
+          defense,
+        penalty: 0,
+        lethal: false,
+      });
+    }
+  }
+  if (!evaluated.length) return;
+  const points = spellCandidatePoints(targetEntities, radius);
+  if (hasMotions) {
+    const led = evaluated.map(({ entity, path }) => {
       let point: Point = entity;
       if (path)
         for (let i = 0; i < 6; i++) {
@@ -195,78 +244,75 @@ export function damageSpellTarget(
       }
     }
   }
-  // Precompute point-independent value once, keeping the candidate scan cheap
-  // even on a board near the troop population limit.
-  const evaluated = targets.map(({ entity: e, hp, shield }) => {
-    const packet = projectileCrownDamage(
-      card,
-      e,
-      rules.damage,
-      card === "rocket" ? rocket.crownTowerDamageFraction : 0.4,
-    );
-    const damage = shield > 0 ? Math.min(shield, packet) : packet;
-    if (e.kind === "tower")
-      return {
-        entity: e,
-        path: motions.get(e),
-        survival: lives.get(e),
-        radius: radius + e.radius,
-        value: hp <= damage + 1e-6 ? 0 : (Math.min(damage, hp) / e.maxHp) * 2,
-        penalty: hp > damage + 1e-6 && e.king && !e.active ? cost + 8 : 0,
-        lethal: hp > 1e-6 && hp <= damage + 1e-6,
-      };
-    const bodyCost = aiBodyValue(e);
-    const removal = hp > 1e-6 && hp <= damage + 1e-6 ? 0.35 : 0;
-    const defense = (team === "red" ? e.y < 15 : e.y > 17) ? 1.2 : 1;
-    return {
-      entity: e,
-      path: motions.get(e),
-      survival: lives.get(e),
-      radius: radius + e.radius,
-      value:
-        bodyCost *
-        Math.min(
-          1,
-          Math.min(damage, hp) / (e.maxHp + (e.maxShield ?? 0)) + removal,
-        ) *
-        defense,
-      penalty: 0,
-      lethal: false,
-    };
-  });
   let best: SpellTarget | undefined;
-  for (const point of points) {
+  const evalLen = evaluated.length;
+  for (let pi = 0; pi < points.length; pi++) {
+    const point = points[pi];
+    const px = point.x;
+    const py = point.y;
     let value = 0,
       penalty = 0,
       kingStep = Infinity,
       lethalTower: Entity | undefined;
-    const step = motions.size ? castStep(point) : 0;
-    for (const target of evaluated) {
-      const position = target.path?.[step - 1] ?? target.entity;
-      if (
-        !spellContains(point, position, target.radius) ||
-        target.survival?.[step - 1]?.afterAlive === false
-      )
-        continue;
-      if (target.entity.king && race) {
-        const step = race.stepAt(point);
-        if (step < race.baseline) {
-          lethalTower = target.entity;
-          kingStep = step;
+    if (hasMotions) {
+      const step = castStep(point);
+      const stepIdx = step - 1;
+      for (let ti = 0; ti < evalLen; ti++) {
+        const target = evaluated[ti];
+        const position = target.path?.[stepIdx] ?? target.entity;
+        const dx = px - position.x;
+        const dy = py - position.y;
+        if (
+          dx * dx + dy * dy >= target.radiusSq ||
+          target.survival?.[stepIdx]?.afterAlive === false
+        )
+          continue;
+        if (target.entity.king && race) {
+          const rStep = race.stepAt(point);
+          if (rStep < race.baseline) {
+            lethalTower = target.entity;
+            kingStep = rStep;
+            continue;
+          }
+          value += target.value;
+          penalty += target.penalty;
           continue;
         }
         value += target.value;
         penalty += target.penalty;
-        continue;
+        if (
+          (!finisher || (!finisher.tracksCrowns && !target.entity.king)) &&
+          target.lethal &&
+          (!lethalTower || target.entity.king)
+        )
+          lethalTower = target.entity;
       }
-      value += target.value;
-      penalty += target.penalty;
-      if (
-        (!finisher || (!finisher.tracksCrowns && !target.entity.king)) &&
-        target.lethal &&
-        (!lethalTower || target.entity.king)
-      )
-        lethalTower = target.entity;
+    } else {
+      for (let ti = 0; ti < evalLen; ti++) {
+        const target = evaluated[ti];
+        const dx = px - target.x;
+        const dy = py - target.y;
+        if (dx * dx + dy * dy >= target.radiusSq) continue;
+        if (target.entity.king && race) {
+          const rStep = race.stepAt(point);
+          if (rStep < race.baseline) {
+            lethalTower = target.entity;
+            kingStep = rStep;
+            continue;
+          }
+          value += target.value;
+          penalty += target.penalty;
+          continue;
+        }
+        value += target.value;
+        penalty += target.penalty;
+        if (
+          (!finisher || (!finisher.tracksCrowns && !target.entity.king)) &&
+          target.lethal &&
+          (!lethalTower || target.entity.king)
+        )
+          lethalTower = target.entity;
+      }
     }
     // Near a match deadline, the forecast exclusively sets lethal priority. A
     // queued earlier victory must not fall back to the regulation kill score.
