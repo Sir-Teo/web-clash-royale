@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import type { Replay } from "../../src/game/engine";
+import type { Replay } from "../../src/game/battle-core";
 
 const replay: Replay = {
   ...JSON.parse(readFileSync("tests/fixtures/combat-v4-replay.json", "utf8"))
@@ -10,7 +10,7 @@ const replay: Replay = {
   version: 16,
   rulesFamily: "origin",
 };
-let rules: typeof import("../../src/game/engine");
+let rules: typeof import("../../src/game/battle-core");
 const key = "browser-royale.profile.v1";
 const state = (page: Page) =>
   page.evaluate(() => (window as any).__arena.state);
@@ -18,7 +18,7 @@ test.beforeAll(async ({}, info) => {
   const file = info.outputPath("replay-scrubbing-rules.mjs");
   await build({
     stdin: {
-      contents: 'export { Battle, STEP } from "./src/game/engine.ts";',
+      contents: 'export { Battle, STEP } from "./src/game/battle-core.ts";',
       resolveDir: process.cwd(),
     },
     bundle: true,
@@ -30,7 +30,7 @@ test.beforeAll(async ({}, info) => {
 });
 
 for (const viewer of ["blue", "red"] as const)
-  test(`${viewer} drag scrubbing rebuilds once for the latest requested position`, async ({
+  test(`${viewer} drag scrubbing simulates only the latest requested position`, async ({
     page,
   }) => {
     test.setTimeout(180000);
@@ -72,7 +72,7 @@ for (const viewer of ["blue", "red"] as const)
       .click();
     await page.locator("#replay-speed").click();
     await page.evaluate(async () => {
-      const modulePath = "/src/game/engine.ts";
+      const modulePath = "/src/game/battle-core.ts";
       const { Battle } = await import(modulePath);
       const original = Battle.prototype.step;
       (window as any).__scrubSteps = 0;
@@ -81,6 +81,8 @@ for (const viewer of ["blue", "red"] as const)
         return original.call(this);
       };
     });
+    const startingTick = Math.round((await state(page)).time / rules.STEP);
+    const steps = () => page.evaluate(() => (window as any).__scrubSteps);
     const wanted = (tick: number) => {
       const expected = new rules.Battle({ replay });
       while (expected.tick < tick && !expected.winner) expected.step();
@@ -102,9 +104,7 @@ for (const viewer of ["blue", "red"] as const)
     });
     const expected = wanted(Math.floor(replay.duration / 2));
     await expect.poll(async () => (await state(page)).time).toBe(expected.time);
-    expect(await page.evaluate(() => (window as any).__scrubSteps)).toBe(
-      expected.tick,
-    );
+    expect(await steps()).toBe(expected.tick - startingTick);
     await page.evaluate(() =>
       window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 7 })),
     );
@@ -118,8 +118,22 @@ for (const viewer of ["blue", "red"] as const)
     expect(actual.paused).toBe(true);
     await expect(page.locator("#replay-speed")).toHaveText("2×");
 
-    // Exercise the browser's trusted range drag and its final pointer release.
+    // A forward slider jump and a side switch reuse the live replay position.
     const slider = page.locator("#replay-seek");
+    await slider.fill("75");
+    const later = wanted(Math.floor(replay.duration * 0.75));
+    expect((await state(page)).time).toBe(later.time);
+    expect(await steps()).toBe(later.tick - startingTick);
+    await page.locator("#replay-side").click();
+    const otherViewer = viewer === "red" ? "blue" : "red";
+    expect((await state(page)).hand).toEqual(later.players[otherViewer].hand);
+    expect((await state(page)).time).toBe(later.time);
+    expect(await steps()).toBe(later.tick - startingTick);
+    await page.locator("#replay-side").click();
+    expect((await state(page)).hand).toEqual(later.players[viewer].hand);
+    expect(await steps()).toBe(later.tick - startingTick);
+
+    // Exercise the browser's trusted range drag and its final pointer release.
     await slider.evaluate((element) => {
       element.addEventListener(
         "input",
@@ -150,7 +164,8 @@ for (const viewer of ["blue", "red"] as const)
     expect((await state(page)).paused).toBe(true);
     await expect(page.locator("#replay-speed")).toHaveText("2×");
 
-    // A skip uses the requested position even before the queued frame runs.
+    // A skip uses the queued position and rewinds from a recent checkpoint.
+    await slider.fill("60");
     await page.evaluate(() => {
       (window as any).__scrubSteps = 0;
       const input = document.querySelector<HTMLInputElement>("#replay-seek")!;
@@ -168,9 +183,7 @@ for (const viewer of ["blue", "red"] as const)
     );
     const jumped = wanted(Math.floor(replay.duration / 4) + 300);
     expect((await state(page)).time).toBe(jumped.time);
-    expect(await page.evaluate(() => (window as any).__scrubSteps)).toBe(
-      jumped.tick,
-    );
+    expect(await steps()).toBeLessThan(60);
 
     if (viewer === "blue") {
       // Hold the seek until after resize, without holding the game's frame loop.
