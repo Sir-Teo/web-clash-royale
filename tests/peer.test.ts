@@ -247,7 +247,31 @@ describe("manual peer signaling and bounded data packets", () => {
     expect(assembler.receive(parts.at(-1))).toEqual(value);
     expect(
       Math.max(...parts.map((p) => new TextEncoder().encode(p).length)),
-    ).toBeLessThan(65536);
+    ).toBeLessThanOrEqual(16384);
+  });
+  it("bounds escaped snapshots by transmitted bytes and keeps surrogate pairs intact", () => {
+    const value = {
+      events: Array.from({ length: 3000 }, (_, id) => ({
+        id,
+        name: '👑"\\',
+      })),
+    };
+    const parts = peerChunks(value, 12);
+    const assembler = new PeerAssembler();
+    expect(parts.length).toBeGreaterThan(1);
+    for (const part of parts) {
+      expect(new TextEncoder().encode(part).length).toBeLessThanOrEqual(16384);
+      const { text } = JSON.parse(part);
+      expect(text).not.toMatch(/[\uD800-\uDBFF]$/);
+      expect(text).not.toMatch(/^[\uDC00-\uDFFF]/);
+    }
+    let result: unknown;
+    for (const part of parts) result = assembler.receive(part);
+    expect(result).toEqual(value);
+  });
+  it("rejects byte-heavy updates that cannot fit the legacy chunk count", () => {
+    expect(() => peerChunks({ text: "界".repeat(500000) }, 1))
+      .toThrow("Battle update is too large");
   });
   it("rejects out-of-order and oversized updates", () => {
     const parts = peerChunks({ text: "a".repeat(30000) }, 1);

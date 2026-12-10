@@ -2,13 +2,20 @@ import { sendPeerCommand } from "./helpers/peer-command";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import * as T from "three";
 import { Battle, STEP } from "../src/game/engine";
 import { CARD_MAP, STARTER_DECK } from "../src/game/cards";
 import rules from "../src/game/log-data.json";
 import effects from "../src/render/destruction-data.json";
 import audio from "../src/game/combat-audio-data.json";
 import { impactEffect } from "../src/render/destruction";
-import { projectileArt } from "../src/render/projectiles";
+import {
+  makeProjectile,
+  projectileArt,
+  updateProjectile,
+} from "../src/render/projectiles";
+import { EffectLibrary } from "../src/render/effects";
+import { makeMaterial } from "../src/render/sprites";
 import {
   applySnapshot,
   perspective,
@@ -29,6 +36,73 @@ function battle() {
 }
 
 describe("native Log spell", () => {
+  it("keeps projectile shadows above the native terrain throughout their flights", () => {
+    const art = new EffectLibrary();
+    const data = JSON.parse(readFileSync("public/assets/effects/effects.json", "utf8"));
+    const textures = data.textures.map(() => new T.Texture());
+    art.asset = {
+      data, textures, materials: textures.map(makeMaterial),
+      geometry: new Map(), scale: 1 / 30,
+    };
+    const match = battle();
+    match.play("blue", 0, 4, 22);
+    const p = match.projectiles[0];
+    const camera = new T.Camera();
+    for (const style of ["rocket", "log-launch", "goblin-barrel", "princess",
+      "bowler", "executioner", "mortar", "bomb-tower", "x-bow"]) {
+      p.style = style;
+      const visual = makeProjectile(p, art);
+      expect(visual.isShadow?.some(Boolean), style).toBe(true);
+      for (const fraction of [0, 0.25, 0.5, 0.9]) {
+        p.remaining = p.duration * (1 - fraction);
+        updateProjectile(visual, p, art, camera);
+        visual.object.updateMatrixWorld(true);
+        for (const [i, sprite] of visual.sprites.entries()) {
+          if (!visual.isShadow?.[i]) continue;
+          const height = sprite.mesh.getWorldPosition(new T.Vector3()).y;
+          expect(height, `${style} at ${fraction}`).toBeGreaterThan(0.16);
+          expect(height).toBeLessThan(0.24);
+        }
+      }
+    }
+    art.destroy();
+  });
+
+  it("rolls sideways across its path for both teams", () => {
+    const art = new EffectLibrary();
+    const data = JSON.parse(
+      readFileSync("public/assets/effects/effects.json", "utf8"),
+    );
+    const textures = data.textures.map(() => new T.Texture());
+    art.asset = {
+      data,
+      textures,
+      materials: textures.map(makeMaterial),
+      geometry: new Map(),
+      scale: 1 / 30,
+    };
+    const match = battle();
+    match.play("blue", 0, 4, 22);
+    for (let i = 0; i < 15; i++) match.step();
+    const projectile = match.projectiles[0];
+    expect(projectile.style).toBe("log");
+    const camera = new T.Camera();
+    for (const team of ["blue", "red"] as const) {
+      projectile.team = team;
+      const visual = makeProjectile(projectile, art);
+      for (const elapsed of [0, 0.2, 0.4]) {
+        projectile.elapsed = elapsed;
+        updateProjectile(visual, projectile, art, camera);
+        const axis = new T.Vector3(0, 1, 0)
+          .applyQuaternion(visual.sprites[0].mesh.quaternion)
+          .applyQuaternion(camera.quaternion.clone().invert());
+        expect(Math.abs(axis.x)).toBeCloseTo(1);
+        expect(axis.y).toBeCloseTo(0);
+      }
+    }
+    art.destroy();
+  });
+
   it("pins both projectile stages, portrait, sounds and authored effects", () => {
     const manifest = JSON.parse(
       readFileSync("reference/client/log-manifest.json", "utf8"),

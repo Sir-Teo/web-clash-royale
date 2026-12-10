@@ -49,6 +49,14 @@ export function deathAudioPlan(
   });
 }
 
+export function* deathAudioFiles(effect: string) {
+  if (!Object.hasOwn(definitions.effects, effect)) return;
+  const { components, enemyComponents } = definitions.effects[effect as Effect];
+  for (const list of [components, enemyComponents])
+    for (const { sound } of list)
+      yield* definitions.sounds[sound as Sound].files;
+}
+
 /** Delays use match time so pause and replay speed cannot leak wall-clock cues. */
 export class NativeDeathAudio {
   private pending: (DeathCue & { time: number })[] = [];

@@ -29,14 +29,11 @@ test("Crown positions, native models and persistent ruins follow the replay layo
       .poll(
         async () => {
           const current = await state();
-          return (
-            current.crowns.length === 6 &&
-            current.crowns.every((body: any) => body.native)
-          );
+          return current.crowns.map((body: any) => body.native);
         },
         { timeout: 30000 },
       )
-      .toBe(true);
+      .toEqual([true, true, true, true, true, true]);
     const initial = await state();
     expect(initial.version).toBe(version);
     expect(initial.policy).toBe(version === 31);

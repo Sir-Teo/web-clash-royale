@@ -28,11 +28,18 @@ test("Hog Rider clears the river and lands with native dust on desktop and phone
       .poll(async () => (await state()).time)
       .toBeGreaterThan(before + 0.099);
   };
-  for (let i = 0; i < 80 && !(await hogs()).some((h: any) => h.height > 1); i++)
+  for (
+    let i = 0;
+    i < 80 &&
+    !(await hogs()).some(
+      (h: any) => h.height > 1.5 && h.y > 14.8 && h.y < 17.2,
+    );
+    i++
+  )
     await step();
   const airborne = await hogs();
   expect(
-    airborne.some((h: any) => h.height > 1 && h.y > 14.8 && h.y < 17.2),
+    airborne.some((h: any) => h.height > 1.5 && h.y > 14.8 && h.y < 17.2),
   ).toBe(true);
   await page.screenshot({
     path: info.outputPath("hog-river-jump.png"),

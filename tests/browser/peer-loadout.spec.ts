@@ -94,6 +94,7 @@ for (const reverse of [false, true])
     page: projectPage,
     browser,
     browserName,
+    baseURL,
   }, info) => {
     test.skip(
       reverse && browserName !== "webkit",
@@ -115,7 +116,7 @@ for (const reverse of [false, true])
         : undefined;
     const context = await (counterpart ?? browser).newContext({
       ...info.project.use,
-      baseURL: "http://127.0.0.1:5188",
+      baseURL,
       serviceWorkers: "block",
     } as any);
     context.setDefaultTimeout(20000);

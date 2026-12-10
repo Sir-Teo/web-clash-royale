@@ -715,6 +715,7 @@ export class SpriteLibrary {
   private textureLoads = new Map<string, Promise<T.Texture>>();
   private assetLoads = new Map<SpriteId, Promise<void>>();
   private pendingQueue: SpriteId[] = [];
+  private priorityIds: readonly SpriteId[] = [];
   private disposed = false;
   constructor(private readonly textureLimit = Infinity) {}
   private loadTexture(file: string) {
@@ -786,7 +787,8 @@ export class SpriteLibrary {
     return task;
   }
   prioritize(ids: readonly SpriteId[]) {
-    if (this.pendingQueue.length === 0) return;
+    this.priorityIds = ids;
+    if (ids.length === 0 || this.pendingQueue.length === 0) return;
     const wanted = new Set<SpriteId>();
     for (let i = 0; i < ids.length; i++) {
       const id = ids[i];
@@ -838,7 +840,10 @@ export class SpriteLibrary {
       return;
     }
     const isFullQueue = ids.length > 1;
-    if (isFullQueue) this.pendingQueue = queue;
+    if (isFullQueue) {
+      this.pendingQueue = queue;
+      this.prioritize(this.priorityIds);
+    }
     const concurrency = Math.min(
       queue.length,
       Number.isFinite(this.textureLimit) ? 4 : 12,

@@ -215,6 +215,9 @@ for (const source of ["curated", "recorded", "shared"] as const)
       await page.locator("#replay-exit").click();
       await expect(page.locator("#mode-name")).toHaveText(labels[lobbyMode]);
       await page
+        .getByRole("button", { name: "Close dialog", exact: true })
+        .click();
+      await page
         .getByRole("button", { name: "Battle log", exact: true })
         .click();
       await expect(page.locator("[data-history-index]").first()).toContainText(

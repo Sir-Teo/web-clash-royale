@@ -1,4 +1,4 @@
-// Measure cached typed-array bytes, not process RSS or physical GPU memory.
+// Measure cached geometry bytes and referenced backing buffers, not GPU memory.
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 import * as T from "three";
@@ -43,21 +43,31 @@ for (const { id } of manifest.files) {
     spriteGeometry(asset, frame);
 }
 const measure = () => {
-  let frames = 0,
-    bytes = 0;
+  const { frames, bytes } = library.geometryCacheState;
+  const buffers = new Set();
   for (const asset of library.assets.values())
     for (const geometry of asset.geometry.values()) {
-      frames++;
       for (const attribute of Object.values(geometry.attributes))
-        bytes += attribute.array.byteLength;
+        buffers.add(attribute.array.buffer);
+      if (geometry.getIndex()) buffers.add(geometry.getIndex().array.buffer);
     }
-  return { frames, bytes, mib: bytes / 1048576 };
+  let backingBytes = 0;
+  for (const buffer of buffers) backingBytes += buffer.byteLength;
+  return {
+    frames,
+    bytes,
+    mib: bytes / 1048576,
+    backingBytes,
+    backingMiB: backingBytes / 1048576,
+  };
 };
 const before = measure(),
   warmMs = performance.now() - start,
   trimStart = performance.now();
 if (library.trimGeometryCache) library.trimGeometryCache(mib * 1048576);
 const after = measure();
+if (after.bytes > mib * 1048576)
+  throw new Error("Sprite geometry cache exceeded its logical byte budget");
 console.log(
   JSON.stringify(
     {

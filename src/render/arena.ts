@@ -432,14 +432,6 @@ export class Arena {
     });
     const buildingsTask = this.buildings.load(undefined, upgrade);
     const spritesTask = this.sprites.load(undefined, upgrade);
-    if (this.battle) {
-      this.sprites.prioritize([
-        ...this.battle.players.blue.hand,
-        ...this.battle.players.red.hand,
-        ...this.battle.players.blue.queue,
-        ...this.battle.players.red.queue,
-      ]);
-    }
     await Promise.all([
       healthTask,
       effectsTask,
@@ -466,7 +458,7 @@ export class Arena {
       if (!v) continue;
       let shouldReplace = false;
       if (e.kind === "tower") {
-        if ((v.model || v.art) && this.buildings.assets.has("king"))
+        if (!v.building && this.buildings.assets.has("king"))
           shouldReplace = true;
         else if (
           !e.king &&
@@ -674,10 +666,11 @@ export class Arena {
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0.16;
     floor.updateMatrix();
+    // The static root skips traversal, so publish the ground transform explicitly.
+    floor.matrixWorld.copy(floor.matrix);
     floor.matrixAutoUpdate = false;
     floor.matrixWorldAutoUpdate = false;
     this.root.add(floor);
-    floor.updateMatrixWorld(true);
     if (this.grassMesh) this.grassMesh.visible = false;
     this.requestFrame();
   }
@@ -764,7 +757,17 @@ export class Arena {
     };
 
     let packed = tryPack(1, maxTex, maxTex);
-    if (!packed) {
+    if (packed) {
+      // A wide shelf wastes space below shorter images. Try narrower shelves
+      // without increasing the longest texture edge or resampling the art.
+      const maxEdge = Math.max(packed.width, packed.height);
+      for (let w = packed.width >> 1; w > 0; w >>= 1) {
+        const attempt = tryPack(1, w, maxEdge);
+        if (!attempt) break;
+        if (attempt.width * attempt.height < packed.width * packed.height)
+          packed = attempt;
+      }
+    } else {
       let lo = 0.1,
         hi = 1;
       for (let iter = 0; iter < 10; iter++) {
@@ -783,8 +786,14 @@ export class Arena {
     canvas.height = packed.height;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
+    // Edge extrusion needs the already-resampled pixels. Copy within a single
+    // tile so the canvas does not have to snapshot the full atlas per edge.
+    const tile = document.createElement("canvas");
+    tile.width = Math.max(...packed.rects.map(({ w }) => w)) + 2;
+    tile.height = Math.max(...packed.rects.map(({ h }) => h)) + 2;
+    const tileCtx = tile.getContext("2d");
+    if (!tileCtx) return;
+    tileCtx.imageSmoothingQuality = "high";
     const uvByItem = new Map<
       (typeof layout)[number],
       [number, number, number, number]
@@ -793,13 +802,14 @@ export class Arena {
     const invH = 1 / packed.height;
     for (let i = 0; i < packed.rects.length; i++) {
       const { entry, x, y, w, h } = packed.rects[i];
-      const img = entry.image;
-      ctx.drawImage(img, x, y, w, h);
+      tileCtx.clearRect(0, 0, w + 2, h + 2);
+      tileCtx.drawImage(entry.image, 1, 1, w, h);
       // 1px edge extrusion eliminates bilinear seam bleeding at tile borders.
-      ctx.drawImage(canvas, x, y, 1, h, x - 1, y, 1, h);
-      ctx.drawImage(canvas, x + w - 1, y, 1, h, x + w, y, 1, h);
-      ctx.drawImage(canvas, x - 1, y, w + 2, 1, x - 1, y - 1, w + 2, 1);
-      ctx.drawImage(canvas, x - 1, y + h - 1, w + 2, 1, x - 1, y + h, w + 2, 1);
+      tileCtx.drawImage(tile, 1, 1, 1, h, 0, 1, 1, h);
+      tileCtx.drawImage(tile, w, 1, 1, h, w + 1, 1, 1, h);
+      tileCtx.drawImage(tile, 0, 1, w + 2, 1, 0, 0, w + 2, 1);
+      tileCtx.drawImage(tile, 0, h, w + 2, 1, 0, h + 1, w + 2, 1);
+      ctx.drawImage(tile, 0, 0, w + 2, h + 2, x - 1, y - 1, w + 2, h + 2);
       // Canvas Y=0 is top; WebGL texture flipY=true maps V=1 to top.
       const u0 = x * invW;
       const u1 = (x + w) * invW;
@@ -2847,6 +2857,7 @@ export class Arena {
         sy = sm.y;
       const wy = oy + jump;
       if (
+        v.sprite.mesh.userData.worldVersion === 0 ||
         v.spriteX !== ox ||
         v.spriteY !== wy ||
         v.spriteZ !== oz ||

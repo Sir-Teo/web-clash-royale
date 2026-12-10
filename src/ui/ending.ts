@@ -15,15 +15,10 @@ export class NativeEnding {
   private lastStill = false;
   private hidden = true;
   private nextHidden = true;
-  private readonly reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  private reducedValue = this.reduced.matches;
   private readonly art: HTMLElement;
   private readonly next: HTMLButtonElement;
   onContinue = () => {};
   constructor(private host: HTMLElement) {
-    this.reduced.addEventListener?.("change", (e) => {
-      this.reducedValue = e.matches;
-    });
     this.hidden = host.classList.contains("hidden");
     host.innerHTML =
       '<div class="native-ending-art" role="img"></div><button class="ending-continue hidden" type="button">Continue</button>';
@@ -64,7 +59,10 @@ export class NativeEnding {
     this.reset();
     if (!this.data) return;
     this.result = result;
-    this.clock.start(this.reducedValue, hold);
+    this.clock.start(
+      matchMedia("(prefers-reduced-motion: reduce)").matches,
+      hold,
+    );
     this.update(0);
   }
   reset() {

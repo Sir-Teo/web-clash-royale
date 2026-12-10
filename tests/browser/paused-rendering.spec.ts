@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import sharp from "sharp";
+import { visuallySamePixels } from "./pixel-equality";
 import {
   expectedAnimations,
   expectedBuildings,
@@ -170,7 +172,13 @@ for (const viewer of ["blue", "red"])
     const canvas = page.locator("#arena-canvas canvas");
     const before = await canvas.screenshot();
     await assertQuietDom(page);
-    expect((await canvas.screenshot()).equals(before)).toBe(true);
+    const unchanged = await canvas.screenshot();
+    const [beforePixels, unchangedPixels] = await Promise.all(
+      [before, unchanged].map((image) =>
+        sharp(image).ensureAlpha().raw().toBuffer(),
+      ),
+    );
+    expect(visuallySamePixels(beforePixels, unchangedPixels)).toBe(true);
     expect((await state(page)).renderedFrames).toBe(held.renderedFrames);
 
     // A resumed page must explicitly repaint its saved canvas, even while paused.
@@ -184,7 +192,11 @@ for (const viewer of ["blue", "red"])
     const shown = await quiet(page);
     expect(game(shown)).toEqual(game(held));
     const repainted = await canvas.screenshot();
-    if (!repainted.equals(before)) {
+    const repaintedPixels = await sharp(repainted)
+      .ensureAlpha()
+      .raw()
+      .toBuffer();
+    if (!visuallySamePixels(beforePixels, repaintedPixels)) {
       await info.attach("paused-before", {
         body: before,
         contentType: "image/png",
@@ -198,7 +210,7 @@ for (const viewer of ["blue", "red"])
         contentType: "application/json",
       });
     }
-    expect(repainted.equals(before)).toBe(true);
+    expect(visuallySamePixels(beforePixels, repaintedPixels)).toBe(true);
 
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect

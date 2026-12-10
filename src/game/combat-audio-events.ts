@@ -72,6 +72,10 @@ export const isLifecycleAudio = (event: CombatAudioEvent) => {
     phase === "appear" ||
     phase === "hide" ||
     phase === "shield-lost" ||
+    phase === "load-1" ||
+    phase === "load-2" ||
+    phase === "load-3" ||
+    phase === "load-ready" ||
     phase === "dash-start" ||
     phase === "dash-travel" ||
     phase === "dash-end"

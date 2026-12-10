@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gameplay rendering inspection</title>
+    <style>
+      body {
+        margin: 0;
+        background: #123a43;
+        color: white;
+        font: 14px system-ui;
+      }
+      header {
+        padding: 8px;
+      }
+      #arena {
+        position: relative;
+        width: min(100vw, 900px);
+        height: calc(100dvh - 38px);
+        margin: auto;
+      }
+      canvas {
+        display: block;
+      }
+      .tower-labels,
+      .placement-feedback {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header id="status">Loading gameplay inspection</header>
+    <main id="arena"></main>
+    <script type="module" src="./gameplay.ts"></script>
+  </body>
+</html>

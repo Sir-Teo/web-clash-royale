@@ -202,6 +202,12 @@ test("deck changes persist, battle deploys, pause and replay work", async ({
   await page
     .getByRole("button", { name: "Resume battle", exact: true })
     .click();
+  // Keep the replay long enough to pause before it naturally reaches the end.
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__arena.state.time), {
+      timeout: 30000,
+    })
+    .toBeGreaterThan(Math.max(time + 3, 5));
   await page.screenshot({
     path: `test-results/${info.project.name}-battle.png`,
     fullPage: true,

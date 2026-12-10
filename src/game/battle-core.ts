@@ -978,6 +978,7 @@ export class Battle {
   private blueColOccCount = 0;
   private blueColStart = new Int32Array(37);
   private blueColOcc = new Int8Array(36);
+  private blueColLowerBound = new Int8Array(36);
   private blueColX = new Float64Array(64);
   private blueColY = new Float64Array(64);
   private blueColR = new Float64Array(64);
@@ -993,6 +994,7 @@ export class Battle {
   private redColOccCount = 0;
   private redColStart = new Int32Array(37);
   private redColOcc = new Int8Array(36);
+  private redColLowerBound = new Int8Array(36);
   private redColX = new Float64Array(64);
   private redColY = new Float64Array(64);
   private redColR = new Float64Array(64);
@@ -1813,6 +1815,7 @@ export class Battle {
     const flags = isBlue ? this.blueFlags : this.redFlags;
     const colStart = isBlue ? this.blueColStart : this.redColStart;
     const occCols = isBlue ? this.blueColOcc : this.redColOcc;
+    const lowerBound = isBlue ? this.blueColLowerBound : this.redColLowerBound;
     const colX = isBlue ? this.blueColX : this.redColX;
     const colY = isBlue ? this.blueColY : this.redColY;
     const colR = isBlue ? this.blueColR : this.redColR;
@@ -1837,6 +1840,8 @@ export class Battle {
     let occCount = 0;
     for (let c = 0; c < 36; c++) {
       colStart[c] = off;
+      // Index of the first occupied column at or to the right of c.
+      lowerBound[c] = occCount;
       const cnt = counts[c];
       if (cnt > 0) {
         occCols[occCount++] = c;
@@ -3353,7 +3358,9 @@ export class Battle {
       const candidates = isBlue ? this.redEntities : this.blueEntities;
       const len = candidates.length;
       if (len >= 16) {
-        target = this.acquireTargetDense(e, meta, isBlue, hitsAir, isMortar);
+        target = this.acquireTargetDense(
+          e, meta, sight, isBlue, hitsAir, isMortar,
+        );
       } else if (len > 0) {
         const ex = e.x,
           ey = e.y;
@@ -3473,13 +3480,13 @@ export class Battle {
   private acquireTargetDense(
     e: Entity,
     meta: CardHotMeta | undefined,
+    sight: number,
     isBlue: boolean,
     hitsAir: boolean,
     isMortar: boolean,
   ): Entity | undefined {
     const ex = e.x,
       ey = e.y;
-    const sight = e.sightRange ?? acquisitionSight(e);
     const maxReach =
       sight + (isBlue ? this.redMaxRadius : this.blueMaxRadius) + 2 + 1e-6;
     const minX = isBlue ? this.redMinX : this.blueMinX;
@@ -3517,13 +3524,7 @@ export class Battle {
     const sightU = sight * 1000;
     const sightSq = sightU * sightU;
     const c0 = ex <= 0 ? 0 : ex >= 18 ? 35 : (ex * 2) | 0;
-    let lo = 0,
-      hi = occCount;
-    while (lo < hi) {
-      const mid = (lo + hi) >>> 1;
-      if (occCols[mid] < c0) lo = mid + 1;
-      else hi = mid;
-    }
+    const lo = (isBlue ? this.redColLowerBound : this.blueColLowerBound)[c0];
     let leftO = lo - 1;
     let rightO = lo;
     let ldx = Infinity;
@@ -5208,45 +5209,52 @@ export class Battle {
   }
   private updateProjectiles(projectileLimit = this.projectiles.length) {
     if (projectileLimit === 0) return;
+    const projectiles = this.projectiles;
+    const checkHidden = !this.stepActive || this.stepHasBurrow;
     let hasExpired = false;
     for (let projIdx = 0; projIdx < projectileLimit; projIdx++) {
-      const p = this.projectiles[projIdx];
+      const p = projectiles[projIdx];
       if (p.delay && p.delay > 1e-8) {
         p.delay = Math.max(0, p.delay - STEP);
         continue;
       }
-      const targetRaw = this.findEntity(p.target);
-      const target =
-        targetRaw && targetRaw.hp > 0 && !this.isHidden(targetRaw)
-          ? targetRaw
-          : undefined;
       const style = p.style;
       const isSpecial = SPECIAL_PROJECTILE_STYLES[style] === true;
-      const prevFx = p.flight ? p.flight.x : 0;
-      const prevFy = p.flight ? p.flight.y : 0;
-      if (p.homing && target) {
-        p.tx = target.x;
-        p.ty = target.y;
-        p.toHeight = projectileHitHeight(target);
+      const flight = p.flight;
+      const prevFx = flight ? flight.x : 0;
+      const prevFy = flight ? flight.y : 0;
+      let target: Entity | undefined;
+      if (p.homing) {
+        const candidate = this.findEntity(p.target);
+        if (
+          candidate &&
+          candidate.hp > 0 &&
+          (!checkHidden || !this.isHidden(candidate))
+        ) {
+          target = candidate;
+          p.tx = target.x;
+          p.ty = target.y;
+          p.toHeight = projectileHitHeight(target);
+        }
       }
       p.elapsed = (p.elapsed ?? 0) + STEP;
-      if (p.speed && p.flight) {
-        const dx = p.tx - p.flight.x,
-          dy = p.ty - p.flight.y,
+      if (p.speed && flight) {
+        const dx = p.tx - prevFx,
+          dy = p.ty - prevFy,
           distance = Math.hypot(dx, dy);
         const travel = Math.min(distance, p.speed * STEP);
         if (distance > 0) {
-          p.flight.x += (dx / distance) * travel;
-          p.flight.y += (dy / distance) * travel;
+          flight.x += (dx / distance) * travel;
+          flight.y += (dy / distance) * travel;
         }
         p.remaining = Math.max(0, (distance - travel) / p.speed);
         p.duration = p.elapsed + p.remaining;
       } else {
         p.remaining = Math.max(0, p.remaining - STEP);
-        if (p.flight) {
+        if (flight) {
           const progress = Math.min(1, p.elapsed / p.duration);
-          p.flight.x = p.x + (p.tx - p.x) * progress;
-          p.flight.y = p.y + (p.ty - p.y) * progress;
+          flight.x = p.x + (p.tx - p.x) * progress;
+          flight.y = p.y + (p.ty - p.y) * progress;
         }
       }
       if (isSpecial) {
@@ -5529,7 +5537,19 @@ export class Battle {
             this.knockback(e, kbPoint, p.knockback);
           }
         }
-      } else if (target) this.hurt(target, p.damage);
+      } else {
+        // Fixed-aim projectiles only need their target for direct damage.
+        if (!p.homing) {
+          const candidate = this.findEntity(p.target);
+          if (
+            candidate &&
+            candidate.hp > 0 &&
+            (!checkHidden || !this.isHidden(candidate))
+          )
+            target = candidate;
+        }
+        if (target) this.hurt(target, p.damage);
+      }
       this.emit(
         "hit",
         p.team,

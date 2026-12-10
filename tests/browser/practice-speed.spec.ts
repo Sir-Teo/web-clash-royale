@@ -184,6 +184,7 @@ test("practice speed follows pauses, inspection and retries while recorded match
   await expect(caption).toHaveText("Replay");
   await page.locator("#replay-exit").click();
   expect((await state(page)).speed).toBe(1);
+  await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.locator("#battle-button").click();
   expect((await state(page)).speed).toBe(1);
   await expect(caption).toHaveText("Browser kingdom");

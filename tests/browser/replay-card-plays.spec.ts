@@ -247,6 +247,7 @@ test.describe("recorded-card play picker", () => {
           name: "Jump to a recorded play",
           exact: true,
         });
+        await expect(picker).toBeVisible();
         expect(
           await picker
             .locator("option")

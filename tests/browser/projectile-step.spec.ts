@@ -21,7 +21,7 @@ test("new shots render at their muzzle for one tick and keep historical timing",
   for (const version of [42, 59]) {
     const holdsAtMuzzle = version >= 43;
     await page.goto(
-      `/tests/fixtures/combat.html?scene=projectile-muzzle${holdsAtMuzzle ? "" : "&rules=42"}`,
+      `/tests/fixtures/combat.html?scene=projectile-muzzle&rules=${version}`,
     );
     await expect(page.locator("#status")).toContainText(
       `${expectedEffects} effects`,

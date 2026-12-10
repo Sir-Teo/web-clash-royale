@@ -8,7 +8,7 @@ import { Arena } from "../../src/render/arena";
 import { geometryLayout } from "./geometry-layout";
 import { spriteGeometry } from "../../src/render/sprites";
 import { Battle, STEP, entityVisualHeight } from "../../src/game/engine";
-import type { Entity, Team } from "../../src/game/engine";
+import type { Entity, Replay, Team } from "../../src/game/engine";
 import type { CardId } from "../../src/game/cards";
 import { CARD_MAP, CARDS, STARTER_DECK } from "../../src/game/cards";
 const sceneSelect = document.querySelector<HTMLSelectElement>("#scenario")!;
@@ -34,8 +34,8 @@ const unitPlanes = (id: number) => {
   if (!visual) return null;
   return {
     height: visual.object.position.y,
-    shadowHeight: visual.shadow ? visual.object.position.y + visual.shadow.position.y : null,
-    ringHeight: visual.ring ? visual.object.position.y + visual.ring.position.y : null,
+    shadowHeight: visual.shadow ? visual.shadow.matrixWorld.elements[13] : null,
+    ringHeight: visual.ring ? visual.ring.matrixWorld.elements[13] : null,
   };
 };
 let chargeCues = 0;
@@ -140,8 +140,8 @@ function setup() {
   if (selectedScene === "rage")
     Object.assign(battle, { replayActions: null, replayDuration: undefined });
   const rangeRules = new URL(location.href).searchParams.get("rules");
-  if (["attack-range", "sight-range", "minimum-range", "electro-bolts", "attack-clock", "pending-range", "projectile-muzzle", "target-loss", "sparky-preload", "sparky", "primary-score", "primary-geometry", "tower-layout", "distant-targets", "barrel-formation", "army-formation", "group-formation", "ground-deployment", "deployment"].includes(selectedScene) && ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43"].includes(rangeRules ?? "")) {
-    battle = new Battle({ replay: { ...battle.exportReplay(), version: Number(rangeRules) as 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 } });
+  if (["attack-range", "sight-range", "minimum-range", "electro-bolts", "attack-clock", "pending-range", "projectile-muzzle", "target-loss", "sparky-preload", "sparky", "primary-score", "primary-geometry", "tower-layout", "distant-targets", "barrel-formation", "army-formation", "group-formation", "ground-deployment", "deployment"].includes(selectedScene) && ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "59"].includes(rangeRules ?? "")) {
+    battle = new Battle({ replay: { ...battle.exportReplay(), version: Number(rangeRules) as Replay["version"] } });
     Object.assign(battle, { replayActions: null, replayDuration: undefined });
   }
   for (const t of battle.entities) t.active = ["ai-miner-defense-legal", "ai-pulled-log-legal"].includes(selectedScene) && !t.king;

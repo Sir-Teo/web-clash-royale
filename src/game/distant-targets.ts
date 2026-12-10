@@ -24,6 +24,16 @@ const sourceInteger = (value: number) => {
 };
 const cell = (coordinate: number) =>
   Math.trunc(sourceInteger(coordinate) / UNITS_PER_CELL);
+const laneBiasAt = (actor: Actor, y: number) => {
+  const rawY = (actor.nativeDistantMirrored ? 32 - y : y) * UNITS_PER_TILE;
+  // Both grid thresholds are positive, so compare snapped source coordinates
+  // directly instead of dividing and truncating to a cell.
+  const sourceY = sourceInteger(rawY);
+  return sourceY >= BOUNDARY_CELLS * UNITS_PER_CELL &&
+    sourceY < MAX_INTERIOR_Y * UNITS_PER_CELL
+    ? INTERIOR_LANE_BIAS
+    : BOUNDARY_LANE_BIAS;
+};
 const laneAt = (column: number): NativeLane =>
   column < HALF_GRID_WIDTH ? 1 : 2;
 
@@ -140,16 +150,7 @@ export function distantTarget(
   let score = dx * dx + dy * dy;
   const partial = princessCount < EXPECTED_PRINCESSES;
   const actorLane = actor.nativeLane;
-  const rawY =
-    (actor.nativeDistantMirrored ? 32 - ay : ay) * UNITS_PER_TILE;
-  const ry = Math.round(rawY);
-  const gridY = Math.trunc(
-    (Math.abs(rawY - ry) <= 1e-7 ? ry : rawY) / UNITS_PER_CELL,
-  );
-  const laneBias =
-    gridY >= BOUNDARY_CELLS && gridY < MAX_INTERIOR_Y
-      ? INTERIOR_LANE_BIAS
-      : BOUNDARY_LANE_BIAS;
+  const laneBias = laneBiasAt(actor, ay);
   if (princessCount <= 2) {
     if (princess0 && (!partial || princess0.nativeLane === actorLane)) {
       const candidateScore = scoreWithLaneBias(
@@ -224,16 +225,7 @@ export function distantTargetFromTowers(
   let winner = king;
   const partial = princessCount < EXPECTED_PRINCESSES;
   const actorLane = actor.nativeLane;
-  const rawY =
-    (actor.nativeDistantMirrored ? 32 - ay : ay) * UNITS_PER_TILE;
-  const ry = Math.round(rawY);
-  const gridY = Math.trunc(
-    (Math.abs(rawY - ry) <= 1e-7 ? ry : rawY) / UNITS_PER_CELL,
-  );
-  const laneBias =
-    gridY >= BOUNDARY_CELLS && gridY < MAX_INTERIOR_Y
-      ? INTERIOR_LANE_BIAS
-      : BOUNDARY_LANE_BIAS;
+  const laneBias = laneBiasAt(actor, ay);
   if (alive0 && (!partial || princess0.nativeLane === actorLane)) {
     const candidateScore = scoreWithLaneBias(
       ax,

@@ -222,7 +222,7 @@ export function updateProjectile(
     const sprite = sprites[i];
     const name = sprite.name;
     if (isShadow ? isShadow[i] : SHADOW_SPRITES.has(name)) {
-      sprite.mesh.position.set(0, -v.object.position.y + 0.045, 0);
+      sprite.mesh.position.set(0, -v.object.position.y + 0.205, 0);
       sprite.mesh.rotation.set(-Math.PI / 2, 0, 0);
       sprite.mesh.scale.setScalar(1.25);
       continue;
@@ -254,6 +254,7 @@ export function updateProjectile(
       sprite.mesh.scale.setScalar(1.35);
     } else if (name.startsWith("log_roll_projectile")) {
       library.animate(sprite, p.elapsed ?? 0, true);
+      sprite.mesh.rotateZ(Math.PI / 2);
       sprite.mesh.scale.setScalar(1.4);
     } else if (name === "bowler_projectile") {
       library.animate(sprite, p.elapsed ?? 0, true);

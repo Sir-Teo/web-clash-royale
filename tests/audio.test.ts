@@ -7,25 +7,67 @@ class FakeAudio {
   loop = false;
   paused = true;
   currentTime = 0;
-  preservesPitch = true;
   listeners = new Map<string, () => void>();
-  play = vi.fn(() => { this.paused = false; return Promise.resolve(); });
+  play = vi.fn(() => {
+    this.paused = false;
+    return Promise.resolve();
+  });
   pause = vi.fn(() => { this.paused = true; });
-  constructor(readonly src: string) {
+  constructor(public src = "") {
     instances.push(this);
-  }
-  cloneNode() {
-    return new FakeAudio(this.src);
   }
   addEventListener(name: string, listener: () => void) {
     this.listeners.set(name, listener);
   }
 }
+const sources: FakeSource[] = [];
+class FakeGain {
+  gain = { value: 1 };
+  connect() {}
+  disconnect() {}
+}
+class FakeSource {
+  playbackRate = { value: 1 };
+  buffer: AudioBuffer | null = null;
+  onended: (() => void) | null = null;
+  gain?: FakeGain;
+  start = vi.fn();
+  stop = vi.fn();
+  connect(gain: FakeGain) {
+    this.gain = gain;
+    return gain;
+  }
+  disconnect() {}
+}
+class FakeAudioContext {
+  state: AudioContextState = "running";
+  destination = {};
+  decodeAudioData = vi.fn(async () => ({ length: 50, numberOfChannels: 1 }));
+  createGain() {
+    return new FakeGain();
+  }
+  createBuffer(numberOfChannels: number, length: number, sampleRate: number) {
+    return { numberOfChannels, length, sampleRate };
+  }
+  createBufferSource() {
+    const source = new FakeSource();
+    sources.push(source);
+    return source;
+  }
+}
+const fetchSound = vi.fn(async () => new Response(new Uint8Array([0])));
 beforeEach(() => {
   instances.length = 0;
+  sources.length = 0;
+  fetchSound.mockReset();
   vi.stubGlobal("Audio", FakeAudio);
+  vi.stubGlobal("AudioContext", FakeAudioContext);
+  vi.stubGlobal("fetch", fetchSound);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 describe("battle cue audio", () => {
   it("uses the archived battle, final-minute, final-30, and sudden-death tracks", () => {
     expect(battleMusicCue(0)).toEqual({ file: "battle", offset: 0 });
@@ -84,73 +126,173 @@ describe("battle cue audio", () => {
     audio.syncMusic(160, true);
     expect(instances.at(-1)!.src).toContain("battle-final-30.ogg");
   });
-  it("can stop an emote voice without silencing an active combat cue", () => {
+  it("can stop an emote voice without silencing an active combat cue", async () => {
     const audio = new GameAudio();
+    audio.unlock();
     audio.play("fireball_hit_01");
-    const combat = instances.at(-1)!;
+    await vi.waitFor(() => expect(sources).toHaveLength(1));
+    const combat = sources[0];
     const stop = audio.play("king_laughter_01");
-    const voice = instances.at(-1)!;
+    await vi.waitFor(() => expect(sources).toHaveLength(2));
+    const voice = sources[1];
     stop!();
-    expect(voice.pause).toHaveBeenCalledOnce();
-    expect(combat.pause).not.toHaveBeenCalled();
+    expect(voice.stop).toHaveBeenCalledOnce();
+    expect(combat.stop).not.toHaveBeenCalled();
     audio.stopEffects();
-    expect(combat.pause).toHaveBeenCalledOnce();
-    expect(voice.pause).toHaveBeenCalledOnce();
+    expect(combat.stop).toHaveBeenCalledOnce();
+    expect(voice.stop).toHaveBeenCalledOnce();
   });
-  it("follows replay speed and stops all active effects on pause or mute", () => {
+  it("follows replay speed and stops all active effects on pause or mute", async () => {
     const audio = new GameAudio();
+    audio.unlock();
     audio.play("10_cd_02", 0.3);
-    const ten = instances.at(-1)!;
-    expect(ten.volume).toBe(0.3);
+    await vi.waitFor(() => expect(sources).toHaveLength(1));
+    const ten = sources[0];
+    expect(ten.gain?.gain.value).toBe(0.3);
     audio.setRate(4);
-    expect(ten.playbackRate).toBe(4);
+    expect(ten.playbackRate.value).toBe(4);
     audio.play("9_cd_02");
-    const nine = instances.at(-1)!;
-    expect(nine.playbackRate).toBe(4);
+    await vi.waitFor(() => expect(sources).toHaveLength(2));
+    const nine = sources[1];
+    expect(nine.playbackRate.value).toBe(4);
     audio.stopEffects();
-    expect(ten.pause).toHaveBeenCalledOnce();
-    expect(nine.pause).toHaveBeenCalledOnce();
+    expect(ten.stop).toHaveBeenCalledOnce();
+    expect(nine.stop).toHaveBeenCalledOnce();
     audio.play("extratime_jingle_02");
-    const overtime = instances.at(-1)!;
+    await vi.waitFor(() => expect(sources).toHaveLength(3));
+    const overtime = sources[2];
     audio.setEnabled(false);
-    expect(overtime.pause).toHaveBeenCalledOnce();
-    const count = instances.length;
+    expect(overtime.stop).toHaveBeenCalledOnce();
     audio.play("8_cd_02");
-    expect(instances).toHaveLength(count);
+    expect(fetchSound).toHaveBeenCalledTimes(3);
   });
-  it("releases ended sounds instead of retaining them for later stops", () => {
+  it("releases ended sounds instead of retaining them for later stops", async () => {
     const audio = new GameAudio();
+    audio.unlock();
     audio.play("1_cd_02");
-    const one = instances.at(-1)!;
-    one.listeners.get("ended")!();
+    await vi.waitFor(() => expect(sources).toHaveLength(1));
+    const one = sources[0];
+    one.onended!();
     audio.stopEffects();
-    expect(one.pause).not.toHaveBeenCalled();
+    expect(one.stop).not.toHaveBeenCalled();
   });
-  it("limits native sound groups, releases failed voices and preserves source pitch at replay speed", () => {
+  it("shares a pending effect decode and never starts a cue canceled before it resolves", async () => {
     const audio = new GameAudio();
+    audio.unlock();
+    const stop = audio.play("strike", 0.4, { group: "strike", pitch: 0.9 })!;
+    audio.play("strike", 0.5, { group: "strike" });
+    stop();
+    await vi.waitFor(() => expect(sources).toHaveLength(1));
+    expect(sources[0].gain?.gain.value).toBe(0.5);
+    expect(sources[0].playbackRate.value).toBe(1);
+    audio.play("strike", 0.6, { group: "strike" });
+    expect(sources).toHaveLength(2);
+    expect(fetchSound).toHaveBeenCalledOnce();
+    expect(instances).toEqual([]);
+  });
+  it("plays the un-decodable silent placeholder without creating a media element", () => {
+    const audio = new GameAudio();
+    audio.unlock();
+    audio.play("dummy_01");
+    expect(sources[0].buffer).toMatchObject({
+      numberOfChannels: 1,
+      length: 46,
+      sampleRate: 44100,
+    });
+    expect(sources[0].start).toHaveBeenCalledOnce();
+    expect(fetchSound).not.toHaveBeenCalled();
+    expect(instances).toEqual([]);
+  });
+  it("shares queued downloads with playback and cancels unstarted preload work", async () => {
+    const respond: (() => void)[] = [];
+    fetchSound.mockImplementation(() =>
+      new Promise<Response>((resolve) => {
+        respond.push(() => resolve(new Response(new Uint8Array([0]))));
+      }),
+    );
+    const audio = new GameAudio();
+    audio.unlock();
+    audio.preloadEffects(["click", "drop", "deploy", "unused"]);
+    expect(respond).toHaveLength(3);
+    audio.play("drop");
+    expect(respond).toHaveLength(3);
+    audio.preloadEffects([]);
+    for (const finish of respond) finish();
+    await vi.waitFor(() => expect(sources).toHaveLength(1));
+    expect(fetchSound).toHaveBeenCalledTimes(3);
+  });
+  it("limits native sound groups and applies their pitch multiplier at replay speed", async () => {
+    const audio = new GameAudio();
+    audio.unlock();
     const options = { group: "generic death", maximum: 3, pitch: 0.97 };
     for (let i = 0; i < 60; i++) audio.play("npc_die_04", 0.14, options);
-    const voices = instances.filter((a) => a.play.mock.calls.length);
-    expect(voices).toHaveLength(3);
-    expect(
-      voices.every((a) => !a.preservesPitch && a.playbackRate === 0.97),
-    ).toBe(true);
+    await vi.waitFor(() => expect(sources).toHaveLength(3));
+    expect(sources.every((s) => s.playbackRate.value === 0.97)).toBe(true);
     audio.setRate(4);
-    expect(voices.every((a) => a.playbackRate === 3.88)).toBe(true);
-    voices[0].listeners.get("error")!();
+    expect(sources.every((s) => s.playbackRate.value === 3.88)).toBe(true);
+    sources[0].onended!();
     audio.play("npc_die_04", 0.14, options);
-    expect(instances.at(-1)!.playbackRate).toBe(3.88);
-    expect(instances.filter((a) => a.play.mock.calls.length)).toHaveLength(4);
+    expect(sources).toHaveLength(4);
+    expect(sources[3].playbackRate.value).toBe(3.88);
     audio.stopEffects();
-    expect(voices[0].pause).not.toHaveBeenCalled();
+    expect(sources.slice(1).every((s) => s.stop.mock.calls.length === 1)).toBe(true);
     audio.play("npc_die_04", 0.14, options);
-    expect(instances.filter((a) => a.play.mock.calls.length)).toHaveLength(5);
+    expect(sources).toHaveLength(5);
   });
-  it("uses source groups independently when they share a file", () => {
+  it("uses source groups independently when they share a file", async () => {
     const audio = new GameAudio();
+    audio.unlock();
     audio.play("npc_die_02", 0.01, { group: "bat", maximum: 1 });
     audio.play("npc_die_02", 0.01, { group: "skeleton", maximum: 1 });
     audio.play("npc_die_02", 0.01, { group: "bat", maximum: 1 });
-    expect(instances.filter((a) => a.play.mock.calls.length)).toHaveLength(2);
+    await vi.waitFor(() => expect(sources).toHaveLength(2));
+  });
+  it("drops cues from a blocked unlock instead of playing them on a later gesture", async () => {
+    vi.useFakeTimers();
+    const context = new class extends FakeAudioContext {
+      override state: AudioContextState = "suspended";
+      resume = vi.fn()
+        .mockImplementationOnce(() => new Promise<void>(() => {}))
+        .mockImplementationOnce(async () => { this.state = "running"; });
+    }();
+    vi.stubGlobal("AudioContext", class { constructor() { return context; } });
+    const audio = new GameAudio();
+    audio.unlock();
+    audio.unlock();
+    expect(context.resume).toHaveBeenCalledOnce();
+    audio.play("missed-strike", 0.45, { group: "strike", maximum: 1 });
+    await vi.advanceTimersByTimeAsync(600);
+    audio.play("while-locked");
+    expect(fetchSound).not.toHaveBeenCalled();
+    expect(sources).toHaveLength(0);
+    audio.unlock();
+    audio.play("current-strike", 0.45, { group: "strike", maximum: 1 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(context.resume).toHaveBeenCalledTimes(2);
+    expect(sources).toHaveLength(1);
+    expect(sources[0].start).toHaveBeenCalledOnce();
+    expect(fetchSound).toHaveBeenCalledExactlyOnceWith("/assets/audio/current-strike.ogg");
+  });
+  it("evicts the least recently used decoded effect when the buffer budget is exceeded", async () => {
+    vi.stubGlobal("AudioContext", class extends FakeAudioContext {
+      override decodeAudioData = vi.fn(async () => ({ length: 1_250_000, numberOfChannels: 1 }));
+    });
+    const audio = new GameAudio();
+    audio.unlock();
+    const play = async (file: string, count: number) => {
+      audio.play(file, 0.45, { group: file });
+      await vi.waitFor(() => expect(sources).toHaveLength(count));
+      audio.stopEffects();
+    };
+    await play("first", 1);
+    await play("second", 2);
+    await play("third", 3);
+    await play("first", 4);
+    await play("fourth", 5);
+    await play("first", 6);
+    expect(fetchSound).toHaveBeenCalledTimes(4);
+    await play("second", 7);
+    expect(fetchSound).toHaveBeenLastCalledWith("/assets/audio/second.ogg");
+    expect(fetchSound).toHaveBeenCalledTimes(5);
   });
 });

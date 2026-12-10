@@ -836,7 +836,10 @@ export function renderRetainedNativeFrame(
       updates[i](scratchParts[i], scratchTexts[i]);
     if (!retained!.customAriaLabel) {
       const label = dynamicLabel || "Battle introduction";
-      if (label !== retained!.label) {
+      if (
+        label !== retained!.label ||
+        host.getAttribute("aria-label") !== label
+      ) {
         retained!.label = label;
         setAttribute(host, "aria-label", label);
       }

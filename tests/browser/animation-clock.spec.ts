@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import knight from "../../public/assets/animations/knight.json" with { type: "json" };
 import minion from "../../public/assets/animations/mega-minion.json" with { type: "json" };
+import { leveledAreaDuration } from "../../src/game/combat";
 import { expectedEffects } from "./native-assets";
 
 type Body = {
@@ -48,7 +49,11 @@ test("movement buffs and Freeze drive native troop loops through pause, rebuild 
         current.time - stoppedTime + buffedTime * (rates[body.mode] - 1);
       if (body.mode === "normal" && stoppedTime === 0)
         expect(body.clock).toBeUndefined();
-      else expect(body.clock).toBeCloseTo(clock, 8);
+      else
+        expect(
+          body.clock,
+          `${body.team} ${body.card} ${body.mode}, stun ${body.stun}`,
+        ).toBeCloseTo(clock, 8);
       const source = body.card === "knight" ? knight : minion;
       const clips = source.clips as Record<
         string,
@@ -86,8 +91,9 @@ test("movement buffs and Freeze drive native troop loops through pause, rebuild 
     path: info.outputPath("buffed-native-loops.png"),
     fullPage: true,
   });
+  const freezeDuration = leveledAreaDuration("freeze");
   await page.locator("#clock-freeze").click();
-  for (let frozen = 1; frozen <= 4; frozen++) {
+  for (let frozen = 1; frozen <= Math.floor(freezeDuration); frozen++) {
     await page.locator("#second").click();
     await expect.poll(async () => (await state()).time).toBe(2 + frozen);
     check(await state(), 2, frozen);
@@ -104,17 +110,31 @@ test("movement buffs and Freeze drive native troop loops through pause, rebuild 
       expect(await state()).toEqual(held);
     }
   }
+  let frozen = Math.floor(freezeDuration);
+  while (frozen + 1e-8 < freezeDuration) {
+    await page.locator("#step").click();
+    frozen = Math.min(freezeDuration, frozen + 0.1);
+    await expect
+      .poll(async () => (await state()).time)
+      .toBeCloseTo(2 + frozen, 8);
+    check(await state(), 2, frozen);
+    expect((await state()).bodies.every((body) => body.stun > 0)).toBe(true);
+  }
   await page.screenshot({
     path: info.outputPath("stopped-native-loops.png"),
     fullPage: true,
   });
   await page.locator("#step").click();
-  await expect.poll(async () => (await state()).time).toBeCloseTo(6.1, 8);
-  check(await state(), 2.1, 4);
+  await expect
+    .poll(async () => (await state()).time)
+    .toBeCloseTo(2 + freezeDuration + 0.1, 8);
+  check(await state(), 2.1, freezeDuration);
   expect((await state()).bodies.every((body) => body.stun === 0)).toBe(true);
   await page.locator("#clock-clear").click();
   await page.locator("#second").click();
-  await expect.poll(async () => (await state()).time).toBeCloseTo(7.1, 8);
-  check(await state(), 2.1, 4);
+  await expect
+    .poll(async () => (await state()).time)
+    .toBeCloseTo(3.1 + freezeDuration, 8);
+  check(await state(), 2.1, freezeDuration);
   expect(errors).toEqual([]);
 });

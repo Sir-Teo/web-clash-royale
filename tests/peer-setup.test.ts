@@ -5,6 +5,7 @@ import { PEER_PROTOCOL } from "../src/network/protocol";
 import { STARTER_DECK } from "../src/game/cards";
 import { Battle } from "../src/game/engine";
 import { snapshot } from "../src/network/perspective";
+import * as peerWindows from "../src/network/peer-event-window";
 
 const sdp = "v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n";
 const player = { name: "King", deck: [...STARTER_DECK] };
@@ -179,6 +180,94 @@ it.each([false, true])(
     }
   },
 );
+
+it("reports an update that cannot be sent instead of silently losing it", async () => {
+  const s = fixture();
+  await s.offer();
+  const channel = s.open();
+  s.workers[0].onmessage({
+    data: {
+      team: "red",
+      message: { type: "state", state: { text: "界".repeat(500000) } },
+    },
+  });
+  expect(s.errors()).toEqual([
+    expect.objectContaining({
+      fatal: true,
+      message: expect.stringContaining("too large"),
+    }),
+  ]);
+  expect(s.c.setup).toBe("idle");
+  expect(channel.close).toHaveBeenCalledOnce();
+});
+
+it("does not encode discarded snapshots while the channel is backpressured", async () => {
+  const s = fixture();
+  await s.offer();
+  const channel = s.open();
+  const id = decodeSignal(s.c.signal).id;
+  for (const data of peerChunks({
+    kind: "hello",
+    version: PEER_PROTOCOL,
+    player,
+    id,
+    stateDeltas: true,
+  }, 1))
+    channel.onmessage({ data });
+  const pack = vi.spyOn(peerWindows, "packPeerState");
+  const battle = new Battle({ ai: false, seed: 1 });
+  const send = (final = false) => s.workers[0].onmessage({
+    data: {
+      team: "red",
+      message: {
+        type: "state",
+        matchId: `${id}:1`,
+        countdownMs: 0,
+        state: snapshot(battle),
+        ...(final ? { replay: battle.exportReplay() } : {}),
+      },
+    },
+  });
+  send();
+  expect(pack).toHaveBeenCalledTimes(1);
+  const assembler = new PeerAssembler();
+  const first = channel.send.mock.calls.map(([part]: [string]) =>
+    assembler.receive(part),
+  ).at(-1) as peerWindows.PeerStatePacket;
+  channel.send.mockClear();
+  channel.bufferedAmount = 128001;
+  for (let i = 0; i < 10; i++) {
+    battle.step();
+    send();
+  }
+  expect(pack).toHaveBeenCalledTimes(1);
+  expect(channel.send).not.toHaveBeenCalled();
+  channel.bufferedAmount = 0;
+  send();
+  expect(pack).toHaveBeenCalledTimes(2);
+  const next = channel.send.mock.calls.map(([part]: [string]) =>
+    assembler.receive(part),
+  ).at(-1) as peerWindows.PeerStatePacket;
+  const received = peerWindows.unpackPeerState(
+    next.message,
+    next.eventWindow,
+    {
+      matchId: first.message.matchId,
+      events: first.message.state.events,
+      state: first.message.state,
+    },
+    next,
+  );
+  expect(received.state).toEqual(JSON.parse(JSON.stringify(snapshot(battle))));
+  channel.send.mockClear();
+  channel.bufferedAmount = 128001;
+  send(true);
+  expect(pack).toHaveBeenCalledTimes(3);
+  const final = channel.send.mock.calls.map(([part]: [string]) =>
+    assembler.receive(part),
+  ).at(-1) as peerWindows.PeerStatePacket;
+  expect(final.message.replay).toBeDefined();
+});
 
 it.each(["offer", "answer"] as const)(
   "releases a stalled browser %s preparation after 25 seconds",

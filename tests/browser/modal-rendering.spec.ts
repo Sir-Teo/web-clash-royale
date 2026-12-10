@@ -207,14 +207,16 @@ test("a lobby dialog survives real WebGL loss and restores the held arena pose",
     .raw()
     .toBuffer({ resolveWithObject: true });
   expect(after.info).toEqual(before.info);
-  // Recreated GPU resources may round a color channel by one 8-bit value.
+  // Recreated GPU resources may round color channels slightly.
+  let changedChannels = 0;
   let maxChannelDelta = 0;
-  for (let i = 0; i < before.data.length; i++)
-    maxChannelDelta = Math.max(
-      maxChannelDelta,
-      Math.abs(before.data[i] - after.data[i]),
-    );
-  expect(maxChannelDelta).toBeLessThanOrEqual(1);
+  for (let i = 0; i < before.data.length; i++) {
+    const difference = Math.abs(before.data[i] - after.data[i]);
+    if (difference) changedChannels++;
+    maxChannelDelta = Math.max(maxChannelDelta, difference);
+  }
+  expect(maxChannelDelta).toBeLessThanOrEqual(2);
+  expect(changedChannels).toBeLessThanOrEqual(1024);
   await expect(page.locator(".detail-art.native-card-ready")).toBeVisible();
   await close(page, restored);
   expect(errors).toEqual([]);

@@ -11,6 +11,7 @@ import {
 import type { CardId } from "../src/game/cards";
 import {
   distantTarget,
+  distantTargetFromTowers,
   distantTargetScore,
   spawnLane,
 } from "../src/game/distant-targets";
@@ -119,9 +120,14 @@ for (const owner of [...new Set(supported.map((row: any) => row.owner))])
           nativeLane: row.ownerLane,
           team: "blue" as const,
         };
-        expect(distantTarget(actor, bodies)?.id, row.layout).toBe(
-          row.candidates.findIndex((body: any) => body.id === row.result) + 100,
-        );
+        const expected =
+          row.candidates.findIndex((body: any) => body.id === row.result) + 100;
+        expect(distantTarget(actor, bodies)?.id, row.layout).toBe(expected);
+        const [king, princess0, princess1] = bodies;
+        expect(
+          distantTargetFromTowers(actor, king, princess0, princess1)?.id,
+          row.layout,
+        ).toBe(expected);
         for (const scored of row.scores) {
           const body = bodies.find(
             (body) => row.candidates[body.id - 100].id === scored.target,

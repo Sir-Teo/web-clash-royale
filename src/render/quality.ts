@@ -1,3 +1,26 @@
+/** Schedule against a stable timeline instead of drifting with each RAF. */
+export class FramePacer {
+  private next = 0;
+  private fps = 0;
+
+  reset(now: number) {
+    this.next = now;
+    this.fps = 0;
+  }
+
+  ready(now: number, fps: number): boolean {
+    const interval = 1000 / fps;
+    if (fps !== this.fps) {
+      this.fps = fps;
+      this.next = now;
+    }
+    if (now + 1.5 < this.next) return false;
+    this.next =
+      now - this.next >= interval ? now + interval : this.next + interval;
+    return true;
+  }
+}
+
 /** Presentation budgets; simulation and authored animation clocks stay independent. */
 export class RenderQuality {
   readonly targetFps: number;
@@ -16,10 +39,7 @@ export class RenderQuality {
       Number.isFinite(deviceRatio) && deviceRatio > 0 ? deviceRatio : 1;
     this.targetFps = mobile ? 30 : 60;
     this.maximumRatio = Math.min(ratio, mobile ? 1 : 2);
-    this.minimumRatio = Math.min(
-      this.maximumRatio,
-      mobile ? 0.65 : this.maximumRatio > 1 ? 1 : 0.75,
-    );
+    this.minimumRatio = Math.min(this.maximumRatio, mobile ? 0.65 : 0.625);
     this.textureLimit = mobile ? 1024 : Infinity;
   }
 

@@ -1,5 +1,6 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { STARTER_DECK, PRESETS, CARDS } from "../../src/game/cards";
+import { leveledAreaDuration } from "../../src/game/combat";
 const fourCostTroops = CARDS.filter(
   (card) => card.kind === "troop" && card.cost === 4,
 )
@@ -63,7 +64,9 @@ test("collection inspection retains search, filters, focus and the saved profile
   await expect(
     page.getByRole("dialog", { name: "Freeze", exact: true }),
   ).toBeVisible();
-  await expect(page.locator('[data-card-stat="Duration"] b')).toHaveText("4 s");
+  await expect(page.locator('[data-card-stat="Duration"] b')).toHaveText(
+    `${leveledAreaDuration("freeze")} s`,
+  );
   expect(await saved(page)).toBe(before);
   await page
     .getByRole("button", { name: "Back to collection", exact: true })

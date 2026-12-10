@@ -181,6 +181,8 @@ export class PeerRoomClient {
           (this.peerEventWindows || this.peerStateDeltas)
         ) {
           if (
+            this.channel?.readyState === "open" &&
+            !this.stateBackpressured(message) &&
             this.wire(
               packPeerState(message, this.sentEvents, this.peerStateDeltas),
             )
@@ -493,22 +495,36 @@ export class PeerRoomClient {
     if (message.type === "ack") this.pending = false;
     this.onMessage(message);
   }
+  private stateBackpressured(message: { replay?: unknown }) {
+    return (this.channel?.bufferedAmount ?? 0) > 128000 && !message.replay;
+  }
   private wire(value: unknown) {
     const channel = this.channel;
     if (channel?.readyState !== "open") return false;
     // Replace stale snapshots with the next live one instead of queuing seconds of play.
     if (
-      channel.bufferedAmount > 128000 &&
       (value as any)?.message?.type === "state" &&
-      !(value as any).message.replay
+      this.stateBackpressured((value as any).message)
     )
       return false;
     if (channel.bufferedAmount > 2_000_000) {
       this.connection(false);
       return false;
     }
+    let parts: string[];
     try {
-      for (const part of peerChunks(value, ++this.packet)) channel.send(part);
+      parts = peerChunks(value, ++this.packet);
+    } catch (error) {
+      this.fail(
+        error instanceof Error &&
+          error.message.startsWith("Battle update is too large")
+          ? "The battle update is too large to send. Create a new invite."
+          : "The browser could not prepare a battle update. Create a new invite.",
+      );
+      return false;
+    }
+    try {
+      for (const part of parts) channel.send(part);
       return true;
     } catch {
       this.connection(false);

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import * as T from "three";
 import { describe, expect, it, vi } from "vitest";
 import { GroundBatcher } from "../src/render/ground-batcher";
@@ -83,7 +84,48 @@ it("keeps unchanged ground instances on the GPU and queues only the changed span
   material.dispose();
 });
 
+it("starts the first sprite load wave with preselected deck art and its dependencies", async () => {
+  const library = new SpriteLibrary(1024);
+  const texture = vi.spyOn(T.TextureLoader.prototype, "loadAsync")
+    .mockResolvedValue(new T.Texture());
+  const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+    new Response(JSON.stringify({ bounds: [0, 0, 1, 1], textures: [] })),
+  );
+  try {
+    library.prioritize(["night-witch"]);
+    const loading = library.load([
+      "knight", "barbarians", "wizard", "archers", "night-witch", "bats",
+    ]);
+    const firstWave = fetch.mock.calls.map(([url]) => String(url).split("/").at(-1));
+    await loading;
+    expect(firstWave).toEqual([
+      "night-witch.json", "bats.json", "knight.json", "barbarians.json",
+    ]);
+    expect(library.assets.size).toBe(6);
+  } finally {
+    library.destroy();
+    fetch.mockRestore();
+    texture.mockRestore();
+  }
+});
+
 describe("inactive native sprite frame cache", () => {
+  it("reports the cache budget without double-counting interleaved buffers", () => {
+    const report = JSON.parse(
+      execFileSync(process.execPath, ["scripts/profile-sprite-cache.mjs"], {
+        encoding: "utf8",
+      }),
+    );
+    expect(report.after.bytes).toBeLessThanOrEqual(report.budgetMiB * 1048576);
+    expect(report.before.backingBytes).toBeGreaterThanOrEqual(
+      report.before.bytes,
+    );
+    expect(report.after.backingBytes).toBeGreaterThanOrEqual(
+      report.after.bytes,
+    );
+    expect(report.releasedBytes).toBe(report.before.bytes - report.after.bytes);
+  });
+
   it("releases cold frames across assets while retaining recently reused geometry and shared artwork", () => {
     const library = new SpriteLibrary(),
       knight = asset("knight"),

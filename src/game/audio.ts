@@ -4,6 +4,17 @@ export interface SoundOptions {
   maximum?: number;
 }
 
+interface EffectVoice {
+  options: SoundOptions;
+  source?: AudioBufferSourceNode;
+  stop: () => void;
+}
+
+const EFFECT_BUFFER_BUDGET = 16 * 1024 * 1024;
+const EFFECT_RESUME_TIMEOUT_MS = 500;
+const bufferBytes = (buffer: AudioBuffer) =>
+  buffer.length * buffer.numberOfChannels * Float32Array.BYTES_PER_ELEMENT;
+
 export function battleMusicCue(time: number) {
   const elapsed = Math.max(0, time);
   if (elapsed < 120)
@@ -23,9 +34,16 @@ export class GameAudio {
   private musicOffset = 0;
   private musicStarting: HTMLAudioElement | null = null;
   private lastMusicAttempt = -Infinity;
-  private sounds = new Map<string, HTMLAudioElement>();
+  private context?: AudioContext | null;
+  private resuming?: Promise<boolean>;
+  private buffers = new Map<string, AudioBuffer>();
+  private loads = new Map<string, Promise<AudioBuffer>>();
+  private silence?: AudioBuffer;
+  private warmQueue = new Set<string>();
+  private warming = 0;
+  private decodedBytes = 0;
   private last = new Map<string, number>();
-  private active = new Map<HTMLAudioElement, SoundOptions>();
+  private active = new Set<EffectVoice>();
   private rate = 1;
   get musicState() {
     return {
@@ -35,13 +53,95 @@ export class GameAudio {
       rate: this.music?.playbackRate ?? this.rate,
     };
   }
+  unlock() {
+    if (!this.enabled || this.context === null || this.resuming) return;
+    let context: AudioContext;
+    try {
+      context = this.context ??= new AudioContext();
+    } catch (error) {
+      this.context = null;
+      console.warn("Cannot initialize arena sound effects", error);
+      return;
+    }
+    if (context.state === "running") return;
+    // Autoplay can leave resume() pending. Don't hold effects until a later gesture.
+    let timer: ReturnType<typeof setTimeout>;
+    const timeout = new Promise<false>((resolve) => {
+      timer = setTimeout(() => resolve(false), EFFECT_RESUME_TIMEOUT_MS);
+    });
+    this.resuming = Promise.race([context.resume().then(() => true), timeout])
+      .catch((error) => {
+        console.warn("Cannot resume arena sound effects", error);
+        return false;
+      })
+      .finally(() => {
+        clearTimeout(timer);
+        this.resuming = undefined;
+      });
+  }
+  private loadEffect(context: AudioContext, name: string) {
+    let pending = this.loads.get(name);
+    if (!pending) {
+      pending = fetch(`${import.meta.env.BASE_URL}assets/audio/${name}.ogg`)
+        .then((response) => {
+          if (!response.ok)
+            throw new Error(`Sound effect ${name}: HTTP ${response.status}`);
+          return response.arrayBuffer();
+        })
+        .then((bytes) => context.decodeAudioData(bytes))
+        .then((buffer) => {
+          const size = bufferBytes(buffer);
+          if (size <= EFFECT_BUFFER_BUDGET) {
+            for (const [key, old] of this.buffers) {
+              if (this.decodedBytes + size <= EFFECT_BUFFER_BUDGET) break;
+              this.buffers.delete(key);
+              this.decodedBytes -= bufferBytes(old);
+            }
+            this.buffers.set(name, buffer);
+            this.decodedBytes += size;
+          }
+          return buffer;
+        })
+        .finally(() => this.loads.delete(name));
+      this.loads.set(name, pending);
+    }
+    return pending;
+  }
+  preloadEffects(files: Iterable<string>) {
+    const context = this.context;
+    if (!this.enabled || !context) return;
+    this.warmQueue = new Set(files);
+    for (let i = this.warming; i < 3 && this.warmQueue.size; i++)
+      void this.warmEffects(context);
+  }
+  private async warmEffects(context: AudioContext) {
+    this.warming++;
+    try {
+      while (this.enabled) {
+        const name = this.warmQueue.values().next().value;
+        if (name === undefined) break;
+        this.warmQueue.delete(name);
+        if (name === "dummy_01" || this.buffers.has(name)) continue;
+        try {
+          await this.loadEffect(context, name);
+        } catch (error) {
+          console.warn(`Cannot preload sound effect ${name}`, error);
+        }
+      }
+    } finally {
+      this.warming--;
+    }
+  }
   play(name: string, volume = 0.45, options: SoundOptions = {}) {
-    if (!this.enabled) return;
+    const context = this.context;
+    if (!this.enabled || !context) return;
+    const resuming = context.state === "running" ? undefined : this.resuming;
+    if (context.state !== "running" && !resuming) return;
     if (options.group) {
       if (options.maximum) {
         let voices = 0;
         for (const voice of this.active.values()) {
-          if (voice.group === options.group && ++voices >= options.maximum)
+          if (voice.options.group === options.group && ++voices >= options.maximum)
             return;
         }
       }
@@ -50,29 +150,72 @@ export class GameAudio {
       if (now - (this.last.get(name) ?? -1000) < 80) return;
       this.last.set(name, now);
     }
-    try {
-      let base = this.sounds.get(name);
-      if (!base) {
-        base = new Audio(`${import.meta.env.BASE_URL}assets/audio/${name}.ogg`);
-        this.sounds.set(name, base);
+    // Short effects should not enter WebKit's media-session/Now Playing scan.
+    // Music still uses a streaming media element for phase changes and seeking.
+    let gain: GainNode | undefined;
+    const release = () => {
+      if (!this.active.delete(voice)) return;
+      if (voice.source) {
+        voice.source.onended = null;
+        voice.source.disconnect();
       }
-      const a = base.cloneNode() as HTMLAudioElement;
-      a.volume = Math.max(0, Math.min(1, volume));
-      a.playbackRate = this.rate * (options.pitch ?? 1);
-      // Native pitch variation requires resampling instead of time stretching.
-      if (options.pitch !== undefined) a.preservesPitch = false;
-      this.active.set(a, options);
-      const release = () => this.active.delete(a);
-      a.addEventListener("ended", release, { once: true });
-      a.addEventListener("error", release, { once: true });
-      void a.play().catch(release);
-      return () => {
-        a.pause();
-        this.active.delete(a);
-      };
-    } catch {
-      /* Audio is optional. */
-    }
+      gain?.disconnect();
+    };
+    const stop = () => {
+      if (!this.active.has(voice)) return;
+      voice.source?.stop();
+      release();
+    };
+    const voice: EffectVoice = { options, stop };
+    const failed = (error: unknown) => {
+      release();
+      console.warn(`Cannot play sound effect ${name}`, error);
+    };
+    const start = (buffer: AudioBuffer) => {
+      if (!this.active.has(voice)) return;
+      if (context.state !== "running") {
+        release();
+        return;
+      }
+      try {
+        const source = voice.source = context.createBufferSource();
+        gain = context.createGain();
+        gain.gain.value = Math.max(0, Math.min(1, volume));
+        source.buffer = buffer;
+        source.playbackRate.value = this.rate * (options.pitch ?? 1);
+        source.connect(gain).connect(context.destination);
+        source.onended = release;
+        source.start();
+      } catch (error) {
+        failed(error);
+      }
+    };
+    this.active.add(voice);
+    const loadAndStart = () => {
+      if (name === "dummy_01") {
+        // The 46-sample placeholder yields no PCM in browser Vorbis decoders.
+        try {
+          start(this.silence ??= context.createBuffer(1, 46, 44100));
+        } catch (error) {
+          failed(error);
+        }
+        return;
+      }
+      const cached = this.buffers.get(name);
+      if (cached) {
+        this.buffers.delete(name);
+        this.buffers.set(name, cached);
+        start(cached);
+      } else void this.loadEffect(context, name).then(start, failed);
+    };
+    if (resuming) {
+      void resuming.then((ok) => {
+        if (!this.active.has(voice)) return;
+        if (ok) loadAndStart();
+        else release();
+      });
+    } else loadAndStart();
+    return stop;
   }
   startMusic(time = 0) {
     this.lastMusicAttempt = -Infinity;
@@ -118,18 +261,18 @@ export class GameAudio {
     this.musicStarting = null;
   }
   stopEffects() {
-    for (const sound of this.active.keys()) sound.pause();
-    this.active.clear();
+    for (const voice of this.active.values()) voice.stop();
   }
   setRate(rate: number) {
     this.rate = Math.max(0.25, Math.min(4, rate));
     if (this.music) this.music.playbackRate = this.rate;
-    for (const [sound, options] of this.active)
-      sound.playbackRate = this.rate * (options.pitch ?? 1);
+    for (const { source, options } of this.active)
+      if (source) source.playbackRate.value = this.rate * (options.pitch ?? 1);
   }
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
     if (!enabled) {
+      this.warmQueue.clear();
       this.stopEffects();
     }
   }

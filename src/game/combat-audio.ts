@@ -3,8 +3,16 @@ import type { GameAudio } from "./audio";
 import type { Team } from "./engine";
 import type { CombatAudioEvent, CombatAudioPhase } from "./combat-audio-events";
 
-type Profile = keyof typeof definitions.profiles;
 type Sound = keyof typeof definitions.sounds;
+type Components = { sound: string; delay: number }[];
+type AudioPhase = { components?: Components; enemyComponents?: Components };
+const audioProfiles = (): Record<string, Record<string, unknown>> =>
+  definitions.profiles;
+const audioPhase = (value: unknown) =>
+  value !== null && typeof value === "object" &&
+  ("components" in value || "enemyComponents" in value)
+    ? (value as AudioPhase)
+    : undefined;
 export interface CombatCue {
   group: string;
   file: string;
@@ -20,18 +28,14 @@ export function combatAudioPlan(
   seed: number,
   team: Team = "blue",
 ): CombatCue[] {
+  const profiles = audioProfiles();
   if (
     phase === "cancel" ||
     phase === "death" ||
-    !Object.hasOwn(definitions.profiles, profile)
+    !Object.hasOwn(profiles, profile)
   )
     return [];
-  const phases = definitions.profiles[profile as Profile] as unknown as Record<
-    string,
-    { components?: { sound: string; delay: number }[];
-      enemyComponents?: { sound: string; delay: number }[] }
-  >;
-  const components = phases[phase]?.[
+  const components = audioPhase(profiles[profile][phase])?.[
     team === "red" ? "enemyComponents" : "components"
   ];
   if (!Array.isArray(components)) return [];
@@ -64,6 +68,22 @@ export function combatAudioPlan(
       },
     ];
   });
+}
+
+export function* combatAudioFiles(profile: string) {
+  const profiles = audioProfiles();
+  if (!Object.hasOwn(profiles, profile)) return;
+  for (const value of Object.values(profiles[profile])) {
+    const phase = audioPhase(value);
+    if (!phase) continue;
+    const { components, enemyComponents } = phase;
+    for (const list of [components, enemyComponents]) {
+      if (!list) continue;
+      for (const { sound } of list)
+        for (const { file } of definitions.sounds[sound as Sound])
+          if (file) yield file;
+    }
+  }
 }
 
 const OWNED_AUDIO_PHASES = new Set<string>([

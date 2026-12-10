@@ -13,8 +13,9 @@ export default defineConfig({
       args: [
         "--enable-webgl",
         "--use-gl=angle",
-        "--use-angle=swiftshader",
-        "--enable-unsafe-swiftshader",
+        ...(process.platform === "darwin"
+          ? ["--enable-gpu", "--use-angle=metal"]
+          : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]),
       ],
     },
   },

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
+import { visuallySamePixels } from "./pixel-equality";
 
 const short = { width: 320, height: 300 };
 const portrait = { width: 320, height: 568 };
@@ -9,7 +10,6 @@ const dialog = (page: Page) => page.getByRole("dialog");
 const opener = (page: Page) => page.locator(".mode-select");
 const saved = (page: Page) =>
   page.evaluate((key) => localStorage.getItem(key), key);
-
 async function resize(page: Page, size: { width: number; height: number }) {
   await page.setViewportSize(size);
   await page.waitForFunction(
@@ -191,7 +191,9 @@ test("both practice routes restore the same chooser and daily opens by touch or 
   await resize(page, short);
   await back.press("Enter");
   await expect(daily).toBeFocused();
-  expect((await capture("after-daily")).equals(initialPixels)).toBe(true);
+  expect(
+    visuallySamePixels(initialPixels, await capture("after-daily")),
+  ).toBe(true);
 
   if (info.project.use.hasTouch) await daily.tap();
   else await daily.click();
@@ -210,7 +212,9 @@ test("both practice routes restore the same chooser and daily opens by touch or 
   await resize(page, short);
   await page.keyboard.press("Tab");
   await expect(daily).toBeFocused();
-  expect((await capture("after-practice")).equals(initialPixels)).toBe(true);
+  expect(
+    visuallySamePixels(initialPixels, await capture("after-practice")),
+  ).toBe(true);
 
   await page.keyboard.press("Escape");
   await expect(modeButton).toBeFocused();

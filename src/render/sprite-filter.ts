@@ -137,6 +137,8 @@ export class SpriteFilterStack {
       m[13] = py;
       m[14] = pz;
       m[15] = 1;
+      // The base-pose cache must not retain an actor-local filter's transform.
+      mesh.userData.worldVersion = 0;
     }
   }
 

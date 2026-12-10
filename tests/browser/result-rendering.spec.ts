@@ -67,10 +67,10 @@ async function result(page: Page, victory = false) {
     .toEqual([expectedAnimations, expectedCards, expectedEffects, 5, false]);
   if (victory)
     await page.evaluate(async () => {
-      const path = "/src/game/engine.ts";
+      const path = "/src/game/battle-core.ts";
       const { Battle } = (await import(
         path
-      )) as typeof import("../../src/game/engine");
+      )) as typeof import("../../src/game/battle-core");
       const step = Battle.prototype.step;
       Battle.prototype.step = function (this: InstanceType<typeof Battle>) {
         step.call(this);

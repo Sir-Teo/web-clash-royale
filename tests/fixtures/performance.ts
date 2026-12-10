@@ -103,6 +103,9 @@ Object.defineProperty(window, "__arenaProfile", {
       });
     },
     burstCrowns,
+    get sceneryAtlas(): HTMLCanvasElement | undefined {
+      return (arena as any).sceneryTextures[0]?.image;
+    },
     get state() {
       const atlases = [
         ...new Set<any>([

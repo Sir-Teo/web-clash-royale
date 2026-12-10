@@ -10,20 +10,18 @@ import {
   replaySeekValue,
 } from "./audio-helpers";
 
-test("all imported native combat and lifecycle sound files decode in the browser", async ({
+test("all audible combat and lifecycle sound files decode in the browser", async ({
   page,
 }, info) => {
   const manifest = JSON.parse(
     readFileSync("reference/client/combat-audio-manifest.json", "utf8"),
   );
   await page.goto("/");
-  const decoded = await decodeAudioFiles(
-    page,
-    manifest.audioFiles.map((file: { path: string }) =>
-      file.path.replace(/^public/, ""),
-    ),
-  );
-  expect(decoded).toHaveLength(manifest.audioFiles.length);
+  const audible = manifest.audioFiles
+    .map((file: { path: string }) => file.path.replace(/^public/, ""))
+    .filter((path: string) => !path.endsWith("/dummy_01.ogg"));
+  const decoded = await decodeAudioFiles(page, audible);
+  expect(decoded).toHaveLength(audible.length);
   expect(
     decoded.every(
       (sound) => Number.isFinite(sound.duration) && sound.duration > 0,
@@ -149,13 +147,9 @@ test("a recorded Musketeer shot sounds at launch and impact, follows replay spee
     expect(played[index].time).toBeLessThan(cue.time + 0.6);
   }
   expect(played.every((entry: any) => entry.paused)).toBe(true);
-  // Pausing may asynchronously reject an already-observed pending play promise.
-  // Compare immutable calls and paused state, not the timing of promise settlement.
-  const calls = (entries: any[]) =>
-    entries.map(({ outcome: _outcome, ...entry }) => entry);
   await page.waitForTimeout(250);
-  expect(calls(await playedCombatAudio(page, files))).toEqual(calls(played));
+  expect(await playedCombatAudio(page, files)).toEqual(played);
   await seek.fill("90");
   await seek.fill("0");
-  expect(calls(await playedCombatAudio(page, files))).toEqual(calls(played));
+  expect(await playedCombatAudio(page, files)).toEqual(played);
 });

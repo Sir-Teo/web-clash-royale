@@ -115,6 +115,7 @@ test("a live battle keeps its starting name through profile edits, recording, re
   await expect(page.locator(".player-card .player-name")).toHaveText(
     "Newest King",
   );
+  await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await details(page);
   await expect(
     page.locator('[data-match-side="yours"] .match-deck-heading p'),
@@ -215,7 +216,7 @@ for (const viewer of ["blue", "red"] as const)
     expect((await saved(page)).battles).toBe(0);
     expect((await saved(page)).gold).toBe(777);
     expect(errors).toEqual([]);
-    await details(page);
+    await expect(page.getByRole("dialog")).toBeVisible();
     await expect
       .poll(() =>
         page
@@ -257,7 +258,7 @@ test("legacy recordings use the opening profile name without rewriting their his
     "Battle King",
   );
   await page.locator("#replay-exit").click();
-  await details(page);
+  await expect(page.getByRole("dialog")).toBeVisible();
   expect(JSON.parse(await download(page)).playerName).toBe("Future King");
   expect((await saved(page)).history[0]).not.toHaveProperty("playerName");
 });

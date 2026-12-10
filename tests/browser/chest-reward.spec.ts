@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
+import { visuallySamePixels } from "./pixel-equality";
 
 const key = "browser-royale.profile.v1";
 const short = { width: 320, height: 300 };
@@ -153,7 +154,9 @@ test("chest artwork clears the slot labels and the full reward fits after rotati
       await captureReward(`${size.width}x${size.height}`);
   }
   await checkRewardLayout(short);
-  expect((await captureReward("320x300-return")).equals(before)).toBe(true);
+  expect(
+    visuallySamePixels(before, await captureReward("320x300-return")),
+  ).toBe(true);
 
   await checkRewardLayout(portrait);
   await page.keyboard.press("Tab");

@@ -3,7 +3,12 @@ import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { build } from "esbuild";
 import { pathToFileURL } from "node:url";
-import { replaySeekValue } from "./audio-helpers";
+import {
+  decodeAudioFiles,
+  observeCombatAudio,
+  playedCombatAudio,
+  replaySeekValue,
+} from "./audio-helpers";
 
 const manifest = JSON.parse(
   readFileSync("reference/client/death-audio-manifest.json", "utf8"),
@@ -12,42 +17,13 @@ const files: string[] = manifest.audioFiles.map((file: { path: string }) =>
   file.path.replace(/^public/, ""),
 );
 
-test("all retained native death sounds decode, including the Wizard placeholder", async ({
+test("all audible native death sounds decode in the browser", async ({
   page,
 }, info) => {
   await page.goto("/");
-  const decoded = await page.evaluate(async (paths) => {
-    return Promise.all(
-      paths.map(
-        (path) =>
-          new Promise<{ path: string; duration: number }>((resolve, reject) => {
-            const audio = new Audio(path);
-            const timer = setTimeout(
-              () => finish(new Error(`${path}: decode timeout`)),
-              15000,
-            );
-            function finish(error?: Error) {
-              clearTimeout(timer);
-              audio.oncanplay = audio.onerror = null;
-              const duration = audio.duration;
-              audio.pause();
-              audio.removeAttribute("src");
-              audio.load();
-              if (error) reject(error);
-              else resolve({ path, duration });
-            }
-            audio.oncanplay = () => finish();
-            audio.onerror = () =>
-              finish(
-                new Error(`${path}: ${audio.error?.message ?? "decode error"}`),
-              );
-            audio.preload = "auto";
-            audio.load();
-          }),
-      ),
-    );
-  }, files);
-  expect(decoded).toHaveLength(files.length);
+  const audible = files.filter((path) => !path.endsWith("/dummy_01.ogg"));
+  const decoded = await decodeAudioFiles(page, audible);
+  expect(decoded).toHaveLength(audible.length);
   await info.attach("decoded-death-audio.json", {
     body: JSON.stringify(decoded, null, 2),
     contentType: "application/json",
@@ -105,40 +81,13 @@ for (const perspective of ["blue", "red"] as const)
     );
     expect(cues.length).toBeGreaterThan(0);
     const expectedFiles = cues.map((cue) => `/assets/audio/${cue.file}.ogg`);
+    await observeCombatAudio(page);
     await page.addInitScript(
       (saved) => {
         localStorage.setItem(
           "browser-royale.profile.v1",
           JSON.stringify(saved),
         );
-        const log: {
-          path: string;
-          rate: number;
-          volume: number;
-          time: number;
-          outcome?: string;
-        }[] = [];
-        Object.defineProperty(window, "__playedAudio", { value: log });
-        const original = HTMLMediaElement.prototype.play;
-        HTMLMediaElement.prototype.play = function () {
-          const entry: (typeof log)[number] = {
-            path: new URL(this.src).pathname,
-            rate: this.playbackRate,
-            volume: this.volume,
-            time: (window as any).__arena?.state.time ?? 0,
-          };
-          log.push(entry);
-          const playing = original.call(this);
-          void playing.then(
-            () => {
-              entry.outcome = "playing";
-            },
-            (error) => {
-              entry.outcome = String(error);
-            },
-          );
-          return playing;
-        };
       },
       {
         version: 1,
@@ -178,32 +127,14 @@ for (const perspective of ["blue", "red"] as const)
     await timeline.fill(replaySeekValue(before));
     // dummy_01 is shared by deployment and the Wizard death placeholder.
     // A filename's presence in the death manifest does not identify its trigger.
-    const nativeCalls = () =>
-      page.evaluate(
-        ({ paths, time }) =>
-          (window as any).__playedAudio.filter(
-            (entry: { path: string; time: number }) =>
-              paths.includes(entry.path) &&
-              entry.time >= time &&
-              entry.time <= time + 0.6,
-          ),
-        { paths: expectedFiles, time: death.time },
+    const nativeCalls = async () =>
+      (await playedCombatAudio(page, expectedFiles)).filter(
+        (entry) =>
+          entry.time >= death.time && entry.time <= death.time + 0.6,
       );
-    const allCalls = () =>
-      page.evaluate(() =>
-        (window as any).__playedAudio.map(
-          ({
-            path,
-            rate,
-            volume,
-            time,
-          }: {
-            path: string;
-            rate: number;
-            volume: number;
-            time: number;
-          }) => ({ path, rate, volume, time }),
-        ),
+    const allCalls = async () =>
+      (await playedCombatAudio(page)).map(
+        ({ path, rate, volume, time }) => ({ path, rate, volume, time }),
       );
     expect(await nativeCalls()).toEqual([]);
     await page
@@ -212,15 +143,13 @@ for (const perspective of ["blue", "red"] as const)
     await expect
       .poll(
         async () =>
-          (await nativeCalls()).map((cue: { path: string }) => cue.path),
+          (await nativeCalls()).map((cue) => cue.path),
         { timeout: 15000 },
       )
       .toEqual(expectedFiles);
     await expect
       .poll(async () =>
-        (await nativeCalls()).every(
-          (entry: { outcome?: string }) => entry.outcome === "playing",
-        ),
+        (await nativeCalls()).every((entry) => entry.outcome === "playing"),
       )
       .toBe(true);
     // Let the next recorded deployment play the shared placeholder before
@@ -229,7 +158,7 @@ for (const perspective of ["blue", "red"] as const)
       .poll(
         async () =>
           (await allCalls()).some(
-            (entry: { path: string; time: number }) =>
+            (entry) =>
               entry.path === "/assets/audio/dummy_01.ogg" &&
               entry.time > death.time + 0.6,
           ),

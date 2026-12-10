@@ -54,7 +54,11 @@ document
 document
   .querySelector("#sound")!
   .addEventListener("change", (event) =>
-    audio.setEnabled((event.target as HTMLInputElement).checked),
+    {
+      const enabled = (event.target as HTMLInputElement).checked;
+      audio.setEnabled(enabled);
+      if (enabled) audio.unlock();
+    },
   );
 jump();
 function render(now: number) {

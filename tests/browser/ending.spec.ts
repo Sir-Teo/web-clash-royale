@@ -245,6 +245,7 @@ test("missing native ending assets still allow results, replay and another battl
   await expect(page.locator("#battle-ending")).toBeHidden();
   await page.getByRole("button", { name: "Watch replay", exact: true }).click();
   await page.locator("#replay-exit").click();
+  await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.locator("#battle-button").click();
   expect((await state(page)).winner).toBeNull();
   expect(errors).toEqual([]);

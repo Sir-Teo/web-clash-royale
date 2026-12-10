@@ -48,6 +48,45 @@ test("loads scenery while unrelated fallback art is pending", async ({ page }) =
   }
 });
 
+test("scenery atlas stays compact without copying itself for padding", async ({
+  page,
+}, info) => {
+  await page.addInitScript(() => {
+    const selfCopies = new WeakSet<HTMLCanvasElement>();
+    const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (
+      this: CanvasRenderingContext2D,
+      image: CanvasImageSource,
+      ...coords: number[]
+    ) {
+      if (image === this.canvas) selfCopies.add(this.canvas);
+      Reflect.apply(drawImage, this, [image, ...coords]);
+    };
+    Object.defineProperty(window, "__atlasCopiesItself", {
+      value: (canvas: HTMLCanvasElement) => selfCopies.has(canvas),
+    });
+  });
+  await page.goto("/tests/fixtures/performance.html?swarms=0");
+  const stats = () => page.evaluate(() => {
+    const probe = window as Window & {
+      __arenaProfile?: { sceneryAtlas?: HTMLCanvasElement };
+      __atlasCopiesItself: (canvas: HTMLCanvasElement) => boolean;
+    };
+    const canvas = probe.__arenaProfile?.sceneryAtlas;
+    return canvas ? {
+      pixels: canvas.width * canvas.height,
+      selfCopies: probe.__atlasCopiesItself(canvas),
+    } : null;
+  });
+  await expect.poll(stats, { timeout: 30_000 }).toMatchObject({
+    selfCopies: false,
+  });
+  const atlas = await stats();
+  expect(atlas?.pixels).toBeLessThan(
+    info.project.name === "desktop" ? 6_100_000 : 1024 ** 2 + 1,
+  );
+});
+
 test("battle scenery stays batched after native assets load", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem(
@@ -80,7 +119,9 @@ test("battle scenery stays batched after native assets load", async ({ page }) =
     { timeout: 10000 },
   ).toBeLessThan(160);
   const state = await page.evaluate(() => (window as any).__arena.state);
-  expect(state.renderPixelRatio).toBeGreaterThanOrEqual(0.65);
+  expect(state.renderPixelRatio).toBeGreaterThanOrEqual(
+    state.renderTargetFps === 30 ? 0.65 : 0.625,
+  );
   expect(state.renderPixelRatio).toBeLessThanOrEqual(2);
 });
 

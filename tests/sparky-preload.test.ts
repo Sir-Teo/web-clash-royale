@@ -14,6 +14,14 @@ import {
   perspective,
   applySnapshot,
 } from "../src/network/perspective";
+import {
+  battleEventCursor,
+  packPeerState,
+  unpackPeerState,
+  type EventBaseline,
+  type EventCursor,
+  type PeerStatePacket,
+} from "../src/network/peer-event-window";
 import { sparkyLoadRate } from "../src/game/sparky-preload";
 import source from "../src/game/sparky-preload-data.json";
 import golden from "./fixtures/sparky-preload-rules36-golden.json";
@@ -187,6 +195,48 @@ it("keeps a fully preloaded passive Sparky ready under slow", () => {
       .filter((e) => e.profile === "sparky" && e.phase.startsWith("load-"))
       .map((e) => e.phase),
   ).toEqual(["load-1", "load-2", "load-3", "load-ready"]);
+});
+it("transports Sparky charge cues in the backward-compatible lifecycle stream", () => {
+  const { b, actor } = scene(37, "blue", modes[0]);
+  const guest = match(37);
+  const phases = ["load-1", "load-2", "load-3", "load-ready"];
+  let cursor: EventCursor | undefined;
+  let baseline: EventBaseline | undefined;
+  for (const phase of phases) {
+    for (let i = 0; i < 180 &&
+      !b.audioEvents.some((e) => e.actor === actor.id && e.phase === phase); i++)
+      b.step();
+    const wire = snapshot(b);
+    const cue = b.audioEvents.find((e) => e.actor === actor.id && e.phase === phase);
+    expect(cue).toBeDefined();
+    if (!cue) throw new Error(`Missing Sparky cue: ${phase}`);
+    expect(wire.lifecycleAudioEvents).toContainEqual(cue);
+    expect(wire.audioEvents?.some((e) => e.id === cue.id)).toBe(false);
+    const message = {
+      type: "state" as const,
+      matchId: "sparky:1",
+      countdownMs: 0,
+      state: wire,
+    };
+    const packet: PeerStatePacket = JSON.parse(
+      JSON.stringify(packPeerState(message, cursor, true)),
+    );
+    if (cursor) expect(packet.delta).toBeDefined();
+    const received = packet.delta
+      ? unpackPeerState(packet.message, packet.eventWindow, baseline, packet)
+      : packet.message;
+    cursor = battleEventCursor(message, true);
+    baseline = {
+      matchId: received.matchId,
+      events: received.state.events,
+      state: received.state,
+    };
+    applySnapshot(guest, received.state, "red");
+    expect(guest.audioEvents).toContainEqual({ ...cue, team: "red" });
+    expect(guest.audioEvents.map((e) => e.id)).toEqual(
+      [...guest.audioEvents.map((e) => e.id)].sort((a, z) => a - z),
+    );
+  }
 });
 it("preserves stun recharge and restarts passive loading in real time", () => {
   const { b, actor } = scene(37, "blue", modes[1]);

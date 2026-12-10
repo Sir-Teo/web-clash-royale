@@ -1,9 +1,30 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { Texture } from "three";
-import { RenderQuality } from "../src/render/quality";
+import { FramePacer, RenderQuality } from "../src/render/quality";
 import { limitTexture, textureSize, loadLimited } from "../src/render/texture";
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("frame pacing", () => {
+  it("maintains 60 fps across alternating early and late refresh callbacks", () => {
+    const pacer = new FramePacer();
+    const renders = Array.from({ length: 121 }, (_, i) =>
+      pacer.ready(i * (1000 / 60) + (i % 2 ? -0.8 : 0), 60),
+    );
+    expect(renders.filter(Boolean).length).toBeGreaterThanOrEqual(119);
+  });
+  it("caps high-refresh displays and recovers after a long pause", () => {
+    const pacer = new FramePacer();
+    const renders = Array.from({ length: 241 }, (_, i) =>
+      pacer.ready(i * (1000 / 120), 30),
+    );
+    expect(renders.filter(Boolean)).toHaveLength(61);
+    expect(pacer.ready(10000, 30)).toBe(true);
+    expect(pacer.ready(10001, 30)).toBe(false);
+    pacer.reset(11000);
+    expect(pacer.ready(11000, 60)).toBe(true);
+  });
+});
 
 describe("phone rendering budgets", () => {
   it("bounds high-density phone rendering independently of desktop quality", () => {
@@ -20,8 +41,7 @@ describe("phone rendering budgets", () => {
       desktop.maximumRatio,
       desktop.minimumRatio,
       desktop.textureLimit,
-    ]).toEqual([60, 2, 1, Infinity]);
-    expect(new RenderQuality(false, 1).minimumRatio).toBe(0.75);
+    ]).toEqual([60, 2, 0.625, Infinity]);
   });
   it.each([0, NaN, Infinity, -1])(
     "recovers invalid device density %s",
@@ -37,7 +57,13 @@ describe("phone rendering budgets", () => {
   });
   it("reacts to severe overload in the first active sample", () => {
     expect(new RenderQuality(true, 3).sample(10, true, 1)).toBe(0.65);
-    expect(new RenderQuality(false, 2).sample(20, true, 2)).toBe(1);
+    expect(new RenderQuality(false, 2).sample(20, true, 2)).toBe(0.625);
+  });
+  it("can lower a standard-density desktop below 0.75 under sustained load", () => {
+    const quality = new RenderQuality(false, 1);
+    let ratio = 1;
+    for (let i = 0; i < 6; i++) ratio = quality.sample(36, true, ratio);
+    expect(ratio).toBe(0.625);
   });
   it("reduces sustained moderate load in steps with a cooldown", () => {
     const quality = new RenderQuality(true, 3);

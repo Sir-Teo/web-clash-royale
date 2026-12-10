@@ -110,6 +110,7 @@ test("static browsers exchange invites, fight, pause together and replay without
   page,
   browser,
   browserName,
+  baseURL,
 }, info) => {
   test.setTimeout(360000);
   const crossBrowser =
@@ -131,7 +132,7 @@ test("static browsers exchange invites, fight, pause together and replay without
   const context = await (crossBrowser ?? browser).newContext({
     ...info.project.use,
     ...(crossBrowser ? devices["iPhone 13"] : {}),
-    baseURL: process.env.ARENA_LIVE_URL ?? "http://127.0.0.1:5188",
+    baseURL,
     serviceWorkers: "block",
   } as any);
   const friend = await context.newPage();
@@ -176,7 +177,7 @@ test("static browsers exchange invites, fight, pause together and replay without
       await expect(p.locator(".room-players")).toContainText("Blue King");
     }
     await page.screenshot({
-      path: `docs/screenshots/${info.project.name}-peer-room.png`,
+      path: info.outputPath("peer-room.png"),
       animations: "disabled",
     });
     // Friends may press Ready at the same moment. Room status packets must
@@ -235,7 +236,7 @@ test("static browsers exchange invites, fight, pause together and replay without
       .poll(async () => (await state(friend)).emotes.blue?.kind)
       .toBe("good-luck");
     await page.screenshot({
-      path: `docs/screenshots/${info.project.name}-peer-battle.png`,
+      path: info.outputPath("peer-battle.png"),
     });
     // Visibility hooks exercise a real data-channel notification and host pause.
     await friend.evaluate(() => {

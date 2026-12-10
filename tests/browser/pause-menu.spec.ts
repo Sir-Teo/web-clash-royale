@@ -43,6 +43,10 @@ test("pause is a focused dialog with a frozen clock and isolated controls", asyn
   await expect(resume).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(
+    page.getByRole("button", { name: "How to play", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(
     page.getByRole("button", { name: "Inspect battle deck", exact: true }),
   ).toBeFocused();
   await page.keyboard.press("Tab");
@@ -94,6 +98,8 @@ test("leaving from the pause menu records one result and releases the lobby", as
   page,
 }) => {
   await page.locator("#pause-button").click();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#pause-help")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.locator("#inspect-battle-deck")).toBeFocused();
   await page.keyboard.press("Tab");
