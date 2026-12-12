@@ -1,5 +1,5 @@
 import { isPlayableCard } from "./playable-cards";
-import { CARDS, STARTER_DECK } from "./cards";
+import { STARTER_DECK } from "./cards";
 import { COMBAT_STEP } from "./combat";
 import { battleEndTime, validMatchPacing } from "./match-pacing";
 import type { CardId } from "./cards";
@@ -24,6 +24,8 @@ export interface Profile {
   best: number;
   gold: number;
   wins: number;
+  rankedWins?: number;
+  expandedHistory?: boolean;
   battles: number;
   crowns: number;
   deck: CardId[];
@@ -44,6 +46,8 @@ const base = (): Profile => ({
   best: 0,
   gold: 1000,
   wins: 0,
+  rankedWins: undefined,
+  expandedHistory: undefined,
   battles: 0,
   crowns: 0,
   deck: [...STARTER_DECK],
@@ -107,6 +111,25 @@ export function applySettingsDraft(
   if (!latest || soundChanged) profile.sound = draft.sound;
   if (!latest || musicChanged) profile.music = draft.music;
 }
+export const HISTORY_UPGRADE_COST = 500;
+export const historyCapacity = (p: Profile) => (p.expandedHistory ? 30 : 10);
+
+export function expandHistory(p: Profile) {
+  const saved = storageAvailable ? readSavedProfile() : null;
+  if (saved) Object.assign(p, saved);
+  if (!storageAvailable || p.expandedHistory || p.gold < HISTORY_UPGRADE_COST)
+    return false;
+  const next = {
+    ...p,
+    expandedHistory: true,
+    gold: p.gold - HISTORY_UPGRADE_COST,
+  };
+  saveProfile(next);
+  if (!storageAvailable) return false;
+  Object.assign(p, next);
+  return true;
+}
+
 export function validRecordEntry(value: unknown): value is RecordEntry {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const r = value as RecordEntry;
@@ -143,7 +166,8 @@ export function validRecordEntry(value: unknown): value is RecordEntry {
     validMatchPacing(r.replay.pacing, r.replay.mode, r.replay.version) &&
     Number.isInteger(r.replay.duration) &&
     r.replay.duration >= 0 &&
-    r.replay.duration <= Math.round(battleEndTime(r.replay.pacing) / COMBAT_STEP) &&
+    r.replay.duration <=
+      Math.round(battleEndTime(r.replay.pacing) / COMBAT_STEP) &&
     validDeck(r.replay.deck) &&
     validDeck(r.replay.enemyDeck) &&
     Array.isArray(r.replay.actions) &&
@@ -169,6 +193,7 @@ export function loadProfile(): Profile {
       decodeProfile(localStorage.getItem(PROFILE_STORAGE_KEY) ?? "") ?? base()
     );
   } catch {
+    storageAvailable = false;
     return base();
   }
 }
@@ -240,8 +265,15 @@ function decodeProfile(raw: string): Profile | null {
           )
           .slice(0, 4)
       : [];
+    if (
+      Number.isSafeInteger(saved.rankedWins) &&
+      saved.rankedWins >= 0 &&
+      saved.rankedWins <= p.wins
+    )
+      p.rankedWins = saved.rankedWins;
+    if (saved.expandedHistory === true) p.expandedHistory = true;
     p.history = Array.isArray(saved.history)
-      ? saved.history.filter(validRecordEntry).slice(0, 10)
+      ? saved.history.filter(validRecordEntry).slice(0, historyCapacity(p))
       : [];
   } catch {
     return null;
@@ -305,12 +337,15 @@ export function importProgress(text: string): Profile {
 }
 export let storageAvailable = true;
 export function saveProfile(p: Profile) {
+  const previous = storageAvailable;
   try {
     localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(p));
     storageAvailable = true;
   } catch {
     storageAvailable = false;
   }
+  if (previous !== storageAvailable && typeof window !== "undefined")
+    window.dispatchEvent(new Event("arena-storage-change"));
 }
 export function recordBattle(
   p: Profile,
@@ -344,11 +379,22 @@ export function recordBattle(
   p.best = Math.max(p.best, p.trophies);
   p.gold += gold;
   p.battles++;
-  if (win) p.wins++;
+  // Legacy profiles counted every win. Preserve their existing reward position
+  // once, before counting any new practice, training or friendly victories.
+  p.rankedWins ??= p.wins;
+  if (win) {
+    p.wins++;
+    if (ranked) p.rankedWins++;
+  }
   p.crowns += b.players.blue.crowns;
   let chest: string | null = null;
   if (win && ranked && p.chests.length < 4) {
-    chest = p.wins % 5 === 0 ? "magical" : p.wins % 3 === 0 ? "gold" : "silver";
+    chest =
+      p.rankedWins % 5 === 0
+        ? "magical"
+        : p.rankedWins % 3 === 0
+          ? "gold"
+          : "silver";
     p.chests.push(chest as "silver" | "gold" | "magical");
   }
   p.history.unshift({
@@ -364,7 +410,7 @@ export function recordBattle(
     matchId: options?.matchId,
     date: new Date().toISOString(),
   });
-  p.history = p.history.slice(0, 10);
+  p.history = p.history.slice(0, historyCapacity(p));
   saveProfile(p);
   return { trophies, gold, chest };
 }
@@ -444,7 +490,6 @@ export function openChest(p: Profile, index: number) {
   p.chests.splice(index, 1);
   const gold = type === "magical" ? 750 : type === "gold" ? 350 : 150;
   p.gold += gold;
-  const card = CARDS[(p.wins * 7 + p.gold) % CARDS.length];
   saveProfile(p);
-  return { type, gold, card };
+  return { type, gold };
 }

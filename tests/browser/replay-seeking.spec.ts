@@ -97,6 +97,7 @@ for (const viewer of ["blue", "red"] as const)
       const seek = page.getByRole("slider", { name: "Replay timeline" });
       for (const percent of [75, 25, 0, 100, 25]) {
         await seek.fill(String(percent));
+        await expect(seek).not.toHaveAttribute("aria-busy", "true");
         const actual = await state(page),
           target = Math.floor((replay.duration * percent) / 100),
           wanted = expected(replay, target);

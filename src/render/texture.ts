@@ -49,3 +49,20 @@ export async function loadLimited<T>(
     ),
   );
 }
+
+/** One retry covers a transient miss. Compact builds can fall back to the
+ * original sheet if a deployment is incomplete. */
+export async function loadSheet(
+  loader: Pick<import("three").TextureLoader, "loadAsync">,
+  file: string,
+  limit: number,
+) {
+  const root = import.meta.env.BASE_URL + "assets/";
+  const compact = import.meta.env.PROD && Number.isFinite(limit);
+  const path = compact ? "compact/" + file.replace(/\.png$/, ".webp") : file;
+  try {
+    return await loader.loadAsync(root + path);
+  } catch {
+    return loader.loadAsync(root + file);
+  }
+}

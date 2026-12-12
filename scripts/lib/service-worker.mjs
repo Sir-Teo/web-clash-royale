@@ -1,8 +1,20 @@
 export function serviceWorkerSource({ base, version, files }) {
   const prefix = `browser-royale-${base}-`;
-  return `const CACHE = ${JSON.stringify(prefix + version)};
+  return `const COMPACT = new URL(self.location.href).searchParams.has('compact');
+const CACHE = ${JSON.stringify(prefix + version)} + (COMPACT ? '-compact' : '');
 const PREFIX = ${JSON.stringify(prefix)};
-const FILES = ${JSON.stringify(files)};
+const MANIFEST = ${JSON.stringify(files)};
+const compactRoot = ${JSON.stringify(base + "assets/compact/")};
+const pairs = new Map();
+for (const item of MANIFEST) {
+  if (!Array.isArray(item) || !item[0].startsWith(compactRoot)) continue;
+  const relative = item[0].slice(compactRoot.length);
+  const source = relative.startsWith('scenery/') ? relative.slice(0,-5) + '.png' : relative;
+  pairs.set(${JSON.stringify(base + "assets/")} + source, item);
+}
+const FILES = MANIFEST
+  .filter(item => !Array.isArray(item) || !item[0].startsWith(compactRoot))
+  .map(item => COMPACT && Array.isArray(item) ? pairs.get(item[0]) ?? item : item);
 // Identical art can be present under several source names. Keep every URL
 // available offline while fetching and storing its bytes just once.
 const group = (path, hash) => hash ? hash + ':' + path.slice(path.lastIndexOf('.')) : path;
@@ -23,6 +35,12 @@ for (const entry of FILES) {
     LOOKUP.set(path, LOOKUP.get(paths[0]));
   }
   paths.push(path);
+}
+
+// Devices can change pointer type. Either URL resolves to the installed variant.
+for (const [original, [small]] of pairs) {
+  const key = LOOKUP.get(COMPACT ? small : original);
+  if (key) { LOOKUP.set(original, key); LOOKUP.set(small, key); }
 }
 
 async function matchesLegacy(response, hash) {
@@ -49,6 +67,13 @@ async function precache() {
     return { versioned, legacy };
   }));
   let cursor = 0;
+  let completed = 0;
+  async function progress() {
+    for (const client of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) {
+      if (client.url.startsWith(self.registration.scope))
+        client.postMessage({type: 'ARENA_INSTALL', completed, total: UNIQUE.length});
+    }
+  }
   let failed = false;
   async function fill() {
     while (!failed && cursor < UNIQUE.length) {
@@ -74,16 +99,25 @@ async function precache() {
         }
         if (saved) break;
       }
-      if (saved) {
-        await cache.put(key, saved);
-      } else {
-        const response = await fetch(key);
-        if (!response.ok) throw new Error('Offline asset ' + path + ': ' + response.status);
-        await cache.put(key, response);
+      // The first install shares ordinary URLs with the lobby. force-cache
+      // can reuse its response or the browser's in-flight request. Compare
+      // the decoded bytes with this release before assigning a versioned key.
+      if (!saved && hash && !older.length) {
+        const local = await fetch(path, {cache:'force-cache'});
+        if (local.ok && await matchesLegacy(local, hash)) saved = local;
       }
+      if (!saved) {
+        saved = await fetch(key);
+        if (!saved.ok) throw new Error('Offline asset ' + path + ': ' + saved.status);
+        if (hash && !(await matchesLegacy(saved, hash)))
+          throw new Error('Release changed while installing ' + path);
+      }
+      await cache.put(key, saved);
+      if (++completed % 32 === 0 || completed === UNIQUE.length)
+        await progress().catch(() => {});
     }
   }
-  const results = await Promise.allSettled(Array.from({length: 24}, async () => {
+  const results = await Promise.allSettled(Array.from({length: 6}, async () => {
     try {
       await fill();
     } catch (error) {

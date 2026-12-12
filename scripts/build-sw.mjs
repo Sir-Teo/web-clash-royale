@@ -80,5 +80,5 @@ const version = hash.digest("hex").slice(0, 12);
 const source = serviceWorkerSource({ base, version, files: assets });
 await writeFile("dist/sw.js", source);
 console.log(
-  `Offline cache: ${files.length} URLs (${output.length - files.length} archive-only URLs excluded), ${contentGroups.size} unique files, ${(duplicateBytes / 1e6).toFixed(1)} MB of duplicate bytes omitted, version ${version}.`,
+  `Offline manifest (both resolutions, one installed per device): ${files.length} URLs (${output.length - files.length} archive-only URLs excluded), ${contentGroups.size} unique files, ${(duplicateBytes / 1e6).toFixed(1)} MB of duplicate bytes omitted, version ${version}.`,
 );

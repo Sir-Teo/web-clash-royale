@@ -68,7 +68,10 @@ export class NativeCards {
     "(prefers-reduced-motion: reduce)",
   );
   private handReduced = this.prefersReducedMotion();
-  constructor(private invalidate = () => {}) {
+  constructor(
+    private invalidate = () => {},
+    private preloadPortraits = true,
+  ) {
     this.reducedMotion.addEventListener?.("change", () => this.invalidate());
     void this.load();
   }
@@ -85,9 +88,21 @@ export class NativeCards {
       );
       if (!response.ok) throw new Error(`Card artwork: ${response.status}`);
       const data: CardData = await response.json();
+      // The SVG image elements request portraits when their cards appear.
+      // Warm the shared frames without downloading the whole collection.
+      const portraits = new Set(
+        Object.values(data.portraits).map((p) => p.shape),
+      );
+      const shapes = this.preloadPortraits
+        ? data.shapes
+        : Object.fromEntries(
+            Object.entries(data.shapes).filter(
+              ([id]) => !portraits.has(Number(id)),
+            ),
+          );
       await Promise.all([
         document.fonts.load('18px "Supercell Magic"'),
-        preloadNativeImages(data, `${import.meta.env.BASE_URL}assets/ui/cards`),
+        preloadNativeImages({ shapes }, CARDS_PATH),
       ]);
       freezeNativeArtwork(data);
       this.data = data;

@@ -1,5 +1,5 @@
 import * as T from "three";
-import { limitTexture, loadLimited } from "./texture";
+import { limitTexture, loadLimited, loadSheet } from "./texture";
 import type { Entity, Team } from "../game/engine";
 import { makeMaterial, spriteGeometry } from "./sprites";
 import type { SpriteAsset, SpriteData } from "./sprites";
@@ -30,7 +30,7 @@ export interface BuildingSprite {
     frontFrame: number;
   };
 }
-const ALL_BUILDINGS = [
+export const ALL_BUILDINGS = [
   "king",
   "cannon",
   "tesla",
@@ -78,9 +78,7 @@ export class BuildingLibrary {
           if (this.disposed) return;
           const textures = await Promise.all(
             data.textures.map((t) =>
-              this.loader.loadAsync(
-                `${import.meta.env.BASE_URL}assets/buildings/${t.file}`,
-              ),
+              loadSheet(this.loader, "buildings/" + t.file, this.textureLimit),
             ),
           );
           if (this.disposed) {
@@ -401,6 +399,15 @@ export class BuildingLibrary {
       sprite.mesh.scale.z !== scale
     )
       sprite.mesh.scale.set(sx, scale, scale);
+  }
+  retain(wanted: ReadonlySet<string>) {
+    for (const [id, asset] of this.assets) {
+      if (id === "king" || wanted.has(id)) continue;
+      asset.textures.forEach((t) => t.dispose());
+      asset.materials.forEach((m) => m.dispose());
+      asset.geometry.forEach((g) => g.dispose());
+      this.assets.delete(id);
+    }
   }
   destroy() {
     this.disposed = true;

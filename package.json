@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc --noEmit && vite build && node scripts/build-sw.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/build-compact.mjs && node scripts/build-sw.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "deploy:hosting": "npm run build && firebase deploy --only hosting --project sincere-hybrid-203601 --non-interactive",
     "test": "vitest run",

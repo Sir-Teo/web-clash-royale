@@ -1,5 +1,5 @@
 import * as T from "three";
-import { limitTexture, loadLimited } from "./texture";
+import { limitTexture, loadLimited, loadSheet } from "./texture";
 import { effectMaterials, spriteGeometry } from "./sprites";
 import type { SpriteData, SpriteAsset } from "./sprites";
 
@@ -25,9 +25,17 @@ export class EffectLibrary {
         Number.isFinite(this.textureLimit) ? 2 : Infinity,
         async (t, index) => {
           textures[index] = limitTexture(
-            await loader.loadAsync(
-              `${import.meta.env.BASE_URL}assets/effects/${t.file}`,
-            ),
+            await loadSheet(
+              loader,
+              "effects/" + t.file,
+              this.textureLimit,
+            ).catch(() => {
+              // Preserve sheet indices and all unaffected native effects.
+              const blank = new T.DataTexture(new Uint8Array(4), 1, 1);
+              blank.needsUpdate = true;
+              console.warn("Effect sheet unavailable", t.file);
+              return blank;
+            }),
             this.textureLimit,
           );
         },

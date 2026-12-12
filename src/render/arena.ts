@@ -1,3 +1,4 @@
+import { loadSheet } from "./texture";
 import * as T from "three";
 import { Battle, entityVisualHeight } from "../game/battle-core";
 import { LEVEL_DURATION_RULES } from "../game/combat";
@@ -19,7 +20,7 @@ import {
   batchSceneryColors,
 } from "./models";
 import type { Model } from "./models";
-import { SpriteLibrary } from "./sprites";
+import { SpriteLibrary, spriteFamilies } from "./sprites";
 import { SpriteBatcher } from "./sprite-batcher";
 import { GroundBatcher } from "./ground-batcher";
 import { SparkParticles } from "./spark-particles";
@@ -39,7 +40,7 @@ import type { ProjectileVisual } from "./projectiles";
 import { DeploymentPreview } from "./deployment";
 import { BlindSpotIndicator } from "./blind-spot";
 import { placementRanges } from "./placement-ranges";
-import { BuildingLibrary } from "./buildings";
+import { BuildingLibrary, ALL_BUILDINGS } from "./buildings";
 import type { BuildingSprite } from "./buildings";
 import { destroyedTowerSites, towerSites } from "../game/arena-layout";
 import {
@@ -208,6 +209,12 @@ export class Arena {
   private waterWaves: T.InstancedMesh | null = null;
   private grassMesh: T.InstancedMesh | null = null;
   private prewarmMaterials: T.Material[] = [];
+  private effectWarmup: T.Material[] = [];
+  private clearEffectWarmup() {
+    for (const material of this.effectWarmup) material.dispose();
+    this.effectWarmup.length = 0;
+    this.warmedEffectShaders = false;
+  }
   private waveUniforms = {
     uWaveShift: { value: 0 },
     uWaveTime: { value: 0 },
@@ -240,6 +247,7 @@ export class Arena {
   private width = 1;
   private height = 1;
   private resized = false;
+  private pendingPixelRatio?: number;
   private warmedCoreShaders = false;
   private warmedEffectShaders = false;
   private labels: HTMLDivElement;
@@ -253,6 +261,10 @@ export class Arena {
   private restoringContext = false;
   private frameRequested = true;
   private loadingAssets = true;
+  private readonly stream: boolean;
+  private activeCards = new Set<CardId>();
+  private assetRevision = 0;
+  private inLobby = true;
   private lastReducedMotion = this.reducedMotionValue;
   onFrameRequested: () => void = () => {};
   onContextLost: () => void = () => {};
@@ -261,7 +273,11 @@ export class Arena {
   crownTarget: (team: Team) => Point | null = () => null;
   constructor(
     readonly host: HTMLElement,
-    options: { batchScenery?: boolean } = {},
+    options: {
+      batchScenery?: boolean;
+      stream?: boolean;
+      antialias?: boolean;
+    } = {},
   ) {
     this.reducedMotion.addEventListener?.("change", this.onReducedMotionChange);
     this.shadowGeometry.userData.shared = true;
@@ -269,7 +285,7 @@ export class Arena {
     this.renderer = new WebGLRenderer({
       // Keep multisampling for stable WebKit coverage when repainting paused scenes.
       // The phone pixel-ratio budget bounds its cost.
-      antialias: true,
+      antialias: options.antialias ?? true,
       alpha: true,
       powerPreference: "high-performance",
     });
@@ -398,6 +414,7 @@ export class Arena {
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
     this.resize();
+    this.stream = !!options.stream;
     void this.loadAllAssets();
   }
   private async loadAllAssets() {
@@ -405,7 +422,9 @@ export class Arena {
     // Queue health atlas and fallback tower art concurrently without blocking
     // Stage 1 scenery/native towers or waking paused replays before Stage 2 finishes.
     const healthTask = this.health.load();
-    const fallbackTask = this.loadFallbackArtwork(loader);
+    const fallbackTask = this.stream
+      ? undefined
+      : this.loadFallbackArtwork(loader);
     // Stage 1: load critical arena floor, scenery, and king/princess towers
     // immediately so the arena transitions to native rendering within
     // hundreds of milliseconds instead of starving behind all 49 troop sheets.
@@ -420,6 +439,13 @@ export class Arena {
     this.prewarmShaders();
     this.requestFrame();
 
+    if (this.stream) {
+      await healthTask;
+      if (!this.buildings.assets.has("king"))
+        await this.loadFallbackArtwork(loader);
+      await this.streamArtwork();
+      return;
+    }
     // Stage 2: load effects, remaining buildings, and remaining troop sprites in
     // bounded concurrency, prioritizing active battle decks without wiping live state.
     const upgrade = () => {
@@ -443,6 +469,57 @@ export class Arena {
     this.loadingAssets = false;
     this.upgradeFallbackVisuals();
     this.requestFrame();
+  }
+  /** Only one batch owns the queues. If the deck changes while loading,
+   * trim against the latest deck and run the new selection next. */
+  private async streamArtwork() {
+    this.loadingAssets = true;
+    const upgrade = () => {
+      if (!this.destroyed) this.upgradeFallbackVisuals();
+    };
+    while (!this.destroyed) {
+      const revision = this.assetRevision;
+      const ids = [...this.activeCards];
+      const families = spriteFamilies(ids);
+      families.add("tower-princess");
+      const buildings = ALL_BUILDINGS.filter(
+        (id) => id !== "king" && this.activeCards.has(id),
+      );
+      this.sprites.retain(families);
+      this.buildings.retain(new Set(buildings));
+      if (this.inLobby) {
+        this.effects.destroy();
+        this.clearEffectWarmup();
+      } else {
+        await Promise.all([
+          this.sprites.load([...families], upgrade),
+          this.buildings.load(buildings, upgrade),
+          this.effects.asset ? undefined : this.effects.load(),
+        ]);
+      }
+      if (this.destroyed) {
+        this.effects.destroy();
+        return;
+      }
+      if (revision !== this.assetRevision) continue;
+      this.loadingAssets = false;
+      this.upgradeFallbackVisuals();
+      this.prewarmShaders();
+      this.requestFrame();
+      break;
+    }
+  }
+  /** A friendly opponent's deck stays private until its cards are visible. */
+  revealCards(entities: readonly Entity[]) {
+    if (!this.stream || this.inLobby) return;
+    const count = this.activeCards.size;
+    for (const entity of entities)
+      if (entity.team === "red" && entity.card !== "tower")
+        this.activeCards.add(entity.card);
+    if (this.activeCards.size !== count) {
+      this.assetRevision++;
+      if (!this.loadingAssets) void this.streamArtwork();
+    }
   }
   private upgradeFallbackVisuals() {
     const b = this.battle;
@@ -525,7 +602,7 @@ export class Arena {
         this.prewarmMaterials[i].dispose();
       this.prewarmMaterials.length = 0;
       this.warmedCoreShaders = false;
-      this.warmedEffectShaders = false;
+      this.clearEffectWarmup();
     }
     const needCore = !this.warmedCoreShaders && this.sprites.assets.size > 0;
     const needEffects =
@@ -600,7 +677,7 @@ export class Arena {
           const instParticle = new T.InstancedMesh(geo, pMat, 1);
           warmupScene.add(instParticle);
           tempDisposables.push(instParticle);
-          this.prewarmMaterials.push(pMat);
+          this.effectWarmup.push(pMat);
         }
         this.warmedEffectShaders = true;
       }
@@ -623,8 +700,10 @@ export class Arena {
   private async loadSceneryTexture(loader: T.TextureLoader, file: string) {
     let texture: T.Texture;
     try {
-      texture = await loader.loadAsync(
-        `${import.meta.env.BASE_URL}assets/scenery/${file}`,
+      texture = await loadSheet(
+        loader,
+        "scenery/" + file,
+        this.quality.textureLimit,
       );
     } catch (error) {
       console.warn(`Missing scenery artwork ${file}`, error);
@@ -1195,7 +1274,7 @@ export class Arena {
         (this.waveUniforms.uWaveShift.value + dt * 0.35) % 20;
     this.waveUniforms.uWaveTime.value = time;
   }
-  setBattle(battle: Battle) {
+  setBattle(battle: Battle, scope: "lobby" | "local" | "decks" = "decks") {
     this.requestFrame();
     this.spriteBatcher.clear();
     this.groundBatcher.clear();
@@ -1256,7 +1335,25 @@ export class Arena {
     this.sprites.trimGeometryCache();
     this.battle = battle;
     this.lastEvent = battle.events.at(-1)?.id ?? 0;
-    if (this.loadingAssets) {
+    if (this.stream) {
+      const previousLobby = this.inLobby;
+      this.inLobby = scope === "lobby";
+      const ids = this.inLobby
+        ? []
+        : [...battle.players.blue.hand, ...battle.players.blue.queue];
+      if (scope === "decks")
+        ids.push(...battle.players.red.hand, ...battle.players.red.queue);
+      const next = new Set(ids);
+      if (
+        previousLobby === this.inLobby &&
+        next.size === this.activeCards.size &&
+        ids.every((id) => this.activeCards.has(id))
+      )
+        return;
+      this.activeCards = next;
+      this.assetRevision++;
+      if (!this.loadingAssets) void this.streamArtwork();
+    } else if (this.loadingAssets) {
       this.sprites.prioritize([
         ...battle.players.blue.hand,
         ...battle.players.red.hand,
@@ -1279,6 +1376,19 @@ export class Arena {
       this.restoringContext ||
       this.lastReducedMotion !== this.reducedMotionValue
     );
+  }
+  /** Logical RGBA pixels for unique combat atlases, excluding scenery. */
+  get atlasBytes() {
+    const sheets = new Set(this.effects.asset?.textures);
+    for (const library of [this.sprites, this.buildings])
+      for (const asset of library.assets.values())
+        for (const texture of asset.textures) sheets.add(texture);
+    let bytes = 0;
+    for (const sheet of sheets) {
+      const { width, height } = sheet.image as HTMLImageElement;
+      bytes += width * height * 4;
+    }
+    return bytes;
   }
   get loadedAnimations() {
     return this.sprites.assets.size;
@@ -1489,9 +1599,7 @@ export class Arena {
     this.height = height;
     this.placementFeedback.style.setProperty("--placement-width", `${width}px`);
     this.placementFeedback.style.setProperty("--placement-height", `${height}px`);
-    this.renderer.setSize(width, height, false);
-    // Three rounds the viewport but floors the canvas size; use the backbuffer bounds.
-    this.renderer.setRenderTarget(null);
+    this.pendingPixelRatio ??= this.renderer.getPixelRatio();
     const ratio = width / height;
     const h = Math.max(34, 24 / ratio),
       w = h * ratio;
@@ -1506,7 +1614,7 @@ export class Arena {
     this.requestFrame();
   }
   adaptResolution(fps: number, active: boolean) {
-    const current = this.renderer.getPixelRatio();
+    const current = this.pendingPixelRatio ?? this.renderer.getPixelRatio();
     const target = this.quality.sample(fps, active, current);
     if (target !== current) {
       if (
@@ -1514,8 +1622,8 @@ export class Arena {
         Math.floor(this.height * target) === Math.floor(this.height * current)
       )
         return;
-      this.renderer.setPixelRatio(target);
-      this.renderer.setRenderTarget(null);
+      this.pendingPixelRatio = target;
+      this.requestFrame();
     }
   }
   get targetFps() {
@@ -2742,6 +2850,18 @@ export class Arena {
       if (visuals.length >= 2) this.spriteBatcher.prepare(visuals, this.camera);
       else this.spriteBatcher.idle();
       if (visuals.length >= 8) this.groundBatcher.prepare(visuals);
+      // Resizing clears the WebGL canvas. Coalesce observer and quality
+      // changes here so the last painted frame survives until its replacement.
+      if (this.pendingPixelRatio !== undefined) {
+        this.renderer.setDrawingBufferSize(
+          this.width,
+          this.height,
+          this.pendingPixelRatio,
+        );
+        this.pendingPixelRatio = undefined;
+        // Three rounds the viewport but floors the canvas dimensions.
+        this.renderer.setRenderTarget(null);
+      }
       this.renderer.render(this.scene, this.camera);
       // Texture uploads and shader compilation can stall the first restored draw.
       // Gameplay becomes available only after that draw returns successfully.
@@ -3066,6 +3186,7 @@ export class Arena {
     for (let i = 0; i < this.prewarmMaterials.length; i++)
       this.prewarmMaterials[i].dispose();
     this.prewarmMaterials.length = 0;
+    this.clearEffectWarmup();
     for (let i = 0; i < this.sceneryMaterials.length; i++)
       this.sceneryMaterials[i].dispose();
     this.sceneryMaterials.length = 0;

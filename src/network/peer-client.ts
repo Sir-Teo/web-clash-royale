@@ -1,3 +1,4 @@
+import { WorkerEventWindow, type WorkerPacket } from "./worker-events";
 import type { Mode, Team } from "../game/engine";
 import type { CardId } from "../game/cards";
 import type { ClientMessage, RoomState, ServerMessage } from "./protocol";
@@ -48,6 +49,14 @@ export class PeerRoomClient {
   private timeout?: ReturnType<typeof setTimeout>;
   private generation = 0;
   private seq = 0;
+  private pendingSeq?: number;
+  private pendingUntil = 0;
+  private pendingSince = 0;
+  lastPlayAckMs?: number;
+  private releasePlay() {
+    this.pending = false;
+    this.pendingSeq = undefined;
+  }
   get playSequence() {
     return this.seq;
   }
@@ -129,8 +138,15 @@ export class PeerRoomClient {
     this.disconnect();
     this.player = structuredClone(player);
     this.team = team;
+    // A host can provide short-lived TURN credentials without embedding them
+    // in the build, invites, saved profiles or replays.
+    const host = globalThis as typeof globalThis & {
+      arenaIceServers?: RTCIceServer[];
+    };
     const pc = new RTCPeerConnection({
-      iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+      iceServers: host.arenaIceServers ?? [
+        { urls: "stun:stun.l.google.com:19302" },
+      ],
     });
     this.pc = pc;
     const generation = this.generation;
@@ -170,11 +186,14 @@ export class PeerRoomClient {
         { type: "module", name: "royale-peer-match" },
       );
       this.worker = worker;
-      worker.onmessage = (
-        event: MessageEvent<{ team: Team; message: ServerMessage }>,
-      ) => {
+      const windows = {
+        blue: new WorkerEventWindow(),
+        red: new WorkerEventWindow(),
+      };
+      worker.onmessage = (event: MessageEvent<WorkerPacket>) => {
         if (generation !== this.generation) return;
-        const { team, message } = event.data;
+        const { team } = event.data;
+        const message = windows[team].decode(event.data);
         if (team === "blue") this.receive(message);
         else if (
           message.type === "state" &&
@@ -334,6 +353,17 @@ export class PeerRoomClient {
         });
       this.timer = setInterval(() => {
         if (document.hidden) return;
+        if (
+          this.pendingSeq !== undefined &&
+          performance.now() >= this.pendingUntil
+        ) {
+          this.releasePlay();
+          this.onMessage({
+            type: "error",
+            message:
+              "Placement confirmation timed out. Check the arena before trying again.",
+          });
+        }
         this.post({ type: "pulse" });
         this.wire({ kind: "ping", at: performance.now(), active: this.active });
         if (this.joined && performance.now() - this.lastReceived > 8000)
@@ -482,6 +512,8 @@ export class PeerRoomClient {
     }
     if (message.type === "room") {
       if (message.room.matchId !== this.room?.matchId) {
+        this.releasePlay();
+        this.lastPlayAckMs = undefined;
         this.sentEvents = undefined;
         this.receivedEvents = undefined;
       }
@@ -490,9 +522,17 @@ export class PeerRoomClient {
     }
     if (message.type === "state") {
       this.actionCount = message.state.actionCount;
-      this.pending = false;
+      if (message.state.winner || this.pendingSeq === undefined)
+        this.releasePlay();
     }
-    if (message.type === "ack") this.pending = false;
+    if (
+      message.type === "ack" &&
+      (this.pendingSeq === undefined || this.pendingSeq === message.seq)
+    ) {
+      if (this.pendingSeq !== undefined)
+        this.lastPlayAckMs = performance.now() - this.pendingSince;
+      this.releasePlay();
+    }
     this.onMessage(message);
   }
   private stateBackpressured(message: { replay?: unknown }) {
@@ -534,7 +574,7 @@ export class PeerRoomClient {
   private connection(connected: boolean) {
     if (this.connected === connected) return;
     this.connected = connected;
-    this.pending = false;
+    this.releasePlay();
     this.post({
       type: "availability",
       team: "red",
@@ -573,6 +613,11 @@ export class PeerRoomClient {
       x: this.team === "red" ? 18 - x : x,
       y: this.team === "red" ? 32 - y : y,
     });
+    if (this.pending) {
+      this.pendingSeq = this.seq;
+      this.pendingSince = performance.now();
+      this.pendingUntil = this.pendingSince + 8000;
+    }
     return this.pending;
   }
   private fail(message: string) {
@@ -590,7 +635,7 @@ export class PeerRoomClient {
     this.channel = undefined;
     this.pc = undefined;
     this.connected = false;
-    this.pending = false;
+    this.releasePlay();
     this.room = null;
     this.joined = false;
     this.peerEventWindows = false;
@@ -617,7 +662,7 @@ export class PeerRoomClient {
     this.channel = undefined;
     this.pc = undefined;
     this.connected = false;
-    this.pending = false;
+    this.releasePlay();
     this.room = null;
     this.joined = false;
     this.peerEventWindows = false;

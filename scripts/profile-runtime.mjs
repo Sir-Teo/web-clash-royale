@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 const phone = process.argv.includes("--phone");
 const stress = process.argv.includes("--stress");
 const swarms = Number(process.argv.find((arg) => arg.startsWith("--swarms="))?.split("=")[1] ?? 8);
+const noAA = process.argv.includes("--no-aa");
 const noBatch = process.argv.includes("--no-batch");
 const ratio = Number(process.argv.find((arg) => arg.startsWith("--ratio="))?.split("=")[1] ?? 0);
 const fixedTime = process.argv.find((arg) => arg.startsWith("--fixed-time="))?.split("=")[1];
@@ -40,22 +41,35 @@ await page.addInitScript(() => {
     }),
   );
   const request = requestAnimationFrame.bind(window);
-  window.__frameCosts = [];
+  performance.setResourceTimingBufferSize(3000);
+  window.__samples = null;
+  if (PerformanceObserver.supportedEntryTypes.includes("longtask")) {
+    new PerformanceObserver((list) => {
+      const samples = window.__samples;
+      if (samples) for (const task of list.getEntries())
+        if (task.startTime >= samples.start) samples.tasks.push(task.duration);
+    }).observe({type:"longtask"});
+  }
   window.requestAnimationFrame = (callback) =>
     request((time) => {
+      const samples = window.__samples;
+      if (!samples) return callback(time);
+      const arena = window.__arenaProfile ?? window.__arena;
+      const frames = arena.renderedFrames;
       const start = performance.now();
       callback(time);
-      if (window.__frameCosts.length < 2000)
-        window.__frameCosts.push(performance.now() - start);
+      const end = performance.now();
+      samples.costs.push(end - start);
+      if (arena.renderedFrames !== frames) samples.renders.push(end);
     });
 });
 const started = performance.now();
 await page.goto(process.env.ARENA_PROFILE_URL ??
-  (stress ? `http://127.0.0.1:5188/tests/fixtures/performance.html?swarms=${swarms}&batch=${noBatch ? "off" : "on"}&crowns=${crowns}${fixedTime ? `&fixedTime=${fixedTime}` : ""}` : "http://127.0.0.1:5188/"));
+  (stress ? `http://127.0.0.1:5188/tests/fixtures/performance.html?aa=${noAA ? "off" : "on"}&swarms=${swarms}&batch=${noBatch ? "off" : "on"}&crowns=${crowns}${fixedTime ? `&fixedTime=${fixedTime}` : ""}` : "http://127.0.0.1:5188/"));
 if (!stress) {
   await page.locator("#battle-button").waitFor({ timeout: 60000 });
   await page.locator("#battle-button").click();
-  await page.waitForFunction(() => !window.__arena.state.intro.blocking, null, {
+  await page.waitForFunction(() => window.__arena.state.screen === "battle" && !window.__arena.state.intro.blocking, null, {
     timeout: 60000,
   });
 }
@@ -66,7 +80,7 @@ const expectedAnimations = JSON.parse(
 await page.waitForFunction(
   ({ count, stress }) => {
     const state = (stress ? window.__arenaProfile : window.__arena).state;
-    return state.loadedAnimations === count && (!stress || state.ready);
+    return stress ? state.loadedAnimations === count && state.ready : state.loadedAnimations > 0 && !state.renderPending;
   },
   { count: expectedAnimations, stress },
   { timeout: 120000 },
@@ -82,18 +96,25 @@ await session.send("Profiler.enable");
 await session.send("Profiler.setSamplingInterval", { interval: 1000 });
 await session.send("Performance.enable");
 const beforeMetrics = (await session.send("Performance.getMetrics")).metrics;
-const before = await page.evaluate(() => ({
-  state: (window.__arenaProfile ?? window.__arena).state,
-  samples: window.__frameCosts.length,
-}));
 await session.send("Profiler.start");
+const before = await page.evaluate(() => {
+  const state = (window.__arenaProfile ?? window.__arena).state;
+  window.__samples = {start:performance.now(), costs:[], renders:[], tasks:[]};
+  return state;
+});
 await page.waitForTimeout(duration);
+const after = await page.evaluate(() => {
+  const samples = window.__samples;
+  window.__samples = null;
+  const elapsed = performance.now() - samples.start;
+  const responseBytes = performance.getEntriesByType("resource").reduce((n,r) => n+r.encodedBodySize,0);
+  return { state:(window.__arenaProfile ?? window.__arena).state, elapsed, responseBytes, ...samples };
+});
 const { profile } = await session.send("Profiler.stop");
 const afterMetrics = (await session.send("Performance.getMetrics")).metrics;
-const after = await page.evaluate((sampleCount) => ({
-  state: (window.__arenaProfile ?? window.__arena).state,
-  costs: window.__frameCosts.slice(sampleCount),
-}), before.samples);
+const gaps = after.renders.slice(1).map((time,i) => time-after.renders[i]).sort((a,b) => a-b);
+const target = after.state.targetFps ?? after.state.renderTargetFps;
+const frames = after.state.renderedFrames - before.renderedFrames;
 if (process.argv.includes("--screenshot"))
   await page.screenshot({ path: process.argv.find((arg) => arg.startsWith("--output="))?.slice(9) ?? "/tmp/web-clash-performance.png" });
 const byMetric = (metrics, name) => metrics.find((entry) => entry.name === name)?.value ?? 0;
@@ -114,9 +135,16 @@ console.log(JSON.stringify({
   crowns: stress ? crowns : undefined,
   noBatch: stress ? noBatch : undefined,
   bootMs: Math.round(boot),
-  durationMs: duration,
-  frames: after.state.renderedFrames - before.state.renderedFrames,
-  fps: after.state.fps ?? (after.state.renderedFrames - before.state.renderedFrames) / (duration / 1000),
+  durationMs: after.elapsed,
+  frames,
+  fps: frames * 1000 / after.elapsed,
+  callbacks: after.costs.length,
+  sampledRenders: after.renders.length,
+  frameGapMs: { p95: gaps[Math.floor((gaps.length-1)*0.95)], max:gaps.at(-1) },
+  estimatedMissedFrames: Math.max(0, Math.round(target * after.elapsed / 1000) - frames),
+  resourceBytesThroughSample: after.responseBytes,
+  longTasks: {count:after.tasks.length, totalMs:after.tasks.reduce((sum,ms)=>sum+ms,0)},
+  antialias: after.state.antialias,
   drawCalls: after.state.drawCalls,
   renderPixelRatio: after.state.renderPixelRatio,
   targetFps: after.state.targetFps ?? after.state.renderTargetFps,

@@ -1,3 +1,4 @@
+import { WorkerEventWindow } from "./worker-events";
 import { PeerMatch } from "./peer-match";
 import type { PeerPlayer } from "./peer-player";
 import type { Mode, Team } from "../game/engine";
@@ -22,10 +23,15 @@ function updateHostAvailability() {
     localAvailability.connected,
   );
 }
+const windows = { blue: new WorkerEventWindow(), red: new WorkerEventWindow() };
 const inflight = { blue: false, red: false };
 function emit(team: Team, message: ServerMessage) {
   if (message.type === "state") inflight[team] = true;
-  postMessage({ team, message });
+  postMessage(
+    message.type === "state"
+      ? windows[team].encode(team, message)
+      : { team, message },
+  );
 }
 self.onmessage = (event: MessageEvent<PeerHostCommand>) => {
   const m = event.data;

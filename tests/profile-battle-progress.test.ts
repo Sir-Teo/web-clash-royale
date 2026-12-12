@@ -91,6 +91,7 @@ it("adds ranked rewards to the latest saved counters, chest capacity and history
     trophies: 230,
     gold: 9125,
     wins: 5,
+    rankedWins: 5,
     battles: 13,
     crowns: 18,
     chests: ["magical"],

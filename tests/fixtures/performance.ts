@@ -4,6 +4,7 @@ import { geometryLayout } from "./geometry-layout";
 
 const params = new URLSearchParams(location.search);
 const arena = new Arena(document.querySelector<HTMLElement>("#arena")!, {
+  antialias: params.get("aa") !== "off",
   batchScenery: params.get("scenery") !== "off",
 });
 const batcher = (arena as any).spriteBatcher;
@@ -84,6 +85,7 @@ function frame(now: number) {
 requestAnimationFrame(frame);
 Object.defineProperty(window, "__arenaProfile", {
   value: {
+    get renderedFrames() { return frames; },
     setRatio(value: number) {
       arena.renderer.setPixelRatio(value);
     },

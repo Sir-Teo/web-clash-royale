@@ -1,6 +1,6 @@
 import { isCharging } from "../game/charge";
 import * as T from "three";
-import { limitTexture } from "./texture";
+import { limitTexture, loadSheet } from "./texture";
 import type { CardId } from "../game/cards";
 import type { Entity } from "../game/engine";
 import executioner from "../game/executioner-data.json" with { type: "json" };
@@ -709,6 +709,40 @@ export function spriteGeometry(asset: SpriteAsset, index: number) {
   }
   return geometry;
 }
+const summons: Partial<Record<SpriteId, SpriteId[]>> = {
+  "dark-prince": ["dark-prince-shield"],
+  guards: ["guards-shield"],
+  golem: ["golemite"],
+  "lava-hound": ["lava-pup"],
+  "night-witch": ["bats"],
+  witch: ["skeletons"],
+  "battle-ram": ["barbarians"],
+  "bomb-tower": ["bomber"],
+  "goblin-gang": ["goblins", "spear-goblins"],
+  "goblin-barrel": ["goblins"],
+  "goblin-hut": ["spear-goblins"],
+  "barbarian-hut": ["barbarians"],
+  graveyard: ["skeletons"],
+  tombstone: ["skeletons"],
+  furnace: ["fire-spirits"],
+};
+export function spriteFamilies(ids: readonly SpriteId[]) {
+  const wanted = new Set<SpriteId>();
+  for (const id of ids) {
+    const mapped =
+      id === "skeleton-army"
+        ? "skeletons"
+        : id === "minion-horde"
+          ? "minions"
+          : id === "three-musketeers"
+            ? "musketeer"
+            : id;
+    if (Object.hasOwn(heights, mapped)) wanted.add(mapped);
+    for (const extra of summons[id] ?? []) wanted.add(extra);
+  }
+  return wanted;
+}
+
 export class SpriteLibrary {
   assets = new Map<SpriteId, SpriteAsset>();
   private loader = new T.TextureLoader();
@@ -719,27 +753,30 @@ export class SpriteLibrary {
   private disposed = false;
   constructor(private readonly textureLimit = Infinity) {}
   private loadTexture(file: string) {
-    const canonical =
-      (textureAliases as Record<string, string>)[file] ?? file;
+    const canonical = (textureAliases as Record<string, string>)[file] ?? file;
     let pending = this.textureLoads.get(canonical);
     if (!pending) {
-      pending = this.loader
-        .loadAsync(
-          `${import.meta.env.BASE_URL}assets/animations/${canonical}`,
-        )
-        .then((texture) => {
-          if (this.disposed) {
-            texture.dispose();
-            throw new Error("SpriteLibrary disposed");
-          }
-          limitTexture(texture, this.textureLimit);
-          texture.colorSpace = T.SRGBColorSpace;
-          texture.minFilter = T.LinearFilter;
-          texture.magFilter = T.LinearFilter;
-          texture.generateMipmaps = false;
-          return texture;
-        });
+      pending = loadSheet(
+        this.loader,
+        "animations/" + canonical,
+        this.textureLimit,
+      ).then((texture) => {
+        if (this.disposed) {
+          texture.dispose();
+          throw new Error("SpriteLibrary disposed");
+        }
+        limitTexture(texture, this.textureLimit);
+        texture.colorSpace = T.SRGBColorSpace;
+        texture.minFilter = T.LinearFilter;
+        texture.magFilter = T.LinearFilter;
+        texture.generateMipmaps = false;
+        return texture;
+      });
       this.textureLoads.set(canonical, pending);
+      void pending.catch(() => {
+        if (this.textureLoads.get(canonical) === pending)
+          this.textureLoads.delete(canonical);
+      });
     }
     return pending;
   }
@@ -789,26 +826,7 @@ export class SpriteLibrary {
   prioritize(ids: readonly SpriteId[]) {
     this.priorityIds = ids;
     if (ids.length === 0 || this.pendingQueue.length === 0) return;
-    const wanted = new Set<SpriteId>();
-    for (let i = 0; i < ids.length; i++) {
-      const id = ids[i];
-      const mapped =
-        id === "skeleton-army"
-          ? "skeletons"
-          : id === "minion-horde"
-            ? "minions"
-            : id === "three-musketeers"
-              ? "musketeer"
-              : id;
-      if (heights[mapped] !== undefined) wanted.add(mapped);
-      if (mapped === "dark-prince") wanted.add("dark-prince-shield");
-      else if (mapped === "guards") wanted.add("guards-shield");
-      else if (mapped === "golem") wanted.add("golemite");
-      else if (mapped === "lava-hound") wanted.add("lava-pup");
-      else if (mapped === "night-witch") wanted.add("bats");
-      else if (mapped === "witch") wanted.add("skeletons");
-      else if (mapped === "battle-ram") wanted.add("barbarians");
-    }
+    const wanted = spriteFamilies(ids);
     if (wanted.size === 0) return;
     const head: SpriteId[] = [];
     const tail: SpriteId[] = [];
@@ -1218,6 +1236,30 @@ export class SpriteLibrary {
       releasedFrames++;
     }
     return { releasedFrames, releasedBytes };
+  }
+
+  /** Called between decks, after old meshes are detached and loads settle.
+   * Alias families share sheets, so release only unreferenced textures. */
+  retain(wanted: ReadonlySet<SpriteId>) {
+    const keep = new Set<string>();
+    for (const [id, asset] of this.assets) {
+      if (wanted.has(id)) {
+        for (const { file } of asset.data.textures)
+          keep.add((textureAliases as Record<string, string>)[file] ?? file);
+      } else {
+        asset.materials.forEach((m) => m.dispose());
+        asset.geometry.forEach((g) => g.dispose());
+        this.assets.delete(id);
+      }
+    }
+    for (const [file, pending] of this.textureLoads) {
+      if (keep.has(file)) continue;
+      this.textureLoads.delete(file);
+      void pending.then(
+        (texture) => texture.dispose(),
+        () => {},
+      );
+    }
   }
 
   destroy() {

@@ -102,6 +102,7 @@ function cloneAreas(list: readonly AreaEffect[]): AreaEffect[] {
 export function captureReplayState(
   battle: ReplayHistory,
   mutable: ReplayMutableState,
+  destination: ReplayHistory = battle,
 ) {
   const tick = mutable.tick;
   const entities = cloneEntities(mutable.entities);
@@ -120,7 +121,7 @@ export function captureReplayState(
   const events = battle.events.slice();
   const audioEvents = battle.audioEvents.slice();
   const actions = battle.actions.slice();
-  const target = battle as ReplayHistory & ReplayMutableState;
+  const target = destination as ReplayHistory & ReplayMutableState;
   return () => {
     target.tick = tick;
     target.entities = cloneEntities(entities);

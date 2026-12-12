@@ -17,7 +17,7 @@ Browser Arena is a static TypeScript + Three.js + Vite application with zero bac
 - **Grid & clock**: 18 × 32 tile arena advancing at a fixed 30 Hz (`STEP = 1 / 30`), with the blue player at the bottom and bridges at `x = 4` and `x = 14` across the river at `y = 16`.
 - **Spatial indexing**: `Battle` builds a per-step Y-sorted 36-column spatial index per team (`blueCol*` / `redCol*`) for O(1) column-window target acquisition and a branchless 3-bucket 32 × 32 dynamic bitmask grid in `separateGroup` for deterministic troop separation.
 - **Rules versioning (1–66)**: New battles use rules version 66 (archived 1.8.1 card stats, radii, formations, spell durations, Freeze target capture, stun windup pausing with Sparky/Inferno reset, Clone shields & fresh charge timers, structure/collector Rage & slow scaling, step-start admission snapshots, and Classic overtime pacing). Historical replays retain exact bit-for-bit rules versions 1–66; `updateLegacyCombat()` preserves version-1 replay compatibility.
-- **Replay checkpoints**: `ReplayPlayback` stores full canonical simulation checkpoints every 300 ticks, so arbitrary seeks in visited ranges execute at most 299 steps and side-switching requires zero re-simulation.
+- `ReplayTimeline` stores a canonical checkpoint every 60 ticks. Seeking within the prepared range needs at most 59 steps. A detached simulation prepares future checkpoints in idle slices and shares them between perspectives. Jumps more than 180 ticks beyond the available position reuse this simulation. It yields after 180 ticks or about 4 ms, whichever comes first, and publishes the destination only when ready. The clock shows the requested position while the arena holds the current board. Changing the target retains completed checkpoints. Cancellation, tab hiding, graphics loss and exit discard the pending request.
 
 ## AI system
 
@@ -32,7 +32,7 @@ Browser Arena is a static TypeScript + Three.js + Vite application with zero bac
 
 `Arena` (`src/render/arena.ts`) renders the battlefield with an orthographic Three.js camera, vertex-color batched static diorama geometry, and a shelf-packed single-atlas scenery billboard mesh:
 
-- **Two-stage priority loading**: Stage 1 loads the arena floor, scenery atlas, King/Princess tower buildings, Tower Princess character, and health bars immediately so the lobby transitions to native 16-draw-call rendering within hundreds of milliseconds. Stage 2 streams effects, remaining buildings, and troop sprite families with bounded concurrency (4 on mobile, 6 on desktop), prioritizing the active match's blue and red hands/queues and upgrading fallback visuals in place without resetting live battle state.
+- The streaming renderer loads scenery, health bars and towers for the lobby. It requests deck dependencies when a match starts. In friendlies it requests the local deck and visible enemy families. The all-art preference still supports full visual sweeps.
 - **Indexed interleaved sprite geometry**: `spriteGeometry()` packs each unique animation frame into one 12-float interleaved vertex stream plus a 16-bit/32-bit index buffer allocated from 64-KiB `ArrayBuffer` slabs, bounded by an 8-MiB LRU cache (`trimGeometryCache`).
 - **Instanced batching & shader prewarming**: `SpriteBatcher` batches identical unfiltered frames, coplanar Princess Tower layers, and native health bars; `GroundBatcher` batches shadows and team rings; `SparkParticles` and `DestructionEffects` render particles via instanced meshes with partial dirty-span matrix uploads. `prewarmShaders()` warms unique shader variants via `compileAsync` to eliminate mid-battle compilation stalls.
 - **Retained native SVG UI**: `renderRetainedNativeFrame()` keeps a single SVG tree per widget while only transforms, opacity, or color filters change, using frozen artwork caches (`freezeNativeArtwork`).
@@ -42,6 +42,6 @@ Browser Arena is a static TypeScript + Three.js + Vite application with zero bac
 `vite.config.ts` splits the build into dedicated chunks:
 
 - **Initial load**: `main`, `game`, `render`, and tree-shaken `three`.
-- **Lazy on demand**: `ai` (loaded when starting solo/practice play), `peer-client` (loaded via `src/network/session.ts` only when initiating/accepting a friend invite), `card-details` (loaded when opening card stats), and `peer-host-worker` (loaded inside the host Web Worker).
+- The lobby prefetches AI and card details. Solo and practice starts wait for a callable opponent. Friendly sessions load the peer code through `src/network/session.ts`.
 - **Build-time data compaction**: `scripts/lib/pack-data.ts` compacts static combat, audio, destruction, filter-timeline, charge-marker, screen-shake, and placement-bounds JSONs at build time with lazy first-use hydration, leaving source JSONs untouched on disk.
-- **Offline PWA**: `scripts/build-sw.mjs` hashes and deduplicates all runtime assets into a content-addressed service worker manifest, excluding archive-only files.
+- The production Settings download installs a verified release for offline play. The worker selects one set of textures and checks matching cached responses before reusing them. Updates activate from the lobby.

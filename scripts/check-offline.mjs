@@ -68,7 +68,13 @@ const browser = await chromium.launch({
 });
 try {
   const context = await browser.newContext({
-    viewport: { width: 1280, height: 900 },
+    ...(process.env.ARENA_PHONE
+      ? {
+          viewport: { width: 390, height: 844 },
+          hasTouch: true,
+          isMobile: true,
+        }
+      : { viewport: { width: 1280, height: 900 } }),
   });
   const page = await context.newPage();
   // Check offline correctness with a cold asset cache on a busy test host.
@@ -91,9 +97,17 @@ try {
     console.error("Failed:", r.url(), r.failure()?.errorText),
   );
   page.on("pageerror", (e) => errors.push(e.message));
+  // Exercise the opt-in full artwork preference to audit all cached families.
+  await page.addInitScript(() =>
+    localStorage.setItem("browser-royale.artwork", "all"),
+  );
   await page.goto(gameUrl.href);
 
   await page.waitForFunction(() => !!window.__arena);
+  await page
+    .getByRole("button", { name: "Battle settings", exact: true })
+    .click();
+  await page.locator("#offline-download").click();
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   const scope = await page.evaluate(
     async () => (await navigator.serviceWorker.getRegistration())?.scope,
@@ -117,18 +131,49 @@ try {
   });
   if (!workerCached)
     throw new Error("Browser match worker is missing from the offline cache");
+  const variants = await page.evaluate(async () => {
+    const keys = (await caches.keys()).filter((name) =>
+      name.startsWith("browser-royale-"),
+    );
+    const entries = (
+      await Promise.all(
+        keys.map(async (key) => (await caches.open(key)).keys()),
+      )
+    ).flat();
+    const paths = entries.map((entry) => new URL(entry.url).pathname);
+    return {
+      compact: paths.some((path) =>
+        path.includes("/assets/compact/animations/"),
+      ),
+      original: paths.some((path) =>
+        /\/assets\/animations\/.*\.webp$/.test(path),
+      ),
+    };
+  });
+  if (
+    variants.compact !== !!process.env.ARENA_PHONE ||
+    variants.original === variants.compact
+  )
+    throw new Error(
+      "Unexpected cached texture variants " + JSON.stringify(variants),
+    );
   await context.setOffline(true);
   await page.reload();
   const missingArtwork = await page.evaluate(async (paths) => {
-    const missing = await Promise.all(paths.map(async (path) => {
-      try {
-        const response = await fetch(path);
-        if (!response.ok || !response.headers.get("content-type")?.startsWith("image/"))
+    const missing = await Promise.all(
+      paths.map(async (path) => {
+        try {
+          const response = await fetch(path);
+          if (
+            !response.ok ||
+            !response.headers.get("content-type")?.startsWith("image/")
+          )
+            return path;
+        } catch {
           return path;
-      } catch {
-        return path;
-      }
-    }));
+        }
+      }),
+    );
     return missing.filter(Boolean);
   }, offlineArtwork);
   if (missingArtwork.length)

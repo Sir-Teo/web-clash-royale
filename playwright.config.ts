@@ -7,6 +7,18 @@ export default defineConfig({
   timeout: 90000,
   use: {
     baseURL: process.env.ARENA_LIVE_URL ?? "http://127.0.0.1:5188",
+    // Legacy visual suites explicitly wait for every native asset. The
+    // streaming suite overrides this preference to exercise fresh installs.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: new URL(process.env.ARENA_LIVE_URL ?? "http://127.0.0.1:5188")
+            .origin,
+          localStorage: [{ name: "browser-royale.artwork", value: "all" }],
+        },
+      ],
+    },
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     launchOptions: {

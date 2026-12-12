@@ -284,7 +284,6 @@ for (const role of ["host", "guest"] as const)
         : undefined;
     const context = await (counterpart ?? browser).newContext({
       ...info.project.use,
-      baseURL: "http://127.0.0.1:5188",
       serviceWorkers: "block",
     } as any);
     const other = await context.newPage();

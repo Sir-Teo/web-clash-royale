@@ -6,9 +6,6 @@ import { readFile } from "node:fs/promises";
 const seconds = Number(process.env.ARENA_PROFILE_SECONDS ?? 3);
 if (!Number.isFinite(seconds) || seconds <= 0)
   throw new Error("ARENA_PROFILE_SECONDS must be positive");
-const animations = JSON.parse(
-  await readFile("public/assets/animations/manifest.json", "utf8"),
-).files.length;
 const cards = Object.keys(
   JSON.parse(await readFile("public/assets/ui/cards/cards.json", "utf8"))
     .portraits,
@@ -81,10 +78,10 @@ try {
   const url = process.env.ARENA_PROFILE_URL ?? "http://127.0.0.1:5188/";
   await page.goto(url);
   await page.waitForFunction(
-    ({ animations, cards }) => {
+    ({ cards }) => {
       const s = window.__arena?.state;
       return (
-        s?.loadedAnimations === animations &&
+        s?.loadedAnimations > 0 && !s.renderPending &&
         s.loadedCards === cards &&
         s.loadedHud === 6 &&
         s.loadedElixir === 8 &&
@@ -95,7 +92,7 @@ try {
         s.loadedEmotes === 17
       );
     },
-    { animations, cards },
+    { cards },
     { timeout: 90000 },
   );
   await page.getByRole("button", { name: "Battle log", exact: true }).click();

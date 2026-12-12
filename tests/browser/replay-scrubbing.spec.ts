@@ -66,6 +66,8 @@ for (const viewer of ["blue", "red"] as const)
     await page.waitForFunction(() => !!(window as any).__arena);
     const before = await page.evaluate((key) => localStorage.getItem(key), key);
     await page.getByRole("button", { name: "Battle log", exact: true }).click();
+    // Count only work requested by the drag, without speculative idle steps.
+    await page.evaluate(() => { window.requestIdleCallback = () => 1; });
     await page.locator("[data-replay]").click();
     await page
       .getByRole("button", { name: "Pause replay", exact: true })
@@ -121,6 +123,7 @@ for (const viewer of ["blue", "red"] as const)
     // A forward slider jump and a side switch reuse the live replay position.
     const slider = page.locator("#replay-seek");
     await slider.fill("75");
+    await expect(slider).not.toHaveAttribute("aria-busy", "true");
     const later = wanted(Math.floor(replay.duration * 0.75));
     expect((await state(page)).time).toBe(later.time);
     expect(await steps()).toBe(later.tick - startingTick);

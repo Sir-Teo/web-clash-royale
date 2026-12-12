@@ -32,6 +32,9 @@ class LazyPeerSession {
   get connected(): boolean {
     return this.client?.connected ?? false;
   }
+  get lastPlayAckMs() {
+    return this.client?.lastPlayAckMs;
+  }
   get latency(): number {
     return this.client?.latency ?? 0;
   }

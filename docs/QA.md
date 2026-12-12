@@ -27,3 +27,11 @@ Browser Arena validates deterministic simulation rules, asset integrity, build-t
 - **Visible gameplay**: `tests/browser/gameplay-rendering.spec.ts` checks actual grass pixels on both battlefield halves and released deployment poses. Its opt-in sweep checks submitted world transforms on every draw; screenshots still need visual inspection, since finite/correct transforms alone do not prove that artwork looks right. `tests/log.test.ts` checks that all projectile-shadow styles stay above the native terrain during flight.
 - **Asset manifest integrity**: `tests/assets.test.ts` validates checked-in asset manifests and byte-identical texture aliases.
 - **Browser UI, layout & accessibility (`tests/browser/`)**: Covers responsive layouts from 320 × 300 compact viewports through 1440 × 900 desktop, 44-px touch targets, keyboard focus restoration across nested modals and rotations, zero-mutation paused replays, WebGL context-loss recovery, and live two-browser WebRTC matches.
+
+## Production streaming checks
+
+After `npm run build`, run `ARENA_PRODUCTION=1 npx playwright test tests/browser/streaming.spec.ts --project=mobile`. This suite clears the all-art preference used by the existing visual suites. It checks fresh lobby response bytes, atlas size, asset release, replay sleep, storage failures, graphics controls, and opponent load failures and cancellation.
+
+For a production preview on port 5189, run `npm run test:offline` and `ARENA_PHONE=1 npm run test:offline`. The two runs verify that the appropriate texture variant is cached and that play still works offline. Run `npm run test:hosting` separately with port 5189 free. It rebuilds for a subpath, so run `npm run build` afterward to restore the default base.
+
+The production job also runs `node scripts/profile-startup.mjs --retry`. The proxy substitutes an incorrect response late in a fresh install, verifies the retry control, restores the asset and starts a game after a network-disabled reload. The check fails if the preview transfers the same non-empty lobby paths again during the download. Run without flags to measure the first deployment and idle visits at 10 and 30 seconds.
