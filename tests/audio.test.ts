@@ -260,6 +260,25 @@ describe("battle cue audio", () => {
     await vi.waitFor(() => expect(sources).toHaveLength(5));
     expect(fetchSound).toHaveBeenCalledTimes(requests + 1);
   });
+  it("remembers the cutoff across resumes and reconsiders a deferred sound in a new hand", async () => {
+    vi.stubGlobal("AudioContext", class extends FakeAudioContext {
+      override decodeAudioData = vi.fn(async () => ({ length: 1_250_000, numberOfChannels: 1 }));
+    });
+    const audio = new GameAudio();
+    audio.unlock();
+    const plan = ["one", "two", "three", "four", "five", "six", "seven"];
+    audio.preloadEffects(plan);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const requests = fetchSound.mock.calls.length;
+    audio.preloadEffects(plan);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(fetchSound).toHaveBeenCalledTimes(requests);
+    audio.preloadEffects(["four"]);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    audio.play("four");
+    expect(sources).toHaveLength(1);
+    expect(fetchSound).toHaveBeenCalledTimes(requests + 1);
+  });
   it("keeps the replacement warmup running when all three previous downloads fail", async () => {
     const cancel: (() => void)[] = [];
     fetchSound.mockImplementation(() => new Promise((_, reject) =>

@@ -40,6 +40,9 @@ export class GameAudio {
   private loads = new Map<string, Promise<AudioBuffer>>();
   private silence?: AudioBuffer;
   private warmQueue?: { files: Iterator<string, undefined>; remaining: number };
+  // Keep only the byte counts of clips that missed the warmup cutoff.
+  // A resume with the same hand can then stop before decoding them again.
+  private deferredSizes = new Map<string, number>();
   private warming = 0;
   private decodedBytes = 0;
   private last = new Map<string, number>();
@@ -108,6 +111,7 @@ export class GameAudio {
       }
       this.decodedBytes += size;
     }
+    this.deferredSizes.delete(name);
     this.buffers.set(name, buffer);
   }
   preloadEffects(files: Iterable<string>) {
@@ -128,13 +132,19 @@ export class GameAudio {
         const queue = this.warmQueue;
         const name = queue.files.next().value;
         if (name === undefined) break;
+        if ((this.deferredSizes.get(name) ?? 0) > queue.remaining) {
+          queue.remaining = 0;
+          break;
+        }
         try {
           const buffer = this.buffers.get(name) ?? await this.loadEffect(context, name, true);
           if (queue !== this.warmQueue) continue;
           // Count hits too. A repeated warmup must not evict the opening hand
           // by spending another full cache on lower-priority effects.
-          queue.remaining -= bufferBytes(buffer);
+          const size = bufferBytes(buffer);
+          queue.remaining -= size;
           if (queue.remaining >= 0) this.remember(name, buffer);
+          else this.deferredSizes.set(name, size);
         } catch (error) {
           if (queue !== this.warmQueue) continue;
           // Fetches can fail before pagehide runs. Stop speculative work
