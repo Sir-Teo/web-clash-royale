@@ -294,6 +294,28 @@ Between matches the renderer retains up to 12 MiB of inactive character textures
 
 Battle Ram, Sparky and Valkyrie share byte-identical sheets with the effects library. In the high-density phone fixture with all 52 families, 11 building sets and 126 bodies, this reduced unique character, building and effect atlas storage from 146,889,088 to 138,292,400 bytes. The 1,024-pixel limit and 140 MiB test budget stayed unchanged.
 
+### Hand artwork during a draw
+
+The HUD compares the four slots once and passes changed slots to the card renderer.
+While a card is turning over, only slots with active reveals need animation work.
+Changing reduced motion or loading the native artwork refreshes the whole hand.
+
+In a Chromium run with a controlled clock, the same starting hand and a single
+Skeletons deployment produced these calls to `NativeCards.draw` for the hand.
+The baseline was commit `146cce2c`. These are calls before the SVG cache
+check. A call can return without modifying the DOM.
+
+| Interval | Before | After |
+| --- | ---: | ---: |
+| One second with an unchanged hand | 40 | 0 |
+| Select and deploy | 8 | 2 |
+| First 1.05 seconds after deployment | 84 | 10 |
+| Next unchanged second | 44 | 0 |
+
+Run `npx playwright test tests/browser/hand-retention.spec.ts -g "idle hands"`
+against the development server to check which slots receive calls. Frame counts
+can vary with browser scheduling.
+
 ## Reproducing profiles
 
 ```sh

@@ -304,3 +304,36 @@ test("repeated selection reuses normal and selected native artwork", async ({
   expect((await state(page)).selected).toBe(-1);
   expect(errors).toEqual([]);
 });
+
+test("idle hands skip artwork work and a reveal visits only the changed slot", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-10-26T12:00:00Z") });
+  const cards = page.waitForRequest(
+    (request) => new URL(request.url()).pathname === "/src/ui/cards.ts",
+  );
+  await openBattle(page);
+  await expect(page.locator("#hand .native-card-ready")).toHaveCount(4);
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1000));
+  const slot = (await state(page)).hand.indexOf("skeletons");
+  expect(slot).toBeGreaterThanOrEqual(0);
+  // Count calls before the SVG cache, which a DOM mutation observer cannot see.
+  await page.evaluate(async (url) => {
+    const { NativeCards } = await import(url);
+    const draw = NativeCards.prototype.draw;
+    const visited = new Set<number>();
+    (window as any).__drawnSlots = visited;
+    NativeCards.prototype.draw = function (element: HTMLElement, ...args: unknown[]) {
+      if (element.parentElement?.id === "hand") visited.add(Number(element.dataset.slot));
+      return draw.call(this, element, ...args);
+    };
+  }, (await cards).url());
+  const visited = () => page.evaluate(() => [...(window as any).__drawnSlots]);
+  await page.clock.runFor(500);
+  expect(await visited()).toEqual([]);
+  await page.keyboard.press(String(slot + 1));
+  await page.keyboard.press("Enter");
+  await page.evaluate(() => (window as any).__drawnSlots.clear());
+  await page.clock.runFor(1050);
+  expect(await visited()).toEqual([slot]);
+});

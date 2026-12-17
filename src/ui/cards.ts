@@ -67,7 +67,9 @@ export class NativeCards {
   private readonly collectionFrames = new WeakMap<Element, SharedFrame>();
   private loadedCount = 0;
   private serial = 0;
-  private handFrameNeeded = false;
+  // One bit per hand slot. A negative mask refreshes every slot after a
+  // global change such as artwork loading or a motion preference change.
+  private revealSlots = 0;
   private handFrameTime: number | null = null;
   private readonly reducedMotion = matchMedia(
     "(prefers-reduced-motion: reduce)",
@@ -76,7 +78,7 @@ export class NativeCards {
   constructor(private invalidate = () => {}) {
     this.reducedMotion.addEventListener("change", (event) => {
       this.handReduced = event.matches;
-      this.handFrameNeeded = true;
+      this.revealSlots = -1;
       this.handFrameTime = null;
       this.invalidate();
     });
@@ -120,7 +122,7 @@ export class NativeCards {
       this.loadedCount = Object.keys(data.portraits).length;
       this.hydrate();
       // Recheck a hand that changed before native artwork became available.
-      this.handFrameNeeded = true;
+      this.revealSlots = -1;
       this.invalidate();
     } catch (error) {
       console.warn(
@@ -144,16 +146,17 @@ export class NativeCards {
   }
   reset(time: number, hand: readonly CardId[]) {
     this.reveal.reset(time, hand);
-    this.handFrameNeeded = false;
+    this.revealSlots = 0;
     this.handFrameTime = null;
   }
   animateHand(root: ParentNode, time: number) {
-    if (this.handFrameNeeded && time !== this.handFrameTime)
-      this.updateHand(root, time);
+    if (this.revealSlots && time !== this.handFrameTime)
+      this.updateHand(root, time, 0);
   }
-  updateHand(root: ParentNode, time: number) {
+  updateHand(root: ParentNode, time: number, changedSlots = -1) {
     if (!this.data) return;
-    this.handFrameNeeded = false;
+    const refresh = changedSlots | this.revealSlots;
+    this.revealSlots = 0;
     this.handFrameTime = time;
     const reduced = this.handReduced;
     const clip = this.data.clips.reveal;
@@ -162,6 +165,7 @@ export class NativeCards {
         ? root.children
         : root.querySelectorAll<HTMLElement>("[data-native-card][data-slot]");
     for (let i = 0; i < direct.length; i++) {
+      if (!(refresh & (1 << i))) continue;
       const e = direct[i] as HTMLElement;
       const card = e.dataset.nativeCard;
       const slot = e.dataset.slot;
@@ -174,7 +178,7 @@ export class NativeCards {
         clip.labels!.show_end,
       );
       if (!reduced && frame !== null && !e.classList.contains("selected"))
-        this.handFrameNeeded = true;
+        this.revealSlots |= 1 << i;
       this.draw(e, reduced ? null : frame);
     }
   }
