@@ -151,7 +151,7 @@ import {
 } from "./game/replay-completion";
 import { Battle, STEP } from "./game/battle-core";
 import { ReplayTimeline } from "./replay-playback-core";
-import { ReplaySeekQueue } from "./ui/replay-seek-queue";
+import { ReplaySeekQueue, replaySliderTick } from "./ui/replay-seek-queue";
 import {
   continuedPracticeChoices,
   practiceDeckChoices,
@@ -1177,6 +1177,7 @@ let uiUrgent: boolean | null = null;
 let uiBlueCrowns = -1;
 let uiRedCrowns = -1;
 let nextDrawReady = Infinity;
+let lastDrawTick = -1;
 let uiNextId: CardId | null = null;
 let uiNextCost: number | null | undefined = undefined;
 let uiNextMirror: string | null = null;
@@ -1184,6 +1185,7 @@ let lastKeyboardArenaMode = -1;
 interface HandSlotCache {
   el: HTMLButtonElement;
   drawTicks?: number;
+  drawDuration?: number;
   costEl: HTMLElement | null;
   id: CardId;
   cost: number | null;
@@ -1194,6 +1196,20 @@ interface HandSlotCache {
   selected: boolean | null;
 }
 const handSlotCache: (HandSlotCache | undefined)[] = [];
+
+function updateDrawClock(slot: HandSlotCache, index: number, ticks: number) {
+  const duration = ticks ? battle.drawDurationTicks("blue", index) : 0;
+  if (slot.drawTicks === ticks && slot.drawDuration === duration) return;
+  if (ticks) {
+    setAttribute(slot.el, "data-draw-seconds", String(Math.ceil(ticks * STEP)));
+    slot.el.style.setProperty("--draw-sweep", `${(ticks * 360) / duration}deg`);
+  } else if (slot.drawTicks) {
+    slot.el.removeAttribute("data-draw-seconds");
+    slot.el.style.removeProperty("--draw-sweep");
+  }
+  slot.drawTicks = ticks;
+  slot.drawDuration = duration;
+}
 
 function updateBattleUI(force = false) {
   refreshPlacement();
@@ -1331,6 +1347,7 @@ function updateBattleUI(force = false) {
       nativeCards.draw(e);
     }
   }
+  lastDrawTick = battle.tick;
   nextDrawReady = Infinity;
   const baseDisabled =
     !graphicsAvailable ||
@@ -1349,17 +1366,7 @@ function updateBattleUI(force = false) {
     const drawTicks = battle.drawTicksLeft("blue", i);
     if (drawTicks) nextDrawReady = Math.min(nextDrawReady, battle.tick + drawTicks);
     const drawingChanged = !!drawTicks !== !!slot.drawTicks;
-    if (slot.drawTicks !== drawTicks) {
-      slot.drawTicks = drawTicks;
-      if (drawTicks) {
-        const seconds = drawTicks * STEP;
-        setAttribute(e, "data-draw-seconds", String(Math.ceil(seconds)));
-        e.style.setProperty("--draw-sweep", `${(seconds - Math.ceil(seconds) + 1) * 360}deg`);
-      } else if (drawingChanged) {
-        e.removeAttribute("data-draw-seconds");
-        e.style.removeProperty("--draw-sweep");
-      }
-    }
+    updateDrawClock(slot, i, drawTicks);
     if (
       force ||
       drawingChanged ||
@@ -5069,7 +5076,7 @@ replaySeek.addEventListener("keydown", (event) => {
 });
 replaySeek.addEventListener("input", () => {
   if (screen !== "replay" || !replayData) return;
-  const target = (replaySeek.valueAsNumber / 100) * replayData.duration;
+  const target = replaySliderTick(replaySeek.valueAsNumber, replayData.duration);
   if (replayScrubPointer !== null) replaySeeks.request(target);
   else seekReplay(target);
 });
@@ -5483,7 +5490,10 @@ function frame(now: number) {
       lastFpsTime = now;
     }
   }
-  if (now - lastUi > 90 || (screen !== "lobby" && battle.tick >= nextDrawReady)) {
+  // A 7× draw lasts just two ticks, less than the ordinary HUD refresh interval.
+  const handDue = screen !== "lobby" &&
+    (battle.tick >= nextDrawReady || uiNextId !== battle.players.blue.queue[0]);
+  if (now - lastUi > 90 || handDue) {
     syncGraphicsStatus();
     if (
       screen !== "lobby" &&
@@ -5503,6 +5513,13 @@ function frame(now: number) {
     }
     if (multiplayer) updateConnection();
     lastUi = now;
+  } else if (screen !== "lobby" && nextDrawReady < Infinity && lastDrawTick !== battle.tick) {
+    // Advance only active rings between HUD refreshes.
+    lastDrawTick = battle.tick;
+    for (let i = 0; i < handSlotCache.length; i++) {
+      const slot = handSlotCache[i];
+      if (slot?.drawTicks) updateDrawClock(slot, i, battle.drawTicksLeft("blue", i));
+    }
   }
   announcements.update(battle, screen !== "lobby");
   intro.update(screen !== "lobby" && !battle.winner);

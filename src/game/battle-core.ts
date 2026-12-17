@@ -382,7 +382,7 @@ export interface PlayerState {
   crowns: number;
   lastPlayed?: CardId;
   /** Absolute simulation ticks. Other cards stay available during a draw. */
-  draws?: ({ card: CardId; readyAt: number } | null)[];
+  draws?: ({ card: CardId; readyAt: number; durationTicks?: number } | null)[];
 }
 export interface EngineOptions {
   seed?: number;
@@ -1187,6 +1187,10 @@ export class Battle {
       ? this.cards[resolved].cost + (id === "mirror" ? mirror.surcharge : 0)
       : null;
   }
+  drawDurationTicks(team: Team, slot: number) {
+    return this.players[team].draws?.[slot]?.durationTicks ??
+      this.timeline.phaseAt(this.tick).drawTicks;
+  }
   drawTicksLeft(team: Team, slot: number) {
     const player = this.players[team];
     const draw = player.draws?.[slot];
@@ -1223,7 +1227,7 @@ export class Battle {
     if (teamTroops > 160)
       return { ok: false, reason: "Too many troops on the field." };
     p.elixir -= cost;
-    cycle(p, slot, this.tick, this.timeline.phaseAt(this.tick).drawTicks);
+    cycle(p, slot, this.tick, this.timeline.phaseAt(this.tick));
     if (this.rulesVersion >= 5) p.lastPlayed = id;
     this.actions.push({ tick: this.tick, team, card: played, x, y });
     if (id !== "miner")

@@ -256,3 +256,35 @@ test("the timeline arrow keys advance one tick when 1% is less than a tick", asy
   expect((await state(page)).time).toBeCloseTo(49 / 30, 9);
   await expect(page.getByRole("button", { name: "Resume replay" })).toBeVisible();
 });
+
+test("Ramp Up keeps each draw's original sweep through seeks and a shared deadline", async ({
+  page,
+}, info) => {
+  const deck = [
+    "skeletons", "ice-spirit", "goblins", "spear-goblins",
+    "zap", "ice-golem", "bats", "fire-spirits",
+  ] as const;
+  const match = new rules.Battle({
+    seed: 42, mode: "ramp", ai: false, deck: [...deck], enemyDeck: [...deck],
+  });
+  while (match.tick < 2000) {
+    if (match.tick === 1785) expect(match.play("blue", 0, 4, 22).ok).toBe(true);
+    if (match.tick === 1800) expect(match.play("blue", 1, 14, 22).ok).toBe(true);
+    match.step();
+  }
+  await openReplay(page, "blue", match.exportReplay());
+  const seek = page.locator("#replay-seek");
+  const hand = page.locator("#hand");
+  const sweeps = () => hand.locator("[data-draw-seconds]").evaluateAll((cards) =>
+    cards.map((el) => getComputedStyle(el).getPropertyValue("--draw-sweep").trim()),
+  );
+  await seek.fill("90.1"); // Tick 1802. Both cards have 13 ticks left.
+  await expect.poll(sweeps).toEqual(["156deg", "312deg"]);
+  await hand.screenshot({ path: info.outputPath("ramp-draw.png") });
+  await seek.fill("90.75");
+  await expect.poll(sweeps).toEqual([]);
+  await seek.fill("89.5");
+  await expect.poll(sweeps).toEqual(["300deg"]);
+  await seek.fill("90.1");
+  await expect.poll(sweeps).toEqual(["156deg", "312deg"]);
+});

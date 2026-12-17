@@ -37,12 +37,17 @@ export function cycle(
   player: PlayerState,
   slot: number,
   tick: number,
-  delay: number,
+  { drawTicks, until }: { drawTicks: number; until: number },
 ) {
   const played = player.hand[slot];
   player.hand[slot] = player.queue.shift()!;
   player.queue.push(played);
-  if (!delay) return;
+  if (!drawTicks) return;
   const draws = (player.draws ??= Array(HAND_SIZE).fill(null));
-  draws[slot] = { card: player.hand[slot], readyAt: tick + delay };
+  const card = player.hand[slot];
+  const readyAt = tick + drawTicks;
+  // Only a draw spanning a phase boundary needs its original scale on the wire.
+  draws[slot] = readyAt > until
+    ? { card, readyAt, durationTicks: drawTicks }
+    : { card, readyAt };
 }

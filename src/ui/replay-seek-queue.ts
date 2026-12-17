@@ -1,3 +1,9 @@
+/** Round trips through the percentage slider can lose a fraction of an ulp.
+ * Keep exact frame boundaries stable while flooring in-between positions. */
+export function replaySliderTick(percent: number, duration: number) {
+  return Math.floor((percent * duration) / 100 + 2 * Number.EPSILON * duration);
+}
+
 /** One latest drag destination per frame; transitions invalidate old callbacks. */
 export class ReplaySeekQueue {
   private pending: number | undefined;

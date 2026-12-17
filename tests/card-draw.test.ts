@@ -21,6 +21,21 @@ function match(mode: Mode = "classic") {
   return new Battle({ replay: { ...initial.exportReplay(), version: 67 } });
 }
 
+it("keeps independent draw scales for identical deadlines across Ramp Up phases", () => {
+  const battle = new Battle({ seed: 42, mode: "ramp", ai: false, deck, enemyDeck: deck });
+  battle.tick = 1785;
+  expect(battle.play("blue", 0, 4, 22).ok).toBe(true);
+  while (battle.tick < 1800) battle.step();
+  expect(battle.play("blue", 1, 14, 22).ok).toBe(true);
+  expect(battle.drawTicksLeft("blue", 0)).toBe(15);
+  expect(battle.drawTicksLeft("blue", 1)).toBe(15);
+  expect(battle.drawDurationTicks("blue", 0)).toBe(30);
+  expect(battle.drawDurationTicks("blue", 1)).toBe(15);
+  const wire = JSON.parse(JSON.stringify(snapshot(battle)));
+  expect(wire.players.blue.draws[0].durationTicks).toBe(30);
+  expect(wire.players.blue.draws[1].durationTicks).toBeUndefined();
+});
+
 describe("replacement cards under rules 67", () => {
   it("uses the archived normal, boost and overtime intervals", () => {
     const globals = readFileSync("reference/logic/globals.csv", "utf8");
@@ -59,6 +74,7 @@ describe("replacement cards under rules 67", () => {
       expect(p.hand[0]).toBe(next);
       expect(battle.drawTicksLeft("blue", 0)).toBe(duration);
       for (let i = 1; i < duration; i++) battle.step();
+      expect(battle.drawDurationTicks("blue", 0)).toBe(duration);
       const before = structuredClone(snapshot(battle));
       expect(battle.play("blue", 0, 4, 22)).toMatchObject({
         ok: false,

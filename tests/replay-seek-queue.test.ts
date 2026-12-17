@@ -1,5 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
-import { ReplaySeekQueue } from "../src/ui/replay-seek-queue";
+import { ReplaySeekQueue, replaySliderTick } from "../src/ui/replay-seek-queue";
+
+it("round trips frame boundaries without advancing fractional seeks", () => {
+  expect(replaySliderTick(90.1, 2000)).toBe(1802);
+  expect(replaySliderTick(90.099999, 2000)).toBe(1801);
+  expect(replaySliderTick(33.42, 600)).toBe(200);
+  expect(replaySliderTick(100, 0)).toBe(0);
+  for (const length of [3, 599, 2000, 5400, 8999, 9000]) {
+    for (let tick = 0; tick <= length; tick++) {
+      const result = replaySliderTick((tick / length) * 100, length);
+      if (result !== tick) throw new Error(`Frame ${tick} of ${length} became ${result}`);
+    }
+  }
+});
 
 function setup() {
   const frames: FrameRequestCallback[] = [];
