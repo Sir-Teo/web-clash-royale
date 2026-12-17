@@ -26,6 +26,43 @@
         }
       ]
     },
+    "RampUp": {
+      "regulation": 180,
+      "overtime": 120,
+      "start": 3,
+      "phases": [
+        {
+          "seconds": 60,
+          "fullBarMs": 28000,
+          "multiplier": 1,
+          "drawMs": 1000
+        },
+        {
+          "seconds": 60,
+          "fullBarMs": 14000,
+          "multiplier": 2,
+          "drawMs": 500
+        },
+        {
+          "seconds": 60,
+          "fullBarMs": 9300,
+          "multiplier": 3,
+          "drawMs": 350
+        },
+        {
+          "seconds": 60,
+          "fullBarMs": 7000,
+          "multiplier": 4,
+          "drawMs": 250
+        },
+        {
+          "seconds": 60,
+          "fullBarMs": 5600,
+          "multiplier": 5,
+          "drawMs": 200
+        }
+      ]
+    },
     "DoubleElixir": {
       "regulation": 180,
       "overtime": 120,
@@ -36,6 +73,32 @@
           "fullBarMs": 14000,
           "multiplier": 2,
           "drawMs": 500
+        }
+      ]
+    },
+    "TripleElixir": {
+      "regulation": 180,
+      "overtime": 120,
+      "start": 0,
+      "phases": [
+        {
+          "seconds": 300,
+          "fullBarMs": 9300,
+          "multiplier": 3,
+          "drawMs": 350
+        }
+      ]
+    },
+    "7xElixir": {
+      "regulation": 180,
+      "overtime": 120,
+      "start": 0,
+      "phases": [
+        {
+          "seconds": 300,
+          "fullBarMs": 4000,
+          "multiplier": 7,
+          "drawMs": 50
         }
       ]
     }

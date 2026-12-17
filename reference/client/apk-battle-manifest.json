@@ -37,7 +37,16 @@
     "Ladder": "Default",
     "Friendly": "Default",
     "Training": "Default",
-    "DoubleElixir_Friendly": "DoubleElixir"
+    "DoubleElixir_Friendly": "DoubleElixir",
+    "TripleElixir_Tournament": "TripleElixir",
+    "RampUpElixir_Tournament": "RampUp",
+    "TripleElixir_Friendly": "TripleElixir",
+    "RampUpElixir_Friendly": "RampUp",
+    "TripleElixir_Ladder": "TripleElixir",
+    "RampUpElixir_Ladder": "RampUp",
+    "7xElixir_Tournament": "7xElixir",
+    "7xElixir_Friendly": "7xElixir",
+    "7xElixir_Ladder": "7xElixir"
   },
-  "settingsSha256": "c1934fd07b3cb6e135b228cefb5221920535f271cecb9998496f42e6d1663db8"
+  "settingsSha256": "eb1a6e7c7c780d1a059ef60df58b130534e726ca220af58234a1401c1aad4065"
 }

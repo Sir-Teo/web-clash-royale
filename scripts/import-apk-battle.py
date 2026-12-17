@@ -11,6 +11,9 @@ from lib.apk import FINGERPRINT, ROOT, SPLIT, VERSION, require, run
 
 MODES = {"Ladder": "Default", "Training": "Default", "Friendly": "Default",
          "DoubleElixir": "DoubleElixir", "DoubleElixir_Friendly": "DoubleElixir"}
+for base, timeline in (("TripleElixir", "TripleElixir"), ("RampUpElixir", "RampUp"),
+                       ("7xElixir", "7xElixir")):
+    MODES.update({f"{base}_{kind}": timeline for kind in ("Ladder", "Tournament", "Friendly")})
 
 
 def extract(pack):
@@ -51,6 +54,7 @@ def extract(pack):
     for name, entries in groups.items():
         sections = {r["SectionType"]: int(r["SectionLength"]) for r in entries if r["SectionType"]}
         require(list(sections) == ["Normal", "Overtime"], f"Unexpected sections: {name}")
+        require(sections["Normal"] == 180, f"Unexpected regulation duration: {name}")
         phases = []
         for row in entries:
             require(row["NextSpellCooldownLength"] == row["ElixirRateLength"],
@@ -61,6 +65,7 @@ def extract(pack):
                                "fullBarMs": int(row["ElixirFullBarMS"]),
                                "multiplier": int(row["ElixirRateVisible"]) // 10,
                                "drawMs": int(row["NextSpellCooldownMS"])})
+        require(all(min(p.values()) > 0 for p in phases), f"Invalid phase: {name}")
         require(sum(p["seconds"] for p in phases) == sum(sections.values()), "Incomplete timeline")
         timelines[name] = {"regulation": sections["Normal"], "overtime": sections["Overtime"],
                            "start": int(entries[0]["StartingElixir"]), "phases": phases}
