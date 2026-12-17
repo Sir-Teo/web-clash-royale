@@ -1,0 +1,125 @@
+Card,Browser ID,APK ID,Browser type,Elixir,Rarity,APK unlock reference,Evolution definition,Hero spell definition,Own combat audio profile,Ability cast ms,Ability trigger delay ms,Charges,Ordered pairing runs per side
+Archer Queen,archer-queen,ArcherQueen,troop,5,Champion,Arena_L3,CSV + TOML conflict,,no,933,200,1,124
+Archers,archers,Archer,troop,3,Common,TrainingCamp,yes,,yes,,,,124
+Arrows,arrows,Arrows,spell,3,Common,TrainingCamp,,,yes,,,,124
+Baby Dragon,baby-dragon,BabyDragon,troop,4,Epic,Arena6,yes,,yes,,,,124
+Balloon,balloon,Balloon,troop,5,Epic,Arena7,,yes,yes,,,,124
+Bandit,bandit,Assassin,troop,3,Legendary,Arena13,,,yes,,,,124
+Barbarian Barrel,barbarian-barrel,BarbLog,spell,2,Epic,Arena9,,yes,no,,,,124
+Barbarian Hut,barbarian-hut,BarbarianHut,building,6,Rare,Arena9,,,yes,,,,124
+Barbarian King,barbarian-king,BarbarianKing,troop,7,Champion,Arena_L3,,,no,1200,300,1,124
+Barbarians,barbarians,Barbarians,troop,5,Common,Arena3,yes,,yes,,,,124
+Bats,bats,Bats,troop,2,Common,Arena5,yes,,yes,,,,124
+Battle Healer,battle-healer,BattleHealer,troop,4,Rare,Arena8,,,no,,,,124
+Battle Ram,battle-ram,BattleRam,troop,4,Rare,Arena3,yes,,yes,,,,124
+Berserker,berserker,Berserker,troop,2,Common,Arena9,,yes,no,,,,124
+Bomb Tower,bomb-tower,BombTower,building,4,Rare,Arena4,,,yes,,,,124
+Bomber,bomber,Bomber,troop,2,Common,Arena2,yes,,yes,,,,124
+Boss Bandit,boss-bandit,BossBandit,troop,6,Champion,Arena_L3,,,no,933,200,2,124
+Bowler,bowler,Bowler,troop,5,Epic,Arena13,,yes,yes,,,,124
+Cannon,cannon,Cannon,building,3,Common,Arena3,yes,,yes,,,,124
+Cannon Cart,cannon-cart,MovingCannon,troop,5,Epic,Arena_L1,,,no,,,,124
+Clone,clone,Clone,spell,3,Epic,Arena_L1,,,yes,,,,124
+Dark Prince,dark-prince,DarkPrince,troop,4,Epic,Arena7,,yes,yes,,,,124
+Dart Goblin,dart-goblin,BlowdartGoblin,troop,3,Rare,Arena9,yes,,yes,,,,124
+Earthquake,earthquake,Earthquake,spell,3,Rare,Arena_T,,,no,,,,124
+Electro Dragon,electro-dragon,ElectroDragon,troop,5,Epic,Arena_T,yes,,no,,,,124
+Electro Giant,electro-giant,ElectroGiant,troop,7,Epic,Arena13,yes,,no,,,,124
+Electro Spirit,electro-spirit,ElectroSpirit,troop,1,Common,Arena4,,,no,,,,124
+Electro Wizard,electro-wizard,ElectroWizard,troop,4,Legendary,Arena_Electric,,yes,yes,,,,124
+Elite Barbarians,elite-barbarians,AngryBarbarians,troop,6,Common,Arena_L,yes,,yes,,,,124
+Elixir Collector,elixir-collector,Elixir Collector,building,6,Rare,Arena_L1,,,yes,,,,124
+Elixir Golem,elixir-golem,ElixirGolem,troop,3,Rare,Arena14,,,no,,,,124
+Executioner,executioner,AxeMan,troop,5,Epic,Arena14,yes,,yes,,,,124
+Fire Spirit,fire-spirits,FireSpirits,troop,1,Common,Arena4,,,yes,,,,124
+Fireball,fireball,Fireball,spell,4,Rare,TrainingCamp,,,yes,,,,124
+Firecracker,firecracker,Firecracker,troop,3,Common,Arena_T,yes,,no,,,,124
+Fisherman,fisherman,Fisherman,troop,3,Legendary,Arena_L1,,,no,,,,124
+Flying Machine,flying-machine,DartBarrell,troop,4,Rare,Arena5,,,no,,,,124
+Freeze,freeze,Freeze,spell,4,Epic,Arena8,,,yes,,,,124
+Furnace,furnace,FirespiritHut,troop,4,Rare,Arena_L,yes,,yes,,,,124
+Giant,giant,Giant,troop,5,Rare,TrainingCamp,yes,yes,yes,,,,124
+Giant Skeleton,giant-skeleton,GiantSkeleton,troop,6,Epic,Arena8,,,yes,,,,124
+Giant Snowball,giant-snowball,Snowball,spell,2,Common,Arena8,yes,,no,,,,124
+Goblin Barrel,goblin-barrel,GoblinBarrel,spell,3,Epic,Arena6,yes,,yes,,,,124
+Goblin Cage,goblin-cage,GoblinCage,building,4,Rare,Arena1,yes,,no,,,,124
+Goblin Curse,goblin-curse,GoblinCurse,spell,2,Epic,Arena14,,,no,,,,124
+Goblin Demolisher,goblin-demolisher,GoblinDemolisher,troop,4,Rare,Arena_T,,,no,,,,124
+Goblin Drill,goblin-drill,GoblinDrill,building,4,Epic,Arena14,yes,,no,,,,124
+Goblin Gang,goblin-gang,GoblinGang,troop,3,Common,Arena9,,,yes,,,,124
+Goblin Giant,goblin-giant,GoblinGiant,troop,6,Epic,Arena9,yes,,no,,,,124
+Goblin Hut,goblin-hut,GoblinHut,building,4,Rare,Arena1,,,yes,,,,124
+Goblin Machine,goblin-machine,GoblinMachine,troop,5,Legendary,Arena_L1,,,no,,,,124
+Goblins,goblins,Goblins,troop,2,Common,Arena1,,yes,yes,,,,124
+Goblinstein,goblinstein,Goblinstein,troop,5,Champion,Arena_L4,,,no,933,50,1,124
+Golden Knight,golden-knight,GoldenKnight,troop,4,Champion,Arena_L2,,,no,0,0,1,124
+Golem,golem,Golem,troop,8,Epic,Arena_L,,,yes,,,,124
+Graveyard,graveyard,Graveyard,spell,5,Legendary,Arena_T,,,yes,,,,124
+Guards,guards,SkeletonWarriors,troop,3,Epic,Arena6,,,yes,,,,124
+Heal Spirit,heal,Heal,troop,1,Rare,Arena13,,,yes,,,,124
+Hog Rider,hog-rider,HogRider,troop,4,Rare,Arena5,,,yes,,,,124
+Hunter,hunter,Hunter,troop,4,Epic,Arena_L,yes,,no,,,,124
+Ice Golem,ice-golem,IceGolemite,troop,2,Rare,Arena8,,yes,yes,,,,124
+Ice Spirit,ice-spirit,IceSpirits,troop,1,Common,Arena8,yes,,yes,,,,124
+Ice Wizard,ice-wizard,IceWizard,troop,3,Legendary,Arena_T,,yes,yes,,,,124
+Inferno Dragon,inferno-dragon,InfernoDragon,troop,4,Legendary,Arena_Electric,yes,,yes,,,,124
+Inferno Tower,inferno-tower,InfernoTower,building,5,Rare,Arena4,,,yes,,,,124
+Knight,knight,Knight,troop,3,Common,TrainingCamp,yes,yes,yes,,,,124
+Lava Hound,lava-hound,LavaHound,troop,7,Legendary,Arena13,,,yes,,,,124
+Lightning,lightning,Lightning,spell,6,Epic,Arena8,,,yes,,,,124
+Little Prince,little-prince,LittlePrince,troop,3,Champion,Arena_L4,,,no,944,50,1,124
+Lumberjack,lumberjack,RageBarbarian,troop,4,Legendary,Arena14,yes,,yes,,,,124
+Magic Archer,magic-archer,EliteArcher,troop,4,Legendary,Arena13,,yes,no,,,,124
+Mega Knight,mega-knight,MegaKnight,troop,7,Legendary,Arena_Electric,yes,,no,,,,124
+Mega Minion,mega-minion,MegaMinion,troop,3,Rare,Arena3,,yes,yes,,,,124
+Mighty Miner,mighty-miner,MightyMiner,troop,4,Champion,Arena_L3,,,no,933,500,1,124
+Miner,miner,Miner,troop,3,Legendary,Arena_Electric,,,yes,,,,124
+Mini P.E.K.K.A,mini-pekka,MiniPekka,troop,4,Rare,TrainingCamp,,yes,yes,,,,124
+Minion Giant,minion-giant,MinionGiant,troop,4,Rare,Arena5,,,no,,,,124
+Minion Horde,minion-horde,MinionHorde,troop,5,Common,Arena_L,yes,,yes,,,,124
+Minions,minions,Minions,troop,3,Common,TrainingCamp,,,yes,,,,124
+Mirror,mirror,Mirror,spell,1,Epic,Arena_L1,yes,,yes,,,,124
+Monk,monk,Monk,troop,5,Champion,Arena_L4,,,no,700,700,1,124
+Mortar,mortar,Mortar,building,4,Common,Arena5,yes,,yes,,,,124
+Mother Witch,mother-witch,WitchMother,troop,4,Legendary,Arena_L1,,,no,,,,124
+Musketeer,musketeer,Musketeer,troop,4,Rare,TrainingCamp,yes,yes,yes,,,,124
+Night Witch,night-witch,DarkWitch,troop,4,Legendary,Arena14,,,yes,,,,124
+P.E.K.K.A,pekka,Pekka,troop,7,Epic,Arena6,yes,,yes,,,,124
+Phoenix,phoenix,Phoenix,troop,4,Legendary,Arena_T,,,no,,,,124
+Poison,poison,Poison,spell,4,Epic,Arena9,,,yes,,,,124
+Prince,prince,Prince,troop,5,Epic,Arena7,,,yes,,,,124
+Princess,princess,Princess,troop,3,Legendary,Arena_Electric,yes,,yes,,,,124
+Rage,rage,Rage,spell,2,Epic,Arena14,,,yes,,,,124
+Ram Rider,ram-rider,RamRider,troop,5,Legendary,Arena_Electric,,,no,,,,124
+Rascals,rascals,Rascals,troop,5,Common,Arena13,,,no,,,,124
+Rocket,rocket,Rocket,spell,6,Rare,Arena5,,,yes,,,,124
+Ronin,ronin,Ronin,troop,5,Legendary,Arena14,,,no,,,,124
+Royal Delivery,royal-delivery,RoyalDelivery,spell,3,Common,Arena14,,,no,,,,124
+Royal Ghost,royal-ghost,Ghost,troop,3,Legendary,Arena_T,yes,,no,,,,124
+Royal Giant,royal-giant,RoyalGiant,troop,6,Common,Arena7,yes,,yes,,,,124
+Royal Hogs,royal-hogs,RoyalHogs,troop,5,Rare,Arena7,yes,,no,,,,124
+Royal Recruits,royal-recruits,RoyalRecruits,troop,7,Common,Arena7,yes,,no,,,,124
+Rune Giant,rune-giant,GiantBuffer,troop,4,Epic,Arena9,,,no,,,,124
+Skeleton Army,skeleton-army,SkeletonArmy,troop,3,Epic,Arena6,yes,,yes,,,,124
+Skeleton Barrel,skeleton-barrel,SkeletonBalloon,troop,3,Common,Arena9,yes,,no,,,,124
+Skeleton Dragons,skeleton-dragons,SkeletonDragons,troop,4,Common,Arena4,,,no,,,,124
+Skeleton King,skeleton-king,SkeletonKing,troop,4,Champion,Arena_L2,,,no,933,500,1,124
+Skeletons,skeletons,Skeletons,troop,1,Common,Arena2,yes,,yes,,,,124
+Sparky,sparky,ZapMachine,troop,6,Legendary,Arena_Electric,,,yes,,,,124
+Spear Goblins,spear-goblins,SpearGoblins,troop,2,Common,Arena1,,,yes,,,,124
+Spirit Empress,spirit-empress,MergeMaiden,troop,6,Legendary,Arena_L1,,,no,,,,124
+Suspicious Bush,suspicious-bush,SuspiciousBush,troop,2,Rare,Arena13,,,no,,,,124
+Tesla,tesla,Tesla,building,4,Common,Arena_L,yes,,yes,,,,124
+The Log,log,Log,spell,2,Legendary,Arena_Electric,,,yes,,,,124
+Three Musketeers,three-musketeers,ThreeMusketeers,troop,9,Rare,Arena7,,,yes,,,,124
+Tombstone,tombstone,Tombstone,building,3,Rare,Arena2,,yes,yes,,,,124
+Tornado,tornado,Tornado,spell,3,Epic,Arena_L1,,,yes,,,,124
+Valkyrie,valkyrie,Valkyrie,troop,4,Rare,Arena2,yes,yes,yes,,,,124
+Vines,vines,Vines,spell,3,Epic,Arena8,,,no,,,,124
+Void,void,DarkMagic,spell,5,Epic,Arena_L1,,,no,,,,124
+Wall Breakers,wall-breakers,Wallbreakers,troop,2,Epic,Arena_T,yes,,no,,,,124
+Witch,witch,Witch,troop,5,Epic,Arena6,yes,,yes,,,,124
+Wizard,wizard,Wizard,troop,5,Rare,Arena4,yes,yes,yes,,,,124
+X-Bow,x-bow,Xbow,building,6,Epic,Arena_L,,,yes,,,,124
+Zap,zap,Zap,spell,2,Common,Arena5,yes,,yes,,,,124
+Zappies,zappies,MiniSparkys,troop,4,Rare,Arena_L,,,no,,,,124
