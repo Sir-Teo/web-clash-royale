@@ -144,7 +144,7 @@ export function createMatchFinisher(
   // even that cannot fell a tower, moving blockers cannot end a match before
   // a distant clock. A nearby clock can also turn on nonlethal damage.
   const tornadoDamage = version >= TORNADO_RULES ? tornadoTowerTotal : 0;
-  const canFinishWithTornado =
+  const canFinishWithTornado = () =>
     (reordersLightning || tornadoDamage > 0) &&
     (clock <= horizon ||
       towers.some((t) => {

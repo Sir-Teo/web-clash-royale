@@ -45,6 +45,8 @@ export function tornadoSpellTarget(
       !e.dash &&
       !hiddenSpellTarget(e),
   );
+  const canFinish = finisher?.canFinishWithTornado();
+  if (!enemies.length && !canFinish) return;
   const towers = entities.filter(
     (e) => e.hp > 0 && e.team === team && e.kind === "tower",
   );
@@ -56,7 +58,7 @@ export function tornadoSpellTarget(
     projectiles,
     areas,
   );
-  const lightning = finisher?.canFinishWithTornado
+  const lightning = canFinish
     ? areas.filter(
         (a) =>
           a.card === "lightning" &&
@@ -72,6 +74,7 @@ export function tornadoSpellTarget(
           ),
       )
     : [];
+  let maximum = 0;
   const evaluated = enemies.map((e) => {
     const reserved = reserve(e);
     const hp = Math.max(0, e.hp + (e.shield ?? 0) - reserved);
@@ -94,8 +97,8 @@ export function tornadoSpellTarget(
     );
     const bodyValue = aiBodyValue(e, rulesVersion);
     let nearTower: Entity | undefined;
+    let best = Infinity;
     if (e.kind === "troop") {
-      let best = Infinity;
       for (const tower of towers) {
         const gap = distance(e, tower);
         if (gap < best) {
@@ -108,26 +111,23 @@ export function tornadoSpellTarget(
       nearTower &&
       e.deploy <= 0 &&
       e.active &&
-      distance(e, nearTower) <= e.range + nearTower.radius + e.radius + 4;
+      best <= e.range + nearTower.radius + e.radius + 4;
     const health = Math.max(0, Math.min(1, e.hp / e.maxHp));
-    return {
-      entity: e,
-      hp,
-      covered,
-      bodyValue,
-      nearTower,
-      pressure,
-      control: bodyValue * (0.25 + 0.75 * health),
-      damageValue:
-        bodyValue *
-        Math.min(
-          1,
-          Math.min(damage, hp) / (e.maxHp + (e.maxShield ?? 0)) +
-            (hp > 1e-6 && hp <= damage ? 0.35 : 0),
-        ) *
-        ((team === "red" ? e.y < 15 : e.y > 17) ? 1.2 : 1),
-    };
+    const control = bodyValue * (0.25 + 0.75 * health);
+    const damageValue = bodyValue * Math.min(
+      1,
+      Math.min(damage, hp) / (e.maxHp + (e.maxShield ?? 0)) +
+        (hp > 1e-6 && hp <= damage ? 0.35 : 0),
+    ) * ((team === "red" ? e.y < 15 : e.y > 17) ? 1.2 : 1);
+    if (!covered && hp > 1e-6) {
+      maximum += damageValue;
+      if (pressure && e.speed > 0) maximum += control * 0.75;
+    }
+    return { entity: e, hp, covered, nearTower, pressure, control, damageValue };
   });
+  // Even a perfect cast cannot exceed every target's full damage and control.
+  // Keep the search for saves and finishes, regardless of ordinary body value.
+  if (!canFinish && !Number.isFinite(defense.baseline) && maximum + 1e-8 < cost * 0.9) return;
   const points = new Map<number, Point>();
   const add = (point: Point) => {
     const px = point.x < 0.5 ? 0.5 : point.x > 17.5 ? 17.5 : point.x;
@@ -137,7 +137,7 @@ export function tornadoSpellTarget(
       y: py,
     });
   };
-  const assessFinish = finisher?.canFinishWithTornado && (native || lightning.length > 0);
+  const assessFinish = canFinish && (native || lightning.length > 0);
   if (native && assessFinish)
     for (const e of entities)
       if (e.kind === "tower" && e.team !== team && e.hp > 0) add(e);

@@ -156,7 +156,7 @@ describe("Tornado changes friendly Lightning finishers", () => {
     const s = setup();
     s.king.hp = s.king.maxHp;
     s.spawn("giant", 13, s.king.y, 400);
-    expect(s.forecast().canFinishWithTornado).toBe(false);
+    expect(s.forecast().canFinishWithTornado()).toBe(false);
     expect(s.target()).toBeUndefined();
   });
 
@@ -181,7 +181,7 @@ describe("Tornado changes friendly Lightning finishers", () => {
       style: "cannonball",
       stun: 0,
     });
-    expect(s.forecast().canFinishWithTornado).toBe(true);
+    expect(s.forecast().canFinishWithTornado()).toBe(true);
     expect(s.forecast().baseline).toBeUndefined();
     const point = s.target()!;
     expect(point.matchDecisionStep).toBe(13);
@@ -196,7 +196,7 @@ describe("Tornado changes friendly Lightning finishers", () => {
     s.spawn("giant", 13, s.king.y, 1200);
     s.battle.areas.push({ ...s.cloud, id: 901, struck: [...s.cloud.struck] });
     expect(s.forecast().baseline).toBeUndefined();
-    expect(s.forecast().canFinishWithTornado).toBe(true);
+    expect(s.forecast().canFinishWithTornado()).toBe(true);
     const point = s.target()!;
     expect(point.matchDecisionStep).toBe(13);
     s.cast(point);
@@ -227,7 +227,7 @@ describe("Tornado changes friendly Lightning finishers", () => {
       true,
     );
     expect(finisher.baseline).toEqual({ winner: "blue", step: 15 });
-    expect(finisher.canFinishWithTornado).toBe(true);
+    expect(finisher.canFinishWithTornado()).toBe(true);
     const point = areaSpellTarget(
       "tornado",
       s.team,

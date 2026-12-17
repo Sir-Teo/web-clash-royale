@@ -53,6 +53,7 @@ export function thinkAI(battle: Battle) {
   const cards = cardsForRules(rulesVersion);
   let hasDamagingSpell = false;
   let hasFreezeOrTornado = false;
+  let hasTornadoDamage = false;
   let hasSpell = false;
   let hasNonCollectorBuilding = false;
   let hasCollector = false;
@@ -80,7 +81,9 @@ export function thinkAI(battle: Battle) {
       affordable.push(entry);
       if (c.kind === "spell") {
         hasSpell = true;
-        if (isDamageSpell(played) || played === "poison" || (played === "tornado" && rulesVersion >= TORNADO_RULES) || ((played === "rage" || played === "freeze") && c.damage > 0))
+        if (played === "tornado" && rulesVersion >= TORNADO_RULES) hasTornadoDamage = true;
+        if (hasTornadoDamage || isDamageSpell(played) || played === "poison" ||
+            ((played === "rage" || played === "freeze") && c.damage > 0))
           hasDamagingSpell = true;
         if (played === "freeze" || played === "tornado")
           hasFreezeOrTornado = true;
@@ -104,8 +107,7 @@ export function thinkAI(battle: Battle) {
   const kingDeadline = hasDamagingSpell
     ? launchedKingDeadline("red", entities, projectiles, areas)
     : Infinity;
-  const tornadoFinish = rulesVersion >= TORNADO_RULES && hasFreezeOrTornado &&
-    affordable.some(a => a.played === "tornado") &&
+  const tornadoFinish = hasTornadoDamage &&
     entities.some(e => e.king && e.team === "blue" && e.hp > 0 && e.hp <= tornadoTowerTotal);
   const finisher =
     (hasDamagingSpell || hasFreezeOrTornado) &&
