@@ -15,7 +15,7 @@ Run the importer with Python 3 and a local copy of the full XAPK or its `install
 npm run assets:apk-battle -- "/path/to/Clash Royale 17.456.261206.xapk" --check
 ```
 
-Omit `--check` to regenerate `src/game/apk-{battle,card,production,spirit,furnace,musketeers,troop,charge,death,special,rage,defense,movement}-settings.json` and `reference/client/apk-{battle,card,production,spirit,furnace,musketeers,troop,charge,death,special,rage,defense,movement}-manifest.json`. The importer verifies the build version, pinned fingerprint file and each compressed table hash before decoding selected entries in memory. The manifests record the hashes of their decoded tables and output. The table importer writes no APKs, executables or raw tables.
+Omit `--check` to regenerate `src/game/apk-{battle,card,production,spirit,furnace,musketeers,troop,charge,death,special,rage,defense,direct,graveyard,strike,cloud,movement}-settings.json` and `reference/client/apk-{battle,card,production,spirit,furnace,musketeers,troop,charge,death,special,rage,defense,direct,graveyard,strike,cloud,movement}-manifest.json`. The importer verifies the build version, pinned fingerprint file and each compressed table hash before decoding selected entries in memory. The manifests record the hashes of their decoded tables and output. The table importer writes no APKs, executables or raw tables.
 
 | Source | Values used by rules 68 |
 | --- | --- |
@@ -202,6 +202,12 @@ The [manifest](../reference/client/apk-graveyard-manifest.json) links the five-e
 Horizontal offsets flip to the right of the center line. The browser interprets positive forward offsets as movement toward the opponent and clamps the final point to its playable bounds. These direction and edge conventions are inferred from the package expressions. The precise native resolution of obstacles at the birth site remains unverified. The existing ground and radius clips scale to the smaller area.
 
 The AI checks the eight unique sites against target preferences. Rules 80 and earlier preserve the old five-tile disk and random positions. Peer and replay state retain the next action index for each independent current cast.
+
+## Poison in rules 83
+
+The [cloud manifest](../reference/client/apk-cloud-manifest.json) ties the [imported values](../src/game/apk-cloud-settings.json) to package 17.456.261206. Poison lasts eight seconds and samples a 3.5-tile radius every 250 ms. At level 11 each one-second tick deals 92 damage to troops and buildings or 20 to Crown Towers. The one-second status slows movement by 15%. Consecutive contacts with the same cast refresh its duration without resetting its damage timer.
+
+The browser interprets the offset as the deadline for the first contact. At 30 Hz the first sample falls on tick 8 and counts toward the damage clock. Continuous contact produces eight hits on ticks 37 through 247, including the retained hit after the area disappears. The stacking flag gives each cast its own damage clock. We apply a single movement penalty even on overlap. These timing and overlap choices still need a client capture for confirmation. Through rules 82, overlapping clouds share a timer and apply no movement penalty.
 
 ## Lightning and Freeze in rules 82
 

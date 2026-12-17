@@ -38,6 +38,12 @@ This document summarizes the performance architecture across simulation, AI, net
 
 ## Verified benchmarks
 
+### Rules 83 Poison forecasts
+
+For stationary targets the planner derives hit deadlines from the next contact, last refresh and any existing damage clock. It only needs scratch space for matching timers when several casts overlap. Moving forecasts still check contact along the path.
+
+A Node 24.24.0 benchmark compared all packets against a simulation using the live contact and damage functions at 282 starting ticks per scenario. It cycled those positions for 3,000 calls per sample, alternating method order, with three warmups and 11 timed samples. For a stationary King Tower the median fell from 2.31 to 0.17 µs with one cast and from 4.54 to 0.31 µs with two casts 12 ticks apart. These figures measure this forecast in isolation. Frame time also depends on targeting, movement and rendering.
+
 ### Rules 82 Lightning targeting
 
 On static boards the planner computes the strike schedule once per decision, then reuses it across candidate centers. It skips per-center area copies when no other damage can change target order. For moving targets it keys plans by aim point and tests each projected position directly, without copying an entire entity for every range check.
