@@ -5,6 +5,8 @@ import manifest from "../reference/client/apk-special-manifest.json";
 import apk from "../src/game/apk-special-settings.json";
 import { cardsForRules } from "../src/game/cards";
 import { combatTraits } from "../src/game/combat";
+import { attackReach } from "../src/game/attack-range";
+import { STEP } from "../src/game/engine";
 import { attackFlight } from "../src/game/attack-flight";
 import { infernoDamage } from "../src/game/inferno";
 import { touchesSegment } from "../src/game/projectile-contact";
@@ -72,6 +74,17 @@ describe("rules 77 projectile and lock attacks", () => {
     expect(shot.knockback ?? 0).toBe(version === 77 ? 0 : 0.75);
     expect(shot.y).toBe(y);
     expect(unit.y).toBeCloseTo(y + (version === 77 ? 0.75 : 0));
+  });
+
+  it("moves back into range on the same tick that Sparky recoils past its reach", () => {
+    const { battle, unit } = deploy("sparky", 77);
+    const victim = battle.entities.find(e => e.team === "red" && !e.king)!;
+    const y = unit.y;
+    Object.assign(victim, { x: unit.x, y: y - attackReach(unit, victim) + 0.1 });
+    for (let i = 0; i < 180 && !battle.projectiles.length; i++) battle.step();
+    expect(battle.projectiles[0]).toMatchObject({ style: "sparky", target: victim.id, y });
+    expect(unit.y).toBeCloseTo(y + apk.sparky.recoil - unit.speed * STEP, 9);
+    expect(unit.move).toBeCloseTo(STEP, 9);
   });
 
   it("keeps inclusive tangencies and excludes the next representable miss", () => {

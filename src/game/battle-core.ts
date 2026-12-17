@@ -11,7 +11,7 @@ import { advanceBanditRecovery, banditRecoveryRemaining, banditOrdinaryCommitted
 import { banditChargeInRange, dashProfile } from "./bandit-startup";
 import { barrelDeployTime, barrelLanding } from "./barrel-formation";
 import { distantTarget, distantTargetFromTowers, spawnLane, type NativeLane } from "./distant-targets";
-import { attackRadius, minimumAttackDistance, NATIVE_RANGE_RADIUS_FACTOR } from "./attack-range";
+import { attackRadius, attackReach, minimumAttackDistance, NATIVE_RANGE_RADIUS_FACTOR } from "./attack-range";
 import { areaRandom, areaRandomSeed } from "./area-random";
 import { acquisitionSight, nativeSightRange, resolvedSight } from "./sight-range";
 import { canPauseAttack, hasOrdinaryStunPause, resumeAttackTarget } from "./attack-stun";
@@ -1047,7 +1047,7 @@ export class Battle {
   private redPrincess0: Entity | undefined;
   private redPrincess1: Entity | undefined;
   private redPrincessCount = 0;
-  private lastAcquiredInRange = false;
+  private lastAcquiredInRange: boolean | undefined;
   private entityTeamSlot = emptyInts;
   private sepUnits: Entity[] = [];
   private sepGround: Entity[] = [];
@@ -2627,9 +2627,15 @@ export class Battle {
     );
   }
   private inRange(e: Entity, target: Entity) {
-    const reach =
-      e.range + target.radius + e.radius * (e.rangeRadiusFactor ?? 0.35);
-    return distLe(e.x, e.y, target.x, target.y, reach);
+    return distLe(e.x, e.y, target.x, target.y, attackReach(e, target));
+  }
+  // Cache only for this acquisition. A supplied or newly selected target
+  // needs a check, while lock retention already measured ordinary reach.
+  private acquireForAttack(e: Entity, meta: CardHotMeta | undefined) {
+    this.lastAcquiredInRange = undefined;
+    const target = this.acquireTarget(e, meta);
+    this.lastAcquiredInRange ??= !!target && this.inRange(e, target);
+    return target;
   }
   private acquireTarget(e: Entity, metaArg?: CardHotMeta) {
     const meta =
@@ -2664,11 +2670,8 @@ export class Battle {
     // Keep an engaged target. A distant tower is only a movement destination;
     // nearby defenders or a newly deployed building can intercept that path.
     if (current) {
-      const engaged = this.inRange(e, current);
-      if (engaged) {
-        this.lastAcquiredInRange = true;
-        return current;
-      }
+      this.lastAcquiredInRange = this.inRange(e, current);
+      if (this.lastAcquiredInRange) return current;
       if (
         e.nativePendingRange &&
         e.pendingAttack?.target === current.id &&
@@ -2726,7 +2729,7 @@ export class Battle {
           const zeroRadiusFactor = e.rangeRadiusFactor === 0;
           const ownAttackRadius =
             minimum > 0 && !zeroRadiusFactor
-              ? e.radius * (e.rangeRadiusFactor ?? 0.35)
+              ? attackRadius(e)
               : 0;
           const rear = meta ? meta.rear : 0;
           const side = meta ? meta.side : 0;
@@ -2798,6 +2801,7 @@ export class Battle {
       );
     }
     e.target = target?.id ?? null;
+    if (target !== current) this.lastAcquiredInRange = undefined;
     return target;
   }
   private acquireTargetDense(
@@ -2835,7 +2839,7 @@ export class Battle {
     const zeroRadiusFactor = e.rangeRadiusFactor === 0;
     const ownAttackRadius =
       minimum > 0 && !zeroRadiusFactor
-        ? e.radius * (e.rangeRadiusFactor ?? 0.35)
+        ? attackRadius(e)
         : 0;
     const rear = meta ? meta.rear : 0;
     const side = meta ? meta.side : 0;
@@ -3135,7 +3139,7 @@ export class Battle {
       }
       if (!this.stepPositionsDirty) {
         const reach = e.range + (blue ? this.redIndex.maxRadius : this.blueIndex.maxRadius)
-          + e.radius * (e.rangeRadiusFactor ?? 0.35) + 1e-6;
+          + attackRadius(e) + 1e-6;
         if (this.outsideEnemyBounds(e, blue, reach)) return false;
       }
     }
@@ -3267,11 +3271,11 @@ export class Battle {
     hitSpeed: number,
   ): Entity | undefined {
     const preloadTarget = e.nativeSparkyPreload
-      ? this.acquireTarget(e, meta)
+      ? this.acquireForAttack(e, meta)
       : undefined;
     const loadRate = sparkyLoadRate(
       e,
-      !!preloadTarget && this.inRange(e, preloadTarget),
+      !!preloadTarget && !!this.lastAcquiredInRange,
       hitSpeed,
     );
     if (e.nativeSparkyPreload && !e.pendingAttack)
@@ -3374,15 +3378,16 @@ export class Battle {
     target: Entity,
     hitSpeed: number,
     committedCycle: boolean,
+    inRange: boolean,
   ): boolean {
     if (
       e.nativeBanditCadence &&
       !e.nativeBanditTransitions &&
       e.banditRecovery?.elapsedMs &&
-      !this.inRange(e, target)
+      !inRange
     )
       e.banditRecovery = undefined;
-    if (e.dashReentry && this.inRange(e, target)) e.dashReentry = undefined;
+    if (e.dashReentry && inRange) e.dashReentry = undefined;
     if (
       !e.pendingAttack &&
       !committedCycle &&
@@ -3390,10 +3395,13 @@ export class Battle {
         e.dashReentry ||
         ((e.dashCooldown ?? 0) <= 1e-8 && e.cooldown <= 1e-8))
     ) {
-      const distance = dist(e, target) - target.radius;
-      const admitted = e.nativeBanditStartup
-        ? !e.dashAttraction && banditChargeInRange(e, target, false, this.rulesVersion)
-        : distance >= bandit.dash.minimum && distance <= bandit.dash.maximum;
+      let admitted: boolean;
+      if (e.nativeBanditStartup) {
+        admitted = !e.dashAttraction && banditChargeInRange(e, target, false, this.rulesVersion);
+      } else {
+        const distance = dist(e, target) - target.radius;
+        admitted = distance >= bandit.dash.minimum && distance <= bandit.dash.maximum;
+      }
       if (admitted) {
         if (e.banditRecovery)
           advanceBanditRecovery(e.banditRecovery, STEP, hitSpeed, false);
@@ -3419,7 +3427,7 @@ export class Battle {
       !e.nativeBanditTargetReset &&
       e.banditRecovery?.elapsedMs &&
       !committedCycle &&
-      !this.inRange(e, target)
+      !inRange
     )
       e.banditRecovery = undefined;
     return false;
@@ -3757,23 +3765,22 @@ export class Battle {
             pending.damage,
             e.nativeLostAttack === "self" ? e : pending.lastPoint,
           );
+          // Sparky selected before launch. Recoil can move the shooter
+          // outside reach before this tick's movement decision.
+          if (preloadTarget) this.lastAcquiredInRange = this.inRange(e, preloadTarget);
         }
       }
       if (isBandit && e.nativeBanditTransitions && banditCycleReleased) {
         resetMovement(e);
         continue;
       }
-      this.lastAcquiredInRange = false;
       const target =
         isSparky && e.nativeSparkyPreload
           ? preloadTarget
-          : this.acquireTarget(e, meta);
+          : this.acquireForAttack(e, meta);
+      const inRange = !!this.lastAcquiredInRange;
       if (isBandit && e.nativeBanditTargetReset && e.banditRecovery)
-        bindBanditRecovery(
-          e.banditRecovery,
-          target?.id,
-          !!target && (this.lastAcquiredInRange || this.inRange(e, target)),
-        );
+        bindBanditRecovery(e.banditRecovery, target?.id, inRange);
       if (!target) {
         if (isBandit) this.stepBanditTargetless(e, hitSpeed);
         else if (e.move !== 0 || e.chargeDistance !== undefined)
@@ -3786,10 +3793,10 @@ export class Battle {
         banditOrdinaryCommitted(e.banditRecovery);
       if (
         isBandit &&
-        this.stepBanditDashCheck(e, target, hitSpeed, committedCycle)
+        this.stepBanditDashCheck(e, target, hitSpeed, committedCycle, inRange)
       )
         continue;
-      if (this.lastAcquiredInRange || committedCycle || this.inRange(e, target)) {
+      if (inRange || committedCycle) {
         if (
           isBandit &&
           this.stepBanditInRange(e, target, hitSpeed, banditCycleReleased)
@@ -4021,8 +4028,8 @@ export class Battle {
   }
   private updateInferno(e: Entity, meta: CardHotMeta, hitSpeed: number) {
     const card = e.card === "inferno-tower" ? "inferno-tower" : "inferno-dragon";
-    const target = this.acquireTarget(e, meta);
-    if (!target || !this.inRange(e, target)) {
+    const target = this.acquireForAttack(e, meta);
+    if (!target || !this.lastAcquiredInRange) {
       this.cancelAttack(e);
       if (target) this.moveToward(e, target);
       else resetMovement(e);
