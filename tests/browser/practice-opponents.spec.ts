@@ -321,11 +321,12 @@ test("previews curated and saved opponent decks and returns from card inspection
     expect(await deck(page.locator('[data-practice-side="yours"]'))).toEqual(
       before.decks[0],
     );
-    const average =
-      opponent.deck.reduce((sum, id) => sum + CARD_MAP[id].cost, 0) / 8;
+    // Mirror costs one more than whichever other card was played last.
+    const prices = opponent.deck.filter(id => id !== "mirror").map(id => CARD_MAP[id].cost);
+    const total = prices.reduce((sum, price) => sum + price, 0);
     const expectedAverage = opponent.deck.includes("mirror")
-      ? "4.3–4.8"
-      : average.toFixed(1);
+      ? [Math.min(...prices), Math.max(...prices)].map(price => ((total + price + 1) / 8).toFixed(1)).join("–")
+      : (total / 8).toFixed(1);
     await expect(
       page.locator(
         '[data-practice-side="opponent"] .match-deck-heading > span',
