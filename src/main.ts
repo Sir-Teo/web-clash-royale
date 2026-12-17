@@ -220,8 +220,9 @@ import {
 } from "./game/replay-file";
 import type { Profile, RecordEntry } from "./game/profile";
 import { GameAudio } from "./game/audio";
-import { deathAudioFiles, NativeDeathAudio } from "./game/death-audio";
-import { combatAudioFiles, NativeCombatAudio } from "./game/combat-audio";
+import { matchAudioFiles } from "./game/match-audio";
+import { NativeDeathAudio } from "./game/death-audio";
+import { NativeCombatAudio } from "./game/combat-audio";
 import { DeploymentFeedback } from "./ui/deployment-feedback";
 import { setAttribute, setText } from "./ui/dom";
 
@@ -1119,8 +1120,10 @@ function startBattle(
     seed,
   });
   // Online games receive their visible hand in the joining snapshot.
-  if (!online) arena.setBattle(battle);
-  preloadBattleEffects();
+  if (!online) {
+    arena.setBattle(battle);
+    preloadBattleEffects();
+  }
   opponentName = online
     ? (network.room?.players.find((p) => p.team !== network.team)?.name ??
       "Opponent")
@@ -2639,6 +2642,7 @@ network.onMessage = (message) => {
     else if (intro.clock.blocking) intro.clock.time = INTRO_ACTION_TIME;
     if (joining) {
       arena.setBattle(battle, "peer");
+      preloadBattleEffects();
       if (battle.tick > 0) {
         eventCursor = battle.events.at(-1)?.id ?? 0;
         combatAudio.skip(battle.audioEvents);
@@ -4611,22 +4615,7 @@ function showHelp(
 const livingActorIds = new Set<number>();
 function preloadBattleEffects() {
   if (!audio.enabled || frameSuspended || document.hidden) return;
-  const cards = new Set([
-    ...battle.players.blue.hand,
-    ...battle.players.red.hand,
-    ...battle.deck,
-    ...battle.enemyDeck,
-  ]);
-  const files = new Set(["button_click_02", "bad_drop_03"]);
-  for (const card of cards) {
-    for (const file of combatAudioFiles(card, battle.rulesVersion)) files.add(file);
-    for (const file of deathAudioFiles(card, battle.rulesVersion)) files.add(file);
-  }
-  for (const profile of ["princess-tower", "king-tower"])
-    for (const file of combatAudioFiles(profile)) files.add(file);
-  for (const effect of ["tower", "king"])
-    for (const file of deathAudioFiles(effect)) files.add(file);
-  audio.preloadEffects(files);
+  audio.preloadEffects(matchAudioFiles(battle, multiplayer));
 }
 function updateCombatAudio() {
   if (!combatAudio.hasPending) return;

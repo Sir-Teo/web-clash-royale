@@ -1,4 +1,6 @@
-import { CURRENT_RULES, FURNACE_RULES, SPIRIT_RULES, SQUAD_RULES } from "../game/match-pacing";
+import { summonedCards } from "../game/match-assets";
+import { deployedBody } from "../game/deployment";
+import { CURRENT_RULES, FURNACE_RULES, SPIRIT_RULES } from "../game/match-pacing";
 import squad from "../game/apk-musketeers-settings.json" with { type: "json" };
 import { isCharging } from "../game/charge";
 import * as T from "three";
@@ -35,23 +37,11 @@ export function troopSpriteId(id: SpriteId, shield?: number | boolean): SpriteId
   return id;
 }
 
-// Cards whose summons, split forms or riders have independent artwork.
-const extraSprites: Partial<Record<SpriteId, readonly SpriteId[]>> = {
-  "dark-prince": ["dark-prince-shield"],
-  guards: ["guards-shield"],
-  golem: ["golemite"],
-  "lava-hound": ["lava-pup"],
-  "night-witch": ["bats"],
-  witch: ["skeletons"],
-  "battle-ram": ["barbarians"],
-  "barbarian-hut": ["barbarians"],
-  "goblin-hut": ["spear-goblins"],
-  "goblin-gang": ["goblins", "spear-goblins"],
-  "goblin-barrel": ["goblins"],
-  "bomb-tower": ["bomber"],
-  graveyard: ["skeletons"],
-  tombstone: ["skeletons"],
-  furnace: ["fire-spirits"],
+// Independent overlays and riders. Troop dependencies are shared with audio.
+const extraSprites: Partial<Record<SpriteId, SpriteId>> = {
+  "dark-prince": "dark-prince-shield",
+  guards: "guards-shield",
+  "bomb-tower": "bomber",
 };
 
 export interface SpriteData {
@@ -346,12 +336,12 @@ export const SPRITE_IDS = Object.keys(heights) as readonly SpriteId[];
 
 export function collectSprites(wanted: Set<SpriteId>, id: CardId, version = CURRENT_RULES) {
   if (id === "heal" && version < SPIRIT_RULES) return;
-  const mapped = id === "three-musketeers" && version < SQUAD_RULES
-    ? "musketeer" : troopSpriteId(id);
+  const mapped = troopSpriteId(deployedBody(id, version));
   if (heights[mapped] !== undefined && !(mapped === "furnace" && version < FURNACE_RULES))
     wanted.add(mapped);
-  const extras = extraSprites[mapped];
-  if (extras) for (const child of extras) wanted.add(child);
+  const extra = extraSprites[mapped];
+  if (extra) wanted.add(extra);
+  for (const child of summonedCards(id, version)) wanted.add(troopSpriteId(child));
 }
 export function makeMaterial(texture: T.Texture) {
   const material = new T.MeshBasicMaterial({

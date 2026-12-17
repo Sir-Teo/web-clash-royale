@@ -79,26 +79,32 @@ export function combatAudioPlan(
   });
 }
 
-export function* combatAudioFiles(profile: string, version = CURRENT_RULES) {
+function* phaseFiles(value: unknown) {
+  const phase = audioPhase(value);
+  if (!phase) return;
+  for (const list of [phase.components, phase.enemyComponents]) {
+    if (!list) continue;
+    for (const { sound } of list)
+      for (const { file } of definitions.sounds[sound as Sound])
+        if (file) yield file;
+  }
+}
+
+export function* combatAudioFiles(
+  profile: string, version = CURRENT_RULES, only?: "cast" | "spawn",
+) {
   const samples = packageSamples(profile, version);
   if (samples) {
-    for (const [phase, files] of Object.entries(samples))
+    if (only) yield* samples[only] ?? [];
+    else for (const [phase, files] of Object.entries(samples))
       if (files && phase !== "death") yield* files;
-    if (profile !== "heal") return;
+    if (profile !== "heal" || only === "spawn") return;
+    only = "cast";
   }
   const profiles = audioProfiles();
   if (!Object.hasOwn(profiles, profile)) return;
-  for (const value of Object.values(profiles[profile])) {
-    const phase = audioPhase(value);
-    if (!phase) continue;
-    const { components, enemyComponents } = phase;
-    for (const list of [components, enemyComponents]) {
-      if (!list) continue;
-      for (const { sound } of list)
-        for (const { file } of definitions.sounds[sound as Sound])
-          if (file) yield file;
-    }
-  }
+  if (only) yield* phaseFiles(profiles[profile][only]);
+  else for (const value of Object.values(profiles[profile])) yield* phaseFiles(value);
 }
 
 const OWNED_AUDIO_PHASES = new Set<string>([
