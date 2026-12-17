@@ -512,22 +512,38 @@ function cardMeta(card: (typeof CARD_MAP)[CardId], version: number): CardHotMeta
 // This keeps replay policy and spawn-clock lookups out of the combat loop.
 const CARD_META: Record<string, CardHotMeta> = Object.create(null);
 for (const card of Object.values(CARD_MAP)) CARD_META[card.id] = cardMeta(card, CURRENT_RULES);
-// Historical metadata is only needed when a replay is opened. Pre-69 combat
-// shares the original metadata policy, with earlier flags applied by replayEntity.
-const archivedMetadata: (typeof CARD_META | undefined)[] = [];
-function metadataForRules(version: number) {
-  if (version >= CURRENT_RULES) return CARD_META;
-  const key = Math.max(APK_CARD_RULES, version);
-  const cached = archivedMetadata[key];
+// The versioned roster shares unchanged cards and whole tables. Preserve
+// those identities in replay metadata instead of rebuilding every release.
+const archivedTables = new WeakMap<typeof CARD_MAP, typeof CARD_META>();
+const archivedProfiles = new WeakMap<(typeof CARD_MAP)[CardId], CardHotMeta>();
+let initialSpirit: CardHotMeta | undefined;
+
+function metadataForRules(version: number, cards: typeof CARD_MAP) {
+  if (cards === CARD_MAP) return CARD_META;
+  // Earlier recordings apply their additional flags in replayEntity.
+  const roster = version < APK_CARD_RULES ? cardsForRules(APK_CARD_RULES) : cards;
+  const cached = archivedTables.get(roster);
   if (cached) return cached;
   const table: typeof CARD_META = Object.create(null);
-  for (const card of Object.values(cardsForRules(key))) {
-    table[card.id] = card === CARD_MAP[card.id] ? CARD_META[card.id] : cardMeta(card, key);
+  for (const card of Object.values(roster)) {
+    const id = card.id;
+    if (id === "heal" && version < FURNACE_RULES) {
+      // Only this flag changed without a replacement card. Rules 71 still
+      // use the short reach, and older Heal spells never spawn this body.
+      initialSpirit ??= cardMeta(cardsForRules(SPIRIT_RULES).heal, SPIRIT_RULES);
+      table[id] = initialSpirit;
+    } else if (card === CARD_MAP[id]) {
+      table[id] = CARD_META[id];
+    } else {
+      let profile = archivedProfiles.get(card);
+      if (!profile) {
+        profile = cardMeta(card, Math.max(version, APK_CARD_RULES));
+        archivedProfiles.set(card, profile);
+      }
+      table[id] = profile;
+    }
   }
-  // Heal changed from a spell to a troop in 71. Its extended pending
-  // range arrived one version later, without replacing that card object.
-  if (key < FURNACE_RULES) table.heal = cardMeta(cardsForRules(SPIRIT_RULES).heal, SPIRIT_RULES);
-  archivedMetadata[key] = table;
+  archivedTables.set(roster, table);
   return table;
 }
 function towerMeta(king: boolean): CardHotMeta {
@@ -1033,7 +1049,7 @@ export class Battle {
       throw new Error("Replay contains an unplayable card.");
     this.rulesVersion = r?.version ?? CURRENT_RULES;
     this.cards = cardsForRules(this.rulesVersion);
-    this.#metadata = metadataForRules(this.rulesVersion);
+    this.#metadata = metadataForRules(this.rulesVersion, this.cards);
     this.#rage = rageForRules(this.rulesVersion);
     this.nativeTowerLayout = this.rulesVersion >= 31 ? true : undefined;
     this.nativeArmyFormation = this.rulesVersion >= 34 ? true : undefined;

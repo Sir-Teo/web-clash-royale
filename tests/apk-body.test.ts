@@ -2,12 +2,14 @@ import { expect, it } from "vitest";
 import manifest from "../reference/client/apk-body-manifest.json";
 import body from "../src/game/apk-body-settings.json";
 import { combatTraits } from "../src/game/combat";
-import { CARD_MAP } from "../src/game/cards";
+import { CARD_MAP, cardsForRules } from "../src/game/cards";
 import { deploymentRadius, deploymentTime } from "../src/game/deployment";
 import { isPlayableCard } from "../src/game/playable-cards";
 import { advanceMovement } from "../src/game/movement";
-import { TICKS_PER_SECOND } from "../src/game/match-pacing";
-import { Battle } from "../src/game/engine";
+import { nativeSightRange } from "../src/game/sight-range";
+import { summonProfile } from "../src/game/summon-clock";
+import { APK_CARD_RULES, CURRENT_RULES, TICKS_PER_SECOND } from "../src/game/match-pacing";
+import { Battle, type Replay } from "../src/game/engine";
 import { perspective, snapshot } from "../src/network/perspective";
 import { cardDetails } from "../src/ui/card-details";
 import { stageCard } from "./fixtures/hand";
@@ -45,6 +47,28 @@ it("resolves each troop's targeting, attack clock and projectile from the packag
     else {
       expect(traits.projectile?.speed, id).toBe(speed / 60);
       expect(traits.projectile?.homing, id).toBe(!manifest.nonHoming.includes(id));
+    }
+  }
+});
+
+it("keeps deployed bodies tied to their own rules when switching replays", () => {
+  // Alternate older and newer releases so adjacent versions can reuse
+  // profiles without assuming the previous replay used an earlier version.
+  for (let i = 0; i <= CURRENT_RULES - APK_CARD_RULES; i++) {
+    const version = (i % 2 ? APK_CARD_RULES + (i - 1) / 2 : CURRENT_RULES - i / 2) as Replay["version"];
+    for (const { id, kind } of Object.values(cardsForRules(version))) {
+      if (!isPlayableCard(id) || kind === "spell" || id === "miner") continue;
+      const game = archivedBattle(version, { seed: 8, ai: false });
+      game.players.blue.elixir = 10;
+      const label = id + " rules " + version;
+      expect(game.play("blue", stageCard(game, "blue", id), 4, 22).ok, label).toBe(true);
+      const unit = game.entities.at(-1)!;
+      if (unit.card === "tower") throw new Error("Missing " + label);
+      expect(unit.radius, label).toBe(deploymentRadius(unit.card, version));
+      expect(unit.sightRange, label).toBe(nativeSightRange(unit, undefined, version));
+      const wave = summonProfile(unit.card, version);
+      expect(unit.spawnIndex === 0, label).toBe(!!wave);
+      if (wave) expect(unit.spawnTimer, label).toBe(wave.start);
     }
   }
 });
