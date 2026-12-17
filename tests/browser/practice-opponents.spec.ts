@@ -664,7 +664,7 @@ test("finds a matchup by cards without losing deck choices or starting a hidden 
     name: "Start practice",
     exact: true,
   });
-  await expect(count).toHaveText("20 of 20 opponents");
+  await expect(count).toHaveText("32 of 32 opponents");
   await expect(clear).toBeHidden();
   await chooseDeck(page).selectOption("1");
   await pace.selectOption("double");
@@ -679,7 +679,7 @@ test("finds a matchup by cards without losing deck choices or starting a hidden 
   await expect(search).toHaveValue("sparky zap");
   await expect(choose(page)).toHaveValue("16");
   await expect(choose(page).locator("option")).toHaveCount(1);
-  await expect(count).toHaveText("1 of 20 opponents");
+  await expect(count).toHaveText("1 of 32 opponents");
   for (const side of ["yours", "opponent"])
     await expect(
       page.locator(`[data-practice-card="${side}-0"]`),
@@ -702,7 +702,7 @@ test("finds a matchup by cards without losing deck choices or starting a hidden 
   await clear.click();
   await expect(search).toBeFocused();
   await expect(choose(page)).toHaveValue("16");
-  await expect(count).toHaveText("20 of 20 opponents");
+  await expect(count).toHaveText("32 of 32 opponents");
   await expect(start).toBeEnabled();
   await search.fill('<script>alert("matchup")</script>');
   await expect(start).toBeDisabled();
@@ -758,7 +758,7 @@ test("practices against a saved opponent deck through inspection, restart and re
   const search = page.getByRole("searchbox", { name: "Find a matchup" });
   await search.fill("saved");
   await expect(page.locator("#practice-search-count")).toHaveText(
-    "3 of 20 opponents",
+    "3 of 32 opponents",
   );
   await expect(
     choose(page).locator('optgroup[label="AI opponents"]'),
@@ -774,7 +774,7 @@ test("practices against a saved opponent deck through inspection, restart and re
   await search.fill("battle deck 3");
   await expect(choose(page)).toHaveValue("19");
   await expect(page.locator("#practice-search-count")).toHaveText(
-    "1 of 20 opponents",
+    "1 of 32 opponents",
   );
   expect(await deck(page.locator('[data-practice-side="opponent"]'))).toEqual(
     before.decks[2],

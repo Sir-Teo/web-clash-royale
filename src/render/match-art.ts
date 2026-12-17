@@ -17,7 +17,7 @@ export class MatchArt {
     if (this.cards.has(id)) return false;
     this.cards.add(id);
     const before = this.sprites.size + this.buildings.size;
-    if (cardsForRules(this.version)[id]?.kind === "building") this.buildings.add(id);
+    if (id !== "goblin-drill" && id !== "goblin-cage" && cardsForRules(this.version)[id]?.kind === "building") this.buildings.add(id);
     collectSprites(this.sprites, id, this.version);
     return this.sprites.size + this.buildings.size !== before;
   }

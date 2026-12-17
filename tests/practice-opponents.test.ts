@@ -99,7 +99,7 @@ it("rejects missing practice choices instead of substituting another deck", () =
   const choices = practiceDeckChoices([STARTER_DECK]);
   expect(swapPracticeDecks(choices, "missing", 0)).toBeNull();
   expect(swapPracticeDecks(choices, "0", -1)).toBeNull();
-  expect(swapPracticeDecks(choices, "curated:0", 18)).toBeNull();
+  expect(swapPracticeDecks(choices, "curated:0", SOLO_OPPONENTS.length + 1)).toBeNull();
   expect(swapPracticeDecks(choices, "0", NaN)).toBeNull();
   expect(swapPracticeDecks([], "0", 0)).toBeNull();
 });
@@ -142,10 +142,10 @@ it("finds saved opponents by category and slot while retaining their source inde
   ]);
   expect(
     practiceOpponents("saved", roster).map((entry) => entry.index),
-  ).toEqual([17, 18, 19]);
+  ).toEqual([SOLO_OPPONENTS.length, SOLO_OPPONENTS.length + 1, SOLO_OPPONENTS.length + 2]);
   expect(
     practiceOpponents("battle deck 2", roster).map((entry) => entry.index),
-  ).toEqual([18]);
+  ).toEqual([SOLO_OPPONENTS.length + 1]);
 });
 
 it("finds a card across curated and saved opponents without merging their identities", () => {
@@ -153,9 +153,9 @@ it("finds a card across curated and saved opponents without merging their identi
   deck[0] = "sparky";
   const roster = practiceRoster([deck]);
   const matches = practiceOpponents("sparky", roster);
-  expect(matches.map((entry) => entry.index)).toEqual([16, 17]);
+  expect(matches.map((entry) => entry.index)).toEqual([16, SOLO_OPPONENTS.length]);
   expect(matches[0].opponent).toBe(SOLO_OPPONENTS[16]);
-  expect(matches[1].opponent).toBe(roster[17]);
+  expect(matches[1].opponent).toBe(roster[SOLO_OPPONENTS.length]);
 });
 
 it.each([

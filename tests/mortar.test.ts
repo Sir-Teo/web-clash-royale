@@ -74,7 +74,7 @@ describe("archived Mortar siege building", () => {
       gravity: 60,
       projectileArt: "catapult_projectile1",
     });
-    expect(CARDS).toHaveLength(74);
+    expect(CARDS).toHaveLength(124);
     expect(cardsForRules(78).mortar).toMatchObject({
       kind: "building",
       cost: 4,

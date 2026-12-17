@@ -153,7 +153,7 @@ describe("bundled game artwork", () => {
       );
     }
     for (const c of CARDS)
-      expect(existsSync(`public/assets/cards/${c.id}.png`), c.id).toBe(true);
+      expect(existsSync(c.portrait ? `public/assets/ui/cards/portrait-${c.portrait}.webp` : `public/assets/cards/${c.id}.png`), c.id).toBe(true);
   });
   it("preserves full source animations and every referenced UV polygon", () => {
     const manifest = json("public/assets/animations/manifest.json");

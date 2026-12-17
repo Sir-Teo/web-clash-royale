@@ -1,3 +1,4 @@
+import extra from "./apk-extra-profiles.json" with { type: "json" };
 import { rulesTable } from "./rules-table";
 import body from "./apk-body-settings.json" with { type: "json" };
 import defense from "./apk-defense-settings.json" with { type: "json" };
@@ -56,7 +57,12 @@ export function clonePosition(entity: Entity, center: Point, version: number): P
   };
 }
 export const cloneShield = (shield: number | undefined) => (shield ?? 0) > 0 ? 1 : 0;
+const liveDeploy: Partial<Record<CardId, number>> = { ...defense.deploy, ...body.deploy };
 const radii = rulesTable<string, number>({ ...collisionRadii.cards, heal: spirit.radius });
+for (const [id, profile] of Object.entries(extra.bodies)) {
+  radii.set(1, id, profile.radius);
+  liveDeploy[id as CardId] = profile.deploy;
+}
 radii.set(FURNACE_RULES, "furnace", mobileFurnace.radius);
 radii.set(SQUAD_RULES, "three-musketeers", squad.radius);
 function applyRadii(version: number, values: Record<string, number>) {
@@ -110,7 +116,6 @@ export function deploymentVisualDelay(id: CardId, index: number, count: number, 
   if (!row) return 0;
   return (Math.trunc(row.delayMs * index / count) % row.deployMs) / 1000;
 }
-const liveDeploy: Partial<Record<CardId, number>> = { ...defense.deploy, ...body.deploy };
 export function deploymentTime(id: CardId, rulesVersion = CURRENT_RULES): number {
   if (rulesVersion >= BODY_RULES) return liveDeploy[id] ?? DEPLOY_TIME;
   // DeployDelay is a visual group offset in the native client. Earlier browser
@@ -228,6 +233,17 @@ function deploymentLayout(
     return Array.from({ length: goblinGang.count }, (_, i) => ({
       x: point.x + ((i % 3) - 1) * width,
       y: point.y + (i < 3 ? forward : -forward) * 0.35,
+    }));
+  }
+  if (id === "royal-recruits") {
+    const left = Math.max(1, Math.min(3, point.x - 7.5));
+    return Array.from({ length: 6 }, (_, i) => ({ x: left + i * 2.8, y: point.y }));
+  }
+  if (id === "rascals" || id === "goblinstein") {
+    const forward = team === "blue" ? -1 : 1;
+    return Array.from({ length: count }, (_, i) => ({
+      x: point.x + (i && count === 3 ? (i === 1 ? -0.8 : 0.8) : 0),
+      y: point.y + (i ? -forward : forward) * 0.8,
     }));
   }
   const swarm = id === "bats";

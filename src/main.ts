@@ -3646,7 +3646,7 @@ function renderDeckBuilder(opener?: HTMLElement) {
         ["cost-asc", "Elixir: low to high"],
         ["cost-desc", "Elixir: high to low"],
         ["rarity", "Rarity: Common first"],
-        ["rarity-desc", "Rarity: Legendary first"],
+        ["rarity-desc", "Rarity: Champion first"],
         ["name", "Name: A to Z"],
       ] as const
     )

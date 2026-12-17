@@ -51,7 +51,7 @@ describe("playable card input boundaries", () => {
     expect(() => new Battle({ deck })).toThrow();
   });
   it("accepts the full collection while retaining spawned units only in the internal map", () => {
-    expect(CARDS).toHaveLength(74);
+    expect(CARDS).toHaveLength(124);
     expect([...PLAYABLE_CARD_IDS].sort()).toEqual(
       CARDS.map((card) => card.id).sort(),
     );

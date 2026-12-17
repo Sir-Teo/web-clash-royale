@@ -37,7 +37,7 @@ describe("solo opponents", () => {
     });
     try {
       const names = new Set<string>();
-      for (let seed = 1; seed <= 100; seed++) {
+      for (let seed = 1; seed <= SOLO_OPPONENTS.length * 20; seed++) {
         const first = soloOpponent(seed, "classic");
         expect(soloOpponent(seed, "classic")).toEqual(first);
         expect(soloOpponent(seed, "double")).toEqual(first);

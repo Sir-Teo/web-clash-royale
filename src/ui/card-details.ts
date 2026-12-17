@@ -1,3 +1,4 @@
+import { durations, isExtraSpell, pulses } from "../game/extra-spells";
 import wizards from "../game/apk-wizard-settings.json" with { type: "json" };
 import { specialAttacks } from "../game/special-attacks";
 import squad from "../game/apk-musketeers-settings.json" with { type: "json" };
@@ -428,6 +429,14 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
         ? "Each cast deals damage independently. Buried Teslas block new Poison applications."
         : "Damage lingers briefly after leaving the cloud. Buried Tesla blocks new Poison applications.",
     };
+  }
+  if (isExtraSpell(id)) {
+    return { stats: [
+      stat(id === "void" ? "Maximum damage per strike" : "Damage per hit", c.damage, "swords"),
+      ...(id === "earthquake" ? [stat("Building damage per hit", 286, "swords")] : []),
+      ...(id !== "barbarian-barrel" && pulses[id].length > 1 ? [stat("Hits", pulses[id].length, "swords")] : []),
+      stat("Duration", seconds(durations[id]), "timer"), radius, targets, cost,
+    ] };
   }
   if (c.kind === "spell") {
     const shot = directShot(id, version);

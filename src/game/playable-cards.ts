@@ -1,3 +1,4 @@
+import { EXTRA_CARDS, EXTRA_CHILDREN } from "./extra-card-ids";
 // Selectable cards only; spawned units remain internal to the simulation.
 export const PLAYABLE_CARD_IDS = [
   "knight",
@@ -74,9 +75,10 @@ export const PLAYABLE_CARD_IDS = [
   "graveyard",
   "clone",
   "mirror",
+  ...EXTRA_CARDS,
 ] as const;
 export type CardId =
-  (typeof PLAYABLE_CARD_IDS)[number] | "golemite" | "lava-pup";
+  (typeof PLAYABLE_CARD_IDS)[number] | (typeof EXTRA_CHILDREN)[number] | "golemite" | "lava-pup";
 
 const playableCards: ReadonlySet<string> = new Set(PLAYABLE_CARD_IDS);
 export const isPlayableCard = (value: unknown): value is CardId =>

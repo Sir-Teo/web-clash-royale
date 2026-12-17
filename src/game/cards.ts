@@ -1,3 +1,5 @@
+import extra from "./apk-extra-roster.json" with { type: "json" };
+import { EXTRA_CARDS } from "./extra-card-ids";
 import { rulesTable } from "./rules-table";
 import wizards from "./apk-wizard-settings.json" with { type: "json" };
 import direct from "./apk-direct-settings.json" with { type: "json" };
@@ -66,7 +68,7 @@ import golem from "./golem-data.json" with { type: "json" };
 import lavaHound from "./lava-hound-data.json" with { type: "json" };
 import apk from "./apk-card-settings.json" with { type: "json" };
 import production from "./apk-production-settings.json" with { type: "json" };
-import { APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, WIZARD_RULES, DEFENSE_RULES, DIRECT_RULES, GRAVEYARD_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES, LOG_RULES, CURRENT_RULES } from "./match-pacing";
+import { ROSTER_RULES, APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, WIZARD_RULES, DEFENSE_RULES, DIRECT_RULES, GRAVEYARD_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES, LOG_RULES, CURRENT_RULES } from "./match-pacing";
 import archivedStats from "./archived-card-stats.json" with { type: "json" };
 import archivedVitals from "./archived-card-vitals.json" with { type: "json" };
 import archivedSplash from "./archived-card-splash.json" with { type: "json" };
@@ -77,7 +79,7 @@ export interface Card {
   id: CardId;
   name: string;
   cost: number;
-  rarity: "Common" | "Rare" | "Epic" | "Legendary";
+  rarity: "Common" | "Rare" | "Epic" | "Legendary" | "Champion";
   portrait?: string;
   kind: "troop" | "spell" | "building";
   hp: number;
@@ -1223,8 +1225,10 @@ updateBodies(WIZARD_RULES, {
   "ice-wizard": { ...wizards.cards["ice-wizard"],
     description: "Chills nearby enemies on arrival. His splash attacks slow movement, attacks and troop production." },
 });
+for (const card of Object.values(extra.cards)) replaceCard(ROSTER_RULES, card as Card);
+export const ARCHIVED_CARDS = originalCards.map(card => CARD_MAP[card.id]);
 // Preserve collection order and exclude units that can only be summoned.
-export const CARDS = originalCards.map(card => CARD_MAP[card.id]);
+export const CARDS = [...ARCHIVED_CARDS, ...EXTRA_CARDS.map(id => CARD_MAP[id])];
 export const cardsForRules = roster.lookup();
 
 export const STARTER_DECK: CardId[] = [

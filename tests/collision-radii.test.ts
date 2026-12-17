@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { csvRows } from "../scripts/lib/csv.mjs";
-import { CARDS, CARD_MAP, cardsForRules } from "../src/game/cards";
+import { ARCHIVED_CARDS as CARDS, CARD_MAP, cardsForRules } from "../src/game/cards";
 import type { CardId } from "../src/game/cards";
 import { Battle } from "../src/game/engine";
 import type { Replay } from "../src/game/engine";

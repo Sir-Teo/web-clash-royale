@@ -1,3 +1,4 @@
+import extra from "./apk-extra-profiles.json" with { type: "json" };
 import { rulesTable } from "./rules-table";
 import { mirrorAmount } from "./mirror";
 import wizards from "./apk-wizard-settings.json" with { type: "json" };
@@ -85,7 +86,7 @@ function towerTraits(base: CombatTraits, profile: typeof crowns.king): CombatTra
 const kingTraits = towerTraits(TRAITS_BY_KEY["king-tower"], crowns.king);
 const princessTraits = towerTraits(TRAITS_BY_KEY["princess-tower"], crowns.princess);
 
-const traits = rulesTable(TRAITS_BY_KEY);
+const traits = rulesTable<string, CombatTraits>({ ...TRAITS_BY_KEY, ...extra.combat });
 function applyTimings(
   version: number,
   timings: Record<string, { windup: number; projectileSpeed?: number; sight?: number; ignoresKnockback?: boolean }>,
@@ -156,6 +157,6 @@ const oldShields = {
 };
 /** Starting shields are separate from troop body health. */
 export function cardShieldHitpoints(id: CardId, version = CURRENT_RULES): number {
-  if (id !== "dark-prince" && id !== "guards") return 0;
+  if (id !== "dark-prince" && id !== "guards") return extra.bodies[id as keyof typeof extra.bodies]?.shield ?? 0;
   return (version >= CHARGE_RULES ? melee.shields : oldShields)[id];
 }

@@ -32,7 +32,7 @@ describe("card collection browsing", () => {
       (card) => card.kind === "troop" && card.cost === 4,
     )
       .map((card) => card.name)
-      .sort((a, b) => a.localeCompare(b));
+      .sort((a, b) => a.localeCompare(b, "en", { ignorePunctuation: true, sensitivity: "base" }));
     for (const order of ["cost-asc", "cost-desc"] as const)
       expect(
         collectionCards({ kind: "troop", cost: 4, order }).map((c) => c.name),
@@ -48,14 +48,14 @@ describe("card collection browsing", () => {
           (cards[i].cost - cards[i - 1].cost) * (order === "cost-asc" ? 1 : -1),
         ).toBeGreaterThanOrEqual(0);
       expect(cards[0].id).toBe(
-        order === "cost-asc" ? "fire-spirits" : "three-musketeers",
+        order === "cost-asc" ? "electro-spirit" : "three-musketeers",
       );
     }
   });
   it("sorts by name and leaves the source roster and default order intact", () => {
     const original = structuredClone(CARDS);
-    expect(collectionCards({ order: "name" })[0].name).toBe("Archers");
-    expect(collectionCards({ order: "name" }).at(-1)!.name).toBe("Zap");
+    expect(collectionCards({ order: "name" })[0].name).toBe("Archer Queen");
+    expect(collectionCards({ order: "name" }).at(-1)!.name).toBe("Zappies");
     collectionCards({ order: "cost-desc" });
     collectionCards({ order: "rarity" });
     collectionCards({ order: "rarity-desc" });
@@ -70,22 +70,39 @@ describe("card collection browsing", () => {
       "spear-goblins",
       "goblin-gang",
       "dart-goblin",
+      "goblin-cage",
+      "goblin-demolisher",
       "goblin-hut",
+      "goblin-curse",
       "goblin-barrel",
+      "goblin-drill",
+      "goblin-giant",
+      "goblin-machine",
+      "goblinstein",
     ]);
   });
   it("combines rarity ordering with cost and kind filters", () => {
     expect(ids({ kind: "spell", cost: 3, order: "rarity" })).toEqual([
       "arrows",
+      "royal-delivery",
+      "earthquake",
       "clone",
       "goblin-barrel",
       "tornado",
+      "vines",
     ]);
   });
   it("puts higher rarities first while keeping elixir and name order within each tier", () => {
     expect(ids({ search: "goblin", order: "rarity-desc" })).toEqual([
+      "goblinstein",
+      "goblin-machine",
+      "goblin-curse",
       "goblin-barrel",
+      "goblin-drill",
+      "goblin-giant",
       "dart-goblin",
+      "goblin-cage",
+      "goblin-demolisher",
       "goblin-hut",
       "goblins",
       "spear-goblins",
@@ -97,7 +114,10 @@ describe("card collection browsing", () => {
       "clone",
       "goblin-barrel",
       "tornado",
+      "vines",
+      "earthquake",
       "arrows",
+      "royal-delivery",
     ]);
   });
   it("treats whitespace as an empty search and retains every eligible card", () => {

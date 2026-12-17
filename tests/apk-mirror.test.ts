@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STEP, type Team } from "../src/game/engine";
-import { CARD_MAP, CARDS, type CardId } from "../src/game/cards";
+import { CARD_MAP, ARCHIVED_CARDS as CARDS, type CardId } from "../src/game/cards";
 import { mirrorAmount } from "../src/game/mirror";
 import { towerDamageForecast } from "../src/game/king-damage";
 import { chargedAttackDamage } from "../src/game/charge";

@@ -1,3 +1,4 @@
+import { durations, isExtraSpell, pulses, type ExtraSpell } from "./extra-spells";
 import { TroopSeparation } from "./troop-separation";
 import { TeamSpatialIndex } from "./team-spatial-index";
 import wizards from "./apk-wizard-settings.json" with { type: "json" };
@@ -135,6 +136,10 @@ export interface Point {
   y: number;
 }
 export interface Entity extends Point {
+  goblinCurseUntil?: number;
+  specialAt?: number;
+  combo?: number;
+  comboTarget?: number;
   mirrorBoost?: true;
   id: number;
   team: Team;
@@ -325,7 +330,8 @@ export interface AreaEffect extends Point {
     | "tornado"
     | "graveyard"
     | "clone"
-    | "ice-golem";
+    | "ice-golem"
+    | ExtraSpell;
   radius: number;
   duration: number;
   remaining: number;
@@ -1098,6 +1104,8 @@ export class Battle {
           "arrows",
         ]),
     ];
+    if (r && (r.actions.some(a => !this.cards[a.card]) || [...this.deck, ...this.enemyDeck].some(id => !this.cards[id])))
+      throw new Error("Card unavailable in this replay version.");
     if (!validDeck(this.deck) || !validDeck(this.enemyDeck))
       throw new Error("A deck must contain eight unique valid cards.");
     this.ai = !r && (options.ai ?? true);
@@ -1178,10 +1186,10 @@ export class Battle {
       return { ok: false, reason: "Unknown card." };
     const c = this.cards[id];
     if (c.kind === "spell") {
-      if (id === "log" && (team === "blue" ? y < 17.5 : y > 14.5))
+      if ((id === "log" || id === "barbarian-barrel" || id === "royal-delivery") && (team === "blue" ? y < 17.5 : y > 14.5))
         return {
           ok: false,
-          reason: "Deploy The Log on your side of the arena.",
+          reason: `Deploy ${c.name} on your side of the arena.`,
         };
       return { ok: true, reason: "" };
     }
@@ -1202,7 +1210,7 @@ export class Battle {
       }
     }
     if (
-      id !== "miner" &&
+      id !== "miner" && id !== "goblin-drill" &&
       ((team === "blue" && y < (enemyPrincess ? 17.8 : 11.5)) ||
         (team === "red" && y > (enemyPrincess ? 14.2 : 20.5)))
     )
@@ -1222,6 +1230,7 @@ export class Battle {
   }
   cardCost(team: Team, id: CardId): number | null {
     const resolved = this.cardForPlay(team, id);
+    if (id === "spirit-empress" && this.players[team].elixir < 6) return 3;
     return resolved
       ? this.cards[resolved].cost + (id === "mirror" ? mirror.surcharge : 0)
       : null;
@@ -1283,6 +1292,12 @@ export class Battle {
     if (played === "mirror") this.emitAudio("cast", team, "mirror");
     if (id !== "heal" || c.kind === "spell") this.emitAudio("cast", team, id);
     if (c.kind === "spell") {
+      if (isExtraSpell(id)) {
+        const duration = durations[id];
+        this.areas.push({ id: this.nextId++, team, card: id, x, y, duration, remaining: duration,
+          radius: c.radius!, ...(boosted && { mirrorBoost: true as const }) });
+        return { ok: true, reason: "" };
+      }
       if (id === "rage" && this.rulesVersion >= RAGE_RULES) {
         this.dropRage(team, x, y, 0, boosted);
         return { ok: true, reason: "" };
@@ -1422,6 +1437,9 @@ export class Battle {
         this.spawn(
           id === "goblin-gang"
             ? goblinGangCharacter(index, this.rulesVersion)
+            : id === "rascals" && index > 0 ? "rascal-girl"
+            : id === "goblinstein" && index > 0 ? "goblinstein-doctor"
+            : id === "spirit-empress" && cost === 3 ? "merge-maiden-normal"
             : unitId,
           team,
           point.x,
@@ -1473,6 +1491,7 @@ export class Battle {
       unit.damage = mirrorAmount(c.damage, true);
       if (meta.decayStep !== undefined) unit.decayStep = (hp / c.lifetime!) * STEP;
     }
+    if (id === "phoenix-egg") unit.speed = 0;
     if (squadSlot !== undefined) unit.squadSlot = squadSlot;
     const entity = this.rulesVersion < 64 ? replayEntity(unit, this.rulesVersion, c.count) : unit;
     // Keep death children out of every targeting, area and impact list for
@@ -2089,6 +2108,56 @@ export class Battle {
     if (this.tick === this.replayDuration) this.applyReplayActions();
   }
   readonly #poisonLevels: boolean[] = [];
+  private extraSpellTick(area: AreaEffect, id: ExtraSpell) {
+    const age = area.duration - area.remaining;
+    const index = area.spawnIndex ?? 0;
+    const at = pulses[id][index];
+    if (at === undefined || age + 1e-8 < at) return;
+    area.spawnIndex = index + 1;
+    const card = this.cards[id];
+    const barrel = id === "barbarian-barrel";
+    const y = area.y + (barrel ? (area.team === "blue" ? -4.5 : 4.5) * at : 0);
+    const point = { x: area.x, y };
+    const targets = this.entities.filter(e => e.team !== area.team && e.hp > 0 &&
+      (!e.air || card.hitsAir) && !e.dash && (!this.isHidden(e) || id === "earthquake") &&
+      (!barrel || !area.struck?.includes(e.id)) &&
+      distLe(e.x, e.y, area.x, y, area.radius + e.radius));
+    if (id === "vines") {
+      targets.sort((a, b) => b.hp - a.hp || a.id - b.id);
+      targets.splice(3);
+    }
+    for (const e of targets) {
+      const tower = e.kind === "tower";
+      let damage = card.damage;
+      if (barrel) (area.struck ??= []).push(e.id);
+      if (id === "earthquake") damage = tower ? 48 : e.kind === "building" ? 286 : damage;
+      if (id === "void") {
+        const tier = targets.length === 1 ? 0 : targets.length <= 4 ? 1 : 2;
+        damage = (tower ? [97, 51, 35] : [696, 307, 153])[tier];
+      }
+      if (id === "giant-snowball" && tower) damage = 45;
+      if (id === "vines" && tower) damage = 35;
+      if (id === "goblin-curse") {
+        if (tower) damage = 10;
+        if (e.kind === "troop") e.goblinCurseUntil = this.time + 1;
+      }
+      this.hurt(e, mirrorAmount(damage, area.mirrorBoost), false, id === "earthquake");
+      if (e.hp <= 0) continue;
+      if (id === "vines") {
+        e.stun = Math.max(e.stun, 2);
+        this.interruptAttackForStun(e);
+      }
+      if (id === "earthquake" && e.kind === "troop") this.chill(e, 1);
+      if (id === "giant-snowball") {
+        this.chill(e, 3);
+        if (e.kind === "troop") this.knockback(e, point, 1.8);
+      }
+    }
+    this.emit("hit", area.team, area.x, y, id, card.damage);
+    if (id === "royal-delivery" || (barrel && index === pulses[id].length - 1))
+      this.spawn(barrel ? "barbarians" : "royal-recruits", area.team, area.x,
+        clamp(y, 0.8, 31.2), true, 0.25, { boosted: area.mirrorBoost });
+  }
   private updateAreas() {
     // A death can append a cloud while another area is taking its turn.
     let firstExpired = -1;
@@ -2100,6 +2169,10 @@ export class Battle {
       const age = area.duration - remaining;
       advanceAreaClock(area);
       if (!area.remaining && firstExpired < 0) firstExpired = i;
+      if (isExtraSpell(area.card)) {
+        this.extraSpellTick(area, area.card);
+        continue;
+      }
       if (area.card === "ice-golem") {
         const targets = this.stepActive
           ? area.team === "blue"
@@ -4898,6 +4971,8 @@ export class Battle {
     if (e.hp > 0) return;
     e.hp = 0;
     this.markStepEntityDead(e);
+    if (e.goblinCurseUntil && e.goblinCurseUntil >= this.time)
+      this.spawn("goblins", e.team === "blue" ? "red" : "blue", e.x, e.y, true, 0.5, { onDeath: true });
     this.cancelAudio(e);
     this.emitAudio("death", e.team, audioProfile(e), e.id);
     this.emit("death", e.team, e.x, e.y, e.card);

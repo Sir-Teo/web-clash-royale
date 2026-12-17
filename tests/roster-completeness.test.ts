@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { csvRows } from "../scripts/lib/csv.mjs";
-import { ARCHIVED_CARD_MAP, CARDS } from "../src/game/cards";
+import { ARCHIVED_CARD_MAP, ARCHIVED_CARDS as CARDS } from "../src/game/cards";
 
 const portraits = JSON.parse(
   readFileSync("public/assets/ui/cards/cards.json", "utf8"),

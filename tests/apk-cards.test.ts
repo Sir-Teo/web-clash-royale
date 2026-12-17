@@ -5,7 +5,7 @@ import manifest from "../reference/client/apk-card-manifest.json";
 import spirit from "../src/game/apk-spirit-settings.json";
 import settings from "../src/game/apk-card-settings.json";
 import { Battle } from "../src/game/engine";
-import { CARD_MAP, CARDS, cardsForRules, type CardId } from "../src/game/cards";
+import { CARD_MAP, ARCHIVED_CARDS as CARDS, cardsForRules, type CardId } from "../src/game/cards";
 import { combatTraits } from "../src/game/combat";
 import { deploymentPositions } from "../src/game/deployment";
 import { applySnapshot, snapshot } from "../src/network/perspective";

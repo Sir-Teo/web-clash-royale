@@ -529,7 +529,7 @@ describe("current card detail stats", () => {
 
   it("keeps shield statistics out of cards that have no starting shield", () => {
     for (const card of CARDS.filter(
-      (c) => !["guards", "dark-prince"].includes(c.id),
+      (c) => !["guards", "dark-prince", "royal-recruits"].includes(c.id),
     )) {
       expect(rows(card.id)).not.toHaveProperty("Shield hitpoints");
       expect(rows(card.id)).not.toHaveProperty("Shield per troop");

@@ -37,7 +37,7 @@ describe("archived Elixir Collector", () => {
       actionFrame: 29, fps: 30, frames: 35,
       collectSound: "sound_elixircollector_get",
     });
-    expect(CARDS).toHaveLength(74);
+    expect(CARDS).toHaveLength(124);
     expect(cardsForRules(69)["elixir-collector"]).toMatchObject({
       kind: "building", rarity: "Rare", cost: 6,
       hp: 1485, damage: 0, range: 0, lifetime: 70,

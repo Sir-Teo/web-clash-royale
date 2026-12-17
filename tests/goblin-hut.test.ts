@@ -37,7 +37,7 @@ describe("archived Goblin Hut", () => {
       spawnCharacter: "SpearGoblin", spawnCharacterLevelIndex: 2,
       spawnRadius: 0.4, fps: 30, frames: 5245,
     });
-    expect(CARDS).toHaveLength(74);
+    expect(CARDS).toHaveLength(124);
     expect(cardsForRules(69)["goblin-hut"]).toMatchObject({
       kind: "building", rarity: "Rare", cost: 4, hp: 1792,
       damage: 0, lifetime: 60,

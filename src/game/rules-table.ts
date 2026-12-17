@@ -28,7 +28,10 @@ export function rulesTable<K extends string, V>(initial: Record<K, V>) {
       // Undo newer edits in reverse, including repeated writes within a release.
       const result = { ...live };
       let i = versions.length - 1;
-      for (; versions[i] > version; i--) result[keys[i]] = previous[i];
+      for (; versions[i] > version; i--) {
+        if (previous[i] === undefined) delete result[keys[i]];
+        else result[keys[i]] = previous[i];
+      }
       (cache ??= Array(CURRENT_RULES + 1)).fill(result, versions[i], versions[i + 1]);
       return result;
     };

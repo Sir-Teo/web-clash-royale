@@ -1,3 +1,4 @@
+import { EXTRA_CARDS, EXTRA_CHILDREN } from "../game/extra-card-ids";
 import { spiritHealing } from "../game/spirit-healing";
 import archivedHeal from "../game/heal-data.json" with { type: "json" };
 import * as T from "three";
@@ -82,6 +83,12 @@ function ensureEffectMaps() {
     DEATH_EFFECT_MAP[key] = key as DeathEffect;
   // Use the shared small-troop effects until the SC5 emitters are available.
   DEPLOYMENT_EFFECT_MAP.heal = DEPLOYMENT_EFFECT_MAP["ice-spirit"];
+  for (const id of [...EXTRA_CARDS, ...EXTRA_CHILDREN]) {
+    if (["void", "vines", "goblin-curse", "earthquake", "giant-snowball", "barbarian-barrel", "royal-delivery"].includes(id)) continue;
+    const source = id === "goblin-cage" || id === "goblin-drill" ? "cannon" : "knight";
+    DEATH_EFFECT_MAP[id] = DEATH_EFFECT_MAP[source];
+    DEPLOYMENT_EFFECT_MAP[id] = DEPLOYMENT_EFFECT_MAP[source];
+  }
   DEATH_EFFECT_MAP.heal = DEATH_EFFECT_MAP["ice-spirit"];
 }
 

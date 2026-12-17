@@ -12,7 +12,7 @@ export const overWater = (x: number, y: number) =>
 
 export const riverJump = motion.jump;
 export function canJumpRiver(card: Entity["card"], version = CURRENT_RULES) {
-  return card === "hog-rider" ||
+  return card === "hog-rider" || card === "royal-hogs" || card === "ram-rider" ||
     (version >= RIVER_JUMP_RULES && (card === "prince" || card === "dark-prince"));
 }
 

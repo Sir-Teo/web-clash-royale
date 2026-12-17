@@ -1,10 +1,12 @@
+import extra from "./apk-extra-profiles.json" with { type: "json" };
 import type { Entity } from "./battle-core";
 import body from "./apk-body-settings.json" with { type: "json" };
 
 const emptyCoordinates = new Float64Array(0);
 const emptyMask = new Uint32Array(0);
 const emptyCells = new Int8Array(0);
-const mass: Readonly<Record<string, number>> = Object.assign(Object.create(null), body.mass);
+const mass: Readonly<Record<string, number>> = Object.assign(Object.create(null), body.mass,
+  Object.fromEntries(Object.entries(extra.bodies).map(([id, b]) => [id, b.mass])));
 
 const cell = (n: number) => n <= 0 ? 0 : n >= 31 ? 31 : n | 0;
 const boundX = (x: number) => x < 0.5 ? 0.5 : x > 17.5 ? 17.5 : x;

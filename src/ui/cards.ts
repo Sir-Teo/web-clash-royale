@@ -106,13 +106,15 @@ export class NativeCards {
       let next = -2;
       for (const { id, portrait } of CARDS) {
         if (!portrait) continue;
+        // New cards share the same portrait frame in the archived SVG.
+        data.portraits[id] ??= { ...data.portraits.knight, name: id };
         const slot = data.portraits[id].shape;
         const original = data.shapes[slot];
         const replacement = {
           ...original,
           polygons: original.polygons?.map(p => ({ ...p, file: `portrait-${portrait}.webp` })),
         };
-        if (this.preloadPortraits) activeShapes[slot] = replacement;
+        if (this.preloadPortraits) activeShapes[next] = replacement;
         this.portraitShapes.set(portrait, next);
         data.shapes[next--] = replacement;
       }

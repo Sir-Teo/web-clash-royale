@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { HandReveal } from "../src/ui/cards";
-import { CARDS } from "../src/game/cards";
+import { ARCHIVED_CARDS as CARDS } from "../src/game/cards";
 import { textureMatrix } from "../src/ui/native";
 import { parseSC } from "../scripts/lib/sc.mjs";
 import { csvRows } from "../scripts/lib/csv.mjs";

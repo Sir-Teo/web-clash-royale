@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import * as T from "three";
 import { Battle } from "../src/game/engine";
-import { CARDS } from "../src/game/cards";
+import { ARCHIVED_CARDS as CARDS } from "../src/game/cards";
 import {
   snapshot,
   perspective,

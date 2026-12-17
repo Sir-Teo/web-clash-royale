@@ -17,7 +17,7 @@ import { stageCard } from "./fixtures/hand";
 import { archivedBattle } from "./helpers/archived-battle";
 
 it("covers every troop and child with the package mass, radius and deploy time", () => {
-  const troops = Object.values(CARD_MAP).filter(c => c.kind === "troop");
+  const troops = Object.values(cardsForRules(96)).filter(c => c.kind === "troop");
   expect(Object.keys(body.mass).sort()).toEqual(troops.map(c => c.id).sort());
   for (const { id } of troops) {
     const key = id as keyof typeof body.mass;
@@ -25,7 +25,7 @@ it("covers every troop and child with the package mass, radius and deploy time",
     expect(deploymentRadius(id), id).toBe(manifest.collisionRadii[key]);
     expect(deploymentTime(id), id).toBe(id === "golem" ? 3 : id === "princess" ? 1.2 : 1);
   }
-  for (const { id } of Object.values(CARD_MAP)) {
+  for (const { id } of Object.values(cardsForRules(96))) {
     if (id !== "princess") expect(deploymentTime(id), id).toBe(deploymentTime(id, 91));
   }
 });
@@ -136,7 +136,7 @@ for (const team of ["blue", "red"] as const) {
     const ticks = Math.round(deploymentTime(id) * TICKS_PER_SECOND);
     for (const e of units) {
       expect(e.deploy).toBe(deploymentTime(id));
-      expect(!!e.nativePendingRange, e.card).toBe(Object.hasOwn(manifest.projectileSpeeds, e.card));
+      expect(!!e.nativePendingRange, e.card).toBe(!!combatTraits(e).projectile);
     }
     for (let i = 1; i < ticks; i++) b.step();
     for (const e of units) expect(e.deploy).toBeCloseTo(1 / TICKS_PER_SECOND, 10);

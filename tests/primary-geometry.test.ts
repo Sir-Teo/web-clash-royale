@@ -6,7 +6,7 @@ import type { CardId } from "../src/game/cards";
 import { primaryCandidateVisible, primaryViewerProfile, CROWN_SIGHT_EXTRA } from "../src/game/primary-geometry";
 import { buildingLureTarget } from "../src/game/building-lure";
 import { meleeInterceptTarget } from "../src/game/melee-intercept";
-import { CARD_MAP } from "../src/game/cards";
+import { CARD_MAP, cardsForRules } from "../src/game/cards";
 import { snapshot, perspective } from "../src/network/perspective";
 import historical from "./fixtures/primary-geometry-rules29-golden.json";
 
@@ -53,6 +53,7 @@ it("shares package sight defaults across the roster and retains archived clippin
     if (card.kind === "spell") continue;
     const profile = primaryViewerProfile({ card: card.id });
     if (card.kind === "building") expect(profile, card.id).toEqual({ rear: 0, side: 0 });
+    if (!cardsForRules(75)[card.id]) continue;
     const prior = primaryViewerProfile({ card: card.id }, 75);
     expect(prior, card.id).toEqual(card.id === "golem" ? { rear: 2, side: 2 } : profile);
   }

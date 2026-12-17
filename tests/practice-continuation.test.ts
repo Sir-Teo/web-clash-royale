@@ -10,6 +10,7 @@ import {
   swapPracticeDecks,
 } from "../src/ui/practice-opponents";
 
+const temporaryIndex = SOLO_OPPONENTS.length + 3;
 const decks = [STARTER_DECK, PRESETS[1].deck, PRESETS[2].deck];
 const practice = (): PracticeOpponent => ({
   name: "Outside Rival",
@@ -37,7 +38,7 @@ it("keeps an unlisted recorded opponent as a temporary choice instead of replaci
   const result = continuedPracticeChoices(source, decks, 2);
   expect(result).toEqual({
     playerChoice: "2",
-    opponentIndex: 20,
+    opponentIndex: temporaryIndex,
     previousDeck: {
       name: source.name,
       style: source.style,
@@ -108,29 +109,29 @@ it("appends the temporary choice to both sides without moving any regular identi
   const source = practice();
   const roster = practiceRoster(decks, source);
   const choices = practiceDeckChoices(decks, source);
-  expect(roster.slice(0, 20)).toEqual(practiceRoster(decks));
-  expect(choices.slice(0, 20)).toEqual(practiceDeckChoices(decks));
-  expect(roster).toHaveLength(21);
-  expect(choices).toHaveLength(21);
-  expect(choices[20]).toMatchObject({
+  expect(roster.slice(0, temporaryIndex)).toEqual(practiceRoster(decks));
+  expect(choices.slice(0, temporaryIndex)).toEqual(practiceDeckChoices(decks));
+  expect(roster).toHaveLength(temporaryIndex + 1);
+  expect(choices).toHaveLength(temporaryIndex + 1);
+  expect(choices[temporaryIndex]).toMatchObject({
     value: "previous",
     name: source.name,
-    opponentIndex: 20,
+    opponentIndex: temporaryIndex,
     previous: true,
     deck: source.deck,
   });
-  expect(swapPracticeDecks(choices, "curated:7", 20)).toEqual({
+  expect(swapPracticeDecks(choices, "curated:7", temporaryIndex)).toEqual({
     playerChoice: "previous",
     opponentIndex: 7,
   });
   expect(swapPracticeDecks(choices, "previous", 7)).toEqual({
     playerChoice: "curated:7",
-    opponentIndex: 20,
+    opponentIndex: temporaryIndex,
   });
   source.deck.reverse();
-  expect(roster[20].deck).not.toEqual(source.deck);
-  expect(choices[20].deck).not.toEqual(source.deck);
-  expect(roster[20].deck).not.toBe(choices[20].deck);
+  expect(roster[temporaryIndex].deck).not.toEqual(source.deck);
+  expect(choices[temporaryIndex].deck).not.toEqual(source.deck);
+  expect(roster[temporaryIndex].deck).not.toBe(choices[temporaryIndex].deck);
 });
 
 it("finds the temporary opponent by name, category and card while retaining its source index", () => {
@@ -138,7 +139,7 @@ it("finds the temporary opponent by name, category and card while retaining its 
   for (const query of ["outside rival", "previous practice", "recorded rocket"])
     expect(
       practiceOpponents(query, roster).map((entry) => entry.index),
-    ).toEqual([20]);
+    ).toEqual([temporaryIndex]);
 });
 
 it("keeps a distinct temporary identity even when its cards duplicate a regular deck", () => {
@@ -149,14 +150,14 @@ it("keeps a distinct temporary identity even when its cards duplicate a regular 
       ...source,
       selection: {
         playerChoice: "curated:7",
-        opponentIndex: 20,
+        opponentIndex: temporaryIndex,
         previousDeck: source,
       },
     },
     decks,
     2,
   );
-  expect(result.opponentIndex).toBe(20);
+  expect(result.opponentIndex).toBe(temporaryIndex);
   expect(result.previousDeck!.deck).toEqual(SOLO_OPPONENTS[7].deck);
   expect(
     swapPracticeDecks(choices, result.playerChoice, result.opponentIndex),
@@ -169,14 +170,14 @@ it.each(["Shared deck", "Recorded deck", "Shared replay"] as const)(
     const source = { ...practice(), category };
     const roster = practiceRoster(decks, source);
     const choices = practiceDeckChoices(decks, source);
-    expect(roster[20].category).toBe(category);
-    expect(choices[20].category).toBe(category);
+    expect(roster[temporaryIndex].category).toBe(category);
+    expect(choices[temporaryIndex].category).toBe(category);
     expect(
       practiceOpponents(category, roster).map((entry) => entry.index),
-    ).toEqual([20]);
-    expect(swapPracticeDecks(choices, "previous", 19)).toEqual({
+    ).toEqual([temporaryIndex]);
+    expect(swapPracticeDecks(choices, "previous", temporaryIndex - 1)).toEqual({
       playerChoice: "2",
-      opponentIndex: 20,
+      opponentIndex: temporaryIndex,
     });
   },
 );

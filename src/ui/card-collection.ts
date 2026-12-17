@@ -30,6 +30,7 @@ const rarityRank: Record<Card["rarity"], number> = {
   Rare: 1,
   Epic: 2,
   Legendary: 3,
+  Champion: 4,
 };
 
 export function collectionCards({
