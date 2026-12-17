@@ -1,26 +1,30 @@
 import type { Entity, Point, Team } from "./engine";
 import { CURRENT_RULES } from "./match-pacing";
-import { logForRules, rollingRange } from "./log-roll";
+import { logForRules, logOverlaps, rollingRange } from "./log-roll";
 export { logSpellProjectile } from "./log-roll";
 
 /** Full swept rolling corridor against a fixed body, after the landing. */
-export function logSpellContains(team: Team, point: Point, body: Entity, version = CURRENT_RULES) {
+export function logSpellContains(
+  team: Team,
+  point: Point,
+  body: Entity,
+  version = CURRENT_RULES,
+) {
   const log = logForRules(version);
   const direction = team === "blue" ? -1 : 1;
   const landing = point.y + direction * log.launchMinimumDistance;
   const range = rollingRange(team, landing, log.rollingRange);
   const end = landing + direction * range;
-  return (
-    range > 0 &&
-    Math.abs(body.x - point.x) < log.collisionHalfWidth + body.radius &&
-    body.y >= Math.min(landing, end) - log.collisionRadius - body.radius &&
-    body.y <= Math.max(landing, end) + log.collisionRadius + body.radius
-  );
+  return range > 0 && logOverlaps(log, body, point.x, landing, end);
 }
 
 /** Body centers and overlapping horizontal intervals supply legal lanes.
  * Each body supplies landing positions at its front, center and rear. */
-export function logCandidatePoints(team: Team, bodies: readonly Entity[], version = CURRENT_RULES) {
+export function logCandidatePoints(
+  team: Team,
+  bodies: readonly Entity[],
+  version = CURRENT_RULES,
+) {
   const log = logForRules(version);
   const direction = team === "blue" ? -1 : 1;
   const points = new Map<number, Point>();

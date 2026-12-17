@@ -146,6 +146,18 @@ describe("native Log spell", () => {
     expect(match.projectiles).toHaveLength(0);
   });
 
+  it.each([84, 85])("keeps moving paths and exact lane edges under rules %i", version => {
+    const shot = logSpellProjectile("red", { x: 4, y: 6 }, version);
+    const target = battle().entities.find(e => e.team === "blue" && !e.king)!;
+    // Exact lateral tangency misses. A moving body just inside the edge hits.
+    Object.assign(target, { x: 5, y: 9, radius: 0.4 });
+    const path = Array.from({ length: 20 }, () => ({ x: 5 - 1e-10, y: 9 }));
+    for (const [projectile, step] of [[shot, 16], [rollingLog(shot), 1]] as const) {
+      expect(projectileDamagePackets(target, [projectile])).toHaveLength(0);
+      expect(projectileDamagePackets(target, [projectile], undefined, path)[0].step).toBe(step);
+    }
+  });
+
   it("pins both projectile stages, portrait, sounds and authored effects", () => {
     const manifest = JSON.parse(
       readFileSync("reference/client/log-manifest.json", "utf8"),

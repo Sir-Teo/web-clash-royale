@@ -3,7 +3,7 @@ import { COMBAT_STEP } from "./combat";
 import type { Entity, Point, Projectile } from "./engine";
 import { specialAttacks } from "./special-attacks";
 import { touchesSegment } from "./projectile-contact";
-import { logForShot, logHit, rollingLog } from "./log-roll";
+import { logForShot, logHit, logOverlaps, rollingLog, rollingRange } from "./log-roll";
 
 export interface DamagePacket {
   step: number;
@@ -47,6 +47,17 @@ function collectOneProjectile(
     return;
   const rolling = isRollingStyle(style);
   const logLaunch = style === "log-launch";
+  // Reject static misses before constructing a rolling child or walking its
+  // ticks. Keep the exact step test at rounded edges and for moving bodies.
+  if (!path && (logLaunch || style === "log")) {
+    const log = logForShot(p);
+    if (logLaunch) {
+      const range = rollingRange(p.team, p.ty, log.rollingRange);
+      const end = p.ty + (p.team === "blue" ? -range : range);
+      if (!logOverlaps(log, target, p.tx, p.ty, end, 1e-8)) return;
+    } else if ((p.flight?.x ?? p.x) === p.tx && !p.homing &&
+      !logOverlaps(log, target, p.x, p.flight?.y ?? p.y, p.ty, 1e-8)) return;
+  }
   // Fast reject non-rolling single-target projectiles aimed at another entity.
   if (!rolling && !logLaunch && p.splash <= 0 && p.target !== target.id) return;
 
