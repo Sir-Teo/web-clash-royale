@@ -39,7 +39,7 @@ That snapshot already belongs to the host page, so it needs no further copy.
 ## Native SVG UI & bundle delivery
 
 - **Retained SVG trees** (`src/ui/native.ts`): Reuses existing SVG DOM across animation frames (97.3% fewer SVG rebuilds, 96.0% fewer created elements across elixir, intro, HUD, and ending timelines) with frozen shape/style caches and a shared 4-decode image queue (`src/ui/native-assets.ts`).
-- **Sound effects bypass media sessions** (`src/game/audio.ts`): A gesture-unlocked Web Audio mixer shares in-flight decodes and retains up to 16 MiB of decoded effects. The opening preloads up to three effects at a time for the active decks to keep cold decoding out of attack and deployment timing. Short cues no longer enter WebKit's Now Playing media-session scans; music still streams independently. Effect playback speed uses resampling, so changing replay speed also changes the pitch of effects. Music retains its existing pitch behavior.
+- **Sound effects bypass media sessions** (`src/game/audio.ts`). A gesture unlocks Web Audio. Playback and background loading share in-flight decodes and a 16 MiB cache of decoded effects. Up to three clips load at once. Selection and deployment sounds for visible hands come first. The online loader waits for the first authoritative snapshot and skips the hidden deck. Artwork and sound use the same summoned units. Music streams separately. Resampling changes the pitch of effects at different replay speeds.
 - The match worker and the page import one hashed simulation module in production. The worker still runs in its own JavaScript context. In a rules 84 build this reduced the worker entry from 224,962 to 6,589 bytes. Total JavaScript in `dist/assets` fell from 1,629,475 to 1,411,455 bytes (476,943 to 413,229 bytes when each file was gzipped separately). These are release sizes, including modules used only in multiplayer.
 - The lobby imports `ai` (68.1 kB) on first solo play and `card-details` (16.5 kB) on first inspection. This avoids evaluating both modules during an idle visit. The service worker still caches the files for offline play. Multiplayer loads `peer-client` (44.4 kB) on demand.
 - `scripts/lib/pack-data.ts` compacts and lazily hydrates large static JSON tables (`destruction-data.json`, `combat-audio-data.json`, `death-audio-data.json`, `combat-data.json`, `placement-bounds-data.json`, `charge-marker-data.json`, `screen-shake-data.json`, and all 8 filter timelines) so cold lobby startup parses none of them eagerly.
@@ -237,6 +237,10 @@ and 75 ms, respectively.
 Desktop Chromium under SwiftShader also completed and replayed a full match,
 but its slowest drop-to-render was about 543 ms. These are individual runs
 on a shared host, not device-wide performance guarantees.
+
+The warmup budget counts cached hits and new buffers together. The loader remembers the sizes of clips that exceeded the remaining space, so resuming the same match can skip them. An actual play can still fetch a deferred clip and evict a less recently used one. The limit applies to retained effects. In-flight decodes and playing sources may temporarily use more memory.
+
+A 48 kHz Web Audio stress test used seed 18 with Furnace, Three Musketeers, Dark Prince, Ice Wizard, Bowler, Sparky, Lumberjack and Balloon against Electro Wizard, Valkyrie, Inferno Tower, Prince, Elite Barbarians, Wizard, P.E.K.K.A and Princess. Chromium and WebKit each decoded 147 clips on the opening and another 147 on a second warmup at `68b1520f`. At `78e1de18` each decoded 86 on the opening, retained all 26 prioritized clips, and decoded zero on the second warmup. Total PCM decoded on the first pass fell from 34.9 MiB to 16.5 MiB. This measures one deliberately expensive matchup. Concurrent requests can finish in different orders.
 
 On macOS with Node 22.23.5, a subsequent simulation pass compared `8734da5`
 with constant-time occupied-column lookup, cheaper defensive threat ranking,

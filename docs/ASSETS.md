@@ -331,7 +331,7 @@ Checked-in manifests (`public/assets/manifest.json` and `public/assets/animation
 - **Effects & destruction**: 208 native effect clips (`public/assets/effects/effects.json` + lossless WebP atlases) paired with emitter definitions in `src/render/destruction-data.json` and status filter timelines (`src/render/*-filter-data.json`, `bat-wiggle-data.json`, `charge-marker-data.json`, `screen-shake-data.json`).
 - **Scenery**: Composed Goblin Stadium floor (`goblin-field.png`) and 52 positioned billboard decorations (`goblin-layout.json`) shelf-packed into a single GPU atlas at load time.
 - **Native UI kits**: Retained SVG kits under `public/assets/ui/` for announcements, battle intro, elixir meter, match HUD, cards, health bars, emotes/quick chat, and ending scorecards.
-- **Audio**: Nineteen package samples supplement 78 archived combat-audio profiles and 250 combat sound groups (`src/game/combat-audio-data.json`, `src/game/death-audio-data.json`, `public/assets/audio/`).
+- **Audio**: The [packaged samples](../reference/client/apk-audio-manifest.json) supplement 78 archived combat-audio profiles and 250 combat sound groups (`src/game/combat-audio-data.json`, `src/game/death-audio-data.json`, `public/assets/audio/`).
 
 ## Import pipeline & build-time compaction
 
