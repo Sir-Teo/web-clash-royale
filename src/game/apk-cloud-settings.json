@@ -1,0 +1,30 @@
+{
+  "cards": {
+    "poison": {
+      "radius": 3.5,
+      "cost": 4,
+      "damage": 92,
+      "interval": 1.0
+    },
+    "tornado": {
+      "radius": 5.5,
+      "cost": 3,
+      "damage": 84,
+      "interval": 0.55
+    }
+  },
+  "poison": {
+    "duration": 8.0,
+    "areaHitInterval": 0.25,
+    "buffDuration": 1.0,
+    "towerDamage": 20,
+    "speedMultiplier": 0.85
+  },
+  "tornado": {
+    "duration": 1.05,
+    "areaHitInterval": 0.05,
+    "buffDuration": 0.5,
+    "towerDamage": 23,
+    "attractPercentage": 3.6
+  }
+}

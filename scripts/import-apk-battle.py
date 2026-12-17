@@ -108,6 +108,7 @@ def extract(pack):
     emit("direct", extract_direct(mapping, rows, table))
     emit("graveyard", extract_graveyard(mapping, rows, table))
     emit("strike", extract_strike(mapping, rows, table))
+    emit("cloud", extract_clouds(mapping, rows, table))
     # Keep movement prediction independent of combat and card data on mobile.
     emit("movement", extract_movement(table))
     return output
@@ -333,8 +334,7 @@ def death_bomb(raw, body, scale):
                 air=bomb["AttacksAir"] == "true")
 
 
-def extract_strike(mapping, rows, table):
-    _, scale = tournament_scale(rows)
+def enemy_areas(mapping, rows, table):
     spells = {r["Name"]: r for r in rows("csv_logic/spells_other_base.csv") if r["Name"]}
 
     def load(key):
@@ -346,6 +346,43 @@ def extract_strike(mapping, rows, table):
                 (not row["Radius"] or row["Radius"] == area["Radius"]), f"Check {name} area")
         return raw, area, dict(radius=int(area["Radius"]) / 1000, cost=int(row["ManaCost"]))
 
+    return load
+
+
+def extract_clouds(mapping, rows, table):
+    _, scale = tournament_scale(rows)
+    load = enemy_areas(mapping, rows, table)
+    cards, effects = {}, {}
+    for key in ("poison", "tornado"):
+        raw, area, card = load(key)
+        name = area["Buff"]
+        buff = fields(raw, "BUFF." + name)
+        damage = fields(raw, "BUFF." + name + ".Damage")
+        require(buff["Rarity"] == "Common" and area["Filter"] == "CommonAreaDamageFilter" and
+                buff["EnableStacking"] == "true", f"Check {name} contacts")
+        pulse, life, frequency, linger = (int(area["HitSpeed"]), int(area["LifeDuration"]),
+                                           int(buff["HitFrequency"]), int(area["BuffTime"]))
+        require(int(area["HitSpeedOffset"]) == pulse and pulse >= 34 and life % pulse == 0
+                and linger >= pulse and frequency >= 34, f"Check {name} clocks")
+        card["damage"] = int(damage["BaseDamage"]) * scale // 100
+        card["interval"] = frequency / 1000
+        effect = dict(duration=life / 1000, areaHitInterval=pulse / 1000, buffDuration=linger / 1000,
+                      towerDamage=int(damage["TowerDamage"]) * scale // 100)
+        if key == "poison":
+            require(not area.get("ControlsBuff") and linger == frequency and life % frequency == 0 and
+                    -100 < int(buff["SpeedMultiplier"]) < 0, "Check Poison movement and retention")
+            effect["speedMultiplier"] = (100 + int(buff["SpeedMultiplier"])) / 100
+        else:
+            require(area["ControlsBuff"] == buff["ControlledByParent"] == "true" and
+                    buff["PushSpeedFactor"] == "100", "Check Tornado control")
+            effect["attractPercentage"] = int(buff["AttractPercentage"]) / 100
+        cards[key], effects[key] = card, effect
+    return dict(cards=cards, **effects)
+
+
+def extract_strike(mapping, rows, table):
+    _, scale = tournament_scale(rows)
+    load = enemy_areas(mapping, rows, table)
     raw, area, lightning = load("lightning")
     shot = fields(raw, "PROJECTILE." + area["Projectile"])
     require(area["HitBiggestTargets"] == area["OneHitPerTarget"] == "true" and
