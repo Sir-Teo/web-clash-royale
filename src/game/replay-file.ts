@@ -1,3 +1,4 @@
+import { exceedsUtf8Bytes } from "./utf8-size";
 import { exportFileName } from "./export-name";
 import type { Replay } from "./engine";
 import { validRecordEntry, type RecordEntry } from "./profile";
@@ -23,7 +24,7 @@ const invalid = () =>
   );
 
 export function importReplayFile(text: string): SharedReplay {
-  if (new TextEncoder().encode(text).byteLength > MAX_REPLAY_BYTES)
+  if (exceedsUtf8Bytes(text, MAX_REPLAY_BYTES))
     throw new Error("Choose a replay file smaller than 512 KB.");
   let saved: unknown;
   try {

@@ -1,3 +1,4 @@
+import { exceedsUtf8Bytes } from "./utf8-size";
 import type { CardId } from "./cards";
 import { validDeck } from "./playable-cards";
 
@@ -13,7 +14,7 @@ export function encodeDeckCode(deck: readonly CardId[]): string {
 export function decodeDeckCode(text: string): CardId[] {
   if (
     typeof text !== "string" ||
-    new TextEncoder().encode(text).byteLength > MAX_DECK_CODE_BYTES
+    exceedsUtf8Bytes(text, MAX_DECK_CODE_BYTES)
   )
     throw new Error("Choose a deck code of 512 bytes or less.");
   const code = text.trim();

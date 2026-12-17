@@ -1,3 +1,4 @@
+import { exceedsUtf8Bytes } from "./utf8-size";
 import { isPlayableCard, validDeck } from "./playable-cards";
 import { CARDS, STARTER_DECK } from "./cards";
 import { matchTimeline, CURRENT_RULES, isMode, validMatchPacing } from "./match-pacing";
@@ -262,29 +263,30 @@ function decodeProfile(value: unknown, recover = false): Profile | null {
 
 export const MAX_BACKUP_BYTES = 2_000_000;
 export function exportProgress(profile: Profile): string {
-  return JSON.stringify(
-    {
-      format: "browser-royale-progress",
-      version: 1,
-      profile: {
-        ...profile,
-        history: profile.history.map((record) => ({
-          ...record,
-          replay: {
-            ...record.replay,
-            rulesFamily: record.replay.rulesFamily ?? "origin",
-          },
-        })),
-      },
+  const text = JSON.stringify({
+    format: "browser-royale-progress",
+    version: 1,
+    profile: {
+      ...profile,
+      history: profile.history.map((record) => ({
+        ...record,
+        replay: {
+          ...record.replay,
+          rulesFamily: record.replay.rulesFamily ?? "origin",
+        },
+      })),
     },
-    null,
-    2,
-  );
+  });
+  if (exceedsUtf8Bytes(text, MAX_BACKUP_BYTES))
+    throw new Error(
+      "This backup exceeds 2 MB. You can still export individual replays from the battle log.",
+    );
+  return text;
 }
 
 /** Backups must restore completely; local storage recovery may discard broken fields. */
 export function importProgress(text: string): Profile {
-  if (new TextEncoder().encode(text).byteLength > MAX_BACKUP_BYTES)
+  if (exceedsUtf8Bytes(text, MAX_BACKUP_BYTES))
     throw new Error("Choose a progress backup smaller than 2 MB.");
   let saved;
   try {

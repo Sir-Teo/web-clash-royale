@@ -4440,11 +4440,18 @@ function showSettings(opener: HTMLElement) {
     $("#replay-frame-next").onclick = () => stepReplayFrame(1);
   }
   if (backups) {
+    const error = $(".backup-error");
     $("#export-progress").onclick = () => {
-      downloadJson(
-        exportProgress(profile),
-        exportFileName("progress", new Date(), profile.name),
-      );
+      error.hidden = true;
+      try {
+        downloadJson(
+          exportProgress(profile),
+          exportFileName("progress", new Date(), profile.name),
+        );
+      } catch (cause) {
+        error.textContent = cause instanceof Error ? cause.message : "Couldn’t export this backup.";
+        error.hidden = false;
+      }
     };
     const input = $<HTMLInputElement>("#progress-file");
     const restore = $<HTMLButtonElement>("#import-progress");
@@ -4455,7 +4462,6 @@ function showSettings(opener: HTMLElement) {
     input.onchange = async () => {
       const file = input.files?.[0];
       if (!file) return;
-      const error = $(".backup-error");
       error.hidden = true;
       restore.disabled = true;
       try {

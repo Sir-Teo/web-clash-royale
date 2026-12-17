@@ -243,3 +243,61 @@ test("keeps restored progress usable and exportable when browser storage refuses
     JSON.parse(await readFile((await secondDownload.path())!, "utf8")),
   ).toEqual(backup);
 });
+
+test("restores a full battle log at the recording limit without rounding positions", async ({ page }) => {
+  await page.evaluate(() => {
+    const key = "browser-royale.profile.v1";
+    const profile = JSON.parse(localStorage.getItem(key)!);
+    const match = profile.history[0];
+    match.replay.duration = 5400;
+    match.replay.actions = Array.from({ length: 2000 }, (_, i) => ({
+      tick: i * 2,
+      team: i % 2 ? "blue" : "red",
+      card: "mini-pekka",
+      x: 4.123456789012345,
+      y: 16.455999999999997,
+    }));
+    profile.history = Array.from({ length: 10 }, (_, id) => ({ ...match, id }));
+    localStorage.setItem(key, JSON.stringify(profile));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Battle settings", exact: true }).click();
+  const download = page.waitForEvent("download");
+  await page.locator("#export-progress").click();
+  const file = (await (await download).path())!;
+  expect((await readFile(file)).byteLength).toBeLessThanOrEqual(2_000_000);
+  await page.locator("#progress-file").setInputFiles(file);
+  await page.getByRole("button", { name: "Restore progress", exact: true }).click();
+  await expect(page.locator("#toast")).toHaveText("Progress restored.");
+  const result = await page.evaluate(() => {
+    const { history } = JSON.parse(localStorage.getItem("browser-royale.profile.v1")!);
+    return {
+      counts: history.map((match: any) => match.replay.actions.length),
+      last: history.at(-1).replay.actions.at(-1),
+    };
+  });
+  expect(result.counts).toEqual(Array(10).fill(2000));
+  expect(result.last).toEqual({
+    tick: 3998,
+    team: "blue",
+    card: "mini-pekka",
+    x: 4.123456789012345,
+    y: 16.455999999999997,
+  });
+});
+
+test("warns before downloading progress too large to restore", async ({ page }) => {
+  await page.evaluate(() => {
+    const key = "browser-royale.profile.v1";
+    const profile = JSON.parse(localStorage.getItem(key)!);
+    profile.history[0].matchId = "a".repeat(2_000_000);
+    localStorage.setItem(key, JSON.stringify(profile));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Battle settings", exact: true }).click();
+  let downloaded = false;
+  page.on("download", () => { downloaded = true; });
+  await page.locator("#export-progress").click();
+  await expect(page.locator(".backup-error")).toContainText("exceeds 2 MB");
+  expect(downloaded).toBe(false);
+});

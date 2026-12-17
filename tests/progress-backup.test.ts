@@ -101,3 +101,13 @@ describe("portable progress backups", () => {
     );
   });
 });
+
+it("accepts the exact byte limit on old formatted backups, including multibyte names", () => {
+  const profile = loadProfile();
+  profile.name = "👑";
+  const formatted = JSON.stringify(JSON.parse(exportProgress(profile)), null, 2);
+  const padded = formatted + " ".repeat(MAX_BACKUP_BYTES - new TextEncoder().encode(formatted).length);
+  expect(importProgress(padded)).toEqual(profile);
+  expect(() => importProgress(padded + " ")).toThrow("smaller than 2 MB");
+  expect(localStorage.setItem).not.toHaveBeenCalled();
+});
