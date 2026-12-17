@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import {
@@ -160,9 +161,7 @@ test("battle question-mark Help retains a selected keyboard placement and resume
   await page.locator("#choose-practice-opponent").click();
   await page.locator("#practice-speed").selectOption("0.5");
   await page.locator("#start-practice").click();
-  await expect
-    .poll(async () => (await state(page)).intro.blocking, { timeout: 15000 })
-    .toBe(false);
+  await waitForOpening(page, 15000);
   const before = await state(page);
   const slot = before.hand.findIndex(
     (id: CardId) =>

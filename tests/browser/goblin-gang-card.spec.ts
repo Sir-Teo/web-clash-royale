@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect } from "@playwright/test";
 import { CARDS, CARD_MAP, STARTER_DECK } from "../../src/game/cards";
 
@@ -44,9 +45,7 @@ test("Goblin Gang sends a melee and ranged trio from the real desktop and phone 
     Math.random = () => 0;
   });
   await page.locator("#battle-button").click();
-  await expect
-    .poll(async () => (await state())?.intro.blocking, { timeout: 60000 })
-    .toBe(false);
+  await waitForOpening(page);
   const before = await state();
   const slot = before.hand.indexOf("goblin-gang");
   expect(slot).toBeGreaterThanOrEqual(0);

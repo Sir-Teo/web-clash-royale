@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect } from "@playwright/test";
 import { CARDS, STARTER_DECK } from "../../src/game/cards";
 import { expectedBuildings, expectedEffects, waitForMatchArt } from "./native-assets";
@@ -64,8 +65,7 @@ test("Elixir Collector is playable from the hand on desktop and phone", async ({
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.evaluate(() => { Math.random = () => (6 - 1) / 2147483646; });
   await page.locator("#battle-button").click();
-  await expect.poll(async () => (await state())?.intro.blocking, { timeout: 60000 })
-    .toBe(false);
+  await waitForOpening(page);
   expect((await state()).hand).not.toContain("elixir-collector");
   await page.locator('#hand [data-native-card="goblins"]').click();
   const first = await page.evaluate(() => (window as any).__arena.project(4, 22));

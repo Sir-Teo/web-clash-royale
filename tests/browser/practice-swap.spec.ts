@@ -181,6 +181,7 @@ test("plays the swapped roles and retains their identities when changing the nex
   await page
     .getByRole("button", { name: "Start practice", exact: true })
     .click();
+  await expect(page.locator("body")).toHaveClass(/in-battle/);
   expect((await state(page)).enemyDeck).toEqual(SOLO_OPPONENTS[7].deck);
   expect(
     (await state(page)).hand.every((id: string) =>

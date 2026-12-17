@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect } from "@playwright/test";
 import { CARDS, STARTER_DECK } from "../../src/game/cards";
 
@@ -40,9 +41,7 @@ test("Minion Horde and Three Musketeers deploy from the real desktop and phone h
     Math.random = () => (seed - 1) / 2147483646;
   }, seed);
   await page.locator("#battle-button").click();
-  await expect
-    .poll(async () => (await state())?.intro.blocking, { timeout: 60000 })
-    .toBe(false);
+  await waitForOpening(page);
   const opening = await state();
   expect(opening.hand).toContain("three-musketeers");
   expect(opening.hand).toContain("minion-horde");

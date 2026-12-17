@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { deployPracticeTroop } from "./practice-play";
 import { test, expect } from "@playwright/test";
 import {
@@ -78,9 +79,7 @@ test("changing a paused practice discards its attempt and retains the temporary 
   await page.locator("#practice-opponent").selectOption("8");
   await page.locator("#practice-pace").selectOption("double");
   await page.locator("#start-practice").click();
-  await expect
-    .poll(async () => (await state()).intro.blocking, { timeout: 30000 })
-    .toBe(false);
+  await waitForOpening(page, 30000);
   await deployPracticeTroop(page);
   await page.getByRole("button", { name: "Pause battle", exact: true }).click();
   await page.locator("#practice-opening").selectOption("fresh");
@@ -127,6 +126,7 @@ test("changing a paused practice discards its attempt and retains the temporary 
   await page.locator("#practice-opponent").selectOption("9");
   await page.locator("#practice-pace").selectOption("classic");
   await page.locator("#start-practice").click();
+  await expect(page.locator("body")).toHaveClass(/in-battle/);
   expect(await state()).toMatchObject({
     screen: "battle",
     actions: 0,

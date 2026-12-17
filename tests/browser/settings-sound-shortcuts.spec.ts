@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect } from "@playwright/test";
 import { PRESETS, STARTER_DECK } from "../../src/game/cards";
 import { expectedCards } from "./native-assets";
@@ -41,13 +42,7 @@ for (const context of ["lobby", "battle"] as const) {
       .toBe(expectedCards);
     if (context === "battle") {
       await page.locator("#battle-button").click();
-      await expect
-        .poll(
-          () =>
-            page.evaluate(() => (window as any).__arena.state.intro.blocking),
-          { timeout: 15000 },
-        )
-        .toBe(false);
+      await waitForOpening(page, 15000);
     }
     const button = page.locator(
       context === "lobby" ? ".sound-toggle" : "#battle-sound-button",

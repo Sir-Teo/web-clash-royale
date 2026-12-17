@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import { expectedCards } from "./native-assets";
 
@@ -198,9 +199,7 @@ test("keeps a solo battle paused through help and resumes after closing settings
 }) => {
   const before = await saved(page);
   await page.locator("#battle-button").click();
-  await expect
-    .poll(async () => (await state(page)).intro.blocking, { timeout: 30000 })
-    .toBe(false);
+  await waitForOpening(page, 30000);
   await expect
     .poll(async () => (await state(page)).time, { timeout: 10000 })
     .toBeGreaterThan(0);

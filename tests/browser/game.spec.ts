@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { expectedEffects, waitForMatchArt } from "./native-assets";
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -150,12 +151,7 @@ test("deck changes persist, battle deploys, pause and replay work", async ({
   ).toBeVisible({ timeout: 30000 });
   await page.locator("#battle-button").click();
   await expect(page.locator("#hand .game-card")).toHaveCount(4);
-  await expect
-    .poll(
-      () => page.evaluate(() => (window as any).__arena.state.intro.blocking),
-      { timeout: 15000 },
-    )
-    .toBe(false);
+  await waitForOpening(page, 15000);
   // Select an affordable opening troop using the same public controls as a player.
   const cards = await page.locator("#hand .game-card").evaluateAll((els) =>
     els.map((e) => ({
@@ -217,12 +213,7 @@ test("deck changes persist, battle deploys, pause and replay work", async ({
   await expect(page.locator(".replay-controls")).toBeVisible();
   // The replay has its own native opening. Wait for it independently of
   // playback so software-rendered browsers get a full simulation-time check.
-  await expect
-    .poll(
-      () => page.evaluate(() => (window as any).__arena.state.intro.blocking),
-      { timeout: 30000 },
-    )
-    .toBe(false);
+  await waitForOpening(page, 30000, "replay");
   await expect
     .poll(() => page.evaluate(() => (window as any).__arena.state.time), {
       timeout: 30000,

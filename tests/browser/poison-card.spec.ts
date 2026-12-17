@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect } from "@playwright/test";
 import { CARD_MAP, CARDS } from "../../src/game/cards";
 import type { CardId } from "../../src/game/cards";
@@ -22,7 +23,7 @@ test("Poison can be selected and cast from the real desktop and phone hand", asy
   await expect(page.locator(".detail-art.native-card-ready text")).toHaveText(["4", "Poison", "Level 11"]);
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.locator("#battle-button").click();
-  await expect.poll(async () => (await state())?.intro.blocking, { timeout: 60000 }).toBe(false);
+  await waitForOpening(page);
   const tap = async (x: number, y: number) => {
     const point = await page.evaluate(({ x, y }) => (window as any).__arena.project(x, y), { x, y });
     if (await page.evaluate(() => navigator.maxTouchPoints > 0))

@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect } from "@playwright/test";
 import { CARD_MAP, PRESETS, STARTER_DECK } from "../../src/game/cards";
 import type { Profile } from "../../src/game/profile";
@@ -61,9 +62,7 @@ for (const practice of [false, true])
         .getByRole("button", { name: "Start practice", exact: true })
         .click();
     } else await page.locator("#battle-button").click();
-    await expect
-      .poll(async () => (await state()).intro.blocking, { timeout: 15000 })
-      .toBe(false);
+    await waitForOpening(page, 15000);
     if (info.project.name !== "desktop")
       await page.setViewportSize({ width: 568, height: 320 });
     await page

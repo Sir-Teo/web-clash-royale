@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import {
   PRESETS,
@@ -80,9 +81,7 @@ test("battle speaker and M keep newer progress, live placement, music and replay
     .getByRole("button", { name: "Choose a practice opponent", exact: true })
     .click();
   await page.locator("#start-practice").click();
-  await expect
-    .poll(async () => (await state(page)).intro.blocking, { timeout: 15000 })
-    .toBe(false);
+  await waitForOpening(page, 15000);
   const speaker = page.locator("#battle-sound-button");
   await expect(speaker).toHaveAttribute("aria-label", "Mute sound effects");
   for (const viewport of [

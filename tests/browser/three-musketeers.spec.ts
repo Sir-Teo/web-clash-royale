@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { CARDS } from "../../src/game/cards";
 import { test, expect } from "@playwright/test";
 import sharp from "sharp";
@@ -111,9 +112,7 @@ test("Three Musketeers persist, require nine elixir and render three native bodi
   await page.locator(".mode-select").click();
   await page.locator('[data-mode="training"]').click();
   await page.locator("#battle-button").click();
-  await expect
-    .poll(async () => (await state()).intro.blocking, { timeout: 15000 })
-    .toBe(false);
+  await waitForOpening(page, 15000);
   await waitForMatchArt(page);
   await expect.poll(async () => (await state()).loadedCards).toBe(CARDS.length);
   const slot = (await state()).hand.indexOf(card);

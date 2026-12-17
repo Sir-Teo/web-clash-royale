@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect } from "@playwright/test";
 import { CARDS, STARTER_DECK } from "../../src/game/cards";
 import { waitForMatchArt } from "./native-assets";
@@ -23,7 +24,7 @@ test("Ice Golem shows its native portrait and deploys by mouse or phone touch", 
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.evaluate(() => { Math.random = () => 0; });
   await page.locator("#battle-button").click();
-  await expect.poll(async () => (await state())?.intro.blocking, { timeout: 60000 }).toBe(false);
+  await waitForOpening(page);
   const before = await state();
   const slot = before.hand.indexOf("ice-golem");
   expect(slot).toBeGreaterThanOrEqual(0);

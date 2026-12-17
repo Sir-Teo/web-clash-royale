@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect } from "@playwright/test";
 import { CARDS, STARTER_DECK } from "../../src/game/cards";
 import { waitForMatchArt } from "./native-assets";
@@ -33,9 +34,7 @@ test("native Dart Goblin and its dart trail work from the desktop and phone hand
     Math.random = () => 0;
   });
   await page.locator("#battle-button").click();
-  await expect
-    .poll(async () => (await state())?.intro.blocking, { timeout: 60000 })
-    .toBe(false);
+  await waitForOpening(page);
   const before = await state();
   const slot = before.hand.indexOf("dart-goblin");
   expect(slot).toBeGreaterThanOrEqual(0);

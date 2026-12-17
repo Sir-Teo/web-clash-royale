@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect } from "@playwright/test";
 
 test("results become available on authored time even when frames arrive slowly", async ({
@@ -49,12 +50,7 @@ test("results become available on authored time even when frames arrive slowly",
     )
     .toBe(5);
   await page.locator("#battle-button").click();
-  await expect
-    .poll(
-      () => page.evaluate(() => (window as any).__arena.state.intro.blocking),
-      { timeout: 15000 },
-    )
-    .toBe(false);
+  await waitForOpening(page, 15000);
   await page.evaluate(() => {
     (window as any).slowFrames = true;
   });

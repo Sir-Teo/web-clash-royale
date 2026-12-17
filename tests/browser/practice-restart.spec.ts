@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { deployPracticeTroop } from "./practice-play";
 import { test, expect } from "@playwright/test";
 import {
@@ -72,11 +73,9 @@ test("restarting practice keeps its decks and pace without saving abandoned atte
   await page
     .getByRole("button", { name: "Start practice", exact: true })
     .click();
+  await waitForOpening(page, 15000);
   const opening = await state();
   expect(opening.seed).toBe(1);
-  await expect
-    .poll(async () => (await state()).intro.blocking, { timeout: 15000 })
-    .toBe(false);
   await deployPracticeTroop(page);
   await page.getByRole("button", { name: "Pause battle", exact: true }).click();
   const restart = page.getByRole("button", {

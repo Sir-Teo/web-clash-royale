@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect } from "@playwright/test";
 import { expectedCards } from "./native-assets";
 
@@ -44,11 +45,7 @@ test("Rage can be added to a deck and cast through the real battle controls", as
     page.locator('#deck-preview [data-card-info="rage"]'),
   ).toBeVisible();
   await page.locator("#battle-button").click();
-  await expect
-    .poll(() =>
-      page.evaluate(() => (window as any).__arena.state.intro.blocking),
-    )
-    .toBe(false);
+  await waitForOpening(page, 5000);
   const rage = page.locator('#hand [data-native-card="rage"]');
   await expect(rage).toBeVisible();
   await rage.click();

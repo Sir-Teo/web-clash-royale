@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import { readFile, readFileSync } from "node:fs";
 import { promisify } from "node:util";
@@ -82,9 +83,7 @@ test("a live battle keeps its starting name through profile edits, recording, re
     "aria-label",
     /Battle King/,
   );
-  await expect
-    .poll(async () => (await state(page)).intro.blocking, { timeout: 15000 })
-    .toBe(false);
+  await waitForOpening(page, 15000);
   await rename(page, "Future King");
   await expect(page.locator(".match-bottom .player-name")).toHaveText(
     "Battle King",

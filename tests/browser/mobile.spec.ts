@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import { waitForMatchArt } from "./native-assets";
 const phoneSizes = [
@@ -40,12 +41,7 @@ test("phone controls fit six sizes, rotate during play, and accept real touch in
   await waitForMatchArt(page);
   await page.locator("#battle-button").click();
   await expect(page.locator("#hand .game-card")).toHaveCount(4);
-  await expect
-    .poll(
-      () => page.evaluate(() => (window as any).__arena.state.intro.blocking),
-      { timeout: 10000 },
-    )
-    .toBe(false);
+  await waitForOpening(page, 10000);
   for (const size of phoneSizes) {
     await page.setViewportSize(size);
     await expect

@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { expect, test } from "@playwright/test";
 import { waitForMatchArt } from "./native-assets";
 
@@ -57,7 +58,7 @@ test("a held placement upgrades in place when its troop arrives late", async ({ 
     await page.goto("/");
     await page.evaluate(() => { Math.random = () => 0; });
     await page.locator("#battle-button").click();
-    await expect.poll(async () => (await state()).intro.blocking).toBe(false);
+    await waitForOpening(page, 5000);
     const slot = (await state()).hand.indexOf("knight");
     expect(slot).toBeGreaterThanOrEqual(0);
     await page.keyboard.press(String(slot + 1));

@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import {
   test,
   chromium,
@@ -163,11 +164,7 @@ for (const delayed of [false, true])
           timeout: 30000,
         })
         .toBe("playing");
-      await expect
-        .poll(async () => (await state(page)).intro.blocking, {
-          timeout: 15000,
-        })
-        .toBe(false);
+      await waitForOpening(page, 15000);
       const before = await state(page),
         slot = before.hand.findIndex(
           (id: CardId) =>

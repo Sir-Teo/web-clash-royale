@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect } from "@playwright/test";
 import { CARDS, STARTER_DECK } from "../../src/game/cards";
 import { expectedEffects, waitForMatchArt } from "./native-assets";
@@ -26,8 +27,7 @@ test("native X-Bow deploys, aims, and fires from desktop and phone", async ({ pa
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.evaluate(() => { Math.random = () => 0; });
   await page.locator("#battle-button").click();
-  await expect.poll(async () => (await state())?.intro.blocking, { timeout: 60000 })
-    .toBe(false);
+  await waitForOpening(page);
   await expect.poll(async () => (await state())?.elixir, { timeout: 30000 })
     .toBeGreaterThanOrEqual(6);
   const before = await state();

@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect, chromium, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { CARD_MAP, type CardId } from "../../src/game/cards";
@@ -85,9 +86,7 @@ async function restore(page: Page) {
 }
 async function start(page: Page) {
   await page.locator("#battle-button").click();
-  await expect
-    .poll(async () => (await state(page)).intro.blocking, { timeout: 15000 })
-    .toBe(false);
+  await waitForOpening(page, 15000);
 }
 async function freeze(page: Page, milliseconds = 600) {
   const before = await state(page);

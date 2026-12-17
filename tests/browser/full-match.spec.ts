@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { expect, test } from "@playwright/test";
 import { CARD_MAP, type CardId } from "../../src/game/cards";
 
@@ -95,11 +96,7 @@ test("plays a real-time AI battle to its result and replays the ending", async (
   const battleButton = page.locator("#battle-button");
   if (info.project.use.hasTouch) await battleButton.tap();
   else await battleButton.click();
-  await expect
-    .poll(async () => (await state()).intro.blocking, {
-      timeout: 60_000,
-    })
-    .toBe(false);
+  await waitForOpening(page);
   const start = await state();
   const started = performance.now();
   const samples = await page.evaluateHandle(() => {

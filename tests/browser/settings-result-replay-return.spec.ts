@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { STARTER_DECK, PRESETS } from "../../src/game/cards";
@@ -62,9 +63,7 @@ for (const practice of [false, true])
       await page.locator("#practice-speed").selectOption("2");
       await page.locator("#start-practice").click();
     } else await page.locator("#battle-button").click();
-    await expect
-      .poll(async () => (await state(page)).intro.blocking, { timeout: 15000 })
-      .toBe(false);
+    await waitForOpening(page, 15000);
     await expect
       .poll(async () => (await state(page)).time)
       .toBeGreaterThan(0.3);

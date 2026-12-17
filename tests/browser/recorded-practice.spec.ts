@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { CURRENT_RULES } from "../../src/game/match-pacing";
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -69,9 +70,7 @@ const state = (page: Page) =>
 const saved = (page: Page) =>
   page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key);
 async function deploy(page: Page) {
-  await expect
-    .poll(async () => (await state(page)).intro.blocking, { timeout: 15000 })
-    .toBe(false);
+  await waitForOpening(page, 15000);
   // Returning from practice restores Double Elixir, which starts at zero.
   const affordableTroop = (current: { hand: CardId[]; elixir: number }) =>
     current.hand.findIndex(id => CARD_MAP[id].kind === "troop" && CARD_MAP[id].cost <= current.elixir);

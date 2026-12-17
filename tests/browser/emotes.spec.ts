@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect, type Locator } from "@playwright/test";
 import sharp from "sharp";
 import { QUICK_CHATS, QUICK_CHAT_LABELS } from "../../src/game/emotes";
@@ -278,7 +279,7 @@ test("battle emotes have touch controls, cooldown, mute persistence and lifecycl
     .poll(async () => (await state(page))?.loadedEmotes, { timeout: 30000 })
     .toBe(17);
   await page.locator("#battle-button").click();
-  await expect.poll(async () => (await state(page)).intro.blocking).toBe(false);
+  await waitForOpening(page, 5000);
   const toggle = page.getByRole("button", { name: "King emotes", exact: true });
   const press = (element: Locator) =>
     info.project.name === "desktop" ? element.click() : element.tap();

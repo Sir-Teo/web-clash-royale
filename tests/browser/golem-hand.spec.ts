@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect } from "@playwright/test";
 import { CARDS, STARTER_DECK } from "../../src/game/cards";
 import { waitForMatchArt } from "./native-assets";
@@ -22,7 +23,7 @@ test("Golem appears in the real hand and deploys by mouse or touch", async ({ pa
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.evaluate(() => { Math.random = () => 0; });
   await page.locator("#battle-button").click();
-  await expect.poll(async () => (await state())?.intro.blocking, { timeout: 60000 }).toBe(false);
+  await waitForOpening(page);
   await expect.poll(async () => (await state()).elixir, { timeout: 60000 }).toBeGreaterThanOrEqual(8);
   const before = await state();
   const slot = before.hand.indexOf("golem");

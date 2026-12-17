@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import { PRESETS, STARTER_DECK } from "../../src/game/cards";
 import { SOLO_OPPONENTS } from "../../src/game/opponents";
@@ -97,9 +98,7 @@ test("finishing an older active battle keeps another tab's newer progress and bo
     .getByRole("button", { name: "Close dialog", exact: true })
     .click();
   await practice(newer, 3, 9, "classic");
-  await expect
-    .poll(async () => (await state(newer)).intro.blocking, { timeout: 30000 })
-    .toBe(false);
+  await waitForOpening(newer, 30000);
   await newer.getByRole("button", { name: "King emotes", exact: true }).click();
   await newer.getByRole("button", { name: "Mute emotes", exact: true }).click();
   await newer

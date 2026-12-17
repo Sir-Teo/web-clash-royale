@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect } from "@playwright/test";
 import { expectedCards } from "./native-assets";
 
@@ -41,9 +42,7 @@ test("window focus loss cancels a hand drag before release and a later explicit 
   await page.locator("#practice-speed").selectOption("0.5");
   await page.locator("#start-practice").click();
   const state = () => page.evaluate(() => (window as any).__arena.state);
-  await expect
-    .poll(async () => (await state()).intro.blocking, { timeout: 15000 })
-    .toBe(false);
+  await waitForOpening(page, 15000);
   const hand = (await state()).hand;
   const slot = hand.indexOf("knight");
   expect(slot).toBeGreaterThanOrEqual(0);

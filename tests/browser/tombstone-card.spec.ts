@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect } from "@playwright/test";
 import { CARDS, STARTER_DECK } from "../../src/game/cards";
 import { expectedBuildings, expectedEffects, waitForMatchArt } from "./native-assets";
@@ -49,8 +50,7 @@ test("Tombstone can be selected and placed by touch or mouse", async ({ page }, 
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.evaluate(() => { Math.random = () => 0; });
   await page.locator("#battle-button").click();
-  await expect.poll(async () => (await state())?.intro.blocking, { timeout: 60000 })
-    .toBe(false);
+  await waitForOpening(page);
   const before = await state();
   const slot = before.hand.indexOf("tombstone");
   expect(slot).toBeGreaterThanOrEqual(0);

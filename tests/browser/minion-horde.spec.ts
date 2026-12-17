@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect } from "@playwright/test";
 import { expectedCards, waitForMatchArt } from "./native-assets";
 
@@ -47,12 +48,7 @@ test("Minion Horde saves from the editor, previews six native flyers and survive
   await page.locator(".mode-select").click();
   await page.locator('[data-mode="training"]').click();
   await page.locator("#battle-button").click();
-  await expect
-    .poll(
-      () => page.evaluate(() => (window as any).__arena.state.intro.blocking),
-      { timeout: 15000 },
-    )
-    .toBe(false);
+  await waitForOpening(page, 15000);
   await waitForMatchArt(page);
   await page.locator('#hand [data-native-card="minion-horde"]').click();
   const point = await page.evaluate(() =>

@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import { expectedCards, expectedEffects } from "./native-assets";
 
@@ -76,9 +77,7 @@ async function result(page: Page, victory = false) {
       };
     });
   await page.locator("#battle-button").click();
-  await expect
-    .poll(async () => (await state(page)).intro.blocking, { timeout: 30000 })
-    .toBe(false);
+  await waitForOpening(page, 30000);
   if (!victory) {
     await page
       .getByRole("button", { name: "Pause battle", exact: true })
@@ -301,9 +300,7 @@ test("a result survives WebGL recovery, then Battle again starts a live arena", 
     .poll(async () => (await state(page)).renderedFrames)
     .toBeGreaterThan(restored.renderedFrames);
   expect((await state(page)).destruction.time).toBeLessThan(3);
-  await expect
-    .poll(async () => (await state(page)).intro.blocking, { timeout: 30000 })
-    .toBe(false);
+  await waitForOpening(page, 30000);
   await expect.poll(async () => (await state(page)).time).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });

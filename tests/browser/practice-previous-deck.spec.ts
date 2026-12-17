@@ -169,6 +169,7 @@ for (const source of ["code", "recorded"] as const) {
     await page
       .getByRole("button", { name: "Start practice", exact: true })
       .click();
+    await expect(page.locator("body")).toHaveClass(/in-battle/);
     expect(
       (await state(page)).hand.every((id: string) => custom.includes(id)),
     ).toBe(true);

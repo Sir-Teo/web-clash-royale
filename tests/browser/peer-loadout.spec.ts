@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { launchPeerBrowser } from "./peer-browser";
 import {
   test,
@@ -350,9 +351,7 @@ for (const reverse of [false, true])
         "Blue Final",
       );
       expect((await saved(page)).name).toBe("Blue Future");
-      await expect
-        .poll(async () => (await state(page)).intro.blocking)
-        .toBe(false);
+      await waitForOpening(page, 5000);
       const setGuestHidden = (hidden: boolean) =>
         friend.evaluate((hidden) => {
           Object.defineProperty(document, "hidden", {

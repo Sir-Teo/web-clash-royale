@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import source from "../../public/assets/ui/cards/cards.json" with { type: "json" };
@@ -38,9 +39,7 @@ for (const reduced of [false, true])
     await page.goto("/");
     await page.locator("#battle-button").click();
     const state = () => page.evaluate(() => (window as any).__arena.state);
-    await expect
-      .poll(async () => (await state()).intro.blocking, { timeout: 60000 })
-      .toBe(false);
+    await waitForOpening(page);
     await expect(page.locator("#hand .native-card-ready")).toHaveCount(4, {
       timeout: 60000,
     });

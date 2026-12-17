@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect } from "@playwright/test";
 import { expectedAnimations, expectedEffects } from "./native-assets";
 import sharp from "sharp";
@@ -110,10 +111,7 @@ test("battle scenery stays batched after native assets load", async ({ page }) =
     expectedEffects,
   ]);
   await page.locator("#battle-button").click();
-  await expect.poll(
-    () => page.evaluate(() => (window as any).__arena.state.intro.blocking),
-    { timeout: 30000 },
-  ).toBe(false);
+  await waitForOpening(page, 30000);
   await expect.poll(
     () => page.evaluate(() => (window as any).__arena.state.drawCalls),
     { timeout: 10000 },

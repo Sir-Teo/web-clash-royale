@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { launchPeerBrowser } from "./peer-browser";
 import {
   test,
@@ -73,9 +74,7 @@ async function init(page: Page, name: string) {
   await page.locator("#friend-button").click();
 }
 async function deploy(page: Page) {
-  await expect
-    .poll(async () => (await state(page)).intro.blocking, { timeout: 15000 })
-    .toBe(false);
+  await waitForOpening(page, 15000);
   const current = await state(page);
   const slot = current.hand.findIndex(
     (id: CardId) =>

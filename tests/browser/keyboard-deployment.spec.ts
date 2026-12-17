@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 const state = (page: Page) =>
   page.evaluate(() => (window as any).__arena.state);
@@ -28,9 +29,7 @@ test.beforeEach(async ({ page }) => {
   await page.locator(".mode-select").click();
   await page.locator('[data-mode="training"]').click();
   await page.locator("#battle-button").click();
-  await expect
-    .poll(async () => (await state(page)).intro.blocking, { timeout: 15000 })
-    .toBe(false);
+  await waitForOpening(page, 15000);
 });
 async function select(page: Page, card: string) {
   // Keep the startup tap away from the arena before exercising keyboard aim.

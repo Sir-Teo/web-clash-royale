@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { visuallySamePixels } from "./pixel-equality";
@@ -338,9 +339,7 @@ test("solo pause removes deployment artwork, sleeps and resumes without catching
   await boot(page);
   await waitForMatchArt(page);
   await page.locator("#battle-button").click();
-  await expect
-    .poll(async () => (await state(page)).intro.blocking, { timeout: 30000 })
-    .toBe(false);
+  await waitForOpening(page, 30000);
   await page.locator("#arena-canvas canvas").focus();
   await page.keyboard.press("1");
   await expect.poll(async () => (await state(page)).placement).not.toBeNull();

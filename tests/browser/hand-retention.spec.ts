@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import { CARDS } from "../../src/game/cards";
 import sharp from "sharp";
@@ -30,9 +31,7 @@ async function openBattle(page: Page) {
   }, deck);
   await page.goto("/");
   await page.locator("#battle-button").click();
-  await expect
-    .poll(async () => (await state(page)).intro.blocking, { timeout: 60000 })
-    .toBe(false);
+  await waitForOpening(page);
 }
 async function deploy(page: Page, slot: number) {
   const card = page.locator(`#hand [data-slot="${slot}"]`);

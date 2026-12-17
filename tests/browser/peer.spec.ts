@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { launchPeerBrowser } from "./peer-browser";
 import { expectedEffects } from "./native-assets";
 import {
@@ -52,9 +53,7 @@ async function init(page: Page, name: string, sound = false) {
   await page.locator("#friend-button").click();
 }
 async function deploy(page: Page, x = 4, y = 22, keyboard = false) {
-  await expect
-    .poll(async () => (await state(page)).intro.blocking, { timeout: 60000 })
-    .toBe(false);
+  await waitForOpening(page);
   const before = await state(page);
   const slot = before.hand.findIndex(
     (id: keyof typeof CARD_MAP) =>

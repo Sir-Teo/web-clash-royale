@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect } from "@playwright/test";
 import { CARDS, STARTER_DECK } from "../../src/game/cards";
 
@@ -33,9 +34,7 @@ test("Mirror shows its changing cost and repeats a troop on desktop and phone", 
     Math.random = () => (seed - 1) / 2147483646;
   }, seed);
   await page.locator("#battle-button").click();
-  await expect
-    .poll(async () => (await state())?.intro.blocking, { timeout: 60000 })
-    .toBe(false);
+  await waitForOpening(page);
   const before = await state();
   expect(before.hand).not.toContain("mirror");
   const skeletonSlot = before.hand.indexOf("skeletons");

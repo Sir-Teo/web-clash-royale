@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect } from "@playwright/test";
 import { expectedCards } from "./native-assets";
 
@@ -59,11 +60,7 @@ test("Rocket can be added to a deck and cast through the real battle controls", 
     page.locator('#deck-preview [data-card-info="rocket"]'),
   ).toBeVisible();
   await page.locator("#battle-button").click();
-  await expect
-    .poll(() =>
-      page.evaluate(() => (window as any).__arena.state.intro.blocking),
-    )
-    .toBe(false);
+  await waitForOpening(page, 5000);
   const rocket = page.locator('#hand [data-native-card="rocket"]');
   await expect(rocket).toBeVisible();
   await expect(rocket).not.toHaveClass(/unaffordable/, { timeout: 15000 });

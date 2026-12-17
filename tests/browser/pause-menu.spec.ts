@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 const state = (page: Page) =>
   page.evaluate(() => (window as any).__arena.state);
@@ -15,9 +16,7 @@ test.beforeEach(async ({ page }) => {
   );
   await page.goto("/");
   await page.locator("#battle-button").click();
-  await expect
-    .poll(async () => (await state(page)).intro.blocking, { timeout: 15000 })
-    .toBe(false);
+  await waitForOpening(page, 15000);
 });
 
 test("pause is a focused dialog with a frozen clock and isolated controls", async ({

@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { deployPracticeTroop } from "./practice-play";
 import { test, expect, type Page } from "@playwright/test";
 import { build } from "esbuild";
@@ -79,9 +80,7 @@ test("practice speed follows pauses, inspection and retries while recorded match
     .click();
   await page.locator("#practice-pace").selectOption("training");
   await page.locator("#start-practice").click();
-  await expect
-    .poll(async () => (await state(page)).intro.blocking, { timeout: 15000 })
-    .toBe(false);
+  await waitForOpening(page, 15000);
   expect((await state(page)).speed).toBe(1);
   const caption = page.locator(".match-bottom .competitor div > span");
   await expect(caption).toHaveText("Practice · 1× speed");
@@ -128,9 +127,7 @@ test("practice speed follows pauses, inspection and retries while recorded match
   expect((await state(page)).speed).toBe(2);
   expect((await state(page)).actions).toBe(0);
   expect(await saved(page)).toEqual(before);
-  await expect
-    .poll(async () => (await state(page)).intro.blocking, { timeout: 15000 })
-    .toBe(false);
+  await waitForOpening(page, 15000);
   await deployPracticeTroop(page);
   await page.getByRole("button", { name: "Pause battle", exact: true }).click();
   const completed = await state(page);

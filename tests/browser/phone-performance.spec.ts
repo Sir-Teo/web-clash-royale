@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { expectedAnimations, waitForMatchArt } from "./native-assets";
@@ -123,12 +124,7 @@ test("keeps a real phone battle, input, pause and result responsive at its prese
   await page.goto("/");
   await waitForMatchArt(page);
   await page.locator("#battle-button").click();
-  await expect
-    .poll(
-      () => page.evaluate(() => (window as any).__arena.state.intro.blocking),
-      { timeout: 30000 },
-    )
-    .toBe(false);
+  await waitForOpening(page, 30000);
   const start = await page.evaluate(() => (window as any).__arena.state);
   expect(start.renderTargetFps).toBe(30);
   expect(start.renderPixelRatio).toBeLessThanOrEqual(1);

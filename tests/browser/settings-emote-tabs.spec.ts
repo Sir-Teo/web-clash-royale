@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import { PRESETS, STARTER_DECK } from "../../src/game/cards";
 import type { Profile } from "../../src/game/profile";
@@ -52,9 +53,7 @@ test("muting emotes in an older active battle keeps newer saved progress and the
   await page.goto("/");
   await loaded(page);
   await page.locator("#battle-button").click();
-  await expect
-    .poll(async () => (await state(page)).intro.blocking, { timeout: 30000 })
-    .toBe(false);
+  await waitForOpening(page, 30000);
   await page.getByRole("button", { name: "Pause battle", exact: true }).click();
   const newer = await context.newPage();
   newer.on("pageerror", (error) => errors.push(error.message));

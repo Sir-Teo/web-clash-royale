@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import { expectedCards } from "./native-assets";
 
@@ -40,9 +41,7 @@ test.beforeEach(async ({ page }) => {
   await page.locator("#choose-practice-opponent").click();
   await page.locator("#practice-speed").selectOption("0.5");
   await page.locator("#start-practice").click();
-  await expect
-    .poll(async () => (await state(page)).intro.blocking, { timeout: 15000 })
-    .toBe(false);
+  await waitForOpening(page, 15000);
 });
 async function finishAndCheck(page: Page) {
   await page.locator("#pause-button").click();

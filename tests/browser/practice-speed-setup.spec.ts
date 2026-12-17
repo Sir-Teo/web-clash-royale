@@ -108,6 +108,7 @@ test("practice setup keeps selected speed through card inspection, recorded revi
     animations: "disabled",
   });
   await page.locator("#start-practice").click();
+  await expect(page.locator("body")).toHaveClass(/in-battle/);
   expect((await state(page)).speed).toBe(0.5);
   await expect(page.locator(".match-bottom .competitor div > span")).toHaveText(
     "Practice · 0.5× speed",

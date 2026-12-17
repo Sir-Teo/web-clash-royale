@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import { CARD_MAP, PRESETS, STARTER_DECK } from "../../src/game/cards";
 import { SOLO_OPPONENTS } from "../../src/game/opponents";
@@ -66,9 +67,7 @@ test("inspects both captured practice decks while paused and retains the chosen 
   await page
     .getByRole("button", { name: "Start practice", exact: true })
     .click();
-  await expect
-    .poll(async () => (await state(page)).intro.blocking, { timeout: 20000 })
-    .toBe(false);
+  await waitForOpening(page, 20000);
   await page.getByRole("button", { name: "Pause battle", exact: true }).click();
   const held = await state(page);
   await page

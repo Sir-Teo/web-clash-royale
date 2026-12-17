@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { CURRENT_RULES } from "../../src/game/match-pacing";
 import { test, expect } from "@playwright/test";
 import { expectedEffects, waitForMatchArt } from "./native-assets";
@@ -155,9 +156,7 @@ test("Electro Wizard card explains each bolt and deploys from the real hand", as
     Math.random = () => 0;
   });
   await page.locator("#battle-button").click();
-  await expect
-    .poll(async () => (await state())?.intro.blocking, { timeout: 60000 })
-    .toBe(false);
+  await waitForOpening(page);
   await expect
     .poll(async () => (await state())?.elixir, { timeout: 30000 })
     .toBeGreaterThanOrEqual(4);

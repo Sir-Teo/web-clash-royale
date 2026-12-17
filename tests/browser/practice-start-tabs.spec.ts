@@ -106,6 +106,7 @@ test("starting a first battle from an older setup retains newer progress and its
   expect(latest.history).toHaveLength(1);
   await page.bringToFront();
   await page.locator("#start-practice").click();
+  await expect(page.locator("body")).toHaveClass(/in-battle/);
   expect(await raw(page)).toBe(latestRaw);
   expect(await state(page)).toMatchObject({
     screen: "battle",

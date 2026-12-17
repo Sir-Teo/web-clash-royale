@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect } from "@playwright/test";
 import { CARD_MAP, CARDS } from "../../src/game/cards";
 import type { CardId } from "../../src/game/cards";
@@ -41,9 +42,7 @@ test("The Log can be selected and cast from the real desktop and phone hand", as
   ]);
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.locator("#battle-button").click();
-  await expect
-    .poll(async () => (await state())?.intro.blocking, { timeout: 60000 })
-    .toBe(false);
+  await waitForOpening(page);
   const tap = async (x: number, y: number) => {
     const point = await page.evaluate(
       ({ x, y }) => (window as any).__arena.project(x, y),

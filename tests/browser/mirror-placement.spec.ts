@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect } from "@playwright/test";
 import { STARTER_DECK } from "../../src/game/cards";
 import { expectedCards, waitForMatchArt } from "./native-assets";
@@ -39,9 +40,7 @@ for (const card of ["log", "miner"] as const)
     await page.locator(".mode-select").click();
     await page.locator('[data-mode="training"]').click();
     await page.locator("#battle-button").click();
-    await expect
-      .poll(async () => (await state()).intro.blocking, { timeout: 15000 })
-      .toBe(false);
+    await waitForOpening(page, 15000);
     const hand = (await state()).hand;
     expect(hand).toContain(card);
     expect(hand).not.toContain("mirror");
