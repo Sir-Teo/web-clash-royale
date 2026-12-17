@@ -6,7 +6,7 @@ import { COMBAT_STEP } from "./match-pacing";
 import { primaryCandidateVisibleWithScore, primaryViewerProfile } from "./primary-geometry";
 import { comparePrimaryScores, primaryTargetScore } from "./primary-score";
 import { impactSteps } from "./projectile-impacts";
-import { nativeSightRange } from "./sight-range";
+import { resolvedSight } from "./sight-range";
 import type { Card } from "./cards";
 import { hasProjectileMuzzle } from "./projectile-muzzle";
 
@@ -17,17 +17,17 @@ export function openingAttack(
   team: Team, stats: Card, deploy: number, version: number,
 ) {
   const radius = deploymentRadius(card, version);
+  const traits = combatTraits({ card, barrelGoblin: card === "goblins" ? true : undefined }, version);
   const body = {
     card, team, radius, range: stats.range, x: 0, y: 0,
     minimumRange: card === "mortar" ? mortarMinimum(version) : undefined,
-    nativeProjectileMuzzle: (card === "mortar" || card === "x-bow") && hasProjectileMuzzle(card, undefined, version)
+    nativeProjectileMuzzle: hasProjectileMuzzle(traits)
       ? true as const : undefined,
     rangeRadiusFactor: NATIVE_RANGE_RADIUS_FACTOR,
-    sightRange: nativeSightRange({ card, radius }, undefined, version),
+    sightRange: resolvedSight(traits.sight, radius),
     nativePrimaryScore: true as const,
     nativePrimaryGeometry: true as const,
   };
-  const traits = combatTraits({ card, barrelGoblin: card === "goblins" ? true : undefined }, version);
   const steps = impactSteps(deploy) + 1 + impactSteps(Math.min(stats.interval, traits.windup));
   const profile = primaryViewerProfile(body, version);
   const ownRadius = attackRadius(body);

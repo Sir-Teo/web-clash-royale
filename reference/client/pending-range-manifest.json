@@ -25,7 +25,7 @@
   ],
   "output": {
     "path": "src/game/pending-range-data.json",
-    "sha256": "53b381a47aaab6405587af84a1b5fac5915372d59faab395a94dc49f2187eee5"
+    "sha256": "950ff4b8073305d10181dd75724c40882eae060462880a477e33b5780d4fe0f0"
   },
   "scope": "Started projectile maximum-range allowance on the existing browser attack clock; complete native owner/target-loss scheduling remains separate"
 }

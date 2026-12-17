@@ -1,3 +1,4 @@
+import { combatTraits } from "../src/game/combat";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { it, expect } from "vitest";
@@ -314,7 +315,7 @@ it("retains volley policies and actual goals through snapshots, Mirror and Clone
   expect(clone.nativeProjectileVolley).toBe(true);
   expect(clone.pendingAttack).toBeUndefined();
   expect(clone.volleyRandomState).toBeUndefined();
-  expect(hasProjectileVolley("musketeer")).toBe(false);
+  expect(hasProjectileVolley(combatTraits({ card: "musketeer" }))).toBe(false);
   const control = cast(fresh.b, "musketeer", "blue")[0];
   expect(
     projectileVolley(control, { x: 0, y: 0 }, () => {

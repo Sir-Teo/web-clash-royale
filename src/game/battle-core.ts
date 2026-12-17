@@ -13,7 +13,7 @@ import { barrelDeployTime, barrelLanding } from "./barrel-formation";
 import { distantTarget, distantTargetFromTowers, spawnLane, type NativeLane } from "./distant-targets";
 import { attackRadius, minimumAttackDistance, NATIVE_RANGE_RADIUS_FACTOR } from "./attack-range";
 import { areaRandom, areaRandomSeed } from "./area-random";
-import { acquisitionSight, nativeSightRange } from "./sight-range";
+import { acquisitionSight, nativeSightRange, resolvedSight } from "./sight-range";
 import { canPauseAttack, hasOrdinaryStunPause, resumeAttackTarget } from "./attack-stun";
 import { electroExtraTarget } from "./electro-bolts";
 import { advanceSummonClock, collectorProfile, summonProfile, type SummonProfile } from "./summon-clock";
@@ -30,7 +30,7 @@ import { cloneForRules, cloneParentY, clonePosition, cloneShield, deployedBody, 
 import { displacedY, deploymentYBounds } from "./placement-bounds";
 import { sparkyLoadRate } from "./sparky-preload";
 import { freezeDamage, freezeTargetWasHit } from "./freeze";
-import { hasPendingRange, pendingAttackInRange } from "./pending-range";
+import { pendingAttackInRange } from "./pending-range";
 import { targetLossMode, type TargetLossMode } from "./target-loss";
 import { hasProjectileMuzzle, projectileMuzzleHeight } from "./projectile-muzzle";
 import { hasProjectileVolley, projectileVolley, volleyRandom } from "./projectile-volley";
@@ -482,7 +482,9 @@ function cardMeta(card: (typeof CARD_MAP)[CardId], version: number): CardHotMeta
   const radius = isUnit
     ? (deploymentRadius(id, version) ?? 0.5)
     : 0;
-  const sightRange = isUnit ? nativeSightRange({ card: id, radius }, undefined, version) : 0;
+  const attack = isUnit ? combatTraits({ card: id }, version) : undefined;
+  // Heal Spirit gained extended projectile reach one release after its rework.
+  const pendingRange = attack?.projectile && !(id === "heal" && version === SPIRIT_RULES);
   const spawnTimer = summon?.start ?? (id === "elixir-collector" ? collectorProfile(version).interval : 4);
   return {
     card: id,
@@ -491,13 +493,13 @@ function cardMeta(card: (typeof CARD_MAP)[CardId], version: number): CardHotMeta
     side: profile?.side ?? 0,
     summon,
     radius,
-    sightRange,
+    sightRange: attack ? resolvedSight(attack.sight, radius) : 0,
     baseShield: isUnit ? cardShieldHitpoints(id, version) : 0,
-    pendingRange: isUnit && hasPendingRange(id, undefined, version) ? true : undefined,
-    projectileMuzzle: isUnit && hasProjectileMuzzle(id, undefined, version) ? true : undefined,
-    projectileVolley: isUnit && hasProjectileVolley(id) ? true : undefined,
+    pendingRange: pendingRange ? true : undefined,
+    projectileMuzzle: attack && hasProjectileMuzzle(attack) ? true : undefined,
+    projectileVolley: attack && hasProjectileVolley(attack) ? true : undefined,
     projectileRange: isUnit && hasProjectileRange(id) ? true : undefined,
-    lostAttack: isUnit ? targetLossMode({ card: id }) : undefined,
+    lostAttack: attack ? targetLossMode(attack) : undefined,
     ordinaryStunPause: isUnit && card.damage > 0 && hasOrdinaryStunPause(id) ? true : undefined,
     isCharger: isUnit && Number.isFinite(chargeRange(id, version)),
     decayStep: version >= DEFENSE_RULES && card.lifetime && id in defense.deploy

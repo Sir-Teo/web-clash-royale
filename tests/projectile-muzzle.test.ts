@@ -214,7 +214,7 @@ it("keeps older bodies and non-projectile attacks on their exact launch paths", 
   ] as const) {
     const b = match(),
       actor = cast(b, card, "blue")[0];
-    expect(hasProjectileMuzzle(card)).toBe(false);
+    expect(hasProjectileMuzzle(combatTraits(actor))).toBe(false);
     expect(actor.nativeProjectileMuzzle).toBeUndefined();
   }
 });

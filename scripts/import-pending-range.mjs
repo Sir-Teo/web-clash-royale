@@ -64,7 +64,6 @@ const output = Buffer.from(
     {
       extraRange: capture.extraRange / scale,
       startedThresholdMs: capture.startedThresholdMs,
-      projectileSources: [...new Set(projectileSources)].sort(),
     },
     null,
     2,

@@ -1,5 +1,5 @@
 import { areaRandomSeed } from "./area-random";
-import { combatTraits } from "./combat";
+import { combatTraits, type CombatTraits } from "./combat";
 import type { Entity, Point } from "./engine";
 import data from "./projectile-volley-data.json" with { type: "json" };
 export interface VolleyFields {
@@ -37,8 +37,8 @@ function companions(
 export function volleyOffsets(fields: VolleyFields, boundedRandom: (upperExclusive: number) => number): Point[] {
   return [{ x: 0, y: 0 }, ...companions({ ...fields, directions: directions(Math.max(1, fields.count)) }, boundedRandom)];
 }
-export function hasProjectileVolley(card: Entity["card"]): boolean {
-  return volleys.has(combatTraits({ card }).source);
+export function hasProjectileVolley({ source: sourceName }: CombatTraits): boolean {
+  return volleys.has(sourceName);
 }
 /** Persist a combat-only stream so recorded AI actions reproduce every arrow. */
 export function volleyRandom(body: Entity, seed: number): number {

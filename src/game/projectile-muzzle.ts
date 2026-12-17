@@ -2,7 +2,7 @@ import { CURRENT_RULES, DEFENSE_RULES } from "./match-pacing";
 import defense from "./apk-defense-settings.json" with { type: "json" };
 import squad from "./apk-musketeers-settings.json" with { type: "json" };
 import mobileFurnace from "./apk-furnace-settings.json" with { type: "json" };
-import { combatTraits } from "./combat";
+import { combatTraits, type CombatTraits } from "./combat";
 import type { Entity, Point } from "./engine";
 import source from "./projectile-muzzle-data.json" with { type: "json" };
 export interface MuzzleFields {
@@ -40,12 +40,8 @@ export function launchPoint(
     z: actor.z + fields.z / scale,
   };
 }
-export function hasProjectileMuzzle(
-  card: Entity["card"],
-  king?: boolean,
-  version?: number,
-): boolean {
-  return combatTraits({ card, king }, version).source in muzzles;
+export function hasProjectileMuzzle({ source: sourceName }: CombatTraits): boolean {
+  return sourceName in muzzles;
 }
 export type MuzzleBody = Pick<Entity,
   "card" | "team" | "x" | "y" | "nativeProjectileMuzzle" | "king" | "barrelGoblin" | "squadSlot"

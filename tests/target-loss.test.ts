@@ -1,3 +1,4 @@
+import { combatTraits } from "../src/game/combat";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
@@ -278,7 +279,7 @@ it("does not give homing, direct or earlier bodies the continuation policy", () 
     "balloon",
     "inferno-tower",
   ] as const) {
-    expect(targetLossMode({ card })).toBeUndefined();
+    expect(targetLossMode(combatTraits({ card }))).toBeUndefined();
     expect(cast(b, card, "blue", 4, 22)[0].nativeLostAttack).toBeUndefined();
   }
 });

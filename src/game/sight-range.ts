@@ -4,12 +4,15 @@ import type { Entity } from "./engine";
 
 type SightBody = Pick<Entity, "card" | "king" | "radius">;
 
+export const resolvedSight = (sight: number, radius: number, factor = NATIVE_RANGE_RADIUS_FACTOR) =>
+  sight + radius * factor;
+
 /** Native resolved getter; candidate ranking and class extensions are separate. */
 export const nativeSightRange = (
   body: SightBody,
   ownRadiusFactor = NATIVE_RANGE_RADIUS_FACTOR,
   version?: number,
-) => combatTraits(body, version).sight + body.radius * ownRadiusFactor;
+) => resolvedSight(combatTraits(body, version).sight, body.radius, ownRadiusFactor);
 
 /** Resolved sight is retained in snapshots; older recordings keep their bound. */
 export const acquisitionSight = (

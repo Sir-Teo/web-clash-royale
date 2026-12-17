@@ -1,17 +1,6 @@
-import { CURRENT_RULES, FURNACE_RULES, SQUAD_RULES } from "./match-pacing";
 import type { Entity, Point } from "./engine";
 import { attackReach } from "./attack-range";
-import { combatTraits } from "./combat";
 import source from "./pending-range-data.json" with { type: "json" };
-
-/** Source Data projectile presence, independent of rendered attack artwork. */
-export function hasPendingRange(card: Entity["card"], king?: boolean, version = CURRENT_RULES) {
-  const traits = combatTraits({ card, king }, version);
-  if ((version >= FURNACE_RULES && (card === "heal" || card === "furnace")) ||
-      (version >= SQUAD_RULES && card === "three-musketeers"))
-    return traits.projectile !== undefined;
-  return source.projectileSources.includes(traits.source);
-}
 
 /** The browser windup is the remainder of HitSpeed after source LoadTime.
  * Range is checked before this update advances that existing attack clock. */

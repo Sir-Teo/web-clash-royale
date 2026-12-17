@@ -8,7 +8,17 @@ import { CARD_MAP, cardsForRules, type CardId } from "../src/game/cards";
 import { combatTraits } from "../src/game/combat";
 import { healthPackets } from "../src/game/status-health";
 import { snapshot, perspective } from "../src/network/perspective";
+import { archivedBattle } from "./helpers/archived-battle";
 import { stageCard } from "./fixtures/hand";
+
+it("extends Heal Spirit projectile reach from rules 72 onward", () => {
+  for (const version of [72, 71, 73] as const) {
+    const battle = archivedBattle(version, { seed: 22, ai: false });
+    expect(battle.play("blue", stageCard(battle, "blue", "heal"), 5, 22).ok).toBe(true);
+    const spirit = battle.entities.find(e => e.card === "heal")!;
+    expect(spirit.nativePendingRange).toBe(version === 71 ? undefined : true);
+  }
+});
 
 function setup() {
   const battle = new Battle({ seed: 22, ai: false });

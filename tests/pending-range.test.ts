@@ -10,7 +10,7 @@ import {
 } from "../src/game/engine";
 import { type CardId } from "../src/game/cards";
 import { attackReach, minimumAttackDistance } from "../src/game/attack-range";
-import { hasPendingRange, pendingAttackReach } from "../src/game/pending-range";
+import { pendingAttackReach } from "../src/game/pending-range";
 import {
   applySnapshot,
   perspective,
@@ -261,9 +261,7 @@ it("uses source projectile presence for troops, buildings and Crowns", () => {
     "inferno-dragon",
     "inferno-tower",
   ] as const)
-    expect(cast(b, card, "blue", 4, 22)[0].nativePendingRange).toBe(
-      hasPendingRange(card) ? true : undefined,
-    );
+    expect(cast(b, card, "blue", 4, 22)[0].nativePendingRange).toBeUndefined();
   for (const version of [5, 19, 28, 35, 36, 37] as const) {
     const old = match(version);
     expect(old.entities.every((e) => e.nativePendingRange === undefined)).toBe(
