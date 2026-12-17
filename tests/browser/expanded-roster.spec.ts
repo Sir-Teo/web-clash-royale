@@ -118,6 +118,35 @@ test("a Champion ability spends elixir without replacing a hand slot", async ({
   const activate = page.locator(`[data-ability="${hand[slot]}"]`);
   await expect(activate).toBeEnabled({ timeout: 12000 });
   await page.screenshot({ path: test.info().outputPath("ability.jpg") });
+  const initial = page.viewportSize()!;
+  for (const size of [
+    initial,
+    { width: 568, height: 320 },
+    { width: 320, height: 568 },
+  ]) {
+    await page.setViewportSize(size);
+    for (const control of [
+      activate,
+      page.locator("#pause-button"),
+      page.locator("#emote-button"),
+      page.locator("#battle-sound-button"),
+    ]) {
+      await expect(control).toBeInViewport({ ratio: 1 });
+      expect(
+        await control.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return (
+            r.width >= 44 &&
+            r.height >= 44 &&
+            el.contains(
+              document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+            )
+          );
+        }),
+      ).toBe(true);
+    }
+  }
+  await page.setViewportSize(initial);
   const before = await state();
   await activate.click();
   await expect(activate).toHaveCount(0);

@@ -17,3 +17,65 @@
 .match-bottom .battle-tools {
   flex-shrink: 0;
 }
+
+/* Share the player label's space, leaving Pause, Sound and Emotes in place. */
+#champion-abilities:empty,
+.match-bottom:has(#champion-abilities:not(:empty)) .competitor {
+  display: none;
+}
+#champion-abilities {
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  pointer-events: auto;
+  scrollbar-width: thin;
+}
+#champion-abilities button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 5px;
+  height: 44px;
+  border: 2px solid #ffe695;
+  border-radius: 12px;
+  background: linear-gradient(#a441cc, #5b278b);
+  box-shadow: inset 0 2px #ffffff52, inset 0 -3px #351654;
+  font: 11px var(--display);
+  color: white;
+  text-shadow: 0 2px 1px #361453;
+}
+#champion-abilities button:focus-visible {
+  outline-offset: -4px;
+}
+#champion-abilities img {
+  width: 28px;
+  height: 34px;
+  object-fit: contain;
+}
+#champion-abilities span {
+  max-width: 74px;
+  line-height: 1.25;
+}
+#champion-abilities b {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 23px;
+  border-radius: 50% 50% 46% 46%;
+  background: linear-gradient(#fe94ff, #bd14e1);
+  border: 1px solid #540d76;
+}
+#champion-abilities button:disabled {
+  filter: grayscale(1);
+}
+#champion-abilities:has(button + button) span {
+  display: none;
+}
+@media (max-width: 350px), (orientation: landscape) and (max-height: 540px) {
+  #champion-abilities span {
+    display: none;
+  }
+}
