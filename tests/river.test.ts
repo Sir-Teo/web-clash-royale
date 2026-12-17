@@ -9,6 +9,7 @@ import { attackWindup, combatTraits } from "../src/game/combat";
 import { advanceMovement } from "../src/game/movement";
 import { cloneParentY, clonePosition, deploymentTime } from "../src/game/deployment";
 import { rageForRules } from "../src/game/rage";
+import { riverDuel } from "./fixtures/river-duel";
 import { stageCard } from "./fixtures/hand";
 import { archivedBattle } from "./helpers/archived-battle";
 import { perspective, snapshot } from "../src/network/perspective";
@@ -114,13 +115,7 @@ describe("packaged river jump", () => {
   });
 
   it("finishes opposing jumps before attacking and reconstructs both peer views and the replay", () => {
-    const battle = new Battle({
-      seed: 1, ai: false,
-      deck: ["prince", "knight", "archers", "giant", "goblins", "musketeer", "arrows", "fireball"],
-      enemyDeck: ["knight", "archers", "giant", "goblins", "musketeer", "arrows", "dark-prince", "fireball"],
-    });
-    expect(battle.play("blue", 3, 7, 20.5).ok).toBe(true);
-    expect(battle.play("red", 0, 11, 11.5).ok).toBe(true);
+    const battle = riverDuel(Battle);
     const riders = battle.entities.filter(e => e.kind === "troop");
     const airborne = new Set<number>();
     const jumps = [0, 0];

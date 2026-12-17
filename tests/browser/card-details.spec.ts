@@ -465,6 +465,9 @@ test("charger details show charge damage and distance on a narrow phone", async 
     await page.locator(`[data-collection="${id}"]`).click();
     await expect(page.locator('[data-card-stat="Charge damage"] b')).toHaveText(damage);
     await expect(page.locator('[data-card-stat="Charge distance"] b')).toHaveText(distance);
+    const jump = page.locator('[data-card-stat="Jump speed"] b');
+    if (id === "battle-ram") await expect(jump).toHaveCount(0);
+    else await expect(jump).toHaveText("2.67 tiles/s");
     await expect(page.locator(".card-rule-note")).toContainText("Stun resets the charge.");
     await page.locator('[data-card-stat="Charge distance"]').scrollIntoViewIfNeeded();
     expect(await page.locator(".modal").evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(false);

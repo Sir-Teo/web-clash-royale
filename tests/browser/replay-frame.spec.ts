@@ -3,6 +3,7 @@ import { build } from "esbuild";
 import { pathToFileURL } from "node:url";
 import { readFileSync } from "node:fs";
 import type { Replay, Team } from "../../src/game/engine";
+import { riverDuel } from "../fixtures/river-duel";
 import { expectedCards } from "./native-assets";
 
 test.use({ serviceWorkers: "block" });
@@ -208,6 +209,34 @@ for (const perspective of ["blue", "red"] as const) {
     );
   });
 }
+test("river jumps survive a midair seek, perspective change and rewind", async ({ page }, info) => {
+  const game = riverDuel(rules.Battle);
+  while (game.tick < 138) game.step();
+  const midair = game.entities.filter(e => e.jumpGoal).map(({ card, x, y }) => ({ card, x, y }));
+  expect(midair).toHaveLength(2);
+  while (game.tick < 240) game.step();
+  await openReplay(page, "blue", game.exportReplay());
+  const seek = page.locator("#replay-seek");
+  const check = async (red: boolean) => {
+    await expect.poll(async () => (await state(page)).time).toBe(4.6);
+    const { units } = await state(page);
+    for (const { card, x, y } of midair) {
+      const rider = units.find((e: { card: string }) => e.card === card);
+      expect(rider.x).toBeCloseTo(red ? 18 - x : x, 9);
+      expect(rider.y).toBeCloseTo(red ? 32 - y : y, 9);
+    }
+  };
+  await seek.fill("57.5");
+  await check(false);
+  await page.locator("#replay-side").click();
+  await check(true);
+  await page.screenshot({ path: info.outputPath("opposing-riders.png") });
+  await seek.fill("90");
+  await expect.poll(async () => (await state(page)).time).toBe(7.2);
+  await seek.fill("57.5");
+  await check(true);
+});
+
 test("Miner spends elixir once when the tunnel starts, including the red replay view", async ({ page }) => {
   const deck: Replay["deck"] = ["miner", "knight", "giant", "goblins", "fireball", "arrows", "archers", "bomber"];
   const makeGame = (seed: number) => new rules.Battle({ ai: false, seed, enemyDeck: deck });

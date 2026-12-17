@@ -8,7 +8,7 @@ Siege tests in `tests/ai-siege.test.ts` compare X-Bow and Mortar decisions one t
 
 Landing tests in `tests/landing-targeting.test.ts` compare both teams’ Miner and Goblin Barrel forecasts with the first hit on a tower or Collector. Regular and mirrored attacks must fit the last possible tick and fail the same placement with one tick less. The Miner tests cover a 43-HP King Tower finish, Rocket races and overlapping movement effects during interception.
 
-Rules 94 tests in `tests/river.test.ts` check both directions of travel, movement across open water and planks, Clone splits, peer delta reconstruction, and AI interception and spell forecasts. They also exercise pre-94 movement and the Battle Ram's bridge route.
+Rules 94 tests in `tests/river.test.ts` check both directions of travel, movement across open water and planks, Clone splits, peer delta reconstruction, and AI interception and spell forecasts. They also exercise pre-94 movement and the Battle Ram's bridge route. The same opening deal in `tests/fixtures/river-duel.ts` drives the peer and replay comparison and a browser regression for seeking, changing sides and rewinding mid-jump.
 
 Rules 93 check each playable troop on both sides one tick before and at deployment expiry. Tests start the Miner's clock after travel and verify rules 92 retains its extra tick for ordinary bodies. Attack tests compare predicted releases with the actual launch and replay, including stuns and clones.
 
