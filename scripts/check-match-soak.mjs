@@ -1,6 +1,19 @@
 import assert from "node:assert/strict";
+import { closeSync, createReadStream, openSync, writeSync } from "node:fs";
+import { createInterface } from "node:readline";
+import { parseArgs } from "node:util";
 import { build } from "esbuild";
 import { createHash } from "node:crypto";
+
+const { values } = parseArgs({
+  options: {
+    digest: { type: "boolean" },
+    record: { type: "string" },
+    playback: { type: "string" },
+  },
+});
+assert.ok(values.record === undefined || values.playback === undefined,
+  "Choose either --record or --playback");
 
 const { outputFiles } = await build({
   stdin: {
@@ -65,7 +78,40 @@ const scenarios = [
 ];
 
 // Optional cross-build comparison in addition to per-match replay equality.
-const digest = process.argv.includes("--digest") ? createHash("sha256") : undefined;
+const stateFields = [
+  "actions", "tick", "players", "entities", "projectiles", "areas",
+  "winner", "reason", "events", "audioEvents",
+];
+const digest = values.digest || values.record !== undefined || values.playback !== undefined
+  ? createHash("sha256") : undefined;
+
+function playRecording(recording, context) {
+  const { duration, mode, pacing, version } = recording;
+  const limit = matchTimeline(mode, pacing, version).endTick;
+  assert.ok(Number.isInteger(duration) && duration > 0 && duration <= limit,
+    `${context}: invalid duration`);
+  const replay = new Battle({ replay: recording });
+  while (!replay.winner && replay.tick < duration) replay.step();
+  assert.ok(replay.winner, `${context}: unfinished replay`);
+  assert.equal(replay.tick, duration, `${context}: end tick`);
+  return replay;
+}
+
+// Stream previously captured commands through the current engine. A change
+// in live AI or deck selection must not alter a historical replay.
+if (values.playback !== undefined) {
+  const lines = createInterface({ input: createReadStream(values.playback), crlfDelay: Infinity });
+  let games = 0;
+  for await (const line of lines) {
+    const replay = playRecording(JSON.parse(line), `${values.playback}:${++games}`);
+    for (const field of stateFields) digest.update(JSON.stringify(replay[field]));
+  }
+  assert.ok(games > 0, "Empty replay corpus");
+  console.log(JSON.stringify({ games, sha256: digest.digest("hex") }));
+  process.exit(0);
+}
+
+const output = values.record === undefined ? undefined : openSync(values.record, "wx");
 let games = 0;
 let ticks = 0;
 let actions = 0;
@@ -123,20 +169,9 @@ for (const {
       }
       assert.ok(battle.winner, `${context}: match timed out`);
       reasons[battle.reason] = (reasons[battle.reason] ?? 0) + 1;
-      const replay = new Battle({ replay: battle.exportReplay() });
-      while (!replay.winner && replay.tick < battle.tick) replay.step();
-      for (const field of [
-        "actions",
-        "tick",
-        "players",
-        "entities",
-        "projectiles",
-        "areas",
-        "winner",
-        "reason",
-        "events",
-        "audioEvents",
-      ]) {
+      const recording = battle.exportReplay();
+      const replay = playRecording(recording, context);
+      for (const field of stateFields) {
         digest?.update(JSON.stringify(battle[field]));
         assert.deepEqual(
           replay[field],
@@ -144,6 +179,7 @@ for (const {
           `${context}: replay ${field}`,
         );
       }
+      if (output !== undefined) writeSync(output, JSON.stringify(recording) + "\n");
       games++;
       ticks += battle.tick;
       actions += battle.actions.length;
@@ -151,6 +187,7 @@ for (const {
     }
   }
 }
+if (output !== undefined) closeSync(output);
 assert.deepEqual(
   Object.keys(CARD_MAP).filter(id => isPlayableCard(id) && !cards.has(id)),
   [],
