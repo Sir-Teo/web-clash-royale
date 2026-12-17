@@ -93,9 +93,13 @@ def extract(pack):
             if re.fullmatch(r"OmitFromStartingHand\s*=\s*true", line.strip()):
                 excluded.append(spell.lower().replace(" ", "-"))
     require(set(excluded) == {"mirror", "elixir-collector"}, "Check excluded card IDs")
-    logic = {r["Name"]: r["NumberValue"] for r in rows("csv_logic/globals.csv")}
+    logic = {r["Name"]: r for r in rows("csv_logic/globals.csv")}
+    hit_rules = ["LOGIC_INFERNO_RESET_ON_SHIELD_LOST", "LOGIC_DEATH_SPAWN_IMMUNE_FIRST_TICK"]
+    require(all(logic[key]["BooleanValue"] == "TRUE" for key in hit_rules),
+            "Check shield loss and death spawn timing before changing replay rules")
     client = {r[" "]: r["NumberValue"] for r in rows("csv_client/client_globals.csv")}
-    settings = {"maxElixir": int(logic["MAX_MANA"]), "maxChestCount": int(logic["MAX_CHEST_COUNT"]),
+    settings = {"maxElixir": int(logic["MAX_MANA"]["NumberValue"]),
+                "maxChestCount": int(logic["MAX_CHEST_COUNT"]["NumberValue"]),
                 "timelines": timelines,
                 "omitFromStartingHand": sorted(excluded),
                 "reactionCooldownMs": int(client["TAUNT_COOLDOWN_10TH_OF_SECONDS"]) * 100,
@@ -110,7 +114,7 @@ def extract(pack):
         output[f"reference/client/apk-{kind}-manifest.json"] = json.dumps(manifest, indent=2) + "\n"
         sources.clear()
 
-    emit("battle", settings, noDrawModes=modes)
+    emit("battle", settings, noDrawModes=modes, enabledHitRules=hit_rules)
     cards, mapping = extract_cards(rows, table)
     emit("card", cards, rows=mapping, replacements={"heal": "HealSpirit"})
     emit("production", extract_production(mapping, rows, table, cards["commonPercent"]))

@@ -43,7 +43,7 @@ function unit(
   y: number,
   hint?: number,
 ) {
-  (b as any).spawn(card, team, x, y, true, 0, 0, hint);
+  (b as any).spawn(card, team, x, y, true, 0, { laneHintX: hint });
   return b.entities.at(-1)!;
 }
 it("pins source flags, lane evidence and every imported input/output hash", () => {

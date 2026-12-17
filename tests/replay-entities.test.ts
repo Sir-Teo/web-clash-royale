@@ -20,15 +20,13 @@ it("retains the pre-64 tower, troop, building and cloned spawn records", () => {
         y: number,
         audio: boolean,
         deploy: number,
-        delay: number,
-        lane: number,
-        cloned?: boolean,
+        options: { visualDelay?: number; laneHintX: number; cloned?: boolean },
       ): void;
     };
     for (const c of Object.values(cardsForRules(version))) {
       if (c.kind === "spell") continue;
-      stage.spawn(c.id, "blue", 4, 22, false, 1, 0.1, 3);
-      stage.spawn(c.id, "red", 12, 9, false, 1, 0, 13, true);
+      stage.spawn(c.id, "blue", 4, 22, false, 1, { visualDelay: 0.1, laneHintX: 3 });
+      stage.spawn(c.id, "red", 12, 9, false, 1, { laneHintX: 13, cloned: true });
     }
     digest.update(JSON.stringify(b.entities));
     digest.update(

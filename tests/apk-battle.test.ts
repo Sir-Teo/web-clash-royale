@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Battle, STEP, type Mode } from "../src/game/engine";
 import { EMOTE_COOLDOWN, EMOTE_SOUND_COOLDOWN_MS } from "../src/game/emotes";
-import { canAfford, matchTimeline } from "../src/game/match-pacing";
+import { canAfford, CURRENT_RULES, matchTimeline } from "../src/game/match-pacing";
 import { CHEST_SLOTS } from "../src/game/profile";
 import { announcementAt, battleClock } from "../src/ui/announcements";
 import { snapshot } from "../src/network/perspective";
@@ -34,6 +34,9 @@ describe("17.456.261206 battle tables", () => {
     const manifest = JSON.parse(
       readFileSync("reference/client/apk-battle-manifest.json", "utf8"),
     );
+    expect(manifest.enabledHitRules).toEqual([
+      "LOGIC_INFERNO_RESET_ON_SHIELD_LOST", "LOGIC_DEATH_SPAWN_IMMUNE_FIRST_TICK",
+    ]);
     expect(manifest.version).toBe("17.456.261206");
     expect(Object.keys(manifest.tables)).toHaveLength(7);
     expect(
@@ -54,7 +57,7 @@ describe("17.456.261206 battle tables", () => {
       const deck = [...cheap.slice(0, 6), "mirror", "elixir-collector"];
       for (let seed = 1; seed <= 80; seed++) {
         const b = new Battle({ seed, mode, ai: false, deck, enemyDeck: deck });
-        expect(b.rulesVersion).toBe(94);
+        expect(b.rulesVersion).toBe(CURRENT_RULES);
         for (const p of Object.values(b.players)) {
           expect(p.elixir).toBe(opening);
           expect(p.hand).toHaveLength(4);

@@ -54,6 +54,7 @@ import {
   STRIKE_RULES,
   POISON_RULES,
   BODY_RULES,
+  HIT_RESPONSE_RULES,
   CURRENT_RULES,
   isMode,
   MAX_ELIXIR,
@@ -1015,6 +1016,7 @@ export class Battle {
   private readonly replayDuration?: number;
   private replayIndex = 0;
   // Reusable per-step indexes and scratch buffers (cleared after step()).
+  private readonly deathSpawns: Entity[] = [];
   private stepActive = false;
   private stepPositionsDirty = false;
   private stepHasBurrow = false;
@@ -1425,21 +1427,37 @@ export class Battle {
           point.y,
           true,
           deploy,
-          stagger ? deploymentVisualDelay(id, index, positions.length, this.rulesVersion) : 0,
-          x,
-          false,
-          unitId === "three-musketeers" ? index : undefined,
-          boosted,
+          {
+            visualDelay: stagger ? deploymentVisualDelay(id, index, positions.length, this.rulesVersion) : 0,
+            laneHintX: x,
+            boosted,
+            squadSlot: unitId === "three-musketeers" ? index : undefined,
+          },
         );
       }
     }
     return { ok: true, reason: "" };
   }
   private spawnChild(parent: Entity, id: CardId, x: number, y: number, audio: boolean, deploy: number) {
-    this.spawn(id, parent.team, x, y, audio, deploy, 0, undefined,
-      this.rulesVersion >= 61 && parent.clone === true, undefined, parent.mirrorBoost);
+    this.spawn(id, parent.team, x, y, audio, deploy, {
+      cloned: this.rulesVersion >= 61 && parent.clone === true,
+      boosted: parent.mirrorBoost,
+      onDeath: parent.hp <= 0,
+    });
   }
-  private spawn(id: CardId, team: Team, x: number, y: number, audio = true, deploy = 1, visualDelay = 0, laneHintX?: number, cloned = false, squadSlot?: number, boosted = false) {
+  private spawn(
+    id: CardId, team: Team, x: number, y: number, audio = true, deploy = 1,
+    {
+      visualDelay = 0, laneHintX, cloned = false, boosted = false, squadSlot, onDeath = false,
+    }: {
+      visualDelay?: number;
+      laneHintX?: number;
+      cloned?: boolean;
+      boosted?: boolean;
+      squadSlot?: number;
+      onDeath?: boolean;
+    } = {},
+  ) {
     const c = this.cards[id];
     const meta = this.#metadata[id];
     const entityId = this.nextId++;
@@ -1455,9 +1473,15 @@ export class Battle {
       if (meta.decayStep !== undefined) unit.decayStep = (hp / c.lifetime!) * STEP;
     }
     if (squadSlot !== undefined) unit.squadSlot = squadSlot;
-    this.addEntity(this.rulesVersion < 64 ? replayEntity(unit, this.rulesVersion, c.count) : unit);
+    const entity = this.rulesVersion < 64 ? replayEntity(unit, this.rulesVersion, c.count) : unit;
+    // Keep death children out of every targeting, area and impact list for
+    // the rest of this step. Living summoners still join combat immediately.
+    if (onDeath && this.stepActive && this.rulesVersion >= HIT_RESPONSE_RULES)
+      this.deathSpawns.push(entity);
+    else this.addEntity(entity);
     if (audio)
       this.emitAudio("spawn", team, id, entityId, undefined, { x, y });
+    return entity;
   }
   private emit(
     type: BattleEvent["type"],
@@ -1981,6 +2005,22 @@ export class Battle {
         if (entity.hp > 0) entities[liveCount++] = entity;
       }
       entities.length = liveCount;
+      // A later regular summon or barrel landing may have joined this tick.
+      // Merge only that suffix, preserving creation order for targeting ties.
+      const births = this.deathSpawns;
+      if (births.length) {
+        for (let i = 0; i < births.length; i++) entities.push(births[i]);
+        if (liveCount && entities[liveCount - 1].id > births[0].id) {
+          let end = entities.length;
+          for (let i = births.length - 1; i >= 0; i--) {
+            const child = births[i];
+            while (liveCount && entities[liveCount - 1].id > child.id)
+              entities[--end] = entities[--liveCount];
+            entities[--end] = child;
+          }
+        }
+        births.length = 0;
+      }
     }
     if (transition) this.emit("phase", "blue", 9, 16);
     if (
@@ -2165,7 +2205,7 @@ export class Battle {
           y = clamp(area.y + Math.sin(angle) * radius, 0.7, 31.3);
           deploy = graveyard.spawnDeployTime;
         }
-        this.spawn("skeletons", area.team, x, y, false, deploy, 0, undefined, false, undefined, area.mirrorBoost);
+        this.spawn("skeletons", area.team, x, y, false, deploy, { boosted: area.mirrorBoost });
         this.emit("deploy", area.team, x, y, "skeletons", 0, { effect: "graveyard-appear" });
         this.emitAudio("summon", area.team, "graveyard");
         continue;
@@ -4413,7 +4453,7 @@ export class Battle {
           if (p.remaining <= 1e-8) {
             hasExpired = true;
             this.spawn("miner", p.team, p.tx, p.ty, true,
-              deploymentTime("miner", this.rulesVersion), 0, undefined, false, undefined, p.mirrorBoost);
+              deploymentTime("miner", this.rulesVersion), { boosted: p.mirrorBoost });
             this.emit("deploy", p.team, p.tx, p.ty, "miner");
           }
           continue;
@@ -4529,9 +4569,8 @@ export class Battle {
             const deploy = barrelDeployTime(this.rulesVersion);
             for (let i = 0; i < formation.length; i++) {
               const point = formation[i];
-              this.spawn(goblinBarrel.spawnCard as CardId, p.team, point.x, point.y,
-                true, deploy, 0, p.tx, false, undefined, p.mirrorBoost);
-              const child = this.entities.at(-1)!;
+              const child = this.spawn(goblinBarrel.spawnCard as CardId, p.team, point.x, point.y,
+                true, deploy, { laneHintX: p.tx, boosted: p.mirrorBoost });
               if (this.rulesVersion >= APK_CARD_RULES) child.barrelGoblin = true;
               if (this.rulesVersion >= 29) {
                 child.targetScoreBias = barrelTargetScoreBias(i);
@@ -4790,6 +4829,19 @@ export class Battle {
     if (e.shield && !decay) {
       e.shield = Math.max(0, e.shield - amount);
       if (e.shield === 0) {
+        if (this.rulesVersion >= HIT_RESPONSE_RULES) {
+          // Any source can break the shield. Reset all attached beams once
+          // at the transition, preserving pulse cadence and target locks.
+          const enemies = this.stepActive
+            ? e.team === "blue" ? this.redEntities : this.blueEntities
+            : this.entities;
+          for (const attacker of enemies) {
+            const lock = attacker.inferno;
+            if (lock?.target !== e.id) continue;
+            lock.elapsed = 0;
+            lock.stage = 0;
+          }
+        }
         this.emit("hit", e.team, e.x, e.y, e.card, 0, {
           effect: e.card === "guards" ? "shield:guards" : "shield:dark-prince",
         });

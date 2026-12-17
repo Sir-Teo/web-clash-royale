@@ -48,5 +48,9 @@
     "7xElixir_Friendly": "7xElixir",
     "7xElixir_Ladder": "7xElixir"
   },
+  "enabledHitRules": [
+    "LOGIC_INFERNO_RESET_ON_SHIELD_LOST",
+    "LOGIC_DEATH_SPAWN_IMMUNE_FIRST_TICK"
+  ],
   "settingsSha256": "ebddb18553c95a5d47e59f1c677343ac2d672be4f91369207139d5f528e1b54f"
 }

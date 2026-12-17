@@ -37,6 +37,10 @@ The engine uses full-bar times directly. It rounds each card draw up to the next
 
 These tables describe settings. They do not establish the native shuffle algorithm, draw scheduling, exact tie resolution or whether voice playback is throttled per side. The browser uses its seeded shuffle, independent hand slots, existing tower-health comparison and one voice timer per side.
 
+## Hit responses in rules 95
+
+The battle importer checks that `LOGIC_INFERNO_RESET_ON_SHIELD_LOST` and `LOGIC_DEATH_SPAWN_IMMUNE_FIRST_TICK` are enabled in the package's `csv_logic/globals.csv`. The table hash and flag names live in `reference/client/apk-battle-manifest.json`. The flags establish the two behaviors. The browser interprets reset as clearing accumulated damage stages while keeping the next pulse due, and first tick as the remainder of the enclosing 30 Hz step. The flags alone do not specify native pulse phase or collision timing.
+
 ## River crossings in rules 94
 
 Across all 52 resolved troop profiles the importer finds `JumpEnabled` on Hog Rider, Prince and Dark Prince. Each specifies `JumpSpeed=160`, `JumpHeight=4000` and `LandingEffect=hog_rider_landing`. The [body manifest](../reference/client/apk-body-manifest.json) records eligibility and the [movement manifest](../reference/client/apk-movement-manifest.json) pins the four source tables, including Battle Ram as a bridge-bound charger.
