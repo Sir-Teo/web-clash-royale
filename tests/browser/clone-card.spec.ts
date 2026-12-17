@@ -103,6 +103,7 @@ test("Clone duplicates a friendly troop from the real desktop and phone hand", a
     "Clone",
     "Level 11",
   ]);
+  await expect(page.locator('[data-card-stat="Deploy delay"] b')).toHaveText("0.5 s");
   await expect(page.locator(".card-rule-note")).toContainText(
     "Intact shields and troops spawned by copies also have one hitpoint.",
   );

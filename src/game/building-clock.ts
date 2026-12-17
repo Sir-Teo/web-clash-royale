@@ -1,13 +1,13 @@
 import type { Entity } from "./battle-core";
-import { COMBAT_STEP } from "./match-pacing";
+import { CLONE_RULES, COMBAT_STEP, CURRENT_RULES } from "./match-pacing";
 
-type Clock = Pick<Entity, "decayStep" | "lifetime" | "maxHp">;
+type Clock = Pick<Entity, "clone" | "decayStep" | "lifetime" | "maxHp">;
 
-// A positive residue after 30 or 105 ticks used to cost an extra frame.
-// Only buildings with a resolved decay step use the corrected boundaries.
-export function advanceDeploy(body: Clock, remaining: number) {
+// A positive residue can cost a full combat tick. Preserve older replay clocks.
+export function advanceDeploy(body: Clock, remaining: number, version = CURRENT_RULES) {
   const next = remaining - COMBAT_STEP;
-  return body.decayStep !== undefined && next < 1e-8 ? 0 : next;
+  return next < 1e-8 && (body.decayStep !== undefined || (body.clone && version >= CLONE_RULES))
+    ? 0 : next;
 }
 
 export function decayDamage(body: Clock, hp: number) {

@@ -87,3 +87,11 @@ export function clampDeploymentY(
 ): number {
   return bounds ? Math.max(bounds[0], Math.min(bounds[1], y)) : y;
 }
+
+/** Constrain a displacement without applying knockback's combat resets. */
+export function displacedY(e: Pick<Entity, "y" | "air" | "card">, x: number, y: number) {
+  if (!e.air && e.card !== "hog-rider" && y > 14.8 && y < 17.2 &&
+      Math.min(Math.abs(x - 4), Math.abs(x - 14)) > 0.95)
+    return e.y < 16 ? 14.8 : 17.2;
+  return Math.max(0.6, Math.min(31.4, y));
+}

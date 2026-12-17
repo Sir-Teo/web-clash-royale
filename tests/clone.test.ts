@@ -4,6 +4,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Battle, STEP, type Team } from "../src/game/engine";
 import { CARD_MAP, cardsForRules, STARTER_DECK, type CardId } from "../src/game/cards";
+import current from "../src/game/apk-clone-settings.json";
+import { clonePosition, cloneParentY } from "../src/game/deployment";
+import { cardDetails } from "../src/ui/card-details";
 import rules from "../src/game/clone-data.json";
 import colors from "../src/render/clone-filter-data.json";
 import audio from "../src/game/combat-audio-data.json";
@@ -120,6 +123,43 @@ describe("native Clone spell", () => {
     expect(audio.profiles.clone.cast.sources).toContain("spell_clone_ground");
   });
 
+  it("uses the package delay on the card and preserves archived details", () => {
+    expect(current).toEqual({ cost: 3, radius: 3, duration: 1, buffDuration: 0.5, split: 0.25 });
+    expect(CARD_MAP.clone).toMatchObject({ cost: current.cost, radius: current.radius });
+    const delay = (version: number) =>
+      cardDetails("clone", version).stats.find(s => s.label === "Deploy delay")?.value;
+    expect(delay(85)).toBe("0.8 s");
+    expect(delay(86)).toBe("0.5 s");
+  });
+
+  it.each(["blue", "red"] as const)("splits %s troops once and expires deployment in 15 ticks", team => {
+    const match = battle();
+    const y = team === "blue" ? 22 : 10;
+    const dy = team === "blue" ? -0.25 : 0.25;
+    const original = troop(match, "knight", team, 4, y)[0];
+    match.players[team].hand[0] = "clone";
+    match.players[team].elixir = 10;
+    expect(match.play(team, 0, 5, y).ok).toBe(true);
+    match.step();
+    const copy = match.entities.find(e => e.clone)!;
+    expect(original).toMatchObject({ x: 4, y: y + dy });
+    expect(copy).toMatchObject({ x: 4, y: y - dy, deploy: 0.5 });
+    advance(match, 15);
+    expect(copy.deploy).toBeCloseTo(STEP);
+    match.step();
+    expect(copy.deploy).toBe(0);
+    expect(match.areas[0].struck).toEqual([original.id]);
+  });
+
+  it("keeps ground splits on the bank except at bridges and retains the old diagonal", () => {
+    const unit = troop(battle(), "knight", "blue", 9, 17.2)[0];
+    expect(cloneParentY(unit)).toBe(17.2);
+    expect(cloneParentY({ ...unit, x: 4 })).toBe(16.95);
+    expect(cloneParentY({ ...unit, air: true })).toBe(16.95);
+    expect(clonePosition({ ...unit, y: 14.8 }, unit, 86).y).toBe(14.8);
+    expect(clonePosition(unit, { x: 10, y: 17 }, 85)).toEqual({ x: 8.75, y: 16.55 });
+  });
+
   it("duplicates friendly ground and air troops once, with one hitpoint, ignoring enemies and buildings", () => {
     const match = battle();
     const knight = troop(match, "knight", "blue", 4, 22)[0];
@@ -226,7 +266,7 @@ describe("native Clone spell", () => {
     play("blue", "clone", original.x, original.y);
     advance(match, tick + 1);
     const copy = match.entities.find((e) => e.card === "bandit" && e.clone)!;
-    expect(copy).toMatchObject({ hp: 1, deploy: rules.buffDuration, target: null });
+    expect(copy).toMatchObject({ hp: 1, deploy: current.buffDuration, target: null });
     expect(copy.dashCharge).toBeUndefined();
     expect(copy.dash).toBeUndefined();
     expect(copy.dashReentry).toBeUndefined();
@@ -246,10 +286,10 @@ describe("native Clone spell", () => {
     advance(match, 528);
     expect(dashTicks(match, original.id, "dash-start")).toEqual([452]);
     expect(dashTicks(match, original.id, "dash-travel")).toEqual([474]);
-    expect(dashTicks(match, original.id, "dash-end")).toEqual([485]);
-    expect(dashTicks(match, copy.id, "dash-start")).toEqual(tick === 466 ? [494] : []);
-    expect(dashTicks(match, copy.id, "dash-travel")).toEqual(tick === 466 ? [516] : []);
-    expect(dashTicks(match, copy.id, "dash-end")).toEqual(tick === 466 ? [522] : []);
+    expect(dashTicks(match, original.id, "dash-end")).toEqual([tick === 485 ? 485 : 483]);
+    expect(dashTicks(match, copy.id, "dash-start")).toEqual(tick === 466 ? [483] : []);
+    expect(dashTicks(match, copy.id, "dash-travel")).toEqual(tick === 466 ? [506] : []);
+    expect(dashTicks(match, copy.id, "dash-end")).toEqual(tick === 466 ? [515] : []);
 
     // Rules 64 reached dash recovery four ticks later. Cast at the
     // corresponding position and phase in the original recording.
@@ -300,11 +340,11 @@ describe("native Clone spell", () => {
     play("blue", "night-witch", 4, 30);
     advance(match, 171);
     play("blue", "clone", 4.7, 26.4);
-    advance(match, 232);
+    advance(match, 223);
     expect(match.areas).toHaveLength(0);
     const copy = match.entities.find((e) => e.card === "night-witch" && e.clone)!;
     const present = new Set(match.entities.map((e) => e.id));
-    advance(match, 233);
+    advance(match, 224);
     expect(match.audioEvents).toContainEqual(
       expect.objectContaining({ phase: "summon", actor: copy.id, time: match.time }),
     );
@@ -334,8 +374,8 @@ describe("native Clone spell", () => {
     expect(original.sparkyCharge).toBe(3);
     expect(copy).toMatchObject({
       sparkyCharge: 0,
-      cooldown: 3 + rules.buffDuration,
-      deploy: rules.buffDuration,
+      cooldown: 3 + current.buffDuration,
+      deploy: current.buffDuration,
     });
 
     advance(match, 515);
@@ -343,10 +383,10 @@ describe("native Clone spell", () => {
     advance(earlier, 515);
     const firstLaunch = (b: Battle, actor: number) =>
       b.audioEvents.find((e) => e.phase === "launch" && e.actor === actor)?.time;
-    expect(firstLaunch(match, original.id)).toBeCloseTo(465 * STEP, 8);
+    expect(firstLaunch(match, original.id)).toBeCloseTo(458 * STEP, 8);
     expect(firstLaunch(earlier, original.id)).toBeCloseTo(460 * STEP, 8);
     expect(firstLaunch(earlier, copy.id)).toBeCloseTo(474 * STEP, 8);
-    expect(firstLaunch(match, copy.id)).toBeCloseTo(484 * STEP, 8);
+    expect(firstLaunch(match, copy.id)).toBeCloseTo(513 * STEP, 8);
   });
 
   it("starts a fresh Inferno beam on the same target without resetting the original's ramp", () => {

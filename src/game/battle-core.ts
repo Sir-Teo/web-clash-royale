@@ -23,8 +23,8 @@ import { captureReplayState, clonePoison } from "./replay-checkpoint";
 import { cardsForRules, CARD_MAP, LEGACY_CARD_SPLASH, STARTER_DECK } from "./cards";
 import { replayEntity } from "./replay-entities";
 import type { CardId } from "./cards";
-import { clonePosition, cloneShield, deployedBody, deploymentRadius, mortarMinimum, deploymentPositions, deploymentTime, deploymentVisualDelay, goblinGangCharacter } from "./deployment";
-import { deploymentYBounds } from "./placement-bounds";
+import { cloneForRules, cloneParentY, clonePosition, cloneShield, deployedBody, deploymentRadius, mortarMinimum, deploymentPositions, deploymentTime, deploymentVisualDelay, goblinGangCharacter } from "./deployment";
+import { displacedY, deploymentYBounds } from "./placement-bounds";
 import { sparkyLoadRate } from "./sparky-preload";
 import { freezeDamage, freezeTargetWasHit } from "./freeze";
 import { hasPendingRange, pendingAttackInRange } from "./pending-range";
@@ -44,6 +44,7 @@ import {
   RAGE_RULES,
   DEFENSE_RULES,
   GRAVEYARD_RULES,
+  CLONE_RULES,
   STRIKE_RULES,
   POISON_RULES,
   CURRENT_RULES,
@@ -84,7 +85,6 @@ import goblinBarrel from "./goblin-barrel-data.json" with { type: "json" };
 import { graveyardRules, graveyardX, graveyardY } from "./graveyard";
 import graveyard from "./graveyard-data.json" with { type: "json" };
 import scheduled from "./apk-graveyard-settings.json" with { type: "json" };
-import clone from "./clone-data.json" with { type: "json" };
 import mirror from "./mirror-data.json" with { type: "json" };
 import iceWizard from "./ice-wizard-data.json" with { type: "json" };
 import { advanceInfernoClock, infernoDamage, infernoProfile } from "./inferno";
@@ -730,6 +730,7 @@ function cloneModernUnitEntity(
   resetFreeze: boolean,
   version = CURRENT_RULES,
 ): Entity {
+  const clone = cloneForRules(version);
   return {
     id,
     team: entity.team,
@@ -1333,7 +1334,7 @@ export class Battle {
                     ? tornadoForRules(this.rulesVersion)
                     : id === "graveyard"
                       ? graveyardRules(this.rulesVersion)
-                      : clone;
+                      : cloneForRules(this.rulesVersion);
         const duration = id === "freeze" || id === "rage"
           ? leveledAreaDuration(id, this.rulesVersion)
           : rules.duration;
@@ -2373,6 +2374,8 @@ export class Battle {
         continue;
       }
       if (area.card === "clone") {
+        const clone = cloneForRules(this.rulesVersion);
+        const split = this.rulesVersion >= CLONE_RULES;
         const cloned = (area.struck ??= []);
         const targets = this.stepActive
           ? area.team === "blue"
@@ -2392,9 +2395,12 @@ export class Battle {
           )
             continue;
           cloned.push(entity.id);
-          // The archived area selects friendly troops but does not retain the
-          // native clone offset. Keep a small forward separation in this arena.
-          const { x, y } = clonePosition(entity, area, area.team);
+          const { x, y } = clonePosition(entity, area, this.rulesVersion);
+          // Moving the parent is not a hit. Keep its target, windup and charge.
+          if (split) {
+            entity.y = cloneParentY(entity);
+            this.stepPositionsDirty = true;
+          }
           const shield = this.rulesVersion >= 61 ? cloneShield(entity.shield) : 0;
           const resetSparky = this.rulesVersion >= 62 && entity.card === "sparky";
           // Remove only the short stun maintained by a captured Freeze.
@@ -4074,7 +4080,7 @@ export class Battle {
       const summoner =
         hasSummoner && rulesVersion >= 21 ? meta?.summon : undefined;
       if (e.deploy > 0) {
-        e.deploy = advanceDeploy(e, e.deploy);
+        e.deploy = advanceDeploy(e, e.deploy, rulesVersion);
         if (e.card === "electro-wizard" && e.deploy <= 1e-8) {
           e.deploy = 0;
           this.electroDeployZap(e);
@@ -5188,20 +5194,8 @@ export class Battle {
       0.5,
       17.5,
     );
-    let y = clamp(
-      e.y +
-        (length > 0.001 ? dy / length : e.team === "blue" ? 1 : -1) * distance,
-      0.6,
-      31.4,
-    );
-    if (
-      !e.air &&
-      e.card !== "hog-rider" &&
-      y > 14.8 &&
-      y < 17.2 &&
-      Math.min(Math.abs(x - 4), Math.abs(x - 14)) > 0.95
-    )
-      y = e.y < 16 ? 14.8 : 17.2;
+    const y = displacedY(e, x, e.y +
+      (length > 0.001 ? dy / length : e.team === "blue" ? 1 : -1) * distance);
     e.x = x;
     e.y = y;
     this.stepPositionsDirty = true;

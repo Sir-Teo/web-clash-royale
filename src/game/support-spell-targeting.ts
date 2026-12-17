@@ -4,11 +4,10 @@ import { attackReach, minimumAttackDistance } from "./attack-range";
 import { aiBodyValue } from "./ai-body-value";
 import { CARD_MAP, cardsForRules } from "./cards";
 import { combatTraits, HEAL_PER_TICK } from "./combat";
-import { clonePosition, cloneShield } from "./deployment";
+import { cloneForRules, clonePosition, cloneShield } from "./deployment";
 import { freezeCastComplete, freezeTargetWasHit } from "./freeze";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
 import heal from "./heal-data.json" with { type: "json" };
-import clone from "./clone-data.json" with { type: "json" };
 import poison from "./poison-data.json" with { type: "json" };
 import { specialAttacks } from "./special-attacks";
 import {
@@ -133,6 +132,7 @@ function cloneValue(
   projectiles: readonly Projectile[],
   rulesVersion: number,
 ): number {
+  const clone = cloneForRules(rulesVersion);
   if (
     entity.clone ||
     entity.dash ||
@@ -151,7 +151,7 @@ function cloneValue(
     return 0;
   const copy = {
     ...entity,
-    ...clonePosition(entity, center, entity.team),
+    ...clonePosition(entity, center, rulesVersion),
     shield: cloneShield(entity.shield),
   };
   if (

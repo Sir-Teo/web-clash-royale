@@ -19,7 +19,6 @@ import bottle from "../game/apk-rage-settings.json" with { type: "json" };
 import { directHit, directShot, directWaves, directKnockback, waveGap } from "../game/direct-spells";
 import direct from "../game/apk-direct-settings.json" with { type: "json" };
 import mirror from "../game/mirror-data.json" with { type: "json" };
-import clone from "../game/clone-data.json" with { type: "json" };
 import { graveyardRules } from "../game/graveyard";
 import { logForRules, logTowerDamage } from "../game/log-roll";
 import { lightningDamage, lightningRules } from "../game/strike-spells";
@@ -27,7 +26,7 @@ import { freezeDamage } from "../game/freeze";
 import { tornadoForRules, tornadoRules } from "../game/tornado-clock";
 import heal from "../game/heal-data.json" with { type: "json" };
 import { chargeRange, chargedAttackDamage, ramBreakup } from "../game/charge";
-import { deploymentTime, mortarMinimum } from "../game/deployment";
+import { cloneForRules, deploymentTime, mortarMinimum } from "../game/deployment";
 import tombstone from "../game/tombstone-data.json" with { type: "json" };
 import furnace from "../game/furnace-data.json" with { type: "json" };
 import barbarianHut from "../game/barbarian-hut-data.json" with { type: "json" };
@@ -220,7 +219,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
         stat("Copy hitpoints", 1, "heart"),
         radius,
         stat("Targets", "Friendly air & ground troops", "crosshair"),
-        stat("Deploy delay", seconds(clone.buffDuration), "timer"),
+        stat("Deploy delay", seconds(cloneForRules(version).buffDuration), "timer"),
         cost,
       ],
       note: "Intact shields and troops spawned by copies also have one hitpoint. Buildings and existing clones are unaffected.",

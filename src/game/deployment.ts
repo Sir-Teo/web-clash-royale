@@ -5,14 +5,15 @@ import melee from "./apk-charge-settings.json" with { type: "json" };
 import squad from "./apk-musketeers-settings.json" with { type: "json" };
 import mobileFurnace from "./apk-furnace-settings.json" with { type: "json" };
 import spirit from "./apk-spirit-settings.json" with { type: "json" };
-import { indexRules, CURRENT_RULES, DEFENSE_RULES, FURNACE_RULES, SQUAD_RULES, CHARGE_RULES, DEATH_RULES } from "./match-pacing";
+import { indexRules, CURRENT_RULES, CLONE_RULES, DEFENSE_RULES, FURNACE_RULES, SQUAD_RULES, CHARGE_RULES, DEATH_RULES } from "./match-pacing";
 import { groupFormation } from "./group-formation";
-import { clampDeploymentY, type DeploymentYBounds } from "./placement-bounds";
+import clone from "./apk-clone-settings.json" with { type: "json" };
+import archivedClone from "./clone-data.json" with { type: "json" };
+import { displacedY, clampDeploymentY, type DeploymentYBounds } from "./placement-bounds";
 import { armyFormation } from "./army-formation";
 import { cardsForRules } from "./cards";
 import type { CardId } from "./cards";
-import type { Point } from "./engine";
-import type { Team } from "./engine";
+import type { Entity, Point, Team } from "./engine";
 import goblinGang from "./goblin-gang-data.json" with { type: "json" };
 import bats from "./bats-data.json" with { type: "json" };
 import eliteBarbarians from "./elite-barbarians-data.json" with { type: "json" };
@@ -30,8 +31,16 @@ import { nativeCardFormation, nativeFormationOffset } from "./native-formation";
 
 // Historical default; cards with archived delays keep their own timing.
 export const DEPLOY_TIME = 1;
-/** Shared Clone separation for the simulation and read-only AI forecasts. */
-export function clonePosition(entity: Point, center: Point, team: Team): Point {
+export const cloneForRules = (version: number) => version >= CLONE_RULES ? clone : archivedClone;
+const cloneAdvance = (team: Team) => team === "blue" ? -clone.split : clone.split;
+export const cloneParentY = (entity: Entity) =>
+  displacedY(entity, entity.x, entity.y + cloneAdvance(entity.team));
+
+/** Read the pre-split position for both simulation and AI forecasts. */
+export function clonePosition(entity: Entity, center: Point, version: number): Point {
+  const { team } = entity;
+  if (version >= CLONE_RULES)
+    return { x: entity.x, y: displacedY(entity, entity.x, entity.y - cloneAdvance(team)) };
   return {
     x: Math.max(
       0.5,
