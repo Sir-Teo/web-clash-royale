@@ -1,5 +1,5 @@
-import { pressureCost, type PressureContext, type CrownPlan } from "./pressure-plan";
-import { canAfford, COMBAT_STEP, CURRENT_RULES, MAX_ELIXIR } from "./match-pacing";
+import { fundingTicks, pressureCost, type PressureContext, type CrownPlan } from "./pressure-plan";
+import { canAfford, COMBAT_STEP, MAX_ELIXIR } from "./match-pacing";
 import { cardsForRules, type CardId } from "./cards";
 import { deploymentTime } from "./deployment";
 import { healthAtStrike, healthPackets } from "./status-health";
@@ -17,13 +17,12 @@ export const isSiegeCard = (card: CardId) =>
   card === "x-bow" || card === "mortar";
 interface SiegeContext extends PressureContext {
   overtime: boolean;
-  elixir: number;
 }
 export type SiegePlan = CrownPlan;
 
 /** Versioned siege geometry; no entities, clocks or RNG are advanced. */
 export function siegePlan(context: SiegeContext): SiegePlan | undefined {
-  const { team, entities, projectiles, areas, legal, rulesVersion: version = CURRENT_RULES } = context;
+  const { team, entities, projectiles, areas, legal, rulesVersion: version } = context;
   if (approachingBuildingThreat(team, entities)) return;
   // Inside the normal investment cutoff, require a funded finish at the
   // current positions. Only whole combat ticks fit before the buzzer.
@@ -34,7 +33,10 @@ export function siegePlan(context: SiegeContext): SiegePlan | undefined {
   for (const { id, played, cost } of context.cards) {
     if (!isSiegeCard(played) || cost === null || !canAfford(budget, pressureCost(cost))) continue;
     if (entities.some(e => e.team === team && e.card === played && e.hp > 0)) continue;
-    choices.push({ id, played, requiredElixir: pressureCost(cost) });
+    const requiredElixir = pressureCost(cost);
+    const wait = fundingTicks(context, requiredElixir);
+    if (wait && context.remaining + 1e-8 < 12 + wait * COMBAT_STEP) continue;
+    choices.push({ id, played, requiredElixir, wait });
   }
   if (!choices.length) return;
   if (choices.length > 1) choices.sort((a, b) => a.requiredElixir - b.requiredElixir);
@@ -60,7 +62,7 @@ export function siegePlan(context: SiegeContext): SiegePlan | undefined {
       a.hp / (a.king ? kingReward : 1) - b.hp / (b.king ? kingReward : 1),
   );
   for (const choice of choices) {
-    const card = choice.played;
+    const { played: card, wait } = choice;
     const stats = cardsForRules(version)[card];
     const shot = openingAttack(card, team, stats, deploymentTime(card, version), version);
     const { body } = shot;
@@ -74,7 +76,7 @@ export function siegePlan(context: SiegeContext): SiegePlan | undefined {
       // when the launch point changes. Outside the finish window, only
       // damage already due by the opening shot can invalidate an investment.
       const incoming = projectiles.length || areas.length || crown.poison;
-      const horizon = late ? deadline : shot.steps + impactSteps(reach / shot.traits.projectile!.speed);
+      const horizon = late ? deadline : wait + shot.steps + impactSteps(reach / shot.traits.projectile!.speed);
       const packets = incoming
         ? healthPackets(crown, projectiles, areas, entities, horizon * COMBAT_STEP)
         : undefined;
@@ -101,12 +103,12 @@ export function siegePlan(context: SiegeContext): SiegePlan | undefined {
           if (
             distance > reach || distance < minimum ||
             !legal(card, point) ||
-            buildingSpellDanger(point, body.radius, team, projectiles, areas) ||
+            buildingSpellDanger(point, body.radius, context, wait) ||
             !shot.acquires(point, crown, enemies)
           ) continue;
           if (late || packets?.length) {
             const flight = projectileFlight(body, crown, shot.traits, version)!;
-            const first = shot.steps + impactSteps(flight.duration);
+            const first = wait + shot.steps + impactSteps(flight.duration);
             if (late ? first > latest : healthAtStrike(crown, packets!, first) <= 0) continue;
           }
           return { id: choice.id, point, target: crown.id, requiredElixir: choice.requiredElixir };

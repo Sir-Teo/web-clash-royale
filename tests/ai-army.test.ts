@@ -1,3 +1,4 @@
+import { context } from "./helpers/pressure";
 import { archivedBattle } from "./helpers/archived-battle";
 import { expect, it, vi } from "vitest";
 import { Battle, type Entity, type Projectile } from "../src/game/engine";
@@ -18,25 +19,6 @@ const crown = (b: Battle, lane = "left") =>
   b.entities.find((e) => e.team === "blue" && e.lane === lane)!;
 const king = (b: Battle) =>
   b.entities.find((e) => e.team === "blue" && e.king)!;
-function context(b: Battle) {
-  return {
-    team: "red" as const,
-    rulesVersion: b.rulesVersion,
-    remaining: b.remaining,
-    elixir: b.players.red.elixir,
-    mode: b.mode, pacing: b.pacing, tick: b.tick,
-    entities: b.entities,
-    projectiles: b.projectiles,
-    areas: b.areas,
-    cards: b.players.red.hand.map((id) => ({
-      id,
-      played: b.cardForPlay("red", id) ?? id,
-      cost: b.cardCost("red", id),
-    })),
-    legal: (card: CardId, p: { x: number; y: number }) =>
-      b.canPlace("red", card, p.x, p.y).ok,
-  };
-}
 function unit(
   b: Battle,
   card: CardId,

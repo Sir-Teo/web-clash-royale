@@ -1,3 +1,4 @@
+import { context } from "./helpers/pressure";
 import { archivedBattle } from "./helpers/archived-battle";
 import { expect, it, vi } from "vitest";
 import { Battle, type Projectile } from "../src/game/engine";
@@ -22,24 +23,6 @@ function setup(card: CardId = "barbarian-hut", elixir = 6, archived = false) {
   battle.players.red.hand = [card, "knight", "golem", "musketeer"];
   battle.players.red.elixir = elixir;
   return battle;
-}
-function context(battle: Battle) {
-  return {
-    team: "red" as const,
-    rulesVersion: battle.rulesVersion,
-    cards: battle.players.red.hand.map((id) => ({
-      id,
-      played: battle.cardForPlay("red", id) ?? id,
-      cost: battle.cardCost("red", id),
-    })),
-    remaining: 180,
-    overtime: false,
-    entities: battle.entities,
-    projectiles: battle.projectiles,
-    areas: battle.areas,
-    legal: (card: CardId, point: { x: number; y: number }) =>
-      battle.canPlace("red", card, point.x, point.y).ok,
-  };
 }
 const think = (battle: Battle) => (battle as any).think();
 const unit = (
@@ -212,7 +195,11 @@ it("does not turn Tombstone, defensive towers or Collector into quiet reinforcem
 it("stops quiet investment late or in sudden death while retaining ordinary offense", () => {
   const battle = setup(),
     input = context(battle);
-  expect(spawnerPlan({ ...input, remaining: 30 })).toBeDefined();
+  expect(spawnerPlan({ ...input, elixir: 8, remaining: 30 })).toBeDefined();
+  // At six elixir this would finish saving after the investment cutoff.
+  expect(spawnerPlan({ ...input, remaining: 30 })).toBeUndefined();
+  expect(spawnerPlan({ ...input, remaining: 35.6 })).toBeDefined();
+  expect(spawnerPlan({ ...input, remaining: 35.59 })).toBeUndefined();
   expect(spawnerPlan({ ...input, remaining: 29.99 })).toBeUndefined();
   expect(spawnerPlan({ ...input, overtime: true })).toBeUndefined();
   battle.tick = 153 * 30;
@@ -260,6 +247,9 @@ it("avoids known incoming splash and active hostile areas without rejecting harm
     source: 0,
   };
   battle.projectiles.push(rocket);
+  // The rocket lands during the 5.6 second wait for two more elixir.
+  expect(spawnerPlan(context(battle))?.point).toEqual({ x: 9, y: 10 });
+  battle.players.red.elixir = 8;
   const alternate = spawnerPlan(context(battle))!;
   expect(
     Math.hypot(alternate.point.x - 9, alternate.point.y - 10),

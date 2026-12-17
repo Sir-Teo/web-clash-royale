@@ -1,3 +1,4 @@
+import { context } from "./helpers/pressure";
 import { archivedBattle } from "./helpers/archived-battle";
 import { expect, it, vi } from "vitest";
 import { Battle, type Entity, type Projectile } from "../src/game/engine";
@@ -18,23 +19,6 @@ const crown = (b: Battle, lane = "left") =>
   b.entities.find((e) => e.team === "blue" && e.lane === lane)!;
 const king = (b: Battle) =>
   b.entities.find((e) => e.team === "blue" && e.king)!;
-function context(b: Battle) {
-  return {
-    rulesVersion: b.rulesVersion,
-    team: "red" as const,
-    remaining: 180,
-    entities: b.entities,
-    projectiles: b.projectiles,
-    areas: b.areas,
-    cards: b.players.red.hand.map((id) => ({
-      id,
-      played: b.cardForPlay("red", id) ?? id,
-      cost: b.cardCost("red", id),
-    })),
-    legal: (card: CardId, p: { x: number; y: number }) =>
-      b.canPlace("red", card, p.x, p.y).ok,
-  };
-}
 function unit(b: Battle, card: CardId, x: number, y: number) {
   (b as any).spawn(card, "blue", x, y);
   return b.entities.at(-1)!;
@@ -179,6 +163,8 @@ it("rejects an unsafe King boundary, unavailable sites and insufficient remainin
   expect(graveyardPlan({ ...context(b), legal: () => false })).toBeUndefined();
   expect(graveyardPlan({ ...context(b), remaining: 13.99 })).toBeUndefined();
   expect(graveyardPlan({ ...context(b), remaining: 14 })).toBeDefined();
+  expect(graveyardPlan({ ...context(b), elixir: 6, remaining: 14 })).toBeUndefined();
+  expect(graveyardPlan({ ...context(b), elixir: 6, remaining: 16.8 })).toBeDefined();
   // A disk would overlap the King, but no actual spawn prefers it.
   Object.assign(king(b), { x: 9, y: 25.5 });
   expect(graveyardPlan(context(b))).toBeDefined();
@@ -228,6 +214,7 @@ it("ignores early blasts and avoids hostile splash still pending at first spawn"
   shot.remaining = 1;
   shot.delay = 2;
   expect(graveyardPlan(context(b))!.target).toBe(crown(b, "right").id);
+  expect(graveyardPlan({ ...context(b), elixir: 6 })!.target).toBe(target.id);
 });
 
 it.each(["poison", "freeze", "tornado", "graveyard"] as const)(

@@ -1,3 +1,4 @@
+import { context } from "./helpers/pressure";
 import { archivedBattle } from "./helpers/archived-battle";
 import { expect, it, vi } from "vitest";
 import { Battle, type Entity, type Projectile } from "../src/game/engine";
@@ -24,24 +25,6 @@ function setup(card: CardId = "x-bow", elixir = 8, archived = false) {
   battle.players.red.hand = [card, "knight", "golem", "musketeer"];
   battle.players.red.elixir = elixir;
   return battle;
-}
-function context(battle: Battle) {
-  return {
-    team: "red" as const,
-    cards: battle.players.red.hand.map((id) => ({
-      id,
-      played: battle.cardForPlay("red", id) ?? id,
-      cost: battle.cardCost("red", id),
-    })),
-    remaining: battle.remaining,
-    elixir: battle.players.red.elixir,
-    overtime: false,
-    entities: battle.entities,
-    projectiles: battle.projectiles,
-    areas: battle.areas,
-    legal: (card: CardId, point: { x: number; y: number }) =>
-      battle.canPlace("red", card, point.x, point.y).ok,
-  };
 }
 const think = (battle: Battle) => (battle as any).think();
 const crown = (battle: Battle, lane: "left" | "right") =>
@@ -251,6 +234,7 @@ it("tries another lane when an incoming Rocket covers the weaker Crown's firing 
     source: 0,
   };
   battle.projectiles.push(rocket);
+  expect(siegePlan({ ...context(battle), elixir: 7 })!.target).toBe(left.id);
   expect(siegePlan(context(battle))!.target).toBe(right.id);
   rocket.team = "red";
   expect(siegePlan(context(battle))!.target).toBe(left.id);
@@ -361,6 +345,9 @@ it("values a reachable King in regulation and the weaker winning Crown in sudden
   );
   expect(siegePlan({ ...context(battle), remaining: 11.99 })).toBeUndefined();
   expect(siegePlan({ ...context(battle), remaining: 12 })).toBeDefined();
+  // An unfunded setup cannot use the funded last-shot exception.
+  expect(siegePlan({ ...context(battle), remaining: 12, elixir: 7 })).toBeUndefined();
+  expect(siegePlan({ ...context(battle), remaining: 14.8, elixir: 7 })).toBeDefined();
 });
 
 it("uses Mirror's actual cost and leaves the defense reserve after its command", () => {

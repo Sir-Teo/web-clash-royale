@@ -24,7 +24,7 @@ interface CollectorContext {
 
 /** Conservative AI economy policy; this does not change Collector mechanics. */
 export function collectorTarget(context: CollectorContext): Point | undefined {
-  const { team, entities, projectiles, areas, legal } = context;
+  const { team, entities, legal } = context;
   // Keep two elixir and enough regulation time for the source lifetime.
   if (
     !canAfford(context.elixir, context.cost + 2) ||
@@ -57,7 +57,7 @@ export function collectorTarget(context: CollectorContext): Point | undefined {
     }
     if (gap <= bestGap) continue;
     const point = { x, y };
-    if (!legal(point) || buildingSpellDanger(point, radius, team, projectiles, areas)) continue;
+    if (!legal(point) || buildingSpellDanger(point, radius, context)) continue;
     best = point;
     bestGap = gap;
   }

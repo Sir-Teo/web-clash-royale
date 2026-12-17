@@ -1,7 +1,7 @@
-import { armyCost, type PressureContext, type CrownPlan } from "./pressure-plan";
+import { armyCost, fundingTicks, type PressureContext, type CrownPlan } from "./pressure-plan";
 import { advanceMovement } from "./movement";
-import { COMBAT_STEP, MAX_ELIXIR, matchTimeline, type Mode, type MatchPacing } from "./match-pacing";
-import { impactSteps, launchDelaySteps } from "./projectile-impacts";
+import { COMBAT_STEP, MAX_ELIXIR } from "./match-pacing";
+import { pendingAfter } from "./projectile-impacts";
 import type { AreaEffect, Entity, Point, Projectile } from "./engine";
 import { cardsForRules, type CardId } from "./cards";
 import {
@@ -17,13 +17,6 @@ import { freezeCastComplete } from "./freeze";
 
 export const isArmyCard = (card: CardId) =>
   card === "golem" || card === "lava-hound" || card === "three-musketeers";
-interface ArmyContext extends PressureContext {
-  rulesVersion: number;
-  elixir: number;
-  mode: Mode;
-  pacing?: MatchPacing;
-  tick: number;
-}
 export type ArmyPlan = CrownPlan;
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -62,7 +55,7 @@ function isArmyAreaHazard(card: AreaEffect["card"], air: boolean): boolean {
 }
 
 /** Save for a costly push instead of endlessly cycling its cheaper support. */
-export function armyPlan(context: ArmyContext): ArmyPlan | undefined {
+export function armyPlan(context: PressureContext): ArmyPlan | undefined {
   const { cards, team, entities, projectiles, areas, rulesVersion } = context;
   if (approachingBuildingThreat(team, entities)) return;
   const princesses: Entity[] = [];
@@ -111,12 +104,11 @@ export function armyPlan(context: ArmyContext): ArmyPlan | undefined {
       choices.push(card);
   }
   if (choices.length > 1) choices.sort((a, b) => a.cost! - b.cost!);
-  const timeline = matchTimeline(context.mode, context.pacing, rulesVersion);
   const isRed = team === "red";
   for (let ci = 0; ci < choices.length; ci++) {
     const choice = choices[ci];
     const requiredElixir = armyCost(choice.cost!);
-    const wait = timeline.ticksToAfford(context.tick, context.elixir, requiredElixir);
+    const wait = fundingTicks(context, requiredElixir);
     const saving = wait * COMBAT_STEP;
     const unit = deployedBody(choice.played, rulesVersion);
     const stats = roster[unit];
@@ -127,10 +119,9 @@ export function armyPlan(context: ArmyContext): ArmyPlan | undefined {
     // Hazards expiring before payment cannot hit a newly deployed formation.
     // Classify each once for the whole push, including every lane and member.
     const shots = projectiles.length ? projectiles.filter(p =>
-      p.team !== team && !p.decorative && p.remaining > 0 && p.splash > 0 &&
+      p.team !== team && !p.decorative && p.splash > 0 &&
       (p.air || !stats.air) && (p.damage > 0 || p.stun > 0) &&
-      (!wait || p.homing || p.style === "executioner" || p.style === "log-launch" ||
-        impactSteps(p.remaining) + launchDelaySteps(p) > wait)
+      pendingAfter(p, wait)
     ) : projectiles;
     const fields = areas.length ? areas.filter(area =>
       area.team !== team && area.remaining > saving + 1e-8 &&

@@ -20,6 +20,13 @@ export const impactSteps = (time: number) =>
 export const launchDelaySteps = (p: Projectile) =>
   p.delay && p.delay > 1e-8 ? impactSteps(p.delay) : 0;
 
+// A homing shot can change direction, and these styles can produce a
+// second leg. Keep them until the next decision can observe the actual path.
+export function pendingAfter(p: Projectile, ticks: number) {
+  return p.remaining > 0 && (!ticks || p.homing || p.style === "executioner" ||
+    p.style === "log-launch" || impactSteps(p.remaining) + launchDelaySteps(p) > ticks);
+}
+
 function isRollingStyle(style: string) {
   return style === "log" || style === "bowler" || style === "executioner";
 }

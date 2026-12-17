@@ -1,13 +1,13 @@
-import { pressureCost, type PressureContext, type CrownPlan } from "./pressure-plan";
+import { fundingTicks, pressureCost, type PressureContext, type CrownPlan } from "./pressure-plan";
 import type { AreaEffect, Entity, Point } from "./engine";
 import { cardsForRules, type CardId } from "./cards";
 import { deploymentRadius } from "./deployment";
 import { attackReach, NATIVE_RANGE_RADIUS_FACTOR } from "./attack-range";
 import { approachingBuildingThreat } from "./building-investment";
-import { healthPackets } from "./status-health";
+import { healthAtStrike, healthPackets } from "./status-health";
 import { impactSteps } from "./projectile-impacts";
 import primary from "./primary-score-data.json" with { type: "json" };
-import { CURRENT_RULES, MAX_ELIXIR } from "./match-pacing";
+import { COMBAT_STEP, MAX_ELIXIR } from "./match-pacing";
 import { graveyardRules, graveyardX, graveyardY } from "./graveyard";
 import { comparePrimaryTargets } from "./primary-score";
 import scheduled from "./apk-graveyard-settings.json" with { type: "json" };
@@ -53,14 +53,17 @@ export function graveyardPlan(
     entities,
     projectiles,
     areas,
-    rulesVersion = CURRENT_RULES,
+    rulesVersion,
   } = context;
   const graveyard = graveyardRules(rulesVersion);
   const fixed = "spawns" in graveyard;
+  const requiredElixir = pressureCost(choice.cost!);
+  const saving = fundingTicks(context, requiredElixir) * COMBAT_STEP;
+  const firstSpawn = saving + graveyard.spawnInitialDelay;
   const pending = projectiles.length > 0 || areas.length > 0;
   // Allow the source duration plus walking/deployment time before investing.
   if (
-    context.remaining < graveyard.duration + 5 ||
+    context.remaining + 1e-8 < saving + graveyard.duration + 5 ||
     approachingBuildingThreat(team, entities) ||
     areas.some(
       (area) =>
@@ -185,39 +188,30 @@ export function graveyardPlan(
           !p.decorative &&
           p.splash > 0 &&
           (p.damage > 0 || p.stun > 0) &&
-          p.remaining + (p.delay ?? 0) >= graveyard.spawnInitialDelay &&
+          p.remaining + (p.delay ?? 0) >= firstSpawn &&
           distance(point, { x: p.tx, y: p.ty }) <=
             graveyard.radius + p.splash + radius,
       ) ||
       areas.some(
         (area) =>
           area.team !== team &&
-          area.remaining >= graveyard.spawnInitialDelay &&
+          area.remaining >= firstSpawn &&
           !area.freezeOnCast &&
           hazards.has(area.card) &&
           distance(point, area) <= graveyard.radius + area.radius + radius,
       )
     )
       continue;
-    let committed = 0;
     if (pending || crown.poison) {
-      const horizon = impactSteps(setup);
-      for (const packet of healthPackets(
-        crown,
-        projectiles,
-        areas,
-        entities,
-        setup,
-      ))
-        if (packet.step <= horizon)
-          committed += packet.healing ? -packet.damage : packet.damage;
+      const firstHit = saving + setup;
+      const packets = healthPackets(crown, projectiles, areas, entities, firstHit);
+      if (healthAtStrike(crown, packets, impactSteps(firstHit)) <= 0) continue;
     }
-    if (committed >= crown.hp + (crown.shield ?? 0)) continue;
     return {
       id: choice.id,
       point,
       target: crown.id,
-      requiredElixir: pressureCost(choice.cost!),
+      requiredElixir,
     };
   }
 }
