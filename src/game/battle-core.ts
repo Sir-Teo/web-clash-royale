@@ -2472,7 +2472,8 @@ export class Battle {
           }
           // A Clone spell sets the copy level independently of the parent.
           if (area.mirrorBoost || entity.mirrorBoost) {
-            if (area.mirrorBoost) copy.mirrorBoost = true;
+            // A rotated guest may have copied the parent's flag along with its lane.
+            copy.mirrorBoost = area.mirrorBoost;
             copy.damage = mirrorAmount(this.cards[entity.card as CardId].damage, area.mirrorBoost);
           }
           this.addEntity(copy);

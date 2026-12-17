@@ -5,6 +5,7 @@ import { mirrorAmount } from "../src/game/mirror";
 import { towerDamageForecast } from "../src/game/king-damage";
 import { chargedAttackDamage } from "../src/game/charge";
 import { cardDetails } from "../src/ui/card-details";
+import { applySnapshot, snapshot } from "../src/network/perspective";
 import { stageCard } from "./fixtures/hand";
 import { archivedBattle } from "./helpers/archived-battle";
 
@@ -94,6 +95,30 @@ describe("level 12 Mirror", () => {
       const base = CARD_MAP[child.card as CardId];
       expect(child.maxHp).toBe(mirrorAmount(base.hp, true));
       expect(child.damage).toBe(mirrorAmount(base.damage, true));
+    }
+  });
+
+  it.each([true, false])("uses the Clone spell level in both views when the parent is mirrored = %s", mirrored => {
+    const b = archivedBattle(88, { ai: false, seed: 92 });
+    const p = b.players.red;
+    const play = (card: CardId, repeat: boolean) => {
+      p.elixir = 10;
+      if (repeat) p.lastPlayed = card;
+      const slot = stageCard(b, "red", repeat ? "mirror" : card);
+      expect(b.play("red", slot, 5, 10).ok).toBe(true);
+    };
+    play("dark-prince", mirrored);
+    play("clone", !mirrored);
+    const guest = archivedBattle(88, { ai: false, seed: 92 });
+    applySnapshot(guest, snapshot(b), "red");
+    for (const view of [b, guest]) {
+      for (let tick = 0; tick < 45 && !view.entities.some(e => e.clone); tick++) view.step();
+      const prince = view.entities.find(e => e.card === "dark-prince" && !e.clone)!;
+      const copy = view.entities.find(e => e.clone)!;
+      expect(copy).toMatchObject({ card: "dark-prince", hp: 1, shield: 1 });
+      expect(!!prince.mirrorBoost).toBe(mirrored);
+      expect(!!copy.mirrorBoost).toBe(!mirrored);
+      expect(copy.damage).toBe(mirrorAmount(CARD_MAP["dark-prince"].damage, !mirrored));
     }
   });
 
