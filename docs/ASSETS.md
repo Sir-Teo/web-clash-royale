@@ -19,10 +19,21 @@ Omit `--check` to regenerate `src/game/apk-{battle,card,production,spirit,furnac
 
 | Source | Values used by rules 68 |
 | --- | --- |
-| `game_modes_base.csv` | Ladder, Training and Friendly select Default. Both Double Elixir modes select DoubleElixir. All five set `NoDraws`. |
-| `battle_timelines.csv` | Both timelines have 180 seconds of regulation and 120 seconds of overtime. Default starts with 6 elixir. Its three phases fill the bar in 28, 14 and 9.3 seconds and draw a card in 1000, 500 and 350 ms. DoubleElixir starts at 0 and uses 14 seconds and 500 ms throughout. |
+| `game_modes_base.csv` | Ladder, Training and Friendly select Default. Double Elixir has regular and friendly rows. Triple Elixir, Ramp Up and 7× Elixir each have ladder, tournament and friendly rows. All 14 imported rows set `NoDraws`. |
+| `battle_timelines.csv` | All five schedules use 180 seconds of regulation and 120 seconds of overtime. Default starts with 6 elixir, switches to 2× at 120 seconds and reaches 3× at 240 seconds. Ramp Up starts with 3 elixir and advances from 1× through 5× at one-minute intervals. Fixed 2×, 3× and 7× modes start empty. |
 | `spells_characters.toml`, `spells_buildings.toml`, `spells_other.toml` | `OmitFromStartingHand` excludes Mirror and Elixir Collector. |
 | `globals.csv`, `client_globals.csv` | Maximum elixir is 10. Reaction and voice cooldowns are 2 and 3 seconds. |
+
+The engine uses full-bar times directly. It rounds each card draw up to the next 30 Hz tick and keeps the deadline of a card already cycling across a rate change.
+
+| Display | Full bar | Draw | Draw ticks |
+|---|---:|---:|---:|
+| 1× | 28 s | 1000 ms | 30 |
+| 2× | 14 s | 500 ms | 15 |
+| 3× | 9.3 s | 350 ms | 11 |
+| 4× | 7 s | 250 ms | 8 |
+| 5× | 5.6 s | 200 ms | 6 |
+| 7× | 4 s | 50 ms | 2 |
 
 These tables describe settings. They do not establish the native shuffle algorithm, draw scheduling, exact tie resolution or whether voice playback is throttled per side. The browser uses its seeded shuffle, independent hand slots, existing tower-health comparison and one voice timer per side.
 

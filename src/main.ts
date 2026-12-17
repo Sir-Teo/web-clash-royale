@@ -40,7 +40,7 @@ import { endResult } from "./ui/ending-data";
 import { network, signalLink } from "./network/session";
 import { applySnapshot } from "./network/perspective";
 import { NativeIntro, INTRO_ACTION_TIME } from "./ui/intro";
-import { canAfford, CURRENT_RULES, APK_CARD_RULES } from "./game/match-pacing";
+import { canAfford, CURRENT_RULES, APK_CARD_RULES, isMode, MODES } from "./game/match-pacing";
 import { NativeElixir, displayElixir, elixirMarkup } from "./ui/elixir";
 import { NativeBattleHud } from "./ui/hud";
 import "./ui/elixir.css";
@@ -379,6 +379,9 @@ const modeNames: Record<Mode, string> = {
   classic: "Classic 1v1",
   training: "Training camp",
   double: "Double elixir",
+  triple: "Triple elixir",
+  ramp: "Ramp Up",
+  seven: "7× elixir",
 };
 const cardHTML = (id: CardId, attrs = "", extra = "", version = CURRENT_RULES) => {
   const c = cardsForRules(version)[id];
@@ -2411,7 +2414,7 @@ function showPeerMultiplayer() {
     ?.addEventListener("click", () => {
       peerReply = "";
       void peerAction(() =>
-        peer.offer(player(), mode === "double" ? "double" : "classic"),
+        peer.offer(player(), mode === "training" ? "classic" : mode),
       );
     });
   bindPeerForm(
@@ -2698,7 +2701,10 @@ function showModes() {
   if (screen !== "lobby") return;
   const choices = [
     { id: "classic", glyph: "swords", copy: "Win trophies and chests." },
-    { id: "double", glyph: "droplet", copy: "Start empty. Gain elixir at 2×." },
+    { id: "double", glyph: "droplet", copy: "0 elixir · 2× refill" },
+    { id: "triple", glyph: "droplet", copy: "0 elixir · 3× refill" },
+    { id: "seven", glyph: "droplet", copy: "0 elixir · 7× refill" },
+    { id: "ramp", glyph: "arrow-up-right", copy: "1× to 5× over five minutes." },
     { id: "training", glyph: "target", copy: "Relaxed AI. No trophy risk." },
   ] as const;
   const option = (
@@ -2870,7 +2876,7 @@ function bindDailyRecordButton(day: string | undefined, backLabel: string) {
     showDailyPractice(button, new Date(`${day}T00:00:00Z`), backLabel);
 }
 function practiceOptionsHTML() {
-  return `<div class="practice-pace"><label class="practice-choice" for="practice-pace">Practice pace<span><select id="practice-pace" aria-describedby="practice-pace-help">${(["training", "classic", "double"] as const).map((pace) => `<option value="${pace}" ${pace === practiceMode ? "selected" : ""}>${modeNames[pace]}</option>`).join("")}</select>${icon("chevron-down")}</span></label><p class="practice-pace-help" id="practice-pace-help">Training uses relaxed AI. Training and Classic start with 6 elixir. Double elixir starts empty and refills at 2× throughout.</p></div>${practiceSpeedHTML()}`;
+  return `<div class="practice-pace"><label class="practice-choice" for="practice-pace">Practice pace<span><select id="practice-pace" aria-describedby="practice-pace-help">${MODES.map((pace) => `<option value="${pace}" ${pace === practiceMode ? "selected" : ""}>${modeNames[pace]}</option>`).join("")}</select>${icon("chevron-down")}</span></label><p class="practice-pace-help" id="practice-pace-help">Training uses relaxed AI. Classic and Training start with 6 elixir. Ramp Up starts with 3 and speeds up each minute. Fixed 2×, 3× and 7× modes start empty.</p></div>${practiceSpeedHTML()}`;
 }
 function recordModeName(record: RecordEntry) {
   return `${modeNames[record.mode]}${record.practice ? " · Practice" : ""}`;
@@ -2881,7 +2887,7 @@ function bindPracticeOptions(onChange?: () => void) {
   if (!select) return;
   select.onchange = () => {
     const value = select.value;
-    if (value === "training" || value === "classic" || value === "double") {
+    if (isMode(value)) {
       practiceMode = value;
       onChange?.();
     }

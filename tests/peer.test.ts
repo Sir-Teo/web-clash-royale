@@ -261,8 +261,9 @@ describe("manual peer signaling and bounded data packets", () => {
       previous = next;
     }
   });
-  it("reconstructs exact entities, projectiles, players and audio windows across a live match with stateDeltas", () => {
-    for (const mode of ["classic", "double", "triple", "ramp", "seven"] as const) {
+  it.each(["classic", "double", "triple", "ramp", "seven"] as const)(
+    "reconstructs exact %s entities, projectiles, players and audio windows with stateDeltas",
+    (mode) => {
       const battle = new Battle({ seed: 7251, ai: true, mode });
       let cursor: ReturnType<typeof battleEventCursor>;
       let baseline:
@@ -309,8 +310,8 @@ describe("manual peer signaling and bounded data packets", () => {
         };
       }
       expect(deltaBytes).toBeLessThan(fullBytes * 0.05);
-    }
-  });
+    },
+  );
   const offer = {
     version: 1,
     type: "offer",

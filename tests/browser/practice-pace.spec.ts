@@ -43,7 +43,10 @@ const initial = {
     },
   ],
 };
-const labels = { classic: "Classic 1v1", double: "Double elixir" };
+const labels = {
+  classic: "Classic 1v1", double: "Double elixir",
+  triple: "Triple elixir", ramp: "Ramp Up", seven: "7× elixir",
+};
 type Source = "curated" | "recorded" | "shared";
 const state = (page: Page) =>
   page.evaluate(() => (window as any).__arena?.state);
@@ -81,7 +84,10 @@ async function finish(page: Page) {
 }
 
 for (const source of ["curated", "recorded", "shared"] as const)
-  for (const mode of ["classic", "double"] as const)
+  for (const mode of [
+    "classic", "double",
+    source === "curated" ? "ramp" : source === "recorded" ? "triple" : "seven",
+  ] as const)
     test(`${source} ${mode} practice keeps its pace, rewards and replay separate`, async ({
       page,
     }, info) => {

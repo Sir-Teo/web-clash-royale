@@ -18,9 +18,9 @@ archived.push({ ...archived[3], version: 5 });
 
 // Record legal commands using the actual opening hand, costs and draw delay
 // for each release. Reusing an unrelated deck's commands can silently skip plays.
-function recording(version: Replay["version"]): Replay {
+function recording(version: Replay["version"], mode: Replay["mode"] = "classic"): Replay {
   if (version <= archived.length) return archived[version - 1];
-  const start = new rules.Battle({ seed: 713, ai: false }).exportReplay();
+  const start = new rules.Battle({ seed: 713, mode, ai: false }).exportReplay();
   const battle = new rules.Battle({ replay: { ...start, version, duration: 720 } });
   while (battle.tick < 720 && !battle.winner) {
     if (battle.tick % 90 === 0) {
@@ -43,6 +43,9 @@ function recording(version: Replay["version"]): Replay {
 const versions = process.env.ARENA_REPLAY_SWEEP === "1"
   ? Array.from({ length: CURRENT_RULES }, (_, i) => i + 1)
   : [...archived.map(r => r.version), CURRENT_RULES - 1, CURRENT_RULES];
+const cases: [Replay["version"], Replay["mode"]][] =
+  versions.map(version => [version as Replay["version"], "classic"]);
+for (const mode of ["triple", "ramp", "seven"] as const) cases.push([CURRENT_RULES, mode]);
 const key = "browser-royale.profile.v1";
 const state = (page: Page) =>
   page.evaluate(() => (window as any).__arena.state);
@@ -60,12 +63,12 @@ test.beforeAll(async ({}, info) => {
   });
   rules = await import(pathToFileURL(file).href);
 });
-for (let first = 0; first < versions.length; first += 10) {
-  const batch = versions.slice(first, first + 10) as Replay["version"][];
+for (let first = 0; first < cases.length; first += 10) {
+  const batch = cases.slice(first, first + 10);
   for (const viewer of ["blue", "red"] as const)
-    test(viewer + " seeks and resumes rules " + batch.join(", "), async ({ page }) => {
+    test(viewer + " seeks and resumes rules " + batch.map(([v, mode]) => mode === "classic" ? v : mode).join(", "), async ({ page }) => {
     test.setTimeout(240000);
-    const fixtures = batch.map(recording);
+    const fixtures = batch.map(([version, mode]) => recording(version, mode));
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.addInitScript(

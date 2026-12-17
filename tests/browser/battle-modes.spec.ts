@@ -42,7 +42,7 @@ test.beforeEach(async ({ page }) => {
   await page.evaluate(() => document.fonts.ready);
 });
 
-test("all five battle options fit with readable copy and full tap targets", async ({
+test("all eight battle options fit with readable copy and full tap targets", async ({
   page,
 }, info) => {
   await opener(page).focus();
@@ -130,7 +130,7 @@ test("all five battle options fit with readable copy and full tap targets", asyn
     expect.soft(layout.overflow, label).toEqual([0, 0, 0]);
     expect.soft(layout.close.target, label).toBeGreaterThanOrEqual(44);
     expect.soft(layout.close.clearance, label).toBeGreaterThanOrEqual(8);
-    expect(layout.entries).toHaveLength(5);
+    expect(layout.entries).toHaveLength(8);
     for (const [index, entry] of layout.entries.entries()) {
       const choice = `${label}, choice ${index + 1}`;
       expect.soft(entry.target, choice).toBeGreaterThanOrEqual(44);
@@ -157,6 +157,9 @@ test("both practice routes restore the same chooser and daily opens by touch or 
   await expect(panel).toHaveAccessibleName("Choose your battle");
   const classic = panel.locator('[data-mode="classic"]');
   const double = panel.locator('[data-mode="double"]');
+  const triple = panel.locator('[data-mode="triple"]');
+  const seven = panel.locator('[data-mode="seven"]');
+  const ramp = panel.locator('[data-mode="ramp"]');
   const training = panel.locator('[data-mode="training"]');
   const practice = panel.locator("#choose-practice-opponent");
   const daily = panel.locator("#choose-daily-practice");
@@ -166,7 +169,7 @@ test("both practice routes restore the same chooser and daily opens by touch or 
   await expect(classic).toHaveAccessibleName("Classic 1v1");
   await expect(classic).toHaveAccessibleDescription("Win trophies and chests.");
   await expect(panel.getByRole("button", { name: "Close dialog" })).toBeFocused();
-  for (const option of [classic, double, training, practice, daily]) {
+  for (const option of [classic, double, triple, seven, ramp, training, practice, daily]) {
     await page.keyboard.press("Tab");
     await expect(option).toBeFocused();
   }

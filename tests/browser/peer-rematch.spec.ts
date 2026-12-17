@@ -19,7 +19,7 @@ const state = (page: Page) =>
   page.evaluate(() => (window as any).__arena?.state);
 const saved = (page: Page) =>
   page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key);
-async function init(page: Page, name: string) {
+async function init(page: Page, name: string, boosted = false) {
   await page.addInitScript(
     ({ key, name, deck, decks }) =>
       localStorage.setItem(
@@ -71,6 +71,10 @@ async function init(page: Page, name: string) {
       expectedEffects,
       0,
     ]);
+  if (boosted) {
+    await page.locator(".mode-select").click();
+    await page.locator('[data-mode="seven"]').click();
+  }
   await page.locator("#friend-button").click();
 }
 async function deploy(page: Page) {
@@ -119,7 +123,8 @@ for (const reverse of [false, true])
     const errors: string[] = [];
     for (const p of pages) p.on("pageerror", (e) => errors.push(e.message));
     try {
-      await init(host, "Blue King");
+      const boosted = info.project.name === "mobile";
+      await init(host, "Blue King", boosted);
       await init(guest, "Red King");
       test.skip(
         !(await projectPage.evaluate(
@@ -183,6 +188,11 @@ for (const reverse of [false, true])
           );
         }
         // Fresh hands, command sequences and reaction cooldowns work in every round.
+        if (boosted) {
+          for (const p of pages)
+            await expect(p.locator("#elixir-rate text")).toHaveText("x7");
+          await expect.poll(async () => (await state(host)).elixir).toBeGreaterThanOrEqual(6);
+        }
         await deploy(host);
         await expect.poll(async () => (await state(guest)).actions).toBe(1);
         await deploy(guest);
@@ -224,6 +234,10 @@ for (const reverse of [false, true])
           b = red.history[0];
         expect(a.matchId).toBe(ids[round]);
         expect(b.matchId).toBe(ids[round]);
+        for (const result of [a, b]) {
+          expect(result.mode).toBe(boosted ? "seven" : "classic");
+          expect(result.replay.mode).toBe(result.mode);
+        }
         expect(a.replay.actions).toHaveLength(2);
         expect(b.replay.actions).toEqual(a.replay.actions);
         expect(b.replay.seed).toBe(a.replay.seed);

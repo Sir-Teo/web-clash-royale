@@ -23,23 +23,27 @@ async function open(page: Page, history: unknown[] = []) {
   );
 }
 
-for (const mode of ["classic", "double"] as const) {
+for (const [mode, start, seconds, initialRate, overtime, finalRate] of [
+  ["classic", 6, 2.8, 1, 2, 3],
+  ["double", 0, 1.4, 2, 2, 2],
+  ["triple", 0, 0.93, 3, 3, 3],
+  ["ramp", 3, 2.8, 1, 4, 5],
+  ["seven", 0, 0.4, 7, 7, 7],
+] as const) {
   test(`${mode} shows its starting elixir through the intro and then fills at the package rate`, async ({
     page,
   }) => {
     await open(page);
-    if (mode === "double") {
+    if (mode !== "classic") {
       await page.locator(".mode-select").click();
-      await page.locator('[data-mode="double"]').click();
+      await page.locator('[data-mode="' + mode + '"]').click();
     }
-    const start = mode === "double" ? 0 : 6;
-    const seconds = mode === "double" ? 1.4 : 2.8;
     await page.locator("#battle-button").click();
     const bar = page.locator("#elixir-hud");
     await expect(bar).toHaveAttribute("aria-valuenow", String(start));
     await expect(bar).toHaveAttribute(
       "aria-valuetext",
-      new RegExp(mode === "double" ? "2 times" : "1 times"),
+      new RegExp(initialRate + " times"),
     );
     await page.waitForFunction(() => (window as any).__arena.state.time >= 1.5);
     await page.locator("#pause-button").click();
@@ -58,7 +62,7 @@ for (const mode of ["classic", "double"] as const) {
     page,
   }, info) => {
     const replay = {
-      version: 71,
+      version: mode === "classic" || mode === "double" ? 71 : CURRENT_RULES,
       seed: 90,
       mode,
       deck: STARTER_DECK,
@@ -86,15 +90,15 @@ for (const mode of ["classic", "double"] as const) {
     await seek.fill("60");
     await expect(page.locator("#match-clock")).toHaveText("2:00");
     await expect(page.locator("#phase-label")).toHaveText("SUDDEN DEATH");
-    await expect(page.locator("#elixir-rate text")).toHaveText("x2");
+    await expect(page.locator("#elixir-rate text")).toHaveText("x" + overtime);
     await seek.fill("81");
     await expect(page.locator("#match-clock")).toHaveText("0:57");
     await expect(page.locator("#elixir-rate text")).toHaveText(
-      mode === "classic" ? "x3" : "x2",
+      "x" + finalRate,
     );
     await page.screenshot({ path: info.outputPath(`${mode}-overtime.png`) });
     await seek.fill("70");
-    await expect(page.locator("#elixir-rate text")).toHaveText("x2");
+    await expect(page.locator("#elixir-rate text")).toHaveText("x" + overtime);
   });
 }
 
