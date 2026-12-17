@@ -5,6 +5,7 @@ import { EffectLibrary } from "../src/render/effects";
 import { makeMaterial } from "../src/render/sprites";
 import { makeProjectile, updateProjectile } from "../src/render/projectiles";
 import { destructionPlan, DestructionEffects } from "../src/render/destruction";
+import { projectileShadows, projectileArt } from "../reference/client/apk-body-manifest.json";
 import type { Projectile } from "../src/game/engine";
 
 function library() {
@@ -167,4 +168,20 @@ describe("native Balloon death bomb", () => {
     expect(effects.activeClips).toEqual({});
     art.destroy();
   });
+});
+
+it("keeps each package projectile shadow on the ground as the shot moves", () => {
+  const art = library();
+  const camera = new T.OrthographicCamera();
+  for (const style of Object.keys(projectileShadows) as (keyof typeof projectileShadows)[]) {
+    const p = { style, team: "red", x: 4, y: 10, tx: 5, ty: 13,
+      fromHeight: 3, toHeight: 1, duration: 1, remaining: 0.5 } as Projectile;
+    const visual = makeProjectile(p, art);
+    expect(visual.sprites.map(s => s.name), style).toEqual([projectileArt[style], projectileShadows[style]]);
+    for (const remaining of [0.8, 0.2]) {
+      p.remaining = remaining;
+      updateProjectile(visual, p, art, camera);
+      expect(visual.object.position.y + visual.sprites[1].mesh.position.y, style).toBeCloseTo(0.205);
+    }
+  }
 });

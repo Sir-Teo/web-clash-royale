@@ -23,6 +23,18 @@ const ARROW_STYLES = new Set(["arrow", "arrows", "archers", "x-bow"]);
 const SMALL_CANNON_STYLES = new Set(["musketeer", "three-musketeers", "mega-minion", "minions", "minion-horde"]);
 const BOMB_STYLES = new Set(["bomber", "balloon"]);
 const CANNON_STYLES = new Set(["cannon", "cannonball", "royal-giant"]);
+const ARROW_SHADOW_STYLES = new Set([
+  ...SMALL_CANNON_STYLES, "archers", "baby-dragon", "bomber", "dart-goblin",
+  "fire-spirits", "ice-spirit", "lava-hound", "lava-pup", "princess", "royal-giant",
+  "spear-goblins", "cannon", "mortar", "bomb-tower", "x-bow",
+]);
+function projectileShadow(style: Projectile["style"]) {
+  if (ARROW_SHADOW_STYLES.has(style)) return "projectile_arrow_shadow";
+  if (style === "bowler" || style === "executioner") return "bowler_projectile_shadow";
+  if (style === "rocket") return "projectile_shadow_rocket";
+  if (style === "goblin-barrel") return "Barrel_shadow";
+  if (style === "log-launch") return "log_projectile_shadow";
+}
 const SHADOW_SPRITES = new Set([
   "projectile_shadow_rocket",
   "log_projectile_shadow",
@@ -141,30 +153,9 @@ export function makeProjectile(
       object.add(sprite.mesh);
       sprites.push(sprite);
     }
-  if (
-    p.style === "rocket" ||
-    p.style === "log-launch" ||
-    p.style === "goblin-barrel" ||
-    p.style === "princess"
-    || p.style === "bowler"
-    || p.style === "executioner"
-    || p.style === "mortar"
-    || p.style === "bomb-tower"
-    || p.style === "x-bow"
-  ) {
-    const shadow = library.make(
-      p.style === "rocket"
-        ? "projectile_shadow_rocket"
-        : p.style === "goblin-barrel"
-          ? "Barrel_shadow"
-          : p.style === "princess"
-            ? "projectile_arrow_shadow"
-            : p.style === "mortar" || p.style === "bomb-tower" || p.style === "x-bow"
-              ? "projectile_arrow_shadow"
-            : p.style === "bowler" || p.style === "executioner"
-              ? "bowler_projectile_shadow"
-            : "log_projectile_shadow",
-    );
+  const shadowName = projectileShadow(p.style);
+  if (shadowName && sprites.length) {
+    const shadow = library.make(shadowName);
     if (shadow) {
       object.add(shadow.mesh);
       sprites.push(shadow);
