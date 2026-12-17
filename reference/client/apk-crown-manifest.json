@@ -1,0 +1,28 @@
+{
+  "version": "17.456.261206",
+  "split": "install_time_asset_pack.apk",
+  "fingerprintSha256": "d932955e24f2f9693abddc7864c2a4ebe5b932c47b0335982f11b95ad76b1e69",
+  "tables": {
+    "csv_logic/globals.csv": {
+      "fingerprint": "b4fcc9c2b80707649347b5e913a37d8b7595f135",
+      "decodedSha256": "32ac0d150b8de6f95a9125838470990dfba280dd13ba085cf47d659da5c0e1cb"
+    },
+    "csv_logic/exp_levels.csv": {
+      "fingerprint": "ed5395a92f55e8cd393d3ee676b6d622e244a275",
+      "decodedSha256": "c18c8a6a91917f15d58f9f2a31812e981e1010c5f214fbef336c4ada2f13fcae"
+    },
+    "csv_logic/rarities.csv": {
+      "fingerprint": "b5b5d6b58b00f7070e8f5709ce0a99a5ad9b038b",
+      "decodedSha256": "33a3d7c8d8f6a2a050b5517da645ec7a331439fe46fe14f34534f6747db92dc6"
+    },
+    "csv_logic/characters/king_tower.toml": {
+      "fingerprint": "690600ad851e2fedb5f6a563abf4e57078324d84",
+      "decodedSha256": "00e2116cc1eccd71a3dd43c59dec1f9e7443d35b0fa23848fd1d4fe641ce2875"
+    },
+    "csv_logic/characters/princesstower.toml": {
+      "fingerprint": "670408ea9312038f66418ba15475d394a7831638",
+      "decodedSha256": "ff4baca67666f90c4ae9a5813b7d804de35865cbc3c824c0205498e91676e38d"
+    }
+  },
+  "settingsSha256": "c38b1506261cec8219c55f49de8bef7b34f50522d01c260bf144358ea7aff12f"
+}

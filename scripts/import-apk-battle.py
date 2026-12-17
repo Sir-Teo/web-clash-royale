@@ -113,6 +113,7 @@ def extract(pack):
     emit("clone", extract_clone(mapping, rows, table))
     emit("wizard", extract_wizards(mapping, rows, table))
     emit("mirror", extract_mirror(mapping, rows, table))
+    emit("crown", extract_crowns(rows, table))
     # Keep movement prediction independent of combat and card data on mobile.
     emit("movement", extract_movement(table))
     return output
@@ -336,6 +337,54 @@ def death_bomb(raw, body, scale):
             f"Check bomb: {body['Name']}")
     return dict(explosion(raw, bomb["DeathAreaEffect"], scale), delay=int(bomb["DeployTime"]) / 1000,
                 air=bomb["AttacksAir"] == "true")
+
+
+def extract_crowns(rows, table):
+    numbers = {r["Name"]: r["NumberValue"] for r in rows("csv_logic/globals.csv")}
+    cap = numbers["TOURNAMENT_MAX_EXP_LEVEL"]
+    level = next(r for r in rows("csv_logic/exp_levels.csv") if r["Name"] == cap)
+    index, _ = tournament_scale(rows)
+    require(int(level["TowerLevel"]) == int(level["SummonerLevel"]) == index + 1,
+            "Check tournament Crown levels")
+    threshold = int(numbers["TOWER_SCALING_START_EXP_LEVEL"])
+    require(1 < threshold < index + 1, "Check tower scaling threshold")
+
+    def multiplier(kind, stat):
+        # Upgrade the integer percentage, truncating before the next upgrade.
+        # The transition out of level 9 uses the cap rate, as do later upgrades.
+        key = f"{stat}_INCREASE_PERCENT_PER_{kind}_LEVEL"
+        percent = 100
+        for base in range(1, index + 1):
+            suffix = "" if base < threshold else (
+                "_AT_TOURNAMENTCAP" if base == threshold else "_AFTER_TOURNAMENTCAP")
+            percent = percent * (100 + int(numbers[key + suffix])) // 100
+        return percent
+
+    def tower(raw, name, kind):
+        body = fields(raw, "BUILDING." + name)
+        shot = fields(raw, "PROJECTILE." + body["Projectile"])
+        require(body["Rarity"] == shot["Rarity"] == "Common" and
+                body["AttacksAir"] == body["AttacksGround"] == shot["Homing"] ==
+                shot["OnlyEnemies"] == "true" and shot["DamageScalingMode"] == name,
+                "Check Crown projectile and target rules")
+        return dict(hp=int(body["Hitpoints"]) * multiplier(kind, "HITPOINT") // 100,
+                    damage=int(shot["Damage"]) * multiplier(kind, "DAMAGE") // 100,
+                    radius=int(body["CollisionRadius"]) / 1000,
+                    range=int(body["Range"]) / 1000,
+                    interval=int(body["HitSpeed"]) / 1000,
+                    sight=int(body["SightRange"]) / 1000,
+                    windup=(int(body["HitSpeed"]) - int(body.get("LoadTime", 0))) / 1000,
+                    projectileSpeed=int(shot["Speed"]) / 60)
+
+    king = table("csv_logic/characters/king_tower.toml")
+    princess = table("csv_logic/characters/princesstower.toml")
+    wait = fields(king, "ACTION.WaitForKingTowerActivation")
+    activation = fields(king, "ACTION.WaitForKingTowerActivation.OnActivateAction")
+    require("king_tower_damaged()" in wait["Condition"] and "tower_destroyed()" in wait["Condition"]
+            and activation["GameTagsToSet"] == "ACTIVATING", "Check King activation")
+    return dict(king=tower(king, "KingTower", "KING"),
+                princess=tower(princess, "PrincessTower", "TOWER"),
+                activation=int(activation["ActionDuration"]) / 1000)
 
 
 def extract_mirror(mapping, rows, table):
