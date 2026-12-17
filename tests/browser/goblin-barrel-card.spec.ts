@@ -40,6 +40,13 @@ test("Goblin Barrel can be selected and cast from the real desktop and phone han
     "Goblin Barrel",
     "Level 11",
   ]);
+  await expect(page.locator('[data-card-stat="Flight speed"] b')).toHaveText("6.67 tiles/s");
+  await expect(page.locator('[data-card-stat="Deploy time"] b')).toHaveText("1.1 s");
+  await expect(page.locator('[data-card-stat="Attack windup"] b')).toHaveText("0.3 s");
+  await page.screenshot({ path: info.outputPath("goblin-barrel-card-details.png"), animations: "disabled" });
+  expect(await page.locator("[data-card-stat]").evaluateAll(rows =>
+    rows.every(row => row.scrollWidth <= row.clientWidth + 1),
+  )).toBe(true);
   await page
     .getByRole("button", { name: "Close dialog", exact: true })
     .click();

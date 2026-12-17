@@ -29,8 +29,9 @@ Browser Arena is a static TypeScript + Three.js + Vite application with zero bac
 `src/game/ai.ts` is dynamically imported only for solo/practice matches and uses the exact same elixir, hand, and placement validator as human commands:
 
 - **17 curated decks** (`opponents.ts`) spanning all 74 cards (Giant push, Hog cycle, Lava Clone, Golem Night Witch, siege, spawner huts, Goblin Barrel, Miner, Graveyard, etc.).
-- **Threat & King defense** (`king-defense.ts`, `ai.ts`): evaluates imminent lethal King damage, Lightning blocker shifts under Tornado, defensive Freeze/Tornado timing, melee intercept leading, and defensive Miner tunnels (`miner-intercept.ts`).
+- **Threat & King defense** (`king-defense.ts`, `ai.ts`): evaluates imminent lethal King damage, Lightning blocker shifts under Tornado, defensive Freeze/Tornado timing, melee intercept leading, and defensive Miner tunnels (`miner-intercept.ts`). The tunnel search resolves the route and movement modifier boundaries once, then checks legal intercepts in flight-tick order.
 - **Spell reservations & targeting** (`spell-targeting.ts`, `spell-reservations.ts`, `spell-approach-paths.ts`): tracks friendly projectiles, Poison, and Lightning already in flight, leads Tornado/Hog/Balloon motion paths, and skips wasted casts.
+- **Miner and Goblin Barrel** share landing forecasts (`landing-targeting.ts`). After travel, an unmodified Miner in range lands the first hit 46 ticks after surfacing. Barrel Goblins need 43 ticks after landing. The forecast checks known damage, hazards and target selection at candidate positions. It assumes a stationary, unobstructed target and uses a separate estimate for incoming fire. Mirror boosts both hitpoints and damage before the Miner's Crown reduction.
 - **Macro planners**: Elixir Collector (`collector-targeting.ts`), spawner huts (`spawner-targeting.ts`), X-Bow/Mortar siege (`siege-targeting.ts`), offensive Miner (`miner-targeting.ts`), Goblin Barrel (`barrel-targeting.ts`), Graveyard (`graveyard-targeting.ts`), and heavy beatdown armies (`army-targeting.ts`).
 
 ## Rendering & staged asset loading

@@ -20,6 +20,13 @@ test("Miner renders and deploys from the desktop and phone hand", async ({ page 
   await waitForMatchArt(page);
   await page.locator('#deck-preview [data-card-info="miner"]').click();
   await expect(page.locator(".detail-art.native-card-ready text")).toHaveText(["3", "Miner", "Level 11"]);
+  await expect(page.locator('[data-card-stat="Tunnel speed"] b')).toHaveText("10.83 tiles/s");
+  await expect(page.locator('[data-card-stat="Deploy time"] b')).toHaveText("1 s");
+  await expect(page.locator('[data-card-stat="Attack windup"] b')).toHaveText("0.5 s");
+  await page.screenshot({ path: info.outputPath("miner-hand-details.png"), animations: "disabled" });
+  expect(await page.locator("[data-card-stat]").evaluateAll(rows =>
+    rows.every(row => row.scrollWidth <= row.clientWidth + 1),
+  )).toBe(true);
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.evaluate(() => { Math.random = () => 0; });
   await page.locator("#battle-button").click();

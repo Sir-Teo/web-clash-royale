@@ -3,6 +3,9 @@ import { specialAttacks } from "../game/special-attacks";
 import squad from "../game/apk-musketeers-settings.json" with { type: "json" };
 import { spiritHealing } from "../game/spirit-healing";
 import { dashProfile } from "../game/bandit-startup";
+import barrel from "../game/goblin-barrel-data.json" with { type: "json" };
+import miner from "../game/miner-data.json" with { type: "json" };
+import { barrelDeployTime } from "../game/barrel-formation";
 import { minerCrownDamage, projectileCrownDamage } from "../game/crown-damage";
 import { poisonTickDamage } from "../game/poison-damage";
 import { collectorProfile, summonProfile, summonCycle } from "../game/summon-clock";
@@ -11,6 +14,7 @@ import { CURRENT_RULES, SQUAD_RULES, RAGE_RULES, DIRECT_RULES, STRIKE_RULES, POI
 import { cardsForRules, type CardId } from "../game/cards";
 import {
   cardShieldHitpoints,
+  combatTraits,
   HEAL_PER_TICK,
   leveledAreaDuration,
 } from "../game/combat";
@@ -56,6 +60,7 @@ export interface CardStat {
 const formatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 const number = (value: number) => formatter.format(value);
 const seconds = (value: number) => `${number(value)} s`;
+const speed = (value: number) => number(value) + " tiles/s";
 const tiles = (value: number) =>
   `${number(value)} tile${value === 1 ? "" : "s"}`;
 const stat = (
@@ -229,13 +234,17 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
   if (id === "goblin-barrel")
     return {
       stats: [
-        stat("Summons", "3 Goblins", "users"),
+        stat("Summons", quantity(barrel.spawnCount, "Goblin"), "users"),
+        stat("Flight speed", speed(barrel.speed), "timer"),
+        stat("Deploy time", seconds(barrelDeployTime(version)), "timer"),
         stat("Hitpoints per Goblin", cards.goblins.hp, "heart"),
         stat("Damage per Goblin", cards.goblins.damage, "swords"),
+        stat("Attack windup", seconds(combatTraits({ card: "goblins", barrelGoblin: true }, version).windup), "timer"),
+        stat("Hit interval", seconds(cards.goblins.interval), "timer"),
         radius,
         cost,
       ],
-      note: "The barrel deals no impact damage; its Goblins attack after landing.",
+      note: "The Goblins start deploying when the barrel lands. The impact deals no damage.",
     };
   if (id === "graveyard") {
     const graveyard = graveyardRules(version);
@@ -461,6 +470,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
       ? "Charges after moving the listed distance, doubling movement speed. Stun resets the charge."
       : "",
     spawn ? `${id === "night-witch" && wave?.start ? "Summons Bats after deployment. Rage and slow affect the spawn clock." : spawn.note} Spawn hitpoints and damage are per troop.` : "",
+    id === "miner" ? "The Miner starts deploying when he surfaces. Longer tunnels take more time." : "",
     id === "mortar" ? "Cannot target enemies inside the minimum range. Larger enemies can be targeted closer to the Mortar." : "",
     id === "electro-wizard" ? "Fires two bolts per attack. Both hit one opponent when no second target qualifies; otherwise each target takes one bolt." : "",
     inferno ? "Damage is per hit. Stage times use the attack clock: Rage accelerates the ramp and slow delays it. Stun, losing range or changing targets resets the beam." : "",
@@ -496,7 +506,12 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
         c.damage,
         "swords",
       )]),
-      ...(id === "miner" ? [stat("Crown Tower damage", minerCrownDamage(c.damage, version), "swords")] : []),
+      ...(id === "miner" ? [
+        stat("Crown Tower damage", minerCrownDamage(c.damage, version), "swords"),
+        stat("Tunnel speed", speed(miner.travelSpeed), "timer"),
+        stat("Deploy time", seconds(deploymentTime(id, version)), "timer"),
+        stat("Attack windup", seconds(combatTraits({ card: id }, version).windup), "timer"),
+      ] : []),
       ...(dash ? [
         stat("Dash damage", dash.damage, "swords"),
         stat("Dash range", `${dash.minimum}–${tiles(dash.maximum)}`, "scan"),

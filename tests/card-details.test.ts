@@ -20,6 +20,19 @@ function cast(id: CardId, x = 4, y = 6, archived = false) {
 }
 
 describe("current card detail stats", () => {
+  it("separates travel, deployment and attack timings for Miner and Barrel", () => {
+    expect(rows("goblin-barrel")).toMatchObject({
+      Summons: "3 Goblins", "Flight speed": "6.67 tiles/s", "Deploy time": "1.1 s",
+      "Attack windup": "0.3 s", "Hit interval": "1.1 s",
+    });
+    expect(rows("goblin-barrel", 68)["Deploy time"]).toBe("1.2 s");
+    expect(rows("miner")).toMatchObject({
+      "Tunnel speed": "10.83 tiles/s", "Deploy time": "1 s", "Attack windup": "0.5 s",
+      "Crown Tower damage": "39",
+    });
+    expect(rows("miner", 74)["Crown Tower damage"]).toBe("78");
+  });
+
   it("gives every supported card unique useful rows and its actual cost", () => {
     for (const c of CARDS) {
       const stats = cardDetails(c.id).stats;
