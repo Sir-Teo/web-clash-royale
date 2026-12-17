@@ -162,6 +162,9 @@ export class Arena {
   private sceneryMaterials: T.Material[] = [];
   private spriteBatcher = new SpriteBatcher(this.scene);
   private groundBatcher = new GroundBatcher(this.scene);
+  private evolutionMaterial = new T.MeshBasicMaterial({
+    color: 0xac38fb, transparent: true, opacity: 0.75, depthWrite: false,
+  });
   private shadowGeometry = new T.CircleGeometry(1, 16);
   private ringGeometry = new T.RingGeometry(1.1, 1.35, 24);
   private shadowMaterial = new T.MeshBasicMaterial({
@@ -1993,7 +1996,7 @@ export class Arena {
             sprite.mesh.matrixAutoUpdate = false;
             sprite.mesh.matrixWorldAutoUpdate = false;
             object.add(sprite.mesh);
-            shadow = new T.Mesh(this.shadowGeometry, this.shadowMaterial);
+            shadow = new T.Mesh(this.shadowGeometry, e.evolved ? this.evolutionMaterial : this.shadowMaterial);
             shadow.scale.setScalar(e.radius * 1.2);
             shadow.rotation.x = -Math.PI / 2;
             shadow.position.set(0, 0.02, 0);
@@ -3157,6 +3160,7 @@ export class Arena {
     this.portraitMaterials.clear();
     this.shadowGeometry.dispose();
     this.ringGeometry.dispose();
+    this.evolutionMaterial.dispose();
     this.shadowMaterial.dispose();
     this.ringMaterials.blue.dispose();
     this.ringMaterials.red.dispose();

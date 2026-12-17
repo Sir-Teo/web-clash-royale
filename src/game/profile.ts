@@ -1,5 +1,6 @@
+import { isEvolution, type Evolution } from "./evolutions";
 import { isTowerTroop, type TowerTroop } from "./tower-troops";
-import { SUPPORT_RULES } from "./match-pacing";
+import { EVOLUTION_RULES, SUPPORT_RULES } from "./match-pacing";
 import {
   type Inventory,
   validInventory,
@@ -51,6 +52,7 @@ export interface RecordEntry {
 }
 export interface Profile {
   inventory?: Inventory;
+  evolution?: Evolution;
   towerTroop?: TowerTroop;
   version: 1;
   name: string;
@@ -79,6 +81,7 @@ export const HISTORY_LIMIT = 10;
 const base = (): Profile => ({
   version: 1,
   inventory: undefined,
+  evolution: undefined,
   towerTroop: undefined,
   name: "Sir Teo",
   trophies: 0,
@@ -196,6 +199,8 @@ export function validRecordEntry(value: unknown): value is RecordEntry {
     Number.isInteger(r.replay?.version) &&
     r.replay.version >= 1 &&
     r.replay.version <= CURRENT_RULES &&
+    (r.replay.evolution === undefined ||
+      (r.replay.version >= EVOLUTION_RULES && isEvolution(r.replay.evolution))) &&
     (r.replay.towerTroop === undefined ||
       (r.replay.version >= SUPPORT_RULES &&
         isTowerTroop(r.replay.towerTroop))) &&
@@ -345,6 +350,10 @@ function decodeProfile(value: unknown, recover = false): Profile | null {
       saved.chestCursor < cycleLength
     )
       p.chestCursor = saved.chestCursor;
+    else if (!recover) return null;
+  }
+  if (saved.evolution !== undefined) {
+    if (isEvolution(saved.evolution)) p.evolution = saved.evolution;
     else if (!recover) return null;
   }
   if (saved.towerTroop !== undefined) {
@@ -584,6 +593,7 @@ export function openChest(p: Profile, index: number) {
 }
 
 export type InventoryAction =
+  | { type: "evolution"; id?: Evolution }
   | { type: "tower"; id: TowerTroop }
   | { type: "claim"; at: number; choice: string }
   | { type: "bank" }
@@ -597,7 +607,11 @@ export function updateInventory(p: Profile, action: InventoryAction) {
     inventory: p.inventory ? structuredClone(p.inventory) : undefined,
   };
   let receipt: string | null = null;
-  if (action.type === "tower") {
+  if (action.type === "evolution") {
+    if (action.id !== undefined && !isEvolution(action.id)) return null;
+    next.evolution = action.id;
+    receipt = action.id ? "Evolution selected" : "Evolution removed";
+  } else if (action.type === "tower") {
     if (!isTowerTroop(action.id)) return null;
     next.towerTroop = action.id;
     receipt = "Tower troop equipped";

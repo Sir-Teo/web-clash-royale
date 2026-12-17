@@ -4153,3 +4153,21 @@ body.in-replay {
     font-size: 15px;
   }
 }
+
+.hand-card[data-cycle]::after {
+  content: attr(data-cycle);
+  position: absolute;
+  right: -3px;
+  top: -4px;
+  z-index: 4;
+  border-radius: 8px;
+  padding: 2px 5px;
+  background: #6420a1;
+  color: white;
+  font-size: 12px;
+  box-shadow: 0 0 0 2px #d589ff;
+  pointer-events: none;
+}
+.hand-card[data-cycle="◆"] {
+  filter: drop-shadow(0 0 6px #dd7cff);
+}

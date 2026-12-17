@@ -199,12 +199,19 @@ function chestContents(
     if (!chance || !left) continue;
     const copies = Math.min(left, Math.floor((count + roll(chance)) / chance));
     if (!copies) continue;
-    groups.push({ rarity: ["Champion", "Legendary", "Epic", "Rare"][j], copies });
+    groups.push({
+      rarity: ["Champion", "Legendary", "Epic", "Rare"][j],
+      copies,
+    });
     left -= copies;
   }
-  if (left) groups.push({ rarity: key === "ChampionChest" ? "Champion" : "Common", copies: left });
+  if (left)
+    groups.push({
+      rarity: key === "ChampionChest" ? "Champion" : "Common",
+      copies: left,
+    });
   while (groups.length < stacks) {
-    const largest = groups.reduce((a, b) => a.copies >= b.copies ? a : b);
+    const largest = groups.reduce((a, b) => (a.copies >= b.copies ? a : b));
     const copies = Math.floor(largest.copies / 2);
     largest.copies -= copies;
     groups.push({ rarity: largest.rarity, copies });

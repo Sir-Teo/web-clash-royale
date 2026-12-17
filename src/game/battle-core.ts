@@ -1,3 +1,4 @@
+import { evo, isEvolution, type Evolution } from "./evolutions";
 import {cook,towers,tickDaggers,isTowerTroop,type TowerTroop} from "./tower-troops";
 import interaction from "./apk-interactions.json" with { type: "json" };
 import { abilities, abilityCharges, isChampion, type Champion } from "./champions";
@@ -63,6 +64,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
+  EVOLUTION_RULES,
   isMode,
   MAX_ELIXIR,
   canAfford,
@@ -156,6 +158,9 @@ export interface Entity extends Point {
   protectedUntil?: number;
   abilityUses?: number;
   towerTroop?: TowerTroop;
+  evolved?: true;
+  fortifyAt?: number;
+  frenzyUntil?: number;
   daggers?: number;
   reload?: number;
   cooking?: number;
@@ -414,6 +419,7 @@ type ReplayVersions<Previous extends number[] = []> =
     : ReplayVersions<[...Previous, Previous["length"]]>;
 
 export interface Replay {
+  evolution?: Evolution;
   towerTroop?: TowerTroop;
   perspective?: Team;
   rulesFamily?: "origin";
@@ -427,6 +433,7 @@ export interface Replay {
   duration: number;
 }
 export interface PlayerState {
+  evolutionCharge?: number;
   elixir: number;
   hand: CardId[];
   queue: CardId[];
@@ -442,6 +449,7 @@ export interface PlayResult {
 }
 
 export interface EngineOptions {
+  evolution?: Evolution;
   towerTroop?: TowerTroop;
   seed?: number;
   mode?: Mode;
@@ -1017,6 +1025,7 @@ export function projectileHitHeight(e?: Pick<Entity, "card" | "air" | "kind">, v
 export class Battle {
   readonly seed: number;
   mode: Mode;
+  readonly evolution?: Evolution;
   readonly towerTroop?: TowerTroop;
   readonly deck: CardId[];
   readonly enemyDeck: CardId[];
@@ -1112,6 +1121,10 @@ export class Battle {
     if (r?.actions.some((action) => !isPlayableCard(action.card)))
       throw new Error("Replay contains an unplayable card.");
     this.rulesVersion = r?.version ?? CURRENT_RULES;
+    const form = r ? r.evolution : options.evolution;
+    if (form !== undefined && (!isEvolution(form) || this.rulesVersion < EVOLUTION_RULES))
+      throw new Error("Unavailable Evolution.");
+    this.evolution = form;
     const troop = r ? r.towerTroop : options.towerTroop;
     if (troop !== undefined && (!isTowerTroop(troop) || this.rulesVersion < SUPPORT_RULES))
       throw new Error("Unavailable tower troop.");
@@ -1458,6 +1471,12 @@ export class Battle {
     }
     if (teamTroops > 160)
       return { ok: false, reason: "Too many troops on the field." };
+    let evolved = false;
+    if (team === "blue" && this.evolution && this.evolution === played) {
+      const charge = p.evolutionCharge ?? 0;
+      evolved = charge >= evo.cycles[this.evolution];
+      p.evolutionCharge = evolved ? 0 : charge + 1;
+    }
     p.elixir -= cost;
     cycle(p, slot, this.tick, this.timeline.phaseAt(this.tick));
     if (this.rulesVersion >= 5) p.lastPlayed = id;
@@ -1652,6 +1671,14 @@ export class Battle {
             squadSlot: unitId === "three-musketeers" ? index : undefined,
           },
         );
+        if (evolved) {
+          deployed.evolved = true;
+          if (id === "archers") {
+            deployed.range *= evo.range / 100;
+            if (deployed.sightRange) deployed.sightRange *= evo.sight / 100;
+          }
+          if (id === "knight") deployed.fortifyAt = this.time + deploy + evo.fortify / 1000;
+        }
         if (id === "goblinstein" && this.rulesVersion >= INTERACTION_RULES) {
           if (!index) monster = deployed;
           else if (monster) monster.partnerId = deployed.id;
@@ -3917,6 +3944,7 @@ export class Battle {
           : isInferno && !e.nativeAttackClock && rulesVersion >= 23
             ? nativeAttackRate(raged, slowed, rulesVersion)
             : attackClockRate(e, raged, slowed, rulesVersion)) *
+              ((e.frenzyUntil ?? 0) > this.time ? evo.attack / 100 : 1) *
               (e.card === "archer-queen" && (e.invisibleUntil ?? 0) > this.time ? 3.8 : 1);
       const nextStun = e.stun > 0 ? Math.max(0, e.stun - STEP) : e.stun;
       const paused = nextStun > 0 && canPauseAttack(e);
@@ -4193,6 +4221,8 @@ export class Battle {
           ? preloadTarget
           : this.acquireForAttack(e, meta);
       const inRange = !!this.lastAcquiredInRange;
+      if (e.evolved && e.card === "knight" && target && inRange)
+        e.fortifyAt = this.time + evo.fortify / 1000;
       if (isBandit && e.nativeBanditTargetReset && e.banditRecovery)
         bindBanditRecovery(e.banditRecovery, target?.id, inRange);
       if (e.card === "mega-knight" || e.card === "boss-bandit" || e.card === "fisherman") {
@@ -4228,7 +4258,9 @@ export class Battle {
             if (!e.daggers) continue;
             e.daggers--;
           }
-          const damage = e.squadSlot !== undefined ? beginSquadAttack(e, target) :
+          const damage = e.evolved && e.card === "archers" && dist(e, target) >= evo.distance / 1000
+            ? Math.floor(e.damage * evo.power / 100)
+            : e.squadSlot !== undefined ? beginSquadAttack(e, target) :
             meta && meta.isCharger ? chargedAttackDamage(e, this.rulesVersion) : e.damage;
           if (e.move !== 0 || e.chargeDistance !== undefined) resetMovement(e);
           e.cooldown = e.interval;
@@ -4600,6 +4632,8 @@ export class Battle {
     this.audioAttacks.delete(e.id);
     const aim = target ?? point;
     if (!aim || (!target && !e.nativeLostAttack)) return;
+    if (e.evolved && e.card === "barbarians" && target && target.hp > 0)
+      e.frenzyUntil = this.time + evo.duration / 1000;
     if (e.runeSource !== undefined && ++e.runeHits! % 3 === 0) {
       // Split the bonus across pellets, fragments and paired bolts.
       const parts = e.card === "hunter" ? 10 : e.card === "firecracker" ? 5 : e.card === "electro-wizard" ? 2 : 1;
@@ -5315,6 +5349,7 @@ export class Battle {
   }
   private moveToward(e: Entity, target: Entity) {
     let multiplier = e.snaredUntil && e.snaredUntil > this.time ? 0.3 : 1;
+    if ((e.frenzyUntil ?? 0) > this.time) multiplier *= evo.movement / 100;
     if ((e.quakeUntil ?? 0) > this.time) multiplier *= 1 + interaction.earthquake / 100;
     if ((e.goblinCurseUntil ?? 0) > this.time) multiplier *= 0.85;
     if (e.card === "archer-queen" && (e.invisibleUntil ?? 0) > this.time) multiplier *= 0.75;
@@ -5501,6 +5536,8 @@ export class Battle {
 
   private hurt(e: Entity, amount: number, decay = false, bypassHidden = false, bypassDash = false) {
     if (e.hp <= 0 || (!decay && ((!bypassHidden && this.isHidden(e)) || (!bypassDash && e.dash)))) return;
+    if (!decay && !e.pendingAttack && e.fortifyAt !== undefined && e.fortifyAt <= this.time)
+      amount = Math.ceil(amount * (100 - evo.reduction) / 100);
     if (!decay && (e.protectedUntil ?? 0) > this.time) amount = Math.ceil(amount * 0.35);
     if (e.shield && !decay) {
       e.shield = Math.max(0, e.shield - amount);
@@ -5709,6 +5746,7 @@ export class Battle {
     return {
       rulesFamily: "origin",
       version: this.rulesVersion,
+      ...(this.evolution ? {evolution:this.evolution} : {}),
       ...(this.towerTroop ? {towerTroop:this.towerTroop} : {}),
       seed: this.seed,
       mode: this.mode,

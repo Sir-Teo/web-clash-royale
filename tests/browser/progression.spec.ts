@@ -182,3 +182,32 @@ test("the equipped tower survives reload and enters the next solo match", async 
     animations: "disabled",
   });
 });
+
+test("Evolution selection survives reload and can be removed", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const k = "browser-royale.profile.v1";
+    if (!localStorage.getItem(k))
+      localStorage.setItem(
+        k,
+        JSON.stringify({
+          version: 1,
+          seenTutorial: true,
+          sound: false,
+          music: false,
+        }),
+      );
+  });
+  await page.goto("/");
+  await page.locator("#open-road").click();
+  await page.locator("#evolution-picker").click();
+  await expect(page.locator("[data-evolution]")).toHaveCount(3);
+  await page.locator('[data-evolution="archers"]').click();
+  await page.reload();
+  await page.locator("#open-road").click();
+  await expect(page.locator("#evolution-picker")).toContainText("Archers");
+  await page.locator("#evolution-picker").click();
+  await page.locator('[data-evolution="archers"]').click();
+  await expect(page.locator("#evolution-picker")).toContainText("None");
+});

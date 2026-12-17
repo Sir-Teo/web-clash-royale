@@ -86,6 +86,7 @@ function validateReplayFile(saved: unknown): SharedReplay {
       "pacing",
       "deck",
       "enemyDeck",
+      "evolution",
       "towerTroop",
       "actions",
       "duration",
@@ -140,6 +141,7 @@ export function exportReplayFile(
     ...(r.pacing !== undefined ? { pacing: r.pacing } : {}),
     deck: [...r.deck],
     enemyDeck: [...r.enemyDeck],
+    ...(r.evolution?{evolution:r.evolution}:{}),
     ...(r.towerTroop?{towerTroop:r.towerTroop}:{}),
     actions: Array.from(r.actions, ({ tick, team, card, x, y, ability }) => ({
       ...(ability && { ability }),

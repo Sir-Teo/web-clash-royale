@@ -1,3 +1,4 @@
+import {evo, evolutions, isEvolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
 import {emptyInventory,milestoneLabel,milestones,upgradeInfo} from "./game/collection";
 import {updateInventory,type InventoryAction} from "./game/profile";
@@ -942,6 +943,7 @@ function showRoad(receipt = "", offset = 0) {
     ${receipt ? `<p class="road-receipt" role="status">${esc(receipt)}</p>` : ""}
     ${bag.bank ? `<button class="primary-button" id="bank-claim" ${profile.gold >= goldCap ? "disabled" : ""}>Collect ${fmt(bag.bank)} banked gold</button><small>Includes mastery rewards and overflow. Wallet limit ${fmt(goldCap)}.</small>` : ""}
     <button class="secondary-button" id="open-inventory">Card upgrades &amp; inventory</button>
+    <button class="secondary-button" id="evolution-picker">Evolution · ${profile.evolution ? CARD_MAP[profile.evolution].name : "None"}</button>
     <button class="secondary-button" id="tower-picker">Tower troop · ${towers[profile.towerTroop??"princess"].name}</button>
     ${
       pending.length
@@ -979,6 +981,7 @@ function showRoad(receipt = "", offset = 0) {
   );
   $("#road-done").onclick = closeModal;
   $("#open-inventory").onclick = () => showInventory();
+  $("#evolution-picker").onclick = showEvolutions;
   $("#tower-picker").onclick = showTowers;
   if (bag.bank)
     $("#bank-claim").onclick = () => showRoad(spend({ type: "bank" }));
@@ -1002,6 +1005,34 @@ function showRoad(receipt = "", offset = 0) {
         $(".road-details ul").scrollIntoView({ block: "center" });
       };
   }
+}
+
+function showEvolutions() {
+  const descriptions = {
+    knight: "Takes 60% less damage outside attack range.",
+    archers: "Longer range. Power shots from 4.5 tiles deal 25% more damage.",
+    barbarians: "Each hit boosts movement and attack speed by 30% for 5 seconds.",
+  };
+  modal("Evolutions", `<section class="road-details">
+    <p>Equip one card and add it to your deck. Try it in Training or open practice. Six shards unlock it for ranked battles. Friendlies and Daily use base cards.</p>
+    ${evolutions.map(id => {
+      const shards = profile.inventory?.shards[id] ?? 0;
+      const cycles = evo.cycles[id];
+      return `<div class="upgrade-entry">
+        <img alt="" src="${import.meta.env.BASE_URL}assets/ui/cards/portrait-evo-${id}.webp">
+        <div><strong>${CARD_MAP[id].name} · ${cycles} cycle${cycles === 1 ? "" : "s"}</strong>
+        <small>${descriptions[id]}</small>
+        <small>${shards >= 6 ? "Ranked unlocked" : shards + "/6 shards"} · ${profile.deck.includes(id) ? "In deck" : "Outside deck"}</small></div>
+        <button class="${profile.evolution === id ? "secondary-button" : "primary-button"}" data-evolution="${id}">${profile.evolution === id ? "Remove" : "Equip " + CARD_MAP[id].name}</button></div>`;
+    }).join("")}
+    <button class="secondary-button" id="evolution-back">Trophy Road</button>
+  </section>`, "evolutions", false, wallet);
+  $("#evolution-back").onclick = () => showRoad();
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-evolution]"))
+    button.onclick = () => {
+      const id = button.dataset.evolution;
+      if (isEvolution(id)) showRoad(spend({ type: "evolution", id: id === profile.evolution ? undefined : id }));
+    };
 }
 
 function showTowers(){
@@ -1465,6 +1496,9 @@ function startBattle(
       soloOpponent(seed, mode, previousSoloOpponent(profile.history)));
   battle = new Battle({
     showPayments: true,
+    evolution: !online && practiceMatch?.openingSeed === undefined && profile.evolution &&
+      (practiceMatch || mode === "training" || (profile.inventory?.shards[profile.evolution] ?? 0) >= 6)
+      ? profile.evolution : undefined,
     towerTroop: online || practiceMatch?.openingSeed !== undefined ? undefined : profile.towerTroop,
     deck: loadout?.deck ?? practiceMatch?.playerDeck ?? profile.deck,
     enemyDeck: opponent?.deck,
@@ -1750,6 +1784,11 @@ function updateBattleUI(force = false) {
       changedArt |= 1 << i;
     }
     const e = slot.el;
+    const cycle = battle.evolution === id ? evo.cycles[battle.evolution] : 0;
+    const charge = p.evolutionCharge ?? 0;
+    const badge = !cycle ? "" : charge >= cycle ? "◆" : charge + "/" + cycle;
+    if (badge) setAttribute(e, "data-cycle", badge);
+    else if (e.hasAttribute("data-cycle")) e.removeAttribute("data-cycle");
     const cost = battle.cardCost("blue", id);
     const mirror = id === "mirror" ? (p.lastPlayed ?? "") : "";
     const screenChanged = slot.screen !== screen;
@@ -1776,7 +1815,7 @@ function updateBattleUI(force = false) {
       setAttribute(
         e,
         "aria-label",
-        `${screen === "replay" ? "Inspect " : ""}${cards[id].name}, ${cost ?? "unknown"} elixir${id === "mirror" && p.lastPlayed ? `, repeats ${cards[p.lastPlayed].name}` : ""}${drawTicks ? ", drawing" : ""}`,
+        `${screen === "replay" ? "Inspect " : ""}${cards[id].name}${cycle ? charge >= cycle ? ", Evolution ready" : ", Evolution " + badge : ""}, ${cost ?? "unknown"} elixir${id === "mirror" && p.lastPlayed ? `, repeats ${cards[p.lastPlayed].name}` : ""}${drawTicks ? ", drawing" : ""}`,
       );
       slot.cost = cost;
       slot.mirror = mirror;
