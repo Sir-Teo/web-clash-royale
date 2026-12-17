@@ -1,0 +1,266 @@
+{
+  "version": "17.456.261206",
+  "split": "install_time_asset_pack.apk",
+  "fingerprintSha256": "d932955e24f2f9693abddc7864c2a4ebe5b932c47b0335982f11b95ad76b1e69",
+  "tables": {
+    "csv_logic/spells_characters_base.csv": {
+      "fingerprint": "e70a62a2a91224e3b2b1edff03e29956760484fd",
+      "decodedSha256": "c407534e77c20dfae514e1b5afe1a860d86f5c3245303414ade58d5479fba3ea"
+    },
+    "csv_logic/spells_buildings_base.csv": {
+      "fingerprint": "937cdd8cd26bad17cad8ba281f9e715120e69f25",
+      "decodedSha256": "71a61cdd37e61b94a35c1e546b7a660c4b547ecc091858ae22fb7bf18b8fc27e"
+    },
+    "csv_logic/spells_other_base.csv": {
+      "fingerprint": "12920d259d1f7a160ded0dc984d6e7060d67de2b",
+      "decodedSha256": "ec253c408fb6daf7e386a9d7b27a8c68c7249acbb5e4b1c1eb7d489b7c2c4eed"
+    },
+    "csv_logic/spells_characters.toml": {
+      "fingerprint": "046db46a9df7c72cd895afb1ecc70cb3cd07569a",
+      "decodedSha256": "8af08b25c8a667382356d717d62c241d7fa7ec21cf0abf1b4c8b846cd73fa46c"
+    },
+    "csv_logic/characters/archer.toml": {
+      "fingerprint": "d531c3d00fae6b64ef0a90d17a2b36e4c24e1404",
+      "decodedSha256": "9b52cac5ac74edbe5e296a097e5c5eb0a7c5dd59f2f16264106aa2f51375acfd"
+    },
+    "csv_logic/characters/babydragon.toml": {
+      "fingerprint": "34c3baeb887bcf001ab0c3b4c20dc2f757bf840c",
+      "decodedSha256": "f61c7f5dde295dd77302575907112e0e2edcdb81ec1d58b69f34d35692dba849"
+    },
+    "csv_logic/characters/balloon.toml": {
+      "fingerprint": "a86a1cddda122ce5ca359df66e761ba45831bcda",
+      "decodedSha256": "69d636600c935ef07674045f8e3cdcae94bf5625f34fb3ebb7c8471b4fd3316b"
+    },
+    "csv_logic/characters/assassin.toml": {
+      "fingerprint": "743f70ace7ac647bd957a8c0437eec966d7c898e",
+      "decodedSha256": "d2c1987ce41eb73d0b13812905ae62fe3046b91152439a79d2faba7f77a88a72"
+    },
+    "csv_logic/characters/barbarian.toml": {
+      "fingerprint": "d364469d18b9083331341e5c8b88142a4d74e738",
+      "decodedSha256": "4ddd98cf69f82575fcaf9da28a0880cb1d520bf7e9f2728012cd2f6beaa5ee8e"
+    },
+    "csv_logic/characters/bat.toml": {
+      "fingerprint": "7971f2835dcc2a117a417be49d1510c3bd407aae",
+      "decodedSha256": "f847cd2606b1ab6624ba2d790e74c0dfc1355a8c0e04a17c576d705b76c66211"
+    },
+    "csv_logic/characters/battleram.toml": {
+      "fingerprint": "a8349d5298abe6948adefbf74664e1485fb2a426",
+      "decodedSha256": "8de7d289efe2e71591645c90bfe6183a89461a50ee0f179c3228b987b10c1d73"
+    },
+    "csv_logic/characters/bomber.toml": {
+      "fingerprint": "bbcfd04535a967ee9cc58ca69a3bdc05adc876d9",
+      "decodedSha256": "3cb2264e78b25fb38cd17ab484532c3e27cb018ff09ed9257660fe7d685e7f65"
+    },
+    "csv_logic/characters/bowler.toml": {
+      "fingerprint": "e216150a20314a53dcd0b41c627aa56b78036c78",
+      "decodedSha256": "7ee015247fbc3a8ce8776f294481d5478df263c2f7125634686bea186156e658"
+    },
+    "csv_logic/characters/dark_prince.toml": {
+      "fingerprint": "9170cccfc21dcaa0f34d5f2a377b10985524d908",
+      "decodedSha256": "58bab2047930ee1ebe796d94cbec143b3cb0f71a7288e2f13a9f6f1629e9fe3a"
+    },
+    "csv_logic/characters/blowdartgoblin.toml": {
+      "fingerprint": "5f28f2f9bad8b4b6ec72c4ba7e99857cbe38272d",
+      "decodedSha256": "ce57fbc9742f62c2446e7974e7078d91597db1fa3f7b1c0f0085a9de426949df"
+    },
+    "csv_logic/characters/electro_wizard.toml": {
+      "fingerprint": "4803a745ca33fa88fdef2b9324dc529322454692",
+      "decodedSha256": "b80361fd3d530688bebc1cc5312ef4362562a4b4caefa7bf6ef3838fcf526409"
+    },
+    "csv_logic/characters/angrybarbarian.toml": {
+      "fingerprint": "9f3562fe1196b660579606cdba3c9bff2b9e154c",
+      "decodedSha256": "0b3e818f183ace03735e196517eecb837e6d6356ae1015f9e863984af2b90e22"
+    },
+    "csv_logic/characters/axeman.toml": {
+      "fingerprint": "4834653305ebc502b94dfd9b898966896a490f5b",
+      "decodedSha256": "6b61c1b6966ffd0533b0dffd4234954cfd539f8fba6e16320c2c855811eda10b"
+    },
+    "csv_logic/characters/firespirits.toml": {
+      "fingerprint": "b65285bc7211dd6a2e6170ad1f6ca94d17f7c5bd",
+      "decodedSha256": "b89710215557fea0e49ff1849d3e8d45edc8a81dc80dc69bed1129a4233c9df9"
+    },
+    "csv_logic/characters/furnace_rework.toml": {
+      "fingerprint": "7111e86fefa84cb73337d11cb07fe0f75e202771",
+      "decodedSha256": "f25e2885441a641240ae571993ece55faaf0d55e03591285e7b80b0360d10ba1"
+    },
+    "csv_logic/characters/giant.toml": {
+      "fingerprint": "7f1d9e08919ec4ec854f0bb29dfe862f5572ae54",
+      "decodedSha256": "b907fa152a0afebae046aa5051ca9c5d02bbc730fa316c7bd0e7c9c9c8b42b0f"
+    },
+    "csv_logic/characters/giantskeleton.toml": {
+      "fingerprint": "0203fe78a399ddf79038b9e97e5cdac4756d8359",
+      "decodedSha256": "81e126ade421418d55c7a7ecd57e0d1415457ced1277c1fdcfe6b19ff4d634ee"
+    },
+    "csv_logic/characters/goblin_stab.toml": {
+      "fingerprint": "afa0b1d224a1d04a3e85aaa889e82722e5f13029",
+      "decodedSha256": "dd0497ea4cac77b23175915baa70c9797c3b7899d7a5ba71838c621ecdf8526a"
+    },
+    "csv_logic/characters/golem.toml": {
+      "fingerprint": "6cf1cee4ee3c42af72484a6b77dba1756c5e52aa",
+      "decodedSha256": "3a3c1981c628a9b8f4073e08ae98bf4c8e19b60db69e9d26878717b3513176e8"
+    },
+    "csv_logic/characters/skeleton_warrior.toml": {
+      "fingerprint": "901d0f3179761316ef359a062bbc36da2b8fff87",
+      "decodedSha256": "f4260eba7c6c16770be4486f55f0ec05f1076c3fac3d7262c11e92d87120fbf6"
+    },
+    "csv_logic/characters/healspirit.toml": {
+      "fingerprint": "2bd1d54654cdc1e100201bb6c888ec1ce9ef6d8f",
+      "decodedSha256": "69d359a5162954bc9c29ad512691d73513dbd127d6a95bc23c5b65bf0a522f2a"
+    },
+    "csv_logic/characters/hogrider.toml": {
+      "fingerprint": "7a03954f223bf08e452e51f0bbd37316620379fc",
+      "decodedSha256": "5ddd3691fbba7be98409ecb15e59125a90b52d9ccf5af5c0dd6910f40debbf94"
+    },
+    "csv_logic/characters/icegolemite.toml": {
+      "fingerprint": "5c63854adcc64f051b47b081d4d014baf1e9fff8",
+      "decodedSha256": "4c33e13ec6027ec25a08ae238bff5301855b5721dfb253d94fd08b030fd83803"
+    },
+    "csv_logic/characters/icespirits.toml": {
+      "fingerprint": "829ad2fc1df0f09a87122459496017aef804abf0",
+      "decodedSha256": "86c075a72bc2e627769902cca6de965f71d48fe652099aee02f2995f866371e0"
+    },
+    "csv_logic/characters/ice_wizard.toml": {
+      "fingerprint": "23650ea7b493a76aad5a78ee3fd1b54ec495387c",
+      "decodedSha256": "b539f41a27d3352b086941986473a5a44665b48349bddc3c115bb83734ccaf32"
+    },
+    "csv_logic/characters/infernodragon.toml": {
+      "fingerprint": "440efed9cdf9b831c7efc7b0f98e34216d19bf78",
+      "decodedSha256": "0bf20ffe1146b719b8ceb2e75017cbc8c4d6a3ac2d4385d3f9cec2535e0545c1"
+    },
+    "csv_logic/characters/knight.toml": {
+      "fingerprint": "8e108d0d0a5016211f184e7669335bce2c521bbb",
+      "decodedSha256": "cfe2740944a450737dee9a0eaf7d706ba4b10ca9405006432af3580813974b4f"
+    },
+    "csv_logic/characters/lavahound.toml": {
+      "fingerprint": "df357816422ece212bbc1fab5633c64b584f1262",
+      "decodedSha256": "49c9e4f0aa6f95d8589bac958af8c9ce11dd0c1f606c7ba1a76e71955528ade7"
+    },
+    "csv_logic/characters/rage_barbarian.toml": {
+      "fingerprint": "8d76ef417cf57717ac99da4ff4856d3e24f84e87",
+      "decodedSha256": "c88ed2827ad041b4b9d0f83d540ae3628a62ad03986e00052dd90ee1f2bb204e"
+    },
+    "csv_logic/characters/megaminion.toml": {
+      "fingerprint": "133bfed8343f361a6e533281907d261f3d945d5e",
+      "decodedSha256": "754ad00cd0a90366b13b282950aa07d069d809418a7b98658c4bec0db65b6655"
+    },
+    "csv_logic/characters/miner.toml": {
+      "fingerprint": "53a63b3b054f43cab68e73d89910852a12b94d85",
+      "decodedSha256": "4944b8e45a1a0a17c82254ef2db1c25c1d05da8eaa5db51ec9830392639aca0e"
+    },
+    "csv_logic/characters/minipekka.toml": {
+      "fingerprint": "b21ca6935ee5ecd1569a43ec58720db7ca300e17",
+      "decodedSha256": "4aaad7aa8c819a706cd38743aa8bbf471cd48e8a4e93a56144033a977d8a2b9b"
+    },
+    "csv_logic/characters/minion.toml": {
+      "fingerprint": "bc45ed02d9f6e7628db3cb5f2b5a62c9f1b96478",
+      "decodedSha256": "8b8961f4fbd27bb2c6ca8108089e90ca52a6765bb55dffceaa558556b2157b45"
+    },
+    "csv_logic/characters/musketeer.toml": {
+      "fingerprint": "7180084f1c34d2bb341e519b77977a0e1e4cf491",
+      "decodedSha256": "4699e9f28c3b0ac8b286ab19dcd0b0085574ab2292196d3a7b68ab1214c7f386"
+    },
+    "csv_logic/characters/darkwitch.toml": {
+      "fingerprint": "389e7bb26ed9117235e411849fdd03af9b66fbf1",
+      "decodedSha256": "d03b24198193c6b63df4f5c3c71e721c1145df0b5a84d1d0d25519c5e03c1368"
+    },
+    "csv_logic/characters/pekka.toml": {
+      "fingerprint": "3334f6a39fc02147cf935041c11945fc9241461b",
+      "decodedSha256": "88464f2779a3651fbaffc45a3f669c83c18ad2d74aae6dffa0ab4e0f958a1229"
+    },
+    "csv_logic/characters/prince.toml": {
+      "fingerprint": "4bd9389295be0889869300d2518fd98be65ceeaa",
+      "decodedSha256": "6e1f9c15a2065dffa44483997276577234485be9ba79155d96d008912e6d23ca"
+    },
+    "csv_logic/characters/princess.toml": {
+      "fingerprint": "ce346595aec9416b30c3b438514b773e9a743c84",
+      "decodedSha256": "ade2c6ec43035159d48e40dceb11dea06909c31b547c4216b4908a1cbf97d72b"
+    },
+    "csv_logic/characters/royalgiant.toml": {
+      "fingerprint": "f10f31c74ed43a9eb3b0b28c29273d7340e4ca62",
+      "decodedSha256": "146a187b8463be531fadee55ac376967bd79224e13fa23cbb046944e6daf293f"
+    },
+    "csv_logic/characters/skeleton.toml": {
+      "fingerprint": "376df5bb3232b9ecad07989fff7cf4fffbe199fb",
+      "decodedSha256": "3351c733c792d2dc7f15af8fd25ec907a8ef1b55821d84d35cca9752d89791b6"
+    },
+    "csv_logic/characters/zapmachine.toml": {
+      "fingerprint": "bf3e92562b6b2988f6e6cb1d41c22f4a20413cac",
+      "decodedSha256": "27e9bea73427afc9d7ea4a895a3a1f9cdbbbbb76d9803d7ac27c1652ec938a6a"
+    },
+    "csv_logic/characters/speargoblin.toml": {
+      "fingerprint": "77a65026bd805012336a1a54602f463f2d36a759",
+      "decodedSha256": "bb55a4602541f2c0de5be2525aeb8493c94d22b511703a384a5637f044a6ec45"
+    },
+    "csv_logic/characters/three_musketeer_rework.toml": {
+      "fingerprint": "43bce8363c5d2d3a2748fa7ea3bfd76dbfae4013",
+      "decodedSha256": "98a472afdb0d90d5d0cbf2cd8c21527df3eac39e157e63ba0d055efa3a06a4c0"
+    },
+    "csv_logic/characters/valkyrie.toml": {
+      "fingerprint": "25816f54fc5703a0d2cf806ecb2e87428040a02f",
+      "decodedSha256": "a3e577c737313a8c562e2738520cf515bcf600f43377893b49fc75fc71299338"
+    },
+    "csv_logic/characters/witch.toml": {
+      "fingerprint": "5533a929263bc313898476be82aa13a277c4e051",
+      "decodedSha256": "5d4dc7715c3a5a18cd55ef41ced9c0de9bcdfefe75b973fb74700cb029300770"
+    },
+    "csv_logic/characters/wizard.toml": {
+      "fingerprint": "eb325d50e81aafabedb8d43eafcaee864f5be790",
+      "decodedSha256": "cfc6d65431e1bd7554059d0a389272c1e4ed54040dcdc3c0cbc6ca55742b1b6d"
+    }
+  },
+  "collisionRadii": {
+    "archers": 0.5,
+    "baby-dragon": 0.5,
+    "balloon": 0.5,
+    "bandit": 0.6,
+    "barbarians": 0.5,
+    "bats": 0.5,
+    "battle-ram": 0.75,
+    "bomber": 0.5,
+    "bowler": 0.75,
+    "dark-prince": 0.6,
+    "dart-goblin": 0.5,
+    "electro-wizard": 0.5,
+    "elite-barbarians": 0.5,
+    "executioner": 0.6,
+    "fire-spirits": 0.4,
+    "furnace": 0.6,
+    "giant": 0.75,
+    "giant-skeleton": 0.75,
+    "goblin-gang": 0.5,
+    "goblins": 0.5,
+    "golem": 0.75,
+    "golemite": 0.5,
+    "guards": 0.5,
+    "heal": 0.4,
+    "hog-rider": 0.6,
+    "ice-golem": 0.7,
+    "ice-spirit": 0.4,
+    "ice-wizard": 0.5,
+    "inferno-dragon": 0.5,
+    "knight": 0.5,
+    "lava-hound": 0.75,
+    "lava-pup": 0.45,
+    "lumberjack": 0.5,
+    "mega-minion": 0.6,
+    "miner": 0.5,
+    "mini-pekka": 0.45,
+    "minion-horde": 0.5,
+    "minions": 0.5,
+    "musketeer": 0.5,
+    "night-witch": 0.5,
+    "pekka": 0.75,
+    "prince": 0.6,
+    "princess": 0.5,
+    "royal-giant": 0.75,
+    "skeleton-army": 0.5,
+    "skeletons": 0.5,
+    "sparky": 1.0,
+    "spear-goblins": 0.5,
+    "three-musketeers": 0.5,
+    "valkyrie": 0.5,
+    "witch": 0.5,
+    "wizard": 0.5
+  },
+  "settingsSha256": "b1ecfcabc16e650143288a6af89599cdf1a381ec0dbd08352807bc0faeb14ece"
+}

@@ -34,6 +34,7 @@ test("Princess deploys and fires her five native arrows from the desktop and pho
     "Princess",
     "Level 11",
   ]);
+  await expect(page.locator('[data-card-stat="Deploy time"] b')).toHaveText("1.2 s");
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.evaluate(() => {
     Math.random = () => 0;

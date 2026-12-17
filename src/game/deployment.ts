@@ -1,4 +1,5 @@
 import { rulesTable } from "./rules-table";
+import body from "./apk-body-settings.json" with { type: "json" };
 import defense from "./apk-defense-settings.json" with { type: "json" };
 import special from "./apk-special-settings.json" with { type: "json" };
 import death from "./apk-death-settings.json" with { type: "json" };
@@ -7,7 +8,7 @@ import squad from "./apk-musketeers-settings.json" with { type: "json" };
 import mobileFurnace from "./apk-furnace-settings.json" with { type: "json" };
 import spirit from "./apk-spirit-settings.json" with { type: "json" };
 import apk from "./apk-card-settings.json" with { type: "json" };
-import { CURRENT_RULES, STAGGER_RULES, CLONE_RULES, DEFENSE_RULES, FURNACE_RULES, SQUAD_RULES, CHARGE_RULES, DEATH_RULES } from "./match-pacing";
+import { CURRENT_RULES, BODY_RULES, STAGGER_RULES, CLONE_RULES, DEFENSE_RULES, FURNACE_RULES, SQUAD_RULES, CHARGE_RULES, DEATH_RULES } from "./match-pacing";
 import { groupFormation } from "./group-formation";
 import clone from "./apk-clone-settings.json" with { type: "json" };
 import archivedClone from "./clone-data.json" with { type: "json" };
@@ -109,7 +110,9 @@ export function deploymentVisualDelay(id: CardId, index: number, count: number, 
   if (!row) return 0;
   return (Math.trunc(row.delayMs * index / count) % row.deployMs) / 1000;
 }
+const liveDeploy: Partial<Record<CardId, number>> = { ...defense.deploy, ...body.deploy };
 export function deploymentTime(id: CardId, rulesVersion = CURRENT_RULES): number {
+  if (rulesVersion >= BODY_RULES) return liveDeploy[id] ?? DEPLOY_TIME;
   // DeployDelay is a visual group offset in the native client. Earlier browser
   // rules added it to combat readiness; retain that behavior only for replays.
   if (rulesVersion < 18) {

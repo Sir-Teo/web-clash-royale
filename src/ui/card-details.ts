@@ -547,7 +547,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
       ...(id === "mortar" ? [
         stat("Minimum range", tiles(mortarMinimum(version)), "scan"),
       ] : []),
-      ...(id === "mortar" || id === "x-bow" ? [
+      ...(id === "mortar" || id === "x-bow" || id === "princess" ? [
         stat("Deploy time", seconds(deploymentTime(id, version)), "timer"),
       ] : []),
       targets,

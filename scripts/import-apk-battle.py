@@ -116,6 +116,8 @@ def extract(pack):
     emit("spirit", extract_spirit(rows, table, cards["commonPercent"]))
     emit("furnace", extract_furnace(rows, table, cards["commonPercent"]))
     emit("musketeers", extract_musketeers(rows, table, cards["commonPercent"]))
+    bodies, radii = extract_bodies(mapping, rows, table)
+    emit("body", bodies, collisionRadii=radii)
     emit("troop", extract_troops(mapping, rows, table))
     emit("charge", extract_charge(mapping, rows, table))
     emit("death", extract_death(mapping, rows, table))
@@ -315,14 +317,67 @@ def troop_stats(raw, body, scale):
     return card, timing
 
 
+def character_filename(unit):
+    return {"DarkPrince": "dark_prince", "SkeletonWarrior": "skeleton_warrior",
+            "RageBarbarian": "rage_barbarian", "ElectroWizard": "electro_wizard",
+            "IceWizard": "ice_wizard", "ThreeMusketeer_Rework": "three_musketeer_rework"}.get(
+                unit, unit.lower())
+
+
+def extract_bodies(mapping, rows, table):
+    troops = {row["Name"]: row for row in rows("csv_logic/spells_characters_base.csv")}
+    extras = {"furnace": "buildings", "heal": "other"}
+    for key, kind in extras.items():
+        troops[mapping[key]] = next(row for row in rows(f"csv_logic/spells_{kind}_base.csv")
+                                    if row["Name"] == mapping[key])
+    spells = table("csv_logic/spells_characters.toml")
+    mass, deploy, radii = {}, {}, {}
+
+    def record(key, raw, unit):
+        body = fields(raw, "CHARACTER." + unit)
+        mass[key] = int(body["Mass"])
+        radii[key] = int(body["CollisionRadius"]) / 1000
+        delay = int(body["DeployTime"])
+        require(0 < mass[key] <= 255 and delay > 0 and radii[key] > 0, f"Invalid body: {key}")
+        if delay != 1000:
+            deploy[key] = delay / 1000
+
+    for key, name in mapping.items():
+        if name not in troops:
+            continue
+        row = troops[name]
+        require(row["CustomDeployTime"] == ("1000" if key == "three-musketeers" else ""), f"Check spell deployment: {key}")
+        unit = row["SummonCharacter"]
+        if not unit:
+            members = ast.literal_eval(fields(spells, name)["SummonCharactersList"])
+            if key == "three-musketeers":
+                unit = "ThreeMusketeer_Rework"
+                raw = table(f"csv_logic/characters/{character_filename(unit)}.toml")
+                for member in members:
+                    override = fields(raw, "EXT." + member)
+                    require(override["Base"] == "CHARACTER." + unit and
+                            not {"Mass", "CollisionRadius", "DeployTime"} & override.keys(),
+                            f"Check squad body: {member}")
+            else:
+                require(members == [name], f"Check summon list: {key}")
+                unit = name
+        raw = table(f"csv_logic/characters/{character_filename(unit)}.toml")
+        record(key, raw, unit)
+        if key == "golem":
+            record("golemite", raw, "Golemite")
+        elif key == "lava-hound":
+            record("lava-pup", raw, "LavaPups")
+    require(set(deploy) == {"golem", "princess"}, "Check exceptional troop deployment times")
+    return dict(mass=mass, deploy=deploy), radii
+
+
 def troop_bodies(mapping, rows, table, keys):
     _, scale = tournament_scale(rows)
     spells = {r["Name"]: r for r in rows("csv_logic/spells_characters_base.csv") if r["Name"]}
     cards, combat, bodies = {}, {}, {}
     for key in keys:
         unit = spells[mapping[key]]["SummonCharacter"]
-        filename = {"DarkPrince": "dark_prince", "SkeletonWarrior": "skeleton_warrior",
-                    "RageBarbarian": "rage_barbarian"}.get(unit, unit.lower())
+        filename = character_filename(unit)
         raw = table(f"csv_logic/characters/{filename}.toml")
         body = bodies[key] = fields(raw, "CHARACTER." + unit)
         cards[key], combat[key] = troop_stats(raw, body, scale)
