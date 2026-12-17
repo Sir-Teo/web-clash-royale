@@ -23,15 +23,25 @@ const invalid = () =>
     "This replay is incomplete or invalid. Choose another replay file.",
   );
 
-export function importReplayFile(text: string): SharedReplay {
+function checkReplaySize(text: string) {
   if (exceedsUtf8Bytes(text, MAX_REPLAY_BYTES))
     throw new Error("Choose a replay file smaller than 512 KB.");
+}
+
+export function importReplayFile(text: string): SharedReplay {
+  checkReplaySize(text);
   let saved: unknown;
   try {
     saved = JSON.parse(text);
   } catch {
     throw new Error("This file is not a Browser Arena replay.");
   }
+  return validateReplayFile(saved);
+}
+
+const actionKeys = ["tick", "team", "card", "x", "y"];
+
+function validateReplayFile(saved: unknown): SharedReplay {
   if (
     !object(saved) ||
     saved.format !== "browser-royale-replay" ||
@@ -90,7 +100,7 @@ export function importReplayFile(text: string): SharedReplay {
     !record.replay.actions.every(
       (action) =>
         object(action) &&
-        keys(action, ["tick", "team", "card", "x", "y"]) &&
+        keys(action, actionKeys) &&
         record.replay[action.team === "blue" ? "deck" : "enemyDeck"].includes(
           action.card,
         ) &&
@@ -127,7 +137,7 @@ export function exportReplayFile(
     ...(r.pacing !== undefined ? { pacing: r.pacing } : {}),
     deck: [...r.deck],
     enemyDeck: [...r.enemyDeck],
-    actions: r.actions.map(({ tick, team, card, x, y }) => ({
+    actions: Array.from(r.actions, ({ tick, team, card, x, y }) => ({
       tick,
       team,
       card,
@@ -149,16 +159,14 @@ export function exportReplayFile(
     ...(record.practice === true ? { practice: true } : {}),
     replay,
   };
-  const output = JSON.stringify(
-    {
-      format: "browser-royale-replay",
-      version: 1,
-      playerName: record.playerName ?? playerName,
-      match,
-    },
-    null,
-    2,
-  );
-  importReplayFile(output);
+  const file = {
+    format: "browser-royale-replay",
+    version: 1,
+    playerName: record.playerName ?? playerName,
+    match,
+  };
+  validateReplayFile(file);
+  const output = JSON.stringify(file);
+  checkReplaySize(output);
   return output;
 }

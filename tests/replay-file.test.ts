@@ -71,6 +71,19 @@ describe("individual replay files", () => {
     expect(storage.setItem).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
+  it("validates exported actions and excludes local metadata before sharing", () => {
+    const replay = structuredClone(v4);
+    const action = replay.actions[0];
+    action.matchId = "private-room-id";
+    const original = record(replay);
+    const text = exportReplayFile(original, "Sender King");
+    expect(text).not.toContain("private-room-id");
+    expect(importReplayFile(text).record.replay.actions).toEqual(v4.actions);
+    for (const x of [NaN, Infinity, -1, 18]) {
+      action.x = x;
+      expect(() => exportReplayFile(original, "Sender King")).toThrow(/invalid/i);
+    }
+  });
   it("preserves a red-side viewer's decks, result and canonical commands", () => {
     const replay = { ...v4, perspective: "red" as const };
     const original = record(replay);
