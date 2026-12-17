@@ -194,6 +194,8 @@ import {
   loadProfile,
   readSavedProfile,
   PROFILE_STORAGE_KEY,
+  CHEST_SLOTS,
+  HISTORY_LIMIT,
   applySettingsDraft,
   saveProfile as persistProfile,
   saveBattleResult,
@@ -445,7 +447,7 @@ $("#app").innerHTML = `
      <section class="battle-ending hidden" id="battle-ending" aria-label="Battle ended"></section>
      <div id="emote-layer"></div><div id="connection-warning"></div><p id="graphics-warning" class="graphics-warning" role="status" aria-live="polite" aria-atomic="true" hidden></p>
     </div>
-    <div id="lobby-footer" class="chest-tray"><div class="chest-heading"><h3 id="chest-title" tabindex="-1">Victory chests</h3><b id="chest-count">0 / 4</b></div><div class="chest-slots" id="chest-slots"></div></div>
+    <div id="lobby-footer" class="chest-tray"><div class="chest-heading"><h3 id="chest-title" tabindex="-1">Victory chests</h3><b id="chest-count">0 / ${CHEST_SLOTS}</b></div><div class="chest-slots" id="chest-slots"></div></div>
     <div id="battle-tray" class="battle-tray hidden"><div class="hand-row"><div class="next-card"><span>NEXT</span><div class="next-card-picture" data-native-card="" data-card-variant="thumbnail"><img id="next-card-img" alt="Next card"/>${nativeCardArt}</div><div class="native-next-cost" data-native-card="" data-card-variant="cost"><b id="next-card-cost"></b>${nativeCardArt}</div></div><div class="hand" id="hand"></div></div><div class="elixir-row">${elixirMarkup}</div><div class="tray-caption"><span id="hand-caption">Select a card, then tap your side of the arena</span><span><kbd>1</kbd>–<kbd>4</kbd> SELECT</span></div></div>
     <div class="replay-controls hidden" role="group" aria-label="Replay controls"><div class="replay-position"><span id="replay-clock">0:00 / 0:00</span><div class="replay-timeline"><input id="replay-seek" aria-label="Replay timeline" aria-describedby="replay-timeline-help replay-keyboard-help" type="range" min="0" max="100" step="any" value="0"/></div></div><div class="replay-actions"><button id="replay-back" class="icon-button replay-jump" aria-label="Back 10 seconds" title="Back 10 seconds (Left arrow)">${icon("rotate-ccw")}<span>10</span></button><button id="replay-play" class="icon-button" aria-label="Pause replay">${icon("pause")}</button><button id="replay-forward" class="icon-button replay-jump" aria-label="Forward 10 seconds" title="Forward 10 seconds (Right arrow)">${icon("rotate-cw")}<span>10</span></button><button id="replay-speed" class="text-button" aria-label="Playback speed: 1×">1×</button><label class="text-button replay-plays" title="Jump to a recorded card play"><span aria-hidden="true">Plays</span><select id="replay-plays" aria-label="Card plays"><option value="">No recorded plays</option></select></label><button id="replay-exit" class="text-button">Exit</button></div><span id="replay-frame-feedback" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></span><span id="replay-timeline-help" class="sr-only">On the timeline, arrow keys step one frame without changing playback state.</span><span id="replay-keyboard-help" class="sr-only">Outside controls: Left or Right arrow skips ten seconds; hold Shift for one-second steps. Home goes to the beginning and End to the end. Square brackets jump to the previous or next card play. Comma and Period step back or forward one frame and pause playback. Minus slows playback; Plus or Equals speeds it up. M toggles sound effects. Space pauses, resumes or restarts a completed replay. Question mark opens controls. Keys 1 through 4 inspect hand cards. Tab to a hand card and press Enter or Space to inspect its current stats.</span></div>
    </main>
@@ -815,8 +817,8 @@ function refreshProfile() {
   const chestTypes = profile.chests.join(",");
   if (slots.dataset.chestTypes !== chestTypes) {
     slots.dataset.chestTypes = chestTypes;
-    setText($("#chest-count"), `${profile.chests.length} / 4`);
-    slots.innerHTML = Array.from({ length: 4 }, (_, i) => {
+    setText($("#chest-count"), `${profile.chests.length} / ${CHEST_SLOTS}`);
+    slots.innerHTML = Array.from({ length: CHEST_SLOTS }, (_, i) => {
       const type = profile.chests[i];
       return type
         ? `<button class="chest-slot filled ${type}" data-chest="${i}" aria-label="Open ${type} chest"><img src="${import.meta.env.BASE_URL}assets/chests/${type}.png" alt=""/><span>Open chest</span><b>${type}</b></button>`
@@ -3944,7 +3946,7 @@ function showHistory() {
     : "";
   modal(
     "Your battle log",
-    `${screen === "lobby" ? `<div class="replay-file-toolbar"><button class="secondary-button" id="open-replay-file">${icon("upload")} Open replay file</button><input id="replay-file" type="file" accept=".json,application/json" aria-label="Choose replay file" hidden/><p>Open or drop one replay file to watch it. Your progress stays the same.</p><p class="replay-file-error" role="alert" hidden></p></div>` : ""}<div class="history-summary"><div>${icon("swords")}<b>${profile.battles}</b><span>BATTLES</span></div><div>${icon("trophy")}<b>${profile.wins}</b><span>VICTORIES</span></div><div>${icon("crown")}<b>${profile.crowns}</b><span>CROWNS</span></div></div>${filters}<div class="history-list">${profile.history.length ? "" : `<div class="empty-history">${icon("swords")}<h3>Your story starts in the arena.</h3><p>Play a battle to see your results and replays here.</p><button class="primary-button" id="history-battle">Let's battle ${icon("arrow-right")}</button></div>`}</div><p class="modal-footnote">Your latest 10 battles are saved locally, with playable replays.</p>`,
+    `${screen === "lobby" ? `<div class="replay-file-toolbar"><button class="secondary-button" id="open-replay-file">${icon("upload")} Open replay file</button><input id="replay-file" type="file" accept=".json,application/json" aria-label="Choose replay file" hidden/><p>Open or drop one replay file to watch it. Your progress stays the same.</p><p class="replay-file-error" role="alert" hidden></p></div>` : ""}<div class="history-summary"><div>${icon("swords")}<b>${profile.battles}</b><span>BATTLES</span></div><div>${icon("trophy")}<b>${profile.wins}</b><span>VICTORIES</span></div><div>${icon("crown")}<b>${profile.crowns}</b><span>CROWNS</span></div></div>${filters}<div class="history-list">${profile.history.length ? "" : `<div class="empty-history">${icon("swords")}<h3>Your story starts in the arena.</h3><p>Play a battle to see your results and replays here.</p><button class="primary-button" id="history-battle">Let's battle ${icon("arrow-right")}</button></div>`}</div><p class="modal-footnote">Your latest ${HISTORY_LIMIT} battles are saved locally, with playable replays.</p>`,
     "history",
     true,
   );

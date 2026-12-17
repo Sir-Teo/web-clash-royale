@@ -36,6 +36,8 @@ export interface Profile {
   seenTutorial: boolean;
 }
 export const PROFILE_STORAGE_KEY = "browser-royale.profile.v1";
+export const CHEST_SLOTS = 4;
+export const HISTORY_LIMIT = 10;
 const base = (): Profile => ({
   version: 1,
   name: "Sir Teo",
@@ -159,88 +161,102 @@ export function validRecordEntry(value: unknown): value is RecordEntry {
 }
 
 export function loadProfile(): Profile {
-  try {
-    return (
-      decodeProfile(localStorage.getItem(PROFILE_STORAGE_KEY) ?? "") ?? base()
-    );
-  } catch {
-    return base();
-  }
+  return readProfile(true) ?? base();
 }
-/** Passive updates require a complete snapshot; startup recovery still uses loadProfile. */
+
+/** Passive updates and backups require a complete, unrepaired snapshot. */
 export function readSavedProfile(): Profile | null {
+  return readProfile(false);
+}
+
+function readProfile(recover: boolean): Profile | null {
   try {
     const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
-    if (!raw) return null;
-    const saved = JSON.parse(raw);
-    const profile = decodeProfile(raw);
-    if (
-      !profile ||
-      !Object.keys(profile).every(
-        (key) =>
-          JSON.stringify(profile[key as keyof Profile]) ===
-          JSON.stringify(saved[key]),
-      )
-    )
-      return null;
-    return profile;
+    return raw ? decodeProfile(JSON.parse(raw), recover) : null;
   } catch {
     return null;
   }
 }
-function decodeProfile(raw: string): Profile | null {
-  const p = base();
-  try {
-    const saved = JSON.parse(raw);
-    if (!saved || saved.version !== 1) return null;
-    for (const key of [
-      "trophies",
-      "best",
-      "gold",
-      "wins",
-      "battles",
-      "crowns",
-    ] as const)
-      if (Number.isFinite(saved[key]) && saved[key] >= 0)
-        p[key] = Math.floor(saved[key]);
-    if (typeof saved.name === "string")
-      p.name = normalizePlayerName(saved.name);
-    for (const key of [
-      "sound",
-      "music",
-      "emotesMuted",
-      "seenTutorial",
-    ] as const)
-      if (typeof saved[key] === "boolean") p[key] = saved[key];
-    if (
-      Array.isArray(saved.decks) &&
-      saved.decks.length === 3 &&
-      saved.decks.every(validDeck)
-    )
-      p.decks = saved.decks;
-    if (
-      Number.isInteger(saved.activeDeck) &&
-      saved.activeDeck >= 0 &&
-      saved.activeDeck < 3
-    )
-      p.activeDeck = saved.activeDeck;
-    if (validDeck(saved.deck)) p.deck = saved.deck;
-    else p.deck = [...p.decks[p.activeDeck]];
-    p.chests = Array.isArray(saved.chests)
-      ? saved.chests
-          .filter(
-            (c: unknown) =>
-              typeof c === "string" &&
-              ["silver", "gold", "magical"].includes(c),
-          )
-          .slice(0, 4)
-      : [];
-    p.history = Array.isArray(saved.history)
-      ? saved.history.filter(validRecordEntry).slice(0, 10)
-      : [];
-  } catch {
-    return null;
+
+const validChest = (value: unknown): value is Profile["chests"][number] =>
+  value === "silver" || value === "gold" || value === "magical";
+
+function savedList<T>(
+  input: unknown,
+  limit: number,
+  valid: (value: unknown) => value is T,
+  recover: boolean,
+): T[] | null {
+  if (!Array.isArray(input)) return recover ? [] : null;
+  if (!recover)
+    return input.length <= limit && input.every(valid) ? input : null;
+  const result: T[] = [];
+  for (const item of input) {
+    if (valid(item)) result.push(item);
+    if (result.length === limit) break;
   }
+  return result;
+}
+
+function decodeProfile(value: unknown, recover = false): Profile | null {
+  if (!value || typeof value !== "object") return null;
+  const saved = value as Record<keyof Profile, unknown>;
+  if (saved.version !== 1) return null;
+  const p = base();
+  for (const key of [
+    "trophies",
+    "best",
+    "gold",
+    "wins",
+    "battles",
+    "crowns",
+  ] as const) {
+    const n = saved[key];
+    if (typeof n === "number" && Number.isFinite(n) && n >= 0)
+      p[key] = Math.floor(n);
+    if (!recover && p[key] !== n) return null;
+  }
+  if (typeof saved.name === "string") p.name = normalizePlayerName(saved.name);
+  if (!recover && p.name !== saved.name) return null;
+  for (const key of [
+    "sound",
+    "music",
+    "emotesMuted",
+    "seenTutorial",
+  ] as const) {
+    if (typeof saved[key] === "boolean") p[key] = saved[key];
+    else if (!recover) return null;
+  }
+  if (
+    Array.isArray(saved.decks) &&
+    saved.decks.length === 3 &&
+    saved.decks.every(validDeck)
+  )
+    p.decks = saved.decks;
+  else if (!recover) return null;
+  const active = saved.activeDeck;
+  if (
+    typeof active === "number" &&
+    Number.isInteger(active) &&
+    active >= 0 &&
+    active < 3
+  )
+    p.activeDeck = active;
+  else if (!recover) return null;
+  if (validDeck(saved.deck)) p.deck = saved.deck;
+  else if (recover) p.deck = [...p.decks[p.activeDeck]];
+  else return null;
+  const chests = savedList(saved.chests, CHEST_SLOTS, validChest, recover);
+  if (!chests) return null;
+  const history = savedList(
+    saved.history,
+    HISTORY_LIMIT,
+    validRecordEntry,
+    recover,
+  );
+  if (!history) return null;
+  p.chests = chests;
+  p.history = history;
   return p;
 }
 
@@ -284,15 +300,8 @@ export function importProgress(text: string): Profile {
     throw new Error(
       "Choose a Browser Arena progress backup exported by this game.",
     );
-  const profile = decodeProfile(JSON.stringify(saved.profile));
-  if (
-    !profile ||
-    !Object.keys(profile).every(
-      (key) =>
-        JSON.stringify(profile[key as keyof Profile]) ===
-        JSON.stringify(saved.profile[key]),
-    )
-  )
+  const profile = decodeProfile(saved.profile);
+  if (!profile)
     throw new Error(
       "This backup contains incomplete or invalid progress. Your current progress is unchanged.",
     );
@@ -341,10 +350,10 @@ export function recordBattle(
   p.battles++;
   if (win) p.wins++;
   p.crowns += b.players.blue.crowns;
-  let chest: string | null = null;
-  if (win && ranked && p.chests.length < 4) {
+  let chest: Profile["chests"][number] | null = null;
+  if (win && ranked && p.chests.length < CHEST_SLOTS) {
     chest = p.wins % 5 === 0 ? "magical" : p.wins % 3 === 0 ? "gold" : "silver";
-    p.chests.push(chest as "silver" | "gold" | "magical");
+    p.chests.push(chest);
   }
   p.history.unshift({
     playerName: normalizePlayerName(options?.playerName ?? p.name),
@@ -359,7 +368,7 @@ export function recordBattle(
     matchId: options?.matchId,
     date: new Date().toISOString(),
   });
-  p.history = p.history.slice(0, 10);
+  if (p.history.length > HISTORY_LIMIT) p.history.length = HISTORY_LIMIT;
   saveProfile(p);
   return { trophies, gold, chest };
 }

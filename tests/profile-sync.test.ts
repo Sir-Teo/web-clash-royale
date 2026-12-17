@@ -89,3 +89,18 @@ it("does not treat a readable snapshot as proof that failed writes have recovere
   });
   saveProfile(profile);
 });
+
+it("recovers usable chest slots only at startup and never rewrites the damaged save", () => {
+  const profile = loadProfile();
+  for (const chests of [
+    ["silver", false, "gold", "magical", "silver"],
+    ["silver", "gold", "magical", "silver", "gold"],
+  ]) {
+    const raw = JSON.stringify({ ...profile, chests });
+    data.set(PROFILE_STORAGE_KEY, raw);
+    expect(loadProfile().chests).toEqual(["silver", "gold", "magical", "silver"]);
+    expect(readSavedProfile()).toBeNull();
+    expect(data.get(PROFILE_STORAGE_KEY)).toBe(raw);
+  }
+  expect(write).not.toHaveBeenCalled();
+});
