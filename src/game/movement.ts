@@ -9,8 +9,9 @@ export function advanceMovement(
   target: Point,
   version?: number,
   poisoned = e.poison?.source !== undefined,
+  multiplier = 1,
 ) {
-  let speed = e.speed;
+  let speed = e.speed * multiplier;
   if (e.rage) speed *= rageForRules(version).speedMultiplier;
   if (e.slow) speed *= rageForRules(version).slowMultiplier;
   if (poisoned) speed *= poisonRules.speedMultiplier;

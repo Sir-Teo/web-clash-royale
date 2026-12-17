@@ -51,3 +51,30 @@ it.each([
     expect(battle.entities.some(e => e.card === "phoenix-no-respawn")).toBe(true);
   }
 });
+
+it.each(["electro-dragon", "electro-spirit"] as const)("%s chains once per target and interrupts attacks", id => {
+  const b = new Battle({ seed: 17, ai: false });
+  for (const [team, card] of [["blue", id], ["red", "barbarians"]] as const) {
+    b.players[team].elixir = 10;
+    b.play(team, stageCard(b, team, card), 4, team === "blue" ? 19 : 13);
+  }
+  const enemies = b.entities.filter(e => e.card === "barbarians");
+  for (const [i, e] of enemies.entries()) Object.assign(e, { y: 17, x: 3 + i * 0.6, active: false });
+  for (let i = 0; i < 120 && !enemies.some(e => e.stun); i++) b.step();
+  expect(enemies.filter(e => e.stun)).toHaveLength(id === "electro-dragon" ? 3 : 5);
+  for (const e of enemies.filter(e => e.stun)) expect(e.maxHp - e.hp).toBe(roster.cards[id].damage);
+  if (id === "electro-spirit") expect(b.entities.some(e => e.card === id)).toBe(false);
+});
+
+it("Earthquake hits a building harder and leaves flying troops alone", () => {
+  const b = new Battle({ seed: 17, ai: false });
+  for (const [team, id, x] of [["red", "cannon", 4], ["red", "baby-dragon", 6], ["blue", "earthquake", 5]] as const) {
+    b.players[team].elixir = 10;
+    expect(b.play(team, stageCard(b, team, id), x, 11).ok).toBe(true);
+  }
+  b.step();
+  const cannon = b.entities.find(e => e.card === "cannon")!;
+  const dragon = b.entities.find(e => e.card === "baby-dragon")!;
+  expect(cannon.maxHp - cannon.hp).toBe(286);
+  expect(dragon.hp).toBe(dragon.maxHp);
+});

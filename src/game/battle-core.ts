@@ -141,6 +141,7 @@ export interface Entity extends Point {
   specialAt?: number;
   combo?: number;
   comboTarget?: number;
+  snaredUntil?: number;
   mirrorBoost?: true;
   id: number;
   team: Team;
@@ -3220,6 +3221,10 @@ export class Battle {
     e.cooldown = 0;
   }
   private interruptAttackForStun(e: Entity) {
+    if (e.combo) {
+      e.combo = 0;
+      if (e.card === "little-prince") e.interval = 1.2;
+    }
     if (!canPauseAttack(e)) this.cancelAttack(e);
     else if (!e.attackPausedByStun && (e.pendingAttack || e.cooldown > 0 || e.attack > 0)) {
       this.cancelAudio(e);
@@ -3764,6 +3769,8 @@ export class Battle {
           this.cancelAttack(e);
         continue;
       }
+      if (e.card === "goblin-giant" || e.card === "ram-rider" || e.card === "goblin-machine")
+        this.passengerAttack(e);
       if (e.card === "goblin-cage") continue;
       if (e.card === "goblin-drill") {
         e.spawnTimer -= STEP * hitSpeed;
@@ -3963,7 +3970,7 @@ export class Battle {
           );
         const prevX = e.x,
           prevY = e.y;
-        advanceMovement(e, target, this.rulesVersion);
+        this.moveToward(e, target);
         if (e.x !== prevX || e.y !== prevY) this.syncStepPosition(e, entityIdx);
       }
     }
@@ -4212,6 +4219,93 @@ export class Battle {
     this.emit("hit", e.team, e.x, e.y, effect, damage);
     this.emitAudio("impact", e.team, effect);
   }
+  private reflectHit(giant: Entity, attacker: Entity) {
+    if (attacker.hp <= 0 || dist(giant, attacker) > 2 + attacker.radius) return;
+    this.hurt(attacker, mirrorAmount(attacker.kind === "tower" ? 97 : 192, giant.mirrorBoost));
+    this.shock(attacker);
+  }
+  private shock(victim: Entity, duration = 0.5) {
+    if (victim.hp <= 0 || victim.dash) return;
+    victim.stun = Math.max(victim.stun, duration);
+    this.interruptAttackForStun(victim);
+    resetMovement(victim);
+  }
+
+  private chainHit(p: Projectile, first: Entity) {
+    const spirit = p.style === "electro-spirit";
+    const limit = spirit ? 9 : 3;
+    const struck = new Set<Entity>();
+    let next: Entity | undefined = first;
+    while (next && struck.size < limit) {
+      const victim: Entity = next;
+      struck.add(victim);
+      this.hurt(victim, p.damage);
+      this.shock(victim);
+      this.emit("hit", p.team, victim.x, victim.y, "zap", p.damage);
+      next = undefined;
+      let best = spirit ? 3 : 4;
+      for (const e of this.entities) {
+        if (e.hp <= 0 || e.team === p.team || struck.has(e) || this.isHidden(e) || e.dash) continue;
+        const d = dist(victim, e);
+        if (d <= best) {
+          next = e;
+          best = d;
+        }
+      }
+    }
+  }
+
+  // Resolve each ray against the front of the nearest eligible body. A piercing
+  // arrow can cross several bodies. Hunter pellets stop at the first one.
+  private fanAttack(e: Entity, aim: Point, damage: number, pellets: number, reach: number, width: number) {
+    const facing = Math.atan2(aim.y - e.y, aim.x - e.x);
+    for (let i = 0; i < pellets; i++) {
+      const angle = facing + (i - (pellets - 1) / 2) * 0.105;
+      const ux = Math.cos(angle), uy = Math.sin(angle);
+      let hit: Entity | undefined, nearest = reach;
+      for (const v of this.entities) {
+        if (!this.validTarget(e, v)) continue;
+        const x = v.x - e.x, y = v.y - e.y;
+        const along = x * ux + y * uy;
+        const across = Math.abs(x * uy - y * ux);
+        const radius = width + v.radius;
+        if (along <= 0 || across > radius) continue;
+        const contact = along - Math.sqrt(Math.max(0, radius * radius - across * across));
+        if (contact > nearest) continue;
+        if (pellets === 1) this.hurt(v, damage);
+        else {
+          nearest = contact;
+          hit = v;
+        }
+      }
+      if (hit) this.hurt(hit, damage);
+    }
+    this.emit("hit", e.team, aim.x, aim.y, e.card, damage);
+  }
+
+  private passengerAttack(e: Entity) {
+    if (this.time < (e.specialAt ?? 0)) return;
+    const ram = e.card === "ram-rider", machine = e.card === "goblin-machine";
+    const range = ram ? 5.5 : 5;
+    const nearby = this.entities.filter(v => v.team !== e.team && v.hp > 0 &&
+      (!ram || v.kind === "troop") && !this.isHidden(v) && !v.dash &&
+      (!machine || dist(e, v) >= 2.5) && dist(e, v) <= range + v.radius);
+    nearby.sort((a, b) => dist(e, a) - dist(e, b) || a.id - b.id);
+    const first = nearby[0];
+    if (!first) return;
+    e.specialAt = this.time + (ram ? 1.1 : machine ? 4 : 1.6);
+    const damage = mirrorAmount(ram ? 104 : machine ? 304 : 81, e.mirrorBoost);
+    if (machine) {
+      for (const v of this.entities)
+        if (v.team !== e.team && v.hp > 0 && dist(v, first) <= 1.5 + v.radius) this.hurt(v, damage);
+    } else {
+      this.hurt(first, damage);
+      if (ram) first.snaredUntil = this.time + 2;
+      else this.hurt(nearby[1] ?? first, damage);
+    }
+    this.emit("hit", e.team, first.x, first.y, e.card, damage);
+  }
+
   private releaseAttack(e: Entity, target: Entity | undefined, damage: number, point?: Point) {
     this.audioAttacks.delete(e.id);
     const aim = target ?? point;
@@ -4260,6 +4354,32 @@ export class Battle {
       if (e.nativeLostAttack === "self") this.releaseAreaAttack(e, damage, this.attackSplash(e.card));
       else this.releaseProjectileAttack(e, undefined, aim, damage);
       return;
+    }
+    if (e.card === "hunter" || e.card === "magic-archer" || e.card === "firecracker") {
+      if (e.card === "hunter") this.fanAttack(e, target, damage, 10, 6.5, 0.3);
+      if (e.card === "magic-archer") this.fanAttack(e, target, damage, 1, 11, 0.25);
+      if (e.card === "firecracker") {
+        this.fanAttack(e, target, damage, 5, dist(e, target) + 4, 0.4);
+        this.displace(e, target, 2);
+      }
+      return;
+    }
+    if (e.card === "zappies") this.shock(target);
+    if (e.card === "battle-healer") {
+      for (const ally of this.entities)
+        if (ally.team === e.team && ally.kind === "troop" && ally.hp > 0 && dist(e, ally) <= 3)
+          ally.hp = Math.min(ally.maxHp, ally.hp + mirrorAmount(100, e.mirrorBoost));
+    }
+    if (e.card === "monk" || e.card === "mighty-miner" || e.card === "little-prince") {
+      e.combo = e.comboTarget === target.id ? (e.combo ?? 0) + 1 : 1;
+      e.comboTarget = target.id;
+      if (e.card === "monk" && e.combo % 3 === 0) {
+        damage = mirrorAmount(422, e.mirrorBoost);
+        this.knockback(target, e, 1.8, true);
+      }
+      if (e.card === "mighty-miner" && e.combo > 5)
+        damage = mirrorAmount(e.combo > 10 ? 409 : 204, e.mirrorBoost);
+      if (e.card === "little-prince") e.interval = e.combo >= 6 ? 0.4 : e.combo >= 3 ? 0.6 : 1.2;
     }
     if (e.card === "skeleton-barrel" || e.card === "suspicious-bush" || e.card === "wall-breakers") {
       if (e.card === "wall-breakers") this.extraBlast(e, 302, 1.5);
@@ -4368,6 +4488,7 @@ export class Battle {
         ? minerCrownDamage(damage, this.rulesVersion)
         : damage;
       this.hurt(target, dealt);
+      if (target.card === "electro-giant") this.reflectHit(target, e);
       this.emit("hit", e.team, target.x, target.y, e.card, dealt,
         e.melee ? { effect: "hit:squad-melee" } :
         e.card === "tesla" ? { origin: { x: e.x, y: e.y, height: 1.8 },
@@ -4440,7 +4561,7 @@ export class Battle {
           : (p?.gravity ?? 0) / 100,
     });
     this.audioProjectiles.set(this.projectiles.at(-1)!.id, audioProfile(e));
-    if (e.card === "ice-spirit" || e.card === "fire-spirits" || e.card === "heal")
+    if (e.card === "electro-spirit" || e.card === "ice-spirit" || e.card === "fire-spirits" || e.card === "heal")
       this.hurt(e, e.hp);
     if (e.card === "princess") {
       // The archived character fires one damaging custom first projectile
@@ -4780,7 +4901,13 @@ export class Battle {
         }
         if (target) {
           if (style === "mother-witch" && target.kind === "troop") target.cursedHogUntil = this.time + 5;
-          this.hurt(target, p.damage);
+          if (style === "electro-spirit" || style === "electro-dragon") this.chainHit(p, target);
+          else this.hurt(target, p.damage);
+          if (style === "goblinstein-doctor") this.shock(target);
+          if (target.card === "electro-giant") {
+            const source = this.findEntity(p.source);
+            if (source) this.reflectHit(target, source);
+          }
         }
       }
       if (style === "rage-bottle") {
@@ -4852,7 +4979,8 @@ export class Battle {
     this.stepPositionsDirty = true;
   }
   private moveToward(e: Entity, target: Entity) {
-    advanceMovement(e, target, this.rulesVersion);
+    const multiplier = e.snaredUntil && e.snaredUntil > this.time ? 0.3 : 1;
+    advanceMovement(e, target, this.rulesVersion, undefined, multiplier);
   }
   private separate() {
     const weighted = this.rulesVersion >= BODY_RULES;
