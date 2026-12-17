@@ -25,6 +25,20 @@ export function meleeInterceptTarget(
   travelTime = 0,
   version?: number,
 ): Point | undefined {
+  return prepareMeleeIntercept(card, team, threat, entities, legal, areas, version)?.(travelTime);
+}
+
+/** Resolve the lane and speed changes once for all possible tunnel durations.
+ * Use the returned function only during this decision, before combat advances. */
+export function prepareMeleeIntercept(
+  card: CardId,
+  team: Team,
+  threat: Entity,
+  entities: readonly Entity[],
+  legal: (point: Point) => boolean,
+  areas: readonly AreaEffect[],
+  version?: number,
+) {
   const candidate = CARD_MAP[card],
     traits = combatTraits({ card }, version);
   if (
@@ -41,29 +55,27 @@ export function meleeInterceptTarget(
     (threat.air && !candidate.hitsAir)
   )
     return;
-  const targets = entities.filter(
-    (e) =>
-      e.team === team &&
-      e.hp > 0 &&
-      e.kind !== "troop" &&
-      !(e.deploy <= 0 && e.burrow?.phase === "hidden"),
-  );
   const closest = (a: Entity, b: Entity) =>
     distance(threat, a) - a.radius - (distance(threat, b) - b.radius) ||
     a.id - b.id;
-  const nearbyClosest = threat.nativePrimaryScore
-    ? (a: Entity, b: Entity) => comparePrimaryTargets(threat, a, b)
-    : closest;
-  const current = targets.find((e) => e.id === threat.target);
-  const inRange = (target: Entity) =>
-    distance(threat, target) <=
-    attackReach(threat, target);
-  if (current && inRange(current)) return;
-  const target =
-    targets
-      .filter((e) => primaryCandidateVisible(threat, e))
-      .sort(nearbyClosest)[0] ?? (threat.nativeDistantTargets ? distantTarget(threat, entities) : targets.sort(closest)[0]);
-  if (!target || target.hp <= 0 || inRange(target)) return;
+  let target: Entity | undefined;
+  let fallback: Entity | undefined;
+  for (const e of entities) {
+    if (e.team !== team || e.hp <= 0 || e.kind === "troop" ||
+        (e.deploy <= 0 && e.burrow?.phase === "hidden")) continue;
+    if (e.id === threat.target && distance(threat, e) <= attackReach(threat, e)) return;
+    if (primaryCandidateVisible(threat, e)) {
+      if (!target || (threat.nativePrimaryScore
+        ? comparePrimaryTargets(threat, e, target)
+        : closest(e, target)) < 0) target = e;
+    } else if (!threat.nativeDistantTargets && !target && (!fallback || closest(e, fallback) < 0)) {
+      fallback = e;
+    }
+  }
+  target ??= threat.nativeDistantTargets ? distantTarget(threat, entities) : fallback;
+  if (!target || target.hp <= 0) return;
+  const gap = distance(threat, target);
+  if (gap <= attackReach(threat, target)) return;
   // Match moveToward's routing, including the approach before the river band.
   if (
     !threat.air &&
@@ -73,23 +85,15 @@ export function meleeInterceptTarget(
       (threat.y >= 14.8 && threat.y <= 17.2))
   )
     return;
-  const horizon = travelTime + deploymentTime(card) + Math.min(candidate.interval, traits.windup);
-  // Deployment and stun count down together, rather than adding their durations.
-  const frozen = Math.max(
-    0,
-    ...areas
-      .filter(
-        (area) =>
-          area.card === "freeze" &&
-          area.team !== threat.team &&
-          area.remaining > 0 &&
-          (freezeTargetWasHit(area, threat.id) ??
-            distance(area, threat) < area.radius + threat.radius),
-      )
-      .map((area) => area.remaining),
-  );
-  const wait = Math.max(0, threat.deploy, threat.stun, frozen);
-  const moving = Math.max(0, horizon - wait);
+  const deploy = deploymentTime(card);
+  const windup = Math.min(candidate.interval, traits.windup);
+  // Deployment and stun count down together.
+  let wait = Math.max(0, threat.deploy, threat.stun);
+  for (const area of areas) {
+    if (area.card === "freeze" && area.team !== threat.team && area.remaining > wait &&
+        (freezeTargetWasHit(area, threat.id) ??
+          distance(area, threat) < area.radius + threat.radius)) wait = area.remaining;
+  }
   const rage = rageForRules(version);
   const rageUntil = Math.max(0, (threat.rage?.remaining ?? 0) - wait);
   const slowUntil = Math.max(0, (threat.slow?.remaining ?? 0) - wait);
@@ -98,47 +102,50 @@ export function meleeInterceptTarget(
     threat.chargeDistance !== undefined;
   const chargeAt = threat.card === "battle-ram" && !distanceCharge
     ? Math.max(0, battleRam.range - threat.move) : Infinity;
-  // Integrate only changes in the current movement modifiers, bounded by the
-  // deployment horizon. No entities or simulation clocks are advanced.
-  const boundaries = [...new Set([0, moving, rageUntil, slowUntil, poisonedUntil, chargeAt]
-    .filter((time) => time >= 0 && time <= moving))].sort((a, b) => a - b);
-  let travel = 0;
-  for (let i = 1; i < boundaries.length; i++) {
-    const start = boundaries[i - 1], end = boundaries[i];
-    const middle = (start + end) / 2;
-    const poisonFactor = middle < poisonedUntil ? poisonRules.speedMultiplier : 1;
-    if (distanceCharge) {
-      const speed = threat.speed *
-        (middle < rageUntil ? rage.speedMultiplier : 1) *
-        (middle < slowUntil ? rage.slowMultiplier : 1) * poisonFactor;
-      const remaining = Math.max(0,
-        battleRam.range - threat.chargeDistance! - travel);
-      const walking = Math.min(end - start, remaining / speed);
-      travel += speed * walking + speed * battleRam.multiplier *
-        (end - start - walking);
-    } else {
-      travel += threat.speed * (end - start) *
-        (middle < rageUntil ? rage.speedMultiplier : 1) *
-        (middle < slowUntil ? rage.slowMultiplier : 1) *
-        (middle > chargeAt ? battleRam.multiplier : 1) * poisonFactor;
-    }
-  }
-  const gap = distance(threat, target);
-  const advance = Math.min(
-    travel,
-    Math.max(0, gap - threat.range - target.radius - attackRadius(threat)),
-  );
-  if (advance <= 0) return;
-  const dx = (target.x - threat.x) / gap,
-    dy = (target.y - threat.y) / gap;
-  const point = { x: threat.x + dx * advance, y: threat.y + dy * advance };
+  const boundaries = [rageUntil, slowUntil, poisonedUntil, chargeAt]
+    .filter(time => time > 0 && Number.isFinite(time)).sort((a, b) => a - b);
+  const limit = Math.max(0, gap - threat.range - target.radius - attackRadius(threat));
+  const dx = (target.x - threat.x) / gap, dy = (target.y - threat.y) / gap;
   const radius = deploymentRadius(card);
   const side = Math.min(
     0.75,
     (candidate.range + threat.radius + attackRadius({ radius, rangeRadiusFactor: threat.rangeRadiusFactor })) / 2,
   );
-  for (const offset of [0, -side, side]) {
-    const placement = { x: point.x - dy * offset, y: point.y + dx * offset };
-    if (legal(placement)) return placement;
-  }
+  const offsets = [0, -side, side];
+
+  return (travelTime: number): Point | undefined => {
+    const moving = travelTime + deploy + windup - wait;
+    if (moving <= 0) return;
+    let travel = 0;
+    let start = 0;
+    for (let i = 0; start < moving; i++) {
+      const end = i < boundaries.length ? Math.min(moving, boundaries[i]) : moving;
+      if (end === start) continue;
+      const middle = (start + end) / 2;
+      const poisonFactor = middle < poisonedUntil ? poisonRules.speedMultiplier : 1;
+      if (distanceCharge) {
+        const speed = threat.speed *
+          (middle < rageUntil ? rage.speedMultiplier : 1) *
+          (middle < slowUntil ? rage.slowMultiplier : 1) * poisonFactor;
+        const remaining = Math.max(0,
+          battleRam.range - threat.chargeDistance! - travel);
+        const walking = Math.min(end - start, remaining / speed);
+        travel += speed * walking + speed * battleRam.multiplier *
+          (end - start - walking);
+      } else {
+        travel += threat.speed * (end - start) *
+          (middle < rageUntil ? rage.speedMultiplier : 1) *
+          (middle < slowUntil ? rage.slowMultiplier : 1) *
+          (middle > chargeAt ? battleRam.multiplier : 1) * poisonFactor;
+      }
+      start = end;
+    }
+    const advance = Math.min(travel, limit);
+    if (advance <= 0) return;
+    const x = threat.x + dx * advance, y = threat.y + dy * advance;
+    for (const offset of offsets) {
+      const placement = { x: x - dy * offset, y: y + dx * offset };
+      if (legal(placement)) return placement;
+    }
+  };
 }

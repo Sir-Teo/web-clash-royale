@@ -1,7 +1,8 @@
 import { expect, it, vi } from "vitest";
 import { Battle, type Entity } from "../src/game/engine";
 import { minerInterceptTarget } from "../src/game/miner-intercept";
-import { meleeInterceptTarget } from "../src/game/melee-intercept";
+import { rageForRules } from "../src/game/rage";
+import { meleeInterceptTarget, prepareMeleeIntercept } from "../src/game/melee-intercept";
 import { CARD_MAP, type CardId } from "../src/game/cards";
 import { COMBAT_STEP } from "../src/game/combat";
 import { impactSteps } from "../src/game/projectile-impacts";
@@ -215,6 +216,26 @@ it("does not invent tunnel waiting time to forecast past a long Freeze", () => {
   expect(plan(b, hog)).toBeUndefined();
   b.areas[0].remaining = 2;
   expect(plan(b, hog)).toBeDefined();
+});
+
+it("reuses one path for out-of-order arrivals across simultaneous modifier expiry", () => {
+  const { b, hog } = scene({ start: 13 });
+  hog.stun = 1.75;
+  hog.rage = { remaining: 2 };
+  hog.slow = { remaining: 2 };
+  const target = b.entities.find(e => e.team === "red" && e.lane === "right")!;
+  hog.x = target.x;
+  const before = snapshot(b);
+  const lead = prepareMeleeIntercept("miner", "red", hog, b.entities, legal(b), b.areas)!;
+  const modifiers = rageForRules();
+  const slowed = hog.speed * modifiers.speedMultiplier * modifiers.slowMultiplier;
+  // One second of deployment plus half a second of windup. The first
+  // quarter second of movement is affected by both modifiers.
+  expect(lead(1)?.y).toBeCloseTo(13 - 0.25 * slowed - 0.5 * hog.speed, 10);
+  expect(lead(0.25)).toBeUndefined();
+  expect(lead(0.5)?.y).toBeCloseTo(13 - 0.25 * slowed, 10);
+  expect(lead(1)?.y).toBeCloseTo(13 - 0.25 * slowed - 0.5 * hog.speed, 10);
+  expect(snapshot(b)).toEqual(before);
 });
 
 it("uses only the current surviving Rage and slow intervals", () => {
