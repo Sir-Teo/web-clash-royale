@@ -11,7 +11,7 @@ const record: RecordEntry = {
   date: "2026-10-31T12:00:00.000Z",
   mode: "classic",
   winner: "blue",
-  crowns: [3, 0],
+  crowns: [0, 0],
   playerName: "Recorded Captain",
   opponent: "Recorded Rival",
   opponentType: "friend",
