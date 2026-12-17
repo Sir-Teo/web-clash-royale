@@ -9,7 +9,7 @@ import {
 import { type CardId } from "../src/game/cards";
 import { createKingDefense } from "../src/game/king-defense";
 import { createWindupHealth } from "../src/game/windup-health";
-import { projectTornadoWindup } from "../src/game/tornado-pull";
+import { projectAreaFrames, projectTornadoWindup } from "../src/game/tornado-pull";
 import { projectileDamagePackets } from "../src/game/projectile-impacts";
 import bowler from "../src/game/bowler-data.json";
 import log from "../src/game/log-data.json";
@@ -583,4 +583,29 @@ describe("known attacker health before a King attack", () => {
       }),
     ).toBe(before);
   });
+});
+
+it("shares stationary forecasts only while movement, health and control stay unchanged", () => {
+  const { battle, attacker, shot } = setup();
+  const frames = projectAreaFrames(attacker, [], 60);
+  expect(frames[59]).toBe(frames[0]);
+  const health = createWindupHealth(battle.projectiles, battle.entities);
+  const clear = health.survival(attacker, frames, []);
+  expect(clear[59]).toBe(clear[0]);
+  expect(clear[0].afterAlive).toBe(true);
+
+  shot(5, 1000);
+  const underFire = health.survival(attacker, frames, []);
+  expect(underFire[3].afterAlive).toBe(true);
+  expect(underFire[4].afterAlive).toBe(false);
+  expect(clear[59].afterAlive).toBe(true);
+
+  attacker.slow = { remaining: 0.25 };
+  const slowed = projectAreaFrames(attacker, [], 60);
+  expect(slowed[0].slow).toBeGreaterThan(0);
+  expect(slowed[59].slow).toBe(0);
+  const moving = projectAreaFrames(attacker, [], 2, ({ position }) => ({
+    x: position.x + 1, y: position.y,
+  }));
+  expect(moving[1].position.x).toBe(attacker.x + 2);
 });

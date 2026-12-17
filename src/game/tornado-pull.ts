@@ -106,6 +106,11 @@ export function projectAreaFrames(
     if (fixed && (area.remaining <= 0 || !controlHits(body, position, area))) continue;
     clouds.push({ ...area });
   }
+  if (positions && !clouds.length && !boost && !slow && !stun && !poisonSlow) {
+    // Every read-only frame has the same position and no active clocks.
+    const still = { position, areaPositions: positions, boost: 0, slow: 0, stun: 0 };
+    return new Array<WindupFrame>(Math.max(0, Math.floor(steps))).fill(still);
+  }
   const frames: WindupFrame[] = [];
   for (let step = 1; step <= steps; step++) {
     const areaPositions = positions ?? [];

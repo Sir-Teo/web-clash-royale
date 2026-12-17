@@ -34,6 +34,13 @@ import { tornadoHitDue, tornadoDamage } from "./tornado-clock";
 import { CURRENT_RULES } from "./match-pacing";
 import { lightningRules } from "./strike-spells";
 
+const unaffected: WindupHealthFrame = Object.freeze({
+  beforeAlive: true,
+  afterAlive: true,
+  interrupt: false,
+  slow: 0,
+});
+
 /** Same area/status/projectile ordering for health traces and final windup
  * survival. Raw packets let Lightning rank all potential targets together. */
 function healthProjection(
@@ -45,13 +52,17 @@ function healthProjection(
   strikes: readonly DamagePacket[] = [],
   collect = false,
 ) {
-  const path = frames.map((f) => f.position);
-  const packets = projectileDamagePackets(
-    attacker,
-    projectiles,
-    entities,
-    path,
-  ).sort(damagePacketOrder);
+  const packets = projectiles.length
+    ? projectileDamagePackets(attacker, projectiles, entities, frames.map(f => f.position))
+    : [];
+  if (!packets.length && !originalAreas.length && !attacker.lifetime &&
+      !attacker.poison && !attacker.heal && attacker.hp > 0) {
+    return {
+      statuses: new Array<WindupHealthFrame>(frames.length).fill(unaffected),
+      events: [] as HealthPacket[],
+    };
+  }
+  if (packets.length > 1) packets.sort(damagePacketOrder);
   const areas = originalAreas.map((a) => ({ ...a }));
   let hp = attacker.hp,
     shield = attacker.shield ?? 0;
@@ -90,7 +101,8 @@ function healthProjection(
     hurt(damage, bypass, bypassHidden, bypassDash);
   };
   const result: WindupHealthFrame[] = [];
-  for (const [index, frame] of frames.entries()) {
+  for (let index = 0; index < frames.length; index++) {
+    const frame = frames[index];
     const step = index + 1;
     let beforeStun = 0;
     areas.forEach((area, areaIndex) => {
