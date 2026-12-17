@@ -1,5 +1,11 @@
 import sounds from "./apk-audio.json" with { type: "json" };
-import { FURNACE_RULES, SPIRIT_RULES, SQUAD_RULES } from "./match-pacing";
+import { APK_CARD_RULES, CURRENT_RULES, FURNACE_RULES, SPIRIT_RULES, SQUAD_RULES } from "./match-pacing";
+
+/** Score cues are ordered by total crowns, not random variants. */
+export function crownSound(total: number, version = CURRENT_RULES) {
+  if (total === 1 && version < APK_CARD_RULES) return "1st_crown_01";
+  return sounds["ui-battle-general"].crown[Math.min(total, 3) - 1];
+}
 
 type Samples = Readonly<Partial<Record<string, readonly string[]>>>;
 

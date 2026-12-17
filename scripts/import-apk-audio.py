@@ -40,7 +40,10 @@ BANKS = {
         "summon": [FURNACE + "fire_spirit_spawn_01", FURNACE + "fire_spirit_spawn_02"],
         "death": ["npc_die_02"],
     },
-    "ui_battle_general": {"rate-change": ["60_sec_warn_02_v2"]},
+    "ui_battle_general": {
+        "rate-change": ["60_sec_warn_02_v2"],
+        "crown": ["1st_crown_01", "2nd_crown_01", "3rd_crown_01"],
+    },
     "heal_spirit": {"spawn": ["heal_spirit_deploy_vo_01_dl"]},
 }
 

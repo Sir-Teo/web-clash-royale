@@ -33,6 +33,7 @@ import { NativeAnnouncements, battleClock } from "./ui/announcements";
 import "./ui/rooms.css";
 import "./ui/lobby.css";
 import "./ui/ending.css";
+import { crownSound } from "./game/apk-audio";
 import { NativeEnding } from "./ui/ending";
 import { NativeEmotes } from "./ui/emotes";
 import { isEmote } from "./game/emotes";
@@ -529,6 +530,11 @@ emotes.onSend = (kind) => {
     );
   return emotes.show("blue", kind);
 };
+function playCrown(total: number) {
+  if (graphicsAvailable && !document.hidden && total > 0)
+    audio.play(crownSound(total, battle.rulesVersion), 0.35);
+}
+ending.onCrown = playCrown;
 ending.onContinue = () => {
   if (pendingResult && arena.effectTime >= pendingResult.time) ending.skip();
 };
@@ -1825,13 +1831,13 @@ function syncReplayControl() {
 function showResult() {
   deathAudio.reset();
   combatAudio.skip(battle.audioEvents);
-  startEnding();
   const completedBattle = battle;
   const completedMatchId = networkBattleCode;
   const completedPractice = practiceMatch;
   resultShown = true;
   audio.stopMusic();
   audio.stopEffects();
+  startEnding();
   if (graphicsAvailable) announcements.cue("Gameend Horn");
   const wasMultiplayer = multiplayer;
   const reward = saveBattleResult(
@@ -4649,15 +4655,17 @@ function processEvents() {
   if (len === 0 || events[len - 1].id <= eventCursor) return;
   let start = len - 1;
   while (start > 0 && events[start - 1].id > eventCursor) start--;
+  let crown = 0;
   for (let i = start; i < len; i++) {
     const ev = events[i];
     eventCursor = ev.id;
     deathAudio.queue(ev, battle.seed, battle.time, battle.nativeTowerLayout, battle.rulesVersion);
     if (ev.team === "blue" && ev.elixirCost !== undefined)
       elixir.spend(ev.elixirCost, ev.time, battle.players.blue.elixir);
-    if (ev.type === "crown") {
-      audio.play("1st_crown_01", 0.35);
-    }
+    // Coalesced peer updates can contain several tower deaths. The ending
+    // plays its own cue when the newly earned crowns appear on the board.
+    if (ev.type === "crown" && !battle.winner && battle.time - ev.time <= 0.5)
+      crown = Math.max(crown, battle.players[ev.team].crowns);
     if (ev.type === "finish") {
       deathAudio.reset();
       combatAudio.skip(battle.audioEvents);
@@ -4667,6 +4675,7 @@ function processEvents() {
       announcements.cue("Gameend Horn");
     }
   }
+  if (crown) playCrown(crown);
 }
 
 try {

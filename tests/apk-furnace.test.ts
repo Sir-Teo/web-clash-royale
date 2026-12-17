@@ -119,7 +119,7 @@ describe("17.456.261206 Furnace", () => {
 });
 
 it("uses the package bank for current audio and the hut mix only for old replays", () => {
-  const imported = [...packageAudio["ui-battle-general"]["rate-change"], ...combatAudioFiles("furnace"), ...deathAudioFiles("furnace"),
+  const imported = [...Object.values(packageAudio["ui-battle-general"]).flat(), ...combatAudioFiles("furnace"), ...deathAudioFiles("furnace"),
     ...combatAudioFiles("heal"), ...combatAudioFiles("three-musketeers")].filter(file => file.startsWith("apk_"));
   expect(imported.sort()).toEqual(Object.keys(audio.samples).sort());
   for (const [file, sample] of Object.entries(audio.samples))

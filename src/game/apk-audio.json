@@ -37,6 +37,11 @@
   "ui-battle-general": {
     "rate-change": [
       "apk_60_sec_warn_02_v2"
+    ],
+    "crown": [
+      "apk_1st_crown_01",
+      "apk_2nd_crown_01",
+      "apk_3rd_crown_01"
     ]
   },
   "heal": {

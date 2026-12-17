@@ -1,5 +1,5 @@
 import { preloadNativeImages } from "./native-assets";
-import { EndClock, endView, type EndResult } from "./ending-data";
+import { EndClock, endView, earnedCrownScore, SCORE_REVEAL_FRAME, type EndResult } from "./ending-data";
 import {
   freezeNativeArtwork,
   renderRetainedNativeFrame,
@@ -19,6 +19,7 @@ export class NativeEnding {
   private readonly art: HTMLElement;
   private readonly next: HTMLButtonElement;
   onContinue = () => {};
+  onCrown: (total: number) => void = () => {};
   constructor(private host: HTMLElement) {
     this.hidden = host.classList.contains("hidden");
     host.innerHTML =
@@ -131,6 +132,11 @@ export class NativeEnding {
       state.still === this.lastStill
     )
       return;
+    if (state.stage === "scores" && !this.clock.hold && state.frame >= SCORE_REVEAL_FRAME &&
+        (this.lastStage !== "scores" || this.lastFrame < SCORE_REVEAL_FRAME)) {
+      const total = earnedCrownScore(this.result);
+      if (total) this.onCrown(total);
+    }
     this.lastStage = state.stage;
     this.lastFrame = state.frame;
     this.lastStill = state.still;

@@ -120,6 +120,27 @@
       "channels": 2,
       "sha256": "cfa57d712e4483699f269f82b4a4e248a6c1d92b96b346d1edca8d7c30cdffc7"
     },
+    "apk_1st_crown_01": {
+      "bank": "ui_battle_general",
+      "sample": "1st_crown_01",
+      "frames": 55616,
+      "channels": 2,
+      "sha256": "2871e4397df8b9349c713107e9a153663145861c9483ffb5e5f61c8eec79ecb4"
+    },
+    "apk_2nd_crown_01": {
+      "bank": "ui_battle_general",
+      "sample": "2nd_crown_01",
+      "frames": 48953,
+      "channels": 2,
+      "sha256": "698e0f4dcdac651016209cfa82cb6898ff4daa92c7fa8e8383d6c0c6bb8ad620"
+    },
+    "apk_3rd_crown_01": {
+      "bank": "ui_battle_general",
+      "sample": "3rd_crown_01",
+      "frames": 52353,
+      "channels": 2,
+      "sha256": "8566614258e6b0612fc7f664d6592500b2b34e675b2d9a888df19b36ee8154b4"
+    },
     "apk_heal_spirit_deploy_vo_01_dl": {
       "bank": "heal_spirit",
       "sample": "heal_spirit_deploy_vo_01_dl",

@@ -316,6 +316,8 @@ npm run assets:apk-audio -- "/path/to/Clash Royale 17.456.261206.xapk" --check
 
 The three importers share version, fingerprint and input validation in `scripts/lib/apk.py`. The audio importer writes the selected streams, `src/game/apk-audio.json` and `reference/client/apk-audio-manifest.json`.
 
+The general battle bank contains separate first, second and third crown clips. The browser selects by the new score, including when a King defeat awards multiple crowns. The first crown retains its older sample in recordings before rules 69. During the ending, the sound follows the score reveal frame. Seeking to the final still is silent. The score timing and mixing policy are browser choices.
+
 ## Runtime asset inventory
 
 Checked-in manifests (`public/assets/manifest.json` and `public/assets/animations/manifest.json`) are the source of truth:
@@ -327,7 +329,7 @@ Checked-in manifests (`public/assets/manifest.json` and `public/assets/animation
 - **Effects & destruction**: 208 native effect clips (`public/assets/effects/effects.json` + lossless WebP atlases) paired with emitter definitions in `src/render/destruction-data.json` and status filter timelines (`src/render/*-filter-data.json`, `bat-wiggle-data.json`, `charge-marker-data.json`, `screen-shake-data.json`).
 - **Scenery**: Composed Goblin Stadium floor (`goblin-field.png`) and 52 positioned billboard decorations (`goblin-layout.json`) shelf-packed into a single GPU atlas at load time.
 - **Native UI kits**: Retained SVG kits under `public/assets/ui/` for announcements, battle intro, elixir meter, match HUD, cards, health bars, emotes/quick chat, and ending scorecards.
-- **Audio**: Sixteen package samples supplement 78 archived combat-audio profiles and 250 combat sound groups (`src/game/combat-audio-data.json`, `src/game/death-audio-data.json`, `public/assets/audio/`).
+- **Audio**: Nineteen package samples supplement 78 archived combat-audio profiles and 250 combat sound groups (`src/game/combat-audio-data.json`, `src/game/death-audio-data.json`, `public/assets/audio/`).
 
 ## Import pipeline & build-time compaction
 

@@ -1,3 +1,4 @@
+import { observeCombatAudio, playedCombatAudio } from "./audio-helpers";
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
@@ -6,15 +7,16 @@ const replay = JSON.parse(
 ).replay;
 const state = (page: Page) =>
   page.evaluate(() => (window as any).__arena?.state ?? {});
-async function loadReplay(page: Page) {
+async function loadReplay(page: Page, sound = false) {
   await page.addInitScript(
-    (replay) =>
+    ({ recording, sound }) =>
       localStorage.setItem(
         "browser-royale.profile.v1",
         JSON.stringify({
           version: 1,
           name: "WWWWWWWWWWWWWWWWWW",
-          sound: false,
+          sound,
+          music: false,
           seenTutorial: true,
           history: [
             {
@@ -23,12 +25,12 @@ async function loadReplay(page: Page) {
               mode: "classic",
               winner: "red",
               crowns: [0, 3],
-              replay,
+              replay: recording,
             },
           ],
         }),
       ),
-    { ...replay, version: 5 },
+    { recording: { ...replay, version: 5 }, sound },
   );
   await page.goto("/");
   await expect
@@ -194,6 +196,25 @@ test("seeking a completed replay holds its final score, fits phones and clears o
   await page.locator("#replay-exit").click();
   await expect(end).toBeHidden();
   expect(errors).toEqual([]);
+});
+
+test("the final crown sounds once at the score reveal and stays silent on seek", async ({ page }) => {
+  await observeCombatAudio(page);
+  await loadReplay(page, true);
+  const seek = page.locator("#replay-seek");
+  const end = page.locator("#battle-ending");
+  const crowns = () => playedCombatAudio(page, ["/assets/audio/apk_3rd_crown_01.ogg"]);
+  await seek.fill("100");
+  await expect(end).toHaveAttribute("data-stage", "scores");
+  expect(await crowns()).toHaveLength(0);
+  await seek.fill("98");
+  await page.getByRole("button", { name: "Resume replay", exact: true }).click();
+  await expect(end).toHaveAttribute("data-stage", "match", { timeout: 15000 });
+  expect(await crowns()).toHaveLength(0);
+  await expect.poll(crowns, { timeout: 10000 }).toHaveLength(1);
+  await expect(end).toHaveAttribute("data-stage", "scores");
+  await expect(end).toHaveClass(/hidden/, { timeout: 10000 });
+  expect(await crowns()).toHaveLength(1);
 });
 
 test("playing through a King defeat runs ending once and freezes it in a background tab", async ({

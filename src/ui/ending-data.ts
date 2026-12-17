@@ -81,6 +81,14 @@ export class EndClock {
     };
   }
 }
+/** The first score frame on which newly earned crowns are visible. */
+export const SCORE_REVEAL_FRAME = settings.scoreLabels.start;
+
+export function earnedCrownScore(result: EndResult) {
+  return Math.max(result.earned.blue ? result.crowns.blue : 0,
+    result.earned.red ? result.crowns.red : 0);
+}
+
 export function endCrownFrame(
   result: EndResult,
   team: Team,
@@ -93,10 +101,10 @@ export function endCrownFrame(
   const labels = settings.crownLabels;
   if (index >= count) return labels.noStar;
   if (still || index < count - earned) return labels.oldStar;
-  if (frame < settings.scoreLabels.start) return labels.noStar;
+  if (frame < SCORE_REVEAL_FRAME) return labels.noStar;
   return Math.min(
     labels.newStar_end,
-    labels.newStar + frame - settings.scoreLabels.start,
+    labels.newStar + frame - SCORE_REVEAL_FRAME,
   );
 }
 const compose = (a: number[], b: number[]) => [

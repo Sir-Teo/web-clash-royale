@@ -1,3 +1,4 @@
+import { crownSound } from "../src/game/apk-audio";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -9,6 +10,7 @@ import {
   EndClock,
   END_DURATION,
   END_MATCH_TIME,
+  earnedCrownScore,
   endCrownFrame,
   endParts,
   endResult,
@@ -102,6 +104,16 @@ describe("native battle ending", () => {
     expect(clock.state).toBeNull();
     expect(END_DURATION).toBeCloseTo(5.6);
   });
+  it("selects the final score once even when the King awards several crowns", () => {
+    expect(earnedCrownScore(result)).toBe(3);
+    expect(earnedCrownScore({ ...result, earned: { blue: 0, red: 0 } })).toBe(0);
+    expect(earnedCrownScore({ ...result, earned: { blue: 0, red: 1 } })).toBe(1);
+    expect(crownSound(1, 68)).toBe("1st_crown_01");
+    expect([1, 2, 3].map(n => crownSound(n))).toEqual([
+      "apk_1st_crown_01", "apk_2nd_crown_01", "apk_3rd_crown_01",
+    ]);
+  });
+
   it("keeps old crowns, emphasizes only newly earned crowns, and preserves empty slots", () => {
     expect(endCrownFrame(result, "blue", 0, 20)).toBe(46);
     expect(endCrownFrame(result, "blue", 1, 15)).toBe(0);
