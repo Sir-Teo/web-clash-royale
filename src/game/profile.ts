@@ -394,15 +394,15 @@ export function recordBattle(
   p.battles++;
   // Legacy profiles counted every win. Preserve their existing reward position
   // once, before counting any new practice, training or friendly victories.
-  p.rankedWins ??= p.wins;
+  const rankedWins = (p.rankedWins ?? p.wins) + (win && ranked ? 1 : 0);
   if (win) {
     p.wins++;
-    if (ranked) p.rankedWins++;
+    p.rankedWins = rankedWins;
   }
   p.crowns += b.players.blue.crowns;
   let chest: Profile["chests"][number] | null = null;
   if (win && ranked && p.chests.length < CHEST_SLOTS) {
-    chest = p.rankedWins % 5 === 0 ? "magical" : p.rankedWins % 3 === 0 ? "gold" : "silver";
+    chest = rankedWins % 5 === 0 ? "magical" : rankedWins % 3 === 0 ? "gold" : "silver";
     p.chests.push(chest);
   }
   p.history.unshift({

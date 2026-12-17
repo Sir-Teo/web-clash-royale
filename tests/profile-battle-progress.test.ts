@@ -115,6 +115,7 @@ it("clamps a ranked loss against current saved trophies", () => {
     gold: 25,
     chest: null,
   });
+  expect(profile.rankedWins).toBeUndefined();
   expect(profile).toMatchObject({
     trophies: 0,
     best: 300,
@@ -142,6 +143,7 @@ it.each([{ practice: true }, { friendly: true }])(
       gold: 9000,
       battles: 13,
       wins: 5,
+      rankedWins: 4,
       crowns: 18,
       chests: [],
     });
