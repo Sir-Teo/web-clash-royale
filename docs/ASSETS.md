@@ -37,6 +37,12 @@ The engine uses full-bar times directly. It rounds each card draw up to the next
 
 These tables describe settings. They do not establish the native shuffle algorithm, draw scheduling, exact tie resolution or whether voice playback is throttled per side. The browser uses its seeded shuffle, independent hand slots, existing tower-health comparison and one voice timer per side.
 
+## River crossings in rules 94
+
+Across all 52 resolved troop profiles the importer finds `JumpEnabled` on Hog Rider, Prince and Dark Prince. Each specifies `JumpSpeed=160`, `JumpHeight=4000` and `LandingEffect=hog_rider_landing`. The [body manifest](../reference/client/apk-body-manifest.json) records eligibility and the [movement manifest](../reference/client/apk-movement-manifest.json) pins the four source tables, including Battle Ram as a bridge-bound charger.
+
+The browser treats the region between rows 14.8 and 17.2 outside the two 1.9-tile bridges as open water. Each step that begins over water uses 160/60 tiles per second and preserves status modifiers. Charge distance accumulates during a leap without applying the charge speed multiplier twice. Riders remain ground targets. The browser chooses these interaction rules and scales the visual arc to its arena. Recordings through rules 93 keep Hog Rider's original crossing speed and route both Princes through bridges.
+
 ## Troop bodies in rules 92
 
 The battle importer resolves 52 troop IDs, including the mobile Furnace, Heal Spirit, member overrides, Golemites and Lava Pups. The [body manifest](../reference/client/apk-body-manifest.json) also records collision radii, movement and projectile speeds, windups, sight, target filters, homing and knockback immunity. These checks stay outside the browser bundle. The runtime reads speeds from the roster. The settings store each mass and the two deploy times that differ from one second. Princess needs 1.2 seconds and Golem needs three. Spawn effects can still specify their own delays.

@@ -27,6 +27,7 @@ import { cardsForRules, CARD_MAP, STARTER_DECK } from "./cards";
 import { replayEntity } from "./replay-entities";
 import type { CardId } from "./cards";
 import { cloneForRules, cloneParentY, clonePosition, cloneShield, deployedBody, deploymentRadius, mortarMinimum, deploymentPositions, deploymentTime, deploymentVisualDelay, goblinGangCharacter } from "./deployment";
+import { BRIDGE_HALF_WIDTH, bridgeCenter, canJumpRiver, NORTH_BANK, SOUTH_BANK } from "./river";
 import { displacedY, deploymentYBounds } from "./placement-bounds";
 import { sparkyLoadRate } from "./sparky-preload";
 import { freezeDamage, freezeTargetWasHit } from "./freeze";
@@ -2066,7 +2067,7 @@ export class Battle {
           const { x, y } = clonePosition(entity, area, this.rulesVersion);
           // Moving the parent is not a hit. Keep its target, windup and charge.
           if (split) {
-            entity.y = cloneParentY(entity);
+            entity.y = cloneParentY(entity, this.rulesVersion);
             this.stepPositionsDirty = true;
           }
           const shield = this.rulesVersion >= 61 ? cloneShield(entity.shield) : 0;
@@ -4648,7 +4649,7 @@ export class Battle {
       17.5,
     );
     const y = displacedY(e, x, e.y +
-      (length > 0.001 ? dy / length : e.team === "blue" ? 1 : -1) * distance);
+      (length > 0.001 ? dy / length : e.team === "blue" ? 1 : -1) * distance, this.rulesVersion);
     e.x = x;
     e.y = y;
     this.stepPositionsDirty = true;
@@ -4754,10 +4755,10 @@ export class Battle {
           }
         }
       }
-      if (unit.card !== "hog-rider" && uy > 14.8 && uy < 17.2) {
-        const bridge = ux < 9 ? 4 : 14;
-        const lo = bridge - 0.95;
-        const hi = bridge + 0.95;
+      if (uy > NORTH_BANK && uy < SOUTH_BANK && !canJumpRiver(unit.card, this.rulesVersion)) {
+        const bridge = bridgeCenter(ux);
+        const lo = bridge - BRIDGE_HALF_WIDTH;
+        const hi = bridge + BRIDGE_HALF_WIDTH;
         const clampedX = ux < lo ? lo : ux > hi ? hi : ux;
         if (clampedX !== ux) {
           ux = clampedX;

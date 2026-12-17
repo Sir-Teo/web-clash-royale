@@ -1,6 +1,7 @@
 import { CURRENT_RULES, FURNACE_RULES } from "./match-pacing";
 import type { Entity, Team } from "./engine";
 import type { CardId } from "./cards";
+import { canJumpRiver, NORTH_BANK, overWater, SOUTH_BANK } from "./river";
 import source from "./placement-bounds-data.json" with { type: "json" };
 
 export type DeploymentYBounds = readonly [number, number];
@@ -92,9 +93,10 @@ export function clampDeploymentY(
 }
 
 /** Constrain a displacement without applying knockback's combat resets. */
-export function displacedY(e: Pick<Entity, "y" | "air" | "card">, x: number, y: number) {
-  if (!e.air && e.card !== "hog-rider" && y > 14.8 && y < 17.2 &&
-      Math.min(Math.abs(x - 4), Math.abs(x - 14)) > 0.95)
-    return e.y < 16 ? 14.8 : 17.2;
+export function displacedY(
+  e: Pick<Entity, "y" | "air" | "card">, x: number, y: number, version = CURRENT_RULES,
+) {
+  if (!e.air && overWater(x, y) && !canJumpRiver(e.card, version))
+    return e.y < 16 ? NORTH_BANK : SOUTH_BANK;
   return Math.max(0.6, Math.min(31.4, y));
 }

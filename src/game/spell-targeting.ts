@@ -255,7 +255,7 @@ export function damageSpellTarget(
     motionPath =
       (hasTornado ? createSpellPullPaths(areas, pathSteps) : undefined) ??
       (hasApproachRunner
-        ? createSpellApproachPaths(entities, areas, projectiles, pathSteps)
+        ? createSpellApproachPaths(entities, areas, projectiles, pathSteps, rulesVersion)
         : undefined);
   }
   const reservedDamage = createSpellDamageReservation(

@@ -10,5 +10,10 @@
   "battle-ram": {
     "range": 3.0,
     "multiplier": 2.0
+  },
+  "jump": {
+    "speed": 2.6666666666666665,
+    "height": 4.0,
+    "landing": "hog_rider_landing"
   }
 }

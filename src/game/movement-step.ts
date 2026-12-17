@@ -1,5 +1,6 @@
 import type { Entity, Point } from "./engine";
-import { COMBAT_STEP, CHARGE_RULES, CURRENT_RULES } from "./match-pacing";
+import { COMBAT_STEP, CHARGE_RULES, CURRENT_RULES, RIVER_JUMP_RULES } from "./match-pacing";
+import { bridgeCenter, needsBridge, NORTH_BANK, overWater, riverJump, SOUTH_BANK } from "./river";
 import motion from "./apk-movement-settings.json" with { type: "json" };
 
 export type MovingBody = Pick<Entity, "x" | "y" | "air" | "card" | "speed" | "move" | "chargeDistance">;
@@ -40,15 +41,10 @@ export function advancePosition(e: MovingBody, target: Point, speed = e.speed, v
     y = target.y;
   const oldX = e.x,
     oldY = e.y;
-  if (
-    !e.air &&
-    e.card !== "hog-rider" &&
-    ((oldY < 14.8 && y > 16) ||
-      (oldY > 17.2 && y < 16) ||
-      (oldY >= 14.8 && oldY <= 17.2))
-  ) {
-    x = oldX < 9 ? 4 : 14;
-    y = y < oldY ? (oldY > 17.2 ? 17.15 : 14.6) : oldY < 14.8 ? 14.85 : 17.4;
+  const bridge = needsBridge(e, y, version);
+  if (bridge) {
+    x = bridgeCenter(oldX);
+    y = y < oldY ? (oldY > SOUTH_BANK ? 17.15 : 14.6) : oldY < NORTH_BANK ? 14.85 : 17.4;
   }
   const dx = x - oldX,
     dy = y - oldY;
@@ -64,7 +60,13 @@ export function advancePosition(e: MovingBody, target: Point, speed = e.speed, v
     if (d < 0.001) return;
   }
   const charge = e.chargeDistance === undefined ? undefined : chargeProfile(e.card, version);
-  if (charge) {
+  // Inside the river band the only ground bodies exempt from bridge
+  // routing are jumpers. Keep status multipliers but don't double the leap
+  // speed for a charge. Distance still accumulates toward the next hit.
+  if (!bridge && !e.air && version >= RIVER_JUMP_RULES &&
+      overWater(oldX, oldY) && e.speed > 0) {
+    speed = riverJump.speed * (speed / e.speed);
+  } else if (charge) {
     if (e.chargeDistance! >= charge.range) speed *= charge.multiplier;
   } else if (e.move > 2.3 && e.move > timerLimit(e.card)) {
     speed *= e.card === "prince" ? 1.8 : 2;

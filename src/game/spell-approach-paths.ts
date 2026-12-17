@@ -3,6 +3,8 @@ import { attackClockRate } from "./attack-clock";
 import type { AreaEffect, Entity, Point, Projectile } from "./engine";
 import { advanceDeploy } from "./building-clock";
 import { COMBAT_STEP } from "./combat";
+import { CURRENT_RULES, RIVER_JUMP_RULES } from "./match-pacing";
+import { riverJump } from "./river";
 import { advanceMovement } from "./movement";
 import { projectileDamagePackets } from "./projectile-impacts";
 import { projectAreaFrames, type WindupFrame } from "./tornado-pull";
@@ -27,6 +29,7 @@ export function createSpellApproachPaths(
   areas: readonly AreaEffect[],
   projectiles: readonly Projectile[],
   steps: number,
+  version = CURRENT_RULES,
 ) {
   if (steps <= 0) return;
   let hasMover = false;
@@ -167,7 +170,9 @@ export function createSpellApproachPaths(
       0,
       distance(body, target) - body.range - target.radius - attackRadius(body),
     );
-    const first = gap / (body.speed * rage.speedMultiplier);
+    const maximumSpeed = version >= RIVER_JUMP_RULES && body.card === "hog-rider"
+      ? Math.max(body.speed, riverJump.speed) : body.speed;
+    const first = gap / (maximumSpeed * rage.speedMultiplier);
     const hits =
       first >= horizon
         ? 0
@@ -202,7 +207,7 @@ export function createSpellApproachPaths(
       }
       mover.rage = frame.boost > 1e-8 ? { remaining: frame.boost } : undefined;
       mover.slow = frame.slow > 1e-8 ? { remaining: frame.slow } : undefined;
-      advanceMovement(mover, destination, undefined, (frame.poisonSlow ?? 0) > 1e-8);
+      advanceMovement(mover, destination, version, (frame.poisonSlow ?? 0) > 1e-8);
       return { x: mover.x, y: mover.y };
     });
     const data = { frames, positions: frames.map((frame) => frame.position) };

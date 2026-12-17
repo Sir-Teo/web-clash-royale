@@ -54,7 +54,7 @@ describe("17.456.261206 battle tables", () => {
       const deck = [...cheap.slice(0, 6), "mirror", "elixir-collector"];
       for (let seed = 1; seed <= 80; seed++) {
         const b = new Battle({ seed, mode, ai: false, deck, enemyDeck: deck });
-        expect(b.rulesVersion).toBe(93);
+        expect(b.rulesVersion).toBe(94);
         for (const p of Object.values(b.players)) {
           expect(p.elixir).toBe(opening);
           expect(p.hand).toHaveLength(4);

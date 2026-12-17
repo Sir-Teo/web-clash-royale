@@ -135,7 +135,7 @@ def extract(pack):
     emit("mirror", extract_mirror(mapping, rows, table))
     emit("crown", extract_crowns(rows, table))
     # Keep movement prediction independent of combat and card data on mobile.
-    emit("movement", extract_movement(table))
+    emit("movement", extract_movement(table, checks["jumpers"]))
     return output
 
 
@@ -345,7 +345,7 @@ def extract_bodies(mapping, rows, table):
     # The verification manifest stays out of the game bundle. Check the
     # fully resolved roster, including cards that still share archived data.
     checks = dict(collisionRadii={}, speeds={}, sights={}, windupMs={}, projectileSpeeds={},
-                  nonHoming=[], ignoresKnockback=[], flying=[], buildingsOnly=[], attacksAir=[])
+                  nonHoming=[], ignoresKnockback=[], flying=[], buildingsOnly=[], attacksAir=[], jumpers=[])
 
     def record(key, raw, unit):
         body = fields(raw, "CHARACTER." + unit)
@@ -358,7 +358,7 @@ def extract_bodies(mapping, rows, table):
         # Inferno Dragon's continuous beam preloads longer than its hit interval.
         checks["windupMs"][key] = max(0, int(body["HitSpeed"]) - int(body["LoadTime"]))
         require(body["AttacksGround"] == "true", f"Check ground targeting: {key}")
-        for field, group in (("IgnorePushback", "ignoresKnockback"), ("TargetOnlyBuildings", "buildingsOnly"),
+        for field, group in (("JumpEnabled", "jumpers"), ("IgnorePushback", "ignoresKnockback"), ("TargetOnlyBuildings", "buildingsOnly"),
                              ("AttacksAir", "attacksAir")):
             if body.get(field) == "true":
                 checks[group].append(key)
@@ -932,14 +932,24 @@ def extract_rage(mapping, rows, table):
                 towerDamage=int(damage["TowerDamage"]) * scale // 100)
 
 
-def extract_movement(table):
+def extract_movement(table, jumpers):
+    require(set(jumpers) == {"hog-rider", "prince", "dark-prince"}, "Check river jump eligibility")
     motion = {}
+    jump = None
     for key, filename, unit in (("prince", "prince", "Prince"), ("dark-prince", "dark_prince", "DarkPrince"),
-                                ("battle-ram", "battleram", "BattleRam")):
+                                ("battle-ram", "battleram", "BattleRam"), ("hog-rider", "hogrider", "HogRider")):
         body = fields(table(f"csv_logic/characters/{filename}.toml"), "CHARACTER." + unit)
-        motion[key] = {"range": int(body["ChargeRange"]) / 100,
-                       "multiplier": int(body["ChargeSpeedMultiplier"]) / 100}
-    return motion
+        if "ChargeRange" in body:
+            motion[key] = {"range": int(body["ChargeRange"]) / 100,
+                           "multiplier": int(body["ChargeSpeedMultiplier"]) / 100}
+        if key in jumpers:
+            profile = dict(speed=int(body["JumpSpeed"]) / 60, height=int(body["JumpHeight"]) / 1000,
+                           landing=body["LandingEffect"])
+            require(jump is None or profile == jump, "Check distinct river jump profiles")
+            jump = profile
+    require(jump["landing"] == "hog_rider_landing" and jump["speed"] > 0 and jump["height"] > 0,
+            "Check river jump geometry and landing effect")
+    return dict(motion, jump=jump)
 
 
 def extract_charge(mapping, rows, table):

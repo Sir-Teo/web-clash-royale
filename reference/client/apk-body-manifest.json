@@ -523,5 +523,10 @@
     "witch",
     "wizard"
   ],
+  "jumpers": [
+    "dark-prince",
+    "hog-rider",
+    "prince"
+  ],
   "settingsSha256": "4f32dff44f91d2178098d9f65f177b17adf7205f0deb432a0dceeb2ba58d1e94"
 }

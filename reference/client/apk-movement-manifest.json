@@ -14,7 +14,11 @@
     "csv_logic/characters/battleram.toml": {
       "fingerprint": "a8349d5298abe6948adefbf74664e1485fb2a426",
       "decodedSha256": "8de7d289efe2e71591645c90bfe6183a89461a50ee0f179c3228b987b10c1d73"
+    },
+    "csv_logic/characters/hogrider.toml": {
+      "fingerprint": "7a03954f223bf08e452e51f0bbd37316620379fc",
+      "decodedSha256": "5ddd3691fbba7be98409ecb15e59125a90b52d9ccf5af5c0dd6910f40debbf94"
     }
   },
-  "settingsSha256": "85d1ecd010938aa5a44a1293a6df20e464a74b6b85d4d2e50bc8c6b14db16898"
+  "settingsSha256": "e3f7f6a6b6c6249045018520353974f651cfc3275d9df17e418b982ece6647ff"
 }

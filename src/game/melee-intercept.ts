@@ -8,6 +8,8 @@ import { attackWindup, combatTraits } from "./combat";
 import { freezeTargetWasHit } from "./freeze";
 import { deploymentRadius, deploymentTime } from "./deployment";
 import type { AreaEffect, Entity, Point, Team } from "./engine";
+import { COMBAT_STEP, CURRENT_RULES, RIVER_JUMP_RULES } from "./match-pacing";
+import { bridgeCenter, needsBridge, NORTH_BANK, onBridge, overWater, riverJump, SOUTH_BANK } from "./river";
 import { chargeProfile } from "./movement-step";
 import { rageForRules } from "./rage";
 
@@ -37,7 +39,7 @@ export function prepareMeleeIntercept(
   entities: readonly Entity[],
   legal: (point: Point) => boolean,
   areas: readonly AreaEffect[],
-  version?: number,
+  version = CURRENT_RULES,
 ) {
   const candidate = CARD_MAP[card],
     traits = combatTraits({ card }, version);
@@ -76,15 +78,7 @@ export function prepareMeleeIntercept(
   if (!target || target.hp <= 0) return;
   const gap = distance(threat, target);
   if (gap <= attackReach(threat, target)) return;
-  // Match moveToward's routing, including the approach before the river band.
-  if (
-    !threat.air &&
-    threat.card !== "hog-rider" &&
-    ((threat.y < 14.8 && target.y > 16) ||
-      (threat.y > 17.2 && target.y < 16) ||
-      (threat.y >= 14.8 && threat.y <= 17.2))
-  )
-    return;
+  if (needsBridge(threat, target.y, version)) return;
   const deploy = deploymentTime(card);
   const windup = attackWindup(candidate.interval, traits);
   // Deployment and stun count down together.
@@ -112,13 +106,36 @@ export function prepareMeleeIntercept(
     (candidate.range + threat.radius + attackRadius({ radius, rangeRadiusFactor: threat.rangeRadiusFactor })) / 2,
   );
   const offsets = [0, -side, side];
+  // Miner probes many consecutive arrival ticks. Only a Hog whose straight
+  // route can leave a bridge needs the changing jump speed. Extend that
+  // distance trace once per tick and reuse it across all the probes.
+  const path = version >= RIVER_JUMP_RULES && threat.card === "hog-rider" &&
+    Math.min(threat.y, target.y) < SOUTH_BANK && Math.max(threat.y, target.y) > NORTH_BANK &&
+    !(onBridge(threat.x) && onBridge(target.x) && bridgeCenter(threat.x) === bridgeCenter(target.x))
+    ? [0] : undefined;
 
   return (travelTime: number): Point | undefined => {
     const moving = travelTime + deploy + windup - wait;
     if (moving <= 0) return;
     let travel = 0;
+    if (path) {
+      const frame = moving / COMBAT_STEP;
+      while (path.length <= Math.ceil(frame) && path[path.length - 1] < limit) {
+        const t = (path.length - 1) * COMBAT_STEP;
+        const last = path[path.length - 1];
+        const speed = overWater(threat.x + dx * last, threat.y + dy * last)
+          ? riverJump.speed : threat.speed;
+        const step = speed * COMBAT_STEP * (t < rageUntil ? rage.speedMultiplier : 1) *
+          (t < slowUntil ? rage.slowMultiplier : 1) *
+          (t < poisonedUntil ? poisonRules.speedMultiplier : 1);
+        path.push(Math.min(limit, last + step));
+      }
+      const i = Math.floor(frame);
+      travel = i >= path.length - 1 ? path[path.length - 1]
+        : path[i] + (path[i + 1] - path[i]) * (frame - i);
+    }
     let start = 0;
-    for (let i = 0; start < moving; i++) {
+    for (let i = 0; !path && start < moving; i++) {
       const end = i < boundaries.length ? Math.min(moving, boundaries[i]) : moving;
       if (end === start) continue;
       const middle = (start + end) / 2;

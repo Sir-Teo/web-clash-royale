@@ -36,14 +36,14 @@ import { nativeCardFormation, nativeFormationOffset } from "./native-formation";
 export const DEPLOY_TIME = 1;
 export const cloneForRules = (version: number) => version >= CLONE_RULES ? clone : archivedClone;
 const cloneAdvance = (team: Team) => team === "blue" ? -clone.split : clone.split;
-export const cloneParentY = (entity: Entity) =>
-  displacedY(entity, entity.x, entity.y + cloneAdvance(entity.team));
+export const cloneParentY = (entity: Entity, version = CURRENT_RULES) =>
+  displacedY(entity, entity.x, entity.y + cloneAdvance(entity.team), version);
 
 /** Read the pre-split position for both simulation and AI forecasts. */
 export function clonePosition(entity: Entity, center: Point, version: number): Point {
   const { team } = entity;
   if (version >= CLONE_RULES)
-    return { x: entity.x, y: displacedY(entity, entity.x, entity.y - cloneAdvance(team)) };
+    return { x: entity.x, y: displacedY(entity, entity.x, entity.y - cloneAdvance(team), version) };
   return {
     x: Math.max(
       0.5,
