@@ -192,6 +192,23 @@ it("funds the cheaper hut or Graveyard pressure before a costly army", () => {
   expect(spell.actions[0].card).toBe("graveyard");
 });
 
+it("skips placement searches that cannot beat an earlier reserve, including ties", () => {
+  const b = setup("golem", 10);
+  b.players.red.hand = ["golem", "x-bow", "barbarian-hut", "knight"];
+  const place = vi.spyOn(b, "canPlace");
+  think(b);
+  expect(b.actions[0].card).toBe("barbarian-hut");
+  expect(new Set(place.mock.calls.map(call => call[1]))).toEqual(new Set(["barbarian-hut"]));
+});
+
+it("keeps searching for cheaper pressure when another Mortar is already deployed", () => {
+  const b = setup("golem", 10);
+  b.players.red.hand = ["mortar", "graveyard", "barbarian-hut", "golem"];
+  unit(b, "mortar", "red", 4, 8);
+  think(b);
+  expect(b.actions[0].card).toBe("graveyard");
+});
+
 it("permits an exposed-Collector Miner counter while the army is not yet funded", () => {
   const b = setup();
   b.players.red.hand[1] = "miner";

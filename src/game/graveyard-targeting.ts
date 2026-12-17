@@ -1,4 +1,5 @@
-import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
+import { pressureCost, type PressureContext, type CrownPlan } from "./pressure-plan";
+import type { AreaEffect, Entity, Point } from "./engine";
 import { cardsForRules, type CardId } from "./cards";
 import { deploymentRadius } from "./deployment";
 import { attackReach, NATIVE_RANGE_RADIUS_FACTOR } from "./attack-range";
@@ -6,7 +7,7 @@ import { approachingBuildingThreat } from "./building-investment";
 import { healthPackets } from "./status-health";
 import { impactSteps } from "./projectile-impacts";
 import primary from "./primary-score-data.json" with { type: "json" };
-import { CURRENT_RULES } from "./match-pacing";
+import { CURRENT_RULES, MAX_ELIXIR } from "./match-pacing";
 import { graveyardRules, graveyardX, graveyardY } from "./graveyard";
 import { comparePrimaryTargets } from "./primary-score";
 import scheduled from "./apk-graveyard-settings.json" with { type: "json" };
@@ -28,35 +29,20 @@ const sites = scheduled.spawns.filter(
     ) === index,
 );
 
-interface GraveyardContext {
-  rulesVersion?: number;
-  team: Team;
-  cards: readonly { id: CardId; played: CardId; cost: number | null }[];
-  remaining: number;
-  entities: readonly Entity[];
-  projectiles: readonly Projectile[];
-  areas: readonly AreaEffect[];
-  legal: (card: CardId, point: Point) => boolean;
-}
-export interface GraveyardPlan {
-  id: CardId;
-  point: Point;
-  target: number;
-  requiredElixir: number;
-}
+export type GraveyardPlan = CrownPlan;
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** Reject a competing target at any scheduled site. Older rules use a
  * worst-case bound over the original disk without reading the random stream. */
 export function graveyardPlan(
-  context: GraveyardContext,
+  context: PressureContext,
 ): GraveyardPlan | undefined {
-  let choice: GraveyardContext["cards"][number] | undefined;
+  let choice: PressureContext["cards"][number] | undefined;
   for (const card of context.cards) {
     if (
       card.played === "graveyard" &&
       card.cost !== null &&
-      card.cost + 2 <= 10 &&
+      pressureCost(card.cost) <= MAX_ELIXIR &&
       (!choice || card.cost < choice.cost!)
     )
       choice = card;
@@ -231,7 +217,7 @@ export function graveyardPlan(
       id: choice.id,
       point,
       target: crown.id,
-      requiredElixir: choice.cost! + 2,
+      requiredElixir: pressureCost(choice.cost!),
     };
   }
 }

@@ -1,6 +1,7 @@
+import { armyCost, type PressureContext, type CrownPlan } from "./pressure-plan";
 import { advanceMovement } from "./movement";
 import { COMBAT_STEP, ELIXIR_EPSILON, MAX_ELIXIR } from "./match-pacing";
-import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
+import type { AreaEffect, Entity, Point, Projectile } from "./engine";
 import { cardsForRules, type CardId } from "./cards";
 import {
   deployedBody,
@@ -15,24 +16,12 @@ import { freezeCastComplete } from "./freeze";
 
 export const isArmyCard = (card: CardId) =>
   card === "golem" || card === "lava-hound" || card === "three-musketeers";
-interface ArmyContext {
-  team: Team;
+interface ArmyContext extends PressureContext {
   rulesVersion: number;
-  cards: readonly { id: CardId; played: CardId; cost: number | null }[];
-  remaining: number;
   elixir: number;
   elixirRate: number;
-  entities: readonly Entity[];
-  projectiles: readonly Projectile[];
-  areas: readonly AreaEffect[];
-  legal: (card: CardId, point: Point) => boolean;
 }
-export interface ArmyPlan {
-  id: CardId;
-  point: Point;
-  target: number;
-  requiredElixir: number;
-}
+export type ArmyPlan = CrownPlan;
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 const ARMY_ROWS = [9, 11.5, 6.5, 13.5] as const;
@@ -72,14 +61,6 @@ function isArmyAreaHazard(card: AreaEffect["card"], air: boolean): boolean {
 /** Save for a costly push instead of endlessly cycling its cheaper support. */
 export function armyPlan(context: ArmyContext): ArmyPlan | undefined {
   const { cards, team, entities, projectiles, areas, rulesVersion } = context;
-  let hasArmy = false;
-  for (let i = 0; i < cards.length; i++) {
-    if (isArmyCard(cards[i].played)) {
-      hasArmy = true;
-      break;
-    }
-  }
-  if (!hasArmy) return;
   if (approachingBuildingThreat(team, entities)) return;
   const princesses: Entity[] = [];
   let enemyKing: Entity | undefined;
@@ -130,7 +111,7 @@ export function armyPlan(context: ArmyContext): ArmyPlan | undefined {
   const isRed = team === "red";
   for (let ci = 0; ci < choices.length; ci++) {
     const choice = choices[ci];
-    const requiredElixir = Math.min(MAX_ELIXIR, choice.cost! + 2);
+    const requiredElixir = armyCost(choice.cost!);
     const missing = Math.max(0, requiredElixir - context.elixir - ELIXIR_EPSILON);
     const saving = missing > 0 ? missing / context.elixirRate : 0;
     const unit = deployedBody(choice.played, rulesVersion);

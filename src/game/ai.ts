@@ -15,6 +15,7 @@ import type { LandingTarget } from "./landing-targeting";
 import { minerTarget } from "./miner-targeting";
 import { barrelTarget } from "./barrel-targeting";
 import { graveyardPlan } from "./graveyard-targeting";
+import { armyCost, pressureCost, type PressurePlan } from "./pressure-plan";
 import { armyPlan, isArmyCard } from "./army-targeting";
 import { meleeInterceptTarget } from "./melee-intercept";
 import { minerInterceptTarget } from "./miner-intercept";
@@ -63,9 +64,7 @@ export function thinkAI(battle: Battle) {
   let hasLanding = false;
   let hasSpirit = false;
   let hasSpawner = false;
-  let hasSiege = false;
-  let hasGraveyard = false;
-  let hasArmy = false;
+  let siegeMinimum = Infinity, graveyardMinimum = Infinity, armyMinimum = Infinity;
   for (let slot = 0; slot < handLen; slot++) {
     if (battle.drawTicksLeft("red", slot)) continue;
     const id = rawHand[slot];
@@ -75,11 +74,12 @@ export function thinkAI(battle: Battle) {
     const cost = battle.cardCost("red", id);
     const entry: HandEntry = { id, slot, played, cost, c };
     hand.push(entry);
+    if (cost === null) continue;
     if (isSpawnerCard(played, rulesVersion)) hasSpawner = true;
-    else if (isSiegeCard(played)) hasSiege = true;
-    else if (played === "graveyard") hasGraveyard = true;
-    else if (isArmyCard(played)) hasArmy = true;
-    if (cost !== null && canAfford(p.elixir, cost)) {
+    else if (isSiegeCard(played)) siegeMinimum = Math.min(siegeMinimum, pressureCost(cost));
+    else if (played === "graveyard") graveyardMinimum = Math.min(graveyardMinimum, pressureCost(cost));
+    else if (isArmyCard(played)) armyMinimum = Math.min(armyMinimum, armyCost(cost));
+    if (canAfford(p.elixir, cost)) {
       affordable.push(entry);
       if (c.kind === "spell") {
         hasSpell = true;
@@ -303,85 +303,38 @@ export function thinkAI(battle: Battle) {
   const overtime = battle.time >= REGULATION_SECONDS;
   const remaining = battle.remaining;
 
-  const reinforcement =
-    !threat && hasSpawner
-      ? spawnerPlan({
-          rulesVersion,
-          team: "red",
-          cards: hand,
-          remaining,
-          overtime,
-          entities,
-          projectiles,
-          areas,
-          legal: legalCard,
-        })
-      : undefined;
-  const siege =
-    !threat && currentPlacementPolicy && hasSiege
-      ? siegePlan({
-          elixir: p.elixir,
-          rulesVersion,
-          team: "red",
-          cards: hand,
-          remaining,
-          overtime,
-          entities,
-          projectiles,
-          areas,
-          legal: legalCard,
-        })
-      : undefined;
-  const graveyardPressure =
-    !threat && currentPlacementPolicy && hasGraveyard
-      ? graveyardPlan({
-          rulesVersion,
-          team: "red",
-          cards: hand,
-          remaining,
-          entities,
-          projectiles,
-          areas,
-          legal: legalCard,
-        })
-      : undefined;
-  const army =
-    !threat && currentPlacementPolicy && hasArmy
-      ? armyPlan({
-          team: "red",
-          rulesVersion,
-          cards: hand,
-          remaining,
-          elixir: p.elixir,
-          elixirRate: battle.elixirRate,
-          entities,
-          projectiles,
-          areas,
-          legal: legalCard,
-        })
-      : undefined;
-
-  let pressurePlan:
-    | typeof reinforcement
-    | typeof siege
-    | typeof graveyardPressure
-    | typeof army = reinforcement;
-  if (
-    siege &&
-    (!pressurePlan || siege.requiredElixir < pressurePlan.requiredElixir)
-  )
-    pressurePlan = siege;
-  if (
-    graveyardPressure &&
-    (!pressurePlan ||
-      graveyardPressure.requiredElixir < pressurePlan.requiredElixir)
-  )
-    pressurePlan = graveyardPressure;
-  if (
-    army &&
-    (!pressurePlan || army.requiredElixir < pressurePlan.requiredElixir)
-  )
-    pressurePlan = army;
+  let pressurePlan: PressurePlan | undefined;
+  let savingForArmy = false;
+  const hasPressure = currentPlacementPolicy &&
+    Math.min(siegeMinimum, graveyardMinimum, armyMinimum) < Infinity;
+  if (!threat && (hasSpawner || hasPressure)) {
+    const field = {
+      rulesVersion, team: "red" as const, cards: hand, remaining, overtime,
+      entities, projectiles, areas, legal: legalCard, elixir: p.elixir,
+      elixirRate: battle.elixirRate,
+    };
+    // Equal reserves keep the earlier planner. Skip an entire placement
+    // search when even its cheapest possible result cannot win.
+    if (hasSpawner) pressurePlan = spawnerPlan(field);
+    if (currentPlacementPolicy) {
+      if (siegeMinimum < (pressurePlan?.requiredElixir ?? Infinity)) {
+        const siege = siegePlan(field);
+        if (siege && siege.requiredElixir < (pressurePlan?.requiredElixir ?? Infinity))
+          pressurePlan = siege;
+      }
+      if (graveyardMinimum < (pressurePlan?.requiredElixir ?? Infinity)) {
+        const graveyard = graveyardPlan(field);
+        if (graveyard) pressurePlan = graveyard;
+      }
+      if (armyMinimum < (pressurePlan?.requiredElixir ?? Infinity)) {
+        const army = armyPlan(field);
+        if (army && army.requiredElixir < (pressurePlan?.requiredElixir ?? Infinity)) {
+          pressurePlan = army;
+          savingForArmy = true;
+        }
+      }
+    }
+  }
 
   let collectors: (Point | undefined)[] | undefined;
   let hasCollectorTarget = false;
@@ -427,7 +380,7 @@ export function thinkAI(battle: Battle) {
         legal: (point) => legalCard(a.played, point),
       });
       landings[a.slot] = target;
-      if (target && (target.score > 4 || pressurePlan === army))
+      if (target && (target.score > 4 || savingForArmy))
         hasHighMinerOrBarrel = true;
     }
   }

@@ -1,5 +1,5 @@
+import { pressureCost, type PressureContext, type CrownPlan } from "./pressure-plan";
 import { canAfford, COMBAT_STEP, CURRENT_RULES, MAX_ELIXIR } from "./match-pacing";
-import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
 import { cardsForRules, type CardId } from "./cards";
 import { deploymentTime } from "./deployment";
 import { healthAtStrike, healthPackets } from "./status-health";
@@ -15,24 +15,11 @@ import {
 
 export const isSiegeCard = (card: CardId) =>
   card === "x-bow" || card === "mortar";
-interface SiegeContext {
-  rulesVersion?: number;
-  team: Team;
-  cards: readonly { id: CardId; played: CardId; cost: number | null }[];
-  remaining: number;
-  elixir: number;
+interface SiegeContext extends PressureContext {
   overtime: boolean;
-  entities: readonly Entity[];
-  projectiles: readonly Projectile[];
-  areas: readonly AreaEffect[];
-  legal: (card: CardId, point: Point) => boolean;
+  elixir: number;
 }
-export interface SiegePlan {
-  id: CardId;
-  point: Point;
-  target: number;
-  requiredElixir: number;
-}
+export type SiegePlan = CrownPlan;
 
 /** Versioned siege geometry; no entities, clocks or RNG are advanced. */
 export function siegePlan(context: SiegeContext): SiegePlan | undefined {
@@ -45,9 +32,9 @@ export function siegePlan(context: SiegeContext): SiegePlan | undefined {
   const budget = late ? context.elixir : MAX_ELIXIR;
   const choices = [];
   for (const { id, played, cost } of context.cards) {
-    if (!isSiegeCard(played) || cost === null || !canAfford(budget, cost + 2)) continue;
+    if (!isSiegeCard(played) || cost === null || !canAfford(budget, pressureCost(cost))) continue;
     if (entities.some(e => e.team === team && e.card === played && e.hp > 0)) continue;
-    choices.push({ id, played, requiredElixir: cost + 2 });
+    choices.push({ id, played, requiredElixir: pressureCost(cost) });
   }
   if (!choices.length) return;
   if (choices.length > 1) choices.sort((a, b) => a.requiredElixir - b.requiredElixir);
