@@ -112,3 +112,51 @@ it("Cannon Cart changes in place at half health without a second health pool", (
   for (let i=0;i<510;i++) b.step();
   expect(b.entities.some(e=>e.id===cart.id)).toBe(false);
 });
+
+it.each(["fisherman","mega-knight","boss-bandit"] as const)("%s closes a four-tile gap after winding up", id=>{
+  const b=new Battle({ai:false,seed:7});
+  for(const [team,card] of [["blue",id],["red","giant"]] as const){
+    b.players[team].elixir=10;
+    b.play(team,stageCard(b,team,card),4,team==="blue"?23:13);
+  }
+  const actor=b.entities.find(e=>e.card===id)!;
+  const giant=b.entities.find(e=>e.card==="giant")!;
+  Object.assign(giant,{y:19,speed:0});
+  for(let i=0;i<45;i++)b.step();
+  expect(actor.specialTarget).toBe(giant.id);
+  for(let i=0;i<45;i++)b.step();
+  if(id==="fisherman") expect(giant.y).toBeGreaterThan(21);
+  else {
+    expect(actor.y).toBeLessThan(21);
+    expect(giant.hp).toBeLessThan(giant.maxHp);
+  }
+});
+
+it("Ronin parries a Knight once and takes damage during cooldown",()=>{
+  const b=new Battle({ai:false,seed:7});
+  for(const [team,card] of [["blue","ronin"],["red","knight"]] as const){
+    b.players[team].elixir=10;
+    b.play(team,stageCard(b,team,card),4,team==="blue"?23:13);
+  }
+  const actor=b.entities.find(e=>e.card==="ronin")!;
+  const knight=b.entities.find(e=>e.card==="knight")!;
+  (b as any).releaseAttack(knight,actor,100);
+  expect(knight.hp).toBe(knight.maxHp-200);
+  expect(actor.hp).toBe(actor.maxHp);
+  (b as any).releaseAttack(knight,actor,100);
+  expect(actor.hp).toBe(actor.maxHp-100);
+});
+
+it("Demolisher abandons troops for the tower at half health and explodes on contact",()=>{
+ const b=new Battle({ai:false,seed:7});
+ b.players.blue.elixir=10;
+ b.play("blue",stageCard(b,"blue","goblin-demolisher"),4,21);
+ const unit=b.entities.find(e=>e.card==="goblin-demolisher")!;
+ const tower=b.entities.find(e=>e.kind==="tower"&&e.team==="red"&&!e.king&&e.x<9)!;
+ Object.assign(unit,{x:tower.x,y:tower.y+2});
+ (b as any).hurt(unit,unit.hp/2);
+ expect(unit.speed).toBe(2);
+ for(let i=0;i<60;i++)b.step();
+ expect(unit.hp).toBe(0);
+ expect(tower.hp).toBeLessThan(tower.maxHp);
+});

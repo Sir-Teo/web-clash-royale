@@ -140,6 +140,8 @@ export interface Entity extends Point {
   cursedHogUntil?: number;
   goblinCurseUntil?: number;
   specialAt?: number;
+  specialTarget?: number;
+  rushing?: boolean;
   combo?: number;
   comboTarget?: number;
   snaredUntil?: number;
@@ -3899,6 +3901,22 @@ export class Battle {
         }
         continue;
       }
+      if (e.rushing) {
+        let goal: Entity | undefined;
+        for (const v of entities) {
+          if (v.kind === "troop" || !this.validTarget(e, v)) continue;
+          if (!goal || dist(e, v) < dist(e, goal)) goal = v;
+        }
+        if (goal) {
+          e.target = goal.id;
+          if (dist(e, goal) <= e.radius + goal.radius + 0.5) this.hurt(e, e.hp, true);
+          else {
+            this.moveToward(e, goal);
+            this.syncStepPosition(e, entityIdx);
+          }
+        }
+        continue;
+      }
       // A rider must reach the bank before retargeting or starting a hit.
       if (e.jumpGoal) {
         advanceMovement(e, e.jumpGoal, rulesVersion);
@@ -4028,6 +4046,13 @@ export class Battle {
       const inRange = !!this.lastAcquiredInRange;
       if (isBandit && e.nativeBanditTargetReset && e.banditRecovery)
         bindBanditRecovery(e.banditRecovery, target?.id, inRange);
+      if (e.card === "mega-knight" || e.card === "boss-bandit" || e.card === "fisherman") {
+        if (target && !inRange && this.stepApproach(e, target)) {
+          this.syncStepPosition(e, entityIdx);
+          continue;
+        }
+        e.specialTarget = undefined;
+      }
       if (!target) {
         if (isBandit) this.stepBanditTargetless(e, hitSpeed);
         else if (e.move !== 0 || e.chargeDistance !== undefined)
@@ -4594,6 +4619,12 @@ export class Battle {
     const traits = combatTraits(e, this.rulesVersion);
     if (!e.melee && usesProjectile(e.card, traits, this.rulesVersion)) {
       this.releaseProjectileAttack(e, target, target, damage, traits);
+      return;
+    }
+    if (target.card === "ronin" && e.kind === "troop" && (target.specialAt ?? 0) <= this.time) {
+      target.specialAt = this.time + 3.5;
+      this.shock(e);
+      this.hurt(e, damage * 2);
       return;
     }
     const splash = this.attackSplash(e.card);
@@ -5218,6 +5249,28 @@ export class Battle {
       }
     }
   }
+  // Resolve the hook or dash at contact after its windup and travel time.
+  private stepApproach(e: Entity, target: Entity) {
+    const hook = e.card === "fisherman";
+    const leap = e.card === "mega-knight";
+    const distance = dist(e, target);
+    if (e.specialTarget !== target.id) {
+      if (distance < 3.5 || distance > (hook ? 7 : leap ? 5 : 6)) return false;
+      e.specialTarget = target.id;
+      e.specialAt = this.time + (hook ? 1.3 : leap ? 1.7 : 0.8);
+      resetMovement(e);
+    }
+    if (this.time + 1e-8 < e.specialAt!) return true;
+    e.specialTarget = undefined;
+    const pull = hook && target.kind === "troop";
+    this.displace(pull ? target : e, pull ? e : target, -Math.max(0, distance - e.radius - target.radius));
+    if (pull) this.chill(target, 2.5);
+    if (leap) this.extraBlast(e, 537, 2.2, 1);
+    if (!hook && !leap) this.hurt(target, mirrorAmount(491, e.mirrorBoost));
+    e.cooldown = hook ? 0 : e.interval;
+    return true;
+  }
+
   private extraBlast(e: Entity, damage: number, radius: number, push = 0, air = false) {
     for (const v of this.entities) {
       if (v.hp <= 0 || v.team === e.team || (v.air && !air) || !distLe(e.x, e.y, v.x, v.y, radius + v.radius)) continue;
@@ -5288,6 +5341,12 @@ export class Battle {
       return;
     }
     e.hp -= amount;
+    if (e.card === "goblin-demolisher" && !e.rushing && e.hp > 0 && e.hp <= e.maxHp / 2) {
+      this.cancelAttack(e);
+      e.rushing = true;
+      e.speed = 2;
+      e.range = 0.5;
+    }
     // MovingCannon changes data at 50%. Preserve identity, damage and incoming shots.
     if (e.card === "cannon-cart" && e.hp > 0 && e.hp <= e.maxHp / 2) {
       e.card = "broken-cannon";
