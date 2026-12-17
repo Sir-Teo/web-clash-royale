@@ -1,5 +1,6 @@
+import { launchPeerBrowser } from "./peer-browser";
 import { waitForOpening } from "./battle-ready";
-import { test, expect, chromium, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { CARD_MAP, type CardId } from "../../src/game/cards";
 import { expectedCards } from "./native-assets";
@@ -266,24 +267,13 @@ for (const role of ["host", "guest"] as const)
     page: projectPage,
     browser,
     browserName,
+    baseURL,
   }, info) => {
     test.setTimeout(240000);
-    const counterpart =
-      browserName === "webkit"
-        ? await chromium.launch({
-            args: [
-              "--enable-webgl",
-              "--use-gl=angle",
-              "--use-angle=swiftshader",
-              "--enable-unsafe-swiftshader",
-              // Container WebKit cannot resolve Chromium's masked local ICE names.
-              "--disable-features=WebRtcHideLocalIpsWithMdns",
-            ],
-          })
-        : undefined;
+    const counterpart = await launchPeerBrowser(browserName);
     const context = await (counterpart ?? browser).newContext({
       ...info.project.use,
-      baseURL: "http://127.0.0.1:5188",
+      baseURL,
       serviceWorkers: "block",
     } as any);
     const other = await context.newPage();
