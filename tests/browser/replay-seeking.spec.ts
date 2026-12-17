@@ -2,9 +2,10 @@ import { test, expect, type Page } from "@playwright/test";
 import { build } from "esbuild";
 import { pathToFileURL } from "node:url";
 import { readFileSync } from "node:fs";
+import { CURRENT_RULES } from "../../src/game/match-pacing";
 import type { Replay } from "../../src/game/engine";
 let rules: typeof import("../../src/game/engine");
-const fixtures = [
+const archived = [
   "legacy-replay.json",
   "combat-v2-replay.json",
   "combat-v3-replay.json",
@@ -13,7 +14,35 @@ const fixtures = [
   (name) =>
     JSON.parse(readFileSync(`tests/fixtures/${name}`, "utf8")).replay as Replay,
 );
-fixtures.push({ ...fixtures[3], version: 5 });
+archived.push({ ...archived[3], version: 5 });
+
+// Record legal commands using the actual opening hand, costs and draw delay
+// for each release. Reusing an unrelated deck's commands can silently skip plays.
+function recording(version: Replay["version"]): Replay {
+  if (version <= archived.length) return archived[version - 1];
+  const start = new rules.Battle({ seed: 713, ai: false }).exportReplay();
+  const battle = new rules.Battle({ replay: { ...start, version, duration: 720 } });
+  while (battle.tick < 720 && !battle.winner) {
+    if (battle.tick % 90 === 0) {
+      for (const team of ["blue", "red"] as const) {
+        const player = battle.players[team];
+        for (let slot = 0; slot < player.hand.length; slot++) {
+          if (battle.play(team, slot, 4, team === "blue" ? 20 : 12).ok) break;
+        }
+      }
+    }
+    battle.step();
+  }
+  const replay = battle.exportReplay();
+  for (const team of ["blue", "red"]) expect(replay.actions.some(a => a.team === team)).toBe(true);
+  return replay;
+}
+
+// The battle log retains ten entries. Keep the short run focused on the
+// original fixtures and the latest rule transition.
+const versions = process.env.ARENA_REPLAY_SWEEP === "1"
+  ? Array.from({ length: CURRENT_RULES }, (_, i) => i + 1)
+  : [...archived.map(r => r.version), CURRENT_RULES - 1, CURRENT_RULES];
 const key = "browser-royale.profile.v1";
 const state = (page: Page) =>
   page.evaluate(() => (window as any).__arena.state);
@@ -31,10 +60,12 @@ test.beforeAll(async ({}, info) => {
   });
   rules = await import(pathToFileURL(file).href);
 });
-for (const viewer of ["blue", "red"] as const)
-  test(`${viewer} seeks backward and forward through every historical rules version and resumes correctly`, async ({
-    page,
-  }) => {
+for (let first = 0; first < versions.length; first += 10) {
+  const batch = versions.slice(first, first + 10) as Replay["version"][];
+  for (const viewer of ["blue", "red"] as const)
+    test(viewer + " seeks and resumes rules " + batch.join(", "), async ({ page }) => {
+    test.setTimeout(240000);
+    const fixtures = batch.map(recording);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.addInitScript(
@@ -78,6 +109,7 @@ for (const viewer of ["blue", "red"] as const)
           : source.winner;
       return {
         time: source.time,
+        towers: source.entities.filter(e => e.kind === "tower").map(e => e.hp),
         winner,
         hand: source.players[viewer].hand,
         elixir: source.players[viewer].elixir,
@@ -101,6 +133,8 @@ for (const viewer of ["blue", "red"] as const)
           target = Math.floor((replay.duration * percent) / 100),
           wanted = expected(replay, target);
         expect(actual.rulesVersion).toBe(replay.version);
+        expect(actual.units.filter((e: { card: string }) => e.card === "tower").map((e: { hp: number }) => e.hp))
+          .toEqual(wanted.towers);
         expect(actual.paused).toBe(true);
         expect(actual.time).toBe(wanted.time);
         expect(actual.winner).toBe(wanted.winner);
@@ -139,3 +173,4 @@ for (const viewer of ["blue", "red"] as const)
     );
     expect(errors).toEqual([]);
   });
+}
