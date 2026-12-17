@@ -776,6 +776,9 @@ export function trimInactiveArt<K>(
     assets.delete(id);
     assets.set(id, asset);
   }
+  // A streaming lobby drops inactive families even when every sheet is
+  // pinned by effects. Those sheets can be released immediately afterwards.
+  const dropAllInactive = budget === 0;
   const evict: K[] = [];
   for (let i = cold.length - 1; i >= 0; i--) {
     const id = cold[i], asset = assets.get(id)!;
@@ -785,7 +788,7 @@ export function trimInactiveArt<K>(
       const image = texture.image as { width: number; height: number };
       bytes += image.width * image.height * 4;
     }
-    if (bytes > budget) {
+    if (dropAllInactive || bytes > budget) {
       evict.push(id);
       continue;
     }

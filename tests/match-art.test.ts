@@ -113,6 +113,7 @@ it("shares only byte-identical effect textures and releases each once", async ()
     expect(sprites.assets.get("sparky")!.textures[0]).toBe(shared);
     expect(load).toHaveBeenCalledOnce();
     sprites.trimInactive(new Set(), 0);
+    expect(sprites.assets.size).toBe(0);
     sprites.destroy();
     expect(dispose).not.toHaveBeenCalled();
     effects.destroy();
