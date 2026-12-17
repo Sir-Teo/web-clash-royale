@@ -25,10 +25,15 @@ test("native Rage colors friendly troops on both teams and clears with its area"
   await expect.poll(async () => (await state()).particles).toBeGreaterThan(0);
   await page.screenshot({ path: info.outputPath("native-rage-active.png"), fullPage: true });
   for (let i = 0; i < 4; i++) await page.locator("#second").click();
-  await expect.poll(async () => (await areas()).length).toBe(2);
+  // A click advances the simulation before the next rendered frame is published.
+  await expect.poll(async () => (await state()).time).toBeCloseTo(4.6, 5);
+  expect(await areas()).toHaveLength(2);
+  const hasSparkles = async () => Object.keys((await state()).clips)
+    .some((clip) => clip.startsWith("Death_purple_sparkle"));
+  expect(await hasSparkles()).toBe(true);
   await page.locator("#second").click();
-  await expect.poll(async () => Object.keys((await state()).clips)
-    .some((clip) => clip.startsWith("Death_purple_sparkle"))).toBe(true);
+  await expect.poll(async () => (await state()).time).toBeCloseTo(5.6, 5);
+  expect(await hasSparkles()).toBe(false);
   await expect.poll(async () => (await areas()).length).toBe(0);
   await expect.poll(async () => (await filter()).length).toBe(0);
   await page.locator("#reset").click();

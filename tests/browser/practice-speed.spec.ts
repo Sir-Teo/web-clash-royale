@@ -53,7 +53,8 @@ const saved = (page: Page) =>
 test("practice speed follows pauses, inspection and retries while recorded match time and other modes retain their rates", async ({
   page,
 }, info) => {
-  test.setTimeout(180000);
+  // Linux WebKit uses software rendering through several complete battle restarts.
+  test.setTimeout(info.project.name === "mobile-safari" ? 240000 : 180000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.addInitScript(
