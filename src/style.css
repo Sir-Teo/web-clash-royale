@@ -1531,6 +1531,31 @@ kbd {
 .rarity-label.epic {
   color: #cf9bea;
 }
+.detail-art.champion {
+  border-color: #ffcb4a;
+}
+.rarity-label.champion,
+.ability-info strong {
+  color: #ffda74;
+}
+.ability-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid #bf8ce978;
+  background: #48206688;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-block: 12px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #eee2ff;
+}
+.ability-info strong {
+  font: 12px var(--display);
+}
 .rarity-label.legendary {
   color: #f4c36a;
 }
@@ -1833,7 +1858,8 @@ kbd {
 .collection-card-label {
   display: block;
   text-align: center;
-  font-size: 8px;
+  font-size: 11px;
+  overflow-wrap: anywhere;
   font-weight: 800;
   margin-top: 7px;
   line-height: 1.3;
@@ -1841,10 +1867,10 @@ kbd {
 }
 .collection-card-label b {
   display: block;
-  font-size: 6px;
+  font-size: 9px;
   letter-spacing: 0.3px;
   font-weight: 900;
-  color: #90b7ad;
+  color: #91edd1;
   margin-top: 3px;
 }
 .builder-footer {
@@ -1856,10 +1882,24 @@ kbd {
   padding-top: 18px;
   margin-top: 10px;
 }
-.builder-footer > span {
-  font-size: 10px;
-  line-height: 1.5;
-  color: #91a9c4;
+#find-card {
+  min-width: 0;
+  min-height: 44px;
+  padding: 5px 10px;
+  background: #264875;
+  border: 1px solid #527cb0;
+  border-radius: 9px;
+  color: #e0f2ff;
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: left;
+}
+#find-card svg {
+  width: 16px;
+  flex-shrink: 0;
+}
+#builder-hint {
+  overflow-wrap: anywhere;
 }
 .builder-footer > .primary-button {
   font-size: 11px;
@@ -3196,7 +3236,7 @@ kbd {
     max-height: 315px;
   }
   .collection-card-label {
-    font-size: 8px;
+    font-size: 10px;
   }
   .collection-grid .game-card {
     aspect-ratio: 0.85;
@@ -3789,11 +3829,6 @@ body.in-replay {
     margin-inline: calc(-1 * var(--builder-pad-inline));
     padding: var(--builder-footer-pad) var(--builder-pad-inline);
     background: #1a2a42;
-  }
-  .builder-footer > span {
-    font-size: 11px;
-    line-height: 1.3;
-    color: #aec4dc;
   }
   .builder-footer > .primary-button {
     flex-shrink: 0;

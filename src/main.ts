@@ -85,6 +85,7 @@ import {
   Droplet,
   Timer,
   ArrowRight,
+  ArrowLeft,
   ArrowLeftRight,
   ExternalLink,
   X,
@@ -135,6 +136,7 @@ const icons = {
   droplet: Droplet,
   timer: Timer,
   "arrow-right": ArrowRight,
+  "arrow-left": ArrowLeft,
   "arrow-left-right": ArrowLeftRight,
   "external-link": ExternalLink,
   x: X,
@@ -3447,14 +3449,18 @@ function showCard(
   ) => {
     const c = cardsForRules(version)[id];
     const details = resolveDetails(id, version);
+    const ability = isChampion(id) ? abilities[id] : undefined;
+    const abilityInfo = ability && isChampion(id)
+      ? `<div class="ability-info"><strong>${esc(ability.name)}</strong><span>${ability.cost} elixir · ${abilityCharges(id) === 1 ? "1 use" : "2 uses"} per deployment</span><p>After deploying, tap the Champion portrait beside the battle controls to activate.</p></div>`
+      : "";
     const action = back
-      ? `<button class="secondary-button" id="card-back">${icon("arrow-right")} ${esc(backLabel)}</button>`
+      ? `<button class="secondary-button" id="card-back">${icon("arrow-left")} ${esc(backLabel)}</button>`
       : screen === "lobby"
         ? `<button class="secondary-button" id="card-edit-deck">${icon("layers-2")} Open deck builder</button>`
         : "";
     modal(
       c.name,
-      `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-native-card="${id}" data-card-version="${version}" data-card-variant="deck">${cardPicture(id, version, c.name)}<span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${c.description}</p><span class="level-pill">${version < CURRENT_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span></div></div><div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}</div>` : ""}`,
+      `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-native-card="${id}" data-card-version="${version}" data-card-variant="deck">${cardPicture(id, version, c.name)}<span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${esc(c.description)}</p><span class="level-pill">${version < CURRENT_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span></div></div>${abilityInfo}<div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}</div>` : ""}`,
       "card",
       false,
       opener,
@@ -3633,8 +3639,8 @@ function deckBuilderSelection() {
       ? "Move with the buttons or Alt + Left / Right. Select again to cancel."
       : "Select a deck card to move or replace it.",
     hint: card
-      ? `${card.name} selected. Choose a replacement.`
-      : "Select a collection card to inspect.",
+      ? `Replace ${card.name}`
+      : "Find a card",
     mode: card ? "replace" : "inspect",
     disableEarlier: editSlot <= 0,
     disableLater: !card || editSlot >= profile.deck.length - 1,
@@ -3691,7 +3697,7 @@ function renderDeckBuilder(opener?: HTMLElement) {
       )
       .join(
         "",
-      )}</select>${icon("chevron-down")}</div></div></div></div><div class="collection-results-row"><p id="collection-results" role="status" aria-live="polite"></p><button class="text-button" id="clear-collection-filters" aria-controls="collection-grid" aria-describedby="collection-results">Clear filters</button></div><div class="collection-grid" id="collection-grid" data-collection-mode="${selection.mode}"></div><div class="builder-footer"><span id="builder-hint">${esc(selection.hint)}</span><button class="primary-button" id="deck-done">${icon("check")} Done</button></div>`,
+      )}</select>${icon("chevron-down")}</div></div></div></div><div class="collection-results-row"><p id="collection-results" role="status" aria-live="polite"></p><button class="text-button" id="clear-collection-filters" aria-controls="collection-grid" aria-describedby="collection-results">Clear filters</button></div><div class="collection-grid" id="collection-grid" data-collection-mode="${selection.mode}"></div><div class="builder-footer"><button id="find-card" type="button" aria-controls="card-search" aria-label="Jump to card search">${icon("search")}<span id="builder-hint">${esc(selection.hint)}</span></button><button class="primary-button" id="deck-done">${icon("check")} Done</button></div>`,
     "deck",
     true,
     opener,
@@ -3764,6 +3770,11 @@ function renderDeckBuilder(opener?: HTMLElement) {
       }),
   );
   const cardSearch = $<HTMLInputElement>("#card-search");
+  $("#find-card").onclick = () => {
+    cardSearch.focus({ preventScroll: true });
+    cardSearch.select();
+    cardSearch.closest("label")!.scrollIntoView({ block: "start" });
+  };
   cardSearch.oninput = () => {
     search = cardSearch.value;
     renderCollection();
@@ -3979,6 +3990,9 @@ function renderCollection() {
   $<HTMLButtonElement>("#clear-collection-filters").disabled =
     !search && filter === "all" && collectionCost === "all";
   const grid = $("#collection-grid");
+  // Each new filter or sort starts at the first result. Inspection restores
+  // the original grid separately, including its scroll position.
+  grid.scrollTop = 0;
   let rows = collectionRows.get(grid);
   if (!rows) {
     collectionRows.set(grid, (rows = new Map()));

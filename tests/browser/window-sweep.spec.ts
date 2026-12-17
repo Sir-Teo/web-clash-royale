@@ -101,3 +101,74 @@ test("lobby dialogs keep their controls reachable across phone, tablet and deskt
     await expect(dialog).toHaveCount(0);
   }
 });
+
+test("every card opens a readable detail window and returns to the same collection", async ({
+  page,
+}, info) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "browser-royale.profile.v1",
+      JSON.stringify({
+        version: 1,
+        seenTutorial: true,
+        music: false,
+        sound: false,
+      }),
+    ),
+  );
+  await page.setViewportSize(
+    info.project.use.hasTouch
+      ? { width: 320, height: 568 }
+      : { width: 1024, height: 680 },
+  );
+  await page.goto("/");
+  await page.locator('[data-nav="cards"]').click();
+  const search = page.locator("#card-search");
+  await page.locator("#find-card").click();
+  await expect(search).toBeFocused();
+  await expect(search).toBeInViewport({ ratio: 1 });
+  await search.fill("boss bandit");
+  await page.locator('[data-collection="boss-bandit"]').click();
+  await expect(page.locator(".ability-info")).toContainText(
+    "1 elixir · 2 uses",
+  );
+  await page.screenshot({ path: info.outputPath("champion-details.jpg"), animations: "disabled" });
+  await page.locator("#card-back").click();
+  await expect(search).toHaveValue("boss bandit");
+  await page.locator("#clear-collection-filters").click();
+  await expect(page.locator("#collection-grid .native-card-ready")).toHaveCount(
+    124,
+    { timeout: 30000 },
+  );
+  const errors = await page.evaluate(async () => {
+    const grid = document.querySelector("#collection-grid")!;
+    const issues: string[] = [];
+    const cards = Array.from(
+      grid.querySelectorAll<HTMLButtonElement>("[data-collection]"),
+    );
+    for (const card of cards) {
+      // Use the normal click handler without scrolling 124 rows into view.
+      card.click();
+      const id = card.dataset.collection!;
+      const dialog = document.querySelector(".modal")!;
+      if (
+        dialog.querySelector<HTMLElement>(".detail-art")?.dataset.nativeCard !==
+        id
+      )
+        throw new Error(id);
+      if (dialog.scrollWidth > dialog.clientWidth + 1)
+        issues.push(id + " overflow");
+      for (const el of dialog.querySelectorAll<HTMLElement>(
+        ".stat-grid b,.stat-grid small,h2,.ability-info strong",
+      )) {
+        if (el.scrollWidth > el.clientWidth + 1)
+          issues.push(id + " " + el.textContent);
+      }
+      dialog.querySelector<HTMLButtonElement>("#card-back")!.click();
+      if (!grid.isConnected) throw new Error(id + " lost collection");
+      await new Promise(requestAnimationFrame);
+    }
+    return issues;
+  });
+  expect(errors).toEqual([]);
+});
