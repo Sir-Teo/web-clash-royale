@@ -4,7 +4,7 @@ import { leveledAreaDuration } from "../../src/game/combat";
 const fourCostTroops = CARDS.filter(
   (card) => card.kind === "troop" && card.cost === 4,
 )
-  .sort((a, b) => a.name.localeCompare(b.name))
+  .sort((a, b) => a.name.localeCompare(b.name, "en", { ignorePunctuation: true }))
   .map((card) => card.id);
 const key = "browser-royale.profile.v1";
 const saved = (page: Page) =>
@@ -220,22 +220,36 @@ test("rarity sorting groups matching cards and survives inspection and a tempora
   await page.locator('[data-nav="cards"]').click();
   const sort = page.getByLabel("Sort cards", { exact: true });
   await sort.selectOption("rarity");
-  expect((await collectionIds(page))[0]).toBe("fire-spirits");
-  expect((await collectionIds(page)).at(-1)).toBe("lava-hound");
+  expect((await collectionIds(page))[0]).toBe("electro-spirit");
+  expect((await collectionIds(page)).at(-1)).toBe("barbarian-king");
   await page.locator("#card-search").fill("goblin");
   const expected = [
     "goblins",
     "spear-goblins",
     "goblin-gang",
     "dart-goblin",
+    "goblin-cage",
+    "goblin-demolisher",
     "goblin-hut",
+    "goblin-curse",
     "goblin-barrel",
+    "goblin-drill",
+    "goblin-giant",
+    "goblin-machine",
+    "goblinstein",
   ];
   expect(await collectionIds(page)).toEqual(expected);
   await sort.selectOption("rarity-desc");
   const reverse = [
+    "goblinstein",
+    "goblin-machine",
+    "goblin-curse",
     "goblin-barrel",
+    "goblin-drill",
+    "goblin-giant",
     "dart-goblin",
+    "goblin-cage",
+    "goblin-demolisher",
     "goblin-hut",
     "goblins",
     "spear-goblins",
@@ -285,7 +299,7 @@ test("plain-name search and combined collection filters preserve inspection stat
     .selectOption("cost-desc");
   expect((await collectionIds(page))[0]).toBe("three-musketeers");
   await page.getByLabel("Sort cards", { exact: true }).selectOption("cost-asc");
-  expect((await collectionIds(page))[0]).toBe("fire-spirits");
+  expect((await collectionIds(page))[0]).toBe("electro-spirit");
   await page.getByLabel("Elixir cost", { exact: true }).selectOption("4");
   await page.locator('[data-filter="troop"]').click();
   await expect(page.locator('[data-filter="troop"]')).toHaveAttribute(

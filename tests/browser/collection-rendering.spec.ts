@@ -87,10 +87,10 @@ test("collection search, type, cost and sort reuse native artwork within their d
     };
   });
   for (const [query, count] of [
-    ["g", 22],
-    ["go", 10],
-    ["gob", 6],
-    ["goblin", 6],
+    ["g", 45],
+    ["go", 21],
+    ["gob", 13],
+    ["goblin", 13],
     ["no such card", 0],
     ["", CARDS.length],
   ] as const) {
@@ -264,7 +264,7 @@ test("cached rows hidden before native artwork loads upgrade when restored", asy
       );
     });
     await page.locator("#card-search").fill("goblin");
-    await expect(page.locator("[data-collection]")).toHaveCount(6);
+    await expect(page.locator("[data-collection]")).toHaveCount(13);
     await page.locator('[data-collection="goblins"]').click();
     await expect(page.locator(".detail-art.native-card-ready")).toHaveCount(0);
     release();
@@ -276,7 +276,7 @@ test("cached rows hidden before native artwork loads upgrade when restored", asy
       .click();
     await expect(
       page.locator("#collection-grid .native-card-ready"),
-    ).toHaveCount(6, { timeout: 60000 });
+    ).toHaveCount(13, { timeout: 60000 });
     expect(
       await page.evaluate(
         () =>
