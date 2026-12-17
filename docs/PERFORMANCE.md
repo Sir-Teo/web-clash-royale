@@ -40,6 +40,19 @@ This document summarizes the performance architecture across simulation, AI, net
 
 ## Verified benchmarks
 
+### Rules 85 rolling projectile forecasts
+
+A fixed body outside the swept corridor can be rejected before building the rolling child or advancing its flight one tick at a time. Moving paths still use the per-step test, as do candidates near the longitudinal bounds. A comparison with commit `a86ab39e` produced identical damage packets for 32,768 cases across both teams, launch and roll phases, and rules 84 and 85.
+
+| Forecast | Before (ns) | After (ns) |
+|---|---:|---:|
+| Launch misses | 334 | 19 |
+| Roll misses | 241 | 18 |
+| Launch hits | 376 | 379 |
+| Roll hits | 270 | 246 |
+
+These are median costs per query on Node 24.24.0 over 13 alternating samples of 50,000 calls each after four warm-up samples. A hit during launch remained within 1% of the previous time. The measurements cover one forecast against one stationary body.
+
 ### Rules 84 Tornado targeting
 
 The AI skips placement search when the combined damage and best possible control value cannot cover the cost. A threatened King or a possible match finish keeps the search active. The planner computes the tower damage bound only when it considers Tornado.

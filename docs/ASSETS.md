@@ -226,6 +226,21 @@ The [cloud settings](../src/game/apk-cloud-settings.json) describe a 5.5-tile ra
 
 The browser starts damage on the first contact deadline and uses a shared damage schedule within each cast. At 30 Hz this gives 21 pulls and damage on ticks 2 and 18. A body entering after tick 2 can take the second hit. Pull distance uses the troop’s base speed and caps travel at the center. These scheduling and movement choices are interpretations pending a client capture. Games through rules 83 retain the 3.05-second troop-only effect.
 
+## The Log in rules 85
+
+The [source manifest](../reference/client/apk-log-manifest.json) traces the card to its launch and rolling projectiles. The [settings](../src/game/apk-log-settings.json) come from both projectile records and the tournament multiplier for their Common damage table. The card itself is Legendary.
+
+| Property | Rules 84 | Rules 85 |
+|---|---:|---:|
+| Ground hit | 509 | 268 |
+| Crown Tower hit | 204 | 35 |
+| Maximum roll after landing | 11.1 tiles | 10.1 tiles |
+| Push | 1 tile | 0.7 tiles |
+
+The 105 base hit scales by 256% and rounds down. The −87% Crown Tower modifier leaves 13% of that hit, rounded up. The browser keeps the three-tile launch at six tiles per second. It starts rolling on the next simulation step after landing. A troop or building takes at most one hit from that roll.
+
+The browser interprets `PushbackAll` as including ground troops with ordinary knockback resistance. Buildings remain fixed. The collision axes retain the existing browser convention of 0.6 tiles across the lane and 1.95 tiles along the lane, expanded by body radius. These collision and release conventions have not been measured on a native device.
+
 ## Replacement audio
 
 The optional importer rebuilds Ogg Vorbis streams from the three local sound banks. It preserves the encoded audio packets. The browser selects samples by event seed and uses its own gain, timing and voice limits. It plays the Furnace deployment, attack, impact, summon and death cues and the Heal Spirit deployment voice. The squad uses one deployment cue and three variants each for launch and melee. Death cues reuse the single Musketeer profile. Movement loops and unused dummy streams stay out of the bundle.
