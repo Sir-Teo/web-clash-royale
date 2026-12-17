@@ -297,7 +297,7 @@ describe("current card detail stats", () => {
     const stats = rows("elixir-collector");
     expect(numeric(stats.Hitpoints)).toBe(collector.hp);
     expect(parseFloat(stats["Deploy time"])).toBe(collector.deploy);
-    expect(parseFloat(stats.Lifetime)).toBe(CARD_MAP[collector.card].lifetime);
+    expect(parseFloat(stats.Lifetime)).toBe(collector.lifetime);
     const collections: number[] = [];
     for (let tick = 0; tick < 1000 && collections.length < 2; tick++) {
       const count = battle.audioEvents.filter((e) => e.phase === "collect").length;

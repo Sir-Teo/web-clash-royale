@@ -116,8 +116,8 @@ def extract(pack):
     emit("spirit", extract_spirit(rows, table, cards["commonPercent"]))
     emit("furnace", extract_furnace(rows, table, cards["commonPercent"]))
     emit("musketeers", extract_musketeers(rows, table, cards["commonPercent"]))
-    bodies, radii = extract_bodies(mapping, rows, table)
-    emit("body", bodies, collisionRadii=radii)
+    bodies, radii, speeds = extract_bodies(mapping, rows, table)
+    emit("body", bodies, collisionRadii=radii, speeds=speeds)
     emit("troop", extract_troops(mapping, rows, table))
     emit("charge", extract_charge(mapping, rows, table))
     emit("death", extract_death(mapping, rows, table))
@@ -331,14 +331,17 @@ def extract_bodies(mapping, rows, table):
         troops[mapping[key]] = next(row for row in rows(f"csv_logic/spells_{kind}_base.csv")
                                     if row["Name"] == mapping[key])
     spells = table("csv_logic/spells_characters.toml")
-    mass, deploy, radii = {}, {}, {}
+    mass, deploy, radii, speeds = {}, {}, {}, {}
 
     def record(key, raw, unit):
         body = fields(raw, "CHARACTER." + unit)
+        # Retain the raw speed in the verification manifest only. The main
+        # roster already derives tiles/second in each attack family.
+        speeds[key] = int(body["Speed"])
         mass[key] = int(body["Mass"])
         radii[key] = int(body["CollisionRadius"]) / 1000
         delay = int(body["DeployTime"])
-        require(0 < mass[key] <= 255 and delay > 0 and radii[key] > 0, f"Invalid body: {key}")
+        require(0 < mass[key] <= 255 and delay > 0 and radii[key] > 0 and speeds[key] > 0, f"Invalid body: {key}")
         if delay != 1000:
             deploy[key] = delay / 1000
 
@@ -356,7 +359,7 @@ def extract_bodies(mapping, rows, table):
                 for member in members:
                     override = fields(raw, "EXT." + member)
                     require(override["Base"] == "CHARACTER." + unit and
-                            not {"Mass", "CollisionRadius", "DeployTime"} & override.keys(),
+                            not {"Mass", "CollisionRadius", "DeployTime", "Speed"} & override.keys(),
                             f"Check squad body: {member}")
             else:
                 require(members == [name], f"Check summon list: {key}")
@@ -368,7 +371,7 @@ def extract_bodies(mapping, rows, table):
         elif key == "lava-hound":
             record("lava-pup", raw, "LavaPups")
     require(set(deploy) == {"golem", "princess"}, "Check exceptional troop deployment times")
-    return dict(mass=mass, deploy=deploy), radii
+    return dict(mass=mass, deploy=deploy), radii, speeds
 
 
 def troop_bodies(mapping, rows, table, keys):

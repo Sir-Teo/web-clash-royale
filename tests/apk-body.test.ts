@@ -4,6 +4,7 @@ import body from "../src/game/apk-body-settings.json";
 import { CARD_MAP } from "../src/game/cards";
 import { deploymentRadius, deploymentTime } from "../src/game/deployment";
 import { isPlayableCard } from "../src/game/playable-cards";
+import { advanceMovement } from "../src/game/movement";
 import { TICKS_PER_SECOND } from "../src/game/match-pacing";
 import { Battle } from "../src/game/engine";
 import { perspective, snapshot } from "../src/network/perspective";
@@ -22,6 +23,19 @@ it("covers every troop and child with the package mass, radius and deploy time",
   }
   for (const { id } of Object.values(CARD_MAP)) {
     if (id !== "princess") expect(deploymentTime(id), id).toBe(deploymentTime(id, 91));
+  }
+});
+
+it("moves each unmodified troop and summoned child at its source speed", () => {
+  expect(Object.keys(manifest.speeds).sort()).toEqual(Object.keys(body.mass).sort());
+  for (const id of Object.keys(manifest.speeds) as (keyof typeof manifest.speeds)[]) {
+    const { speed, air } = CARD_MAP[id];
+    const expected = manifest.speeds[id] / 60;
+    expect(speed, id).toBe(expected);
+    const unit = { card: id, air: !!air, speed, x: 4, y: 10, move: 0, chargeDistance: 0 };
+    const target = { x: 4, y: 3 };
+    for (let tick = 0; tick < TICKS_PER_SECOND; tick++) advanceMovement(unit, target);
+    expect(10 - unit.y, id).toBeCloseTo(expected, 9);
   }
 });
 

@@ -8,7 +8,7 @@ Landing tests in `tests/landing-targeting.test.ts` compare both teams’ Miner a
 
 Rules 93 check each playable troop on both sides one tick before and at deployment expiry. Tests start the Miner's clock after travel and verify rules 92 retains its extra tick for ordinary bodies. Attack tests compare predicted releases with the actual launch and replay, including stuns and clones.
 
-Rules 92 tests in `tests/apk-body.test.ts` compare all 52 bodies with the package and verify Princess readiness in battle, guest snapshots and card details. `tests/separation.test.ts` checks the weighted response against a brute-force solver up to 129 troops, including the switch to spatial masks at 20 and the 32-bit word boundaries. The original position hashes and Battle Ram pass-through tests still run.
+Rules 92 tests in `tests/apk-body.test.ts` compare all 52 bodies with the package, measure one second of unmodified movement for each and verify Princess readiness in battle, guest snapshots and card details. `tests/separation.test.ts` checks the weighted response against a brute-force solver up to 129 troops, including the switch to spatial masks at 20 and the 32-bit word boundaries. The original position hashes and Battle Ram pass-through tests still run.
 
 Rules 91 tests in `tests/deployment-visual.test.ts` compare all eleven package squad intervals with the previous combat state for both teams. They exercise Mirror and guest snapshots. The browser deployment effects and mixed deployment suites check the displayed frames, including the older Goblin Gang replay schedule.
 
