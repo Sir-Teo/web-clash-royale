@@ -118,7 +118,10 @@ for (const king of [false, true])
         if (king || start === 14.2) {
           expect(current.firstMiner).toBeLessThan(current.firstHog);
           expect(current.damage).toBe(0);
-          expect(current.damage).toBeLessThan(oldResult.damage);
+          // At this boundary the earlier deployment also saves the King
+          // with the simpler placement. Both must prevent the first hit.
+          if (king && raged && start === 10) expect(oldResult.damage).toBe(0);
+          else expect(current.damage).toBeLessThan(oldResult.damage);
         }
         expect(
           after.b.events.find((e) => e.type === "hit" && e.card === "miner")

@@ -38,7 +38,7 @@ describe("package squad intervals", () => {
       "staggers %s for " + team + " with identical readiness and combat through deployment",
       (id) => {
         const options = { seed: 5, ai: false };
-        const battle = new Battle(options);
+        const battle = archivedBattle(91, options);
         const previous = archivedBattle(90, options);
         for (const b of [battle, previous]) {
           b.players[team].elixir = 10;

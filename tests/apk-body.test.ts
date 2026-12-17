@@ -3,6 +3,8 @@ import manifest from "../reference/client/apk-body-manifest.json";
 import body from "../src/game/apk-body-settings.json";
 import { CARD_MAP } from "../src/game/cards";
 import { deploymentRadius, deploymentTime } from "../src/game/deployment";
+import { isPlayableCard } from "../src/game/playable-cards";
+import { TICKS_PER_SECOND } from "../src/game/match-pacing";
 import { Battle } from "../src/game/engine";
 import { perspective, snapshot } from "../src/network/perspective";
 import { cardDetails } from "../src/ui/card-details";
@@ -42,4 +44,39 @@ it.each(["blue", "red"] as const)("keeps the %s Princess inactive during the ext
     b.step();
     expect(unit.deploy).toBeLessThanOrEqual(0);
   }
+});
+
+const directTroops = Object.values(CARD_MAP)
+  .filter(c => c.kind === "troop" && isPlayableCard(c.id))
+  .map(c => c.id);
+
+for (const team of ["blue", "red"] as const) {
+  it.each(directTroops)("ends " + team + " %s deployment on its scheduled tick", id => {
+    const b = new Battle({ seed: 7, ai: false });
+    b.players[team].elixir = 10;
+    expect(b.play(team, stageCard(b, team, id), 4, team === "blue" ? 22 : 10).ok).toBe(true);
+    if (id === "miner") {
+      expect(b.entities.some(e => e.kind === "troop")).toBe(false);
+      for (let i = 0; i < 90 && b.projectiles.length; i++) b.step();
+    }
+    const units = b.entities.filter(e => e.kind === "troop");
+    expect(units.length).toBeGreaterThan(0);
+    const ticks = Math.round(deploymentTime(id) * TICKS_PER_SECOND);
+    for (const e of units) expect(e.deploy).toBe(deploymentTime(id));
+    for (let i = 1; i < ticks; i++) b.step();
+    for (const e of units) expect(e.deploy).toBeCloseTo(1 / TICKS_PER_SECOND, 10);
+    b.step();
+    for (const e of units) expect(e.deploy).toBe(0);
+  });
+}
+
+it.each(["knight", "golem"] as const)("keeps the extra %s tick for rules 92", id => {
+  const b = archivedBattle(92, { seed: 7, ai: false });
+  b.players.blue.elixir = 10;
+  expect(b.play("blue", stageCard(b, "blue", id), 4, 22).ok).toBe(true);
+  const unit = b.entities.find(e => e.card === id)!;
+  for (let i = 0; i < deploymentTime(id) * TICKS_PER_SECOND; i++) b.step();
+  expect(unit.deploy).toBeGreaterThan(0);
+  b.step();
+  expect(unit.deploy).toBeLessThanOrEqual(0);
 });

@@ -4377,7 +4377,8 @@ export class Battle {
         if (style === "miner-travel") {
           if (p.remaining <= 1e-8) {
             hasExpired = true;
-            this.spawn("miner", p.team, p.tx, p.ty, true, 1, 0, undefined, false, undefined, p.mirrorBoost);
+            this.spawn("miner", p.team, p.tx, p.ty, true,
+              deploymentTime("miner", this.rulesVersion), 0, undefined, false, undefined, p.mirrorBoost);
             this.emit("deploy", p.team, p.tx, p.ty, "miner");
           }
           continue;

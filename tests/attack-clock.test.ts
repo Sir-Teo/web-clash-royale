@@ -58,9 +58,9 @@ function buff(entity: Entity, mode: Mode) {
 }
 
 it.each([
-  { zap: false, intercept: false, release: 473, aim: "giant" },
-  { zap: true, intercept: false, release: 488, aim: "giant" },
-  { zap: true, intercept: true, release: 488, aim: "knight" },
+  { zap: false, intercept: false, release: 472, aim: "giant" },
+  { zap: true, intercept: false, release: 487, aim: "giant" },
+  { zap: true, intercept: true, release: 487, aim: "knight" },
 ])("replays ordinary windup progress (Zap: $zap, new target: $intercept)", ({ zap, intercept, release, aim }) => {
   const deck: CardId[] = ["musketeer", "knight", "goblins", "archers", "giant", "golem", "zap", "freeze"];
   const match = new Battle({ seed: 26, ai: false, deck, enemyDeck: deck });
@@ -80,7 +80,7 @@ it.each([
     play("red", "zap", 4, 18);
     advance(match, 464);
     expect(actor.stun).toBe(0.5);
-    expect(actor.pendingAttack?.remaining).toBeCloseTo(0.3);
+    expect(actor.pendingAttack?.remaining).toBeCloseTo(8 * STEP);
     const attack = actor.attack, cooldown = actor.cooldown;
     advance(match, 465);
     if (intercept) play("red", "knight", 4, 14);
@@ -91,7 +91,7 @@ it.each([
     advance(match, 479);
     expect(actor.attack).toBe(attack);
     expect(actor.cooldown).toBe(cooldown);
-    expect(actor.pendingAttack?.remaining).toBeCloseTo(0.3);
+    expect(actor.pendingAttack?.remaining).toBeCloseTo(8 * STEP);
   }
   const bullet = (b: Battle) => b.projectiles.find((p) => p.source === actor.id);
   advance(match, release - 1);

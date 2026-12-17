@@ -383,10 +383,10 @@ describe("native Clone spell", () => {
     advance(earlier, 515);
     const firstLaunch = (b: Battle, actor: number) =>
       b.audioEvents.find((e) => e.phase === "launch" && e.actor === actor)?.time;
-    expect(firstLaunch(match, original.id)).toBeCloseTo(458 * STEP, 8);
+    expect(firstLaunch(match, original.id)).toBeCloseTo(457 * STEP, 8);
     expect(firstLaunch(earlier, original.id)).toBeCloseTo(460 * STEP, 8);
     expect(firstLaunch(earlier, copy.id)).toBeCloseTo(474 * STEP, 8);
-    expect(firstLaunch(match, copy.id)).toBeCloseTo(513 * STEP, 8);
+    expect(firstLaunch(match, copy.id)).toBeCloseTo(512 * STEP, 8);
   });
 
   it("starts a fresh Inferno beam on the same target without resetting the original's ramp", () => {

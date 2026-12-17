@@ -1,6 +1,7 @@
 import { attackRadius, attackReach, minimumAttackDistance } from "./attack-range";
 import { attackClockRate } from "./attack-clock";
 import type { AreaEffect, Entity, Point, Projectile } from "./engine";
+import { advanceDeploy } from "./building-clock";
 import { COMBAT_STEP } from "./combat";
 import { advanceMovement } from "./movement";
 import { projectileDamagePackets } from "./projectile-impacts";
@@ -188,7 +189,7 @@ export function createSpellApproachPaths(
       mover.x = frame.position.x;
       mover.y = frame.position.y;
       if (deploy > 0) {
-        deploy -= COMBAT_STEP;
+        deploy = advanceDeploy(body, deploy);
         return frame.position;
       }
       if (frame.stun > 0) {
