@@ -1,3 +1,4 @@
+import { HostEventCursor } from "../src/network/peer-host-history";
 import { afterEach, expect, it, vi } from "vitest";
 import { PeerRoomClient } from "../src/network/peer-client";
 import { decodeSignal, encodeSignal, PeerAssembler, peerChunks } from "../src/network/peer-signaling";
@@ -215,19 +216,21 @@ it("does not encode discarded snapshots while the channel is backpressured", asy
     channel.onmessage({ data });
   const pack = vi.spyOn(peerWindows, "packPeerState");
   const battle = new Battle({ ai: false, seed: 1 });
-  const send = (final = false) => s.workers[0].onmessage({
-    data: {
-      team: "red",
-      message: {
-        type: "state",
-        matchId: `${id}:1`,
-        countdownMs: 0,
-        // The host worker sends a detached snapshot over postMessage.
-        state: structuredClone(snapshot(battle)),
-        ...(final ? { replay: battle.exportReplay() } : {}),
-      },
-    },
+  const cursor = new HostEventCursor();
+  const send = (final = false) => {
+    const packet = cursor.pack("red", {
+      type: "state",
+      matchId: `${id}:1`,
+      countdownMs: 0,
+      state: snapshot(battle),
+      ...(final ? { replay: battle.exportReplay() } : {}),
+    });
+    s.workers[0].onmessage({ data: structuredClone(packet) });
+  };
+  const hit = (id: number) => battle.events.push({
+    id, type: "hit", team: "red", x: 9, y: 20, time: battle.time,
   });
+  hit(1);
   send();
   expect(pack).toHaveBeenCalledTimes(1);
   const assembler = new PeerAssembler();
@@ -238,6 +241,7 @@ it("does not encode discarded snapshots while the channel is backpressured", asy
   channel.bufferedAmount = 128001;
   for (let i = 0; i < 10; i++) {
     battle.step();
+    hit(i + 2);
     send();
   }
   expect(pack).toHaveBeenCalledTimes(1);

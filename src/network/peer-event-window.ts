@@ -1,3 +1,4 @@
+import { compactTail, findById, unpackCompactWindow, type CompactWindow } from "./event-history";
 import { advanceDeploy, decayDamage } from "../game/building-clock";
 import { advancePosition } from "../game/movement-step";
 import type { BattleSnapshot, ServerMessage } from "./protocol";
@@ -25,7 +26,6 @@ export type EventBaseline = {
   state?: BattleSnapshot;
 };
 type IdWindow = { first: number; through: number };
-type CompactWindow<T> = [number, number] | [number, number, T[]];
 type RecordDelta<T> =
   | number
   | T
@@ -351,17 +351,6 @@ function isSortedById<T extends { id: number }>(items: readonly T[]): boolean {
     if (items[i].id <= items[i - 1].id) return false;
   }
   return true;
-}
-
-function findById<T extends { id: number }>(items: readonly T[], id: number) {
-  let low = 0;
-  let high = items.length;
-  while (low < high) {
-    const middle = (low + high) >>> 1;
-    if (items[middle].id < id) low = middle + 1;
-    else high = middle;
-  }
-  return items[low]?.id === id ? low : -1;
 }
 
 function lookupSortedOrLinear<T extends { id: number }>(
@@ -1119,34 +1108,8 @@ function packCompactWindow<T extends { id: number }>(
     prevLast === next[next.length - 1].id
   )
     return { kind: "unchanged" };
-  const overlap = findById(next, prevLast);
-  if (overlap < 0) return { kind: "full" };
-  const tail = next.slice(overlap + 1);
-  return {
-    kind: "window",
-    value:
-      tail.length > 0
-        ? [next[0].id, prevLast, tail]
-        : [next[0].id, prevLast],
-  };
-}
-
-function unpackCompactWindow<T extends { id: number }>(
-  window: CompactWindow<T>,
-  history: readonly T[] | undefined,
-  label: string,
-): T[] {
-  if (!Array.isArray(window) || window.length < 2 || !history)
-    throw new Error(`Battle ${label} window has no matching baseline`);
-  const [firstId, throughId, tail] = window;
-  if (history.at(-1)?.id !== throughId)
-    throw new Error(`Battle ${label} window has no matching baseline`);
-  const first = findById(history, firstId);
-  if (first < 0 || (tail !== undefined && !Array.isArray(tail)))
-    throw new Error(`Invalid battle ${label} window`);
-  return tail && tail.length > 0
-    ? history.slice(first).concat(tail)
-    : history.slice(first);
+  const value = compactTail(next, prevLast);
+  return value ? { kind: "window", value } : { kind: "full" };
 }
 
 function packDeltaList<T extends { id: number }>(
@@ -1949,14 +1912,11 @@ export function packPeerState(
   const srcState = message.state;
 
   if (!stateDeltas || !cursor.state) {
-    if (srcState.events.length === 0 || cursor.id === undefined) return event;
-    const overlap = findById(srcState.events, cursor.id);
-    if (overlap < 0) return event;
-    event.eventWindow = { first: srcState.events[0].id, through: cursor.id };
-    event.message = {
-      ...message,
-      state: { ...srcState, events: srcState.events.slice(overlap + 1) },
-    };
+    const window = compactTail(srcState.events, cursor.id);
+    if (!window) return event;
+    const [first, through, events = []] = window;
+    event.eventWindow = { first, through };
+    event.message = { ...message, state: { ...srcState, events } };
     return event;
   }
 
@@ -2080,18 +2040,12 @@ export function unpackPeerState(
     throw new Error("Battle event window has no matching baseline");
 
   if (!extras?.delta) {
-    if (!window || previous.events.at(-1)?.id !== window.through)
-      throw new Error("Battle event window has no matching baseline");
-    const first = findById(previous.events, window.first);
-    if (first < 0 || !Array.isArray(message.state.events))
-      throw new Error("Invalid battle event window");
-    return {
-      ...message,
-      state: {
-        ...message.state,
-        events: previous.events.slice(first).concat(message.state.events),
-      },
-    };
+    if (!window) throw new Error("Battle event window has no matching baseline");
+    if (!Array.isArray(message.state.events)) throw new Error("Invalid battle event window");
+    const events = unpackCompactWindow(
+      [window.first, window.through, message.state.events], previous.events, "event",
+    );
+    return { ...message, state: { ...message.state, events } };
   }
 
   const prevState = previous.state;

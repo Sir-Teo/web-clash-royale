@@ -3,6 +3,7 @@ import type { Mode, Team } from "../game/engine";
 import type { CardId } from "../game/cards";
 import type { ClientMessage, RoomState, ServerMessage } from "./protocol";
 import { PEER_PROTOCOL } from "./protocol";
+import { HostEventReader, type HostUpdate } from "./peer-host-history";
 import type { PeerHostCommand } from "./peer-host-worker";
 import {
   decodeSignal,
@@ -172,11 +173,11 @@ export class PeerRoomClient {
     try {
       const worker = new Worker(workerUrl, { type: "module", name: "royale-peer-match" });
       this.worker = worker;
-      worker.onmessage = (
-        event: MessageEvent<{ team: Team; message: ServerMessage }>,
-      ) => {
+      const readers = { blue: new HostEventReader(), red: new HostEventReader() };
+      worker.onmessage = (event: MessageEvent<HostUpdate>) => {
         if (generation !== this.generation) return;
-        const { team, message } = event.data;
+        const { team } = event.data;
+        const message = readers[team].read(event.data);
         if (team === "blue") this.receive(message);
         else if (
           message.type === "state" &&

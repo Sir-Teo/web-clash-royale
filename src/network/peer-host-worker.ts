@@ -1,3 +1,4 @@
+import { HostEventCursor } from "./peer-host-history";
 import { PeerMatch } from "./peer-match";
 import type { PeerPlayer } from "./peer-player";
 import type { Mode, Team } from "../game/engine";
@@ -22,10 +23,11 @@ function updateHostAvailability() {
     localAvailability.connected,
   );
 }
+const cursors = { blue: new HostEventCursor(), red: new HostEventCursor() };
 const inflight = { blue: false, red: false };
 function emit(team: Team, message: ServerMessage) {
   if (message.type === "state") inflight[team] = true;
-  postMessage({ team, message });
+  postMessage(cursors[team].pack(team, message));
 }
 self.onmessage = (event: MessageEvent<PeerHostCommand>) => {
   const m = event.data;

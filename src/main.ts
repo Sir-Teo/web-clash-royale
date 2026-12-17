@@ -1590,13 +1590,10 @@ function deploy(point: Point) {
   )
     return;
   const id = battle.players.blue.hand[selected];
-  const result = multiplayer
-    ? {
-        ok: network.play(id, point.x, point.y),
-        reason: "Waiting for the server",
-      }
-    : battle.play("blue", selected, point.x, point.y);
-  if (result.ok) {
+  const submitted = multiplayer
+    ? network.play(id, point.x, point.y)
+    : battle.play("blue", selected, point.x, point.y).ok;
+  if (submitted) {
     const fromKeyboard = keyboardAiming;
     clearKeyboardAim();
     if (multiplayer || fromKeyboard)
