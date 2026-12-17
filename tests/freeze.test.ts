@@ -116,6 +116,7 @@ describe("native Freeze card", () => {
       (entity) => entity.team === "red" && entity.card === "tesla",
     )!;
     hidden.deploy = 0;
+    hidden.lifetime = undefined; // Isolate Freeze from building decay.
     expect(hidden.burrow?.phase).toBe("hidden");
     battle.players.blue.hand[0] = "freeze";
     battle.players.blue.elixir = 10;
@@ -135,6 +136,7 @@ describe("native Freeze card", () => {
     expect(enemy.stun).toBeGreaterThan(0);
     expect(hidden.burrow?.phase).toBe("hidden");
     expect(hidden.stun).toBeGreaterThan(0);
+    expect(hidden.hp).toBe(hidden.maxHp - 148);
     battle.players.red.hand[0] = "goblins";
     battle.players.red.elixir = 10;
     expect(battle.play("red", 0, 11.5, 10).ok).toBe(true);

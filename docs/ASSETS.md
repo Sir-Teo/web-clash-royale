@@ -203,6 +203,17 @@ Horizontal offsets flip to the right of the center line. The browser interprets 
 
 The AI checks the eight unique sites against target preferences. Rules 80 and earlier preserve the old five-tile disk and random positions. Peer and replay state retain the next action index for each independent current cast.
 
+## Lightning and Freeze in rules 82
+
+The [source manifest](../reference/client/apk-strike-manifest.json) covers the package spell rows, linked area effects, projectile and buff data. The [settings](../src/game/apk-strike-settings.json) use the common tournament multiplier of 256%. Damage is rounded down after scaling. Lightning uses the signed tower modifier with upward rounding. Freeze has a separate base value for towers.
+
+| Spell | Normal damage | Crown Tower damage | Timing |
+|---|---:|---:|---|
+| Lightning | 1,057 per strike | 265 per strike | 0.5, 1.0 and 1.5 seconds |
+| Freeze | 148 | 38 | One hit on activation, 3.5 seconds frozen |
+
+Lightning selects the highest current HP inside 3.5 tiles, excluding previous targets. The browser treats the last deadline as inclusive and applies each hit on selection, without a separate vertical travel delay. At 30 ticks per second that gives ticks 15, 30 and 45. Rules 81 and earlier keep ticks 15, 29 and 43 and the old tower calculation. Freeze captures eligible enemies inside three tiles, including hidden Teslas. A shield absorbs a breaking hit. Enemies entering later take no damage or stun from that cast.
+
 ## Replacement audio
 
 The optional importer rebuilds Ogg Vorbis streams from the three local sound banks. It preserves the encoded audio packets. The browser selects samples by event seed and uses its own gain, timing and voice limits. It plays the Furnace deployment, attack, impact, summon and death cues and the Heal Spirit deployment voice. The squad uses one deployment cue and three variants each for launch and melee. Death cues reuse the single Musketeer profile. Movement loops and unused dummy streams stay out of the bundle.

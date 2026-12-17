@@ -233,7 +233,7 @@ test("spell details describe their actual damage, allegiance and timed effects",
     ],
     [
       "freeze",
-      { Effect: "Freeze", Duration: "5.5 s", "Hidden Tesla": "Affected" },
+      { Effect: "Freeze", Duration: "3.5 s", Damage: "148", "Crown Tower damage": "38", "Hidden Tesla": "Affected" },
     ],
     [
       "poison",
@@ -273,7 +273,7 @@ test("spell details describe their actual damage, allegiance and timed effects",
       "CURRENT ARENA STATS",
     );
     await expect(page.locator('[data-card-stat="Area damage"]')).toHaveCount(0);
-    if (id === "rage" || id === "freeze")
+    if (id === "rage")
       await expect(page.locator('[data-card-stat="Damage"]')).toHaveCount(0);
     const overflow = await page
       .locator(".modal")

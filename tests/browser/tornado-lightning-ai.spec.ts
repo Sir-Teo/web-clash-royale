@@ -30,6 +30,7 @@ for (const variant of ["win", "preserve"]) {
       ["lightning", 46],
     ]);
     await page.locator("#second").click();
+    await page.locator("#tick").click();
     await expect.poll(async () => (await state()).winner).toBe("red");
     const accepted = await actions();
     expect(accepted.map((a: any) => [a.card, a.tick])).toEqual([
@@ -38,11 +39,12 @@ for (const variant of ["win", "preserve"]) {
     ]);
     expect(accepted[1].x).toBeGreaterThan(13.25);
     const result = await state();
-    expect(result.time).toBeCloseTo(89 / 30, 8);
+    expect(result.time).toBeCloseTo(91 / 30, 8);
     expect(result.crowns.red).toBe(3);
     expect(result.reason).toBe("King Tower destroyed");
     const giant = result.entities.find((e: any) => e.card === "giant");
-    expect(giant.hp).toBe(400);
+    // The final bolt now lands after the first Tornado damage pulse.
+    expect(giant.hp).toBe(400 - 47);
     expect(giant.x).toBeGreaterThan(13.25);
     expect(
       JSON.parse((await diagnostic.getAttribute("data-attack-impacts"))!)

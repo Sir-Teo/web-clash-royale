@@ -176,6 +176,10 @@ for (const [version, id, name, cost, portrait] of [
   [80, "electro-wizard", "Electro Wizard", 4, "portrait-electro-wizard.webp"],
   [80, "graveyard", "Graveyard", 5, "portrait-graveyard.webp"],
   [81, "graveyard", "Graveyard", 5, "portrait-graveyard.webp"],
+  [81, "lightning", "Lightning", 6, "portrait-lightning.webp"],
+  [82, "lightning", "Lightning", 6, "portrait-lightning.webp"],
+  [81, "freeze", "Freeze", 4, "portrait-freeze.webp"],
+  [82, "freeze", "Freeze", 4, "portrait-freeze.webp"],
   [79, "tesla", "Tesla", 4, "portrait-tesla.webp"],
   [73, "three-musketeers", "Three Musketeers", 9, "portrait-three-musketeers-rework.webp"],
 ] as const) {
@@ -198,7 +202,17 @@ for (const [version, id, name, cost, portrait] of [
     await expect(page.locator(".detail-art.native-card-ready text"))
       .toHaveText([String(cost), name, "Level 11"]);
     await expect(page.locator(`.detail-art image[href$="${portrait}"]`)).toHaveCount(1);
-    if (id === "graveyard") {
+    if (id === "lightning") {
+      await expect(page.locator('[data-card-stat="Damage per strike"] b')).toHaveText(version === 81 ? "1,378" : "1,057");
+      await expect(page.locator('[data-card-stat="Crown Tower damage"] b')).toHaveText(version === 81 ? "552" : "265");
+      await expect(page.locator('[data-card-stat="Strike interval"] b')).toHaveText(version === 81 ? "0.46 s" : "0.5 s");
+    } else if (id === "freeze") {
+      await expect(page.locator('[data-card-stat="Duration"] b')).toHaveText(version === 81 ? "5.5 s" : "3.5 s");
+      if (version === 82) {
+        await expect(page.locator('[data-card-stat="Damage"] b')).toHaveText("148");
+        await expect(page.locator('[data-card-stat="Crown Tower damage"] b')).toHaveText("38");
+      } else await expect(page.locator('[data-card-stat="Damage"]')).toHaveCount(0);
+    } else if (id === "graveyard") {
       await expect(page.locator('[data-card-stat="Duration"] b')).toHaveText(version === 80 ? "10 s" : "9 s");
       await expect(page.locator('[data-card-stat="Radius"] b')).toHaveText(version === 80 ? "5 tiles" : "4 tiles");
       await expect(page.locator('[data-card-stat="First spawn"] b')).toHaveText(version === 80 ? "1.5 s" : "2.2 s");
@@ -279,7 +293,7 @@ for (const [version, id, name, cost, portrait] of [
       await expect(page.locator('[data-card-stat="Lifetime"]')).toHaveCount(version === 71 ? 1 : 0);
       await expect(page.locator('[data-card-stat="Spawns"] b')).toHaveText(version === 71 ? "2 Fire Spirits" : "1 Fire Spirit");
     }
-    if (id === "graveyard" || id === "arrows" || id === "electro-wizard" || id === "mortar" || id === "bomb-tower" || id === "x-bow")
+    if (["freeze", "lightning", "graveyard", "arrows", "electro-wizard", "mortar", "bomb-tower", "x-bow"].includes(id))
       await page.screenshot({ path: info.outputPath(`${id}-rules-${version}.png`), animations: "disabled" });
   });
 }

@@ -28,6 +28,9 @@ for (const scene of ["out", "race", "in"])
         .toBeGreaterThan(before + 0.99);
       if (i < 2) expect(await actions()).toEqual([]);
     }
+    expect((await state()).areas.find((a: any) => a.card === "lightning").struck).toHaveLength(2);
+    await page.locator("#tick").click();
+    await expect.poll(async () => (await state()).time).toBeCloseTo(91 / 30, 8);
     const inward = scene === "in";
     expect(
       (await actions()).map((a: any) => ({ card: a.card, tick: a.tick })),
@@ -36,8 +39,8 @@ for (const scene of ["out", "race", "in"])
     expect(result.winner).toBeNull();
     expect(result.kings.find((e: any) => e.team === "red").hp).toBeCloseTo(
       inward
-        ? 600 - CARD_MAP.lumberjack.damage
-        : 600 - 552,
+        ? 350 - CARD_MAP.lumberjack.damage
+        : 350 - 265,
     );
     const giant = result.entities.find(
       (e: any) => e.team === "red" && e.card === "giant",
@@ -52,9 +55,8 @@ for (const scene of ["out", "race", "in"])
       const hand = JSON.parse((await output.getAttribute("data-ai-spells"))!);
       expect(hand.hand).toContain("rocket");
     }
-    expect(
-      result.areas.find((a: any) => a.card === "lightning").struck,
-    ).toHaveLength(3);
+    expect(result.areas.some((a: any) => a.card === "lightning")).toBe(false);
+    expect(JSON.parse((await output.getAttribute("data-attack-impacts"))!).lightning).toBe(3);
     if (scene === "out")
       await page.screenshot({
         path: info.outputPath("ai-lightning-blocker-pull.png"),
@@ -106,7 +108,10 @@ for (const scene of ["early", "shield", "late"])
     } else if (scene === "shield") {
       const remaining = result.entities.filter((e: any) => e.team === "blue");
       expect(remaining).toHaveLength(2);
-      for (const body of remaining) expect(body.hp).toBe(200);
+      // On tick 75 the first bolt breaks a shield before Freeze lands.
+      // The other shield absorbs Freeze and the next bolt finishes the shield.
+      expect(remaining.map((body: any) => body.hp).sort((a: number, b: number) => a - b))
+        .toEqual([200 - 148, 200]);
     }
     if (scene === "early")
       await page.screenshot({
@@ -144,9 +149,11 @@ for (const card of ["freeze", "tornado"])
         .toBeGreaterThan(before + 0.99);
       expect(await actions()).toEqual([]);
     }
+    await page.locator("#tick").click();
+    await expect.poll(async () => (await state()).time).toBeCloseTo(91 / 30, 8);
     const result = await state();
     expect(result.winner).toBeNull();
-    expect(result.kings.find((e: any) => e.team === "red").hp).toBe(300 - CARD_MAP.lumberjack.damage);
+    expect(result.kings.find((e: any) => e.team === "red").hp).toBe(260 - CARD_MAP.lumberjack.damage);
     expect(result.entities.filter((e: any) => e.team === "red")).toEqual([]);
     const hand = JSON.parse((await output.getAttribute("data-ai-spells"))!);
     expect(hand.hand).toContain(card);
@@ -386,11 +393,12 @@ for (const card of ["rage", "freeze", "poison"] as const)
     expect(await state()).toEqual(frozen);
     await step();
     await step();
+    expect((await state()).areas.filter((a: any) => a.card === card)).toHaveLength(1);
     await step();
     expect((await state()).actions).toHaveLength(1);
     expect(
       (await state()).areas.filter((a: any) => a.card === card),
-    ).toHaveLength(1);
+    ).toHaveLength(card === "freeze" ? 0 : 1);
     expect(errors).toEqual([]);
   });
 

@@ -416,7 +416,7 @@ test("AI uses a nonlethal Zap to turn Lightning's last pulse into a King win", a
     "lightning",
     "zap",
   ]);
-  expect((await state()).time).toBe(3.9);
+  expect((await state()).time).toBeCloseTo(119 / 30, 8);
   expect((await state()).reason).toBe("King Tower destroyed");
   expect((await state()).crowns.red).toBe(3);
   expect((await state()).entities).toEqual([]);

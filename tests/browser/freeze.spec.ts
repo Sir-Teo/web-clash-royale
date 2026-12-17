@@ -140,7 +140,7 @@ test("native Freeze covers both teams, holds on pause and clears with the area",
     path: info.outputPath("native-freeze-active.png"),
     fullPage: true,
   });
-  for (let i = 0; i < 4; i++) await page.locator("#second").click();
+  for (let i = 0; i < 2; i++) await page.locator("#second").click();
   await expect.poll(async () => (await areas()).length).toBe(2);
   await page.locator("#second").click();
   await expect.poll(async () => (await areas()).length).toBe(0);

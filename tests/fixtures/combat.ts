@@ -523,10 +523,10 @@ function setup() {
     }
   } else if (scenario.startsWith("ai-lightning-pull-")) {
     const king = battle.entities.find((e) => e.team === "red" && e.king)!;
-    Object.assign(king, { hp: 600, active: true, cooldown: 3 });
+    Object.assign(king, { hp: 350, active: true, cooldown: 3 });
     const inward = scenario.endsWith("in"), race = scenario.endsWith("race");
     if (race) battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 48;
-    for (const [x, hp, card] of [[8, 900, "knight"], [10, 800, "knight"], [13.25 + (inward ? 0.3 : -0.3), 400, "giant"]] as const)
+    for (const [x, hp, card] of [[8, 900, "knight"], [10, 800, "knight"], [13.25 + (inward ? 0.3 : -0.3), 250, "giant"]] as const)
       for (const e of unit(card, "red", x, king.y)) Object.assign(e, { hp, active: false });
     for (const e of unit("lumberjack", "blue", king.x, king.y + 2)) Object.assign(e, { hp: 200, deploy: 2.3 });
     battle.players.red.hand = race ? ["rocket", "freeze", "pekka", "pekka"] : ["freeze", "pekka", "pekka", "pekka"];
@@ -546,7 +546,7 @@ function setup() {
     battle.entities = battle.entities.filter((e) => !(e.team === "red" && e.kind === "tower" && !e.king));
     battle.players.blue.crowns = 2;
     const king = battle.entities.find((e) => e.team === "red" && e.king)!;
-    Object.assign(king, { hp: 300, active: true, cooldown: 3 });
+    Object.assign(king, { hp: 260, active: true, cooldown: 3 });
     for (const [x, hp, card] of [[8, 900, "knight"], [10, 800, "knight"], [10, 250, "giant"]] as const)
       for (const e of unit(card, "red", x, king.y))
         Object.assign(e, { hp, active: false });
@@ -611,7 +611,7 @@ function setup() {
     battle.players.red.elixir = 6;
   } else if (scenario.startsWith("ai-tornado-lightning-")) {
     const king = battle.entities.find((e) => e.team === "blue" && e.king)!;
-    king.hp = 300;
+    king.hp = 250;
     const preserve = scenario.endsWith("preserve");
     if (preserve)
       for (const [card, x, y] of [["wizard", 12.2, 27.5], ["witch", 12.2, 31.3], ["musketeer", 11, 29.5]] as const)
@@ -680,7 +680,7 @@ function setup() {
       for (const [card, x, y] of [["wizard", 4, 9], ["witch", 6, 9], ["musketeer", 5, 11]] as [CardId, number, number][])
         for (const e of unit(card, "blue", x, y)) Object.assign(e, { active: false, speed: 0 });
     } else {
-      battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 400;
+      battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 250;
       battle.entities.find((e) => e.team === "red" && e.king)!.hp = 100;
     }
     battle.players.red.hand = scenario === "ai-lightning" ? ["lightning", "pekka", "pekka", "pekka"] : ["mirror", "lightning", "pekka", "pekka"];

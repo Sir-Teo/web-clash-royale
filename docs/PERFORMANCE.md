@@ -38,6 +38,12 @@ This document summarizes the performance architecture across simulation, AI, net
 
 ## Verified benchmarks
 
+### Rules 82 Lightning targeting
+
+On static boards the planner computes the strike schedule once per decision, then reuses it across candidate centers. It skips per-center area copies when no other damage can change target order. For moving targets it keys plans by aim point and tests each projected position directly, without copying an entire entity for every range check.
+
+A Node benchmark evaluated 64 centers against 24 Knights and the towers. Median time per batch fell from 0.0425 to 0.0244 ms for a single spell and from 0.182 to 0.162 ms with another friendly Lightning active. Both versions used rules 82. The comparison alternated 13 batches of each implementation and checked target, damage and timing checksums. These are targeting costs, separate from whole-frame timings.
+
 ### Rules 81 portrait loading and replay endings
 
 The card library preloads the current 74 portraits through the shared four-image decode queue. The three superseded portraits total 109,618 compressed bytes. The offline cache retains them for old recordings, and rendering a historical hand requests the corresponding portrait on demand.
