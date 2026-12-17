@@ -62,6 +62,11 @@ for (const viewer of ["blue", "red"] as const)
         ),
       { replay, key, viewer },
     );
+    // After a hot reload Vite adds a timestamp to imports. Instrument the
+    // actual module used by this page, including its query string.
+    const engine = page.waitForRequest(
+      (request) => new URL(request.url()).pathname === "/src/game/battle-core.ts",
+    );
     await page.goto("/");
     await page.waitForFunction(() => !!(window as any).__arena);
     const before = await page.evaluate((key) => localStorage.getItem(key), key);
@@ -71,8 +76,7 @@ for (const viewer of ["blue", "red"] as const)
       .getByRole("button", { name: "Pause replay", exact: true })
       .click();
     await page.locator("#replay-speed").click();
-    await page.evaluate(async () => {
-      const modulePath = "/src/game/battle-core.ts";
+    await page.evaluate(async (modulePath) => {
       const { Battle } = await import(modulePath);
       const original = Battle.prototype.step;
       (window as any).__scrubSteps = 0;
@@ -80,7 +84,7 @@ for (const viewer of ["blue", "red"] as const)
         (window as any).__scrubSteps++;
         return original.call(this);
       };
-    });
+    }, (await engine).url());
     const startingTick = Math.round((await state(page)).time / rules.STEP);
     const steps = () => page.evaluate(() => (window as any).__scrubSteps);
     const wanted = (tick: number) => {
