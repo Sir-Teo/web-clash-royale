@@ -157,6 +157,21 @@ test("combines live search and filters, shows opponents and clears an empty resu
   expect(errors).toEqual([]);
 });
 
+test("reuses filtered rows without losing their original recording or controls", async ({ page }) => {
+  await open(page);
+  const search = page.locator("#history-search");
+  const row = page.locator('[data-history-index="1"]');
+  const initial = await row.elementHandle();
+  await search.fill("royal");
+  await expect(row).toHaveCount(0);
+  await search.fill("élodie");
+  await expect(row).toHaveCount(1);
+  expect(await row.evaluate((current, old) => current === old, initial)).toBe(true);
+  await row.getByRole("button", { name: /View battle details/ }).click();
+  await expect(page.getByRole("heading", { name: "Battle details" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toContainText("<b>Élodie & King</b>");
+});
+
 test("returns from nested details to the same filtered row, focus and scroll position", async ({
   page,
 }) => {

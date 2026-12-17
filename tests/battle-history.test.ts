@@ -152,6 +152,19 @@ describe("battle log browsing", () => {
     ]);
   });
 
+  it("indexes names only for records reached by text search and preserves field boundaries", () => {
+    const index = new Map<RecordEntry, string>();
+    const saved = [record({ playerName: "Ann", opponent: "Abe" }), record({ winner: "draw" })];
+    expect(historyMatches(saved, { search: " !! " }, index)).toHaveLength(2);
+    expect(index.size).toBe(0);
+    expect(historyMatches(saved, { search: "anna", result: "blue" }, index)).toEqual([]);
+    expect(index.size).toBe(1);
+    expect(historyMatches(saved, { search: "Ann Abe" }, index)).toEqual([{ record: saved[0], index: 0 }]);
+    expect(index.size).toBe(2);
+    const updated = record({ opponent: "New King" });
+    expect(historyMatches([updated], { search: "New" }, index)).toEqual([{ record: updated, index: 0 }]);
+  });
+
   it("handles an empty history", () => {
     expect(
       historyMatches([], { search: "giant", result: "red", type: "practice" }),

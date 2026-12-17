@@ -23,6 +23,16 @@ const searchable = (text: string) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, "");
 
+// A separator preserves field boundaries even for punctuation-free queries.
+function searchText(record: RecordEntry) {
+  const { replay } = record;
+  const cards = cardsForRules(replay.version);
+  const fields = [record.playerName ?? "", record.opponent ?? "Royal Trainer"];
+  for (const id of replay.deck) fields.push(cards[id].name);
+  for (const id of replay.enemyDeck) fields.push(cards[id].name);
+  return fields.map(searchable).join("\0");
+}
+
 /** Keep original positions: filtered rows must still open the correct recording. */
 export function historyMatches(
   history: readonly RecordEntry[],
@@ -32,23 +42,27 @@ export function historyMatches(
     mode = "all",
     type = "all",
   }: Partial<HistoryQuery> = {},
+  // The open log owns the index. Closing it releases the names and decks.
+  index?: Map<RecordEntry, string>,
 ) {
-  const terms = search.split(/\s+/u).map(searchable).filter(Boolean);
-  return history.flatMap((record, index) => {
+  const terms = search ? search.split(/\s+/u).map(searchable).filter(Boolean) : [];
+  const matches: { record: RecordEntry; index: number }[] = [];
+  for (let i = 0; i < history.length; i++) {
+    const record = history[i];
     if (
       (result !== "all" && record.winner !== result) ||
       (mode !== "all" && record.mode !== mode) ||
       (type !== "all" && battleType(record) !== type)
-    )
-      return [];
-    const fields = [
-      record.playerName ?? "",
-      record.opponent ?? "Royal Trainer",
-      ...record.replay.deck.map((id) => cardsForRules(record.replay.version)[id].name),
-      ...record.replay.enemyDeck.map((id) => cardsForRules(record.replay.version)[id].name),
-    ].map(searchable);
-    return terms.every((term) => fields.some((field) => field.includes(term)))
-      ? [{ record, index }]
-      : [];
-  });
+    ) continue;
+    if (terms.length) {
+      let text = index?.get(record);
+      if (text === undefined) {
+        text = searchText(record);
+        index?.set(record, text);
+      }
+      if (!terms.every(term => text.includes(term))) continue;
+    }
+    matches.push({ record, index: i });
+  }
+  return matches;
 }

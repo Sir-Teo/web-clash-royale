@@ -3886,43 +3886,54 @@ function rememberHistoryPosition(focus: string) {
     viewport: modalViewport(),
   };
 }
-function renderHistoryMatches() {
-  if (!profile.history.length) return;
-  const matches = historyMatches(profile.history, historyQuery);
-  $("#history-count").textContent =
-    `Showing ${matches.length} of ${profile.history.length} saved ${profile.history.length === 1 ? "battle" : "battles"}.`;
-  $<HTMLButtonElement>("#clear-history-filters").disabled =
-    !historyQuery.search &&
-    historyQuery.result === "all" &&
-    historyQuery.mode === "all" &&
-    historyQuery.type === "all";
-  $(".history-list").innerHTML = matches.length
-    ? matches
-        .map(
-          ({ record: r, index: i }) =>
-            `<div class="history-entry" data-history-index="${i}"><span class="history-outcome ${r.winner === "blue" ? "win" : r.winner === "draw" ? "draw" : "loss"}">${icon(r.winner === "blue" ? "trophy" : r.winner === "draw" ? "equal" : "swords")}</span><div><b>${r.winner === "blue" ? "Victory" : r.winner === "draw" ? "Draw" : "Defeat"} <small>vs ${esc(r.opponent ?? "Royal Trainer")}</small></b><span class="history-record-meta"><span>${recordModeName(r)}</span><span><time datetime="${esc(r.date)}">${new Date(r.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time> · <span class="history-duration">${clock(r.replay.duration * STEP)} played</span></span></span></div><strong aria-label="Your crowns ${r.crowns[0]}, opponent crowns ${r.crowns[1]}">${r.crowns[0]} – ${r.crowns[1]}</strong><div class="history-actions"><button class="secondary-button" data-match-details="${i}" aria-label="View battle details against ${esc(r.opponent ?? "Royal Trainer")}">${icon("layers-2")} Details</button><button class="secondary-button" data-replay="${i}" aria-label="Replay battle against ${esc(r.opponent ?? "Royal Trainer")}">${icon("play")} Replay</button></div></div>`,
-        )
-        .join("")
-    : `<div class="history-no-results"><h3>No battles match these filters.</h3><p>Try another opponent or card, or clear the filters.</p></div>`;
-  $(".history-list").scrollTop = 0;
-  document
-    .querySelectorAll<HTMLButtonElement>("[data-replay]")
-    .forEach((button) => {
-      button.onclick = () => {
-        rememberHistoryPosition(`[data-replay="${button.dataset.replay}"]`);
-        playReplay(profile.history[Number(button.dataset.replay)]);
-      };
-    });
-  document
-    .querySelectorAll<HTMLButtonElement>("[data-match-details]")
-    .forEach((button) => {
-      button.onclick = () => {
-        rememberHistoryPosition(
-          `[data-match-details="${button.dataset.matchDetails}"]`,
-        );
-        showMatchDetails(Number(button.dataset.matchDetails));
-      };
-    });
+function sameRecording(a: RecordEntry, b: RecordEntry) {
+  // A deck edit or a replay normally retains the same record objects.
+  // Only reloaded saves with matching metadata need a full comparison.
+  return a === b || (a.id === b.id && a.date === b.date && JSON.stringify(a) === JSON.stringify(b));
+}
+
+function historyRow(r: RecordEntry, i: number) {
+  const row = document.createElement("div");
+  row.className = "history-entry";
+  row.dataset.historyIndex = String(i);
+  row.innerHTML = `<span class="history-outcome ${r.winner === "blue" ? "win" : r.winner === "draw" ? "draw" : "loss"}">${icon(r.winner === "blue" ? "trophy" : r.winner === "draw" ? "equal" : "swords")}</span><div><b>${r.winner === "blue" ? "Victory" : r.winner === "draw" ? "Draw" : "Defeat"} <small>vs ${esc(r.opponent ?? "Royal Trainer")}</small></b><span class="history-record-meta"><span>${recordModeName(r)}</span><span><time datetime="${esc(r.date)}">${new Date(r.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time> · <span class="history-duration">${clock(r.replay.duration * STEP)} played</span></span></span></div><strong aria-label="Your crowns ${r.crowns[0]}, opponent crowns ${r.crowns[1]}">${r.crowns[0]} – ${r.crowns[1]}</strong><div class="history-actions"><button class="secondary-button" data-match-details="${i}" aria-label="View battle details against ${esc(r.opponent ?? "Royal Trainer")}">${icon("layers-2")} Details</button><button class="secondary-button" data-replay="${i}" aria-label="Replay battle against ${esc(r.opponent ?? "Royal Trainer")}">${icon("play")} Replay</button></div>`;
+  row.querySelector<HTMLButtonElement>("[data-replay]")!.onclick = () => {
+    rememberHistoryPosition(`[data-replay="${i}"]`);
+    playReplay(r);
+  };
+  row.querySelector<HTMLButtonElement>("[data-match-details]")!.onclick = () => {
+    rememberHistoryPosition(`[data-match-details="${i}"]`);
+    showMatchDetails(i);
+  };
+  return row;
+}
+
+function historyRenderer() {
+  const list = $(".history-list");
+  const count = $("#history-count");
+  const clear = $<HTMLButtonElement>("#clear-history-filters");
+  const rows: HTMLElement[] = [];
+  const index = new Map<RecordEntry, string>();
+  const empty = document.createElement("div");
+  empty.className = "history-no-results";
+  empty.innerHTML = "<h3>No battles match these filters.</h3><p>Try another opponent or card, or clear the filters.</p>";
+  return () => {
+    const matches = historyMatches(profile.history, historyQuery, index);
+    clear.disabled =
+      !historyQuery.search &&
+      historyQuery.result === "all" &&
+      historyQuery.mode === "all" &&
+      historyQuery.type === "all";
+    const visible = matches.length
+      ? matches.map(({ record, index: i }) => rows[i] ??= historyRow(record, i))
+      : [empty];
+    list.scrollTop = 0;
+    if (list.childElementCount === visible.length && visible.every((node, i) => list.children[i] === node))
+      return;
+    count.textContent =
+      `Showing ${matches.length} of ${profile.history.length} saved ${profile.history.length === 1 ? "battle" : "battles"}.`;
+    list.replaceChildren(...visible);
+  };
 }
 function showHistory() {
   const modeOptions = Object.entries(modeNames)
@@ -3938,6 +3949,7 @@ function showHistory() {
     true,
   );
   if (profile.history.length) {
+    const renderHistoryMatches = historyRenderer();
     const search = $<HTMLInputElement>("#history-search");
     const result = $<HTMLSelectElement>("#history-result");
     const mode = $<HTMLSelectElement>("#history-mode");
@@ -3975,16 +3987,15 @@ function showHistory() {
   if (document.querySelector("#history-battle"))
     $("#history-battle").onclick = () => closeModal();
   if (historyReturn) {
-    const unchanged =
-      JSON.stringify(historyReturn.records) === JSON.stringify(profile.history);
+    const { records } = historyReturn;
+    const unchanged = records.length === profile.history.length &&
+      records.every((record, i) => sameRecording(record, profile.history[i]));
     let focus = historyReturn.focus;
     const row = /^\[(data-match-details|data-replay)="(\d+)"\]$/.exec(focus);
     if (!unchanged && row) {
       // Legacy IDs can repeat. Match the captured recording, never just its ID.
-      const original = historyReturn.records[Number(row[2])];
-      const index = profile.history.findIndex(
-        (record) => JSON.stringify(record) === JSON.stringify(original),
-      );
+      const original = records[Number(row[2])];
+      const index = original ? profile.history.findIndex(record => sameRecording(record, original)) : -1;
       focus = index < 0 ? "#history-search" : `[${row[1]}="${index}"]`;
     }
     const target =
