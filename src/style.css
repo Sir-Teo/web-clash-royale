@@ -57,6 +57,9 @@ button svg {
 }
 button:focus-visible,
 a:focus-visible,
+summary:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
 input:focus-visible {
   outline: 3px solid #86d9ff;
   outline-offset: 4px;
@@ -1724,7 +1727,7 @@ kbd {
   font-size: 14px;
 }
 .collection-label span {
-  font-size: 8px;
+  font-size: 11px;
   color: #829ab7;
 }
 .search-input {
@@ -2037,9 +2040,9 @@ kbd {
 }
 .field-label {
   display: block;
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 1px;
-  color: #90a6c1;
+  color: #bdd3ed;
   font-weight: 900;
   margin-bottom: 9px;
 }
@@ -2049,7 +2052,7 @@ kbd {
   border: 1px solid #ffffff18;
   border-radius: 8px;
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   color: #edf3f8;
   padding: 13px 15px;
   margin-bottom: 20px;
@@ -2074,31 +2077,35 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 19px 0;
+  padding: 12px 0;
   border-bottom: 1px solid #ffffff09;
   gap: 12px;
 }
-.setting-row > div {
+.setting-row > :first-child {
   display: flex;
   align-items: center;
   gap: 13px;
 }
-.setting-row > div > svg {
+.setting-row > :first-child > svg {
   width: 19px;
   color: #91a7c2;
 }
-.setting-row > div > span {
+.setting-row > :first-child > span {
   display: flex;
   flex-direction: column;
   gap: 5px;
 }
+label.setting-row {
+  cursor: pointer;
+}
 .setting-row b {
-  font-size: 12px;
+  font-size: 14px;
   color: #c5d4e4;
 }
 .setting-row small {
-  font-size: 9px;
-  color: #7e98b6;
+  font-size: 12px;
+  color: #b3cce6;
+  line-height: 1.4;
 }
 .fullscreen-setting {
   scroll-margin-block: 8px;
@@ -2163,8 +2170,9 @@ kbd {
   gap: 8px;
   align-items: center;
   margin: 25px 0;
-  color: #819eb7;
-  font-size: 10px;
+  color: #b3cce6;
+  line-height: 1.4;
+  font-size: 12px;
 }
 .save-note svg {
   width: 17px;
@@ -2583,7 +2591,7 @@ kbd {
   margin: 2px 0 6px;
 }
 .help-steps p {
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.7;
   color: #8fa5c0;
 }
@@ -2595,8 +2603,8 @@ kbd {
   padding: 16px;
   background: #10253a66;
   border-radius: 8px;
-  font-size: 9px;
-  color: #93aac2;
+  font-size: 12px;
+  color: #bfd4eb;
 }
 .keyboard-help kbd {
   height: 19px;
@@ -2624,8 +2632,8 @@ kbd {
 }
 .about-content small {
   display: block;
-  font-size: 9px;
-  color: #718daa;
+  font-size: 12px;
+  color: #abc4dd;
   line-height: 1.8;
   margin-top: 25px;
 }
@@ -3330,12 +3338,6 @@ kbd {
   body:not(.in-battle) .toast {
     bottom: calc(78px + env(safe-area-inset-bottom, 0px));
   }
-  .setting-row small {
-    font-size: 8px;
-  }
-  .save-note {
-    font-size: 9px;
-  }
   .help-steps {
     gap: 20px;
   }
@@ -3968,10 +3970,6 @@ body.in-replay {
   .help-steps p,
   .about-content p {
     font-size: 13px;
-  }
-  .keyboard-help,
-  .about-content small {
-    font-size: 11px;
   }
 }
 @media (max-width: 360px) {

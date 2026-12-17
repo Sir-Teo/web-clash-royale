@@ -47,7 +47,18 @@ test("settings expose named audio controls with independent 44-pixel touch targe
       .getByRole("dialog")
       .evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth + 1),
   ).toBe(true);
-  await sound.check();
+  const soundNote = page.locator("#sound-setting-note");
+  await expect(sound).toHaveAccessibleDescription(await soundNote.innerText());
+  await expect(soundNote).toHaveCSS("font-size", "12px");
+  await soundNote.click();
+  await expect(sound).toBeChecked();
+  await page.locator(".display-settings summary").click();
+  const smooth = page.locator("#smooth-edges");
+  const enabled = await smooth.isChecked();
+  await page.locator("#smooth-edges-note").click();
+  expect(await smooth.isChecked()).toBe(!enabled);
+  await smooth.setChecked(enabled);
+  await page.locator(".display-settings summary").click();
   await music.check();
   await sound.uncheck();
   await expect(sound).not.toBeChecked();
