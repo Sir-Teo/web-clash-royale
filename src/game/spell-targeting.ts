@@ -176,11 +176,11 @@ export function damageSpellTarget(
   const enemies: Entity[] = [];
   let enemyKing: Entity | undefined;
   let hasApproachRunner = false;
-  let alliedKing: Entity | undefined;
+  let kingId: number | undefined;
   for (let i = 0; i < entities.length; i++) {
     const e = entities[i];
     if (e.hp <= 0) continue;
-    if (e.king && e.team === team) alliedKing = e;
+    if (e.king && e.team === team) kingId = e.id;
     if (
       !hasApproachRunner &&
       (e.card === "hog-rider" || e.card === "balloon") &&
@@ -201,7 +201,6 @@ export function damageSpellTarget(
   }
   if (enemies.length === 0) return;
   // Skip the defensive projection when no attack can reach our King.
-  const kingId = alliedKing?.id;
   const canInterrupt = card === "zap" && kingId !== undefined &&
     (kingDefense ? kingDefense.threats.length > 0 : enemies.some(e =>
       e.inferno?.target === kingId || e.pendingAttack?.target === kingId ||
@@ -227,6 +226,11 @@ export function damageSpellTarget(
           boosted,
         )
       : undefined;
+  // Zap has the same arrival tick at every distance. If a direct hit on
+  // the enemy King loses the race, no midpoint can improve on this rescue.
+  // Overtime and tiebreaks still need the full tower search below.
+  if (rescue && !finisher &&
+      (!race || !enemyKing || race.stepAt(enemyKing) > kingDeadline)) return rescue;
   const waves = directWaves(card, rulesVersion);
   const gap = waves > 1 ? impactSteps(waveGap(rulesVersion)) : 0;
   const castStep = (point: Point) =>
