@@ -38,6 +38,12 @@ This document summarizes the performance architecture across simulation, AI, net
 
 ## Verified benchmarks
 
+### Rules 84 Tornado targeting
+
+The AI skips placement search when the combined damage and best possible control value cannot cover the cost. A threatened King or a possible match finish keeps the search active. The planner computes the tower damage bound only when it considers Tornado.
+
+A Node 24.24.0 comparison against commit `f4cd7c7b` returned the same decisions and coordinates for 512 generated boards, including 242 casts. Median time per targeting call fell from 0.34 to 0.24 µs for one Giant and from 1.01 to 0.36 µs for four Giants outside tower pressure. Four Wizards that justified a cast took 1.19 µs in both runs. The benchmark alternated method order, discarded three warmup batches and timed 13 batches of 3,000 calls for one body or 1,500 for four.
+
 ### Rules 83 Poison forecasts
 
 For stationary targets the planner derives hit deadlines from the next contact, last refresh and any existing damage clock. It only needs scratch space for matching timers when several casts overlap. Moving forecasts still check contact along the path.

@@ -203,12 +203,6 @@ Horizontal offsets flip to the right of the center line. The browser interprets 
 
 The AI checks the eight unique sites against target preferences. Rules 80 and earlier preserve the old five-tile disk and random positions. Peer and replay state retain the next action index for each independent current cast.
 
-## Poison in rules 83
-
-The [cloud manifest](../reference/client/apk-cloud-manifest.json) ties the [imported values](../src/game/apk-cloud-settings.json) to package 17.456.261206. Poison lasts eight seconds and samples a 3.5-tile radius every 250 ms. At level 11 each one-second tick deals 92 damage to troops and buildings or 20 to Crown Towers. The one-second status slows movement by 15%. Consecutive contacts with the same cast refresh its duration without resetting its damage timer.
-
-The browser interprets the offset as the deadline for the first contact. At 30 Hz the first sample falls on tick 8 and counts toward the damage clock. Continuous contact produces eight hits on ticks 37 through 247, including the retained hit after the area disappears. The stacking flag gives each cast its own damage clock. We apply a single movement penalty even on overlap. These timing and overlap choices still need a client capture for confirmation. Through rules 82, overlapping clouds share a timer and apply no movement penalty.
-
 ## Lightning and Freeze in rules 82
 
 The [source manifest](../reference/client/apk-strike-manifest.json) covers the package spell rows, linked area effects, projectile and buff data. The [settings](../src/game/apk-strike-settings.json) use the common tournament multiplier of 256%. Damage is rounded down after scaling. Lightning uses the signed tower modifier with upward rounding. Freeze has a separate base value for towers.
@@ -219,6 +213,18 @@ The [source manifest](../reference/client/apk-strike-manifest.json) covers the p
 | Freeze | 148 | 38 | One hit on activation, 3.5 seconds frozen |
 
 Lightning selects the highest current HP inside 3.5 tiles, excluding previous targets. The browser treats the last deadline as inclusive and applies each hit on selection, without a separate vertical travel delay. At 30 ticks per second that gives ticks 15, 30 and 45. Rules 81 and earlier keep ticks 15, 29 and 43 and the old tower calculation. Freeze captures eligible enemies inside three tiles, including hidden Teslas. A shield absorbs a breaking hit. Enemies entering later take no damage or stun from that cast.
+
+## Poison in rules 83
+
+The [cloud manifest](../reference/client/apk-cloud-manifest.json) ties the [imported values](../src/game/apk-cloud-settings.json) to package 17.456.261206. Poison lasts eight seconds and samples a 3.5-tile radius every 250 ms. At level 11 each one-second tick deals 92 damage to troops and buildings or 20 to Crown Towers. The one-second status slows movement by 15%. Consecutive contacts with the same cast refresh its duration without resetting its damage timer.
+
+The browser interprets the offset as the deadline for the first contact. At 30 Hz the first sample falls on tick 8 and counts toward the damage clock. Continuous contact produces eight hits on ticks 37 through 247, including the retained hit after the area disappears. The stacking flag gives each cast its own damage clock. We apply a single movement penalty even on overlap. These timing and overlap choices still need a client capture for confirmation. Through rules 82, overlapping clouds share a timer and apply no movement penalty.
+
+## Tornado in rules 84
+
+The [cloud settings](../src/game/apk-cloud-settings.json) describe a 5.5-tile radius, 1.05-second lifetime, 50 ms pulse interval and initial offset, 550 ms damage frequency and 360% attraction. Each damage event deals 84 at level 11 or 23 to a Crown Tower. The parent area controls the effect. Buildings take damage and remain stationary.
+
+The browser starts damage on the first contact deadline and uses a shared damage schedule within each cast. At 30 Hz this gives 21 pulls and damage on ticks 2 and 18. A body entering after tick 2 can take the second hit. Pull distance uses the troop’s base speed and caps travel at the center. These scheduling and movement choices are interpretations pending a client capture. Games through rules 83 retain the 3.05-second troop-only effect.
 
 ## Replacement audio
 
