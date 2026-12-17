@@ -21,7 +21,12 @@ npm run dev          # Local dev server (binds 0.0.0.0 for LAN/phone testing)
 npm run build        # Type-check, bundle, pack runtime artwork and build the offline worker
 npm start            # Preview production dist/ locally
 npm run check        # Vitest, browser test types and production build
+npm run test:local   # Full local release checks, including offline and browser tests
 ```
+
+GitHub Actions only builds and deploys Pages. Run tests locally before pushing. Install the browser engines once with `npx playwright install chromium webkit`. The release checks use localhost ports 5188 and 5189. Set `ARENA_TEST_WORKERS` to change the default of three browser workers.
+
+To run `npm run check` automatically before pushes to `main` in a fresh checkout, use `git config --local core.hooksPath .githooks`.
 
 ## Offline play and local progress
 

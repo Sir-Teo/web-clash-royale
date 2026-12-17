@@ -60,7 +60,8 @@ Rules 74 checks in `tests/apk-troop.test.ts` cover all 17 imported bodies, the t
 
 | Command | Scope |
 | --- | --- |
-| `npm run check` | Complete release gate: full isolated Vitest suite (`npm test`), TypeScript strict check (`tsc --noEmit`), Vite production build, offline service-worker manifest and packed artwork validation. |
+| `npm run test:local` | Run release checks locally, including the project check, cache upgrades, Pages subpath, interrupted downloads, desktop and phone gameplay, combat effects, practice and replay workflows. |
+| `npm run check` | Full isolated Vitest suite (`npm test`), TypeScript strict check (`tsc --noEmit`), Vite production build, offline service-worker manifest and packed artwork validation. |
 | `ARENA_REPLAY_SWEEP=1 npx playwright test tests/browser/replay-seeking.spec.ts` | Seek and resume every supported rules version in both perspectives, ten recordings per battle log. Versions 1–4 use old fixtures, 5 reuses the version 4 commands and later versions generate legal plays. The default run checks the first five and last two versions. |
 | `npm run assets:apk-battle -- "/path/to/package.xapk" --check` | Verify the 23 settings files and their manifests against a local 17.456.261206 package. |
 | `npm run assets:apk-sprites -- "/path/to/package.xapk" --check` | Verify the converted Heal Spirit, Furnace and Three Musketeers artwork and source hashes using the [art importer](ASSETS.md#heal-spirit-in-rules-71). |
