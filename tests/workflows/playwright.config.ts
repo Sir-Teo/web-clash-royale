@@ -29,6 +29,7 @@ export default defineConfig(common, {
     "**/keyboard-controls.spec.ts",
     "**/settings-*.spec.ts",
     "**/mobile-loading.spec.ts",
+    "**/lazy-features.spec.ts",
     "**/mirror-placement.spec.ts",
   ],
   webServer: Array.isArray(webServer)

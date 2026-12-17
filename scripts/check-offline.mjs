@@ -306,6 +306,9 @@ try {
     "HTML:",
     (await page.content()).slice(0, 200),
   );
+  await page.locator("#deck-preview [data-card-info]").first().click();
+  await page.locator(".card-detail").waitFor();
+  await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.locator("#battle-button").click();
   await page.locator("#hand .game-card").first().waitFor();
   await page.waitForFunction(
@@ -347,7 +350,7 @@ try {
       `Game requested assets outside its hosting path: ${[...misplaced].join(", ")}`,
     );
   console.log(
-    `Production offline reload, browser match worker, battle start, ${offlineMatchArt.size} animation/building/archived portrait files, ${nativeAudioPaths.length} native combat/death/music files and connection/emote/voice/font/quick chat passed.`,
+    `Production offline reload, browser match worker, card inspection, battle start, ${offlineMatchArt.size} animation/building/archived portrait files, ${nativeAudioPaths.length} native combat/death/music files and connection/emote/voice/font/quick chat passed.`,
   );
 } finally {
   await browser.close();

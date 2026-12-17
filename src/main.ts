@@ -7,25 +7,6 @@ import { exportFileName } from "./game/export-name";
 import { NativeConnectionWarning } from "./ui/connection";
 import { OfflineUpdates } from "./ui/offline-updates";
 import { ModalFocus } from "./ui/modal-focus";
-let cardDetailsFn: typeof import("./ui/card-details").cardDetails | null = null;
-let cardDetailsLoad: Promise<typeof import("./ui/card-details").cardDetails> | null =
-  null;
-function ensureCardDetails() {
-  if (cardDetailsFn) return Promise.resolve(cardDetailsFn);
-  if (!cardDetailsLoad) {
-    cardDetailsLoad = import("./ui/card-details").then(
-      (mod) => {
-        cardDetailsFn = mod.cardDetails;
-        return mod.cardDetails;
-      },
-      (err) => {
-        cardDetailsLoad = null;
-        throw err;
-      },
-    );
-  }
-  return cardDetailsLoad;
-}
 import { replayDeckUsage } from "./ui/replay-deck-usage";
 import { replayCardPlays } from "./ui/replay-card-plays";
 import { dailyPractice, recordedDailyDate, dailyPracticeResults } from "./ui/daily-practice";
@@ -168,24 +149,6 @@ import {
   replayComplete,
 } from "./game/replay-completion";
 import { Battle, STEP } from "./game/battle-core";
-let aiThink: ((battle: Battle) => void) | null = null;
-let aiLoad: Promise<void> | null = null;
-function ensureAI() {
-  if (aiThink || aiLoad) return aiLoad ?? Promise.resolve();
-  aiLoad = import("./game/ai")
-    .then((mod) => {
-      aiThink = mod.thinkAI;
-    })
-    .catch((error) => {
-      aiLoad = null;
-      console.warn("AI opponent module failed to load", error);
-    });
-  return aiLoad;
-}
-function runLazyAI(b: Battle) {
-  if (aiThink) aiThink(b);
-  else void ensureAI();
-}
 import { ReplayTimeline } from "./replay-playback-core";
 import { ReplaySeekQueue } from "./ui/replay-seek-queue";
 import {
@@ -594,6 +557,39 @@ const battleButtonEl = $<HTMLButtonElement>("#battle-button");
 const replaySideEl = $<HTMLButtonElement>("#replay-side");
 const keyboardDeployStatusEl = $("#keyboard-deployment-status");
 let modalRevision = 0;
+let thinkAI: typeof import("./game/ai").thinkAI | undefined;
+let cardDetails: typeof import("./ui/card-details").cardDetails | undefined;
+
+// Imports share the browser module cache. Only the latest request may open
+// a dialog or start a match, even if another screen appeared in the meantime.
+function loadForView<T>(promise: Promise<T>, label: string, open: (module: T) => void) {
+  const request = ++modalRevision;
+  const message = "Loading " + label + "…";
+  let notice: number | undefined;
+  const slow = window.setTimeout(() => {
+    if (request !== modalRevision) return;
+    toast(message);
+    notice = toastTimer;
+  }, 500);
+  const clearLoading = () => {
+    window.clearTimeout(slow);
+    if (notice !== undefined && notice === toastTimer) {
+      window.clearTimeout(notice);
+      $("#toast").classList.remove("visible");
+    }
+  };
+  void promise.then(
+    (module) => {
+      clearLoading();
+      if (request === modalRevision) open(module);
+    },
+    () => {
+      clearLoading();
+      if (request === modalRevision)
+        toast("Couldn’t load " + label + ". Check your connection and reload.");
+    },
+  );
+}
 let lastGfxAvail: boolean | null = null;
 let lastGfxScreen = "";
 let lastGfxModal = "";
@@ -721,7 +717,7 @@ function modal(
   wakeFrame();
 }
 function closeModal() {
-  cardModalRequest++;
+  modalRevision++;
   const revealDeck = screen === "lobby" && !!modalKey;
   const wasResult = modalKey === "result";
   const wasPause = modalKey === "pause";
@@ -774,6 +770,7 @@ function returnToModal(opener: HTMLElement, nestedScroller?: HTMLElement) {
   const viewport = modalViewport();
   return () => {
     modalKey = key;
+    modalRevision++;
     modalFocus.render(key, () => $("#modal-root").replaceChildren(view));
     nativeCards.hydrate(view);
     syncGraphicsStatus();
@@ -1028,6 +1025,13 @@ function startBattle(
     toast("Wait for the arena graphics to recover before starting a battle.");
     return;
   }
+  if (!online && !thinkAI) {
+    loadForView(import("./game/ai"), "the opponent", (module) => {
+      thinkAI = module.thinkAI;
+      startBattle(false, practice, openingSeed);
+    });
+    return;
+  }
   cancelReplaySeeks();
   deploymentFeedback.reset();
   clearKeyboardAim(true);
@@ -1093,14 +1097,13 @@ function startBattle(
     ? undefined
     : (practiceMatch ??
       soloOpponent(seed, mode, previousSoloOpponent(profile.history)));
-  if (!online) void ensureAI();
   battle = new Battle({
     deck: loadout?.deck ?? practiceMatch?.playerDeck ?? profile.deck,
     enemyDeck: opponent?.deck,
     mode: online ? (network.room?.mode ?? mode) : (practiceMatch?.mode ?? mode),
     pacing: !online && !practiceMatch && mode === "classic" ? "standard" : undefined,
     ai: !online,
-    think: !online ? runLazyAI : undefined,
+    think: online ? undefined : thinkAI,
     seed,
   });
   // Online games receive their visible hand in the joining snapshot.
@@ -3213,7 +3216,6 @@ function showPracticeOpponents() {
   }
   updateOpponent();
 }
-let cardModalRequest = 0;
 function showCard(
   id: CardId,
   back?: () => void,
@@ -3230,11 +3232,9 @@ function showCard(
     afterRender?: () => void;
   } = {},
 ) {
-  const req = ++cardModalRequest;
   const renderCardModal = (
     resolveDetails: typeof import("./ui/card-details").cardDetails,
   ) => {
-    if (req !== cardModalRequest) return;
     const c = cardsForRules(version)[id];
     const details = resolveDetails(id, version);
     const action = back
@@ -3256,8 +3256,11 @@ function showCard(
       $("#card-edit-deck").onclick = () => showDeckBuilder();
     afterRender?.();
   };
-  if (cardDetailsFn) renderCardModal(cardDetailsFn);
-  else void ensureCardDetails().then(renderCardModal);
+  if (cardDetails) renderCardModal(cardDetails);
+  else loadForView(import("./ui/card-details"), "card details", (module) => {
+    cardDetails = module.cardDetails;
+    renderCardModal(cardDetails);
+  });
 }
 function showCardTrial(id: CardId, opener: HTMLElement) {
   if (screen !== "lobby") return;
@@ -5315,10 +5318,6 @@ window.addEventListener("storage", (event) => {
 
 lobby();
 initialized = true;
-// Prefetch the AI opponent module after the lobby finishes initializing so
-// cold startup avoids parsing ~120 kB of targeting logic before first paint.
-setTimeout(() => void ensureAI(), 0);
-setTimeout(() => void ensureCardDetails().catch(() => {}), 1500);
 if (peerDraft) showPeerMultiplayer();
 if (!storageAvailable)
   toast("Browser storage is unavailable. Progress lasts for this session.");
