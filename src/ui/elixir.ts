@@ -40,8 +40,8 @@ export class ElixirFeedback {
     this.spends = [];
   }
   spend(cost: number, time: number, after: number) {
+    if (this.spends.length === 4) this.spends.shift();
     this.spends.push({ cost, time, after });
-    this.spends = this.spends.slice(-4);
   }
   update(time: number, value: number, multiplier: number) {
     if (time < this.time) this.reset(time, value, multiplier);

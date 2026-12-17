@@ -179,7 +179,9 @@ describe("waiting peer loadouts", () => {
     for (let i = 0; i < 180; i++) game.advance(STEP);
     expect(game.battle!.actions).toHaveLength(2);
     const replay = game.battle!.exportReplay();
-    const rebuilt = new Battle({ replay });
+    const payments = game.battle!.events.filter(e => e.elixirCost !== undefined);
+    expect(payments.map(e => e.elixirCost)).toEqual(replay.actions.map(a => CARD_MAP[a.card].cost));
+    const rebuilt = new Battle({ replay, showPayments: true });
     while (rebuilt.tick < replay.duration) rebuilt.step();
     rebuilt.applyReplayActions();
     expect(snapshot(rebuilt)).toEqual(snapshot(game.battle!));

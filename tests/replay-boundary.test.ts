@@ -181,7 +181,7 @@ describe("recording final-tick commands", () => {
     expect(live.actions).toHaveLength(2);
     expect(live.winner).toBe("red");
     const data = live.exportReplay(),
-      replay = new Battle({ replay: data });
+      replay = new Battle({ replay: data, showPayments: true });
     advance(replay, data.duration);
     replay.finish("red", "Surrender");
     expect(snapshot(replay)).toEqual(snapshot(live));

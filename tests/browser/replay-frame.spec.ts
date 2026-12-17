@@ -208,6 +208,23 @@ for (const perspective of ["blue", "red"] as const) {
     );
   });
 }
+test("Miner spends elixir once when the tunnel starts, including the red replay view", async ({ page }) => {
+  const deck: Replay["deck"] = ["miner", "knight", "giant", "goblins", "fireball", "arrows", "archers", "bomber"];
+  const makeGame = (seed: number) => new rules.Battle({ ai: false, seed, enemyDeck: deck });
+  let game = makeGame(1);
+  for (let seed = 2; seed < 100 && !game.players.red.hand.includes("miner"); seed++) game = makeGame(seed);
+  while (game.tick < 60) game.step();
+  expect(game.play("red", game.players.red.hand.indexOf("miner"), 4, 27).ok).toBe(true);
+  while (game.tick < 210) game.step();
+  await openReplay(page, "red", game.exportReplay());
+  await page.locator("#replay-seek").fill("0");
+  await page.locator("#replay-play").click();
+  const costs = page.locator("#elixir-hud .elixir-floats text");
+  await expect(costs).toHaveText("-3", { timeout: 10000 });
+  await expect.poll(async () => (await state(page)).time).toBeGreaterThan(4.5);
+  await expect(costs).toHaveCount(0, { timeout: 250 });
+});
+
 test("zero-duration replay frame controls retain its final-boundary command", async ({
   page,
 }) => {

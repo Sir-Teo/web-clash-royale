@@ -348,6 +348,9 @@ export interface BattleEvent extends Point {
   team: Team;
   card?: CardId | "tower";
   value?: number;
+  /** Present only on the command that paid for a card. Secondary effects
+   * may also be deploy/spell events and use value for unrelated data. */
+  elixirCost?: number;
   origin?: Point & { height: number };
   height?: number;
   effect?: "hit:squad-melee" | "balloon-bomb" | "giant-skeleton-bomb" | "log-die" | "graveyard-appear" | "clone-appear" | "miner-travel" | "hit:bowler" | "shield:dark-prince" | "shield:guards" | "axe-die" | "bottle:lumberjack" | "summon:night-witch" | "dash-start:bandit" | "dash-charge:bandit" | "dash-launch:bandit" | "dash-end:bandit" | "hit-special:bandit" | "ice-golem-slow";
@@ -392,6 +395,8 @@ export interface EngineOptions {
   deck?: CardId[];
   enemyDeck?: CardId[];
   replay?: Replay;
+  /** Tag card commands for the HUD. Headless runs preserve historical event records. */
+  showPayments?: boolean;
   ai?: boolean;
   think?: (battle: Battle) => void;
 }
@@ -963,6 +968,7 @@ export class Battle {
   private readonly cards: typeof CARD_MAP;
   readonly #rage: ReturnType<typeof rageForRules>;
   readonly #metadata: typeof CARD_META;
+  readonly #showPayments: boolean;
   readonly rulesVersion: Replay["version"];
   pacing?: MatchPacing;
   /** Rules 31 world layout; snapshots also preserve older hosts' policy. */
@@ -1041,6 +1047,7 @@ export class Battle {
   private readonly runThink?: (battle: Battle) => void;
   constructor(options: EngineOptions = {}) {
     this.runThink = options.think;
+    this.#showPayments = options.showPayments === true;
     const family = options.replay?.rulesFamily;
     if (family !== undefined && family !== "origin")
       throw new Error("Unknown replay rules family.");
@@ -1257,6 +1264,8 @@ export class Battle {
         y,
         id,
         played === "mirror" ? cost : undefined,
+        undefined,
+        cost,
       );
     if (played === "mirror") this.emitAudio("cast", team, "mirror");
     if (id !== "heal" || c.kind === "spell") this.emitAudio("cast", team, id);
@@ -1381,7 +1390,7 @@ export class Battle {
         flight: { ...origin }, speed: miner.travelSpeed, elapsed: 0,
         ...(boosted && { mirrorBoost: true as const }),
       });
-      this.emit("spell", team, origin.x, origin.y, "miner", 0, { effect: "miner-travel" });
+      this.emit("spell", team, origin.x, origin.y, "miner", 0, { effect: "miner-travel" }, cost);
     } else {
       const unitId = deployedBody(id, this.rulesVersion);
       const positions = deploymentPositions(
@@ -1451,6 +1460,7 @@ export class Battle {
       BattleEvent,
       "origin" | "height" | "effect" | "arrowVolley"
     >,
+    elixirCost?: number,
   ) {
     const event: BattleEvent = {
       id: this.nextId++,
@@ -1469,6 +1479,7 @@ export class Battle {
       if (details.arrowVolley !== undefined)
         event.arrowVolley = details.arrowVolley;
     }
+    if (elixirCost !== undefined && this.#showPayments) event.elixirCost = elixirCost;
     this.events.push(event);
     if (!this.stepActive && this.events.length > 160) trimHead(this.events, 160);
   }

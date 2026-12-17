@@ -1103,6 +1103,7 @@ function startBattle(
     : (practiceMatch ??
       soloOpponent(seed, mode, previousSoloOpponent(profile.history)));
   battle = new Battle({
+    showPayments: true,
     deck: loadout?.deck ?? practiceMatch?.playerDeck ?? profile.deck,
     enemyDeck: opponent?.deck,
     mode: online ? (network.room?.mode ?? mode) : (practiceMatch?.mode ?? mode),
@@ -2210,7 +2211,7 @@ function setReplayView(
   return view.replay;
 }
 function createReplayBattle(options: ConstructorParameters<typeof Battle>[0]) {
-  return new Battle(options);
+  return new Battle({ ...options, showPayments: true });
 }
 function projectReplay() {
   if (replayTimeline && battle !== replayTimeline.source)
@@ -4652,17 +4653,8 @@ function processEvents() {
     const ev = events[i];
     eventCursor = ev.id;
     deathAudio.queue(ev, battle.seed, battle.time, battle.nativeTowerLayout, battle.rulesVersion);
-    if (
-      ev.team === "blue" &&
-      (ev.type === "deploy" || ev.type === "spell") &&
-      ev.card &&
-      ev.card !== "tower"
-    )
-      elixir.spend(
-        ev.value ?? battle.cardCost(ev.team, ev.card) ?? CARD_MAP[ev.card].cost,
-        ev.time,
-        battle.players.blue.elixir,
-      );
+    if (ev.team === "blue" && ev.elixirCost !== undefined)
+      elixir.spend(ev.elixirCost, ev.time, battle.players.blue.elixir);
     if (ev.type === "crown") {
       audio.play("1st_crown_01", 0.35);
     }

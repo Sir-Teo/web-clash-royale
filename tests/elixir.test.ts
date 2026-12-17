@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { Battle } from "../src/game/engine";
+import { CARDS } from "../src/game/cards";
+import { stageCard } from "./fixtures/hand";
 import { displayElixir, ElixirFeedback } from "../src/ui/elixir";
 import { textureMatrix } from "../src/ui/native";
 import { parseSC } from "../scripts/lib/sc.mjs";
@@ -8,6 +11,36 @@ const data = JSON.parse(
   readFileSync("public/assets/ui/elixir/elixir.json", "utf8"),
 );
 describe("native elixir HUD", () => {
+  it("tags only successful purchases across the playable roster", () => {
+    for (const card of CARDS) {
+      if (card.id === "mirror") continue;
+      const game = new Battle({ ai: false, seed: 1, showPayments: true });
+      const player = game.players.blue;
+      const slot = stageCard(game, "blue", card.id);
+      player.elixir = 0;
+      expect(game.play("blue", slot, 4, 22).ok, card.id).toBe(false);
+      player.elixir = 10;
+      expect(game.play("blue", slot, 4, 22).ok, card.id).toBe(true);
+      const paid = 10 - player.elixir;
+      for (let i = 0; i < 100; i++) game.step();
+      const payments = game.events.filter(event => event.elixirCost !== undefined);
+      expect(payments, card.id).toHaveLength(1);
+      expect(payments[0]).toMatchObject({ team: "blue", time: 0, card: card.id, elixirCost: paid });
+    }
+  });
+
+  it("tags Miner and his Mirror at tunnel start without charging again at emergence", () => {
+    const game = new Battle({ seed: 8, ai: false, showPayments: true });
+    game.players.red.elixir = 10;
+    for (const card of ["miner", "mirror"] as const) {
+      expect(game.play("red", stageCard(game, "red", card), 4, 24).ok).toBe(true);
+    }
+    for (let i = 0; i < 80; i++) game.step();
+    const miners = game.events.filter(e => e.card === "miner");
+    expect(miners.filter(e => e.effect === "miner-travel").map(e => e.elixirCost)).toEqual([3, 4]);
+    expect(miners.filter(e => e.type === "deploy").map(e => e.elixirCost)).toEqual([undefined, undefined]);
+  });
+
   it("shows spendable elixir on the same tick that regeneration reaches a whole point", () => {
     let value = 0;
     for (let i = 0; i < 83; i++) value += 1 / 30 / 2.8;

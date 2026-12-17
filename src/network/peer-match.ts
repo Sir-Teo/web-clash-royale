@@ -207,6 +207,7 @@ export class PeerMatch {
         this.room.players.every((p) => p.ready && p.connected)
       ) {
         this.battle = new Battle({
+          showPayments: true,
           ai: false,
           mode: this.room.mode,
           pacing: this.room.mode === "classic" ? "friendly" : undefined,
