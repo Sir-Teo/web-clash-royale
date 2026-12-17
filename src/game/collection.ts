@@ -191,22 +191,28 @@ function chestContents(
     rewardGold(p, gold);
     items.gold = gold;
   }
+  // Chance denominators apply to copies. Split the resulting counts into
+  // stacks afterwards so a rare roll never upgrades a whole common stack.
   let left = count;
-  for (let i = 0; i < stacks; i++) {
-    const size = Math.ceil(left / (stacks - i));
-    let rarity = "Common";
-    if (key === "ChampionChest") rarity = "Champion";
-    else
-      for (const [j, chance] of drop.chances.entries()) {
-        if (chance && roll(chance) < size) {
-          rarity = ["Champion", "Legendary", "Epic", "Rare"][j];
-          break;
-        }
-      }
+  const groups: { rarity: string; copies: number }[] = [];
+  for (const [j, chance] of drop.chances.entries()) {
+    if (!chance || !left) continue;
+    const copies = Math.min(left, Math.floor((count + roll(chance)) / chance));
+    if (!copies) continue;
+    groups.push({ rarity: ["Champion", "Legendary", "Epic", "Rare"][j], copies });
+    left -= copies;
+  }
+  if (left) groups.push({ rarity: key === "ChampionChest" ? "Champion" : "Common", copies: left });
+  while (groups.length < stacks) {
+    const largest = groups.reduce((a, b) => a.copies >= b.copies ? a : b);
+    const copies = Math.floor(largest.copies / 2);
+    largest.copies -= copies;
+    groups.push({ rarity: largest.rarity, copies });
+  }
+  for (const { rarity, copies } of groups) {
     const c = randomCard(arena, rarity, roll);
-    increment(bag.copies, c.id, size);
-    increment(items, c.name, size);
-    left -= size;
+    increment(bag.copies, c.id, copies);
+    increment(items, c.name, copies);
   }
   return Object.entries(items).map(([name, n]) => n + " × " + name);
 }

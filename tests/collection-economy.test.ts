@@ -112,3 +112,12 @@ it("awards reproducible cards or tower copies in every cycle slot", () => {
   expect(inventory(p).tower.Princess).toBeGreaterThan(0);
   expect(inventory(p)).toEqual(inventory(q));
 });
+it("never promotes a whole victory stack to Champion", () => {
+  const champions = CARDS.filter((c) => c.rarity === "Champion");
+  for (let index = 0; index < cycleLength; index++) {
+    const p = loadProfile();
+    victoryCards(p, { index, arena: 32, roll: 41232 });
+    const total = champions.reduce((sum, c) => sum + (inventory(p).copies[c.id] ?? 0), 0);
+    expect(total).toBeLessThanOrEqual(1);
+  }
+});
