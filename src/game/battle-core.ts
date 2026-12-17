@@ -136,6 +136,7 @@ export interface Point {
   y: number;
 }
 export interface Entity extends Point {
+  cursedHogUntil?: number;
   goblinCurseUntil?: number;
   specialAt?: number;
   combo?: number;
@@ -1491,7 +1492,7 @@ export class Battle {
       unit.damage = mirrorAmount(c.damage, true);
       if (meta.decayStep !== undefined) unit.decayStep = (hp / c.lifetime!) * STEP;
     }
-    if (id === "phoenix-egg") unit.speed = 0;
+    if (id === "goblin-drill") unit.spawnTimer = 1;
     if (squadSlot !== undefined) unit.squadSlot = squadSlot;
     const entity = this.rulesVersion < 64 ? replayEntity(unit, this.rulesVersion, c.count) : unit;
     // Keep death children out of every targeting, area and impact list for
@@ -3715,6 +3716,10 @@ export class Battle {
           // The arrival area belongs to the spell cast, not to a copied body.
           if (!e.clone || rulesVersion < WIZARD_RULES) this.wizardArrival(e);
         }
+        if (e.deploy <= 0 && !e.clone) {
+          if (e.card === "mega-knight") this.extraBlast(e, 430, 2.2, 1);
+          if (e.card === "goblin-drill") this.extraBlast(e, 84, 2, 0.5);
+        }
         // The native summoner guard can continue on deployment's expiry frame.
         if (summoner && e.deploy <= 1e-8) e.deploy = 0;
         else continue;
@@ -3757,6 +3762,22 @@ export class Battle {
           (this.audioAttacks.size > 0 && this.audioAttacks.has(e.id))
         )
           this.cancelAttack(e);
+        continue;
+      }
+      if (e.card === "goblin-cage") continue;
+      if (e.card === "goblin-drill") {
+        e.spawnTimer -= STEP * hitSpeed;
+        if (e.spawnTimer <= 1e-8) {
+          e.spawnTimer += 3;
+          this.spawnChild(e, "goblins", e.x, e.y + (e.team === "blue" ? -0.6 : 0.6), true, 0.5);
+        }
+        continue;
+      }
+      if (e.card === "phoenix-egg") {
+        if (e.age >= 3.8 - 1e-8) {
+          this.hurt(e, e.hp, true);
+          this.spawnChild(e, "phoenix-no-respawn", e.x, e.y, true, 0.5);
+        }
         continue;
       }
       // A rider must reach the bank before retargeting or starting a hit.
@@ -4238,6 +4259,11 @@ export class Battle {
     if (!target) {
       if (e.nativeLostAttack === "self") this.releaseAreaAttack(e, damage, this.attackSplash(e.card));
       else this.releaseProjectileAttack(e, undefined, aim, damage);
+      return;
+    }
+    if (e.card === "skeleton-barrel" || e.card === "suspicious-bush" || e.card === "wall-breakers") {
+      if (e.card === "wall-breakers") this.extraBlast(e, 302, 1.5);
+      this.hurt(e, e.hp, true);
       return;
     }
     if (e.card === "sparky") {
@@ -4752,7 +4778,10 @@ export class Battle {
           )
             target = candidate;
         }
-        if (target) this.hurt(target, p.damage);
+        if (target) {
+          if (style === "mother-witch" && target.kind === "troop") target.cursedHogUntil = this.time + 5;
+          this.hurt(target, p.damage);
+        }
       }
       if (style === "rage-bottle") {
         this.landRage(p);
@@ -4940,6 +4969,49 @@ export class Battle {
       }
     }
   }
+  private extraBlast(e: Entity, damage: number, radius: number, push = 0, air = false) {
+    for (const v of this.entities) {
+      if (v.hp <= 0 || v.team === e.team || (v.air && !air) || !distLe(e.x, e.y, v.x, v.y, radius + v.radius)) continue;
+      this.hurt(v, mirrorAmount(damage, e.mirrorBoost));
+      if (push && v.hp > 0 && v.kind === "troop") this.knockback(v, e, push);
+    }
+    this.emit("hit", e.team, e.x, e.y, e.card, damage);
+  }
+
+  private extraDeath(e: Entity) {
+    const split = (id: CardId, count: number, radius: number, delay = 0.5) => {
+      for (let i = 0; i < count; i++) {
+        const angle = 2 * Math.PI * i / count;
+        this.spawnChild(e, id, clamp(e.x + radius * Math.cos(angle), 0.6, 17.4),
+          clamp(e.y + radius * Math.sin(angle), 0.8, 31.2), true, delay);
+      }
+    };
+    switch (e.card) {
+      case "goblin-cage": split("goblin-brawler", 1, 0); break;
+      case "goblin-drill": split("goblins", 2, 0.5); break;
+      case "cannon-cart": split("broken-cannon", 1, 0, 0); break;
+      case "goblin-giant": split("spear-goblins", 2, 0.5, 0.7); break;
+      case "skeleton-barrel":
+        this.extraBlast(e, 163, 2, 0.5);
+        split("skeletons", 7, 1.48);
+        break;
+      case "suspicious-bush": split("bush-goblin", 2, 0.5); break;
+      case "goblin-demolisher": this.extraBlast(e, 404, 2.5); break;
+      case "phoenix":
+        this.extraBlast(e, 163, 2, 0.5, true);
+        split("phoenix-egg", 1, 0, 0);
+        break;
+      case "elixir-golem":
+      case "elixir-golem2":
+      case "elixir-golem4": {
+        if (e.card !== "elixir-golem4") split(e.card === "elixir-golem" ? "elixir-golem2" : "elixir-golem4", 2, 0.75);
+        const opponent = this.players[e.team === "blue" ? "red" : "blue"];
+        if (!e.clone) opponent.elixir = Math.min(MAX_ELIXIR, opponent.elixir + (e.card === "elixir-golem" ? 1 : 0.5));
+        break;
+      }
+    }
+  }
+
   private hurt(e: Entity, amount: number, decay = false, bypassHidden = false, bypassDash = false) {
     if (e.hp <= 0 || (!decay && ((!bypassHidden && this.isHidden(e)) || (!bypassDash && e.dash)))) return;
     if (e.shield && !decay) {
@@ -4971,6 +5043,9 @@ export class Battle {
     if (e.hp > 0) return;
     e.hp = 0;
     this.markStepEntityDead(e);
+    if (e.cursedHogUntil && e.cursedHogUntil >= this.time)
+      this.spawn("voodoo-hog", e.team === "blue" ? "red" : "blue", e.x, e.y, true, 0.5, { onDeath: true });
+    this.extraDeath(e);
     if (e.goblinCurseUntil && e.goblinCurseUntil >= this.time)
       this.spawn("goblins", e.team === "blue" ? "red" : "blue", e.x, e.y, true, 0.5, { onDeath: true });
     this.cancelAudio(e);

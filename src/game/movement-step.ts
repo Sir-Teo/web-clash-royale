@@ -12,6 +12,7 @@ const archived = {
 };
 
 export function chargeProfile(card: Entity["card"], version = CURRENT_RULES) {
+  if (card === "ram-rider") return { range: 2.5, multiplier: 2 };
   if (card === "prince" || card === "dark-prince" || card === "battle-ram")
     return (version >= CHARGE_RULES ? motion : archived)[card];
 }

@@ -19,6 +19,7 @@ export const ramBreakup = (version = CURRENT_RULES) => version >= CHARGE_RULES ?
 
 export function chargedAttackDamage(e: Charger & Pick<Entity, "damage" | "mirrorBoost">, version = CURRENT_RULES): number {
   const card = e.card;
+  if (card === "ram-rider" && (e.chargeDistance ?? 0) >= 2.5) return mirrorAmount(542, e.mirrorBoost);
   if (card !== "prince" && card !== "dark-prince" && card !== "battle-ram") return e.damage;
   const ready = e.chargeDistance === undefined
     ? e.move >= timerLimit(card)

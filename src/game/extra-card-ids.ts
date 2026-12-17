@@ -53,8 +53,10 @@ export const EXTRA_CARDS = [
 ] as const;
 export const EXTRA_CHILDREN = [
   "rascal-girl",
+  "broken-cannon",
   "elixir-golem2",
   "elixir-golem4",
+  "voodoo-hog",
   "phoenix-egg",
   "phoenix-no-respawn",
   "champion-guard",

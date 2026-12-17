@@ -10,6 +10,7 @@ from lib.apk import ROOT, VERSION, require, run
 
 texture = runpy.run_path(str(ROOT / "scripts/import-apk-sprites.py"))["texture"]
 children = {
+    "WitchMother": ["VoodooHog"], "MovingCannon": ["BrokenCannon"],
     "Rascals": ["RascalGirl"], "Goblinstein": ["goblinstein_doctor"],
     "GoblinCage": ["GoblinBrawler"], "ElixirGolem": ["ElixirGolem2", "ElixirGolem4"],
     "SuspiciousBush": ["BushGoblin"], "Phoenix": ["PhoenixEgg", "PhoenixNoRespawn"],
@@ -79,8 +80,8 @@ def extract(pack):
                 id = slug(label) if child else key
                 if child:
                     child_ids.append(id)
-                building = kind == "buildings" and not child
-                section = ("BUILDING." if building else "CHARACTER.") + unit
+                building = (kind == "buildings" and not child) or unit == "BrokenCannon"
+                section = ("BUILDING." if kind == "buildings" and not child else "CHARACTER.") + unit
                 path = sections[section]
                 b = fields(path, section)
                 projectile = b.get("Projectile")
@@ -88,9 +89,9 @@ def extract(pack):
                 hit = int(b.get("HitSpeed", 1000))
                 dmg = b.get("Damage", p.get("Damage", 0))
                 dmg = {"Berserker": 40, "MinionGiant": 60, "Firecracker": 25,
-                       "SkeletonBalloon": 64, "SuspiciousBush": 1}.get(unit, dmg)
+                       "SkeletonBalloon": 64, "SuspiciousBush": 0}.get(unit, dmg)
                 card = dict(base, id=id, kind="building" if building else "troop", hp=scale(b["Hitpoints"]),
-                            damage=scale(dmg), speed=int(b.get("Speed", 0))/60, range=int(b.get("Range", 0))/1000,
+                            damage=scale(dmg), speed=0 if building or unit == "PhoenixEgg" else int(b.get("Speed", 0))/60, range=int(b.get("Range", 0))/1000,
                             interval=max(100, hit)/1000, count=int(row["SummonNumber"] or 1)+int(row["SummonCharacterSecondCount"] or 0),
                             hitsAir=b.get("AttacksAir") == "true", air=int(b.get("FlyingHeight", 0)) > 0,
                             buildingsOnly=b.get("TargetOnlyBuildings") == "true")

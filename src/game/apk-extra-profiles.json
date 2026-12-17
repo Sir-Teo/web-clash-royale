@@ -71,6 +71,18 @@
         "gravity": 0
       }
     },
+    "broken-cannon": {
+      "source": "BrokenCannon",
+      "windup": 0.5,
+      "sight": 5.5,
+      "ignoresKnockback": true,
+      "projectile": {
+        "source": "MovingCannonProjectile",
+        "speed": 16.666666666666668,
+        "homing": true,
+        "gravity": 0
+      }
+    },
     "mega-knight": {
       "source": "MegaKnight",
       "windup": 0.5,
@@ -257,6 +269,13 @@
         "homing": true,
         "gravity": 20
       }
+    },
+    "voodoo-hog": {
+      "source": "VoodooHog",
+      "windup": 0.25,
+      "sight": 9.5,
+      "ignoresKnockback": false,
+      "projectile": null
     },
     "electro-spirit": {
       "source": "ElectroSpirit",
@@ -517,6 +536,14 @@
       "height": 0.0,
       "jump": false
     },
+    "broken-cannon": {
+      "radius": 0.5,
+      "shield": 0,
+      "mass": 3,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
     "mega-knight": {
       "radius": 0.75,
       "shield": 0,
@@ -684,6 +711,14 @@
       "deploy": 1.0,
       "height": 0.0,
       "jump": false
+    },
+    "voodoo-hog": {
+      "radius": 0.6,
+      "shield": 0,
+      "mass": 2,
+      "deploy": 0.2,
+      "height": 0.0,
+      "jump": true
     },
     "electro-spirit": {
       "radius": 0.4,
