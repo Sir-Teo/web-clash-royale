@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Battle, STEP } from "../src/game/engine";
 import type { Replay } from "../src/game/engine";
-import { CARD_MAP, STARTER_DECK } from "../src/game/cards";
+import { archivedBattle } from "./helpers/archived-battle";
+import { cardsForRules, STARTER_DECK } from "../src/game/cards";
 import rules from "../src/game/graveyard-data.json";
 import audio from "../src/game/combat-audio-data.json";
 import effects from "../src/render/destruction-data.json";
@@ -84,7 +85,7 @@ describe("native Graveyard spell", () => {
       spawnDeployTime: 0.4,
       spawnCharacterLevelIndex: 8,
     });
-    expect(CARD_MAP.graveyard).toMatchObject({
+    expect(cardsForRules(80).graveyard).toMatchObject({
       cost: 5,
       rarity: "Legendary",
       kind: "spell",
@@ -115,8 +116,11 @@ describe("native Graveyard spell", () => {
     );
   });
 
-  it("releases 17 Skeletons from 1.5 through 9.5 seconds and then expires", () => {
-    const match = battle();
+  it("rules 80 release 17 Skeletons from 1.5 through 9.5 seconds and then expire", () => {
+    const match = archivedBattle(80, {seed:42,ai:false,deck});
+    for (const tower of match.entities) tower.active = false;
+    match.players.blue.hand[0] = "graveyard";
+    match.players.blue.elixir = 10;
     expect(match.play("blue", 0, 9, 16).ok).toBe(true);
     for (let i = 0; i < 45; i++) match.step();
     expect(births(match)).toHaveLength(0);
@@ -149,7 +153,7 @@ describe("native Graveyard spell", () => {
     expect(
       match.play("blue", match.players.blue.hand.indexOf("graveyard"), 4, 9).ok,
     ).toBe(true);
-    for (let i = 0; i < 63; i++) match.step();
+    for (let i = 0; i < 90; i++) match.step();
     const host = snapshot(match);
     const guest = perspective(host, "red");
     expect(guest.areas[0]).toMatchObject({
@@ -157,14 +161,14 @@ describe("native Graveyard spell", () => {
       team: "red",
       x: 14,
       y: 23,
-      hitAt: 2.5,
+      spawnIndex: 2,
     });
     const replica = battle();
     applySnapshot(replica, host, "red");
     expect(replica.areas).toEqual(guest.areas);
     const replay = new Battle({ replay: match.exportReplay() });
     while (replay.tick < match.tick) replay.step();
-    expect(replay.areas[0].hitAt).toBe(match.areas[0].hitAt);
+    expect(replay.areas[0].spawnIndex).toBe(match.areas[0].spawnIndex);
     expect(
       replay.entities
         .filter((e) => e.card === "skeletons")
@@ -209,7 +213,7 @@ describe("native Graveyard spell", () => {
       )?.message,
     ).toMatchObject({ ok: true });
     expect(peer.battle!.areas[0].card).toBe("graveyard");
-    for (let i = 0; i < 60; i++) peer.advance(STEP);
+    for (let i = 0; i < 70; i++) peer.advance(STEP);
     expect(births(peer.battle!)).toHaveLength(1);
     const guestState = messages.findLast(
       ({ team, message }) => team === "red" && message.type === "state",

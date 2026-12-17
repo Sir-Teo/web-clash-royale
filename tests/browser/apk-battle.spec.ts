@@ -174,6 +174,8 @@ for (const [version, id, name, cost, portrait] of [
   [80, "arrows", "Arrows", 3, "portrait-arrows.webp"],
   [79, "electro-wizard", "Electro Wizard", 4, "portrait-electro-wizard.webp"],
   [80, "electro-wizard", "Electro Wizard", 4, "portrait-electro-wizard.webp"],
+  [80, "graveyard", "Graveyard", 5, "portrait-graveyard.webp"],
+  [81, "graveyard", "Graveyard", 5, "portrait-graveyard.webp"],
   [79, "tesla", "Tesla", 4, "portrait-tesla.webp"],
   [73, "three-musketeers", "Three Musketeers", 9, "portrait-three-musketeers-rework.webp"],
 ] as const) {
@@ -196,7 +198,17 @@ for (const [version, id, name, cost, portrait] of [
     await expect(page.locator(".detail-art.native-card-ready text"))
       .toHaveText([String(cost), name, "Level 11"]);
     await expect(page.locator(`.detail-art image[href$="${portrait}"]`)).toHaveCount(1);
-    if (id === "arrows" || id === "fireball" || id === "rocket" || id === "zap") {
+    if (id === "graveyard") {
+      await expect(page.locator('[data-card-stat="Duration"] b')).toHaveText(version === 80 ? "10 s" : "9 s");
+      await expect(page.locator('[data-card-stat="Radius"] b')).toHaveText(version === 80 ? "5 tiles" : "4 tiles");
+      await expect(page.locator('[data-card-stat="First spawn"] b')).toHaveText(version === 80 ? "1.5 s" : "2.2 s");
+      if (version === 81) {
+        await expect(page.locator('[data-card-stat="Skeletons"] b')).toHaveText("12");
+        await expect(page.locator('[data-card-stat="Last spawn"] b')).toHaveText("8.2 s");
+        await expect(page.locator('[data-card-stat="Deploy time"] b')).toHaveText("0.5 s");
+        await expect(page.locator('[data-card-stat="Spawn interval"]')).toHaveCount(0);
+      } else await expect(page.locator('[data-card-stat="Spawn interval"] b')).toHaveText("0.5 s");
+    } else if (id === "arrows" || id === "fireball" || id === "rocket" || id === "zap") {
       const damage = { arrows: [147, 75], fireball: [276, 159], rocket: [594, 342], zap: [77, 48] };
       await expect(page.locator('[data-card-stat="Crown Tower damage"] b')).toHaveText(String(damage[id][version - 79]));
       if (id === "arrows")
@@ -267,7 +279,7 @@ for (const [version, id, name, cost, portrait] of [
       await expect(page.locator('[data-card-stat="Lifetime"]')).toHaveCount(version === 71 ? 1 : 0);
       await expect(page.locator('[data-card-stat="Spawns"] b')).toHaveText(version === 71 ? "2 Fire Spirits" : "1 Fire Spirit");
     }
-    if (id === "arrows" || id === "electro-wizard" || id === "mortar" || id === "bomb-tower" || id === "x-bow")
+    if (id === "graveyard" || id === "arrows" || id === "electro-wizard" || id === "mortar" || id === "bomb-tower" || id === "x-bow")
       await page.screenshot({ path: info.outputPath(`${id}-rules-${version}.png`), animations: "disabled" });
   });
 }

@@ -195,6 +195,14 @@ The [manifest](../reference/client/apk-direct-manifest.json) records the project
 
 The browser treats each wave as one damaging area and draws ten arrows across it. The package also describes an individual projectile radius of 1.4 tiles. The precise distribution of arrows and the native overlap rules remain unverified. Flight and ground marks share a deterministic pattern. A unit that leaves the area can avoid later waves. A shield absorbs the entire breaking hit. A tower hit by all three waves loses 75 HP. The browser keeps its 0.15 s Zap delay.
 
+## Graveyard in rules 81
+
+The [manifest](../reference/client/apk-graveyard-manifest.json) links the five-elixir spell to its area, action group, ordered delays and Skeleton extensions. The [settings](../src/game/apk-graveyard-settings.json) contain twelve releases at eight positions, from 2.2 through 8.2 seconds. Each Skeleton deploys in 0.5 seconds. The area lasts nine seconds and has a four-tile radius.
+
+Horizontal offsets flip to the right of the center line. The browser interprets positive forward offsets as movement toward the opponent and clamps the final point to its playable bounds. These direction and edge conventions are inferred from the package expressions. The precise native resolution of obstacles at the birth site remains unverified. The existing ground and radius clips scale to the smaller area.
+
+The AI checks the eight unique sites against target preferences. Rules 80 and earlier preserve the old five-tile disk and random positions. Peer and replay state retain the next action index for each independent current cast.
+
 ## Replacement audio
 
 The optional importer rebuilds Ogg Vorbis streams from the three local sound banks. It preserves the encoded audio packets. The browser selects samples by event seed and uses its own gain, timing and voice limits. It plays the Furnace deployment, attack, impact, summon and death cues and the Heal Spirit deployment voice. The squad uses one deployment cue and three variants each for launch and melee. Death cues reuse the single Musketeer profile. Movement loops and unused dummy streams stay out of the bundle.

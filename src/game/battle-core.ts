@@ -43,6 +43,7 @@ import {
   SPECIAL_RULES,
   RAGE_RULES,
   DEFENSE_RULES,
+  GRAVEYARD_RULES,
   CURRENT_RULES,
   MAX_ELIXIR,
   canAfford,
@@ -78,7 +79,9 @@ import lightning from "./lightning-data.json" with { type: "json" };
 import log from "./log-data.json" with { type: "json" };
 import tornado from "./tornado-data.json" with { type: "json" };
 import goblinBarrel from "./goblin-barrel-data.json" with { type: "json" };
+import { graveyardRules, graveyardX, graveyardY } from "./graveyard";
 import graveyard from "./graveyard-data.json" with { type: "json" };
+import scheduled from "./apk-graveyard-settings.json" with { type: "json" };
 import clone from "./clone-data.json" with { type: "json" };
 import mirror from "./mirror-data.json" with { type: "json" };
 import iceWizard from "./ice-wizard-data.json" with { type: "json" };
@@ -314,7 +317,9 @@ export interface AreaEffect extends Point {
   /** Ice Golem fields before rules 76 retain their original slow and expiry. */
   slowDuration?: number;
   rageAffectsStructures?: true;
-  /** Rules 24: Graveyard spawns retain their own deterministic random stream. */
+  /** Index of the next scheduled Graveyard action from rules 81. */
+  spawnIndex?: number;
+  /** Rules 24–80 retain their own deterministic random stream. */
   spawnRandomState?: number;
 }
 export interface BattleEvent extends Point {
@@ -1346,7 +1351,7 @@ export class Battle {
                   : id === "tornado"
                     ? tornado
                     : id === "graveyard"
-                      ? graveyard
+                      ? graveyardRules(this.rulesVersion)
                       : clone;
         const duration = id === "freeze" || id === "rage"
           ? leveledAreaDuration(id, this.rulesVersion)
@@ -1371,7 +1376,9 @@ export class Battle {
             : id === "tornado"
               ? { hitAt: 0, damageAt: tornado.damageInterval }
               : id === "graveyard"
-                ? {
+                ? this.rulesVersion >= GRAVEYARD_RULES
+                  ? { spawnIndex: 0 }
+                  : {
                     hitAt: graveyard.spawnInitialDelay,
                     ...(this.rulesVersion >= 24
                       ? { spawnRandomState: areaRandomSeed(this.seed, this.nextId - 1) }
@@ -2469,28 +2476,30 @@ export class Battle {
         continue;
       }
       if (area.card === "graveyard") {
-        if (age + 1e-8 >= (area.hitAt ?? graveyard.spawnInitialDelay)) {
-          area.hitAt =
-            (area.hitAt ?? graveyard.spawnInitialDelay) +
-            graveyard.spawnInterval;
-          // The source specifies a radius and cadence but leaves individual
-          // spawn coordinates to its native runtime. Use a seeded uniform
-          // area distribution so peers and replays agree on every Skeleton.
-          const random = () =>
-            this.rulesVersion >= 24
-              ? areaRandom(area, areaRandomSeed(this.seed, area.id))
-              : this.random();
-          const angle = random() * Math.PI * 2;
-          const radius = Math.sqrt(random()) * area.radius;
-          const x = clamp(area.x + Math.cos(angle) * radius, 0.5, 17.5);
-          const y = clamp(area.y + Math.sin(angle) * radius, 0.7, 31.3);
-          this.spawn("skeletons", area.team, x, y, false);
-          this.entities.at(-1)!.deploy = graveyard.spawnDeployTime;
-          this.emit("deploy", area.team, x, y, "skeletons", 0, {
-            effect: "graveyard-appear",
-          });
-          this.emitAudio("summon", area.team, "graveyard");
+        let x: number, y: number, deploy: number;
+        if (area.spawnIndex !== undefined) {
+          // Advance by one action on the tick that reaches the authored time.
+          // The importer validates that adjacent actions are over a tick apart.
+          const spawn = scheduled.spawns[area.spawnIndex];
+          if (!spawn || area.duration - area.remaining + 1e-8 < spawn.at) continue;
+          area.spawnIndex++;
+          x = graveyardX(area.x, spawn.x);
+          y = graveyardY(area.y, spawn.forward, area.team);
+          deploy = scheduled.spawnDeployTime;
+        } else {
+          const due = area.hitAt ?? graveyard.spawnInitialDelay;
+          if (age + 1e-8 < due) continue;
+          area.hitAt = due + graveyard.spawnInterval;
+          const seed = areaRandomSeed(this.seed, area.id);
+          const angle = (this.rulesVersion >= 24 ? areaRandom(area, seed) : this.random()) * Math.PI * 2;
+          const radius = Math.sqrt(this.rulesVersion >= 24 ? areaRandom(area, seed) : this.random()) * area.radius;
+          x = clamp(area.x + Math.cos(angle) * radius, 0.5, 17.5);
+          y = clamp(area.y + Math.sin(angle) * radius, 0.7, 31.3);
+          deploy = graveyard.spawnDeployTime;
         }
+        this.spawn("skeletons", area.team, x, y, false, deploy);
+        this.emit("deploy", area.team, x, y, "skeletons", 0, { effect: "graveyard-appear" });
+        this.emitAudio("summon", area.team, "graveyard");
         continue;
       }
       if (area.card === "lightning") {

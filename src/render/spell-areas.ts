@@ -1,4 +1,5 @@
 import * as T from "three";
+import graveyardArt from "../game/graveyard-data.json" with { type: "json" };
 import type { AreaEffect } from "../game/engine";
 import type { EffectLibrary, EffectSprite } from "./effects";
 
@@ -26,6 +27,7 @@ export class NativeSpellAreas {
       team: visual.team,
       card: visual.card,
       frame: visual.frame,
+      ...(visual.card === "graveyard" ? { scale: visual.radius.mesh.scale.x } : {}),
     }));
   }
 
@@ -83,6 +85,12 @@ export class NativeSpellAreas {
         const ground = groundName ? this.effects.make(groundName) : null;
         const radius = this.effects.make(radiusName);
         if ((groundName && !ground) || !radius) continue;
+        if (area.card === "graveyard") {
+          // Both recovered clips are sized for the original five-tile radius.
+          const scale = area.radius / graveyardArt.radius;
+          ground?.mesh.scale.setScalar(scale);
+          radius.mesh.scale.setScalar(scale);
+        }
         let idx = 0;
         if (ground) {
           // Clone's 181-frame ground export includes a tall rising shaft;

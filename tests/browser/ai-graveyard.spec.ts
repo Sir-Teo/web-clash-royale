@@ -76,8 +76,8 @@ for (const scenario of [
       );
       expect(placed.actions[0]).toMatchObject({
         card: scenario === "mirror" ? "mirror" : "graveyard",
-        x: scenario === "king" ? 9 : right ? 17.3 : 0.7,
-        y: scenario === "king" ? 29 : 24.5,
+        x: scenario === "king" ? 9 : right ? 16 : 2,
+        y: scenario === "king" ? 29 : 26,
       });
       expect(placed.elixir).toBeGreaterThanOrEqual(2);
       await expect

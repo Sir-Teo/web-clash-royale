@@ -21,14 +21,18 @@ test("Graveyard shows team ground art and native Skeleton bursts on desktop and 
     JSON.parse((await node.getAttribute("data-graveyard-births"))!);
   await expect.poll(async () => (await areas()).length).toBe(2);
   expect(await areas()).toMatchObject([
-    { team: "blue", card: "graveyard", frame: 0 },
-    { team: "red", card: "graveyard", frame: 0 },
+    { team: "blue", card: "graveyard", frame: 0, scale: 0.8 },
+    { team: "red", card: "graveyard", frame: 0, scale: 0.8 },
   ]);
-  for (let i = 0; i < 3; i++) await page.locator("#second").click();
-  await expect.poll(async () => (await births()).length).toBe(6);
-  expect(new Set((await births()).map((birth: any) => birth.team))).toEqual(
-    new Set(["blue", "red"]),
-  );
+  for (let i = 0; i < 2; i++) await page.locator("#second").click();
+  expect(await births()).toEqual([]);
+  await page.locator("#second").click();
+  await expect.poll(births).toEqual([
+    { team: "blue", x: 1.5, y: 13 },
+    { team: "red", x: 16.5, y: 19 },
+    { team: "blue", x: 2.5, y: 10.5 },
+    { team: "red", x: 15.5, y: 21.5 },
+  ]);
   expect((await areas()).every((area: any) => area.frame === 90)).toBe(true);
   const active = await state();
   expect(active.clips.graveyard_ground).toBeGreaterThan(0);
@@ -40,7 +44,11 @@ test("Graveyard shows team ground art and native Skeleton bursts on desktop and 
   });
   await page.waitForTimeout(250);
   expect(await state()).toEqual(active);
-  for (let i = 0; i < 8; i++) await page.locator("#second").click();
+  for (let i = 0; i < 5; i++) await page.locator("#second").click();
+  await expect.poll(async () => (await births()).length).toBe(22);
+  expect(await areas()).toHaveLength(2);
+  await page.locator("#second").click();
+  await expect.poll(async () => (await births()).length).toBe(24);
   await expect.poll(async () => (await areas()).length).toBe(0);
   expect(errors).toEqual([]);
 });

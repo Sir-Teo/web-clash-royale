@@ -17,6 +17,7 @@ import lightning from "./lightning-data.json" with { type: "json" };
 import log from "./log-data.json" with { type: "json" };
 import tornado from "./tornado-data.json" with { type: "json" };
 import goblinBarrel from "./goblin-barrel-data.json" with { type: "json" };
+import scheduled from "./apk-graveyard-settings.json" with { type: "json" };
 import graveyard from "./graveyard-data.json" with { type: "json" };
 import clone from "./clone-data.json" with { type: "json" };
 import mirror from "./mirror-data.json" with { type: "json" };
@@ -60,7 +61,7 @@ import golem from "./golem-data.json" with { type: "json" };
 import lavaHound from "./lava-hound-data.json" with { type: "json" };
 import apk from "./apk-card-settings.json" with { type: "json" };
 import production from "./apk-production-settings.json" with { type: "json" };
-import { indexRules, APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, DEFENSE_RULES, DIRECT_RULES, CURRENT_RULES } from "./match-pacing";
+import { indexRules, APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, DEFENSE_RULES, DIRECT_RULES, GRAVEYARD_RULES, CURRENT_RULES } from "./match-pacing";
 import archivedStats from "./archived-card-stats.json" with { type: "json" };
 import archivedVitals from "./archived-card-vitals.json" with { type: "json" };
 import archivedSplash from "./archived-card-splash.json" with { type: "json" };
@@ -1215,7 +1216,8 @@ const rules79Map = withBodies(rules78Map, {
   "bomb-tower": { ...defense.cards["bomb-tower"],
     description: "Lobs bombs at ground enemies. When destroyed, drops a timed bomb that hits air and ground targets." },
 });
-export const CARD_MAP = withBodies(rules79Map, direct.cards);
+const rules80Map = withBodies(rules79Map, direct.cards);
+export const CARD_MAP = withBodies(rules80Map, { graveyard: { radius: scheduled.radius } });
 // Preserve collection order and exclude units that can only be summoned.
 export const CARDS = archivedCards.map(card => CARD_MAP[card.id]);
 // Rules 6 changed prices and body counts before the later stat migrations.
@@ -1238,7 +1240,8 @@ const rosters = indexRules<Record<CardId, Card>>(originalRoster, {
   [SPECIAL_RULES]: rules77Map,
   [RAGE_RULES]: rules78Map,
   [DEFENSE_RULES]: rules79Map,
-  [DIRECT_RULES]: CARD_MAP,
+  [DIRECT_RULES]: rules80Map,
+  [GRAVEYARD_RULES]: CARD_MAP,
 });
 export function cardsForRules(version: number): Record<CardId, Card> {
   return rosters[version] ?? CARD_MAP;

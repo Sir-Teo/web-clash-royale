@@ -2,6 +2,8 @@
 
 Browser Arena validates deterministic simulation rules, asset integrity, build-time data compaction, offline service-worker upgrades, and cross-browser UI/WebGL behavior through automated suites.
 
+Rules 81 tests in `tests/apk-graveyard.test.ts` check every Skeleton release on both sides of the arena, including the center line and corners. They cover simultaneous casts, replay seeks, rotated snapshots and exact expiry. The AI tests cover both a full-health tower and a weakened one. The browser suite checks the ground effect, both teams' summons and card details on either side of the version change.
+
 Rules 80 tests in `tests/apk-direct.test.ts` compare four direct spells across both teams and rules 79 and 80. They check shield breaks, entry and exit between waves, the exact lethal wave, peer rotation, Electro Wizard deployment and shared arrow patterns. The browser spell impact test delays the effects atlas until four projectiles are already on screen, then checks the paused upgrade, stagger, impact marks and cleanup.
 
 Rules 79 tests in `tests/apk-defense.test.ts` cover each building's complete setup and decay, the final expiry tick, both siege launch points, Mortar placement, Tesla visibility and direct damage, Inferno stages, and delayed damage to a Crown Tower. The browser checks include both replay inspectors, AI siege decisions, the bomb fuse and hits on ground and air targets. The geometry test in `tests/balloon-bomb.test.ts` projects each ground-drop frame through the arena camera to detect clipping.

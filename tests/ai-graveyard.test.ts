@@ -20,6 +20,7 @@ const king = (b: Battle) =>
   b.entities.find((e) => e.team === "blue" && e.king)!;
 function context(b: Battle) {
   return {
+    rulesVersion: b.rulesVersion,
     team: "red" as const,
     remaining: 180,
     entities: b.entities,
@@ -62,7 +63,7 @@ it("saves for Graveyard, casts at the edge and produces Skeletons that actually 
     target = crown(b);
   expect(graveyardPlan(context(b))).toMatchObject({
     id: "graveyard",
-    point: { x: 0.7, y: 24.5 },
+    point: { x: 2, y: 26 },
     target: target.id,
     requiredElixir: 7,
   });
@@ -70,9 +71,9 @@ it("saves for Graveyard, casts at the edge and produces Skeletons that actually 
   expect(b.actions).toEqual([]);
   b.players.red.elixir = 7;
   think(b);
-  expect(b.actions[0]).toMatchObject({ card: "graveyard", x: 0.7, y: 24.5 });
+  expect(b.actions[0]).toMatchObject({ card: "graveyard", x: 2, y: 26 });
   expect(b.players.red.elixir).toBe(2);
-  expect(b.areas[0]).toMatchObject({ card: "graveyard", remaining: 10 });
+  expect(b.areas[0]).toMatchObject({ card: "graveyard", remaining: 9 });
   hit(b, target);
   expect(king(b).active).toBe(false);
 });
@@ -82,6 +83,7 @@ it.each([1, 12, 42])(
   (seed) => {
     const b = setup(7, seed),
       target = crown(b);
+    target.hp = 2400;
     think(b);
     for (let i = 0; i < 600 && target.hp > 0; i++) {
       b.step();
@@ -92,6 +94,23 @@ it.each([1, 12, 42])(
   },
 );
 
+it("deals 32 real hits on a full-health Princess without activating the King", () => {
+  const b = setup();
+  const target = crown(b);
+  think(b);
+  for (let i = 0; i < 600; i++) b.step();
+  expect(target.maxHp - target.hp).toBe(32 * CARD_MAP.skeletons.damage);
+  expect(king(b).active).toBe(false);
+});
+
+it("retains the wider archived envelope through rules 80", () => {
+  const b = archivedBattle(80, { seed: 12, ai: false });
+  b.players.red.hand[0] = "graveyard";
+  expect(graveyardPlan(context(b))?.point).toEqual({ x: 0.7, y: 24.5 });
+  Object.assign(king(b), { x: 9, y: 25.5 });
+  expect(graveyardPlan(context(b))).toBeUndefined();
+});
+
 it("targets and actually damages the weaker Princess while the King is active", () => {
   const b = setup(),
     target = crown(b, "right");
@@ -99,7 +118,7 @@ it("targets and actually damages the weaker Princess while the King is active", 
   king(b).active = true;
   expect(graveyardPlan(context(b))).toMatchObject({
     target: target.id,
-    point: { x: 17.3, y: 24.5 },
+    point: { x: 16, y: 26 },
   });
   think(b);
   hit(b, target);
@@ -156,9 +175,15 @@ it("rejects a Collector that can win acquisition in part of the possible spawn d
 it("rejects an unsafe King boundary, unavailable sites and insufficient remaining time", () => {
   const b = setup();
   expect(graveyardPlan({ ...context(b), legal: () => false })).toBeUndefined();
-  expect(graveyardPlan({ ...context(b), remaining: 14.99 })).toBeUndefined();
-  expect(graveyardPlan({ ...context(b), remaining: 15 })).toBeDefined();
+  expect(graveyardPlan({ ...context(b), remaining: 13.99 })).toBeUndefined();
+  expect(graveyardPlan({ ...context(b), remaining: 14 })).toBeDefined();
+  // A disk would overlap the King, but no actual spawn prefers it.
   Object.assign(king(b), { x: 9, y: 25.5 });
+  expect(graveyardPlan(context(b))).toBeDefined();
+  // Shift the Princesses until both inner spawn sites prefer the King.
+  Object.assign(king(b), { y: 26 });
+  crown(b).x = 2;
+  crown(b, "right").x = 16;
   expect(graveyardPlan(context(b))).toBeUndefined();
 });
 
@@ -195,6 +220,8 @@ it("ignores early blasts and avoids hostile splash still pending at first spawn"
   b.projectiles.push(shot);
   expect(graveyardPlan(context(b))!.target).toBe(target.id);
   shot.remaining = 2;
+  expect(graveyardPlan(context(b))!.target).toBe(target.id);
+  shot.remaining = 2.2;
   expect(graveyardPlan(context(b))!.target).toBe(crown(b, "right").id);
   shot.remaining = 1;
   shot.delay = 2;

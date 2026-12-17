@@ -20,7 +20,7 @@ import { directHit, directShot, directWaves, directKnockback, waveGap } from "..
 import direct from "../game/apk-direct-settings.json" with { type: "json" };
 import mirror from "../game/mirror-data.json" with { type: "json" };
 import clone from "../game/clone-data.json" with { type: "json" };
-import graveyard from "../game/graveyard-data.json" with { type: "json" };
+import { graveyardRules } from "../game/graveyard";
 import log from "../game/log-data.json" with { type: "json" };
 import lightning from "../game/lightning-data.json" with { type: "json" };
 import tornado from "../game/tornado-data.json" with { type: "json" };
@@ -242,18 +242,26 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
       ],
       note: "The barrel deals no impact damage; its Goblins attack after landing.",
     };
-  if (id === "graveyard")
+  if (id === "graveyard") {
+    const graveyard = graveyardRules(version);
     return {
       stats: [
         stat("Summons", "Skeletons", "users"),
         stat("Duration", seconds(graveyard.duration), "timer"),
         stat("First spawn", seconds(graveyard.spawnInitialDelay), "timer"),
-        stat("Spawn interval", seconds(graveyard.spawnInterval), "timer"),
+        ...("spawns" in graveyard ? [
+          stat("Skeletons", graveyard.spawns.length, "users"),
+          stat("Last spawn", seconds(graveyard.spawns[graveyard.spawns.length - 1].at), "timer"),
+          stat("Deploy time", seconds(graveyard.spawnDeployTime), "timer"),
+        ] : [stat("Spawn interval", seconds(graveyard.spawnInterval), "timer")]),
         radius,
         cost,
       ],
-      note: "Summons Skeletons throughout the area; the spell deals no direct damage.",
+      note: "spawns" in graveyard
+        ? "Skeletons emerge in a fixed sequence. The pattern flips across the center of the arena."
+        : "Summons Skeletons throughout the area. The spell deals no direct damage.",
     };
+  }
   if (id === "tornado")
     return {
       stats: [

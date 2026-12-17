@@ -318,6 +318,7 @@ export function thinkAI(battle: Battle) {
   const graveyardPressure =
     !threat && currentPlacementPolicy && hasGraveyard
       ? graveyardPlan({
+          rulesVersion,
           team: "red",
           cards: hand,
           remaining,
