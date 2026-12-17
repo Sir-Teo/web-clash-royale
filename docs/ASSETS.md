@@ -334,7 +334,7 @@ The general battle bank contains separate first, second and third crown clips. T
 
 Checked-in manifests (`public/assets/manifest.json` and `public/assets/animations/manifest.json`) are the source of truth:
 
-- **Playable roster**: 74 cards (`src/game/cards.ts`) with native card portraits (`public/assets/cards/`, `public/assets/ui/cards/`).
+- **Playable roster**: 124 cards (`src/game/cards.ts`) with native card portraits (`public/assets/cards/`, `public/assets/ui/cards/`).
 - **Character animations**: 49 SC1 families and three SC5 families (`public/assets/animations/`, WebP atlases + JSON display lists) with 9 directional clips, mirroring, and per-part SC color transforms. `src/render/texture-aliases.json` deduplicates identical texture sheets across aliases (e.g., Dark Prince / shielded Dark Prince, Baby Dragon / Inferno Dragon, Princess / Tower Princess).
 - **Shared sheets** — `src/render/effect-texture-aliases.json` identifies character sheets identical to three effect sheets. In the arena the effects library owns these textures so switching decks can discard troop materials without disposing an in-use texture.
 - **Buildings & towers**: 12 building datasets, including one replay-only hut (`public/assets/buildings/`, including King/Princess towers, rubble, Cannon aiming frames, Tesla burrowing, Mortar, X-Bow, huts, Collector, Bomb Tower, and Inferno Tower).
@@ -348,3 +348,8 @@ Checked-in manifests (`public/assets/manifest.json` and `public/assets/animation
 - **Importers**: `scripts/lib/sc.mjs` parses SC1 binaries for `scripts/import-sprites.mjs`, `import-buildings.mjs`, `import-effects.mjs`, `import-destruction.mjs`, `import-ui.mjs`, and card-specific `npm run assets:*` scripts (see `package.json`). Each importer records source and output SHA-256 hashes.
 - **Build-time JSON compaction**: `scripts/lib/pack-data.ts` (invoked automatically during `vite build` for both client and worker bundles) strips non-runtime provenance keys and packs large static JSON tables (`destruction-data.json`, `combat-audio-data.json`, `death-audio-data.json`, `combat-data.json`, `placement-bounds-data.json`, `charge-marker-data.json`, `screen-shake-data.json`, and all 8 render filter timelines) into compact lazily hydrated modules without modifying files on disk. `tests/pack-data.test.ts` guarantees lossless round-trip parity.
 - **Offline cache manifest**: `scripts/build-sw.mjs` hashes all runtime files in `dist/` and emits a content-addressed service worker (`dist/sw.js`) that deduplicates identical bytes and excludes archive-only files unused at runtime.
+
+
+## Rules 97 base cards
+
+Run `python3 scripts/import-apk-roster.py /path/to/game.xapk --check` with the same dependencies as the sprite importer. Omit `--check` to regenerate the additional portraits, card IDs, level 11 stats and combat profiles. The importer excludes hidden and unused rows and skips IDs covered by the original 74-card index. It also generates profiles for summoned units that have no deck slot. The arena uses these cards’ portraits for new bodies, including their summoned forms. Giant Snowball uses the available evolution portrait as a fallback.
