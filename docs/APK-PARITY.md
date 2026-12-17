@@ -1,0 +1,86 @@
+# APK comparison · 17.456.261206
+
+Browser baseline `684897d7` · local XAPK · rules 97
+
+All 124 base cards are selectable. The largest differences are how effects resolve, which rewards can be earned and spent, and which forms and modes can be played. This audit compares package files to browser code and local simulations. It does not include a live Android session, frame comparisons with a device, server configuration or a verified matchmaking formula.
+
+[Card-by-card CSV](diagnostics/apk-card-coverage.csv) · [Reproducible combat checks](../scripts/audit-card-interactions.mjs) · [Compact chooser screenshot](diagnostics/apk-audit-mode-overflow.png)
+
+## 1. Combat issues to fix first
+
+| Priority | Evidence from the package and browser | Verification target |
+|---|---|---|
+| High | **All nine Champions fail under Freeze.** In `globals.csv`, `LOGIC_CHAMPION_CAN_EXECUTE_ABILITY_FROZEN` is true. All nine activated with full elixir in control runs. All nine failed one tick after an opposing Freeze. Both the button and engine check generic stun. | Separate Freeze from stun. Check actual stun, Freeze, overlapping effects, payment and replay. |
+| High | **Eight abilities skip their cast and trigger timing.** The engine applies the ability immediately in `activateAbility`. Only Golden Knight has zero in both package fields. Costs and charge counts agree for all nine. Boss Bandit also has a 700 ms warp delay. | Compare the time of activation, payment, movement, damage and cancellation. Establish how the two clocks overlap before combining them. |
+| High | **Earthquake uses Ice Wizard slow.** The Earthquake buff specifies −50% movement. The browser calls `chill`, giving 70% speed and affecting attack timing. A Knight moved 0.348 tiles forward in 15 ticks against 0.497 in the control. | Use a movement-only effect. Test repeated hits, Rage, overlap with real chill, and attacks while stationary. |
+| High | **Monk protection is incomplete.** The package sets a four-second state, movement restriction, 65% reduction and a deflection area with radius 1,500 game units. The browser recognizes a protected projectile target at impact and damages the attacker directly. | Test shots crossing the area toward an ally, redirected splash, non-deflectable Royal Delivery and movement during protection. |
+| High | **Champion actions need individual event sequences.** Mighty Miner has a bomb entity and lane switch. The browser blasts immediately and mirrors X. Little Prince has an 800 ms action delay and 2,500-unit pushback radius. The browser hits within three tiles immediately. Goblinstein's ability belongs to the doctor in the package. The browser selects the monster and searches for any living friendly doctor. | Record death during cast, two simultaneous pairs, loss of either partner, Guardian arrival and dash sequence. |
+| Medium | **Some spell behavior is hand-entered.** Snowball resolves at a fixed 0.5 s despite projectile speed in the package. Royal Delivery uses 2 s with a 0.25 s deploy delay. The package includes a 2,050 ms spawn delay. | Compare short and long throws and separate visual arrival, damage, spawn and first attack. These fields alone do not prove the precise frame offset. |
+| Medium | **Champion cycle and deck constraints need validation.** The package has a Champion return-position setting of 2. The browser always pushes the used card onto the ordinary queue. Deck validation checks only eight distinct playable IDs. | Check live Champion return, death, Mirror, special slots and mode-specific limits against device captures. |
+
+Package sources are in `csv_logic/characters/*.toml` and `csv_logic/globals.csv`. Browser references include [activation and effects](../src/game/battle-core.ts), [ability buttons](../src/main.ts), [movement](../src/game/movement.ts), [hand](../src/game/hand.ts), [spells](../src/game/extra-spells.ts) and [deck validation](../src/game/playable-cards.ts).
+
+### Ability timings in milliseconds
+
+| Champion | Cast | Trigger delay |
+|---|---:|---:|
+| Archer Queen | 933 | 200 |
+| Barbarian King | 1,200 | 300 |
+| Boss Bandit | 933 | 200 |
+| Goblinstein | 933 | 50 |
+| Golden Knight | 0 | 0 |
+| Little Prince | 944 | 50 |
+| Mighty Miner | 933 | 500 |
+| Monk | 700 | 700 |
+| Skeleton King | 933 | 500 |
+
+## 2. Collection and battle presentation
+
+- **Base roster** — The three enabled, visible base tables contain 88 character, 13 building and 23 other entries. Every package ID maps uniquely. English names, base elixir costs and rarities all agree. Furnace, Heal Spirit and Spirit Empress use troop behavior despite the source table grouping. Conditional prices and combat stats need separate checks.
+- **Evolutions** — 45 visible, enabled rows in `spells_evolved_base.csv`. Archer Queen is an additional conflicting case. The CSV disables her Evolution and `archer_queen_ev1_spell.toml` enables it. Browser decks have no Evolution selection, shard ownership or cycle state.
+- **Hero forms** — 18 dedicated Hero spell definitions under `characters/hero_form/`. The broader 113-row Hero CSV includes base-like entries. Actual availability needs live verification. These forms are distinct from the nine playable Champions.
+- **Tower troops** — `support_cards.toml` enables Princess, Cannon, Knife and Chef tower sets. The browser uses Princess towers. Tower troop selection, distinct attacks and progression are missing.
+- **Art and sound** — The 50 newer cards comprise 43 troops or buildings and seven spells. The body renderer has a team-framed portrait path for the newer units. Dedicated movement, attack, death and secondary-unit clips need review. The 74 keyed combat audio profiles cover none of the 50 additions. Generic effects and shared sounds may still play. See [renderer](../src/render/arena.ts), [audio lookup](../src/game/combat-audio.ts) and [package cues](../src/game/apk-audio.ts).
+- **Arena and customization** — Eight numbered lobby tiles serve 32 ladder arenas. Later arenas reuse the starter battlefield tile. The playable scene remains Goblin Stadium. The package marks 160 tower skin sets collectible and 621 emote rows available. The browser offers four King emotes plus quick chat. Package flags do not establish current offers or ownership.
+
+## 3. What the economy still lacks
+
+The main `trophy_road.csv` has 217 rows. The browser handles **56 gold milestones (25.8%)** worth 603,900 gold before wallet caps. The other **161** are absent.
+
+| Missing award | Rows |
+|---|---:|
+| Cards, including choice rewards | 45 |
+| Chests | 36 |
+| Consumables | 27 |
+| Mystery boxes | 25 |
+| Diamonds, totaling 4,000 | 21 |
+| Evolution shard awards tied to cards | 4 |
+| Emotes | 3 |
+
+The first missing award occurs at **50 trophies**. The package offers 20 Goblins or Spear Goblins. The browser shows the 75-trophy gold milestone first. At 125 trophies the player misses the Goblin Cage or Goblin Hut choice.
+
+- New accounts start with the correct 100 gold. The 100 starting diamonds, Training Camp progression, card copies, XP, upgrades and inventory are absent. All cards remain open at level 11. The 500-gold replay storage upgrade is browser-specific.
+- The four slots and 262-position main chest order are present. Chest contents are estimated gold only. Support cards, rarity rolls, duplicate handling, chest-specific contents, tutorial order and opening queues need implementation. Star and tower chests reuse magical and gold artwork.
+- A claim at a full wallet still removes the chest. A partial claim discards excess gold. Decide how overflow should work before adding scarce rewards. The current best score also acts as a gold claim marker. Choice rewards need a persistent per-milestone record to survive reloads, migrations and stale tabs.
+- Arena gates use package data. The 30-trophy stake, loss interpolation and seeded payout distribution are browser assumptions. Ranked leagues, season resets, shop cycles, offers, collection levels, achievements, daily tasks and 398 active mastery task rows lack corresponding player progression.
+- Preserve open-roster practice when adding progression. Separate competitive levels from practice, replay versions and peer compatibility.
+
+See [progression rules](../src/game/progression.ts), [saved state](../src/game/profile.ts) and [importer](../scripts/import-apk-progression.py).
+
+## 4. Windows, fonts and modes
+
+![The last two practice buttons extend past the panel at 320 × 300](diagnostics/apk-audit-mode-overflow.png)
+
+- **Reproduced twice on both Chromium projects** — Open the mode chooser at 320 × 300. The dialog scrolls 11 px and the bottom row extends about 2.44 px past its edge. Returning from Practice after rotation also fails the visual restoration test. Focus returns successfully. Check wrapping, padding and scroll restoration together.
+- **Intermittent** — Open a chest at 320 × 300, rotate through portrait and landscape, then return. The screenshot comparison failed on mobile on the first pass and desktop on the rerun. Both projects also passed once. No duplicate payment was observed.
+- **Typography** — Clash Title, Clash Text and CCBackBeat match the supplied files byte for byte. Supercell Magic differs. The two other package faces, Noto Naskh Arabic Bold and SGB, are absent as matching TTFs. The web app uses adjusted font sizes and English UI. The package text table has 21 language columns. Test baseline, fallback, shaping, bidirectional text and long labels.
+- **Modes and navigation** — The browser provides six battle choices and two practice routes plus private 1v1. The package also describes draft, picks, event decks, 2v2, clan wars, tournaments and seasonal systems. No shared clan, public matchmaking, shop, inventory management, pass or seasonal reward workflow exists in this local game. Static files cannot establish which events or offers are currently active.
+
+## 5. Test coverage and limits
+
+- **Import checks** — All five pinned importers passed `--check` for battle, roster, progression, sprites and audio. These validate generated outputs against the pinned package. They do not validate the engine's interpretation.
+- **Simulation** — Run `node scripts/audit-card-interactions.mjs` from the project root. All 15,376 ordered pairs completed 240 ticks at 30 Hz with no rejected placement after retries, exceptions or sampled non-finite positions or HP. The harness forces the first hand slot, refills elixir, uses Knight as Mirror history, samples a single lane at seed 42 and attempts abilities at tick 60. Pairing two cards does not guarantee contact. This cannot certify damage, timing, victory outcomes, replay equivalence or network sync.
+- **Browser checks** — Two fresh targeted desktop and mobile Chromium runs totaled 254 cases. 248 passed, five failed and one touch-only case skipped on desktop. An eight-case serial rerun reproduced four mode failures and moved the chest image failure to the other project. The runs covered the window sweep, collection and card details, deployment, modes, replays, help, emotes, settings, history, results, lobby and progression. This was a targeted suite, not exhaustive device coverage.
+- **Reference still needed** — Synchronized Android captures for deployment, spell landing, visibility, targeting, animation, sound, server rewards and event availability. No production gameplay code changed in this audit.
+
+Recommended order starts with the compact chooser and effect timing, then Champion controls, ability sequences and replay tests. Follow with selectable tower troops, Evolution and Hero state, a reward ledger and spending, then the larger mode, arena and social systems.
