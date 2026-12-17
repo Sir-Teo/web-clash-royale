@@ -191,7 +191,7 @@ export function projectTornadoWindup(
         Math.max(
           1,
           Math.ceil(
-            (remaining + 1e-8) / (COMBAT_STEP * attackClockRate(attacker, false, true)),
+            (remaining + 1e-8) / (COMBAT_STEP * attackClockRate(attacker, false, true, version)),
           ),
         ),
       )

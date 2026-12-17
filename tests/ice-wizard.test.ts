@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Battle, STEP } from "../src/game/engine";
-import { CARD_MAP, STARTER_DECK } from "../src/game/cards";
+import { CARD_MAP, STARTER_DECK, cardsForRules } from "../src/game/cards";
 import { combatTraits } from "../src/game/combat";
 import { destructionPlan, impactEffect } from "../src/render/destruction";
 import { projectileArt } from "../src/render/projectiles";
@@ -26,9 +26,10 @@ describe("archived Ice Wizard", () => {
       speedMultiplier: 0.65, hitSpeedMultiplier: 0.65,
       spawnSpeedMultiplier: 0.65, audioPitchMultiplier: 0.75,
     });
+    expect(cardsForRules(86)["ice-wizard"]).toMatchObject({ hp: 805, damage: 76, splash: 1 });
     expect(CARD_MAP["ice-wizard"]).toMatchObject({
-      rarity: "Legendary", kind: "troop", cost: 3, hitsAir: true, splash: 1,
-      hp: 805, damage: 76,
+      rarity: "Legendary", kind: "troop", cost: 3, hitsAir: true, splash: 1.5,
+      hp: 688, damage: 89,
     });
     expect(combatTraits({ card: "ice-wizard" }).projectile).toMatchObject({
       source: "ice_wizardProjectile", speed: 700 / 60, homing: true,
@@ -55,7 +56,8 @@ describe("archived Ice Wizard", () => {
   });
 
   it("slows air and ground targets in its splash for two seconds, then restores speed", () => {
-    const battle = new Battle({ seed: 7, ai: false, deck: ["ice-wizard", ...STARTER_DECK.filter((id) => id !== "arrows")] });
+    const record = new Battle({ seed: 7, ai: false }).exportReplay();
+    const battle = new Battle({ replay: { ...record, version: 86 } });
     for (const tower of battle.entities) tower.active = false;
     battle.players.red.elixir = 10;
     battle.players.red.hand[0] = "knight";
@@ -79,8 +81,8 @@ describe("archived Ice Wizard", () => {
     knight.cooldown = 1;
     const beforeMove = knight.y;
     battle.step();
-    expect(knight.cooldown).toBeCloseTo(1 - STEP * rules.hitSpeedMultiplier);
-    expect(knight.y - beforeMove).toBeCloseTo(CARD_MAP.knight.speed * STEP * rules.speedMultiplier);
+    expect(knight.cooldown).toBeCloseTo(1 - STEP * 0.64, 8);
+    expect(knight.y - beforeMove).toBeCloseTo(CARD_MAP.knight.speed * STEP * rules.speedMultiplier, 8);
     knight.active = false;
     for (let i = 0; i < 60; i++) battle.step();
     expect(knight.slow).toBeUndefined();

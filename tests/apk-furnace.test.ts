@@ -73,7 +73,7 @@ describe("17.456.261206 Furnace", () => {
     const afterRage = unit.spawnTimer;
     unit.slow = { remaining: 2 };
     advance(6);
-    expect(unit.spawnTimer).toBeCloseTo(afterRage - 6 * STEP * 1.30 * 0.65, 8);
+    expect(unit.spawnTimer).toBeCloseTo(afterRage - 6 * STEP * 1.30 * 0.70, 8);
     const held = unit.spawnTimer;
     unit.stun = 0.5;
     advance(10);

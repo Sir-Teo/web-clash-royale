@@ -117,7 +117,7 @@ it("predicts the exact release frame across modifier expiry without changing the
     bandit.slow = slow ? { remaining: slow } : undefined;
     b.step();
     const before = JSON.stringify(bandit.pendingAttack);
-    const projection = projectTornadoWindup(bandit, target, []);
+    const projection = projectTornadoWindup(bandit, target, [], undefined, undefined, undefined, b.rulesVersion);
     expect(JSON.stringify(bandit.pendingAttack)).toBe(before);
     const start = b.tick, hp = target.hp;
     while (target.hp === hp && b.tick < start + 60) b.step();
@@ -132,7 +132,7 @@ it("shares the release deadline with fatal King forecasts", () => {
     bandit.rage = rage ? { remaining: rage } : undefined;
     bandit.slow = slow ? { remaining: slow } : undefined;
     b.step();
-    const forecast = fatalKingWindups(target.team, [bandit, target]);
+    const forecast = fatalKingWindups(target.team, [bandit, target], [], b.rulesVersion);
     expect(forecast).toHaveLength(1);
     const start = b.tick;
     while (target.hp > 0 && b.tick < start + 60) b.step();

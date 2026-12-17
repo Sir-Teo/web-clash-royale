@@ -1,3 +1,4 @@
+import wizards from "./apk-wizard-settings.json" with { type: "json" };
 import direct from "./apk-direct-settings.json" with { type: "json" };
 import defense from "./apk-defense-settings.json" with { type: "json" };
 import bottle from "./apk-rage-settings.json" with { type: "json" };
@@ -64,7 +65,7 @@ import golem from "./golem-data.json" with { type: "json" };
 import lavaHound from "./lava-hound-data.json" with { type: "json" };
 import apk from "./apk-card-settings.json" with { type: "json" };
 import production from "./apk-production-settings.json" with { type: "json" };
-import { APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, DEFENSE_RULES, DIRECT_RULES, GRAVEYARD_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES, LOG_RULES, CURRENT_RULES } from "./match-pacing";
+import { APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, WIZARD_RULES, DEFENSE_RULES, DIRECT_RULES, GRAVEYARD_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES, LOG_RULES, CURRENT_RULES } from "./match-pacing";
 import archivedStats from "./archived-card-stats.json" with { type: "json" };
 import archivedVitals from "./archived-card-vitals.json" with { type: "json" };
 import archivedSplash from "./archived-card-splash.json" with { type: "json" };
@@ -1242,6 +1243,11 @@ updateBodies(TORNADO_RULES, {
 });
 updateBodies(LOG_RULES, {
   log: { damage: roll.damage, radius: roll.collisionRadius },
+});
+updateBodies(WIZARD_RULES, {
+  ...wizards.cards,
+  "ice-wizard": { ...wizards.cards["ice-wizard"],
+    description: "Chills nearby enemies on arrival. His splash attacks slow movement, attacks and troop production." },
 });
 // Preserve collection order and exclude units that can only be summoned.
 export const CARDS = archivedCards.map(card => CARD_MAP[card.id]);

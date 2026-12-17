@@ -85,8 +85,8 @@ describe.each(chargers)("distance charge: %s", (card) => {
       for (const [rage, slow, factor] of [
         [false, false, 1],
         [true, false, 1.30],
-        [false, true, 0.65],
-        [true, true, 1.30 * 0.65],
+        [false, true, 0.70],
+        [true, true, 1.30 * 0.70],
       ] as const) {
         const { battle, actor } = setup(card, team);
         actor.rage = rage ? { remaining: 100 } : undefined;

@@ -100,7 +100,7 @@ describe("current card detail stats", () => {
     const damage = battle.events.filter((event) => event.type === "hit" && event.card === id).map((event) => event.value);
     for (const stage of [1, 2, 3]) expect(damage).toContain(numeric(stats[`Stage ${stage} damage`]));
     expect(numeric(stats["Stage 1 damage"])).toBe(CARD_MAP[id].damage);
-    const rate = buff === "rage" ? 1.30 : buff === "slow" ? 0.64 : 1;
+    const rate = buff === "rage" ? 1.30 : buff === "slow" ? 0.70 : 1;
     for (const stage of [2, 3])
       expect(Math.abs(stages.get(stage - 1)! - parseFloat(stats[`Stage ${stage} after`]) / rate)).toBeLessThanOrEqual(STEP + 1e-8);
     expect(cardDetails(id).note).toContain("Rage accelerates the ramp and slow delays it");

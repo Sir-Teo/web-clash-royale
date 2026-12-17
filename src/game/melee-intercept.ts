@@ -8,7 +8,6 @@ import { combatTraits } from "./combat";
 import { freezeTargetWasHit } from "./freeze";
 import { deploymentRadius, deploymentTime } from "./deployment";
 import type { AreaEffect, Entity, Point, Team } from "./engine";
-import iceWizard from "./ice-wizard-data.json" with { type: "json" };
 import { chargeProfile } from "./movement-step";
 import { rageForRules } from "./rage";
 
@@ -27,7 +26,7 @@ export function meleeInterceptTarget(
   version?: number,
 ): Point | undefined {
   const candidate = CARD_MAP[card],
-    traits = combatTraits({ card });
+    traits = combatTraits({ card }, version);
   if (
     candidate.kind !== "troop" ||
     candidate.buildingsOnly ||
@@ -111,7 +110,7 @@ export function meleeInterceptTarget(
     if (distanceCharge) {
       const speed = threat.speed *
         (middle < rageUntil ? rage.speedMultiplier : 1) *
-        (middle < slowUntil ? iceWizard.speedMultiplier : 1) * poisonFactor;
+        (middle < slowUntil ? rage.slowMultiplier : 1) * poisonFactor;
       const remaining = Math.max(0,
         battleRam.range - threat.chargeDistance! - travel);
       const walking = Math.min(end - start, remaining / speed);
@@ -120,7 +119,7 @@ export function meleeInterceptTarget(
     } else {
       travel += threat.speed * (end - start) *
         (middle < rageUntil ? rage.speedMultiplier : 1) *
-        (middle < slowUntil ? iceWizard.speedMultiplier : 1) *
+        (middle < slowUntil ? rage.slowMultiplier : 1) *
         (middle > chargeAt ? battleRam.multiplier : 1) * poisonFactor;
     }
   }

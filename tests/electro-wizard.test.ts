@@ -22,7 +22,7 @@ describe("archived Electro Wizard", () => {
       deployZap: { sourceDamage: 75, radius: 2.5, levelIndex: 8, stun: 0.5 },
     });
     expect(CARD_MAP["electro-wizard"]).toMatchObject({
-      hp: 726, damage: 121, cost: 4, range: 5, interval: 1.7, hitsAir: true,
+      hp: 714, damage: 117, cost: 4, range: 5, interval: 1.8, hitsAir: true,
     });
     const files = json("public/assets/animations/manifest.json").files;
     const sprite = files.find((file: { id: string }) => file.id === "electro-wizard");
@@ -62,8 +62,8 @@ describe("archived Electro Wizard", () => {
     const hits = battle.events.filter((e) => e.type === "hit" && e.card === "electro-wizard");
     expect(hits).toHaveLength(2);
     expect(hits[0].time).toBe(hits[1].time);
-    expect(hits.map((e) => e.value)).toEqual([121, 121]);
+    expect(hits.map((e) => e.value)).toEqual([117, 117]);
     expect(hits.every((e) => e.origin?.x === 4 && e.origin.height === 1.5)).toBe(true);
-    for (const target of targets) expect(target.hp).toBe(9687);
+    for (const target of targets) expect(target.hp).toBe(9691);
   });
 });

@@ -1,3 +1,4 @@
+import wizards from "./apk-wizard-settings.json" with { type: "json" };
 import { advanceDeploy, decayDamage } from "./building-clock";
 import defense from "./apk-defense-settings.json" with { type: "json" };
 import { spiritHealing, spiritPulseDue } from "./spirit-healing";
@@ -45,6 +46,7 @@ import {
   DEFENSE_RULES,
   GRAVEYARD_RULES,
   CLONE_RULES,
+  WIZARD_RULES,
   STRIKE_RULES,
   POISON_RULES,
   CURRENT_RULES,
@@ -2364,12 +2366,7 @@ export class Battle {
             !distLt(entity.x, entity.y, area.x, area.y, area.radius + entity.radius)
           )
             continue;
-          this.stepHasBuffed = true;
-          entity.slow ??= { remaining: 0 };
-          entity.slow.remaining = Math.max(
-            entity.slow.remaining,
-            fieldSlowDuration(area),
-          );
+          this.chill(entity, fieldSlowDuration(area));
         }
         continue;
       }
@@ -4081,9 +4078,11 @@ export class Battle {
         hasSummoner && rulesVersion >= 21 ? meta?.summon : undefined;
       if (e.deploy > 0) {
         e.deploy = advanceDeploy(e, e.deploy, rulesVersion);
-        if (e.card === "electro-wizard" && e.deploy <= 1e-8) {
+        if (e.deploy <= 1e-8 && (e.card === "electro-wizard" ||
+            (rulesVersion >= WIZARD_RULES && e.card === "ice-wizard"))) {
           e.deploy = 0;
-          this.electroDeployZap(e);
+          // The arrival area belongs to the spell cast, not to a copied body.
+          if (!e.clone || rulesVersion < WIZARD_RULES) this.wizardArrival(e);
         }
         // The native summoner guard can continue on deployment's expiry frame.
         if (summoner && e.deploy <= 1e-8) e.deploy = 0;
@@ -4543,9 +4542,14 @@ export class Battle {
     this.emitImpactAudio(e, damage);
     if (target.hp <= 0) this.cancelAttack(e);
   }
-  private electroDeployZap(e: Entity) {
-    const shock = deploymentShock(this.rulesVersion);
-    const { damage, radius, stun } = shock;
+  private chill(target: Entity, duration: number) {
+    if (target.slow) target.slow.remaining = Math.max(target.slow.remaining, duration);
+    else target.slow = { remaining: duration };
+    this.stepHasBuffed = true;
+  }
+  private wizardArrival(e: Entity) {
+    const shock = e.card === "ice-wizard" ? wizards.spawn : deploymentShock(this.rulesVersion);
+    const { damage, radius } = shock;
     for (const target of this.entities) {
       if (!this.validTarget(e, target) ||
           !distLt(e.x, e.y, target.x, target.y, radius + target.radius))
@@ -4553,14 +4557,16 @@ export class Battle {
       const hit = target.kind === "tower" && "towerDamage" in shock
         ? shock.towerDamage : projectileCrownDamage("zap", target, damage, 0.4);
       if (hit > 0) this.hurt(target, hit);
-      if (target.hp > 0 && !target.dash) {
-        target.stun = Math.max(target.stun, stun);
+      if (target.hp <= 0 || target.dash) continue;
+      if ("stun" in shock) {
+        target.stun = Math.max(target.stun, shock.stun);
         this.interruptAttackForStun(target);
         target.move = 0;
-      }
+      } else this.chill(target, wizards.slowDuration);
     }
-    this.emit("hit", e.team, e.x, e.y, "zap", damage);
-    this.emitAudio("impact", e.team, "zap");
+    const effect = e.card === "ice-wizard" ? "ice-wizard" : "zap";
+    this.emit("hit", e.team, e.x, e.y, effect, damage);
+    this.emitAudio("impact", e.team, effect);
   }
   private releaseAttack(e: Entity, target: Entity | undefined, damage: number, point?: Point) {
     this.audioAttacks.delete(e.id);
@@ -4770,7 +4776,7 @@ export class Battle {
       style: e.kind === "tower" ? (e.king ? "cannonball" : "arrow") : e.card,
       stun: e.card === "ice-spirit" ? deathEffects(this.rulesVersion).freeze : 0,
       source: e.id,
-      ...(e.card === "ice-wizard" ? { slow: iceWizard.slowDuration } : {}),
+      ...(e.card === "ice-wizard" ? { slow: this.rulesVersion >= WIZARD_RULES ? wizards.slowDuration : iceWizard.slowDuration } : {}),
       flight: { x: launchX, y: launchY },
       speed,
       elapsed: 0,
@@ -5109,11 +5115,7 @@ export class Battle {
             this.interruptAttackForStun(e);
             resetMovement(e);
           }
-          if (p.slow) {
-            e.slow ??= { remaining: 0 };
-            e.slow.remaining = Math.max(e.slow.remaining, p.slow);
-            this.stepHasBuffed = true;
-          }
+          if (p.slow) this.chill(e, p.slow);
           if (p.knockback) {
             kbPoint ??= { x: ptx, y: pty };
             this.knockback(e, kbPoint, p.knockback);
@@ -5683,11 +5685,7 @@ export class Battle {
         this.hurt(victim, damage);
         if (victim.hp <= 0 || victim.dash) continue;
         if (blast) this.knockback(victim, e, blast.knockback);
-        else {
-          victim.slow ??= { remaining: 0 };
-          victim.slow.remaining = Math.max(victim.slow.remaining, effects.ice.slow);
-          this.stepHasBuffed = true;
-        }
+        else this.chill(victim, effects.ice.slow);
       }
     }
     if (e.card === "golem" || e.card === "lava-hound") {

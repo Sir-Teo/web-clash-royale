@@ -1,3 +1,4 @@
+import wizards from "./apk-wizard-settings.json" with { type: "json" };
 import defense from "./apk-defense-settings.json" with { type: "json" };
 import { attackRadius } from "./attack-range";
 import bottle from "./apk-rage-settings.json" with { type: "json" };
@@ -23,7 +24,7 @@ import type { AreaEffect, Entity } from "./engine";
 
 import apk from "./apk-card-settings.json" with { type: "json" };
 import production from "./apk-production-settings.json" with { type: "json" };
-import { indexRules, APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, DEFENSE_RULES, STRIKE_RULES, CURRENT_RULES, COMBAT_STEP } from "./match-pacing";
+import { indexRules, APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, WIZARD_RULES, DEFENSE_RULES, STRIKE_RULES, CURRENT_RULES, COMBAT_STEP } from "./match-pacing";
 export { COMBAT_STEP };
 export const LEVEL_DURATION_RULES = 66;
 
@@ -113,7 +114,8 @@ const rules75Traits = withTimings(rules74Traits, melee.combat);
 const rules76Traits = withTimings(rules75Traits, death.combat);
 const rules77Traits = withTimings(rules76Traits, special.combat);
 const rules78Traits = withTimings(rules77Traits, bottle.combat);
-const liveTraits = withTimings(rules78Traits, defense.combat);
+const rules79Traits = withTimings(rules78Traits, defense.combat);
+const liveTraits = withTimings(rules79Traits, wizards.combat);
 
 const traitsByVersion = indexRules(TRAITS_BY_KEY, {
   [APK_CARD_RULES]: rules69Traits,
@@ -126,7 +128,8 @@ const traitsByVersion = indexRules(TRAITS_BY_KEY, {
   [DEATH_RULES]: rules76Traits,
   [SPECIAL_RULES]: rules77Traits,
   [RAGE_RULES]: rules78Traits,
-  [DEFENSE_RULES]: liveTraits,
+  [DEFENSE_RULES]: rules79Traits,
+  [WIZARD_RULES]: liveTraits,
 });
 
 // Barrel uses Goblin. The hand and Gang use Goblin_Stab with a different load time.

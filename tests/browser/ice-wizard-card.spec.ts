@@ -22,6 +22,8 @@ test("Ice Wizard can be selected and deployed from the real hand on desktop and 
   await page.locator('#deck-preview [data-card-info="ice-wizard"]').click();
   await expect(page.locator(".detail-art.native-card-ready text"))
     .toHaveText(["3", "Ice Wizard", "Level 11"]);
+  for (const [label, value] of [["Deploy damage", "84"], ["Slow", "30%"], ["Slow duration", "2.5 s"]])
+    await expect(page.locator(`[data-card-stat="${label}"] b`)).toHaveText(value);
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.evaluate(() => { Math.random = () => 0; });
   await page.locator("#battle-button").click();

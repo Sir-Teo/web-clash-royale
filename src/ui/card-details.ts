@@ -1,3 +1,4 @@
+import wizards from "../game/apk-wizard-settings.json" with { type: "json" };
 import { specialAttacks } from "../game/special-attacks";
 import squad from "../game/apk-musketeers-settings.json" with { type: "json" };
 import { spiritHealing } from "../game/spirit-healing";
@@ -6,7 +7,7 @@ import { minerCrownDamage, projectileCrownDamage } from "../game/crown-damage";
 import { poisonTickDamage } from "../game/poison-damage";
 import { collectorProfile, summonProfile, summonCycle } from "../game/summon-clock";
 import { deathBombFor, deathEffects } from "../game/death-effects";
-import { CURRENT_RULES, SQUAD_RULES, RAGE_RULES, DIRECT_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES } from "../game/match-pacing";
+import { CURRENT_RULES, SQUAD_RULES, RAGE_RULES, DIRECT_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES, WIZARD_RULES } from "../game/match-pacing";
 import { cardsForRules, type CardId } from "../game/cards";
 import {
   cardShieldHitpoints,
@@ -503,6 +504,13 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
       ...(isSquad ? [
         stat("Melee damage", squad.melee.damage, "swords"),
         stat("Melee range", tiles(squad.melee.range), "scan"),
+      ] : []),
+      ...(id === "ice-wizard" && version >= WIZARD_RULES ? [
+        stat("Deploy damage", wizards.spawn.damage, "swords"),
+        stat("Deploy radius", tiles(wizards.spawn.radius), "scan"),
+        stat("Deploy Crown Tower damage", wizards.spawn.towerDamage, "swords"),
+        stat("Slow", Math.round((1 - wizards.slowMultiplier) * 100) + "%", "timer"),
+        stat("Slow duration", seconds(wizards.slowDuration), "timer"),
       ] : []),
       ...(id === "electro-wizard" && version >= DIRECT_RULES ? [
         stat("Deploy damage", direct.spawn.damage, "swords"),

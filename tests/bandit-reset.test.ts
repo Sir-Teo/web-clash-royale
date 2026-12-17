@@ -267,7 +267,7 @@ it("expires targetless finish windows on native frames across twenty world phase
     for(const [rage,slow] of [[false,false],[true,false],[false,true],[true,true]] as const) {
       const {b,bandit,target,select}=controlled(56,team);b.tick=phase;
       bandit.rage=rage?{remaining:10}:undefined;bandit.slow=slow?{remaining:10}:undefined;
-      const rate=attackClockRate(bandit,rage,slow),warm=600+3*Math.round(50*rate);
+      const rate=attackClockRate(bandit,rage,slow,b.rulesVersion),warm=600+3*Math.round(50*rate);
       while((bandit.pendingAttack?.recovery?.elapsedMs??0)<warm&&b.tick<phase+20)b.step();
       expect(bandit.pendingAttack?.recovery?.reloadMs).toBe(500);
       target.hp=0;select(undefined);const start=b.tick;let expected=1;

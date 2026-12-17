@@ -2,7 +2,6 @@ import { poisonRules } from "./poison-clock";
 import type { Entity, Point } from "./engine";
 import { advancePosition, type MovingBody } from "./movement-step";
 import { rageForRules } from "./rage";
-import iceWizard from "./ice-wizard-data.json" with { type: "json" };
 
 /** Apply status effects before the shared movement and charge step. */
 export function advanceMovement(
@@ -13,7 +12,7 @@ export function advanceMovement(
 ) {
   let speed = e.speed;
   if (e.rage) speed *= rageForRules(version).speedMultiplier;
-  if (e.slow) speed *= iceWizard.speedMultiplier;
+  if (e.slow) speed *= rageForRules(version).slowMultiplier;
   if (poisoned) speed *= poisonRules.speedMultiplier;
   advancePosition(e, target, speed, version);
 }
