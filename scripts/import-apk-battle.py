@@ -721,6 +721,7 @@ def extract_direct(mapping, rows, table):
 
 def extract_defenses(mapping, rows, table):
     _, scale = tournament_scale(rows)
+    muzzles = json.loads((ROOT / "src/game/projectile-muzzle-data.json").read_text())["muzzles"]
     names = {r["Name"]: r["SummonCharacter"] for r in rows("csv_logic/spells_buildings_base.csv") if r["Name"]}
     cards, combat, deploy = {}, {}, {}
     stats = dict(cards=cards, combat=combat, deploy=deploy)
@@ -742,11 +743,14 @@ def extract_defenses(mapping, rows, table):
             require(shot["OnlyEnemies"] == "true" and (shot.get("Homing") == "true") != splash
                     and (shot.get("AoeToGround") == "true") == splash and "AoeToAir" not in shot,
                     f"Check defense projectile: {unit}")
-        if key == "mortar":
-            stats["minimumRange"] = int(body["MinimumRange"]) / 1000
-            stats["mortarMuzzle"] = dict(radius=int(body["ProjectileStartRadius"]),
-                                          z=int(body["ProjectileStartZ"]), y=int(body.get("ProjectileStartY", 0)))
-        elif key == "tesla":
+            muzzle = dict(radius=int(body.get("ProjectileStartRadius", 0)),
+                          z=int(body["ProjectileStartZ"]), y=int(body.get("ProjectileStartY", 0)))
+            if key == "mortar":
+                stats["minimumRange"] = int(body["MinimumRange"]) / 1000
+                stats["mortarMuzzle"] = muzzle
+            else:
+                require(muzzles.get(unit) == muzzle, f"Check shared defense muzzle: {unit}")
+        if key == "tesla":
             require(body["HidesWhenNotAttacking"] == "true", "Check Tesla hiding")
             stats["tesla"] = dict(rise=int(body["UpTimeMs"]) / 1000, hide=int(body["HideTimeMs"]) / 1000)
         elif key == "bomb-tower":

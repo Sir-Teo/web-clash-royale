@@ -382,7 +382,13 @@ function setup() {
     battle.players.red.hand = [card, "knight", "golem", "three-musketeers"];
     battle.players.red.queue = ["knight", "musketeer", "archers", "golem"];
     battle.players.red.elixir = scenario.endsWith("saving") || scenario.endsWith("pressure") ? 6 : CARD_MAP[card].cost + 2;
-    if (scenario.endsWith("weak")) battle.entities.find(e => e.team === "blue" && e.lane === "right")!.hp = 1000;
+    if (scenario.endsWith("-finish")) {
+      // First normal AI decision is before the 75th simulation step.
+      battle.tick = 180 * 30 - 74 - (card === "mortar" ? 202 : 130);
+      battle.players.red.hand = [card, "rage", "freeze", "clone"];
+      battle.players.red.queue = ["rage", "freeze", "clone", card];
+      battle.entities.find(e => e.team === "blue" && e.lane === "right")!.hp = CARD_MAP[card].damage;
+    } else if (scenario.endsWith("weak")) battle.entities.find(e => e.team === "blue" && e.lane === "right")!.hp = 1000;
     else if (scenario.endsWith("king")) {
       const tower = battle.entities.find(e => e.team === "blue" && e.lane === "left")!;
       (battle as unknown as { hurt: (body: Entity, damage: number) => void }).hurt(tower, tower.hp);
@@ -2484,6 +2490,7 @@ function render(now: number) {
     });
   (document.querySelector("#destruction") as HTMLElement).dataset.aiDefense =
     JSON.stringify({
+      winner: battle.winner,
       scene: (document.querySelector("#scenario") as HTMLSelectElement).value,
       time: battle.time,
       actions: battle.actions.filter((a) => a.team === "red"),

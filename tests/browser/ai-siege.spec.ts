@@ -5,6 +5,8 @@ import { expectedBuildings, expectedEffects } from "./native-assets";
 for (const scenario of [
   "xbow",
   "mortar",
+  "xbow-finish",
+  "mortar-finish",
   "weak",
   "saving",
   "pressure",
@@ -36,7 +38,7 @@ for (const scenario of [
       await page.locator("#second").click();
       await expect
         .poll(async () => (await state()).time)
-        .toBeGreaterThan(before + 0.99);
+        .toBeGreaterThan(scenario.endsWith("-finish") ? Math.min(before + 0.99, 179.99) : before + 0.99);
     };
     const initial = await state();
     await second();
@@ -65,7 +67,7 @@ for (const scenario of [
     } else {
       const card = scenario.includes("mortar") ? "mortar" : "x-bow";
       const king = scenario.endsWith("king"),
-        right = scenario === "weak" || scenario === "blast";
+        right = scenario.endsWith("-finish") || scenario === "weak" || scenario === "blast";
       const target = initial.enemyCrowns.find((entity: any) =>
         king ? entity.king : entity.lane === (right ? "right" : "left"),
       );
@@ -86,12 +88,16 @@ for (const scenario of [
         y: target.y,
         value: CARD_MAP[card].damage,
       });
+      if (scenario.endsWith("-finish")) {
+        expect(hit.winner).toBe("red");
+        expect(hit.time).toBe(180);
+        expect(placed.actions[0].tick).toBe(180 * 30 - (card === "mortar" ? 202 : 130));
+      }
       const damaged = hit.enemyCrowns.find(
         (entity: any) => entity.id === target.id,
       );
-      expect(target.hp - damaged.hp).toBeGreaterThanOrEqual(
-        CARD_MAP[card].damage,
-      );
+      if (scenario.endsWith("-finish")) expect(damaged).toBeUndefined();
+      else expect(target.hp - damaged.hp).toBeGreaterThanOrEqual(CARD_MAP[card].damage);
       expect(hit.buildings[0]).toMatchObject({
         target: target.id,
         native: true,

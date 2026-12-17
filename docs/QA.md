@@ -2,6 +2,8 @@
 
 Browser Arena validates deterministic simulation rules, asset integrity, build-time data compaction, offline service-worker upgrades, and cross-browser UI/WebGL behavior through automated suites.
 
+Siege tests in `tests/ai-siege.test.ts` compare X-Bow and Mortar decisions one tick before and at the last possible launch, including repeat hits, Mirror and damage already in flight. `tests/browser/ai-siege.spec.ts` uses the normal AI timer and verifies that each final shot destroys the Princess at exactly 180 seconds. The package importer checks shared Cannon, Bomb Tower and X-Bow launch offsets alongside the versioned Mortar offset.
+
 Landing tests in `tests/landing-targeting.test.ts` compare both teams’ Miner and Goblin Barrel forecasts with the first hit on a tower or Collector. Regular and mirrored attacks must fit the last possible tick and fail the same placement with one tick less. The Miner tests cover a 43-HP King Tower finish, Rocket races and overlapping movement effects during interception.
 
 Rules 93 check each playable troop on both sides one tick before and at deployment expiry. Tests start the Miner's clock after travel and verify rules 92 retains its extra tick for ordinary bodies. Attack tests compare predicted releases with the actual launch and replay, including stuns and clones.
