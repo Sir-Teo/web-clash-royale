@@ -9,6 +9,8 @@ it("keeps simulation and card statistics out of the mobile peer client graph", a
     metafile: true,
     format: "esm",
     platform: "browser",
+    // Vite resolves this import to a URL. The host executes in a different realm.
+    external: ["./peer-host-worker.ts?worker&url"],
   });
   const modules = Object.keys(result.metafile.inputs);
   expect(modules).toContain("src/network/peer-player.ts");

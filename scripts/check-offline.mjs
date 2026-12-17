@@ -5,13 +5,17 @@ import scenery from "../src/render/scenery-assets.json" with { type: "json" };
 // Compare the cached app against the source rules, independently of the
 // running page. Bundle the TypeScript module for Node 22.12 compatibility.
 const { outputFiles } = await build({
-  entryPoints: ["src/game/match-pacing.ts"],
+  stdin: {
+    contents: `export { CURRENT_RULES } from "./src/game/match-pacing";
+               export { STARTER_DECK } from "./src/game/cards";`,
+    resolveDir: process.cwd(),
+  },
   bundle: true,
   write: false,
   platform: "node",
   format: "esm",
 });
-const { CURRENT_RULES } = await import(
+const { CURRENT_RULES, STARTER_DECK } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`
 );
 const siteBase = process.env.VITE_BASE_PATH || "/";
@@ -126,25 +130,46 @@ try {
   );
   if (scope !== gameUrl.href)
     throw new Error(`Expected worker scope ${gameUrl.href}, received ${scope}`);
-  const workerCached = await page.evaluate(async () => {
-    for (const name of await caches.keys()) {
-      if (!name.startsWith("browser-royale-")) continue;
-      const cache = await caches.open(name);
-      if (
-        (await cache.keys()).some((request) =>
-          /\/assets\/peer-host-worker-[^/]+\.js$/.test(
-            new URL(request.url).pathname,
-          ),
-        )
-      )
-        return true;
-    }
-    return false;
-  });
-  if (!workerCached)
-    throw new Error("Browser match worker is missing from the offline cache");
   await context.setOffline(true);
   await page.reload();
+  // Launch the cached module graph, including any chunks shared with the page.
+  // Merely finding the worker entry in CacheStorage misses broken imports.
+  await page.evaluate(async ({ deck, rules }) => {
+    const names = await caches.keys();
+    for (const name of names) {
+      if (!name.startsWith("browser-royale-")) continue;
+      const cache = await caches.open(name);
+      const script = (await cache.keys()).find(request =>
+        /\/assets\/peer-host-worker-[^/]+\.js$/.test(new URL(request.url).pathname));
+      if (!script) continue;
+      const worker = new Worker(script.url, { type: "module" });
+      const player = { name: "Offline", deck };
+      const id = "1234567890abcdef12345678";
+      let timeout;
+      try {
+        await new Promise((resolve, reject) => {
+          timeout = setTimeout(() => reject(new Error("Timed out starting the offline host")), 15000);
+          worker.onerror = event => reject(new Error(event.message || "Offline host failed to load"));
+          worker.onmessage = ({ data: { team, message } }) => {
+            if (team !== "blue" || message.type !== "state") return;
+            if (message.state.deploymentVersion !== rules || !message.state.entities.length)
+              reject(new Error("Offline host did not start the current battle rules"));
+            else resolve();
+          };
+          worker.postMessage({ type: "init", id, mode: "classic", player, seed: 42 });
+          worker.postMessage({ type: "join", player });
+          for (const team of ["blue", "red"])
+            worker.postMessage({ type: "command", team,
+              message: { type: "ready", matchId: id + ":1", ready: true } });
+        });
+      } finally {
+        clearTimeout(timeout);
+        worker.terminate();
+      }
+      return;
+    }
+    throw new Error("Browser match worker is missing from the offline cache");
+  }, { deck: STARTER_DECK, rules: CURRENT_RULES });
   const missingArtwork = await page.evaluate(async (paths) => {
     const missing = await Promise.all(paths.map(async (path) => {
       try {

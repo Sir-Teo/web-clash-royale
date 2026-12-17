@@ -1,3 +1,4 @@
+import workerUrl from "./peer-host-worker.ts?worker&url";
 import type { Mode, Team } from "../game/engine";
 import type { CardId } from "../game/cards";
 import type { ClientMessage, RoomState, ServerMessage } from "./protocol";
@@ -165,10 +166,7 @@ export class PeerRoomClient {
     ).join("");
     this.mode = mode;
     try {
-      const worker = new Worker(
-        new URL("./peer-host-worker.ts", import.meta.url),
-        { type: "module", name: "royale-peer-match" },
-      );
+      const worker = new Worker(workerUrl, { type: "module", name: "royale-peer-match" });
       this.worker = worker;
       worker.onmessage = (
         event: MessageEvent<{ team: Team; message: ServerMessage }>,

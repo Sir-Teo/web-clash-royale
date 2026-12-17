@@ -1,16 +1,10 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import { compactGameDataPlugin } from "./scripts/lib/pack-data";
 
 const webglPath = fileURLToPath(
   new URL("./src/render/webgl.ts", import.meta.url),
 ).replace(/\\/g, "/");
-const SESSION_GAME_FILES = new Set([
-  "playable-cards.ts",
-  "match-pacing.ts",
-  "emotes.ts",
-  "quick-chat.ts",
-]);
 const RENDER_SHARED_UI = new Set([
   "/src/ui/dom.ts",
   "/src/ui/native.ts",
@@ -57,19 +51,39 @@ function manualChunks(
   for (const uiPath of RENDER_SHARED_UI) {
     if (id.endsWith(uiPath)) return "render";
   }
-  const gameIdx = id.indexOf("/src/game/");
-  if (gameIdx >= 0) {
-    const rel = id.slice(gameIdx + "/src/game/".length);
-    if (SESSION_GAME_FILES.has(rel)) return undefined;
+  // Both the main thread and the match worker use these alongside the simulation.
+  if (id.endsWith("/src/ui/intro-settings.json") ||
+      id.endsWith("/src/network/perspective.ts")) return "game";
+  if (id.includes("/src/game/")) {
     if (isAiOnly(rawId, getModuleInfo)) return "ai";
     return "game";
   }
   return undefined;
 }
 
+// Emit the module worker in the same graph as the page. Both entry points
+// then import the same content-hashed simulation file from the offline cache.
+function sharedHostWorker(): Plugin {
+  const host = fileURLToPath(new URL("./src/network/peer-host-worker.ts", import.meta.url));
+  const id = "\0host-worker-url";
+  return {
+    name: "shared-host-worker",
+    enforce: "pre",
+    apply: "build",
+    resolveId(source) {
+      if (source === "./peer-host-worker.ts?worker&url") return id;
+    },
+    load(source) {
+      if (source !== id) return;
+      const ref = this.emitFile({ type: "chunk", id: host, name: "peer-host-worker" });
+      return `export default import.meta.ROLLUP_FILE_URL_${ref};`;
+    },
+  };
+}
+
 export default defineConfig({
   base: process.env.VITE_BASE_PATH || "/",
-  plugins: [compactGameDataPlugin()],
+  plugins: [compactGameDataPlugin(), sharedHostWorker()],
   build: {
     target: "es2022",
     cssTarget: "es2022",
@@ -81,8 +95,5 @@ export default defineConfig({
         manualChunks,
       },
     },
-  },
-  worker: {
-    plugins: () => [compactGameDataPlugin()],
   },
 });
