@@ -51,21 +51,6 @@ export interface BattleSnapshot {
   actionCount: number;
 }
 export type ClientMessage = (
-  | {
-      type: "create";
-      version: number;
-      name: string;
-      deck: CardId[];
-      mode: Mode;
-    }
-  | {
-      type: "join";
-      version: number;
-      code: string;
-      name: string;
-      deck: CardId[];
-    }
-  | { type: "resume"; version: number; code: string; token: string }
   | { type: "loadout"; name: string; deck: CardId[] }
   | { type: "ready"; ready: boolean }
   | { type: "rematch"; ready: boolean; matchId: string }
@@ -73,13 +58,11 @@ export type ClientMessage = (
   | { type: "leave" | "surrender" }
   | { type: "emote"; kind?: EmoteKind }
   | { type: "quick-chat"; phrase: QuickChatKind }
-  | { type: "ping"; at: number }
 ) & { matchId?: string };
 export type ServerMessage =
   | {
       type: "welcome";
       code: string;
-      token: string;
       peerVersion?: number;
       name?: string;
       team: Team;
@@ -97,5 +80,4 @@ export type ServerMessage =
   | { type: "ack"; seq: number; ok: boolean; reason: string; matchId?: string }
   | { type: "error"; message: string; fatal?: boolean }
   | { type: "emote"; team: Team; kind: EmoteKind; matchId?: string }
-  | { type: "quick-chat"; team: Team; phrase: QuickChatKind; matchId?: string }
-  | { type: "pong"; at: number };
+  | { type: "quick-chat"; team: Team; phrase: QuickChatKind; matchId?: string };

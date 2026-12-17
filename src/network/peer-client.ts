@@ -27,8 +27,6 @@ const CONNECTION_TIMEOUT =
 export type PeerSetup =
   "idle" | "gathering" | "offer" | "answer" | "connecting" | "connected";
 export class PeerRoomClient {
-  readonly transport = "peer";
-  readonly saved = null;
   room: RoomState | null = null;
   team: Team = "blue";
   connected = false;
@@ -591,17 +589,23 @@ export class PeerRoomClient {
     this.disconnect();
     this.onMessage({ type: "error", message, fatal: true });
   }
-  disconnect(_clear = true) {
+  disconnect() {
+    this.close(false);
+  }
+  leave() {
+    this.send({ type: "leave" });
+    this.close(true);
+  }
+  private close(graceful: boolean) {
     this.generation++;
     this.clearDeadline();
     clearInterval(this.timer);
-    this.worker?.terminate();
+    const { worker, channel, pc } = this;
     this.worker = undefined;
-    this.channel?.close();
-    this.pc?.close();
     this.channel = undefined;
     this.pc = undefined;
     this.connected = false;
+    this.latency = this.actionCount = 0;
     this.pendingPlay = undefined;
     this.room = null;
     this.joined = false;
@@ -615,35 +619,15 @@ export class PeerRoomClient {
     this.remoteBudget = 60;
     this.signal = "";
     this.setup = "idle";
-  }
-  leave() {
-    this.send({ type: "leave" });
-    // Give an ordered leave/final snapshot a turn before closing the channel.
-    const worker = this.worker,
-      channel = this.channel,
-      pc = this.pc;
-    this.generation++;
-    clearInterval(this.timer);
-    this.clearDeadline();
-    this.worker = undefined;
-    this.channel = undefined;
-    this.pc = undefined;
-    this.connected = false;
-    this.pendingPlay = undefined;
-    this.room = null;
-    this.joined = false;
-    this.peerEventWindows = false;
-    this.peerStateDeltas = false;
-    this.sentEvents = undefined;
-    this.receivedEvents = undefined;
-    this.player = undefined;
-    this.pendingPlayer = undefined;
-    this.signal = "";
-    this.setup = "idle";
-    setTimeout(() => {
+    if (!worker && !channel && !pc) return;
+    const release = () => {
       worker?.terminate();
       channel?.close();
       pc?.close();
-    }, 150);
+    };
+    // A voluntary departure gives the ordered channel time to flush. Capture
+    // only the old resources so an immediate new invite stays connected.
+    if (graceful) setTimeout(release, 150);
+    else release();
   }
 }

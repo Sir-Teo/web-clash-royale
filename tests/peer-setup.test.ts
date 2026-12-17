@@ -100,7 +100,6 @@ function fixture() {
     (c as any).receive({
       type: "welcome",
       code: "1".repeat(24),
-      token: "",
       team: c.team,
       mode: "classic",
       ...player,
@@ -426,6 +425,27 @@ it.each([false, true])(
     }
   },
 );
+
+it("clears session state immediately and drains only the previous channel on leave", async () => {
+  const s = fixture();
+  await s.offer();
+  const channel = s.open();
+  s.c.latency = 170;
+  s.c.actionCount = 4;
+  s.c.leave();
+  expect(s.c.latency).toBe(0);
+  expect(s.c.actionCount).toBe(0);
+  expect(s.c.setup).toBe("idle");
+  expect(channel.close).not.toHaveBeenCalled();
+  await s.offer();
+  await vi.advanceTimersByTimeAsync(150);
+  expect(channel.close).toHaveBeenCalledOnce();
+  expect(s.peers[0].close).toHaveBeenCalledOnce();
+  expect(s.workers[0].terminate).toHaveBeenCalledOnce();
+  expect(s.peers[1].close).not.toHaveBeenCalled();
+  expect(s.workers[1].terminate).not.toHaveBeenCalled();
+  expect(s.c.setup).toBe("offer");
+});
 
 it.each(["resolve", "reject"] as const)(
   "ignores an old reply's late %s after cancel and a fresh invite",

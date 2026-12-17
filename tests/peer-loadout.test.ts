@@ -242,7 +242,6 @@ const confirmation = (
 ) => ({
   type: "welcome" as const,
   code: "1234567890abcdef12345678",
-  token: "",
   team: "blue" as const,
   mode: "classic" as const,
   name: p.name,

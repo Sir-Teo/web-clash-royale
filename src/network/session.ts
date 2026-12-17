@@ -13,7 +13,6 @@ export function signalLink(signal: string) {
 
 class LazyPeerSession {
   readonly transport = "peer" as const;
-  readonly saved = null;
   private client: PeerRoomClient | null = null;
   private loading: Promise<PeerRoomClient> | null = null;
   private gameplayAvailable = true;
@@ -122,9 +121,6 @@ class LazyPeerSession {
   }
   play(card: CardId, x: number, y: number) {
     return this.client ? this.client.play(card, x, y) : false;
-  }
-  disconnect(clear = true) {
-    this.client?.disconnect(clear);
   }
   leave() {
     this.client?.leave();

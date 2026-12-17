@@ -64,20 +64,21 @@ export class PeerMatch {
       ready: false,
       connected: true,
     });
-    for (const team of ["blue", "red"] as const) {
-      this.emit(team, {
-        type: "welcome",
-        code: this.room.code,
-        token: "",
-        peerVersion: PEER_PROTOCOL,
-        name: this.players[team]!.name,
-        team,
-        deck: [...this.players[team]!.deck],
-        mode: this.room.mode,
-      });
-    }
+    for (const team of TEAMS) this.confirmPlayer(team);
     this.changed();
     return true;
+  }
+  private confirmPlayer(team: Team) {
+    const player = this.players[team]!;
+    this.emit(team, {
+      type: "welcome",
+      code: this.room.code,
+      team,
+      peerVersion: PEER_PROTOCOL,
+      name: player.name,
+      deck: [...player.deck],
+      mode: this.room.mode,
+    });
   }
   availability(team: Team, active: boolean, connected = true) {
     this.available[team] = active && connected;
@@ -96,7 +97,7 @@ export class PeerMatch {
     this.broadcast({ type: "room", room: structuredClone(this.room) });
   }
   private broadcast(message: ServerMessage) {
-    for (const team of ["blue", "red"] as const)
+    for (const team of TEAMS)
       if (this.players[team]) this.emit(team, message);
   }
   private state(teams: readonly Team[] = TEAMS) {
@@ -148,11 +149,10 @@ export class PeerMatch {
   }
   receive(team: Team, m: ClientMessage) {
     if (!this.players[team] || !m || typeof m !== "object") return;
-    if (m.type !== "ping" && m.matchId !== this.room.matchId) return;
+    if (m.matchId !== this.room.matchId) return;
     if (m.type === "rematch") {
       if (
         this.room.phase !== "finished" ||
-        m.matchId !== this.room.matchId ||
         typeof m.ready !== "boolean" ||
         !this.room.players.every((p) => p.connected)
       )
@@ -178,8 +178,6 @@ export class PeerMatch {
         }
       }
       this.changed();
-    } else if (m.type === "ping") {
-      if (Number.isFinite(m.at)) this.emit(team, { type: "pong", at: m.at });
     } else if (m.type === "loadout" && this.room.phase === "waiting") {
       if (!this.players.red) return;
       if (!validPeerPlayer(m)) {
@@ -200,16 +198,7 @@ export class PeerMatch {
         if (player.team === team) player.name = m.name;
         player.ready = false;
       }
-      this.emit(team, {
-        type: "welcome",
-        code: this.room.code,
-        token: "",
-        team,
-        peerVersion: PEER_PROTOCOL,
-        name: m.name,
-        deck: [...m.deck],
-        mode: this.room.mode,
-      });
+      this.confirmPlayer(team);
       this.changed();
     } else if (m.type === "ready" && this.room.phase === "waiting") {
       this.room.players.find((p) => p.team === team)!.ready = m.ready === true;
