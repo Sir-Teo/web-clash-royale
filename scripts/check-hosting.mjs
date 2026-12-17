@@ -47,7 +47,8 @@ try {
   for (let attempt = 0; attempt < 100; attempt++) {
     if (serverError) throw serverError;
     if (server.exitCode !== null) throw new Error(`Preview failed: ${output}`);
-    if (output.includes(origin)) {
+    if (await fetch(origin + base, { method: "HEAD", signal: AbortSignal.timeout(1000) })
+      .then(response => response.ok, () => false)) {
       ready = true;
       break;
     }

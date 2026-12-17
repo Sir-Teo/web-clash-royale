@@ -35,8 +35,13 @@ for (const name of ["ai", "card-details"] as const) {
       await openLobby(page);
       expect(requests).toEqual([]);
       await action(page).click();
-      await expect(page.locator("#toast")).toHaveText("Loading " + label + "…");
-      expect(requests).toHaveLength(1);
+      if (name === "ai") {
+        await expect(page.getByRole("dialog", { name: "Preparing opponent" })).toBeVisible();
+        await page.locator("#cancel-ai").click();
+      } else {
+        await expect(page.locator("#toast")).toHaveText("Loading " + label + "…");
+      }
+      await expect.poll(() => requests.length).toBe(1);
       expect(requests[0]).toContain("/" + name);
       await expect(page.locator("body")).not.toHaveClass(/in-battle/);
       await page.getByRole("button", { name: `Cards ${expectedCards}`, exact: true }).click();
@@ -61,7 +66,13 @@ for (const name of ["ai", "card-details"] as const) {
     await page.route(feature, route => route.abort());
     await openLobby(page);
     await action(page).click();
-    await expect(page.locator("#toast")).toContainText("Couldn’t load " + label);
+    if (name === "ai") {
+      await expect(page.getByRole("dialog", { name: "Opponent unavailable" })).toBeVisible();
+      await expect(page.locator("#retry-ai")).toBeEnabled();
+      await page.locator("#cancel-ai").click();
+    } else {
+      await expect(page.locator("#toast")).toContainText("Couldn’t load " + label);
+    }
     await expect(page.locator("body")).not.toHaveClass(/in-battle/);
     await page.getByRole("button", { name: `Cards ${expectedCards}`, exact: true }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
