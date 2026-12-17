@@ -1,3 +1,4 @@
+import {cook,towers,tickDaggers,isTowerTroop,type TowerTroop} from "./tower-troops";
 import interaction from "./apk-interactions.json" with { type: "json" };
 import { abilities, abilityCharges, isChampion, type Champion } from "./champions";
 import { durations, isExtraSpell, pulses, type ExtraSpell } from "./extra-spells";
@@ -61,6 +62,7 @@ import {
   PROJECTILE_HEIGHT_RULES,
   CURRENT_RULES,
   INTERACTION_RULES,
+  SUPPORT_RULES,
   isMode,
   MAX_ELIXIR,
   canAfford,
@@ -153,6 +155,13 @@ export interface Entity extends Point {
   invisibleUntil?: number;
   protectedUntil?: number;
   abilityUses?: number;
+  towerTroop?: TowerTroop;
+  daggers?: number;
+  reload?: number;
+  cooking?: number;
+  pancakeAt?: number;
+  pancakeTarget?: number;
+  chefBoosts?: number;
   freezeTick?: number;
   quakeUntil?: number;
   castUntil?: number;
@@ -405,6 +414,7 @@ type ReplayVersions<Previous extends number[] = []> =
     : ReplayVersions<[...Previous, Previous["length"]]>;
 
 export interface Replay {
+  towerTroop?: TowerTroop;
   perspective?: Team;
   rulesFamily?: "origin";
   version: ReplayVersions;
@@ -432,6 +442,7 @@ export interface PlayResult {
 }
 
 export interface EngineOptions {
+  towerTroop?: TowerTroop;
   seed?: number;
   mode?: Mode;
   pacing?: MatchPacing;
@@ -1006,6 +1017,7 @@ export function projectileHitHeight(e?: Pick<Entity, "card" | "air" | "kind">, v
 export class Battle {
   readonly seed: number;
   mode: Mode;
+  readonly towerTroop?: TowerTroop;
   readonly deck: CardId[];
   readonly enemyDeck: CardId[];
   readonly rulesFamily: "origin" = "origin";
@@ -1100,6 +1112,10 @@ export class Battle {
     if (r?.actions.some((action) => !isPlayableCard(action.card)))
       throw new Error("Replay contains an unplayable card.");
     this.rulesVersion = r?.version ?? CURRENT_RULES;
+    const troop = r ? r.towerTroop : options.towerTroop;
+    if (troop !== undefined && (!isTowerTroop(troop) || this.rulesVersion < SUPPORT_RULES))
+      throw new Error("Unavailable tower troop.");
+    if (troop && troop !== "princess") this.towerTroop = troop;
     this.cards = cardsForRules(this.rulesVersion);
     this.#metadata = metadataForRules(this.rulesVersion, this.cards);
     this.#rage = rageForRules(this.rulesVersion);
@@ -1181,11 +1197,16 @@ export class Battle {
     king: boolean,
     lane?: "left" | "right",
   ) {
-    const profile = !king ? crowns.princess :
+    const equipped = !king && team === "blue" ? this.towerTroop : undefined;
+    const profile = equipped ? towers[equipped] : !king ? crowns.princess :
       this.rulesVersion >= CROWN_RULES ? crowns.king : sharedScaleKing;
     const tower = createTowerEntity(
       this.nextId++, team, x, y, profile, king ? KING_PROFILE_META : PRINCESS_PROFILE_META, king, lane,
     );
+    if (equipped) {
+      tower.towerTroop = equipped;
+      if (equipped === "duchess") tower.daggers = towers.duchess.charges;
+    }
     this.addEntity(this.rulesVersion < 64 ? replayEntity(tower, this.rulesVersion) : tower);
   }
   canPlace(
@@ -3820,6 +3841,11 @@ export class Battle {
         e.air = true;
         e.groundedUntil = undefined;
       }
+      if (e.towerTroop === "duchess") tickDaggers(e);
+      if (this.towerTroop === "chef" && e.king && e.team === "blue") {
+        const boosted = cook(e, entities, now);
+        if (boosted) this.emit("hit", e.team, boosted.x, boosted.y, "heal", 1);
+      }
       // Fast path for sleeping King Towers and idle out-of-sight Princess Towers.
       if (
         e.kind === "tower" &&
@@ -4198,6 +4224,10 @@ export class Battle {
         )
           continue;
         if (e.cooldown <= 1e-8) {
+          if (e.towerTroop === "duchess") {
+            if (!e.daggers) continue;
+            e.daggers--;
+          }
           const damage = e.squadSlot !== undefined ? beginSquadAttack(e, target) :
             meta && meta.isCharger ? chargedAttackDamage(e, this.rulesVersion) : e.damage;
           if (e.move !== 0 || e.chargeDistance !== undefined) resetMovement(e);
@@ -4818,7 +4848,7 @@ export class Battle {
       duration,
       splash,
       air: e.kind === "tower" || !!card?.hitsAir,
-      style: e.kind === "tower" ? (e.king ? "cannonball" : "arrow") : e.card,
+      style: e.kind === "tower" ? (e.king || e.towerTroop === "cannoneer" ? "cannonball" : "arrow") : e.card,
       stun: e.card === "ice-spirit" ? deathEffects(this.rulesVersion).freeze : 0,
       ...(e.card === "heal" && e.mirrorBoost && { mirrorBoost: true as const }),
       source: e.id,
@@ -5679,6 +5709,7 @@ export class Battle {
     return {
       rulesFamily: "origin",
       version: this.rulesVersion,
+      ...(this.towerTroop ? {towerTroop:this.towerTroop} : {}),
       seed: this.seed,
       mode: this.mode,
       ...(this.pacing ? { pacing: this.pacing } : {}),

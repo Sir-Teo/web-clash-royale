@@ -202,7 +202,7 @@ describe("local progress", () => {
     expect(loadProfile().history.map((r) => r.replay.version)).toEqual([
       6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
     ]);
-    raw.history[0].replay.version = 99;
+    raw.history[0].replay.version = CURRENT_RULES + 1;
     data.set("browser-royale.profile.v1", JSON.stringify(raw));
     expect(loadProfile().history.map((r) => r.replay.version)).toEqual([
       7, 8, 9, 10, 11, 12, 13, 14, 15,

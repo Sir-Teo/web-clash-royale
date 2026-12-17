@@ -1,3 +1,4 @@
+import {towers, type TowerTroop} from "./game/tower-troops";
 import {emptyInventory,milestoneLabel,milestones,upgradeInfo} from "./game/collection";
 import {updateInventory,type InventoryAction} from "./game/profile";
 import {
@@ -941,6 +942,7 @@ function showRoad(receipt = "", offset = 0) {
     ${receipt ? `<p class="road-receipt" role="status">${esc(receipt)}</p>` : ""}
     ${bag.bank ? `<button class="primary-button" id="bank-claim" ${profile.gold >= goldCap ? "disabled" : ""}>Collect ${fmt(bag.bank)} banked gold</button><small>Includes mastery rewards and overflow. Wallet limit ${fmt(goldCap)}.</small>` : ""}
     <button class="secondary-button" id="open-inventory">Card upgrades &amp; inventory</button>
+    <button class="secondary-button" id="tower-picker">Tower troop · ${towers[profile.towerTroop??"princess"].name}</button>
     ${
       pending.length
         ? `<h3>Ready to claim · ${pending.length}</h3>
@@ -977,6 +979,7 @@ function showRoad(receipt = "", offset = 0) {
   );
   $("#road-done").onclick = closeModal;
   $("#open-inventory").onclick = () => showInventory();
+  $("#tower-picker").onclick = showTowers;
   if (bag.bank)
     $("#bank-claim").onclick = () => showRoad(spend({ type: "bank" }));
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-claim]"))
@@ -999,6 +1002,31 @@ function showRoad(receipt = "", offset = 0) {
         $(".road-details ul").scrollIntoView({ block: "center" });
       };
   }
+}
+
+function showTowers(){
+  const descriptions={
+    princess:"Fast, consistent arrows.",
+    cannoneer:"Powerful cannonballs with a long reload.",
+    duchess:"Eight daggers. Reloads one every 0.9 seconds.",
+    chef:"Cooks pancakes to strengthen healthy friendly troops.",
+  };
+  const selected=profile.towerTroop??"princess";
+  modal("Tower troops", `<section class="road-details">
+    <p>Choose both side towers for solo battles. Daily practice and friendlies use Tower Princess.</p>
+    ${(Object.keys(towers) as TowerTroop[]).map(id=>{
+      const t=towers[id];
+      return `<div class="upgrade-entry">
+        <img alt="" src="${import.meta.env.BASE_URL}assets/ui/cards/portrait-tower-${id}.webp">
+        <div><strong>${t.name}</strong><small>${fmt(t.hp)} HP · ${t.damage} damage · ${t.interval}s</small>
+        <small>${descriptions[id]}</small></div>
+        <button class="${id===selected?"secondary-button":"primary-button"}" data-tower="${id}" ${id===selected?"disabled":""}>${id===selected?"Equipped":"Equip "+t.name}</button></div>`
+    }).join("")}
+    <button class="secondary-button" id="tower-back">Trophy Road</button>
+  </section>`,"towers",false,wallet);
+  $("#tower-back").onclick=()=>showRoad();
+  for(const button of document.querySelectorAll<HTMLButtonElement>("[data-tower]"))
+    button.onclick=()=>showRoad(spend({type:"tower",id:button.dataset.tower as TowerTroop}));
 }
 
 function showInventory(receipt = "", selected?: CardId) {
@@ -1318,7 +1346,7 @@ function enterLobby(keepPeerConnection: boolean) {
   document.body.classList.remove("in-battle", "in-replay");
   arena.showPlacement(null, null);
   closeModal();
-  battle = new Battle({ ai: false, seed: 1, deck: profile.deck });
+  battle = new Battle({ ai: false, seed: 1, deck: profile.deck, towerTroop: profile.towerTroop });
   arena.setBattle(battle, "lobby");
   arenaPreview.setAttribute("aria-pressed", "false");
   $(".lobby-bottom").classList.remove("hidden");
@@ -1437,6 +1465,7 @@ function startBattle(
       soloOpponent(seed, mode, previousSoloOpponent(profile.history)));
   battle = new Battle({
     showPayments: true,
+    towerTroop: online || practiceMatch?.openingSeed !== undefined ? undefined : profile.towerTroop,
     deck: loadout?.deck ?? practiceMatch?.playerDeck ?? profile.deck,
     enemyDeck: opponent?.deck,
     mode: online ? (network.room?.mode ?? mode) : (practiceMatch?.mode ?? mode),

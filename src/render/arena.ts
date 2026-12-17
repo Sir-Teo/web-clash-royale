@@ -139,7 +139,7 @@ export class Arena {
       material = new T.MeshBasicMaterial({ map, toneMapped: false });
       this.portraitMaterials.set(portrait, material);
     }
-    const radius = e.kind === "building" ? 1.08 : Math.max(0.56, e.radius * 1.32);
+    const radius = e.kind === "tower" ? 0.75 : e.kind === "building" ? 1.08 : Math.max(0.56, e.radius * 1.32);
     const face = new T.Mesh(new T.CircleGeometry(radius, 32), material);
     face.position.y = radius * 0.8;
     const key = "rim-" + e.team;
@@ -2007,7 +2007,15 @@ export class Arena {
             object = model.group;
           }
         }
-        if (e.kind === "tower" && !e.king) {
+        if (e.kind === "tower" && e.towerTroop) {
+          const avatar=this.portraitBody(e,"tower-"+e.towerTroop);
+          avatar.position.y=buildingSprite?.princess?.height??1.6;
+          avatar.material.transparent=true;
+          avatar.material.depthTest=false;
+          avatar.renderOrder=2;
+          avatar.quaternion.copy(this.camera.quaternion);
+          object.add(avatar);
+        } else if (e.kind === "tower" && !e.king) {
           const archer =
             this.sprites.make("tower-princess") ?? this.sprites.make("archers");
           if (archer) {

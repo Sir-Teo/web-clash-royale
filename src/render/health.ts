@@ -17,6 +17,7 @@ import {
   type SpriteData,
 } from "./sprites";
 import "../ui/health.css";
+import {towers} from "../game/tower-troops";
 export interface HealthSprite {
   mesh: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial[]>;
   frame: number;
@@ -405,7 +406,7 @@ export class HealthLibrary {
     host.dataset.healthKind = king ? "king" : "princess";
     host.setAttribute(
       "aria-label",
-      `${e.team === "blue" ? "Blue" : "Red"} ${king ? "King" : "Princess"} Tower hitpoints`,
+      `${e.team === "blue" ? "Blue" : "Red"} ${king ? "King" : e.towerTroop ? towers[e.towerTroop].name : "Princess"} Tower hitpoints`,
     );
     host.setAttribute("aria-valuemax", String(e.maxHp));
     host.setAttribute("aria-valuenow", hpStr);

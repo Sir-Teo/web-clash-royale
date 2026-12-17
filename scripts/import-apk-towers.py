@@ -1,0 +1,56 @@
+"""Extract enabled tower troop art and tournament stats from the pinned XAPK."""
+import json
+import lzma
+import re
+import runpy
+from lib.apk import ROOT, run, require
+
+texture = runpy.run_path(str(ROOT / "scripts/import-apk-sprites.py"))["texture"]
+
+
+def extract(pack):
+    def read(path):
+        data = pack.read("csv_logic/" + path + ".toml")
+        return lzma.decompress(data[:9] + bytes(4) + data[9:], format=lzma.FORMAT_ALONE,
+                               memlimit=64 << 20).decode("utf-8-sig")
+
+    def fields(text, section):
+        block = re.search(r"^ *\[" + re.escape(section) + r"\](.*?)(?=^ *\[|\Z)", text, re.M | re.S)[1]
+        return {k: v.strip().strip("'") for k, v in re.findall(r"^ *(\w+)=(.+)$", block, re.M)}
+
+    support = read("support_cards")
+    portraits = {}
+    stats = {}
+    # Match the package Crown scaling rather than the mobile troop multiplier.
+    crown = json.loads((ROOT / "src/game/apk-crown-settings.json").read_text())["princess"]
+    for section, file, key, title in [
+        ("King_PrincessTowers", "princesstower", "princess", "Tower Princess"),
+        ("King_CannonTowers", "cannoneer", "cannoneer", "Cannoneer"),
+        ("King_KnifeTowers", "dagger_duchess", "duchess", "Dagger Duchess"),
+        ("King_ChefTowers", "chef_tower", "chef", "Royal Chef"),
+    ]:
+        item = fields(support, section)
+        require(item["NotInUse"] == item["NotVisible"] == "false", "Tower disabled")
+        source = read("characters/"+file)
+        body = fields(source, "BUILDING."+item["StatCharacter"])
+        shot = fields(source, ("EXT." if key=="chef" else "PROJECTILE.")+body["Projectile"])
+        stats[key] = dict(name=title, rarity=item["Rarity"], hp=int(body["Hitpoints"])*crown["hp"]//1400,
+                          damage=int(shot["Damage"])*crown["damage"]//50, radius=int(body["CollisionRadius"])/1000,
+                          range=int(body["Range"])/1000, interval=int(body["HitSpeed"])/1000,
+                          windup=(int(body["HitSpeed"])-int(body.get("LoadTime", 0)))/1000,
+                          sight=int(body["SightRange"])/1000, projectileSpeed=int(shot["Speed"])/60)
+        if key == "duchess":
+            stats[key].update(charges=int(re.search(r"MaxChargeCount=(\d+)", source)[1]),
+                              recharge=int(re.search(r"RechargeTime=(\d+)", source)[1])/1000)
+        if key == "chef":
+            for attr in ("StartCookingDelay","ContributionNeeded","ContributionBaseline","ContributionIdle",
+                         "MinCurrentHpPercentageThreshold","PancakeThrowDelay","PancakeThrowDuration"):
+                stats[key][attr] = int(re.search(r"\b"+attr+r"=(\d+)", source)[1])
+        portraits["public/assets/ui/cards/portrait-tower-"+key+".webp"] = texture(pack.read(item["HighresImage"]+".sctx"),4)[0]
+    require(all(stats["princess"][k] == v for k,v in crown.items()),"Tower Princess settings changed")
+    portraits["src/game/apk-towers.json"] = json.dumps(stats,indent=2)+"\n"
+    return portraits
+
+
+if __name__ == "__main__":
+    run(extract, __doc__)

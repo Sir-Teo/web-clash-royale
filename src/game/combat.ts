@@ -1,3 +1,4 @@
+import {towers} from "./tower-troops";
 import extra from "./apk-extra-profiles.json" with { type: "json" };
 import { rulesTable } from "./rules-table";
 import { mirrorAmount } from "./mirror";
@@ -86,6 +87,12 @@ function towerTraits(base: CombatTraits, profile: typeof crowns.king): CombatTra
 const kingTraits = towerTraits(TRAITS_BY_KEY["king-tower"], crowns.king);
 const princessTraits = towerTraits(TRAITS_BY_KEY["princess-tower"], crowns.princess);
 
+const sideTraits = {
+ princess: princessTraits,
+ cannoneer: towerTraits(princessTraits,towers.cannoneer),
+ chef: towerTraits(princessTraits,towers.chef),
+ duchess: towerTraits(princessTraits,towers.duchess),
+};
 const traits = rulesTable<string, CombatTraits>({ ...TRAITS_BY_KEY, ...extra.combat });
 function applyTimings(
   version: number,
@@ -135,9 +142,10 @@ applyTimings(DEFENSE_RULES, defense.combat);
 applyTimings(WIZARD_RULES, wizards.combat);
 const traitsByVersion = traits.lookup();
 
-export function combatTraits(e: Pick<Entity, "card" | "king" | "barrelGoblin" | "squadSlot">, version = CURRENT_RULES): CombatTraits {
+export function combatTraits(e: Pick<Entity, "card" | "king" | "barrelGoblin" | "squadSlot" | "towerTroop">, version = CURRENT_RULES): CombatTraits {
   if (e.barrelGoblin && version >= APK_CARD_RULES) return barrelGoblin;
   if (e.card === "tower") {
+    if (e.towerTroop) return sideTraits[e.towerTroop];
     if (version >= CROWN_RULES) return e.king ? kingTraits : princessTraits;
     return e.king ? TRAITS_BY_KEY["king-tower"] : TRAITS_BY_KEY["princess-tower"];
   }

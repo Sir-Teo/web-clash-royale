@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { expect, test } from "@playwright/test";
 
 test("package typefaces, arena progression and a saved chest survive reload", async ({
@@ -116,14 +117,20 @@ test("a Trophy Road choice funds a collection upgrade once across reloads", asyn
   await page.goto("/");
   await page.locator("#open-road").click();
   await expect(page.locator("[data-claim]")).toHaveCount(2);
-  await page.screenshot({ path: info.outputPath("road.png") });
+  await page.screenshot({
+    path: info.outputPath("road.png"),
+    animations: "disabled",
+  });
   await page.locator('[data-choice="goblins"]').click();
   await expect(page.locator(".road-receipt")).toContainText("20 × Goblins");
   await expect(page.locator("[data-claim]")).toHaveCount(0);
   await page.locator("#open-inventory").click();
   await expect(page.locator("[data-upgrade]")).toHaveCount(124);
   await page.locator("#upgrade-search").fill("goblins");
-  await page.screenshot({ path: info.outputPath("upgrades.png") });
+  await page.screenshot({
+    path: info.outputPath("upgrades.png"),
+    animations: "disabled",
+  });
   await page.locator('[data-buy="goblins"]').click();
   await page.locator("#confirm-upgrade").click();
   await expect(page.locator(".road-receipt")).toContainText("level 2");
@@ -141,4 +148,37 @@ test("a Trophy Road choice funds a collection upgrade once across reloads", asyn
       .getByRole("dialog")
       .evaluate((el) => el.scrollWidth - el.clientWidth),
   ).toBeLessThanOrEqual(1);
+});
+
+test("the equipped tower survives reload and enters the next solo match", async ({
+  page,
+}, info) => {
+  await page.addInitScript(() => {
+    const k = "browser-royale.profile.v1";
+    if (!localStorage.getItem(k))
+      localStorage.setItem(
+        k,
+        JSON.stringify({
+          version: 1,
+          seenTutorial: true,
+          sound: false,
+          music: false,
+        }),
+      );
+  });
+  await page.goto("/");
+  await page.locator("#open-road").click();
+  await page.locator("#tower-picker").click();
+  await expect(page.locator("[data-tower]")).toHaveCount(4);
+  await page.locator('[data-tower="cannoneer"]').click();
+  await page.reload();
+  await page.locator("#battle-button").click();
+  await expect(
+    page.getByRole("meter", { name: "Blue Cannoneer Tower hitpoints" }),
+  ).toHaveCount(2, { timeout: 25000 });
+  await waitForOpening(page);
+  await page.screenshot({
+    path: info.outputPath("cannoneer.png"),
+    animations: "disabled",
+  });
 });

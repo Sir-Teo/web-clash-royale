@@ -1,0 +1,59 @@
+{
+  "princess": {
+    "name": "Tower Princess",
+    "rarity": "Common",
+    "hp": 3052,
+    "damage": 109,
+    "radius": 1.0,
+    "range": 7.5,
+    "interval": 0.8,
+    "windup": 0.8,
+    "sight": 7.5,
+    "projectileSpeed": 10.0
+  },
+  "cannoneer": {
+    "name": "Cannoneer",
+    "rarity": "Epic",
+    "hp": 2616,
+    "damage": 272,
+    "radius": 1.0,
+    "range": 7.5,
+    "interval": 2.2,
+    "windup": 0.8,
+    "sight": 7.5,
+    "projectileSpeed": 16.666666666666668
+  },
+  "duchess": {
+    "name": "Dagger Duchess",
+    "rarity": "Legendary",
+    "hp": 2768,
+    "damage": 91,
+    "radius": 1.0,
+    "range": 7.5,
+    "interval": 0.5,
+    "windup": 0.5,
+    "sight": 7.5,
+    "projectileSpeed": 16.666666666666668,
+    "charges": 8,
+    "recharge": 0.9
+  },
+  "chef": {
+    "name": "Royal Chef",
+    "rarity": "Legendary",
+    "hp": 2703,
+    "damage": 109,
+    "radius": 1.0,
+    "range": 7.5,
+    "interval": 1.0,
+    "windup": 0.8,
+    "sight": 7.5,
+    "projectileSpeed": 10.0,
+    "StartCookingDelay": 7000,
+    "ContributionNeeded": 23000,
+    "ContributionBaseline": 600,
+    "ContributionIdle": 200,
+    "MinCurrentHpPercentageThreshold": 33,
+    "PancakeThrowDelay": 250,
+    "PancakeThrowDuration": 900
+  }
+}

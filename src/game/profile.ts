@@ -1,3 +1,5 @@
+import { isTowerTroop, type TowerTroop } from "./tower-troops";
+import { SUPPORT_RULES } from "./match-pacing";
 import {
   type Inventory,
   validInventory,
@@ -49,6 +51,7 @@ export interface RecordEntry {
 }
 export interface Profile {
   inventory?: Inventory;
+  towerTroop?: TowerTroop;
   version: 1;
   name: string;
   trophies: number;
@@ -76,6 +79,7 @@ export const HISTORY_LIMIT = 10;
 const base = (): Profile => ({
   version: 1,
   inventory: undefined,
+  towerTroop: undefined,
   name: "Sir Teo",
   trophies: 0,
   best: 0,
@@ -192,6 +196,9 @@ export function validRecordEntry(value: unknown): value is RecordEntry {
     Number.isInteger(r.replay?.version) &&
     r.replay.version >= 1 &&
     r.replay.version <= CURRENT_RULES &&
+    (r.replay.towerTroop === undefined ||
+      (r.replay.version >= SUPPORT_RULES &&
+        isTowerTroop(r.replay.towerTroop))) &&
     Number.isSafeInteger(r.replay.seed) &&
     isMode(r.mode, r.replay.version) &&
     r.replay.mode === r.mode &&
@@ -338,6 +345,10 @@ function decodeProfile(value: unknown, recover = false): Profile | null {
       saved.chestCursor < cycleLength
     )
       p.chestCursor = saved.chestCursor;
+    else if (!recover) return null;
+  }
+  if (saved.towerTroop !== undefined) {
+    if (isTowerTroop(saved.towerTroop)) p.towerTroop = saved.towerTroop;
     else if (!recover) return null;
   }
   if (saved.inventory !== undefined) {
@@ -573,6 +584,7 @@ export function openChest(p: Profile, index: number) {
 }
 
 export type InventoryAction =
+  | { type: "tower"; id: TowerTroop }
   | { type: "claim"; at: number; choice: string }
   | { type: "bank" }
   | { type: "upgrade"; id: CardId; level: number; gems: number };
@@ -585,7 +597,11 @@ export function updateInventory(p: Profile, action: InventoryAction) {
     inventory: p.inventory ? structuredClone(p.inventory) : undefined,
   };
   let receipt: string | null = null;
-  if (action.type === "bank") {
+  if (action.type === "tower") {
+    if (!isTowerTroop(action.id)) return null;
+    next.towerTroop = action.id;
+    receipt = "Tower troop equipped";
+  } else if (action.type === "bank") {
     const gold = takeBank(next);
     if (gold) receipt = gold.toLocaleString("en-US") + " gold collected";
   } else if (action.type === "claim")
