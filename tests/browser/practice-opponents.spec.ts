@@ -429,21 +429,19 @@ test("returning from an opponent card after rotation keeps the selected matchup 
     content: ".modal-backdrop { background: #101d2d; backdrop-filter: none; }",
   });
   const capture = async (label: string) => {
-    await panel.evaluate(
-      () =>
-        new Promise<void>((ready) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => ready())),
-        ),
-    );
-    return sharp(
-      await panel.screenshot({
-        path: info.outputPath(`practice-picker-${label}.png`),
-        animations: "disabled",
-      }),
-    )
-      .ensureAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
+    // Native SVG portraits can finish rasterizing after the layout settles.
+    // Require stable frames independently on each side of the round trip.
+    const shot = () => panel.screenshot({
+      path: info.outputPath("practice-picker-" + label + ".png"),
+      animations: "disabled",
+    });
+    let pixels = await shot();
+    await expect.poll(async () => {
+      const previous = pixels;
+      pixels = await shot();
+      return pixels.equals(previous);
+    }).toBe(true);
+    return sharp(pixels).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   };
   await page.evaluate(() => document.fonts.ready);
   const pixels = await capture("before");

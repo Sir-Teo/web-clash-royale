@@ -1,9 +1,9 @@
+import { deployPracticeTroop } from "./practice-play";
 import { waitForOpening } from "./battle-ready";
 import { CURRENT_RULES } from "../../src/game/match-pacing";
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import {
-  CARD_MAP,
   PRESETS,
   STARTER_DECK,
   type CardId,
@@ -69,22 +69,6 @@ const state = (page: Page) =>
   page.evaluate(() => (window as any).__arena?.state);
 const saved = (page: Page) =>
   page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key);
-async function deploy(page: Page) {
-  await waitForOpening(page, 15000);
-  // Returning from practice restores Double Elixir, which starts at zero.
-  const affordableTroop = (current: { hand: CardId[]; elixir: number }) =>
-    current.hand.findIndex(id => CARD_MAP[id].kind === "troop" && CARD_MAP[id].cost <= current.elixir);
-  await expect.poll(async () => affordableTroop(await state(page)), { timeout: 20000 })
-    .toBeGreaterThanOrEqual(0);
-  const current = await state(page);
-  const slot = affordableTroop(current);
-  expect(slot).toBeGreaterThanOrEqual(0);
-  await page.keyboard.press(String(slot + 1));
-  await page.keyboard.press("Enter");
-  await expect
-    .poll(async () => (await state(page)).actions)
-    .toBeGreaterThan(current.actions);
-}
 async function finish(page: Page) {
   await page.getByRole("button", { name: "Pause battle", exact: true }).click();
   await page.getByRole("button", { name: "Leave battle", exact: true }).click();
@@ -183,7 +167,8 @@ for (const red of [false, true])
         ),
       ).toBe(true);
       if (round === 0) expect(await saved(page)).toEqual(before);
-      await deploy(page);
+      await waitForOpening(page, 15000);
+      await deployPracticeTroop(page);
       await expect
         .poll(async () => (await state(page)).actions, { timeout: 20000 })
         .toBeGreaterThan(1);
@@ -271,7 +256,8 @@ for (const red of [false, true])
     expect(normal.enemyDeck).toEqual(
       SOLO_OPPONENTS.find((o) => o.name === normal.opponentName)!.deck,
     );
-    await deploy(page);
+    await waitForOpening(page, 15000);
+    await deployPracticeTroop(page);
     await finish(page);
     const normalProfile = await saved(page);
     expect(normalProfile.history[0].mode).toBe("double");
