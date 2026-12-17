@@ -887,7 +887,7 @@ def extract_cards(rows, table):
     require(spells[mapping["heal"]]["SummonCharacter"] == "HealSpirit", "Check Heal replacement")
     extras = table("csv_logic/spells_characters.toml")
     index, scale = tournament_scale(rows)
-    cards, radii, combat = {}, {}, {}
+    cards, radii, combat, stagger_ms = {}, {}, {}, {}
     barrel = fields(table("csv_logic/spells_other.toml"), mapping["goblin-barrel"])
     projectile_name = spells[mapping["goblin-barrel"]]["Projectile"]
     raw = table(f"csv_logic/characters/{projectile_name.lower()}.toml")
@@ -916,6 +916,10 @@ def extract_cards(rows, table):
         if key == "three-musketeers":
             count = size
         card = cards[key] = {"cost": int(row["ManaCost"]), "count": count}
+        if count > 1 and row["SummonDeployDelay"]:
+            delay = int(row["SummonDeployDelay"])
+            require(0 < (count - 1) * delay < 1000, f"Check deployment timing: {name}")
+            stagger_ms[key] = delay
         if count > 1 and key not in ("three-musketeers", "skeleton-army"):
             radius = fields(extras, name).get("SummonRadius", row["SummonRadius"])
             if radius:
@@ -933,7 +937,8 @@ def extract_cards(rows, table):
     # The Army is rendered with its own ID but summons the same Skeleton.
     require(spells[mapping["skeleton-army"]]["SummonCharacter"] == "Skeleton", "Check Army")
     return {"level": index + 1, "commonPercent": scale, "cards": cards, "combat": combat,
-            "radii": radii, "barrel": barrel_data, "musketeers": list(zip(xs, ys))}, mapping
+            "radii": radii, "barrel": barrel_data, "musketeers": list(zip(xs, ys)),
+            "summonDelayMs": stagger_ms}, mapping
 
 
 def extract_production(mapping, rows, table, scale):

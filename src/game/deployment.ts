@@ -6,7 +6,8 @@ import melee from "./apk-charge-settings.json" with { type: "json" };
 import squad from "./apk-musketeers-settings.json" with { type: "json" };
 import mobileFurnace from "./apk-furnace-settings.json" with { type: "json" };
 import spirit from "./apk-spirit-settings.json" with { type: "json" };
-import { CURRENT_RULES, CLONE_RULES, DEFENSE_RULES, FURNACE_RULES, SQUAD_RULES, CHARGE_RULES, DEATH_RULES } from "./match-pacing";
+import apk from "./apk-card-settings.json" with { type: "json" };
+import { CURRENT_RULES, STAGGER_RULES, CLONE_RULES, DEFENSE_RULES, FURNACE_RULES, SQUAD_RULES, CHARGE_RULES, DEATH_RULES } from "./match-pacing";
 import { groupFormation } from "./group-formation";
 import clone from "./apk-clone-settings.json" with { type: "json" };
 import archivedClone from "./clone-data.json" with { type: "json" };
@@ -80,10 +81,24 @@ export function goblinGangCharacter(index: number, rulesVersion = 22): "goblins"
     : index >= 3;
   return secondary ? "spear-goblins" : "goblins";
 }
+const summonOffsets: Partial<Record<CardId, readonly number[]>> = {};
+for (const id of Object.keys(apk.summonDelayMs) as (keyof typeof apk.summonDelayMs)[]) {
+  const count = apk.cards[id].count;
+  summonOffsets[id] = Array.from({ length: count }, (_, index) => {
+    // The mixed ring starts at the last formation slot in the native trace.
+    const ordinal = id === "goblin-gang" ? (index + 1) % count : index;
+    return ordinal * apk.summonDelayMs[id] / 1000;
+  });
+}
+
 /** Presentation offset only: does not extend combat deployment. */
-export function deploymentVisualDelay(id: CardId, index: number, count: number, rulesVersion = 22) {
+export function deploymentVisualDelay(id: CardId, index: number, count: number, rulesVersion = CURRENT_RULES) {
   if (!Number.isInteger(index) || !Number.isInteger(count) ||
       count < 1 || index < 0 || index >= count) return 0;
+  if (rulesVersion >= STAGGER_RULES) {
+    const offsets = summonOffsets[id];
+    if (offsets) return offsets.length === count ? offsets[index] : 0;
+  }
   const mixed = rulesVersion >= 22
     ? (deploymentVisual.mixed as Record<string, { delaysMs: number[] }>)[id]
     : undefined;

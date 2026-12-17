@@ -126,8 +126,9 @@ test("native card groups play independent staggered deployment filter frames", a
   ) as { id: number; frame: number }[];
   for (const [id, delays] of [
     ["three-musketeers", [0, 0.1, 0.2]],
-    ["minion-horde", [0, 0.066, 0.133, 0.2, 0.266, 0.333]],
-    ["archers", [0, 0.2]],
+    ["minion-horde", [0, 0.1, 0.2, 0.3, 0.4, 0.5]],
+    ["goblins", [0, 0.2, 0.4, 0.6]],
+    ["archers", [0, 0.1]],
   ] as const) {
     await page.locator("#reset").click();
     await expect.poll(async () => (await units()).length).toBe(0);

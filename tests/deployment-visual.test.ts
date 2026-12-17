@@ -5,6 +5,9 @@ import { Battle, type Replay, type Team } from "../src/game/engine";
 import type { CardId } from "../src/game/cards";
 import { deploymentVisualDelay } from "../src/game/deployment";
 import { perspective, snapshot } from "../src/network/perspective";
+import { archivedBattle } from "./helpers/archived-battle";
+import { stageCard } from "./fixtures/hand";
+import apk from "../src/game/apk-card-settings.json";
 import manifest from "../reference/client/deployment-visual-manifest.json";
 import golden from "./fixtures/deployment-presentation-golden.json";
 
@@ -20,6 +23,56 @@ const offsets = (battle: Battle) =>
   battle.entities
     .filter((e) => e.kind === "troop")
     .map((e) => e.deployVisualDelay ?? 0);
+
+describe("package squad intervals", () => {
+  const squads = {
+    archers: 2, barbarians: 5, bats: 5, "elite-barbarians": 2, "goblin-gang": 6,
+    goblins: 4, guards: 3, "minion-horde": 6, minions: 3, "spear-goblins": 3,
+    "three-musketeers": 3,
+  } as const;
+  it("binds every imported interval to a squad", () => {
+    expect(Object.keys(apk.summonDelayMs).sort()).toEqual(Object.keys(squads).sort());
+  });
+  for (const team of ["blue", "red"] as const) {
+    it.each(Object.keys(squads) as (keyof typeof squads)[])(
+      "staggers %s for " + team + " with identical readiness and combat through deployment",
+      (id) => {
+        const options = { seed: 5, ai: false };
+        const battle = new Battle(options);
+        const previous = archivedBattle(90, options);
+        for (const b of [battle, previous]) {
+          b.players[team].elixir = 10;
+          expect(b.play(team, stageCard(b, team, id), 4, team === "blue" ? 22 : 10).ok).toBe(true);
+        }
+        const expected = id === "goblin-gang" ? [0.1, 0.2, 0.3, 0.4, 0.5, 0]
+          : Array.from({ length: squads[id] }, (_, i) => i / (id === "goblins" ? 5 : 10));
+        expect(offsets(battle)).toEqual(expected);
+        const guest = perspective(snapshot(battle), team);
+        expect(guest.entities.filter(e => e.kind === "troop").map(e => e.deployVisualDelay ?? 0))
+          .toEqual(expected);
+        const bodies = (b: Battle) => b.entities.map(({ deployVisualDelay: _, ...e }) => e);
+        expect(bodies(battle)).toEqual(bodies(previous));
+        for (let tick = 0; tick < 32; tick++) {
+          battle.step();
+          previous.step();
+        }
+        expect(bodies(battle)).toEqual(bodies(previous));
+      },
+    );
+  }
+  it("restarts the visual clock for Mirror and retains the previous Archers schedule in replays", () => {
+    const options = { seed: 5, ai: false };
+    const previous = archivedBattle(90, options);
+    const live = new Battle(options);
+    for (const b of [live, previous]) {
+      b.players.blue.elixir = 10;
+      for (const id of ["archers", "mirror"] as const)
+        expect(b.play("blue", stageCard(b, "blue", id), id === "mirror" ? 14 : 4, 22).ok).toBe(true);
+    }
+    expect(offsets(live)).toEqual([0, 0.1, 0, 0.1]);
+    expect(offsets(previous)).toEqual([0, 0.2, 0, 0.2]);
+  });
+});
 
 describe("native card group deployment presentation", () => {
   it("pins its archived character bindings and native timer trace", () => {

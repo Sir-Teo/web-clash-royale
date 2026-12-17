@@ -1377,7 +1377,10 @@ export class Battle {
         undefined,
         this.nativeGroundDeployment ? deploymentYBounds(id, this.entities, team, x, undefined, this.rulesVersion) : undefined,
       );
-      for (const [index, point] of positions.entries())
+      const deploy = deploymentTime(id, this.rulesVersion);
+      const stagger = positions.length > 1 && this.rulesVersion >= 18;
+      for (let index = 0; index < positions.length; index++) {
+        const point = positions[index];
         this.spawn(
           id === "goblin-gang"
             ? goblinGangCharacter(index, this.rulesVersion)
@@ -1386,13 +1389,14 @@ export class Battle {
           point.x,
           point.y,
           true,
-          deploymentTime(id, this.rulesVersion),
-          this.rulesVersion >= 18 ? deploymentVisualDelay(id, index, positions.length, this.rulesVersion) : 0,
+          deploy,
+          stagger ? deploymentVisualDelay(id, index, positions.length, this.rulesVersion) : 0,
           x,
           false,
           unitId === "three-musketeers" ? index : undefined,
           boosted,
         );
+      }
     }
     return { ok: true, reason: "" };
   }

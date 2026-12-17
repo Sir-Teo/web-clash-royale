@@ -391,5 +391,18 @@
       1000,
       1000
     ]
-  ]
+  ],
+  "summonDelayMs": {
+    "archers": 100,
+    "barbarians": 100,
+    "bats": 100,
+    "elite-barbarians": 100,
+    "goblin-gang": 100,
+    "goblins": 200,
+    "guards": 100,
+    "minion-horde": 100,
+    "minions": 100,
+    "spear-goblins": 100,
+    "three-musketeers": 100
+  }
 }

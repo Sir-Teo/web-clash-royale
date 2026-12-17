@@ -60,7 +60,7 @@ describe("native mixed-group deployment presentation", () => {
     (row) => {
       expect(row.points.map((p) => p.visualDelayMs / 1000)).toEqual(expected);
       row.points.forEach((point) =>
-        expect(deploymentVisualDelay("goblin-gang", point.index, 6)).toBe(
+        expect(deploymentVisualDelay("goblin-gang", point.index, 6, 22)).toBe(
           point.visualDelayMs / 1000,
         ),
       );
