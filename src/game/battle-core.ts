@@ -1,3 +1,4 @@
+import { TeamSpatialIndex } from "./team-spatial-index";
 import wizards from "./apk-wizard-settings.json" with { type: "json" };
 import { advanceDeploy, decayDamage } from "./building-clock";
 import defense from "./apk-defense-settings.json" with { type: "json" };
@@ -554,6 +555,12 @@ const sharedScaleKing = { ...crowns.king, hp: 5232 };
 const KING_PROFILE_META = towerMeta(true);
 const PRINCESS_PROFILE_META = towerMeta(false);
 
+// Read-only placeholders for views that never simulate. Each growth path
+// replaces its own empty buffer before the first write.
+const emptyInts = new Int32Array(0);
+const emptyCoordinates = new Float64Array(0);
+const emptyMask = new Uint32Array(0);
+const emptyCells = new Int8Array(0);
 const DIRECT_ID_MAX = 8192;
 function trimHead<T>(list: T[], max: number) {
   const excess = list.length - max;
@@ -984,17 +991,9 @@ export class Battle {
   private stepHasInferno = false;
   private stepHasTroops = false;
   private stepHasDeaths = false;
-  private blueMaxRadius = 0;
-  private redMaxRadius = 0;
-  private blueMinX = Infinity;
-  private blueMaxX = -Infinity;
-  private blueMinY = Infinity;
-  private blueMaxY = -Infinity;
-  private redMinX = Infinity;
-  private redMaxX = -Infinity;
-  private redMinY = Infinity;
-  private redMaxY = -Infinity;
-  private idDirSlots = new Int32Array(256);
+  private readonly blueIndex = new TeamSpatialIndex();
+  private readonly redIndex = new TeamSpatialIndex();
+  private idDirSlots = emptyInts;
   // Only out-of-range IDs need a sparse index. A normal match allocates none.
   private overflowSlots?: Map<number, number>;
   private entityMeta: CardHotMeta[] = [];
@@ -1013,55 +1012,22 @@ export class Battle {
   private redPrincess1: Entity | undefined;
   private redPrincessCount = 0;
   private lastAcquiredInRange = false;
-  private blueX = new Float64Array(64);
-  private blueY = new Float64Array(64);
-  private blueR = new Float64Array(64);
-  private blueFlags = new Uint8Array(64);
-  private blueColBuilt = false;
-  private blueColOccCount = 0;
-  private blueColStart = new Int32Array(37);
-  private blueColOcc = new Int8Array(36);
-  private blueColLowerBound = new Int8Array(36);
-  private blueColX = new Float64Array(64);
-  private blueColY = new Float64Array(64);
-  private blueColR = new Float64Array(64);
-  private blueColFlags = new Uint8Array(64);
-  private blueColSlot = new Int32Array(64);
-  private blueSlotPos = new Int32Array(64);
-  private blueColIdx = new Int8Array(64);
-  private redX = new Float64Array(64);
-  private redY = new Float64Array(64);
-  private redR = new Float64Array(64);
-  private redFlags = new Uint8Array(64);
-  private redColBuilt = false;
-  private redColOccCount = 0;
-  private redColStart = new Int32Array(37);
-  private redColOcc = new Int8Array(36);
-  private redColLowerBound = new Int8Array(36);
-  private redColX = new Float64Array(64);
-  private redColY = new Float64Array(64);
-  private redColR = new Float64Array(64);
-  private redColFlags = new Uint8Array(64);
-  private redColSlot = new Int32Array(64);
-  private redSlotPos = new Int32Array(64);
-  private redColIdx = new Int8Array(64);
-  private colScratchCounts = new Int32Array(36);
-  private denseTieIdx = new Int32Array(64);
-  private denseTieScore = new Float64Array(64);
-  private entityTeamSlot = new Int32Array(128);
+  private denseTieIdx = emptyInts;
+  private denseTieScore = emptyCoordinates;
+  private entityTeamSlot = emptyInts;
   private sepUnits: Entity[] = [];
   private sepGround: Entity[] = [];
   private sepAir: Entity[] = [];
-  private sepBldgX = new Float64Array(32);
-  private sepBldgY = new Float64Array(32);
-  private sepBldgR = new Float64Array(32);
-  private sepX = new Float64Array(128);
-  private sepY = new Float64Array(128);
-  private sepR = new Float64Array(128);
-  private sepXMask = new Uint32Array(32 * 4);
-  private sepYMask = new Uint32Array(32 * 4);
-  private sepCellX = new Int8Array(128);
-  private sepCellY = new Int8Array(128);
+  private sepBldgX = emptyCoordinates;
+  private sepBldgY = emptyCoordinates;
+  private sepBldgR = emptyCoordinates;
+  private sepX = emptyCoordinates;
+  private sepY = emptyCoordinates;
+  private sepR = emptyCoordinates;
+  private sepXMask = emptyMask;
+  private sepYMask = emptyMask;
+  private sepCellX = emptyCells;
+  private sepCellY = emptyCells;
   private readonly runThink?: (battle: Battle) => void;
   constructor(options: EngineOptions = {}) {
     this.runThink = options.think;
@@ -1488,61 +1454,13 @@ export class Battle {
     this.events.push(event);
     if (!this.stepActive && this.events.length > 160) trimHead(this.events, 160);
   }
-  private growBlueBuffers(minSize: number) {
-    let cap = this.blueX.length;
-    while (cap < minSize) cap *= 2;
-    const nx = new Float64Array(cap),
-      ny = new Float64Array(cap),
-      nr = new Float64Array(cap),
-      nf = new Uint8Array(cap);
-    nx.set(this.blueX);
-    ny.set(this.blueY);
-    nr.set(this.blueR);
-    nf.set(this.blueFlags);
-    this.blueX = nx;
-    this.blueY = ny;
-    this.blueR = nr;
-    this.blueFlags = nf;
-    this.blueColX = new Float64Array(cap);
-    this.blueColY = new Float64Array(cap);
-    this.blueColR = new Float64Array(cap);
-    this.blueColFlags = new Uint8Array(cap);
-    this.blueColSlot = new Int32Array(cap);
-    this.blueSlotPos = new Int32Array(cap);
-    this.blueColIdx = new Int8Array(cap);
-    this.blueColBuilt = false;
-  }
-  private growRedBuffers(minSize: number) {
-    let cap = this.redX.length;
-    while (cap < minSize) cap *= 2;
-    const nx = new Float64Array(cap),
-      ny = new Float64Array(cap),
-      nr = new Float64Array(cap),
-      nf = new Uint8Array(cap);
-    nx.set(this.redX);
-    ny.set(this.redY);
-    nr.set(this.redR);
-    nf.set(this.redFlags);
-    this.redX = nx;
-    this.redY = ny;
-    this.redR = nr;
-    this.redFlags = nf;
-    this.redColX = new Float64Array(cap);
-    this.redColY = new Float64Array(cap);
-    this.redColR = new Float64Array(cap);
-    this.redColFlags = new Uint8Array(cap);
-    this.redColSlot = new Int32Array(cap);
-    this.redSlotPos = new Int32Array(cap);
-    this.redColIdx = new Int8Array(cap);
-    this.redColBuilt = false;
-  }
   private indexNewId(id: number, slot: number) {
     if ((id >>> 0) >= DIRECT_ID_MAX || (id | 0) !== id) {
       (this.overflowSlots ??= new Map()).set(id, slot);
       return;
     }
     if (id >= this.idDirSlots.length) {
-      let cap = this.idDirSlots.length;
+      let cap = this.idDirSlots.length || 256;
       while (cap <= id) cap *= 2;
       const next = new Int32Array(cap);
       next.set(this.idDirSlots);
@@ -1558,128 +1476,20 @@ export class Battle {
       : this.overflowSlots?.get(id);
     return slot !== undefined && this.entities[slot]?.id === id ? slot : -1;
   }
-  private buildTeamCols(isBlue: boolean) {
-    const len = isBlue ? this.blueEntities.length : this.redEntities.length;
-    const xs = isBlue ? this.blueX : this.redX;
-    const ys = isBlue ? this.blueY : this.redY;
-    const rs = isBlue ? this.blueR : this.redR;
-    const flags = isBlue ? this.blueFlags : this.redFlags;
-    const colStart = isBlue ? this.blueColStart : this.redColStart;
-    const occCols = isBlue ? this.blueColOcc : this.redColOcc;
-    const lowerBound = isBlue ? this.blueColLowerBound : this.redColLowerBound;
-    const colX = isBlue ? this.blueColX : this.redColX;
-    const colY = isBlue ? this.blueColY : this.redColY;
-    const colR = isBlue ? this.blueColR : this.redColR;
-    const colFlags = isBlue ? this.blueColFlags : this.redColFlags;
-    const colSlot = isBlue ? this.blueColSlot : this.redColSlot;
-    const slotPos = isBlue ? this.blueSlotPos : this.redSlotPos;
-    const colIdx = isBlue ? this.blueColIdx : this.redColIdx;
-    const counts = this.colScratchCounts;
-    counts.fill(0);
-    for (let i = 0; i < len; i++) {
-      if ((flags[i] & 4) !== 0) {
-        colIdx[i] = -1;
-        slotPos[i] = -1;
-        continue;
-      }
-      const x = xs[i];
-      const c = x <= 0 ? 0 : x >= 18 ? 35 : (x * 2) | 0;
-      colIdx[i] = c;
-      counts[c]++;
-    }
-    let off = 0;
-    let occCount = 0;
-    for (let c = 0; c < 36; c++) {
-      colStart[c] = off;
-      // Index of the first occupied column at or to the right of c.
-      lowerBound[c] = occCount;
-      const cnt = counts[c];
-      if (cnt > 0) {
-        occCols[occCount++] = c;
-        counts[c] = off;
-        off += cnt;
-      }
-    }
-    colStart[36] = off;
-    for (let i = 0; i < len; i++) {
-      const c = colIdx[i];
-      if (c < 0) continue;
-      const p = counts[c]++;
-      colX[p] = xs[i];
-      colY[p] = ys[i];
-      colR[p] = rs[i];
-      colFlags[p] = flags[i];
-      colSlot[p] = i;
-      slotPos[i] = p;
-    }
-    for (let o = 0; o < occCount; o++) {
-      const c = occCols[o];
-      const s = colStart[c];
-      const e = colStart[c + 1];
-      for (let a = s + 1; a < e; a++) {
-        const ky = colY[a];
-        if (ky >= colY[a - 1]) continue;
-        const kx = colX[a],
-          kr = colR[a],
-          kf = colFlags[a],
-          ks = colSlot[a];
-        let b = a - 1;
-        while (b >= s && colY[b] > ky) {
-          const bs = colSlot[b];
-          colX[b + 1] = colX[b];
-          colY[b + 1] = colY[b];
-          colR[b + 1] = colR[b];
-          colFlags[b + 1] = colFlags[b];
-          colSlot[b + 1] = bs;
-          slotPos[bs] = b + 1;
-          b--;
-        }
-        colX[b + 1] = kx;
-        colY[b + 1] = ky;
-        colR[b + 1] = kr;
-        colFlags[b + 1] = kf;
-        colSlot[b + 1] = ks;
-        slotPos[ks] = b + 1;
-      }
-    }
-    if (isBlue) {
-      this.blueColOccCount = occCount;
-      this.blueColBuilt = true;
-    } else {
-      this.redColOccCount = occCount;
-      this.redColBuilt = true;
-    }
-  }
   private markStepEntityDead(e: Entity) {
     this.stepHasDeaths = true;
     if (!this.stepActive) return;
     const entityIdx = this.indexedSlot(e.id);
     if (entityIdx < 0) return;
-    const slot = this.entityTeamSlot[entityIdx];
-    if (e.team === "blue") {
-      this.blueFlags[slot] |= 4;
-      if (!this.blueColBuilt) return;
-      const pos = this.blueSlotPos[slot];
-      if (pos >= 0) {
-        this.blueColFlags[pos] |= 4;
-        this.blueSlotPos[slot] = -1;
-      }
-    } else {
-      this.redFlags[slot] |= 4;
-      if (!this.redColBuilt) return;
-      const pos = this.redSlotPos[slot];
-      if (pos >= 0) {
-        this.redColFlags[pos] |= 4;
-        this.redSlotPos[slot] = -1;
-      }
-    }
+    const index = e.team === "blue" ? this.blueIndex : this.redIndex;
+    index.markDead(this.entityTeamSlot[entityIdx]);
   }
   private addEntity(entity: Entity) {
     const entityIdx = this.entities.length;
     this.entities.push(entity);
     if (!this.stepActive) return;
     if (entityIdx >= this.entityTeamSlot.length) {
-      const next = new Int32Array(this.entityTeamSlot.length * 2);
+      const next = new Int32Array(this.entityTeamSlot.length * 2 || 32);
       next.set(this.entityTeamSlot);
       this.entityTeamSlot = next;
     }
@@ -1709,24 +1519,9 @@ export class Battle {
       (entity.hp <= 0 ? 4 : 0);
     if (entity.team === "blue") {
       const slot = this.blueEntities.length;
-      if (slot >= this.blueX.length) this.growBlueBuffers(slot + 1);
       this.blueEntities.push(entity);
-      this.blueX[slot] = entity.x;
-      this.blueY[slot] = entity.y;
-      this.blueR[slot] = entity.radius;
-      this.blueFlags[slot] = flags;
+      this.blueIndex.append(slot, entity, flags);
       this.entityTeamSlot[entityIdx] = slot;
-      if (entity.radius > this.blueMaxRadius) this.blueMaxRadius = entity.radius;
-      if (entity.hp > 0) {
-        if (entity.x < this.blueMinX) this.blueMinX = entity.x;
-        if (entity.x > this.blueMaxX) this.blueMaxX = entity.x;
-        if (entity.y < this.blueMinY) this.blueMinY = entity.y;
-        if (entity.y > this.blueMaxY) this.blueMaxY = entity.y;
-        this.blueColBuilt = false;
-      } else if (this.blueColBuilt) {
-        this.blueSlotPos[slot] = -1;
-        this.blueColIdx[slot] = -1;
-      }
       if (entity.kind !== "troop") {
         this.blueBuildings.push(entity);
         if (entity.kind === "tower") {
@@ -1742,24 +1537,9 @@ export class Battle {
       }
     } else {
       const slot = this.redEntities.length;
-      if (slot >= this.redX.length) this.growRedBuffers(slot + 1);
       this.redEntities.push(entity);
-      this.redX[slot] = entity.x;
-      this.redY[slot] = entity.y;
-      this.redR[slot] = entity.radius;
-      this.redFlags[slot] = flags;
+      this.redIndex.append(slot, entity, flags);
       this.entityTeamSlot[entityIdx] = slot;
-      if (entity.radius > this.redMaxRadius) this.redMaxRadius = entity.radius;
-      if (entity.hp > 0) {
-        if (entity.x < this.redMinX) this.redMinX = entity.x;
-        if (entity.x > this.redMaxX) this.redMaxX = entity.x;
-        if (entity.y < this.redMinY) this.redMinY = entity.y;
-        if (entity.y > this.redMaxY) this.redMaxY = entity.y;
-        this.redColBuilt = false;
-      } else if (this.redColBuilt) {
-        this.redSlotPos[slot] = -1;
-        this.redColIdx[slot] = -1;
-      }
       if (entity.kind !== "troop") {
         this.redBuildings.push(entity);
         if (entity.kind === "tower") {
@@ -1777,126 +1557,8 @@ export class Battle {
   }
   private syncStepPosition(entity: Entity, entityIdx: number) {
     if (!this.stepActive) return;
-    const slot = this.entityTeamSlot[entityIdx];
-    const ex = entity.x,
-      ey = entity.y;
-    if (entity.team === "blue") {
-      this.blueX[slot] = ex;
-      this.blueY[slot] = ey;
-      if (ex < this.blueMinX) this.blueMinX = ex;
-      if (ex > this.blueMaxX) this.blueMaxX = ex;
-      if (ey < this.blueMinY) this.blueMinY = ey;
-      if (ey > this.blueMaxY) this.blueMaxY = ey;
-      if (this.blueColBuilt) {
-        const pos = this.blueSlotPos[slot];
-        if (pos >= 0) {
-          const c = ex <= 0 ? 0 : ex >= 18 ? 35 : (ex * 2) | 0;
-          if (c !== this.blueColIdx[slot]) {
-            this.blueColBuilt = false;
-          } else {
-            const colX = this.blueColX,
-              colY = this.blueColY,
-              colR = this.blueColR,
-              colFlags = this.blueColFlags,
-              colSlot = this.blueColSlot,
-              slotPos = this.blueSlotPos;
-            const s = this.blueColStart[c],
-              end = this.blueColStart[c + 1];
-            colX[pos] = ex;
-            colY[pos] = ey;
-            if ((pos > s && colY[pos - 1] > ey) || (pos + 1 < end && colY[pos + 1] < ey)) {
-              const r = colR[pos],
-                f = colFlags[pos];
-              let p = pos;
-              while (p > s && colY[p - 1] > ey) {
-                const os = colSlot[p - 1];
-                colX[p] = colX[p - 1];
-                colY[p] = colY[p - 1];
-                colR[p] = colR[p - 1];
-                colFlags[p] = colFlags[p - 1];
-                colSlot[p] = os;
-                slotPos[os] = p;
-                p--;
-              }
-              while (p + 1 < end && colY[p + 1] < ey) {
-                const os = colSlot[p + 1];
-                colX[p] = colX[p + 1];
-                colY[p] = colY[p + 1];
-                colR[p] = colR[p + 1];
-                colFlags[p] = colFlags[p + 1];
-                colSlot[p] = os;
-                slotPos[os] = p;
-                p++;
-              }
-              colX[p] = ex;
-              colY[p] = ey;
-              colR[p] = r;
-              colFlags[p] = f;
-              colSlot[p] = slot;
-              slotPos[slot] = p;
-            }
-          }
-        }
-      }
-    } else {
-      this.redX[slot] = ex;
-      this.redY[slot] = ey;
-      if (ex < this.redMinX) this.redMinX = ex;
-      if (ex > this.redMaxX) this.redMaxX = ex;
-      if (ey < this.redMinY) this.redMinY = ey;
-      if (ey > this.redMaxY) this.redMaxY = ey;
-      if (this.redColBuilt) {
-        const pos = this.redSlotPos[slot];
-        if (pos >= 0) {
-          const c = ex <= 0 ? 0 : ex >= 18 ? 35 : (ex * 2) | 0;
-          if (c !== this.redColIdx[slot]) {
-            this.redColBuilt = false;
-          } else {
-            const colX = this.redColX,
-              colY = this.redColY,
-              colR = this.redColR,
-              colFlags = this.redColFlags,
-              colSlot = this.redColSlot,
-              slotPos = this.redSlotPos;
-            const s = this.redColStart[c],
-              end = this.redColStart[c + 1];
-            colX[pos] = ex;
-            colY[pos] = ey;
-            if ((pos > s && colY[pos - 1] > ey) || (pos + 1 < end && colY[pos + 1] < ey)) {
-              const r = colR[pos],
-                f = colFlags[pos];
-              let p = pos;
-              while (p > s && colY[p - 1] > ey) {
-                const os = colSlot[p - 1];
-                colX[p] = colX[p - 1];
-                colY[p] = colY[p - 1];
-                colR[p] = colR[p - 1];
-                colFlags[p] = colFlags[p - 1];
-                colSlot[p] = os;
-                slotPos[os] = p;
-                p--;
-              }
-              while (p + 1 < end && colY[p + 1] < ey) {
-                const os = colSlot[p + 1];
-                colX[p] = colX[p + 1];
-                colY[p] = colY[p + 1];
-                colR[p] = colR[p + 1];
-                colFlags[p] = colFlags[p + 1];
-                colSlot[p] = os;
-                slotPos[os] = p;
-                p++;
-              }
-              colX[p] = ex;
-              colY[p] = ey;
-              colR[p] = r;
-              colFlags[p] = f;
-              colSlot[p] = slot;
-              slotPos[slot] = p;
-            }
-          }
-        }
-      }
-    }
+    const index = entity.team === "blue" ? this.blueIndex : this.redIndex;
+    index.move(this.entityTeamSlot[entityIdx], entity.x, entity.y);
   }
   private findEntity(id: number | null | undefined): Entity | undefined {
     if (id === null || id === undefined) return undefined;
@@ -1912,18 +1574,18 @@ export class Battle {
   private beginStepIndex() {
     this.stepActive = true;
     this.stepPositionsDirty = false;
-    this.blueColBuilt = false;
-    this.redColBuilt = false;
+    this.blueIndex.colBuilt = false;
+    this.redIndex.colBuilt = false;
     this.overflowSlots?.clear();
     const entities = this.entities;
     const len = entities.length;
     if (len > this.entityTeamSlot.length) {
-      let cap = this.entityTeamSlot.length;
+      let cap = this.entityTeamSlot.length || 32;
       while (cap < len) cap *= 2;
       this.entityTeamSlot = new Int32Array(cap);
     }
-    if (len > this.blueX.length) this.growBlueBuffers(len);
-    if (len > this.redX.length) this.growRedBuffers(len);
+    if (len > this.blueIndex.x.length) this.blueIndex.grow(len);
+    if (len > this.redIndex.x.length) this.redIndex.grow(len);
     let hasBurrow = false;
     let hasScoreBias = false;
     let hasBuffed = false;
@@ -1960,14 +1622,14 @@ export class Battle {
     let redPrincess0: Entity | undefined;
     let redPrincess1: Entity | undefined;
     let redPrincessCount = 0;
-    const blueX = this.blueX;
-    const blueY = this.blueY;
-    const blueR = this.blueR;
-    const blueFlags = this.blueFlags;
-    const redX = this.redX;
-    const redY = this.redY;
-    const redR = this.redR;
-    const redFlags = this.redFlags;
+    const blueX = this.blueIndex.x;
+    const blueY = this.blueIndex.y;
+    const blueR = this.blueIndex.radius;
+    const blueFlags = this.blueIndex.flags;
+    const redX = this.redIndex.x;
+    const redY = this.redIndex.y;
+    const redR = this.redIndex.radius;
+    const redFlags = this.redIndex.flags;
     let dirSlots = this.idDirSlots;
     const teamSlot = this.entityTeamSlot;
     for (let i = 0; i < len; i++) {
@@ -2083,68 +1745,26 @@ export class Battle {
     this.stepHasInferno = (stepFlags & CF_INFERNO) !== 0;
     this.stepHasTroops = (stepFlags & STEP_HAS_TROOPS) !== 0;
     this.stepHasDeaths = hasDeaths;
-    this.blueMaxRadius = blueMaxR;
-    this.redMaxRadius = redMaxR;
-    this.blueMinX = blueMinX;
-    this.blueMaxX = blueMaxX;
-    this.blueMinY = blueMinY;
-    this.blueMaxY = blueMaxY;
-    this.redMinX = redMinX;
-    this.redMaxX = redMaxX;
-    this.redMinY = redMinY;
-    this.redMaxY = redMaxY;
+    this.blueIndex.maxRadius = blueMaxR;
+    this.redIndex.maxRadius = redMaxR;
+    this.blueIndex.minX = blueMinX;
+    this.blueIndex.maxX = blueMaxX;
+    this.blueIndex.minY = blueMinY;
+    this.blueIndex.maxY = blueMaxY;
+    this.redIndex.minX = redMinX;
+    this.redIndex.maxX = redMaxX;
+    this.redIndex.minY = redMinY;
+    this.redIndex.maxY = redMaxY;
   }
   private refreshStepPositions() {
-    let bMinX = Infinity,
-      bMaxX = -Infinity,
-      bMinY = Infinity,
-      bMaxY = -Infinity;
-    for (let i = 0; i < this.blueEntities.length; i++) {
-      const e = this.blueEntities[i];
-      const ex = e.x,
-        ey = e.y;
-      this.blueX[i] = ex;
-      this.blueY[i] = ey;
-      if (e.hp > 0) {
-        if (ex < bMinX) bMinX = ex;
-        if (ex > bMaxX) bMaxX = ex;
-        if (ey < bMinY) bMinY = ey;
-        if (ey > bMaxY) bMaxY = ey;
-      }
-    }
-    this.blueMinX = bMinX;
-    this.blueMaxX = bMaxX;
-    this.blueMinY = bMinY;
-    this.blueMaxY = bMaxY;
-    let rMinX = Infinity,
-      rMaxX = -Infinity,
-      rMinY = Infinity,
-      rMaxY = -Infinity;
-    for (let i = 0; i < this.redEntities.length; i++) {
-      const e = this.redEntities[i];
-      const ex = e.x,
-        ey = e.y;
-      this.redX[i] = ex;
-      this.redY[i] = ey;
-      if (e.hp > 0) {
-        if (ex < rMinX) rMinX = ex;
-        if (ex > rMaxX) rMaxX = ex;
-        if (ey < rMinY) rMinY = ey;
-        if (ey > rMaxY) rMaxY = ey;
-      }
-    }
-    this.redMinX = rMinX;
-    this.redMaxX = rMaxX;
-    this.redMinY = rMinY;
-    this.redMaxY = rMaxY;
-    this.blueColBuilt = false;
-    this.redColBuilt = false;
+    this.blueIndex.refresh(this.blueEntities);
+    this.redIndex.refresh(this.redEntities);
     this.stepPositionsDirty = false;
   }
   private endStepIndex() {
     this.stepActive = false;
-    this.blueColBuilt = false;
-    this.redColBuilt = false;
+    this.blueIndex.colBuilt = false;
+    this.redIndex.colBuilt = false;
     if (this.events.length > 160) trimHead(this.events, 160);
     if (this.audioEvents.length > 256) trimHead(this.audioEvents, 256);
     if (this.stepHasDeaths) {
@@ -3015,18 +2635,18 @@ export class Battle {
         const ex = e.x,
           ey = e.y;
         const maxReach =
-          sight + (isBlue ? this.redMaxRadius : this.blueMaxRadius) + 2 + 1e-6;
-        const minX = isBlue ? this.redMinX : this.blueMinX;
-        const maxX = isBlue ? this.redMaxX : this.blueMaxX;
-        const minY = isBlue ? this.redMinY : this.blueMinY;
-        const maxY = isBlue ? this.redMaxY : this.blueMaxY;
+          sight + (isBlue ? this.redIndex.maxRadius : this.blueIndex.maxRadius) + 2 + 1e-6;
+        const minX = isBlue ? this.redIndex.minX : this.blueIndex.minX;
+        const maxX = isBlue ? this.redIndex.maxX : this.blueIndex.maxX;
+        const minY = isBlue ? this.redIndex.minY : this.blueIndex.minY;
+        const maxY = isBlue ? this.redIndex.maxY : this.blueIndex.maxY;
         const minDx = ex < minX ? minX - ex : ex > maxX ? ex - maxX : 0;
         const minDy = ey < minY ? minY - ey : ey > maxY ? ey - maxY : 0;
         if (minDx * minDx + minDy * minDy <= maxReach * maxReach) {
-          const xs = isBlue ? this.redX : this.blueX;
-          const ys = isBlue ? this.redY : this.blueY;
-          const rs = isBlue ? this.redR : this.blueR;
-          const flags = isBlue ? this.redFlags : this.blueFlags;
+          const xs = isBlue ? this.redIndex.x : this.blueIndex.x;
+          const ys = isBlue ? this.redIndex.y : this.blueIndex.y;
+          const rs = isBlue ? this.redIndex.radius : this.blueIndex.radius;
+          const flags = isBlue ? this.redIndex.flags : this.blueIndex.flags;
           const hasBurrow = this.stepHasBurrow;
           const minimum = isMortar ? (e.minimumRange ?? 0) : 0;
           const zeroRadiusFactor = e.rangeRadiusFactor === 0;
@@ -3137,27 +2757,27 @@ export class Battle {
   ): Entity | undefined {
     const ex = e.x,
       ey = e.y;
+    const index = isBlue ? this.redIndex : this.blueIndex;
     const maxReach =
-      sight + (isBlue ? this.redMaxRadius : this.blueMaxRadius) + 2 + 1e-6;
-    const minX = isBlue ? this.redMinX : this.blueMinX;
-    const maxX = isBlue ? this.redMaxX : this.blueMaxX;
-    const minY = isBlue ? this.redMinY : this.blueMinY;
-    const maxY = isBlue ? this.redMaxY : this.blueMaxY;
+      sight + index.maxRadius + 2 + 1e-6;
+    const minX = index.minX;
+    const maxX = index.maxX;
+    const minY = index.minY;
+    const maxY = index.maxY;
     const minDx = ex < minX ? minX - ex : ex > maxX ? ex - maxX : 0;
     const minDy = ey < minY ? minY - ey : ey > maxY ? ey - maxY : 0;
     if (minDx * minDx + minDy * minDy > maxReach * maxReach) return undefined;
-    if (isBlue ? !this.redColBuilt : !this.blueColBuilt)
-      this.buildTeamCols(!isBlue);
-    const occCount = isBlue ? this.redColOccCount : this.blueColOccCount;
-    if (occCount === 0) return undefined;
     const candidates = isBlue ? this.redEntities : this.blueEntities;
-    const colStart = isBlue ? this.redColStart : this.blueColStart;
-    const occCols = isBlue ? this.redColOcc : this.blueColOcc;
-    const colX = isBlue ? this.redColX : this.blueColX;
-    const colY = isBlue ? this.redColY : this.blueColY;
-    const colR = isBlue ? this.redColR : this.blueColR;
-    const colFlags = isBlue ? this.redColFlags : this.blueColFlags;
-    const colSlot = isBlue ? this.redColSlot : this.blueColSlot;
+    if (!index.colBuilt) index.buildColumns(candidates.length);
+    const occCount = index.colOccCount;
+    if (occCount === 0) return undefined;
+    const colStart = index.colStart;
+    const occCols = index.colOcc;
+    const colX = index.colX;
+    const colY = index.colY;
+    const colR = index.colR;
+    const colFlags = index.colFlags;
+    const colSlot = index.colSlot;
     const len = candidates.length;
     const hasBurrow = this.stepHasBurrow;
     const minimum = isMortar ? (e.minimumRange ?? 0) : 0;
@@ -3174,7 +2794,7 @@ export class Battle {
     const sightU = sight * 1000;
     const sightSq = sightU * sightU;
     const c0 = ex <= 0 ? 0 : ex >= 18 ? 35 : (ex * 2) | 0;
-    const lo = (isBlue ? this.redColLowerBound : this.blueColLowerBound)[c0];
+    const lo = index.colLowerBound[c0];
     let leftO = lo - 1;
     let rightO = lo;
     let ldx = Infinity;
@@ -3316,6 +2936,10 @@ export class Battle {
           tieCount = 0;
         } else {
           if (tieCount === 0) {
+            if (!tieIdx.length) {
+              this.denseTieIdx = tieIdx = new Int32Array(8);
+              this.denseTieScore = tieScore = new Float64Array(8);
+            }
             tieIdx[0] = bestIdx;
             tieScore[0] = bestScore;
             tieCount = 1;
@@ -3405,17 +3029,17 @@ export class Battle {
         sight +
         (this.stepActive
           ? isBlue
-            ? this.redMaxRadius
-            : this.blueMaxRadius
+            ? this.redIndex.maxRadius
+            : this.blueIndex.maxRadius
           : 2) +
         2 +
         1e-6;
       if (this.stepActive && !buildingsOnly) {
         if (this.stepPositionsDirty) this.refreshStepPositions();
-        const xs = isBlue ? this.redX : this.blueX;
-        const ys = isBlue ? this.redY : this.blueY;
-        const rs = isBlue ? this.redR : this.blueR;
-        const flags = isBlue ? this.redFlags : this.blueFlags;
+        const xs = isBlue ? this.redIndex.x : this.blueIndex.x;
+        const ys = isBlue ? this.redIndex.y : this.blueIndex.y;
+        const rs = isBlue ? this.redIndex.radius : this.blueIndex.radius;
+        const flags = isBlue ? this.redIndex.flags : this.blueIndex.flags;
         const len = candidates.length;
         for (let i = 0; i < len; i++) {
           const f = flags[i];
@@ -3626,10 +3250,10 @@ export class Battle {
     return e.deploy <= 0 && e.burrow?.phase === "hidden";
   }
   private outsideEnemyBounds(e: Entity, isBlue: boolean, reach: number) {
-    return e.y + reach < (isBlue ? this.redMinY : this.blueMinY) ||
-      e.y - reach > (isBlue ? this.redMaxY : this.blueMaxY) ||
-      e.x + reach < (isBlue ? this.redMinX : this.blueMinX) ||
-      e.x - reach > (isBlue ? this.redMaxX : this.blueMaxX);
+    return e.y + reach < (isBlue ? this.redIndex.minY : this.blueIndex.minY) ||
+      e.y - reach > (isBlue ? this.redIndex.maxY : this.blueIndex.maxY) ||
+      e.x + reach < (isBlue ? this.redIndex.minX : this.blueIndex.minX) ||
+      e.x - reach > (isBlue ? this.redIndex.maxX : this.blueIndex.maxX);
   }
   // Tesla can wake for any visible enemy, including aircraft. This is only
   // a presence check. acquireTarget still resolves priority and ties.
@@ -3642,7 +3266,7 @@ export class Battle {
         if (locked && this.validTarget(e, locked) && this.inRange(e, locked)) return true;
       }
       if (!this.stepPositionsDirty) {
-        const reach = e.range + (blue ? this.redMaxRadius : this.blueMaxRadius)
+        const reach = e.range + (blue ? this.redIndex.maxRadius : this.blueIndex.maxRadius)
           + e.radius * (e.rangeRadiusFactor ?? 0.35) + 1e-6;
         if (this.outsideEnemyBounds(e, blue, reach)) return false;
       }
@@ -4037,7 +3661,7 @@ export class Battle {
           const isBlue = e.team === "blue";
           const maxSight =
             (e.sightRange ?? acquisitionSight(e, this.rulesVersion)) +
-            (isBlue ? this.redMaxRadius : this.blueMaxRadius) +
+            (isBlue ? this.redIndex.maxRadius : this.blueIndex.maxRadius) +
             2 +
             1e-6;
           if (this.outsideEnemyBounds(e, isBlue, maxSight)) {
@@ -5240,13 +4864,11 @@ export class Battle {
     nativeArmy: true | undefined,
   ) {
     if (len > this.sepX.length) {
-      let cap = this.sepX.length;
+      let cap = this.sepX.length || 16;
       while (cap < len) cap *= 2;
       this.sepX = new Float64Array(cap);
       this.sepY = new Float64Array(cap);
       this.sepR = new Float64Array(cap);
-      this.sepCellX = new Int8Array(cap);
-      this.sepCellY = new Int8Array(cap);
     }
     const xs = this.sepX;
     const ys = this.sepY;
@@ -5276,6 +4898,8 @@ export class Battle {
       const words = (len + 31) >>> 5;
       const maskSize = words << 5;
       if (this.sepXMask.length < maskSize) {
+        this.sepCellX = new Int8Array(maskSize);
+        this.sepCellY = new Int8Array(maskSize);
         this.sepXMask = new Uint32Array(maskSize);
         this.sepYMask = new Uint32Array(maskSize);
       } else {
@@ -5548,7 +5172,7 @@ export class Battle {
         }
       } else if (!hasBurrow || e.card !== "tesla" || !this.isHidden(e)) {
         if (buildingCount >= bldgX.length) {
-          const cap = bldgX.length * 2;
+          const cap = bldgX.length * 2 || 8;
           const nx = new Float64Array(cap),
             ny = new Float64Array(cap),
             nr = new Float64Array(cap);

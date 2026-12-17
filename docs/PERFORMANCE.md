@@ -6,7 +6,7 @@ This document summarizes the performance architecture across simulation, AI, net
 
 - **Projectile launches** reuse versioned attack traits for speed, launch position and height. Princess volleys cache their four fixed-point directions. Only their randomized distances vary per shot. The combat loop builds one array of decorative goals.
 
-- **Packed Y-sorted 36-column spatial index** (`src/game/battle-core.ts`): Per-team column slices store contiguous `Float64Array` coordinates/radii and bitflags with monotonic Y early-exit, per-column Y-interval skipping, outward occupied-column spiral search, and O(1) death/same-column updates.
+- **Spatial index** — Both sides use [the same 36-column index](../src/game/team-spatial-index.ts). With 16 or more candidates, dense scans use columns sorted by Y. Counting, scattering and lookup reuse one boundary array. Same-column movement updates the affected range. Crossing a boundary invalidates the columns until the next dense query.
 - **Branchless 3-bucket collision grid** (`separateGroup` in `src/game/battle-core.ts`): Uses `maxScale = 0.99 / maxPad` on a 32 × 32 dynamic bitmask grid so every entity's overlap envelope spans at most 3 buckets per axis, cutting full `Math.hypot` calls by 95.9% while preserving bit-exact IEEE-754 distances and SHA-256 entity hashes.
 - **Entity lookup** — A typed array maps ordinary entity IDs to roster slots. The lookup checks the occupant's ID after compaction or checkpoint restoration. A sparse map is allocated only for IDs outside the direct range. Combat metadata follows the live roster.
 - **Allocation-free AI hot paths** (`src/game/ai.ts`, `spell-targeting.ts`, `spell-reservations.ts`, `king-defense.ts`, `army-targeting.ts`, `spawner-targeting.ts`): Single-pass entity scans, zero-alloc idle fast paths (`ZERO_RESERVATION`, empty attempts), lazy forecast construction, gated motion-path generation (only when Tornado/Hog/Balloon are active), and exact value early-exits before candidate grid scoring.
@@ -39,6 +39,21 @@ This document summarizes the performance architecture across simulation, AI, net
 - `scripts/lib/pack-data.ts` compacts and lazily hydrates large static JSON tables (`destruction-data.json`, `combat-audio-data.json`, `death-audio-data.json`, `combat-data.json`, `placement-bounds-data.json`, `charge-marker-data.json`, `screen-shake-data.json`, and all 8 filter timelines) so cold lobby startup parses none of them eagerly.
 
 ## Verified benchmarks
+
+### Rules 90 simulation buffers
+
+Display-only battles allocate no typed-array storage for targeting, collision or entity lookup. Commit `51bbc08a` allocated 15,560 bytes up front. A simulation creates its position arrays on its first tick, column arrays on the first dense query and collision masks for groups of 20 or more. Capacity grows with the match.
+
+A Node 24.24.0 comparison used ten recordings per mode, evenly spaced by action count within each mode of the 1,897-match soak. All 10,054 comparisons of game state, actions and audiovisual events matched over 301,146 ticks. The table reports median retained simulation buffer bytes per battle at the end of playback. It excludes object overhead, artwork and browser memory.
+
+| Mode | Before | After |
+|---|---:|---:|
+| Classic | 20,680 | 9,502 |
+| Training | 22,728 | 11,804 |
+| Double Elixir | 22,728 | 10,496 |
+| Triple Elixir | 20,680 | 11,356 |
+| Ramp Up | 22,728 | 11,502 |
+| 7× Elixir | 22,728 | 12,668 |
 
 ### Rules 89 combat tables
 
