@@ -11,6 +11,7 @@ import { buildingLureTarget } from "./building-lure";
 import { collectorTarget } from "./collector-targeting";
 import { isSpawnerCard, spawnerPlan } from "./spawner-targeting";
 import { siegePlan, isSiegeCard } from "./siege-targeting";
+import type { LandingTarget } from "./landing-targeting";
 import { minerTarget } from "./miner-targeting";
 import { barrelTarget } from "./barrel-targeting";
 import { graveyardPlan } from "./graveyard-targeting";
@@ -59,9 +60,8 @@ export function thinkAI(battle: Battle) {
   let hasSpell = false;
   let hasNonCollectorBuilding = false;
   let hasCollector = false;
-  let hasMiner = false;
+  let hasLanding = false;
   let hasSpirit = false;
-  let hasBarrel = false;
   let hasSpawner = false;
   let hasSiege = false;
   let hasGraveyard = false;
@@ -92,14 +92,14 @@ export function thinkAI(battle: Battle) {
           hasDamagingSpell = true;
         if (played === "freeze" || played === "tornado")
           hasFreezeOrTornado = true;
-        if (played === "goblin-barrel") hasBarrel = true;
+        if (played === "goblin-barrel") hasLanding = true;
       } else if (c.kind === "building") {
         if (played === "elixir-collector") hasCollector = true;
         else hasNonCollectorBuilding = true;
       } else if (played === "heal") {
         hasSpirit = true;
       } else if (played === "miner") {
-        hasMiner = true;
+        hasLanding = true;
       }
     }
   }
@@ -405,35 +405,15 @@ export function thinkAI(battle: Battle) {
       if (target) hasCollectorTarget = true;
     }
   }
-  let miners: (ReturnType<typeof minerTarget> | undefined)[] | undefined;
+  let landings: (LandingTarget | undefined)[] | undefined;
   let hasHighMinerOrBarrel = false;
-  if (!threat && currentPlacementPolicy && hasMiner) {
-    miners = new Array(handLen);
+  if (!threat && currentPlacementPolicy && hasLanding) {
+    landings = new Array(handLen);
     for (let i = 0; i < affLen; i++) {
       const a = affordable[i];
-      if (a.played !== "miner") continue;
-      const target = minerTarget({
-        team: "red",
-        elixir: p.elixir,
-        cost: a.cost!,
-        remaining,
-        entities,
-        projectiles,
-        areas,
-        legal: (point) => battle.canPlace("red", a.played, point.x, point.y).ok,
-      });
-      miners[a.slot] = target;
-      if (target && (target.score > 4 || pressurePlan === army))
-        hasHighMinerOrBarrel = true;
-    }
-  }
-  let barrels: (ReturnType<typeof barrelTarget> | undefined)[] | undefined;
-  if (!threat && currentPlacementPolicy && hasBarrel) {
-    barrels = new Array(handLen);
-    for (let i = 0; i < affLen; i++) {
-      const a = affordable[i];
-      if (a.played !== "goblin-barrel") continue;
-      const target = barrelTarget({
+      if (a.played !== "miner" && a.played !== "goblin-barrel") continue;
+      const plan = a.played === "miner" ? minerTarget : barrelTarget;
+      const target = plan({
         rulesVersion,
         boosted: mirrorBoost(a.id, rulesVersion),
         team: "red",
@@ -443,9 +423,9 @@ export function thinkAI(battle: Battle) {
         entities,
         projectiles,
         areas,
-        legal: (point) => battle.canPlace("red", a.played, point.x, point.y).ok,
+        legal: (point) => legalCard(a.played, point),
       });
-      barrels[a.slot] = target;
+      landings[a.slot] = target;
       if (target && (target.score > 4 || pressurePlan === army))
         hasHighMinerOrBarrel = true;
     }
@@ -474,16 +454,10 @@ export function thinkAI(battle: Battle) {
       canAfford(p.elixir, pressurePlan.requiredElixir)
     )
       score = 4 + jitter * 0.1;
-    else if (!threat && currentPlacementPolicy && a.played === "miner") {
-      const m = miners?.[a.slot];
-      score = m ? m.score + jitter * 0.1 : -Infinity;
-    } else if (
-      !threat &&
-      currentPlacementPolicy &&
-      a.played === "goblin-barrel"
-    ) {
-      const b = barrels?.[a.slot];
-      score = b ? b.score + jitter * 0.1 : -Infinity;
+    else if (!threat && currentPlacementPolicy &&
+        (a.played === "miner" || a.played === "goblin-barrel")) {
+      const landing = landings?.[a.slot];
+      score = landing ? landing.score + jitter * 0.1 : -Infinity;
     } else if (!threat && currentPlacementPolicy && a.played === "graveyard")
       score = -Infinity;
     else if (!threat && currentPlacementPolicy && isArmyCard(a.played))
@@ -546,7 +520,7 @@ export function thinkAI(battle: Battle) {
         ? pressurePlan.point
         : undefined;
     let fallbackTower: (typeof entities)[number] | undefined;
-    if (!graveyardPoint && !barrels?.[a.slot] && !bestTarget && !optimizedSpell(a.played, rulesVersion) && !threat) {
+    if (!graveyardPoint && !landings?.[a.slot] && !bestTarget && !optimizedSpell(a.played, rulesVersion) && !threat) {
       for (let k = 0; k < entities.length; k++) {
         const e = entities[k];
         if (e.team === "blue" && e.kind === "tower" && !e.king && e.hp > 0) {
@@ -557,7 +531,7 @@ export function thinkAI(battle: Battle) {
     }
     const target =
       graveyardPoint ??
-      barrels?.[a.slot]?.point ??
+      landings?.[a.slot]?.point ??
       bestTarget ??
       (!optimizedSpell(a.played, rulesVersion) ? (threat ?? fallbackTower) : undefined);
     if (!target) return;
@@ -589,7 +563,7 @@ export function thinkAI(battle: Battle) {
     x = escort.x;
     y = Math.min(14, escort.y - 1.5);
   }
-  const tunnel = miners?.[a.slot];
+  const tunnel = a.played === "miner" && landings?.[a.slot];
   if (tunnel) {
     x = tunnel.point.x;
     y = tunnel.point.y;

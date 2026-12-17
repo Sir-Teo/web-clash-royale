@@ -9,7 +9,7 @@ import { poisonTickDamage } from "./poison-damage";
 import { banditDashSpeed, banditDashGoal, banditGoalFrame } from "./bandit-dash";
 import { advanceBanditRecovery, banditRecoveryRemaining, banditOrdinaryCommitted, bindBanditRecovery, type BanditRecoveryClock } from "./bandit-recovery";
 import { banditChargeInRange, dashProfile } from "./bandit-startup";
-import { barrelDeployTime, barrelFormation } from "./barrel-formation";
+import { barrelDeployTime, barrelLanding } from "./barrel-formation";
 import { distantTarget, distantTargetFromTowers, spawnLane, type NativeLane } from "./distant-targets";
 import { attackRadius, minimumAttackDistance, NATIVE_RANGE_RADIUS_FACTOR } from "./attack-range";
 import { areaRandom, areaRandomSeed } from "./area-random";
@@ -4490,20 +4490,13 @@ export class Battle {
         }
         if (style === "goblin-barrel") {
           if (p.remaining <= 1e-8) {
-            const formation = this.rulesVersion >= 33 ? barrelFormation({ x: p.tx, y: p.ty }, p.team, this.rulesVersion) : undefined;
-            for (let i = 0; i < goblinBarrel.spawnCount; i++) {
-              const angle =
-                -Math.PI / 2 + (i * Math.PI * 2) / goblinBarrel.spawnCount;
-              const spread = goblinBarrel.landingRadius / 3;
-              this.spawn(
-                goblinBarrel.spawnCard as CardId,
-                p.team,
-                clamp(formation?.[i].x ?? p.tx + Math.cos(angle) * spread, 0.6, 17.4),
-                clamp(formation?.[i].y ?? p.ty + Math.sin(angle) * spread, 0.8, 31.2),
-                true, 1, 0, p.tx, false, undefined, p.mirrorBoost,
-              );
+            const formation = barrelLanding({ x: p.tx, y: p.ty }, p.team, this.rulesVersion);
+            const deploy = barrelDeployTime(this.rulesVersion);
+            for (let i = 0; i < formation.length; i++) {
+              const point = formation[i];
+              this.spawn(goblinBarrel.spawnCard as CardId, p.team, point.x, point.y,
+                true, deploy, 0, p.tx, false, undefined, p.mirrorBoost);
               const child = this.entities.at(-1)!;
-              child.deploy = barrelDeployTime(this.rulesVersion);
               if (this.rulesVersion >= APK_CARD_RULES) child.barrelGoblin = true;
               if (this.rulesVersion >= 29) {
                 child.targetScoreBias = barrelTargetScoreBias(i);

@@ -924,7 +924,9 @@ def extract_charge(mapping, rows, table):
             and ram["SpawnAngleShift"] == "180", "Check ram breakup")
     require(bandit["JumpSpeed"] == "500" and bandit["DashMaxRange"] == "6000" and
             bandit["LoadTime"] == "600" and bandit["HitSpeed"] == "1000", "Check dash and recovery")
-    require(miner["SpawnPathfindSpeed"] == "650", "Check underground travel speed")
+    tunnel = json.loads((ROOT / "src/game/miner-data.json").read_text())
+    require(int(miner["SpawnPathfindSpeed"]) / 60 == tunnel["travelSpeed"],
+            "Miner flight speed changed, split live and replay timing")
     return dict(stats, chargeDamage=charge, shields=shields, radii=radii,
                 ram={"count": int(ram["DeathSpawnCount"]), "radius": int(ram["DeathSpawnRadius"]) / 1000,
                      "deploy": int(ram["DeathSpawnDeployTime"]) / 1000},
@@ -948,7 +950,14 @@ def extract_cards(rows, table):
     raw = table(f"csv_logic/characters/{projectile_name.lower()}.toml")
     projectile = fields(raw, "PROJECTILE." + projectile_name)
     extension = fields(raw, "EXT." + projectile["SpawnCharacter"])
-    require(extension["Base"] == "CHARACTER.Goblin", "Check Barrel child")
+    flight = json.loads((ROOT / "src/game/goblin-barrel-data.json").read_text())
+    require(int(projectile["Speed"]) / 60 == flight["speed"]
+            and int(projectile["Radius"]) / 1000 == flight["landingRadius"]
+            and int(projectile["Gravity"]) == flight["gravity"]
+            and int(projectile["SpawnCharacterCount"]) == flight["spawnCount"],
+            "Barrel flight changed, split live and replay settings")
+    require(extension["Base"] == "CHARACTER.Goblin" and flight["spawnCard"] == "goblins",
+            "Check Barrel child")
     goblin = fields(table("csv_logic/characters/goblin.toml"), extension["Base"])
     goblin.update(extension)
     barrel_x = json.loads(barrel["SummonCharactersOffsetsX"])
@@ -987,7 +996,8 @@ def extract_cards(rows, table):
         stats, combat[key] = basic_attack(raw, body, scale)
         card.update(stats)
         if key == "goblins":
-            require(all(goblin[k] == body[k] for k in ("Hitpoints", "Damage", "Range", "Speed", "HitSpeed")),
+            shared = ("Hitpoints", "Damage", "Range", "Speed", "HitSpeed", "SightRange", "Mass", "CollisionRadius")
+            require(all(goblin[k] == body[k] for k in shared),
                     "Barrel and hand Goblins now need separate base stats")
     # The Army is rendered with its own ID but summons the same Skeleton.
     require(spells[mapping["skeleton-army"]]["SummonCharacter"] == "Skeleton", "Check Army")

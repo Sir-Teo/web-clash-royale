@@ -225,11 +225,11 @@ it("cuts off the shared damage forecast at each landing point's arrival", () => 
   const battle = setup(), target = crown(battle, "right");
   target.hp = 39;
   const { x, y } = target;
-  // The red tunnel to the near edge reaches its attack window before the
-  // Rocket, while the longer trip around the same tower misses that window.
+  // The two tunnels take 59 and 70 ticks. At tick 111 the Rocket lands
+  // between the near strike on tick 105 and the far strike on tick 116.
   battle.projectiles.push({
     id: 101, team: "red", x, y, tx: x, ty: y, target: null,
-    damage: 1484, remaining: 4.45, duration: 5, splash: 2,
+    damage: 1484, remaining: 3.7, duration: 5, splash: 2,
     air: true, style: "rocket", stun: 0, source: 0,
   });
   const plan = (near: boolean) => minerTarget({ ...context(battle),
@@ -346,3 +346,22 @@ it.each(["Mortar Marshal", "Barrel Trickster"])(
     expect(rebuilt.winner).toBe(battle.winner);
   },
 );
+
+it("recognizes a mirrored King's Tower finish that a normal Miner would miss", () => {
+  const battle = setup();
+  const target = king(battle);
+  target.hp = 43;
+  battle.players.red.hand[0] = "mirror";
+  battle.players.red.lastPlayed = "miner";
+  const base = context(battle);
+  expect(minerTarget(base)?.target).not.toBe(target.id);
+  const boosted = minerTarget({ ...base, boosted: true })!;
+  expect(boosted).toMatchObject({ target: target.id, score: 8 });
+  target.hp = 44;
+  expect(minerTarget({ ...base, boosted: true })?.target).not.toBe(target.id);
+  target.hp = 43;
+  think(battle);
+  expect(battle.actions[0]).toMatchObject({ card: "mirror", ...boosted.point });
+  firstHit(battle, target, 43);
+  expect(battle.winner).toBe("red");
+});

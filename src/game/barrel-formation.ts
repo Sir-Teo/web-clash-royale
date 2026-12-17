@@ -13,6 +13,13 @@ export const barrelDeployTime = (version: number) =>
 /** Native factory position requests. The caller applies browser edge clamps;
  * complete native spawn collision adjustment remains a separate policy. */
 export function barrelFormation(center: Point, team: Team, version = CURRENT_RULES): Point[] {
+  if (version < 33) {
+    const spread = archived.landingRadius / 3;
+    return Array.from({ length: archived.spawnCount }, (_, index) => {
+      const angle = -Math.PI / 2 + (index * Math.PI * 2) / archived.spawnCount;
+      return { x: center.x + Math.cos(angle) * spread, y: center.y + Math.sin(angle) * spread };
+    });
+  }
   if (version >= APK_CARD_RULES)
     return apk.barrel.offsets.map(([dx, dy]) => ({
       x: center.x + dx / source.sourceUnitsPerTile,
@@ -33,4 +40,14 @@ export function barrelFormation(center: Point, team: Team, version = CURRENT_RUL
       y: center.y + offset.y / source.sourceUnitsPerTile,
     };
   });
+}
+
+/** Apply the same arena bounds to predicted and spawned Barrel children. */
+export function barrelLanding(center: Point, team: Team, version: number): Point[] {
+  const positions = barrelFormation(center, team, version);
+  for (const point of positions) {
+    point.x = Math.max(0.6, Math.min(17.4, point.x));
+    point.y = Math.max(0.8, Math.min(31.2, point.y));
+  }
+  return positions;
 }
