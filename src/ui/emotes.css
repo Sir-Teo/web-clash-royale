@@ -40,7 +40,7 @@
   color: #493928;
   border-radius: 14px;
   font:
-    700 18px "Nunito Sans",
+    700 18px "Clash Text",
     sans-serif;
   box-shadow: 0 3px 8px #0005;
 }
@@ -110,7 +110,7 @@
   color: #333;
   font:
     14px "SC CCBackBeat",
-    "Nunito Sans",
+    "Clash Text",
     sans-serif;
   cursor: pointer;
 }
@@ -185,7 +185,7 @@
   color: #e7f2ff;
   background: #0f2a444d;
   font:
-    800 12px "Nunito Sans",
+    800 12px "Clash Text",
     sans-serif;
   cursor: pointer;
 }

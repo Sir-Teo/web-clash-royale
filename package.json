@@ -131,8 +131,6 @@
     "test:rtc": "playwright test --config tests/diagnostics/playwright.config.ts"
   },
   "dependencies": {
-    "@fontsource/lilita-one": "^5.2.6",
-    "@fontsource/nunito-sans": "^5.2.5",
     "lucide": "^0.468.0",
     "three": "^0.180.0"
   },

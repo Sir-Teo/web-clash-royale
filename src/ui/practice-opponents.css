@@ -257,6 +257,7 @@
   }
   .practice-matchup {
     margin-bottom: 10px;
+    align-items: end;
   }
   .practice-search,
   .practice-setup-options .practice-pace {

@@ -1,5 +1,5 @@
 :root {
-  font-family: "Nunito Sans", sans-serif;
+  font-family: "Clash Text", sans-serif;
   --text: #e9edf5;
   color: var(--text);
   background: #111d2e;
@@ -11,7 +11,7 @@
   --panel: #1a293f;
   --blue: #5bbafa;
   --purple: #d88bee;
-  --display: "Lilita One", sans-serif;
+  --display: "Clash Title", sans-serif;
 }
 * {
   box-sizing: border-box;
@@ -36,8 +36,13 @@ input,
 a {
   -webkit-tap-highlight-color: transparent;
 }
+input,
+select,
+textarea,
 button {
   font: inherit;
+}
+button {
   cursor: pointer;
 }
 button:disabled {
@@ -4105,7 +4110,7 @@ body.in-replay {
   color: #e4fff2;
   box-shadow: 0 2px 6px #001b2b55;
   font:
-    800 11px/1.3 "Nunito Sans",
+    800 11px/1.3 "Clash Text",
     sans-serif;
   text-align: center;
   overflow-wrap: anywhere;
@@ -4120,4 +4125,31 @@ body.in-replay {
   border-color: #ff97a3;
   color: #ffe7eb;
   background: #5c1e32ed;
+}
+
+@media (max-width: 380px) and (max-height: 400px) {
+  .modal:has(> .builder-footer, > .practice-footer, > .chest-reward) .modal-heading h2 {
+    font-size: 16px;
+    margin-top: 2px;
+  }
+  .modal:has(> .chest-reward) .eyebrow {
+    display: none;
+  }
+  .chest-reward .reward-copy h3 {
+    font-size: 18px;
+  }
+  .reward-copy > p {
+    font-size: 12px;
+  }
+  .reward-items b {
+    font-size: 13px;
+  }
+}
+@media (max-width: 380px) and (max-height: 340px) {
+  .modal:has(> .builder-footer, > .practice-footer) .eyebrow {
+    display: none;
+  }
+  .modal:has(> .builder-footer, > .practice-footer) .modal-heading h2 {
+    font-size: 15px;
+  }
 }
