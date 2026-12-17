@@ -1,5 +1,5 @@
 import { poisonTickDamage } from "./poison-damage";
-import { CURRENT_RULES } from "./match-pacing";
+import { CLONE_RULES, CURRENT_RULES } from "./match-pacing";
 import { attackReach, minimumAttackDistance } from "./attack-range";
 import { aiBodyValue } from "./ai-body-value";
 import { CARD_MAP, cardsForRules } from "./cards";
@@ -37,9 +37,11 @@ function incomingBodyDamage(
   point: Point,
   horizon: number,
   projectiles: readonly Projectile[],
+  copy = false,
 ): number {
-  let shield = entity.shield ?? 0,
-    damage = 0;
+  if (!projectiles.length && !entity.poison) return 0;
+  let shield = copy ? cloneShield(entity.shield) : entity.shield ?? 0;
+  let damage = 0;
   const incoming = projectiles
     .filter(
       (p) =>
@@ -49,7 +51,7 @@ function incomingBodyDamage(
         p.remaining + (p.delay ?? 0) < horizon &&
         (p.splash > 0
           ? spellContains({ x: p.tx, y: p.ty }, point, p.splash + entity.radius)
-          : p.target === entity.id),
+          : !copy && p.target === entity.id),
     )
     .map((p) => ({
       id: p.id,
@@ -149,11 +151,7 @@ function cloneValue(
   );
   if (!engaged && (entity.team === "red" ? entity.y < 16 : entity.y > 16))
     return 0;
-  const copy = {
-    ...entity,
-    ...clonePosition(entity, center, rulesVersion),
-    shield: cloneShield(entity.shield),
-  };
+  const copy = clonePosition(entity, center, rulesVersion);
   if (
     areas.some((area) => {
       if (area.remaining <= 0) return false;
@@ -170,7 +168,7 @@ function cloneValue(
         spellContains(area, entity, area.radius + entity.radius)
       )
         return true;
-      if (!spellContains(area, copy, area.radius + copy.radius)) return false;
+      if (!spellContains(area, copy, area.radius + entity.radius)) return false;
       return (
         area.card === "poison" ||
         area.card === "tornado" ||
@@ -187,7 +185,7 @@ function cloneValue(
   // The copy has a new ID; a single-target shot aimed at its original cannot
   // hit it. Area blasts can erase a copy before its first attack.
   if (
-    incomingBodyDamage({ ...copy, id: -1 }, copy, firstAttack, projectiles) > 0
+    incomingBodyDamage(entity, copy, firstAttack, projectiles, true) > 0
   )
     return 0;
   const exposed = enemies.some((enemy) => {
@@ -195,7 +193,7 @@ function cloneValue(
       hiddenSpellTarget(enemy) ||
       enemy.dash ||
       enemy.damage <= 0 ||
-      !hits(enemy, copy) ||
+      !hits(enemy, entity) ||
       enemy.stun > clone.buffDuration ||
       areas.some(
         (area) =>
@@ -230,46 +228,38 @@ export function supportSpellTarget(
   cost: number,
   rulesVersion = CURRENT_RULES,
 ): SpellTarget | undefined {
-  const living = entities.filter((entity) => entity.hp > 0);
-  const friends = living.filter(
-    (entity) => entity.team === team && entity.kind === "troop",
-  );
-  const enemies = living.filter((entity) => entity.team !== team);
-  // Clone separates to one of two horizontal sides. Evaluate both once per
-  // body, keeping expensive threat scans outside the candidate-point loop.
-  const values = new Map(
-    friends.map((entity) => {
-      if (card === "heal") {
-        const value = healValue(entity, enemies, areas, projectiles, rulesVersion);
-        return [entity.id, { left: value, right: value }] as const;
-      }
-      return [
-        entity.id,
-        {
-          left: cloneValue(
-            entity,
-            { x: entity.x + 1, y: entity.y },
-            enemies,
-            areas,
-            projectiles,
-            rulesVersion,
-          ),
-          right: cloneValue(entity, entity, enemies, areas, projectiles, rulesVersion),
-        },
-      ] as const;
-    }),
-  );
-  const targets = friends.filter((entity) => {
-    const value = values.get(entity.id)!;
-    return value.left > 0 || value.right > 0;
-  });
+  const enemies: Entity[] = [];
+  for (const entity of entities)
+    if (entity.hp > 0 && entity.team !== team) enemies.push(entity);
+  // Only archived Clone casts change sides based on the candidate's X.
+  // Keep scores in target order to avoid ID lookups for every midpoint.
+  const targets: Entity[] = [];
+  const values: number[] = [];
+  const left: number[] | undefined =
+    card === "clone" && rulesVersion < CLONE_RULES ? [] : undefined;
+  for (const entity of entities) {
+    if (entity.hp <= 0 || entity.team !== team || entity.kind !== "troop") continue;
+    const value = card === "heal"
+      ? healValue(entity, enemies, areas, projectiles, rulesVersion)
+      : cloneValue(entity, entity, enemies, areas, projectiles, rulesVersion);
+    const alternate = left
+      ? cloneValue(entity, { x: entity.x + 1, y: entity.y }, enemies, areas, projectiles, rulesVersion)
+      : value;
+    if (value <= 0 && alternate <= 0) continue;
+    targets.push(entity);
+    values.push(value);
+    left?.push(alternate);
+  }
+  if (!targets.length) return;
   const radius = cardsForRules(rulesVersion)[card].radius!;
   let best: SpellTarget | undefined;
   for (const point of spellCandidatePoints(targets, radius)) {
     let value = 0;
-    for (const entity of targets)
+    for (let i = 0; i < targets.length; i++) {
+      const entity = targets[i];
       if (spellContains(point, entity, radius + entity.radius))
-        value += values.get(entity.id)![entity.x < point.x ? "left" : "right"];
+        value += left && entity.x < point.x ? left[i] : values[i];
+    }
     const threshold = cost * 0.8;
     if (value < threshold) continue;
     const score = 3 + 2 * (value - threshold);

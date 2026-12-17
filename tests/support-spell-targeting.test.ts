@@ -410,6 +410,22 @@ describe("friendly Heal and Clone AI", () => {
     expect(b.entities.find((e) => e.clone)).toMatchObject({ hp: 1, shield: 0 });
   });
 
+  it("predicts the trailing copy and distinguishes a splash from a locked shot", () => {
+    for (const team of ["red", "blue"] as const) {
+      const y = team === "blue" ? 12 : 20;
+      const enemy = team === "blue" ? "red" : "blue";
+      const push = unit(50, "pekka", { team, y });
+      const away = team === "blue" ? 1 : -1;
+      const blast = shot(push, { team: enemy, ty: y + away * (push.radius + 2.15) });
+      const target = (projectile: Projectile) =>
+        targetForRules("clone", team, [push], [], [projectile]);
+      expect(target(blast)).toBeUndefined();
+      expect(target({ ...blast, ty: 2 * y - blast.ty })).toBeDefined();
+      expect(target({ ...blast, target: push.id, splash: 0 })).toBeDefined();
+      expect(targetForRules("clone", team, [{ ...push, stun: 0.6 }])).toBeUndefined();
+    }
+  });
+
   it("considers Clone's actual separation when only one side can survive a damage cloud", () => {
     const b = legacyBattle();
     for (const tower of b.entities) tower.active = false;
