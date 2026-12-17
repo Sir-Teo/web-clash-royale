@@ -60,7 +60,8 @@ import { NativeLaunchEffects } from "./launch-effects";
 import { NativeMovementEffects } from "./movement-effects";
 import { NativeContinuousEffects } from "./continuous-effects";
 import type { MovementBurst } from "./movement-effects";
-import { hogJumpHeight, NativeHogLandings } from "./hog-jump";
+import { canJumpRiver } from "../game/river";
+import { RiverCrossing } from "./river-jump";
 import { NativeChargeMarkers } from "./charge-marker";
 import { NativeChargeFilter } from "./charge-filter";
 import { NativeDeployFilter } from "./deploy-filter";
@@ -87,6 +88,7 @@ import sceneryArtwork from "./scenery-assets.json" with { type: "json" };
 const noopUpdateMatrixWorld = () => {};
 
 interface Visual {
+  crossing?: RiverCrossing;
   object: T.Group;
   model?: Model;
   sprite?: AnimatedSprite;
@@ -205,7 +207,6 @@ export class Arena {
   private infernoBeams = new NativeInfernoBeams(this.scene, this.effects);
   private minerTrails = new NativeMinerTrails(this.scene, this.effects);
   private spellAreas = new NativeSpellAreas(this.scene, this.effects);
-  private hogLandings = new NativeHogLandings();
   private crowns = new CrownEffects(this.scene, this.effects);
   private rubble = new Map<string, T.Mesh>();
   private impacts: { sprite: EffectSprite; start: number; life: number }[] = [];
@@ -1274,7 +1275,6 @@ export class Arena {
     this.minerTrails.clear();
     this.spriteFilters.clear();
     this.spellAreas.clear();
-    this.hogLandings.reset();
     this.shake.reset(battle.audioEvents);
     this.camera.clearViewOffset();
     this.destruction.clear();
@@ -1727,7 +1727,7 @@ export class Arena {
     let towerMask = 0;
     // Bitmask of active visual features found during this single entity pass:
     // 1:inferno 2:deploy 4:bats 8:banditDash 16:clone 32:cold 64:poison 128:rage
-    // 256:buffedStructure 512:hog 1024:moveFx 2048:continuousFx
+    // 256:buffedStructure 1024:moveFx 2048:continuousFx
     let entityFlags = 0;
     const entities = b.entities;
     for (let i = 0; i < entities.length; i++) {
@@ -1766,7 +1766,6 @@ export class Arena {
           entityFlags |= 2;
         if (card === "bats") entityFlags |= 4;
         else if (card === "bandit" && entity.dash) entityFlags |= 8;
-        else if (card === "hog-rider") entityFlags |= 512;
         if (entity.clone) entityFlags |= 16;
       } else if (
         entity.stun > 0 ||
@@ -2077,6 +2076,7 @@ export class Arena {
             v.healthFill = fill;
           }
         }
+        if (canJumpRiver(e.card, b.rulesVersion)) v.crossing = new RiverCrossing(b.rulesVersion);
         this.units.set(e.id, v);
         if ((e.id >>> 0) < 8192 && (e.id | 0) === e.id) unitArr[e.id] = v;
         this.visualList.push(v);
@@ -2098,6 +2098,14 @@ export class Arena {
               : undefined;
       const aim = e.nativeLostAttack === "point" && e.pendingAttack && (!target || target.hp <= 0)
         ? e.pendingAttack.lastPoint : target;
+      const landing = v.crossing?.advance(e, b.seed, b.time);
+      if (landing) this.destruction.burst(
+        landing.effect,
+        this.scratchVec2.set(landing.x - 9, 0.06, landing.y - 16),
+        landing.seed,
+        e.team,
+        landing.age,
+      );
       this.updateUnit(v, e, aim, dt, dampAlpha, time);
     }
     if (this.units.size > entities.length) {
@@ -2747,19 +2755,6 @@ export class Arena {
         );
       }
     }
-    if ((entityFlags & 512) !== 0 || this.hogLandings.hasActive) {
-      const hogBursts = this.hogLandings.consume(entities, b.seed, b.time);
-      for (let i = 0; i < hogBursts.length; i++) {
-        const burst = hogBursts[i];
-        this.destruction.burst(
-          burst.effect,
-          this.scratchVec2.set(burst.origin.x - 9, 0.06, burst.origin.y - 16),
-          burst.seed,
-          burst.team,
-          burst.age,
-        );
-      }
-    }
     this.chargeMarkers.update(entities, this.destruction.time, this.width);
     if ((entityFlags & 2) !== 0 || this.deployFilter.hasActive)
       this.deployFilter.update(entities, this.getUnitSprite);
@@ -2848,7 +2843,7 @@ export class Arena {
   ) {
     const o = v.object;
     const y = e.air ? entityVisualHeight(e, this.battle?.rulesVersion) : 0.2;
-    const jump = e.card === "hog-rider" ? hogJumpHeight(e) : 0;
+    const jump = v.crossing?.height ?? 0;
     const oldX = o.position.x,
       oldZ = o.position.z;
     const tx = e.x - 9;
@@ -2877,7 +2872,7 @@ export class Arena {
         : moving && e.kind === "troop"
           ? Math.abs(Math.sin(animationTime * 9 + e.id)) * 0.05
           : 0);
-    o.position.y = oy;
+    o.position.y = v.model ? oy + jump : oy;
     if ((v.shadow || v.ring) && (v.groundX !== ox || v.groundZ !== oz)) {
       v.groundX = ox;
       v.groundZ = oz;

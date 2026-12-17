@@ -10,7 +10,8 @@ import { minerCrownDamage, projectileCrownDamage } from "../game/crown-damage";
 import { poisonTickDamage } from "../game/poison-damage";
 import { collectorProfile, summonProfile, summonCycle } from "../game/summon-clock";
 import { deathBombFor, deathEffects } from "../game/death-effects";
-import { CURRENT_RULES, SQUAD_RULES, RAGE_RULES, DIRECT_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES, WIZARD_RULES, MIRROR_RULES } from "../game/match-pacing";
+import { canJumpRiver, riverJump } from "../game/river";
+import { RIVER_JUMP_RULES, CURRENT_RULES, SQUAD_RULES, RAGE_RULES, DIRECT_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES, WIZARD_RULES, MIRROR_RULES } from "../game/match-pacing";
 import { cardsForRules, type Card, type CardId } from "../game/cards";
 import {
   attackWindup,
@@ -465,6 +466,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
   }
   const shield = cardShieldHitpoints(id, version);
   const charge = chargeRange(id, version);
+  const jumps = version >= RIVER_JUMP_RULES && canJumpRiver(id, version);
   const dash = id === "bandit" ? dashProfile(version) : undefined;
   const inferno = id === "inferno-tower" || id === "inferno-dragon" ? id : undefined;
   const effects = deathEffects(version);
@@ -491,6 +493,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
     shield > 0
       ? "Shield hitpoints are separate. A hit that breaks the shield does not damage the body."
       : "",
+    jumps ? "Jumps across open water. Crosses bridges at ground speed." : "",
     Number.isFinite(charge)
       ? "Charges after moving the listed distance, doubling movement speed. Stun resets the charge."
       : "",
@@ -562,6 +565,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
         stat("Stage 2 after", seconds(INFERNO_STAGE_SECONDS), "timer"),
         stat("Stage 3 after", seconds(2 * INFERNO_STAGE_SECONDS), "timer"),
       ] : []),
+      ...(jumps ? [stat("Jump speed", speed(riverJump.speed), "timer")] : []),
       ...(Number.isFinite(charge)
         ? [
             stat("Charge damage", chargedAttackDamage({

@@ -1230,12 +1230,13 @@ function setup() {
         target.hp = target.maxHp = 10000;
       }
     }
-  } else if (scenario === "hog-jump") {
-    unit("hog-rider", "blue", 4, 23);
-    unit("hog-rider", "red", 14, 9);
+  } else if (scenario === "hog-jump" || scenario === "prince-jump") {
+    const princes = scenario === "prince-jump";
+    unit(princes ? "prince" : "hog-rider", "blue", 7, princes ? 20.5 : 21);
+    unit(princes ? "dark-prince" : "hog-rider", "red", 11, princes ? 11.5 : 11);
     for (const [team, x, y] of [
-      ["red", 4, 11],
-      ["blue", 14, 21],
+      ["red", 7, 11],
+      ["blue", 11, 21],
     ] as [Team, number, number][]) {
       for (const target of unit("cannon", team, x, y)) {
         target.active = false;
@@ -2437,9 +2438,9 @@ function render(now: number) {
   (document.querySelector("#destruction") as HTMLElement).dataset.hogJump =
     JSON.stringify(
       battle.entities
-        .filter((e) => e.card === "hog-rider")
+        .filter((e) => e.card === "hog-rider" || e.card === "prince" || e.card === "dark-prince")
         .map((e) => ({
-          team: e.team,
+          card: e.card, x: e.x, team: e.team,
           y: e.y,
           height: (arena as any).units.get(e.id)?.sprite?.mesh.position.y ?? 0,
         })),
