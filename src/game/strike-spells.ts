@@ -11,9 +11,8 @@ const lightning = {
   strikeInterval: strike.lightning.interval,
   towerDamage: nativeCrownAmount(strike.cards.lightning.damage, strike.lightning.towerPercent),
 };
-const oldDamage = cardsForRules(STRIKE_RULES - 1).lightning.damage;
 export const lightningRules = (version: number) => version >= STRIKE_RULES ? lightning : archived;
 export function lightningDamage(target: Pick<Entity, "kind" | "nativeProjectileCrownDamage">, native: boolean | undefined) {
   if (native) return target.kind === "tower" ? lightning.towerDamage : lightning.damage;
-  return projectileCrownDamage("lightning", target, oldDamage, archived.crownTowerDamageFraction);
+  return projectileCrownDamage("lightning", target, cardsForRules(STRIKE_RULES - 1).lightning.damage, archived.crownTowerDamageFraction);
 }

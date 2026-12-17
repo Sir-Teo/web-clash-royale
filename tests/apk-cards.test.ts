@@ -16,6 +16,27 @@ function match(version: 68 | 69) {
 }
 
 describe("17.456.261206 card data", () => {
+  it("reconstructs skipped revisions on demand and shares only unchanged definitions", () => {
+    const beforeLog = cardsForRules(84);
+    const beforeHealingTroop = cardsForRules(70);
+    const beforeFurnaceTroop = cardsForRules(71);
+    const afterFurnace = cardsForRules(72);
+    expect(beforeLog.log.damage).toBe(509);
+    expect(cardsForRules(85).log.damage).toBe(268);
+    expect(cardsForRules(85)).toBe(cardsForRules(86));
+    expect(beforeHealingTroop.heal.kind).toBe("spell");
+    expect(beforeFurnaceTroop.heal.kind).toBe("troop");
+    expect(beforeFurnaceTroop.furnace.kind).toBe("building");
+    expect(afterFurnace.furnace.kind).toBe("troop");
+    expect(afterFurnace.furnace).not.toHaveProperty("lifetime");
+    expect(beforeFurnaceTroop.heal).toBe(afterFurnace.heal);
+    expect(beforeHealingTroop.furnace).toBe(beforeFurnaceTroop.furnace);
+    expect(cardsForRules(84)).toBe(beforeLog);
+    expect(cardsForRules(70)).toBe(beforeHealingTroop);
+    expect(cardsForRules(68)).toBe(cardsForRules(6));
+    expect(cardsForRules(5)).not.toBe(cardsForRules(6));
+  });
+
   it("binds every playable ID to its checked row and isolates the Heal replacement", () => {
     expect(manifest.version).toBe("17.456.261206");
     expect(createHash("sha256").update(readFileSync("src/game/apk-card-settings.json")).digest("hex"))

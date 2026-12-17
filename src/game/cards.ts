@@ -64,7 +64,7 @@ import golem from "./golem-data.json" with { type: "json" };
 import lavaHound from "./lava-hound-data.json" with { type: "json" };
 import apk from "./apk-card-settings.json" with { type: "json" };
 import production from "./apk-production-settings.json" with { type: "json" };
-import { indexRules, APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, DEFENSE_RULES, DIRECT_RULES, GRAVEYARD_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES, LOG_RULES, CURRENT_RULES } from "./match-pacing";
+import { APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, DEFENSE_RULES, DIRECT_RULES, GRAVEYARD_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES, LOG_RULES, CURRENT_RULES } from "./match-pacing";
 import archivedStats from "./archived-card-stats.json" with { type: "json" };
 import archivedVitals from "./archived-card-vitals.json" with { type: "json" };
 import archivedSplash from "./archived-card-splash.json" with { type: "json" };
@@ -1152,10 +1152,26 @@ const overrides: Partial<Record<CardId, Partial<Card>>> = {
   "goblin-gang": { ...apk.cards["goblin-gang"], radius: apk.radii["goblin-gang"] / 1000 },
   "skeleton-army": { ...apk.cards.skeletons, count: armyCount, cost: armyCost },
 };
-const rules69Map = { ...ARCHIVED_CARD_MAP };
+type Roster = Record<CardId, Card>;
+type Revision = { version: number; previous: Card[] };
+
+// Build the live roster once. Each update keeps only the definitions it
+// replaced. Unchanged cards keep their identity across every replay version.
+export const CARD_MAP: Roster = { ...ARCHIVED_CARD_MAP };
+const revisions: Revision[] = [];
+function replaceCard(version: number, card: Card) {
+  let change = revisions[revisions.length - 1];
+  if (change?.version !== version) {
+    change = { version, previous: [] };
+    revisions.push(change);
+  }
+  change.previous.push(CARD_MAP[card.id]);
+  CARD_MAP[card.id] = card;
+}
+
 for (const card of archivedCards) {
   const stats = overrides[card.id], copy = currentCopy[card.id];
-  if (stats || copy) rules69Map[card.id] = { ...card, ...stats, ...copy };
+  if (stats || copy) replaceCard(APK_CARD_RULES, { ...card, ...stats, ...copy });
 }
 const productionStats: Partial<Record<CardId, Partial<Card>>> = production.cards;
 const productionCopy: Partial<Record<CardId, string>> = {
@@ -1166,75 +1182,65 @@ const productionCopy: Partial<Record<CardId, string>> = {
   witch: "Summons four Skeletons at a time and blasts groups of enemies with splash damage.",
   "night-witch": "Summons pairs of Bats and releases one last Bat when defeated.",
 };
-// Share unchanged definitions. Replacements start from the new body so a
-// spell radius or a building lifetime cannot survive a change of card kind.
-const rules70Map = { ...rules69Map };
 for (const id of Object.keys(productionStats) as CardId[]) {
-  const card = rules69Map[id];
-  rules70Map[id] = { ...card, ...productionStats[id], description: productionCopy[id] ?? card.description };
+  const card = CARD_MAP[id];
+  replaceCard(PRODUCTION_RULES, { ...card, ...productionStats[id], description: productionCopy[id] ?? card.description });
 }
-const rules71Map: Record<CardId, Card> = {
-  ...rules70Map,
-  heal: {
-    ...spirit.card, id: "heal", name: "Heal Spirit", portrait: "heal-spirit", kind: "troop", rarity: "Rare",
-    description: "Leaps at an enemy, dealing splash damage and healing nearby friendly troops.",
-  },
-};
-const rules72Map: Record<CardId, Card> = {
-  ...rules71Map,
-  furnace: {
-    ...mobileFurnace.card, id: "furnace", name: "Furnace", portrait: "furnace-rework", kind: "troop", rarity: "Rare",
-    description: "Walks into battle, firing at air and ground enemies and sending Fire Spirits ahead.",
-  },
-};
-const rules73Map: Record<CardId, Card> = {
-  ...rules72Map,
+// A change of kind replaces the whole card so spell radii and building lifetimes disappear.
+replaceCard(SPIRIT_RULES, {
+  ...spirit.card, id: "heal", name: "Heal Spirit", portrait: "heal-spirit", kind: "troop", rarity: "Rare",
+  description: "Leaps at an enemy, dealing splash damage and healing nearby friendly troops.",
+});
+replaceCard(FURNACE_RULES, {
+  ...mobileFurnace.card, id: "furnace", name: "Furnace", portrait: "furnace-rework", kind: "troop", rarity: "Rare",
+  description: "Walks into battle, firing at air and ground enemies and sending Fire Spirits ahead.",
+});
+
+function updateBodies(version: number, stats: Partial<Record<CardId, Partial<Card>>>) {
+  for (const id of Object.keys(stats) as CardId[])
+    replaceCard(version, { ...CARD_MAP[id], ...stats[id] });
+}
+updateBodies(SQUAD_RULES, {
   "three-musketeers": {
-    ...rules72Map["three-musketeers"], ...squad.card, portrait: "three-musketeers-rework",
+    ...squad.card, portrait: "three-musketeers-rework",
     description: "Three ranged fighters who switch to a stronger melee attack against nearby ground enemies.",
   },
-};
-// Apply the body once, preserving the cost and size of each formation.
-function withBodies(base: Record<CardId, Card>, stats: Partial<Record<CardId, Partial<Card>>>) {
-  const result = { ...base };
-  for (const id of Object.keys(stats) as CardId[]) result[id] = { ...base[id], ...stats[id] };
-  return result;
-}
+});
 const troopStats = {
   ...troops.cards,
   "minion-horde": troops.cards.minions,
   "goblin-gang": { ...apk.cards.goblins, ...apk.cards["goblin-gang"] },
 };
-const rules74Map = withBodies(rules73Map, troopStats);
-const rules75Map = withBodies(rules74Map, melee.cards);
-const rules76Map = withBodies(rules75Map, death.cards);
-const rules77Map = withBodies(rules76Map, special.cards);
-const rules78Map = withBodies(rules77Map, {
+updateBodies(TROOP_RULES, troopStats);
+updateBodies(CHARGE_RULES, melee.cards);
+updateBodies(DEATH_RULES, death.cards);
+updateBodies(SPECIAL_RULES, special.cards);
+updateBodies(RAGE_RULES, {
   ...bottle.cards,
   rage: { ...bottle.cards.rage,
     description: "Damages enemies on impact and speeds up friendly movement, attacks and production." },
 });
-const rules79Map = withBodies(rules78Map, {
+updateBodies(DEFENSE_RULES, {
   ...defense.cards,
   "bomb-tower": { ...defense.cards["bomb-tower"],
     description: "Lobs bombs at ground enemies. When destroyed, drops a timed bomb that hits air and ground targets." },
 });
-const rules80Map = withBodies(rules79Map, direct.cards);
-const rules81Map = withBodies(rules80Map, { graveyard: { radius: scheduled.radius } });
-const rules82Map = withBodies(rules81Map, {
+updateBodies(DIRECT_RULES, direct.cards);
+updateBodies(GRAVEYARD_RULES, { graveyard: { radius: scheduled.radius } });
+updateBodies(STRIKE_RULES, {
   ...strike.cards,
   freeze: { ...strike.cards.freeze,
     description: "Damages and freezes enemies caught in the area, including buildings and hidden Teslas." },
 });
-const rules83Map = withBodies(rules82Map, {
+updateBodies(POISON_RULES, {
   poison: { ...cloud.cards.poison,
     description: "Slows enemy movement and damages troops and buildings. Poison lingers briefly after enemies leave." },
 });
-const rules84Map = withBodies(rules83Map, {
+updateBodies(TORNADO_RULES, {
   tornado: { ...cloud.cards.tornado,
     description: "Pulls enemy troops toward the center and damages troops and buildings." },
 });
-export const CARD_MAP = withBodies(rules84Map, {
+updateBodies(LOG_RULES, {
   log: { damage: roll.damage, radius: roll.collisionRadius },
 });
 // Preserve collection order and exclude units that can only be summoned.
@@ -1246,28 +1252,23 @@ const originalRoster = {
   goblins: { ...ARCHIVED_CARD_MAP.goblins, count: 4, description: CARD_MAP.goblins.description },
   skeletons: { ...ARCHIVED_CARD_MAP.skeletons, count: 3, description: CARD_MAP.skeletons.description },
 };
-const rosters = indexRules<Record<CardId, Card>>(originalRoster, {
-  6: ARCHIVED_CARD_MAP,
-  [APK_CARD_RULES]: rules69Map,
-  [PRODUCTION_RULES]: rules70Map,
-  [SPIRIT_RULES]: rules71Map,
-  [FURNACE_RULES]: rules72Map,
-  [SQUAD_RULES]: rules73Map,
-  [TROOP_RULES]: rules74Map,
-  [CHARGE_RULES]: rules75Map,
-  [DEATH_RULES]: rules76Map,
-  [SPECIAL_RULES]: rules77Map,
-  [RAGE_RULES]: rules78Map,
-  [DEFENSE_RULES]: rules79Map,
-  [DIRECT_RULES]: rules80Map,
-  [GRAVEYARD_RULES]: rules81Map,
-  [STRIKE_RULES]: rules82Map,
-  [POISON_RULES]: rules83Map,
-  [TORNADO_RULES]: rules84Map,
-  [LOG_RULES]: CARD_MAP,
-});
-export function cardsForRules(version: number): Record<CardId, Card> {
-  return rosters[version] ?? CARD_MAP;
+// Index by the last change, so versions without balance changes share a
+// cached roster. A seek builds at most one map even when it skips many rules.
+const rosters: (Roster | undefined)[] = Array(CURRENT_RULES + 1).fill(CARD_MAP);
+rosters.fill(originalRoster, 0, 6);
+rosters.fill(ARCHIVED_CARD_MAP, 6, APK_CARD_RULES);
+rosters.fill(undefined, APK_CARD_RULES, revisions[revisions.length - 1].version);
+export function cardsForRules(version: number): Roster {
+  const cached = rosters[version];
+  if (cached) return cached;
+  if (!Number.isInteger(version) || version < 0 || version > CURRENT_RULES) return CARD_MAP;
+  const roster = { ...CARD_MAP };
+  let i = revisions.length - 1;
+  for (; revisions[i].version > version; i--) {
+    for (const card of revisions[i].previous) roster[card.id] = card;
+  }
+  rosters.fill(roster, revisions[i].version, revisions[i + 1].version);
+  return roster;
 }
 
 export const STARTER_DECK: CardId[] = [
