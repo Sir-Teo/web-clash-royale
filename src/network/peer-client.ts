@@ -34,7 +34,10 @@ export class PeerRoomClient {
   latency = 0;
   lastPlayAckMs = 0;
   private pendingSince = 0;
-  private pendingPlay?: "ack" | "state";
+  private pendingPlay?: { card: CardId; stage: "ack" | "state" };
+  get pendingCard() {
+    return this.pendingPlay?.card;
+  }
   get pending() {
     return this.pendingPlay !== undefined;
   }
@@ -501,14 +504,15 @@ export class PeerRoomClient {
     }
     if (message.type === "state") {
       this.actionCount = message.state.actionCount;
-      if (this.pendingPlay === "state" || message.state.winner) this.pendingPlay = undefined;
+      if (this.pendingPlay?.stage === "state" || message.state.winner) this.pendingPlay = undefined;
     }
     if (message.type === "ack") {
-      if (this.pendingPlay !== "ack" || message.seq !== this.seq) return;
+      if (this.pendingPlay?.stage !== "ack" || message.seq !== this.seq) return;
       // The worker and ordered channel deliver acceptance before the new hand.
       // An earlier state may already be in transit when the play is submitted.
       this.lastPlayAckMs = performance.now() - this.pendingSince;
-      this.pendingPlay = message.ok ? "state" : undefined;
+      if (message.ok) this.pendingPlay.stage = "state";
+      else this.pendingPlay = undefined;
     }
     this.onMessage(message);
   }
@@ -591,7 +595,7 @@ export class PeerRoomClient {
     });
     if (sent) {
       this.pendingSince = performance.now();
-      this.pendingPlay = "ack";
+      this.pendingPlay = { card, stage: "ack" };
     }
     return sent;
   }

@@ -98,11 +98,13 @@ async function deploy(page: Page, x = 4, y = 22, keyboard = false) {
       if (attempt === 0) {
         const start = (await state(page)).time;
         await expect.poll(async () => (await state(page)).time).toBeGreaterThan(start + 0.25);
-        await expect(page.locator("#hand button:disabled")).toHaveCount(4);
+        const submitted = page.locator(`#hand button[data-slot="${slot}"]`);
+        await expect(submitted).toBeDisabled();
+        await expect(page.locator("#hand button:enabled")).toHaveCount(3);
         await page.keyboard.press(String(slot + 1));
         expect((await state(page)).selected).toBe(-1);
         await page.evaluate(() => (window as any).__releasePlay());
-        await expect(page.locator("#hand button:enabled").first()).toBeVisible();
+        await expect(submitted).toBeEnabled();
       }
     } else {
       await page.locator(`[data-slot="${slot}"]`).click();

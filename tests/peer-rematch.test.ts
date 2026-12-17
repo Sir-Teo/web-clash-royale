@@ -347,6 +347,7 @@ describe("peer client round isolation", () => {
       state();
       expect(c.pending).toBe(true);
       ack(seq, true);
+      expect(c.pendingCard).toBe("knight");
       expect(c.play("goblins", 4, 24)).toBe(false);
       expect(sent).toHaveBeenCalledTimes(1);
       // A successful play can be published without advancing the clock.
@@ -355,6 +356,7 @@ describe("peer client round isolation", () => {
       ack(seq, false);
       expect(c.pending).toBe(true);
       ack(c.playSequence, false);
+      expect(c.pendingCard).toBeUndefined();
       expect(c.pending).toBe(false);
       expect(c.play("archers", 4, 24)).toBe(true);
       receive({ type: "room", room: { ...c.room!, phase: "waiting", matchId: "next" } });

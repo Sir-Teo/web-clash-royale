@@ -1505,7 +1505,8 @@ function updateBattleUI(force = false) {
       slot.mirror = mirror;
       slot.screen = screen;
     }
-    const disabled = baseDisabled || (screen !== "replay" && (cost === null || drawTicks > 0));
+    const disabled = baseDisabled || (multiplayer && network.pendingCard === id) ||
+      (screen !== "replay" && (cost === null || drawTicks > 0));
     if (force || slot.disabled !== disabled) {
       slot.disabled = disabled;
       if (e.disabled !== disabled) e.disabled = disabled;
@@ -1620,7 +1621,7 @@ function selectCard(slot: number, keyboard = false) {
     paused ||
     battle.winner ||
     intro.clock.blocking ||
-    (multiplayer && !network.canAim) ||
+    (multiplayer && (!network.canAim || network.pendingCard === battle.players.blue.hand[slot])) ||
     battle.drawTicksLeft("blue", slot) > 0
   )
     return;

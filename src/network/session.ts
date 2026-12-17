@@ -37,6 +37,9 @@ class LazyPeerSession {
   get latency(): number {
     return this.client?.latency ?? 0;
   }
+  get pendingCard() {
+    return this.client?.pendingCard;
+  }
   get canAim(): boolean {
     return this.client?.canAim ?? false;
   }
