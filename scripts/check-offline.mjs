@@ -7,7 +7,7 @@ import scenery from "../src/render/scenery-assets.json" with { type: "json" };
 const { outputFiles } = await build({
   stdin: {
     contents: `export { CURRENT_RULES } from "./src/game/match-pacing";
-               export { STARTER_DECK } from "./src/game/cards";`,
+               export { STARTER_DECK, CARDS } from "./src/game/cards";`,
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -15,7 +15,7 @@ const { outputFiles } = await build({
   platform: "node",
   format: "esm",
 });
-const { CURRENT_RULES, STARTER_DECK } = await import(
+const { CURRENT_RULES, STARTER_DECK, CARDS } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`
 );
 const siteBase = process.env.VITE_BASE_PATH || "/";
@@ -59,7 +59,11 @@ const cardIds = Object.keys(
   JSON.parse(await readFile("public/assets/ui/cards/cards.json", "utf8"))
     .portraits,
 );
-const expectedCards = cardIds.length;
+const expectedCards = CARDS.length;
+for (const { portrait } of CARDS) {
+  if (portrait)
+    offlineMatchArt.add(new URL(`assets/ui/cards/portrait-${portrait}.webp`, gameUrl).href);
+}
 for (const id of cardIds)
   offlineMatchArt.add(new URL("assets/cards/" + id + ".webp", gameUrl).href);
 const expectedHealth = Object.keys(
@@ -70,8 +74,7 @@ const sceneryLayout = JSON.parse(
   await readFile(`public/assets/scenery/${scenery.layout}`, "utf8"),
 );
 const offlineArtwork = [
-  "assets/arenas/arena1.png",
-  "assets/arenas/arena2.png",
+  ...Array.from({ length: 8 }, (_, i) => `assets/arenas/arena${i + 1}.png`),
   "assets/characters/knight.png",
   ...[
     scenery.floor,
@@ -135,6 +138,9 @@ try {
   );
   if (scope !== gameUrl.href)
     throw new Error(`Expected worker scope ${gameUrl.href}, received ${scope}`);
+  // The default lobby streams match assets on demand. Load every cached atlas
+  // on the offline reload so the complete artwork checks below can run.
+  await page.evaluate(() => localStorage.setItem("browser-royale.artwork", "all"));
   await context.setOffline(true);
   await page.reload();
   // Launch the cached module graph, including any chunks shared with the page.
@@ -175,6 +181,13 @@ try {
     }
     throw new Error("Browser match worker is missing from the offline cache");
   }, { deck: STARTER_DECK, rules: CURRENT_RULES });
+  await page.evaluate(async () => {
+    for (const family of ["Clash Text", "Clash Title"]) {
+      const faces = await document.fonts.load(`16px "${family}"`);
+      if (!faces.some(face => face.status === "loaded"))
+        throw new Error(`Missing offline font: ${family}`);
+    }
+  });
   const missingArtwork = await page.evaluate(async (paths) => {
     const missing = await Promise.all(paths.map(async (path) => {
       try {
