@@ -38,7 +38,11 @@ In a production build on HTTPS or localhost, open **Battle settings → Download
 
 The lobby loads shared graphics and each match loads the art it needs. In **Battle settings → Graphics**, you can disable smooth edges or preload all battle art. Save and reload to apply either preference. Preloading costs more memory and does not install the offline pack.
 
-Lifetime wins include all modes. Only ranked wins move the chest rotation. Your personal trophy milestone completes at 300. In the battle log, 500 gold expands local history from 10 to 30 matches without changing combat. Use **Export progress** to keep an independent backup.
+**Trophy Road.** Select the gold wallet to see your arena, best score, next gold milestones and next chest. New profiles start with 100 gold. The local ladder uses 32 arenas up to 14,000 trophies. Ranked wins add up to 30 trophies. Losses use the package's percentage breakpoints and stop at arena gates. Draws, training, practice and friendly matches leave trophies and rewards unchanged.
+
+**Gold and chests.** The 56 gold milestones pay once on reaching a new best. Ranked victories fill four chest slots in a repeating 262-chest sequence. Open a chest to free a slot. While full, the sequence pauses. Chest rewards use the arena and seed from the win. Existing silver, gold and magical chests keep their original payouts. Wallet credits stop at 5,000,000 gold. In the battle log, 500 gold expands local history from 10 to 30 matches. Use **Export progress** to keep an independent backup.
+
+**Local rules.** The 30-trophy stake, interpolation between loss breakpoints and seeded chest amounts are local estimates. Tower chest gold uses the arena's common support card range. Only gold rewards are implemented. The roster stays open at tournament level, with no duplicate-card inventory, paid store or level progression. To check the extracted tables and Clash Title and Clash Text fonts, run `python3 scripts/import-apk-progression.py /path/to/game.xapk --check` with version 17.456.261206.
 
 See [audit follow-up](docs/AUDIT-FOLLOWUP.md) for measurements and remaining device tests.
 

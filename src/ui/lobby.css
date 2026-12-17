@@ -907,3 +907,52 @@ body:not(.in-battle) :where(.modal-backdrop:not(:has(.result-content))) {
     color: #ffe16f;
   }
 }
+
+body:not(.in-battle) #open-road {
+  min-height: 44px;
+  color: white;
+}
+.road-details {
+  display: grid;
+  gap: 12px;
+  color: #c7dbf0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.road-details h3 {
+  font: 17px/1.35 var(--display);
+  color: #ffdf78;
+}
+.road-details progress {
+  width: 100%;
+  accent-color: #ffce4c;
+}
+.road-details ul {
+  margin: 0;
+  padding: 0;
+}
+.road-details li {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 0;
+  border-bottom: 1px solid #ffffff24;
+}
+.road-details b {
+  color: #ffdf78;
+}
+body:not(.in-battle) .arena-heading > div {
+  min-width: 0;
+}
+body:not(.in-battle) .arena-heading h1.long-arena-name {
+  white-space: normal;
+  text-wrap: balance;
+  font-size: clamp(12px, 2vw, 18px);
+  line-height: 1.15;
+}
+body:not(.in-battle) .next-arena > svg {
+  width: 48px;
+  height: 48px;
+  color: #ffde72;
+}

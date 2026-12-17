@@ -1,3 +1,13 @@
+import {
+  arenaAt,
+  arenas,
+  chestArt,
+  chestName,
+  cycleLength,
+  goldCap,
+  road,
+  trophyCap,
+} from "./game/progression";
 import { abilities, abilityCharges, isChampion } from "./game/champions";
 import { mirrorBoost } from "./game/mirror";
 import { deckAverageCostLabel } from "./ui/deck-average-cost";
@@ -454,13 +464,13 @@ $("#app").innerHTML = `
     <button data-nav="battle" class="active">${icon("swords")}<span>Battle</span></button>
     <button data-nav="history">${icon("history")}<span>Battle log</span></button>
    </nav>
-   <div class="top-actions"><div class="gold-wallet" title="Gold earned from battles and chests"><span class="coin">${icon("coins")}</span><b id="gold">${fmt(profile.gold)}</b></div><button class="icon-button sound-toggle" aria-label="Toggle sound effects" aria-keyshortcuts="m" title="Sound effects (M)">${icon(profile.sound ? "volume-2" : "volume-x")}</button></div>
+   <div class="top-actions"><button class="gold-wallet" id="open-road" aria-haspopup="dialog" title="Trophy Road and gold"><span class="coin">${icon("coins")}</span><b id="gold">${fmt(profile.gold)}</b></button><button class="icon-button sound-toggle" aria-label="Toggle sound effects" aria-keyshortcuts="m" title="Sound effects (M)">${icon(profile.sound ? "volume-2" : "volume-x")}</button></div>
   </header>
   <div class="workspace">
    <aside class="left-sidebar">
     <section class="journey panel">
      <div class="section-heading"><h3>Trophy Road</h3>${icon("trophy")}</div>
-     <div class="next-arena"><img src="${import.meta.env.BASE_URL}assets/arenas/arena2.png" alt=""/><div><small>NEXT ARENA</small><b>Bone Pit</b><span>${icon("lock-keyhole")} 300 trophies</span></div></div>
+     <div class="next-arena"></div>
      <div class="road-line"><span id="road-progress"></span><b>1</b><b>2</b></div>
      <div class="road-caption"><span>Goblin Stadium</span><b id="road-count">0 / 300</b></div>
     </section>
@@ -878,21 +888,52 @@ function refreshSaveStatus() {
 }
 window.addEventListener("arena-storage-change", refreshSaveStatus);
 const milestone = $(".next-arena");
-const lockedMilestone = milestone.innerHTML;
+const wallet = $("#open-road");
+wallet.onclick = () => {
+  if (screen !== "lobby") return;
+  const arena = arenaAt(profile.trophies);
+  const next = arenas[arena.number];
+  const peak = Math.max(profile.trophies, profile.best);
+  const upcoming = road.filter(r => r.trophies > peak).slice(0, 4);
+  const cursor = profile.chestCursor ?? ((profile.rankedWins ?? profile.wins) % cycleLength);
+  const nextChest = chestName({ index: cursor, arena: arena.number, roll: 0 });
+  modal("Trophy Road", `<section class="road-details">
+    <h3>Arena ${arena.number} · ${esc(arena.name)}</h3>
+    <p>${fmt(profile.trophies)} trophies · Best ${fmt(peak)}</p>
+    <progress aria-label="Arena progress" max="${arena.upper - arena.floor}" value="${Math.min(arena.upper, profile.trophies) - arena.floor}"></progress>
+    <p>${next ? `${esc(next.name)} unlocks at ${fmt(next.floor)} trophies.` : `Trophy limit · ${fmt(trophyCap)}`} Ranked losses cannot take you below ${fmt(arena.demotion)} trophies.</p>
+    <h3>${icon("coins")} ${fmt(profile.gold)} gold</h3>
+    <p>Gold milestones pay once when you reach a new best. Gold above ${fmt(goldCap)} is lost.</p>
+    <ul>${upcoming.map(r => `<li><span>${fmt(r.trophies)} trophies</span><b>+${fmt(r.gold)} gold</b></li>`).join("") || "<li>All gold milestones reached</li>"}</ul>
+    <h3>Next ranked win · ${nextChest} chest</h3>
+    <p>${profile.chests.length === CHEST_SLOTS ? "Open a chest to free a slot. Your next chest waits while all slots are full." : "Open victory chests in the lobby to collect gold."} Practice, training and friendly matches give no rewards.</p>
+    <button id="road-done" class="primary-button">Done</button>
+  </section>`, "road", false, wallet);
+  $("#road-done").onclick = closeModal;
+};
 function refreshProfile() {
   refreshSaveStatus();
-  const earned = Math.max(profile.best, profile.trophies) >= 300;
-  if (milestone.dataset.earned !== String(earned)) {
-    milestone.dataset.earned = String(earned);
-    milestone.innerHTML = earned
-      ? `<div><small>MILESTONE COMPLETE</small><b>300 trophies</b><span>Personal best · ${fmt(Math.max(profile.best, profile.trophies))}</span></div>${icon("circle-check")}`
-      : lockedMilestone;
-  } else if (earned) {
-    setText(
-      $(".next-arena span"),
-      `Personal best · ${fmt(Math.max(profile.best, profile.trophies))}`,
+  const current = arenaAt(profile.trophies);
+  const next = arenas[current.number];
+  if (milestone.dataset.arena !== String(current.number)) {
+    milestone.dataset.arena = String(current.number);
+    setText($(".arena-heading .eyebrow"), `ARENA ${current.number}`);
+    const heading = $(".arena-heading h1");
+    setText(heading, current.name);
+    heading.classList.toggle("long-arena-name", current.name.length > 14);
+    // Only the first eight arena tiles are bundled. Later arenas preview the playable battlefield.
+    $(".stadium-tile image").setAttribute(
+      "href",
+      `${import.meta.env.BASE_URL}assets/arenas/arena${current.number <= 8 ? current.number : 1}.png`,
     );
+    milestone.innerHTML = next
+      ? `${next.number <= 8 ? `<img src="${import.meta.env.BASE_URL}assets/arenas/arena${next.number}.png" alt=""/>` : icon("trophy")}<div><small>NEXT ARENA</small><b>${esc(next.name)}</b><span>${icon("lock-keyhole")} ${fmt(next.floor)} trophies</span></div>`
+      : `<div><small>FINAL ARENA</small><b>${esc(current.name)}</b><span>${fmt(trophyCap)} trophy limit</span></div>`;
+    setText($(".road-caption span"), current.name);
+    setText($(".road-line b"), String(current.number));
+    setText($(".road-line b:last-child"), next ? String(next.number) : "★");
   }
+  wallet.setAttribute("aria-label", `Trophy Road, ${fmt(profile.gold)} gold`);
   $("#gold").textContent = fmt(profile.gold);
   $("#trophies").textContent = fmt(profile.trophies);
   document
@@ -908,19 +949,19 @@ function refreshProfile() {
           : profile.name),
     );
   $("#road-progress").style.width =
-    `${Math.min(100, (profile.trophies / 300) * 100)}%`;
-  const progress = `${Math.min(profile.trophies, 300)} / 300`;
+    `${Math.min(100, ((profile.trophies - current.floor) / (current.upper - current.floor)) * 100)}%`;
+  const progress = `${fmt(profile.trophies)} / ${fmt(current.upper)}`;
   setText($("#road-count"), progress);
   setText($("#stadium-trophies"), progress);
   const slots = $("#chest-slots");
-  const chestTypes = profile.chests.join(",");
+  const chestTypes = JSON.stringify(profile.chests);
   if (slots.dataset.chestTypes !== chestTypes) {
     slots.dataset.chestTypes = chestTypes;
     setText($("#chest-count"), `${profile.chests.length} / ${CHEST_SLOTS}`);
     slots.innerHTML = Array.from({ length: CHEST_SLOTS }, (_, i) => {
-      const type = profile.chests[i];
+      const type = profile.chests[i] && chestName(profile.chests[i]);
       return type
-        ? `<button class="chest-slot filled ${type}" data-chest="${i}" aria-label="Open ${type} chest"><img src="${import.meta.env.BASE_URL}assets/chests/${type}.png" alt=""/><span>Open chest</span><b>${type}</b></button>`
+        ? `<button class="chest-slot filled ${type}" data-chest="${i}" aria-label="Open ${type} chest"><img src="${import.meta.env.BASE_URL}assets/chests/${chestArt(type)}.png" alt=""/><span>Open chest</span><b>${type}</b></button>`
         : `<div class="chest-slot empty">${i === 0 ? `<img src="${import.meta.env.BASE_URL}assets/chests/wooden.png" alt=""/>` : icon("plus")}<b>${i === 0 ? "Win a battle" : "Empty slot"}</b></div>`;
     }).join("");
     slots
@@ -1052,7 +1093,7 @@ function claimChest(index: number) {
   audio.play("gold_chest_open_01");
   modal(
     "Victory tastes golden.",
-    `<div class="chest-reward"><div class="reward-art"><div class="reward-rays"></div><img class="reward-chest" src="${import.meta.env.BASE_URL}assets/chests/${reward.type}.png" alt=""/></div><div class="reward-copy"><h3>${reward.type} chest</h3><p>A little something for your next victory.</p></div><div class="reward-items"><span>${icon("coins")}<b>+${reward.gold}</b><small>Gold</small></span><span>${icon("crown")}<b>Well played!</b><small>Reward claimed</small></span></div><button class="primary-button" id="claim-done">Collect rewards ${icon("check")}</button></div>`,
+    `<div class="chest-reward"><div class="reward-art"><div class="reward-rays"></div><img class="reward-chest" src="${import.meta.env.BASE_URL}assets/chests/${chestArt(reward.type)}.png" alt=""/></div><div class="reward-copy"><h3>${reward.type} chest</h3><p>${profile.gold >= goldCap ? "Gold limit reached." : "Added to your wallet."}</p></div><div class="reward-items"><span>${icon("coins")}<b>+${reward.gold}</b><small>Gold</small></span><span>${icon("crown")}<b>Well played!</b><small>Reward claimed</small></span></div><button class="primary-button" id="claim-done">Collect rewards ${icon("check")}</button></div>`,
     "chest",
     false,
     returnTarget,
@@ -2071,7 +2112,7 @@ function showResult() {
           : win
             ? "Victory is yours!"
             : "A crown to chase.",
-        `<div class="result-content ${win ? "victory" : "defeat"}"><div class="result-crown">${icon("crown")}</div><span class="eyebrow">${esc(battle.reason)}</span><div class="result-score"><span class="blue">${icon("crown")} ${battle.players.blue.crowns}</span><b>–</b><span class="red">${battle.players.red.crowns} ${icon("crown")}</span></div><p>${win ? "Your kingdom stands tall. Well played." : draw ? "An even battle. A rematch awaits." : "Every great king learns from a battle."}</p><div class="result-rewards"><div>${icon("trophy")}<b>${reward.trophies > 0 ? "+" : ""}${reward.trophies}</b><small>TROPHIES</small></div><div>${icon("coins")}<b>+${reward.gold}</b><small>GOLD</small></div>${reward.chest ? `<div><img src="${import.meta.env.BASE_URL}assets/chests/${reward.chest}.png" alt="${reward.chest} chest"/><b>+1</b><small>${reward.chest.toUpperCase()} CHEST</small></div>` : ""}</div>${completedPractice ? `<p class="practice-result-note">Practice AI · no trophies or rewards</p>` : ""}${wasMultiplayer ? `<p id="rematch-status" role="status"></p>` : ""}<p id="result-graphics-note" role="status" hidden></p><button class="primary-button" id="rematch">${icon("swords")} ${completedPractice ? "Practice again" : "Battle again"}</button>${completedPractice ? `<button class="secondary-button practice-change-matchup" id="change-practice-matchup">${icon("target")} Change practice matchup</button>` : ""}${practiceRecord ? `<button class="secondary-button practice-change-matchup" id="practice-result-decks">${icon("layers-2")} View practice decks</button>` : ""}<div class="result-links"><button class="text-button" id="watch-replay">${icon("play")} Watch replay</button><button class="text-button" id="return-home">Back to arena ${icon("arrow-right")}</button></div></div>`,
+        `<div class="result-content ${win ? "victory" : "defeat"}"><div class="result-crown">${icon("crown")}</div><span class="eyebrow">${esc(battle.reason)}</span><div class="result-score"><span class="blue">${icon("crown")} ${battle.players.blue.crowns}</span><b>–</b><span class="red">${battle.players.red.crowns} ${icon("crown")}</span></div><p>${win ? "Your kingdom stands tall. Well played." : draw ? "An even battle. A rematch awaits." : "Every great king learns from a battle."}</p><div class="result-rewards"><div>${icon("trophy")}<b>${reward.trophies > 0 ? "+" : ""}${reward.trophies}</b><small>TROPHIES</small></div><div>${icon("coins")}<b>+${reward.gold}</b><small>${reward.gold ? "ROAD GOLD" : "GOLD"}</small></div>${reward.chest ? `<div><img src="${import.meta.env.BASE_URL}assets/chests/${chestArt(reward.chest)}.png" alt="${reward.chest} chest"/><b>+1</b><small>${reward.chest.toUpperCase()} CHEST</small></div>` : ""}</div>${completedPractice ? `<p class="practice-result-note">Practice AI · no trophies or rewards</p>` : !wasMultiplayer && battle.mode !== "training" && win && !reward.chest && profile.chests.length === CHEST_SLOTS ? '<p class="practice-result-note">Chest slots full. Open one before your next win.</p>' : ""}${wasMultiplayer ? `<p id="rematch-status" role="status"></p>` : ""}<p id="result-graphics-note" role="status" hidden></p><button class="primary-button" id="rematch">${icon("swords")} ${completedPractice ? "Practice again" : "Battle again"}</button>${completedPractice ? `<button class="secondary-button practice-change-matchup" id="change-practice-matchup">${icon("target")} Change practice matchup</button>` : ""}${practiceRecord ? `<button class="secondary-button practice-change-matchup" id="practice-result-decks">${icon("layers-2")} View practice decks</button>` : ""}<div class="result-links"><button class="text-button" id="watch-replay">${icon("play")} Watch replay</button><button class="text-button" id="return-home">Back to arena ${icon("arrow-right")}</button></div></div>`,
         "result",
       );
       if (wasMultiplayer)
@@ -3179,7 +3220,7 @@ function showPracticeOpponents() {
     `<section class="match-deck-panel" data-practice-side="${side}" aria-label="${side === "yours" ? "Your practice deck" : "Practice opponent deck"}"><div class="match-deck-heading"><div><h3>${side === "yours" ? "Your practice deck" : "Opponent deck"}</h3><p>${esc(side === "yours" ? playerChoice.name : opponent.name)}</p></div><span><i class="tiny-drop"></i> <span class="practice-deck-average">${average(deck)}</span></span></div>${side === "yours" ? `<label class="practice-choice" for="practice-deck">Your practice deck<span><select id="practice-deck" aria-describedby="practice-deck-note">${playerOptions}</select>${icon("chevron-down")}</span></label>` : ""}${deckCompositionHTML(deck)}<div class="match-deck-grid">${cardStrip(side, deck)}</div>${deckCodeButton(side)}</section>`;
   modal(
     "Choose a practice opponent",
-    `<p class="practice-intro" id="practice-opponent-note">Choose decks and pace. No trophies or rewards.</p>
+    `<p class="practice-intro" id="practice-opponent-note">Practice only. No rewards.</p>
     <div class="practice-matchup">
       <div class="practice-search">
         <div class="practice-search-heading"><label class="field-label" for="practice-search">Find a matchup</label><p id="practice-search-count" role="status" aria-live="polite" aria-atomic="true"></p></div>

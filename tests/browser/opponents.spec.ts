@@ -83,7 +83,7 @@ test("named AI decks survive history and replay, and a reload avoids repeating t
     opponentType: "ai",
     replay: { enemyDeck: definition.deck },
   });
-  expect(profile.gold).toBe(1025);
+  expect(profile.gold).toBe(100);
   await page.getByRole("button", { name: "Watch replay", exact: true }).click();
   await expect(page.locator(".competitor.enemy b")).toHaveText(
     first.opponentName,
@@ -126,7 +126,7 @@ test("Training retains its original opponent across rematches and awards no rank
   );
   const profile = await finish(page);
   expect(profile).toMatchObject({
-    gold: 1000,
+    gold: 100,
     trophies: 0,
     chests: [],
     history: [

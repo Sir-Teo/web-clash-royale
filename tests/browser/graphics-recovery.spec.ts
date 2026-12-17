@@ -385,7 +385,7 @@ for (const role of ["host", "guest"] as const)
         expect(profile.history).toHaveLength(1);
         expect(profile.history[0].matchId).toBe(id);
         expect(profile.history[0].replay.actions).toHaveLength(1);
-        expect(profile.gold).toBe(1000);
+        expect(profile.gold).toBe(100);
         expect(profile.trophies).toBe(0);
       }
       expect((await state(projectPage)).graphicsAvailable).toBe(false);

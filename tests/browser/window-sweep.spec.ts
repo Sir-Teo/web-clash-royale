@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 const cards = '[data-nav="cards"]';
 const detail = '[data-collection="goblin-demolisher"]';
 const windows = [
+  ["#open-road"],
   [".mode-select"],
   [".mode-select", "#choose-practice-opponent"],
   [".mode-select", "#choose-daily-practice"],

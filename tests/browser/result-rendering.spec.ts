@@ -40,7 +40,9 @@ async function result(page: Page, victory = false) {
           seenTutorial: true,
           sound: false,
           music: false,
-          wins: victory ? 4 : 0,
+          wins: victory ? 7 : 0,
+          trophies: victory ? 60 : 0,
+          best: victory ? 60 : 0,
         }),
       );
     },
@@ -95,10 +97,12 @@ async function result(page: Page, victory = false) {
   );
 }
 async function quiet(page: Page) {
-  await expect.poll(async () => {
-    const s = await state(page);
-    return s.renderPending || s.frameLoopRunning;
-  }).toBe(false);
+  await expect
+    .poll(async () => {
+      const s = await state(page);
+      return s.renderPending || s.frameLoopRunning;
+    })
+    .toBe(false);
   const before = await state(page);
   await page.waitForTimeout(400);
   const after = await state(page);
@@ -122,8 +126,9 @@ test("ranked victory fits all three rewards and result actions on compact phones
   await result(page, true);
   const dialog = page.getByRole("dialog", { name: "Victory is yours!" });
   const rewards = dialog.locator(".result-rewards");
-  const chest = rewards.getByRole("img", { name: "magical chest" });
+  const chest = rewards.getByRole("img", { name: "star chest" });
   await expect(rewards.locator(":scope > div")).toHaveCount(3);
+  await expect(rewards).toContainText("+400");
   await expect(chest).toBeVisible();
   await chest.evaluate((element: HTMLImageElement) => element.decode());
   for (const viewport of [
@@ -152,6 +157,25 @@ test("ranked victory fits all three rewards and result actions on compact phones
       path: info.outputPath(`victory-rewards-${viewport.width}.png`),
     });
   }
+  await page.locator("#return-home").click();
+  await expect(page.locator("#gold")).toHaveText("500");
+  await page.getByRole("button", { name: "Open star chest" }).click();
+  await expect(page.locator(".reward-items")).toContainText("+480");
+  await page.locator("#claim-done").click();
+  await expect(page.locator("#gold")).toHaveText("980");
+  await page.locator('[data-nav="history"]').click();
+  await page.locator("#expand-history").click();
+  await expect(page.locator("#gold")).toHaveText("480");
+  expect(
+    await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key),
+  ).toMatchObject({
+    gold: 480,
+    trophies: 90,
+    best: 90,
+    expandedHistory: true,
+    chestCursor: 8,
+    chests: [],
+  });
 });
 
 test("the result dialog retains its arena and redraws on page restoration, reduced motion and resize", async ({
@@ -201,7 +225,9 @@ test("the result dialog retains its arena and redraws on page restoration, reduc
   await expect.poll(async () => (await state(page)).screen).toBe("replay");
   const beforeExit = await state(page);
   await page.locator("#replay-exit").click();
-  await expect(page.getByRole("heading", { name: "A crown to chase." })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "A crown to chase." }),
+  ).toBeVisible();
   await expect
     .poll(async () => (await state(page)).renderedFrames)
     .toBeGreaterThan(beforeExit.renderedFrames);

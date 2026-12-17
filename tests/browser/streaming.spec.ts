@@ -15,6 +15,7 @@ test.beforeEach(async ({ page }) => {
         version: 1,
         seenTutorial: true,
         sound: false,
+        gold: 1000,
         trophies: 321,
         best: 321,
       }),
@@ -36,7 +37,7 @@ test("streams a fresh lobby, starts a match and releases unused art", async ({
   expect(sample.loadedAnimations).toBe(1);
   expect(sample.loadedBuildings).toBe(1);
   expect(sample.loadedEffects).toBe(0);
-  await expect(page.locator(".next-arena")).toContainText("MILESTONE COMPLETE");
+  await expect(page.locator(".next-arena")).toContainText("Barbarian Bowl");
   const bytes = await page.evaluate(() =>
     performance
       .getEntriesByType("resource")
