@@ -2,6 +2,8 @@
 
 Browser Arena validates deterministic simulation rules, asset integrity, build-time data compaction, offline service-worker upgrades, and cross-browser UI/WebGL behavior through automated suites.
 
+Rules 92 tests in `tests/apk-body.test.ts` compare all 52 bodies with the package and verify Princess readiness in battle, guest snapshots and card details. `tests/separation.test.ts` checks the weighted response against a brute-force solver up to 129 troops, including the switch to spatial masks at 20 and the 32-bit word boundaries. The original position hashes and Battle Ram pass-through tests still run.
+
 Rules 91 tests in `tests/deployment-visual.test.ts` compare all eleven package squad intervals with the previous combat state for both teams. They exercise Mirror and guest snapshots. The browser deployment effects and mixed deployment suites check the displayed frames, including the older Goblin Gang replay schedule.
 
 Rules 90 tests in `tests/apk-battle.test.ts` check all six elixir rates, draw deadlines and overtime announcements. `tests/peer.test.ts` checks invite validation, exact state reconstruction and the bandwidth budget for each friendly mode. Browser tests check live meters, replay seeking, practice results and rematches.

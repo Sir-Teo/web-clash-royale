@@ -1,3 +1,4 @@
+import { TroopSeparation } from "./troop-separation";
 import { TeamSpatialIndex } from "./team-spatial-index";
 import wizards from "./apk-wizard-settings.json" with { type: "json" };
 import { advanceDeploy, decayDamage } from "./building-clock";
@@ -51,6 +52,7 @@ import {
   CROWN_RULES,
   STRIKE_RULES,
   POISON_RULES,
+  BODY_RULES,
   CURRENT_RULES,
   isMode,
   MAX_ELIXIR,
@@ -559,8 +561,6 @@ const PRINCESS_PROFILE_META = towerMeta(false);
 // replaces its own empty buffer before the first write.
 const emptyInts = new Int32Array(0);
 const emptyCoordinates = new Float64Array(0);
-const emptyMask = new Uint32Array(0);
-const emptyCells = new Int8Array(0);
 const DIRECT_ID_MAX = 8192;
 function trimHead<T>(list: T[], max: number) {
   const excess = list.length - max;
@@ -1019,13 +1019,7 @@ export class Battle {
   private sepBldgX = emptyCoordinates;
   private sepBldgY = emptyCoordinates;
   private sepBldgR = emptyCoordinates;
-  private sepX = emptyCoordinates;
-  private sepY = emptyCoordinates;
-  private sepR = emptyCoordinates;
-  private sepXMask = emptyMask;
-  private sepYMask = emptyMask;
-  private sepCellX = emptyCells;
-  private sepCellY = emptyCells;
+  private readonly troopSeparation = new TroopSeparation();
   private readonly runThink?: (battle: Battle) => void;
   constructor(options: EngineOptions = {}) {
     this.runThink = options.think;
@@ -4647,286 +4641,8 @@ export class Battle {
   private moveToward(e: Entity, target: Entity) {
     advanceMovement(e, target, this.rulesVersion);
   }
-  private separateGroup(
-    group: Entity[],
-    len: number,
-    nativeArmy: true | undefined,
-  ) {
-    if (len > this.sepX.length) {
-      let cap = this.sepX.length || 16;
-      while (cap < len) cap *= 2;
-      this.sepX = new Float64Array(cap);
-      this.sepY = new Float64Array(cap);
-      this.sepR = new Float64Array(cap);
-    }
-    const xs = this.sepX;
-    const ys = this.sepY;
-    const rs = this.sepR;
-    let maxR = 0;
-    let minR = Infinity;
-    if (len >= 20) {
-      let minX = Infinity,
-        maxX = -Infinity,
-        minY = Infinity,
-        maxY = -Infinity;
-      for (let i = 0; i < len; i++) {
-        const e = group[i];
-        const x = e.x;
-        const y = e.y;
-        const r = e.radius;
-        xs[i] = x;
-        ys[i] = y;
-        rs[i] = r;
-        if (r > maxR) maxR = r;
-        if (r < minR) minR = r;
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
-      }
-      const words = (len + 31) >>> 5;
-      const maskSize = words << 5;
-      if (this.sepXMask.length < maskSize) {
-        this.sepCellX = new Int8Array(maskSize);
-        this.sepCellY = new Int8Array(maskSize);
-        this.sepXMask = new Uint32Array(maskSize);
-        this.sepYMask = new Uint32Array(maskSize);
-      } else {
-        this.sepXMask.fill(0, 0, maskSize);
-        this.sepYMask.fill(0, 0, maskSize);
-      }
-      const uniform = minR === maxR;
-      const uniformMin = (maxR + maxR) * 0.86;
-      const uniformMinSq = uniformMin * uniformMin * (1 + 1e-12);
-      const maxPad = uniformMin + 1e-9;
-      // Guarantee padX, padY <= 0.99 so every query spans at most 3 adjacent buckets
-      // (x0, (x0+x1)>>1, x1) with zero inner bucket loops or occupancy bitmasks.
-      const xOrigin = minX - maxPad;
-      const yOrigin = minY - maxPad;
-      const maxScale = 0.99 / Math.max(maxPad, 0.05);
-      const xScale = Math.min(
-        31 / Math.max(maxX - minX + maxPad * 2, 0.001),
-        maxScale,
-      );
-      const yScale = Math.min(
-        31 / Math.max(maxY - minY + maxPad * 2, 0.001),
-        maxScale,
-      );
-      const xMask = this.sepXMask;
-      const yMask = this.sepYMask;
-      const cellX = this.sepCellX;
-      const cellY = this.sepCellY;
-      for (let i = 0; i < len; i++) {
-        const fx = (xs[i] - xOrigin) * xScale;
-        const fy = (ys[i] - yOrigin) * yScale;
-        const cx = fx <= 0 ? 0 : fx >= 31 ? 31 : fx | 0;
-        const cy = fy <= 0 ? 0 : fy >= 31 ? 31 : fy | 0;
-        cellX[i] = cx;
-        cellY[i] = cy;
-        const off = (i >>> 5) << 5;
-        const bit = 1 << (i & 31);
-        xMask[off + cx] |= bit;
-        yMask[off + cy] |= bit;
-      }
-      for (let i = 0; i < len - 1; i++) {
-        const ar = rs[i];
-        const arMaxMin = uniform ? uniformMin : (ar + maxR) * 0.86;
-        const pad = arMaxMin + 1e-9;
-        const padX = pad * xScale;
-        const padY = pad * yScale;
-        let ax = xs[i];
-        let ay = ys[i];
-        let a: Entity | undefined;
-        const fax = (ax - xOrigin) * xScale;
-        const fay = (ay - yOrigin) * yScale;
-        const axm = fax - padX;
-        const axp = fax + padX;
-        const aym = fay - padY;
-        const ayp = fay + padY;
-        let x0 = axm <= 0 ? 0 : axm >= 31 ? 31 : axm | 0;
-        let x1 = axp <= 0 ? 0 : axp >= 31 ? 31 : axp | 0;
-        let xMid = (x0 + x1) >> 1;
-        let y0 = aym <= 0 ? 0 : aym >= 31 ? 31 : aym | 0;
-        let y1 = ayp <= 0 ? 0 : ayp >= 31 ? 31 : ayp | 0;
-        let yMid = (y0 + y1) >> 1;
-        const nextI = i + 1;
-        const startWord = nextI >>> 5;
-        let wordMask = ~0 << (nextI & 31);
-        for (let w = startWord; w < words; w++) {
-          const off = w << 5;
-          const ym =
-            (yMask[off + y0] | yMask[off + yMid] | yMask[off + y1]) & wordMask;
-          wordMask = -1;
-          if (ym === 0) continue;
-          let bits =
-            ym & (xMask[off + x0] | xMask[off + xMid] | xMask[off + x1]);
-          while (bits !== 0) {
-            const lowest = bits & -bits;
-            const tz = 31 - Math.clz32(lowest);
-            bits ^= lowest;
-            const j = off + tz;
-            const bx = xs[j];
-            const dxRaw = ax - bx;
-            if (dxRaw >= arMaxMin || dxRaw <= -arMaxMin) continue;
-            const by = ys[j];
-            const dyRaw = ay - by;
-            if (dyRaw >= arMaxMin || dyRaw <= -arMaxMin) continue;
-            let min = arMaxMin;
-            let minSq = uniformMinSq;
-            if (!uniform) {
-              min = (ar + rs[j]) * 0.86;
-              if (dxRaw >= min || dxRaw <= -min || dyRaw >= min || dyRaw <= -min)
-                continue;
-              minSq = min * min * (1 + 1e-12);
-            }
-            if (dxRaw * dxRaw + dyRaw * dyRaw > minSq) continue;
-            const d = Math.hypot(dxRaw, dyRaw);
-            const coincident = d <= 0.001 && nativeArmy;
-            if (d < min && (d > 0.001 || coincident)) {
-              a ??= group[i];
-              const b = group[j];
-              const push = (min - d) * 0.18;
-              let dx: number, dy: number;
-              if (coincident) {
-                const axis = (a.id ^ b.id) & 1;
-                dx = axis * push;
-                dy = (1 - axis) * push;
-              } else {
-                dx = (dxRaw / d) * push;
-                dy = (dyRaw / d) * push;
-              }
-              let t = ax + dx;
-              ax = t < 0.5 ? 0.5 : t > 17.5 ? 17.5 : t;
-              t = bx - dx;
-              const nbx = t < 0.5 ? 0.5 : t > 17.5 ? 17.5 : t;
-              xs[j] = nbx;
-              b.x = nbx;
-              t = ay + dy;
-              ay = t < 0.6 ? 0.6 : t > 31.4 ? 31.4 : t;
-              t = by - dy;
-              const nby = t < 0.6 ? 0.6 : t > 31.4 ? 31.4 : t;
-              ys[j] = nby;
-              b.y = nby;
-              const fbx = (nbx - xOrigin) * xScale;
-              const ncxJ = fbx <= 0 ? 0 : fbx >= 31 ? 31 : fbx | 0;
-              const ocxJ = cellX[j];
-              if (ncxJ !== ocxJ) {
-                xMask[off + ocxJ] ^= lowest;
-                xMask[off + ncxJ] |= lowest;
-                cellX[j] = ncxJ;
-              }
-              const fby = (nby - yOrigin) * yScale;
-              const ncyJ = fby <= 0 ? 0 : fby >= 31 ? 31 : fby | 0;
-              const ocyJ = cellY[j];
-              if (ncyJ !== ocyJ) {
-                yMask[off + ocyJ] ^= lowest;
-                yMask[off + ncyJ] |= lowest;
-                cellY[j] = ncyJ;
-              }
-              const nfax = (ax - xOrigin) * xScale;
-              const nfay = (ay - yOrigin) * yScale;
-              const naxm = nfax - padX;
-              const naxp = nfax + padX;
-              const naym = nfay - padY;
-              const nayp = nfay + padY;
-              const nx0 = naxm <= 0 ? 0 : naxm >= 31 ? 31 : naxm | 0;
-              const nx1 = naxp <= 0 ? 0 : naxp >= 31 ? 31 : naxp | 0;
-              const ny0 = naym <= 0 ? 0 : naym >= 31 ? 31 : naym | 0;
-              const ny1 = nayp <= 0 ? 0 : nayp >= 31 ? 31 : nayp | 0;
-              if (nx0 !== x0 || nx1 !== x1 || ny0 !== y0 || ny1 !== y1) {
-                x0 = nx0;
-                x1 = nx1;
-                xMid = (nx0 + nx1) >> 1;
-                y0 = ny0;
-                y1 = ny1;
-                yMid = (ny0 + ny1) >> 1;
-                bits =
-                  tz < 31
-                    ? (xMask[off + x0] | xMask[off + xMid] | xMask[off + x1]) &
-                      (yMask[off + y0] | yMask[off + yMid] | yMask[off + y1]) &
-                      (~0 << (tz + 1))
-                    : 0;
-              }
-            }
-          }
-        }
-        if (a !== undefined) {
-          a.x = ax;
-          a.y = ay;
-        }
-      }
-      return;
-    }
-    for (let i = 0; i < len; i++) {
-      const e = group[i];
-      const r = e.radius;
-      xs[i] = e.x;
-      ys[i] = e.y;
-      rs[i] = r;
-      if (r > maxR) maxR = r;
-      if (r < minR) minR = r;
-    }
-    const uniform = minR === maxR;
-    const uniformMin = (maxR + maxR) * 0.86;
-    const uniformMinSq = uniformMin * uniformMin * (1 + 1e-12);
-    for (let i = 0; i < len - 1; i++) {
-      const ar = rs[i];
-      const arMaxMin = uniform ? uniformMin : (ar + maxR) * 0.86;
-      let ax = xs[i];
-      let ay = ys[i];
-      let a: Entity | undefined;
-      for (let j = i + 1; j < len; j++) {
-        const bx = xs[j];
-        const dxRaw = ax - bx;
-        if (dxRaw >= arMaxMin || dxRaw <= -arMaxMin) continue;
-        const by = ys[j];
-        const dyRaw = ay - by;
-        if (dyRaw >= arMaxMin || dyRaw <= -arMaxMin) continue;
-        let min = arMaxMin;
-        let minSq = uniformMinSq;
-        if (!uniform) {
-          min = (ar + rs[j]) * 0.86;
-          if (dxRaw >= min || dxRaw <= -min || dyRaw >= min || dyRaw <= -min)
-            continue;
-          minSq = min * min * (1 + 1e-12);
-        }
-        if (dxRaw * dxRaw + dyRaw * dyRaw > minSq) continue;
-        const d = Math.hypot(dxRaw, dyRaw);
-        const coincident = d <= 0.001 && nativeArmy;
-        if (d < min && (d > 0.001 || coincident)) {
-          a ??= group[i];
-          const b = group[j];
-          const push = (min - d) * 0.18;
-          let dx: number, dy: number;
-          if (coincident) {
-            const axis = (a.id ^ b.id) & 1;
-            dx = axis * push;
-            dy = (1 - axis) * push;
-          } else {
-            dx = (dxRaw / d) * push;
-            dy = (dyRaw / d) * push;
-          }
-          let t = ax + dx;
-          ax = t < 0.5 ? 0.5 : t > 17.5 ? 17.5 : t;
-          t = bx - dx;
-          const nbx = t < 0.5 ? 0.5 : t > 17.5 ? 17.5 : t;
-          xs[j] = nbx;
-          b.x = nbx;
-          t = ay + dy;
-          ay = t < 0.6 ? 0.6 : t > 31.4 ? 31.4 : t;
-          t = by - dy;
-          const nby = t < 0.6 ? 0.6 : t > 31.4 ? 31.4 : t;
-          ys[j] = nby;
-          b.y = nby;
-        }
-      }
-      if (a !== undefined) {
-        a.x = ax;
-        a.y = ay;
-      }
-    }
-  }
   private separate() {
+    const weighted = this.rulesVersion >= BODY_RULES;
     const units = this.sepUnits;
     const ground = this.sepGround;
     const air = this.sepAir;
@@ -4953,9 +4669,9 @@ export class Battle {
         if (e.deploy > 0) continue;
         const isDashingBandit = hasBandit && e.card === "bandit" && !!e.dash;
         if (!e.air && !isDashingBandit) units[unitCount++] = e;
-        // The archived ram has IgnorePushback: it must pass through defenders
-        // rather than become trapped behind one in front of its building.
-        if (e.card !== "battle-ram" && !isDashingBandit) {
+        // Rams need a clear path to their building even when a defender
+        // stands directly in front of it. Spell knockback is independent.
+        if (!isDashingBandit && e.card !== "battle-ram") {
           if (e.air) air[airCount++] = e;
           else ground[groundCount++] = e;
         }
@@ -4991,8 +4707,8 @@ export class Battle {
       }
     }
     const nativeArmy = this.nativeArmyFormation;
-    if (groundCount > 1) this.separateGroup(ground, groundCount, nativeArmy);
-    if (airCount > 1) this.separateGroup(air, airCount, nativeArmy);
+    if (groundCount > 1) this.troopSeparation.resolve(ground, groundCount, nativeArmy, weighted);
+    if (airCount > 1) this.troopSeparation.resolve(air, airCount, nativeArmy, weighted);
     if (unitCount === 0) return;
     for (let i = 0; i < unitCount; i++) {
       const unit = units[i];

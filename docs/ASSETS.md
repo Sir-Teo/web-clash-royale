@@ -41,6 +41,8 @@ These tables describe settings. They do not establish the native shuffle algorit
 
 The battle importer resolves 52 troop IDs, including the mobile Furnace, Heal Spirit, member overrides, Golemites and Lava Pups. The body manifest records the collision radii for comparison with the versioned deployment tables. All match, so the browser keeps one copy. The settings store each mass and the two deploy times that differ from one second. Princess needs 1.2 seconds and Golem needs three. Spawn effects can still specify their own delays.
 
+`TroopSeparation` splits the existing overlap correction in inverse proportion to the two masses. A Giant (18) moves a third as far as a Knight (6) before arena clamps. The package provides the mass values. The correction fraction and the inverse-mass response are browser physics choices. Dashing Bandits and Battle Rams retain their movement exceptions. Projectile knockback uses its own rules. Through rules 91 both bodies yield equally.
+
 ## Deployment timing in rules 91
 
 The [card importer](../scripts/import-apk-battle.py) reads `SummonDeployDelay` for eleven squads. Goblins use 200 ms and the other ten groups use 100 ms. The browser applies these intervals to the appearance of each body, starting with the last formation slot for Goblin Gang as in the archived trace. The package field alone does not establish a change to combat readiness. Other groups and earlier recordings retain their existing schedules.
