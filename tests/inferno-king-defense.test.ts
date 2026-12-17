@@ -3,6 +3,8 @@ import { Battle, type Replay, type Team } from "../src/game/engine";
 import { createKingDefense } from "../src/game/king-defense";
 import type { Projectile } from "../src/game/engine";
 import type { InfernoCard } from "../src/game/inferno";
+import { CURRENT_RULES } from "../src/game/match-pacing";
+import { damageSpellTarget } from "../src/game/spell-targeting";
 import { areaSpellTarget } from "../src/game/area-spell-targeting";
 
 function setup(
@@ -150,7 +152,7 @@ describe("Inferno lock forecast ordering", () => {
     const s = setup("red", 600);
     shot(s, 6, { damage: 1, stun: 0.5, splash: 0.5, style: "zap" });
     expect(verify(s)).toBe(Infinity);
-    // Reacquired low-stage attacks are outside the current lock forecast.
+    // The charged pulse lands first, then three low-stage attacks after the stun.
     expect(s.king.hp).toBe(68);
   });
   it("applies released Ice Wizard slow to the next pulses", () => {
@@ -254,5 +256,112 @@ describe("Inferno lock forecast ordering", () => {
     expect(context.baseline).toBe(6);
     expect(context.threats).toEqual([]);
     expect(context.evaluate("freeze", s.attacker).improves).toBe(false);
+  });
+});
+
+describe("Zap against a lethal Inferno lock", () => {
+  function defending(card: InfernoCard, tick = 6, team: Team = "red") {
+    const scene = setup(team, 300, card, CURRENT_RULES);
+    scene.attacker.inferno!.hitTimer = tick / 30;
+    scene.battle.players[team].hand = ["zap", "rocket", "giant", "pekka"];
+    scene.battle.players[team].elixir = 2;
+    return scene;
+  }
+
+  it.each(["inferno-dragon", "inferno-tower"] as const)(
+    "interrupts %s one frame before a lethal pulse but never counts a same-frame reset",
+    (card) => {
+      for (const tick of [5, 6]) {
+        const { battle, king, attacker, step } = defending(card, tick);
+        const before = JSON.stringify([battle.entities, battle.projectiles]);
+        const aim = damageSpellTarget("zap", "red", battle.entities);
+        expect(JSON.stringify([battle.entities, battle.projectiles])).toBe(before);
+        (battle as any).think();
+        if (tick === 5) {
+          expect(aim).toBeUndefined();
+          expect(battle.actions).toHaveLength(0);
+          expect(battle.play("red", 0, attacker.x, attacker.y).ok).toBe(true);
+          step(5);
+          expect(battle.winner).toBe("blue");
+        } else {
+          expect(aim).toMatchObject({ protectsKing: true, kingThreatStep: 6 });
+          expect(battle.actions.at(-1)?.card).toBe("zap");
+          step(5);
+          expect(attacker.inferno).toBeUndefined();
+          expect(attacker.stun).toBeGreaterThan(0);
+          step(25);
+          expect(king.hp).toBe(300);
+        }
+      }
+    },
+  );
+
+  it.each(["inferno-dragon", "inferno-tower"] as const)(
+    "projects the first fresh %s pulse after Zap expires",
+    (card) => {
+      const { battle, attacker, king, step, forecast } = defending(card);
+      king.hp = 30;
+      expect(battle.play("red", 0, attacker.x, attacker.y).ok).toBe(true);
+      expect(forecast().baseline).toBe(32);
+      step(31);
+      expect(king.hp).toBe(30);
+      step(1);
+      expect(battle.winner).toBe("blue");
+    },
+  );
+
+  it("prefers Freeze when one fresh beam pulse after Zap would still be lethal", () => {
+    const { battle, king, step } = defending("inferno-dragon");
+    king.hp = 30;
+    battle.players.red.hand[1] = "freeze";
+    battle.players.red.elixir = 4;
+    (battle as any).think();
+    expect(battle.actions.at(-1)?.card).toBe("freeze");
+    step(60);
+    expect(king.hp).toBe(30);
+  });
+
+  it("does not cast a second Zap when one is in flight", () => {
+    const { battle, attacker, step } = defending("inferno-tower");
+    expect(battle.play("red", 0, attacker.x, attacker.y).ok).toBe(true);
+    expect(damageSpellTarget("zap", "red", battle.entities, battle.projectiles)).toBeUndefined();
+    step(30);
+    expect(battle.winner).toBeNull();
+  });
+
+  it("projects the same rescue for a blue-side defender", () => {
+    const { battle, king, step } = defending("inferno-tower", 6, "blue");
+    const aim = damageSpellTarget("zap", "blue", battle.entities)!;
+    expect(aim.protectsKing).toBe(true);
+    expect(battle.play("blue", 0, aim.x, aim.y).ok).toBe(true);
+    step(6);
+    expect(king.hp).toBe(300);
+  });
+
+  it("centers one Zap between two independently lethal locks", () => {
+    const { battle, king, attacker, step } = defending("inferno-dragon");
+    attacker.x = king.x - 2;
+    (battle as any).spawn("inferno-dragon", "blue", king.x + 2, attacker.y);
+    const other = battle.entities.at(-1)!;
+    Object.assign(other, { deploy: 0, active: true, target: king.id, inferno: { ...attacker.inferno } });
+    (battle as any).think();
+    expect(battle.actions.at(-1)).toMatchObject({ card: "zap", x: king.x, y: attacker.y });
+    step(6);
+    expect(king.hp).toBe(300);
+    expect(other.stun).toBeGreaterThan(0);
+    expect(attacker.stun).toBeGreaterThan(0);
+  });
+
+  it("spends Zap on the enemy King when its impact wins before the beam", () => {
+    const { battle, step } = defending("inferno-dragon");
+    const foe = battle.entities.find(e => e.king && e.team === "blue")!;
+    foe.hp = 48;
+    (battle as any).think();
+    expect(battle.actions.at(-1)?.card).toBe("zap");
+    // The best hit can catch the adjacent Princess Tower as well.
+    step(4);
+    expect(battle.winner).toBeNull();
+    step(1);
+    expect(battle.winner).toBe("red");
   });
 });

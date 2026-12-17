@@ -1,10 +1,12 @@
 import { CURRENT_RULES } from "./match-pacing";
 import {
+  appendDirectShots,
   directHit,
   directSpellDuration,
   directWaves,
   waveGap,
 } from "./direct-spells";
+import { createKingDefense, kingDefenseScore, type KingDefense } from "./king-defense";
 import { aiBodyValue } from "./ai-body-value";
 import { CARD_MAP, cardsForRules, type CardId } from "./cards";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
@@ -91,6 +93,42 @@ function troopValue(
   return cost * Math.min(1, Math.min(damage, hp) / max + removal) * defense;
 }
 
+/** A cheap reset can save the King even when the attacker's HP barely changes.
+ * Use the same projectile order as combat, including hits on the arrival tick. */
+function zapRescue(
+  defense: KingDefense,
+  team: Team,
+  entities: readonly Entity[],
+  projectiles: readonly Projectile[],
+  areas: readonly AreaEffect[],
+  cost: number,
+  version: number,
+  boosted: boolean,
+): SpellTarget | undefined {
+  if (!defense.threats.length) return;
+  const zap = cardsForRules(version).zap;
+  const threats = defense.threats.map(({ attacker }) => attacker);
+  const arrival = impactSteps(directSpellDuration("zap", team, threats[0], version));
+  if (arrival >= defense.baseline) return;
+
+  let best: SpellTarget | undefined;
+  for (const point of spellCandidatePoints(threats, zap.radius!)) {
+    const shots = [...projectiles];
+    appendDirectShots(shots, -1, zap, team, point, version, boosted);
+    const deathStep = createKingDefense(
+      team, entities, shots, areas, defense.endingStep, version,
+    ).baseline;
+    if (deathStep <= defense.baseline) continue;
+    const result = { baseline: defense.baseline, deathStep, improves: true, worsens: false };
+    const score = kingDefenseScore(result, cost, 0);
+    if (!best || score > best.score) {
+      best = { ...point, score, value: 0, protectsKing: true, kingThreatStep: defense.baseline };
+      if (!Number.isFinite(deathStep)) break;
+    }
+  }
+  return best;
+}
+
 /** Current positions plus known Tornado pulls; no simulation or random draws.
  * Unit value is measured per body (so swarms aren't counted as whole cards).
  * A pending friendly blast reserves damage at its fixed destination.
@@ -106,6 +144,7 @@ export function damageSpellTarget(
   finisher?: MatchFinisher,
   rulesVersion = CURRENT_RULES,
   boosted = false,
+  kingDefense?: KingDefense,
 ): SpellTarget | undefined {
   if (card === "log")
     return logSpellTarget(
@@ -137,9 +176,11 @@ export function damageSpellTarget(
   const enemies: Entity[] = [];
   let enemyKing: Entity | undefined;
   let hasApproachRunner = false;
+  let alliedKing: Entity | undefined;
   for (let i = 0; i < entities.length; i++) {
     const e = entities[i];
     if (e.hp <= 0) continue;
+    if (e.king && e.team === team) alliedKing = e;
     if (
       !hasApproachRunner &&
       (e.card === "hog-rider" || e.card === "balloon") &&
@@ -159,6 +200,20 @@ export function damageSpellTarget(
     }
   }
   if (enemies.length === 0) return;
+  // Skip the defensive projection when no attack can reach our King.
+  const kingId = alliedKing?.id;
+  const canInterrupt = card === "zap" && kingId !== undefined &&
+    (kingDefense ? kingDefense.threats.length > 0 : enemies.some(e =>
+      e.inferno?.target === kingId || e.pendingAttack?.target === kingId ||
+      (e.pendingAttack && (e.nativeExtraTargets || e.pendingAttack.retargetedByStun)),
+    ));
+  const rescue = canInterrupt
+    ? zapRescue(
+        kingDefense ?? createKingDefense(team, entities, projectiles, areas, finisher?.baseline?.step, rulesVersion),
+        team, entities, projectiles, areas, cost, rulesVersion, boosted,
+      )
+    : undefined;
+  if (rescue) kingDeadline = Math.min(kingDeadline, rescue.kingThreatStep!);
   const race =
     !finisher && Number.isFinite(kingDeadline) && enemyKing
       ? createKingSpellRace(
@@ -304,8 +359,8 @@ export function damageSpellTarget(
       });
     }
   }
-  if (!evaluated.length) return;
-  if (!finisher && !hasAnyLethal && !race && totalMaxValue < cost * 0.8) return;
+  if (!evaluated.length) return rescue;
+  if (!finisher && !hasAnyLethal && !race && totalMaxValue < cost * 0.8) return rescue;
   const points = spellCandidatePoints(targetEntities, radius);
   if (hasMotions) {
     const led = evaluated.map(({ entity, path }) => {
@@ -338,7 +393,7 @@ export function damageSpellTarget(
   // Separation after a pull can move a target across the rim of a volley.
   // Discount hits that rely on clipping the edge of a moving body.
   const centerVolley = waves > 1 && hasTornado && areas.some(a => a.nativeTornado);
-  let best: SpellTarget | undefined;
+  let best = rescue;
   const evalLen = evaluated.length;
   for (let pi = 0; pi < points.length; pi++) {
     const point = points[pi];
@@ -428,6 +483,7 @@ export function damageSpellTarget(
     // Near a match deadline, the forecast exclusively sets lethal priority. A
     // queued earlier victory must not fall back to the regulation kill score.
     const match = finisher?.evaluate(card, point, cost, value, boosted);
+    if (rescue && match && match.matchDecisionStep >= kingDeadline) continue;
     const score =
       match?.score ??
       (lethalTower?.king && race

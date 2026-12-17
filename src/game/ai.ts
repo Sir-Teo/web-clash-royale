@@ -165,6 +165,7 @@ export function thinkAI(battle: Battle) {
             finisher,
             rulesVersion,
             boosted,
+            kingDefense,
           )
         : areaSpellTarget(
             a.played,
@@ -183,7 +184,6 @@ export function thinkAI(battle: Battle) {
       if (target) {
         hasSpellTarget = true;
         if (
-          (a.played === "freeze" || a.played === "tornado") &&
           target.protectsKing &&
           (!protection || target.score > protection.score)
         ) {

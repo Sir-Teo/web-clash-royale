@@ -12,8 +12,8 @@ import {
 } from "./tornado-pull";
 import { attackClockDelta, nativeAttackRate } from "./attack-clock";
 
-/** Only the current uninterrupted lock, bounded to the two-second defensive
- * horizon. A cancelled beam may reacquire later; that is a new attack. */
+/** Project the current King target for two seconds. A stun clears charge,
+ * but a surviving shooter can restart at stage one if still in range. */
 export function infernoKingPackets(
   attacker: Entity,
   king: Entity,
@@ -42,12 +42,14 @@ export function infernoKingPackets(
   );
   const clock = { ...lock };
   let shotSlow = 0;
+  let shotStun = 0;
   const packets: DamagePacket[] = [];
   const reach = attackReach(attacker, king);
   for (let index = 0; index < frames.length; index++) {
     const frame = frames[index];
     const status = statuses[index];
     shotSlow = Math.max(0, shotSlow - COMBAT_STEP);
+    shotStun = Math.max(0, shotStun - COMBAT_STEP);
     if (
       (status && (!status.beforeAlive || status.beforeStun)) ||
       frame.stun > 0 ||
@@ -59,7 +61,7 @@ export function infernoKingPackets(
     const delta = version >= 23
       ? COMBAT_STEP * nativeAttackRate(raged, slowed, version)
       : attackClockDelta(attacker, COMBAT_STEP, raged, slowed, version);
-    if (advanceInfernoClock(clock, COMBAT_STEP, delta, attacker.interval, version)) {
+    if (!shotStun && advanceInfernoClock(clock, COMBAT_STEP, delta, attacker.interval, version)) {
       packets.push({
         step: index + 1,
         damage: mirrorAmount(infernoDamage(card, clock.stage, version), attacker.mirrorBoost),
@@ -69,7 +71,13 @@ export function infernoKingPackets(
       });
     }
     // Projectiles update after Combat, so a pulse on this frame still lands.
-    if (status && (!status.afterAlive || status.interrupt || status.afterStun)) break;
+    if (status && (!status.afterAlive || status.interrupt)) break;
+    if (status?.afterStun) {
+      shotStun = Math.max(shotStun, status.afterStun);
+      clock.elapsed = 0;
+      clock.stage = 0;
+      clock.hitTimer = attacker.interval;
+    }
     shotSlow = Math.max(shotSlow, status?.slow ?? 0);
   }
   return packets;

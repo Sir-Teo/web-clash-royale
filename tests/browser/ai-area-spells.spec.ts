@@ -494,12 +494,14 @@ test("AI takes an earlier winning Zap before the ranged attack can arrive", asyn
   expect(errors).toEqual([]);
 });
 
-test("AI freezes an active charged Inferno lock before a late winning Rocket", async ({
+for (const spell of ["freeze", "zap"] as const)
+test(`AI uses ${spell} on a charged Inferno before a late winning Rocket`, async ({
   page,
 }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/tests/fixtures/combat.html?scene=ai-inferno-king");
+  const scene = spell === "zap" ? "ai-inferno-zap" : "ai-inferno-king";
+  await page.goto(`/tests/fixtures/combat.html?scene=${scene}`);
   await expect(page.locator("#status")).toContainText(
     `${expectedEffects} effects`,
     { timeout: 60000 },
@@ -521,7 +523,7 @@ test("AI freezes an active charged Inferno lock before a late winning Rocket", a
   expect(await actions()).toEqual([]);
   await step();
   expect(await actions()).toMatchObject([
-    { card: "freeze", team: "red", tick: 74 },
+    { card: spell, team: "red", tick: 74 },
   ]);
   expect(await actions()).toHaveLength(1);
   const defended = await state();
@@ -532,10 +534,12 @@ test("AI freezes an active charged Inferno lock before a late winning Rocket", a
   await step();
   const survived = await state();
   expect(survived.winner).toBeNull();
-  expect(survived.kings.find((e: any) => e.team === "red").hp).toBe(678);
+  const hp = survived.kings.find((e: any) => e.team === "red").hp;
+  // Two fresh stage-one pulses land after Zap expires.
+  expect(hp).toBe(spell === "zap" ? 678 - 2 * 35 : 678);
   expect(await actions()).toHaveLength(1);
   await page.screenshot({
-    path: info.outputPath("ai-inferno-king-defense.png"),
+    path: info.outputPath(`${scene}-defense.png`),
     fullPage: true,
   });
   await page.waitForTimeout(160);

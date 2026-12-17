@@ -116,8 +116,8 @@ const EMPTY_ATTEMPTS: {
 }[] = [];
 
 /** One read-only context per decision: released damage plus every eligible
- * current King windup or uninterrupted Inferno lock. No new attacks or separation
- * is run; channels use the shared two-second defensive horizon. */
+ * current King windup or Inferno target. Channels can restart after a stun
+ * within the two-second horizon. No new targets or separation are simulated. */
 export function createKingDefense(
   team: Team,
   entities: readonly Entity[],
