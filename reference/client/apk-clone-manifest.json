@@ -1,0 +1,24 @@
+{
+  "version": "17.456.261206",
+  "split": "install_time_asset_pack.apk",
+  "fingerprintSha256": "d932955e24f2f9693abddc7864c2a4ebe5b932c47b0335982f11b95ad76b1e69",
+  "tables": {
+    "csv_logic/spells_other_base.csv": {
+      "fingerprint": "12920d259d1f7a160ded0dc984d6e7060d67de2b",
+      "decodedSha256": "ec253c408fb6daf7e386a9d7b27a8c68c7249acbb5e4b1c1eb7d489b7c2c4eed"
+    },
+    "csv_logic/characters/clone.toml": {
+      "fingerprint": "c782b8602a4a9f9015a3a76cf934338cc87b6cd8",
+      "decodedSha256": "c555e863ea60f05c785f7a9f08d2c10e2b0ab03bb73e14e62df8fae6ae97ff7a"
+    },
+    "csv_logic/game_object_filters.toml": {
+      "fingerprint": "8f99fb74052bedd95c3335f99e953a75bcd8e349",
+      "decodedSha256": "6c5b9631bb28df60f94bb2fcfb37cfdc0726f64f7755d9adc3502b6bb6ec0bec"
+    },
+    "csv_logic/globals.csv": {
+      "fingerprint": "b4fcc9c2b80707649347b5e913a37d8b7595f135",
+      "decodedSha256": "32ac0d150b8de6f95a9125838470990dfba280dd13ba085cf47d659da5c0e1cb"
+    }
+  },
+  "settingsSha256": "c2eb7d15bbf1678ed95980fd0a3bc254ea9bb82d55b93d50267d7a4e28b84b04"
+}

@@ -1,0 +1,7 @@
+{
+  "cost": 3,
+  "radius": 3.0,
+  "duration": 1.0,
+  "buffDuration": 0.5,
+  "split": 0.25
+}

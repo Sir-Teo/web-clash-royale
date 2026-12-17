@@ -110,6 +110,7 @@ def extract(pack):
     emit("strike", extract_strike(mapping, rows, table))
     emit("cloud", extract_clouds(mapping, rows, table))
     emit("log", extract_log(mapping, rows, table))
+    emit("clone", extract_clone(mapping, rows, table))
     # Keep movement prediction independent of combat and card data on mobile.
     emit("movement", extract_movement(table))
     return output
@@ -333,6 +334,35 @@ def death_bomb(raw, body, scale):
             f"Check bomb: {body['Name']}")
     return dict(explosion(raw, bomb["DeathAreaEffect"], scale), delay=int(bomb["DeployTime"]) / 1000,
                 air=bomb["AttacksAir"] == "true")
+
+
+def extract_clone(mapping, rows, table):
+    row = next(r for r in rows("csv_logic/spells_other_base.csv") if r["Name"] == mapping["clone"])
+    name = row["AreaEffectObject"]
+    raw = table(f"csv_logic/characters/{name.lower()}.toml")
+    area = fields(raw, "AEO." + name)
+    targets = fields(table("csv_logic/game_object_filters.toml"), area["Filter"])
+    require(area["Clone"] == row["OnlyOwnTroops"] == targets["MatchTeamOwn"] ==
+            targets["MatchTypeCharacters"] == "true" and area["Radius"] == row["Radius"] and
+            set(ast.literal_eval(targets["Filters"])) ==
+            {"Buildings", "Summoner", "PrincessTowers", "Clones", "Underground"}, "Check Clone targets")
+    action = fields(raw, "ACTION." + area["OnHitAction"])
+    spawn = fields(raw, "ACTION." + action["OnClonedAction"])
+    buff = fields(raw, "BUFF." + spawn["SpawnData"])
+    require(action["ClassType"] == "ActionClone" and spawn["ClassType"] == "ActionSpawn" and
+            spawn["SpawnType"] == "BuffType" and buff["Clone"] == "true" and
+            buff["HitSpeedMultiplier"] == buff["SpeedMultiplier"] == buff["SpawnSpeedMultiplier"]
+            == "-100", "Check Clone deployment")
+    settings = {r["Name"][6:]: r for r in rows("csv_logic/globals.csv") if r["Name"].startswith("CLONE_")}
+    for expected, keys in (("TRUE", ("MOVE_PARENT", "PRESERVE_SHIELD", "DEATH_SPAWN_UNITS",
+                                     "DEATH_SPAWN_BUILDINGS")),
+                           ("FALSE", ("CLONED_UNITS", "RESET_TARGET", "RESET_CHARGE", "INHERIT_CHARGE"))):
+        require(all(settings[key]["BooleanValue"] == expected for key in keys), "Check Clone inheritance")
+    require(settings["DISTANCE_X"]["NumberValue"] == settings["LEVEL_OFFSET"]["NumberValue"] == "0",
+            "Check Clone lateral offset and level")
+    return dict(cost=int(row["ManaCost"]), radius=int(area["Radius"]) / 1000,
+                duration=int(area["LifeDuration"]) / 1000, buffDuration=int(spawn["SpawnTime"]) / 1000,
+                split=int(settings["DISTANCE_Y"]["NumberValue"]) / 1000)
 
 
 def extract_log(mapping, rows, table):
