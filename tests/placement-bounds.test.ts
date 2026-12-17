@@ -72,9 +72,26 @@ it("pins all native placement inputs, projection and regular source inventory", 
       createHash("sha256").update(readFileSync(entry.path)).digest("hex"),
     ).toBe(entry.sha256);
   expect(manifest.nativeSha256).toBe(native.sha256);
+  expect(data.height).toBe(32);
   expect(Object.keys(data.cards)).toHaveLength(48);
   expect(Object.keys(data.bodies)).toHaveLength(13);
 });
+it("keeps the outermost rows and rejects a fully blocked column", () => {
+  const column = Array.from({ length: 16 }, (_, i) => ({
+    card: "tesla" as const, kind: "building" as const, team: "blue" as const,
+    x: 6, y: 2 * i + 1, hp: 100,
+  }));
+  const bounds = () => deploymentYBounds("knight", column, "blue", 6);
+  expect(bounds()).toBeUndefined();
+  column[0].hp = 0;
+  expect(bounds()).toEqual([0.499, 1]);
+  column[0].hp = 100;
+  column[15].hp = 0;
+  expect(bounds()).toEqual([30.499, 31]);
+  column[0].hp = 0;
+  expect(bounds()).toBeUndefined();
+});
+
 for (const scenario of [
   ...new Set<string>(native.cases.map((r: any) => r.scenario)),
 ])

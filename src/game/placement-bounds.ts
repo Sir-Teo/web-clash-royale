@@ -41,7 +41,8 @@ export function deploymentYBounds(
     coordinate(viewMirrored ? source.width - x : x) / 1000,
   );
   if (column < 0 || column >= source.width) return;
-  const allowed = Array<boolean>(source.height).fill(true);
+  // The arena has 32 rows. Bit y marks a free tile in the queried column.
+  let allowed = -1;
   for (const entity of entities) {
     if (entity.hp <= 0 || entity.kind === "troop") continue;
     const key =
@@ -59,20 +60,22 @@ export function deploymentYBounds(
     const width = restricted ? footprint.noDeployWidth : footprint.tileSize;
     const height = restricted ? footprint.noDeployHeight : footprint.tileSize;
     const ex = coordinate(viewMirrored ? source.width - entity.x : entity.x);
-    const ey = coordinate(viewMirrored ? source.height - entity.y : entity.y);
     const left = Math.trunc((ex - width * 500) / 1000),
       right = Math.trunc((ex + width * 500) / 1000);
     if (column < left || column >= right) continue;
+    const ey = coordinate(viewMirrored ? source.height - entity.y : entity.y);
     const top = Math.max(0, Math.trunc((ey - height * 500) / 1000));
     const bottom = Math.min(
       source.height,
       Math.trunc((ey + height * 500) / 1000),
     );
-    for (let row = top; row < bottom; row++) allowed[row] = false;
+    if (top >= bottom) continue;
+    allowed &= ~((-1 << top) & (-1 >>> (32 - bottom)));
+    if (!allowed) return;
   }
-  const first = allowed.indexOf(true),
-    last = allowed.lastIndexOf(true);
-  if (first < 0) return;
+  // Isolate the lowest set bit for the first row. clz32 also handles row 31.
+  const first = 31 - Math.clz32(allowed & -allowed),
+    last = 31 - Math.clz32(allowed);
   const lo = first * 1000 + (canonicalTeam === "blue" ? 499 : 0),
     hi = last * 1000 + (canonicalTeam === "red" ? 500 : 0);
   if (hi - lo >= source.height * 500) return;
