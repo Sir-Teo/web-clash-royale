@@ -4,6 +4,7 @@ import { Battle, type Entity, type Projectile } from "../src/game/engine";
 import { CARD_MAP, type CardId } from "../src/game/cards";
 import { SOLO_OPPONENTS } from "../src/game/opponents";
 import { attackReach, minimumAttackDistance } from "../src/game/attack-range";
+import { COMBAT_STEP, REGULATION_SECONDS } from "../src/game/match-pacing";
 import { siegePlan } from "../src/game/siege-targeting";
 import { perspective, snapshot } from "../src/network/perspective";
 
@@ -32,7 +33,8 @@ function context(battle: Battle) {
       played: battle.cardForPlay("red", id) ?? id,
       cost: battle.cardCost("red", id),
     })),
-    remaining: 180,
+    remaining: battle.remaining,
+    elixir: battle.players.red.elixir,
     overtime: false,
     entities: battle.entities,
     projectiles: battle.projectiles,
@@ -254,8 +256,10 @@ it("tries another lane when an incoming Rocket covers the weaker Crown's firing 
   expect(siegePlan(context(battle))!.target).toBe(left.id);
 });
 
-it("avoids a Crown already covered by released projectile damage during deployment", () => {
-  const battle = setup(),
+it.each([
+  ["x-bow", 3], ["x-bow", 4], ["x-bow", 130 / 30], ["mortar", 6],
+] as const)("redirects %s when released damage covers a Crown at %s seconds", (card, arrival) => {
+  const battle = setup(card),
     left = crown(battle, "left"),
     right = crown(battle, "right");
   left.hp = 10;
@@ -268,8 +272,8 @@ it("avoids a Crown already covered by released projectile damage during deployme
     ty: left.y,
     target: left.id,
     damage: 32,
-    remaining: 0.1,
-    duration: 0.5,
+    remaining: arrival,
+    duration: arrival,
     splash: 0,
     air: false,
     style: "x-bow",
@@ -277,6 +281,36 @@ it("avoids a Crown already covered by released projectile damage during deployme
     source: 99,
   });
   expect(siegePlan(context(battle))!.target).toBe(right.id);
+});
+
+it.each([
+  ["x-bow", 130, 61, false], ["mortar", 202, 266, false],
+  ["x-bow", 142, 122, false], ["mortar", 343, 532, false],
+  ["x-bow", 130, 67, true], ["mortar", 202, 292, true],
+] as const)("times %s for the last tick with %i steps and %i HP (Mirror %s)", (card, steps, hp, mirror) => {
+  const id = mirror ? "mirror" : card;
+  const battle = setup(id, CARD_MAP[card].cost + 2 + Number(mirror));
+  if (mirror) battle.players.red.lastPlayed = card;
+  const target = crown(battle, "right");
+  const end = Math.round(REGULATION_SECONDS / COMBAT_STEP);
+  battle.tick = end - steps;
+  target.hp = hp;
+  const field = context(battle);
+  expect(siegePlan({ ...field, remaining: field.remaining - COMBAT_STEP })).toBeUndefined();
+  expect(siegePlan({ ...field, elixir: field.elixir - 1 })).toBeUndefined();
+  target.hp++;
+  expect(siegePlan(field)).toBeUndefined();
+  target.hp--;
+  expect(siegePlan(field)).toMatchObject({ id, target: target.id });
+  think(battle);
+  expect(battle.actions[0]).toMatchObject({ card: id, x: target.x });
+  for (let i = 1; i < steps; i++) battle.step();
+  expect(target.hp).toBeGreaterThan(0);
+  expect(battle.winner).toBeFalsy();
+  battle.step();
+  expect(battle.tick).toBe(end);
+  expect(target.hp).toBe(0);
+  expect(battle.winner).toBe("red");
 });
 
 it("reserves known Poison damage to a Crown rather than spending another building", () => {

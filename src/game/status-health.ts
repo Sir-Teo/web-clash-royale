@@ -20,6 +20,17 @@ export interface HealthPacket extends DamagePacket {
   bypassDash?: boolean;
 }
 
+export function healthAtStrike(
+  target: Entity, packets: readonly HealthPacket[], cutoff: number,
+) {
+  let committed = 0;
+  for (const packet of packets) {
+    if (packet.step > cutoff) break;
+    committed += packet.healing ? -packet.damage : packet.damage;
+  }
+  return target.hp + (target.shield ?? 0) - committed;
+}
+
 /** Released damage and current status clocks at fixed positions. */
 export function healthPackets(
   target: Entity,

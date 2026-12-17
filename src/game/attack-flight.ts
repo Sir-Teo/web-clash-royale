@@ -2,7 +2,7 @@ import { CURRENT_RULES, DEFENSE_RULES } from "./match-pacing";
 import { COMBAT_STEP, combatTraits, type CombatTraits } from "./combat";
 import { specialAttacks } from "./special-attacks";
 import { projectileRangeEnd } from "./projectile-range";
-import { projectileMuzzle } from "./projectile-muzzle";
+import { projectileMuzzle, type MuzzleBody } from "./projectile-muzzle";
 import type { Entity, Point } from "./engine";
 import bowler from "./bowler-data.json" with { type: "json" };
 import executioner from "./executioner-data.json" with { type: "json" };
@@ -70,7 +70,7 @@ export function usesProjectile(card: Entity["card"], traits: CombatTraits, versi
 /** The release path already resolved the attacker's versioned traits. Reuse
  * those for the launch point, speed and all decorative arrows. */
 export function projectileFlight(
-  attacker: Entity, target: Point, traits: CombatTraits, version = CURRENT_RULES,
+  attacker: MuzzleBody, target: Point, traits: CombatTraits, version = CURRENT_RULES,
 ): AttackFlight | undefined {
   const card = attacker.card;
   const projectile = traits.projectile;

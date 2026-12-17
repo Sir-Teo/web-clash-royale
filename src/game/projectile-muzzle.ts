@@ -47,12 +47,15 @@ export function hasProjectileMuzzle(
 ): boolean {
   return combatTraits({ card, king }, version).source in muzzles;
 }
-function muzzleFields(body: Entity, sourceName: string | undefined, version: number) {
+export type MuzzleBody = Pick<Entity,
+  "card" | "team" | "x" | "y" | "nativeProjectileMuzzle" | "king" | "barrelGoblin" | "squadSlot"
+>;
+function muzzleFields(body: MuzzleBody, sourceName: string | undefined, version: number) {
   return body.card === "mortar" && version >= DEFENSE_RULES
     ? defense.mortarMuzzle : muzzles[sourceName ?? combatTraits(body, version).source];
 }
 /** Z is a source offset; callers add their existing rendered body height. */
-export function projectileMuzzle(body: Entity, target: Point, sourceName?: string, version = CURRENT_RULES) {
+export function projectileMuzzle(body: MuzzleBody, target: Point, sourceName?: string, version = CURRENT_RULES) {
   if (!body.nativeProjectileMuzzle) return;
   const fields = muzzleFields(body, sourceName, version);
   if (!fields) return;

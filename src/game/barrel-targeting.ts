@@ -3,10 +3,11 @@ import { COMBAT_STEP, CURRENT_RULES } from "./match-pacing";
 import type { Point } from "./engine";
 import { cardsForRules } from "./cards";
 import { attackReach } from "./attack-range";
-import { healthPackets } from "./status-health";
+import { openingAttack } from "./opening-attack";
+import { healthAtStrike, healthPackets } from "./status-health";
 import { impactSteps } from "./projectile-impacts";
 import {
-  healthAtStrike, landingField, landingProfile, unsafeLanding,
+  landingField, unsafeLanding,
   type LandingContext, type LandingTarget,
 } from "./landing-targeting";
 import { barrelDeployTime, barrelLanding } from "./barrel-formation";
@@ -25,7 +26,7 @@ export function barrelTarget(context: LandingContext): LandingTarget | undefined
   const cards = cardsForRules(version);
   const goblin = cards.goblins;
   const deploy = barrelDeployTime(version);
-  const landing = landingProfile("goblins", team, goblin.range, deploy, version);
+  const landing = openingAttack("goblins", team, goblin, deploy, version);
   const { body } = landing;
   const hit = mirrorAmount(goblin.damage, context.boosted);
   const hp = mirrorAmount(goblin.hp, context.boosted);

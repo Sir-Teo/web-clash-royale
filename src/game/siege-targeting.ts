@@ -1,17 +1,13 @@
-import { CURRENT_RULES } from "./match-pacing";
+import { canAfford, COMBAT_STEP, CURRENT_RULES, MAX_ELIXIR } from "./match-pacing";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
 import { cardsForRules, type CardId } from "./cards";
-import { deploymentRadius, deploymentTime, mortarMinimum } from "./deployment";
-import { healthPackets } from "./status-health";
+import { deploymentTime } from "./deployment";
+import { healthAtStrike, healthPackets } from "./status-health";
 import { impactSteps } from "./projectile-impacts";
-import {
-  attackReach,
-  minimumAttackDistance,
-  NATIVE_RANGE_RADIUS_FACTOR,
-} from "./attack-range";
-import { nativeSightRange } from "./sight-range";
-import { primaryCandidateVisible } from "./primary-geometry";
-import { comparePrimaryTargets } from "./primary-score";
+import { attackReach, minimumAttackDistance } from "./attack-range";
+import { openingAttack } from "./opening-attack";
+import { projectileFlight } from "./attack-flight";
+import { mirrorAmount, mirrorBoost } from "./mirror";
 import {
   approachingBuildingThreat,
   buildingSpellDanger,
@@ -24,6 +20,7 @@ interface SiegeContext {
   team: Team;
   cards: readonly { id: CardId; played: CardId; cost: number | null }[];
   remaining: number;
+  elixir: number;
   overtime: boolean;
   entities: readonly Entity[];
   projectiles: readonly Projectile[];
@@ -39,10 +36,21 @@ export interface SiegePlan {
 
 /** Versioned siege geometry; no entities, clocks or RNG are advanced. */
 export function siegePlan(context: SiegeContext): SiegePlan | undefined {
-  if (!context.cards.some((card) => isSiegeCard(card.played))) return;
   const { team, entities, projectiles, areas, legal, rulesVersion: version = CURRENT_RULES } = context;
-  if (context.remaining < 12 || approachingBuildingThreat(team, entities))
-    return;
+  if (approachingBuildingThreat(team, entities)) return;
+  // Inside the normal investment cutoff, require a funded finish at the
+  // current positions. Only whole combat ticks fit before the buzzer.
+  const late = context.remaining < 12;
+  const deadline = Math.floor((context.remaining + 1e-8) / COMBAT_STEP);
+  const budget = late ? context.elixir : MAX_ELIXIR;
+  const choices = [];
+  for (const { id, played, cost } of context.cards) {
+    if (!isSiegeCard(played) || cost === null || !canAfford(budget, cost + 2)) continue;
+    if (entities.some(e => e.team === team && e.card === played && e.hp > 0)) continue;
+    choices.push({ id, played, requiredElixir: cost + 2 });
+  }
+  if (!choices.length) return;
+  if (choices.length > 1) choices.sort((a, b) => a.requiredElixir - b.requiredElixir);
   if (
     !entities.some(
       (entity) => entity.team === team && entity.king && entity.hp > 0,
@@ -64,53 +72,32 @@ export function siegePlan(context: SiegeContext): SiegePlan | undefined {
     (a, b) =>
       a.hp / (a.king ? kingReward : 1) - b.hp / (b.king ? kingReward : 1),
   );
-  const choices = context.cards
-    .filter(
-      (card) =>
-        isSiegeCard(card.played) &&
-        card.cost !== null &&
-        card.cost + 2 <= 10 &&
-        !entities.some(
-          (entity) =>
-            entity.team === team &&
-            entity.card === card.played &&
-            entity.hp > 0,
-        ),
-    )
-    .sort((a, b) => a.cost! - b.cost!);
   for (const choice of choices) {
-    const radius = deploymentRadius(choice.played, version);
-    const body = {
-      card: choice.played,
-      team,
-      x: 0,
-      y: 0,
-      radius,
-      range: cardsForRules(version)[choice.played].range,
-      rangeRadiusFactor: NATIVE_RANGE_RADIUS_FACTOR,
-      sightRange: nativeSightRange({ card: choice.played, radius }, undefined, version),
-      minimumRange:
-        choice.played === "mortar" ? mortarMinimum(version) : undefined,
-      nativePrimaryScore: true as const,
-      nativePrimaryGeometry: true as const,
-    };
-    const setup = deploymentTime(choice.played, version);
+    const card = choice.played;
+    const stats = cardsForRules(version)[card];
+    const shot = openingAttack(card, team, stats, deploymentTime(card, version), version);
+    const { body } = shot;
+    if (late && shot.steps >= deadline) continue;
+    const interval = impactSteps(stats.interval);
+    const damage = mirrorAmount(stats.damage, mirrorBoost(choice.id, version));
     for (const crown of crowns) {
-      // Avoid paying for a target covered by released damage during setup.
-      const committed = healthPackets(
-        crown,
-        projectiles,
-        areas,
-        entities,
-        setup,
-      )
-        .filter((packet) => packet.step <= impactSteps(setup))
-        .reduce(
-          (damage, packet) =>
-            damage + (packet.healing ? -packet.damage : packet.damage),
-          0,
-        );
-      if (committed >= crown.hp + (crown.shield ?? 0)) continue;
+      const reach = attackReach(body, crown);
+      const minimum = minimumAttackDistance(body, crown);
+      // Tower positions are fixed. One packet list covers every site, even
+      // when the launch point changes. Outside the finish window, only
+      // damage already due by the opening shot can invalidate an investment.
+      const incoming = projectiles.length || areas.length || crown.poison;
+      const horizon = late ? deadline : shot.steps + impactSteps(reach / shot.traits.projectile!.speed);
+      const packets = incoming
+        ? healthPackets(crown, projectiles, areas, entities, horizon * COMBAT_STEP)
+        : undefined;
+      let latest = deadline;
+      if (late) {
+        const hp = packets ? healthAtStrike(crown, packets, deadline) : crown.hp + (crown.shield ?? 0);
+        if (hp <= 0) continue;
+        latest -= (Math.ceil(hp / damage) - 1) * interval;
+        if (latest <= shot.steps) continue;
+      }
       const column = team === "red" ? crown.x : 18 - crown.x;
       const columns = [
         ...new Set(
@@ -123,33 +110,19 @@ export function siegePlan(context: SiegeContext): SiegePlan | undefined {
       for (const y of [14, 18])
         for (const x of columns) {
           const point = team === "red" ? { x, y } : { x: 18 - x, y: 32 - y };
-          Object.assign(body, point);
           const distance = Math.hypot(point.x - crown.x, point.y - crown.y);
           if (
-            distance > attackReach(body, crown) ||
-            distance < minimumAttackDistance(body, crown) ||
-            !legal(choice.played, point) ||
-            buildingSpellDanger(point, radius, team, projectiles, areas)
-          )
-            continue;
-          let selected: Entity | undefined;
-          for (const enemy of enemies) {
-            if (
-              Math.hypot(point.x - enemy.x, point.y - enemy.y) <
-                minimumAttackDistance(body, enemy) ||
-              !primaryCandidateVisible(body, enemy)
-            )
-              continue;
-            if (!selected || comparePrimaryTargets(body, enemy, selected) < 0)
-              selected = enemy;
+            distance > reach || distance < minimum ||
+            !legal(card, point) ||
+            buildingSpellDanger(point, body.radius, team, projectiles, areas) ||
+            !shot.acquires(point, crown, enemies)
+          ) continue;
+          if (late || packets?.length) {
+            const flight = projectileFlight(body, crown, shot.traits, version)!;
+            const first = shot.steps + impactSteps(flight.duration);
+            if (late ? first > latest : healthAtStrike(crown, packets!, first) <= 0) continue;
           }
-          if (selected?.id === crown.id)
-            return {
-              id: choice.id,
-              point,
-              target: crown.id,
-              requiredElixir: choice.cost! + 2,
-            };
+          return { id: choice.id, point, target: crown.id, requiredElixir: choice.requiredElixir };
         }
     }
   }

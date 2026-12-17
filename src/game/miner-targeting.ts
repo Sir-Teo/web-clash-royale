@@ -3,10 +3,11 @@ import { COMBAT_STEP, CURRENT_RULES } from "./match-pacing";
 import type { Point } from "./engine";
 import { cardsForRules } from "./cards";
 import { attackReach } from "./attack-range";
-import { healthPackets } from "./status-health";
+import { openingAttack } from "./opening-attack";
+import { healthAtStrike, healthPackets } from "./status-health";
 import { impactSteps } from "./projectile-impacts";
 import {
-  healthAtStrike, landingField, landingProfile, unsafeLanding,
+  landingField, unsafeLanding,
   type LandingContext, type LandingTarget,
 } from "./landing-targeting";
 import { deploymentTime } from "./deployment";
@@ -33,7 +34,7 @@ export function minerTarget(context: LandingContext): LandingTarget | undefined 
   const card = cards.miner;
   const damage = mirrorAmount(card.damage, context.boosted);
   const hp = mirrorAmount(card.hp, context.boosted);
-  const landing = landingProfile("miner", team, card.range, deploymentTime("miner", version), version);
+  const landing = openingAttack("miner", team, card, deploymentTime("miner", version), version);
   const { body } = landing;
   const origin = { x: 9, y: team === "red" ? 3 : 29 };
   let best: LandingTarget | undefined;

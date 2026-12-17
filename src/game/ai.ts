@@ -320,6 +320,7 @@ export function thinkAI(battle: Battle) {
   const siege =
     !threat && currentPlacementPolicy && hasSiege
       ? siegePlan({
+          elixir: p.elixir,
           rulesVersion,
           team: "red",
           cards: hand,
