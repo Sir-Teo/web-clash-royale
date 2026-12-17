@@ -77,7 +77,7 @@ describe("archived Rocket", () => {
       expect(target.hp).toBe(hp);
       expect(b.projectiles).toHaveLength(1);
       b.step();
-      expect(target.hp).toBeCloseTo(hp - Math.ceil(CARD_MAP.rocket.damage * 40 / 100));
+      expect(target.hp).toBeCloseTo(hp - 342);
       expect(b.projectiles).toHaveLength(0);
       advance(b, 30);
       expect(
@@ -171,7 +171,7 @@ describe("archived Rocket", () => {
       y: 2,
       tx: 14,
       ty: 26,
-      towerDamageFraction: 0.4,
+      towerDamage: 342,
       speed: rocket.speed,
     });
     const replay = new Battle({ replay: b.exportReplay() });
@@ -213,7 +213,7 @@ describe("archived Rocket", () => {
     for (let i = 0; i < 10; i++) host.advance(STEP);
     expect(host.battle!.projectiles[0]).toMatchObject({
       style: "rocket",
-      towerDamageFraction: 0.4,
+      towerDamage: 342,
     });
     const before = structuredClone(snapshot(host.battle!));
     host.availability("red", false);

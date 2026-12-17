@@ -146,7 +146,7 @@ for (const team of ["blue", "red"] as const)
       let shot;
       let flight;
       for (let n = 0; n < 100; n++) {
-        flight = attackFlight(actor, victim)!;
+        flight = attackFlight(actor, victim, b.rulesVersion)!;
         b.step();
         shot = b.projectiles.find(
           (p) => p.source === actor.id && !p.decorative,
@@ -160,10 +160,10 @@ for (const team of ["blue", "red"] as const)
       expect(shot!.fromHeight).toBeCloseTo(
         f.constantHeight
           ? f.constantHeight / 1000
-          : entityVisualHeight(actor) + f.z / 1000,
+          : entityVisualHeight(actor, b.rulesVersion) + f.z / 1000,
         12,
       );
-      const start = projectileMuzzle(actor, victim)!;
+      const start = projectileMuzzle(actor, victim, source, b.rulesVersion)!;
       expect(flight!.start).toEqual({ x: start.x, y: start.y });
       const dx = flight!.end.x - start.x,
         dy = flight!.end.y - start.y,
@@ -188,7 +188,7 @@ for (const team of ["blue", "red"] as const)
         const shots = b.projectiles.filter((p) => p.source === actor.id);
         expect(shots).toHaveLength(5);
         for (const child of shots) {
-          const f = attackFlight(actor, { x: child.tx, y: child.ty })!;
+          const f = attackFlight(actor, { x: child.tx, y: child.ty }, b.rulesVersion)!;
           expect({ x: child.x, y: child.y }).toEqual(f.start);
           expect(child.duration).toBeCloseTo(f.duration, 12);
         }

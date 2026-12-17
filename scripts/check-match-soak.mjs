@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { build } from "esbuild";
+import { createHash } from "node:crypto";
 
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { Battle, STEP } from "./src/game/engine";
+      export { Battle } from "./src/game/engine";
       export { CARD_MAP } from "./src/game/cards";
       export { isPlayableCard } from "./src/game/playable-cards";
       export { SOLO_OPPONENTS } from "./src/game/opponents";
-      export { battleEndTime } from "./src/game/match-pacing";
+      export { matchTimeline } from "./src/game/match-pacing";
       export { rotatePoint } from "./src/network/perspective";
     `,
     resolveDir: process.cwd(),
@@ -20,22 +21,26 @@ const { outputFiles } = await build({
 });
 const {
   Battle,
-  STEP,
   CARD_MAP,
   isPlayableCard,
   SOLO_OPPONENTS,
-  battleEndTime,
+  matchTimeline,
   rotatePoint,
 } =
   await import(
     `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`
   );
 
-function deploy(battle, team, offset) {
+function deploy(battle, team, offset, saveForOpening) {
   const x = (Math.floor(battle.tick / 42) + offset) % 2 ? 14 : 4;
-  for (const [slot, card] of battle.players[team].hand.entries()) {
+  const { hand, elixir } = battle.players[team];
+  const opening = saveForOpening && !battle.actions.some(action => action.team === team);
+  if (opening && elixir < 10) return;
+  const slots = [...hand.entries()];
+  if (opening) slots.sort((a, b) => CARD_MAP[b[1]].cost - CARD_MAP[a[1]].cost);
+  for (const [slot, card] of slots) {
     const { kind } = CARD_MAP[card];
-    const support = ["rage", "clone", "heal"].includes(card);
+    const support = ["rage", "clone"].includes(card);
     const position = {
       x,
       y: kind === "spell" && !support ? 8 : kind === "building" ? 24 : 22,
@@ -52,8 +57,13 @@ const scenarios = [
   { name: "Training", mode: "training", opponents: [SOLO_OPPONENTS[0]] },
   { name: "friendly Classic", mode: "classic", pacing: "friendly", ai: false },
   { name: "friendly Double Elixir", mode: "double", ai: false },
+  // A constant stream of affordable plays can starve seven-to-nine cost
+  // troops. Also play each pairing from a full bar with its heaviest opener.
+  { name: "full-bar opening", mode: "double", ai: false, saveForOpening: true },
 ];
 
+// Optional cross-build comparison in addition to per-match replay equality.
+const digest = process.argv.includes("--digest") ? createHash("sha256") : undefined;
 let games = 0;
 let ticks = 0;
 let actions = 0;
@@ -64,12 +74,13 @@ for (const {
   mode,
   pacing,
   ai = true,
+  saveForOpening = false,
   opponents = SOLO_OPPONENTS,
 } of scenarios) {
-  const limit = Math.ceil(battleEndTime(pacing) / STEP);
+  const limit = matchTimeline(mode, pacing).endTick;
   const reasons = {};
   endings[name] = reasons;
-  for (const seed of [1, 11, 101, 303, 607, 907, 1009, 2027, 8191, 9973]) {
+  for (const seed of saveForOpening ? [101] : [1, 11, 101, 303, 607, 907, 1009, 2027, 8191, 9973]) {
     for (const [index, opponent] of opponents.entries()) {
       const context = `${name}, seed ${seed}, vs ${opponent.name}`;
       const battle = new Battle({
@@ -81,8 +92,8 @@ for (const {
         enemyDeck: [...opponent.deck],
       });
       while (!battle.winner && battle.tick < limit) {
-        if (battle.tick % 42 === 0) deploy(battle, "blue", 0);
-        if (!ai && battle.tick % 42 === 21) deploy(battle, "red", 1);
+        if (battle.tick % 42 === 0) deploy(battle, "blue", 0, saveForOpening);
+        if (!ai && battle.tick % 42 === 21) deploy(battle, "red", 1, saveForOpening);
         battle.step();
         if (battle.tick % 30 === 0) {
           for (const { elixir } of Object.values(battle.players)) {
@@ -113,16 +124,18 @@ for (const {
       const replay = new Battle({ replay: battle.exportReplay() });
       while (!replay.winner && replay.tick < battle.tick) replay.step();
       for (const field of [
+        "actions",
         "tick",
+        "players",
+        "entities",
+        "projectiles",
+        "areas",
         "winner",
         "reason",
-        "entities",
-        "players",
-        "areas",
-        "projectiles",
         "events",
         "audioEvents",
       ]) {
+        digest?.update(JSON.stringify(battle[field]));
         assert.deepEqual(
           replay[field],
           battle[field],
@@ -136,11 +149,11 @@ for (const {
     }
   }
 }
-assert.equal(
-  cards.size,
-  Object.keys(CARD_MAP).filter(isPlayableCard).length,
-  "all playable cards played",
+assert.deepEqual(
+  Object.keys(CARD_MAP).filter(id => isPlayableCard(id) && !cards.has(id)),
+  [],
+  "missing playable cards",
 );
 console.log(
-  JSON.stringify({ games, ticks, actions, cardsPlayed: cards.size, endings }),
+  JSON.stringify({ games, ticks, actions, cardsPlayed: cards.size, endings, sha256: digest?.digest("hex") }),
 );

@@ -1,11 +1,11 @@
 import * as T from "three";
-import { limitTexture, loadLimited } from "./texture";
+import { AssetQueue, prepareAtlas } from "./texture";
 import type { Entity, Team } from "../game/engine";
 import { makeMaterial, spriteGeometry } from "./sprites";
 import type { SpriteAsset, SpriteData } from "./sprites";
 import type { AnimationClip } from "./animation";
 import { KING_ACTIVATION_TIME } from "../game/combat";
-import xBow from "../game/x-bow-data.json" with { type: "json" };
+import { deploymentTime } from "../game/deployment";
 import elixirCollector from "../game/elixir-collector-data.json" with { type: "json" };
 
 export interface BuildingSprite {
@@ -30,7 +30,7 @@ export interface BuildingSprite {
     frontFrame: number;
   };
 }
-const ALL_BUILDINGS = [
+export const LIVE_BUILDINGS = [
   "king",
   "cannon",
   "tesla",
@@ -41,7 +41,6 @@ const ALL_BUILDINGS = [
   "elixir-collector",
   "goblin-hut",
   "tombstone",
-  "furnace",
   "barbarian-hut",
 ] as const;
 
@@ -49,104 +48,80 @@ export class BuildingLibrary {
   assets = new Map<string, SpriteAsset>();
   private princessAsset?: SpriteAsset;
   private loader = new T.TextureLoader();
-  private inFlight = new Map<string, Promise<void>>();
+  private readonly loads: AssetQueue<string>;
   private disposed = false;
-  constructor(private readonly textureLimit = Infinity) {}
-  async load(ids: readonly string[] = ALL_BUILDINGS, onLoaded?: (id: string) => void) {
-    const pending: string[] = [];
-    const waitExisting: Promise<void>[] = [];
-    for (let i = 0; i < ids.length; i++) {
-      const id = ids[i];
-      if (this.assets.has(id)) continue;
-      const existing = this.inFlight.get(id);
-      if (existing) {
-        waitExisting.push(existing);
-        continue;
+  constructor(private readonly textureLimit = Infinity) {
+    this.loads = new AssetQueue(Number.isFinite(textureLimit) ? 3 : 6);
+  }
+  private async loadOne(id: string, onLoaded?: (id: string) => void) {
+    if (this.disposed || this.assets.has(id)) return;
+    try {
+      const response = await fetch(
+        `${import.meta.env.BASE_URL}assets/buildings/${id}.json`,
+      );
+      if (!response.ok) throw new Error(`Missing building ${id}`);
+      const data: SpriteData = await response.json();
+      if (this.disposed) return;
+      const textures = await Promise.all(
+        data.textures.map((t) =>
+          this.loader.loadAsync(
+            `${import.meta.env.BASE_URL}assets/buildings/${t.file}`,
+          ),
+        ),
+      );
+      if (this.disposed) {
+        for (const texture of textures) texture.dispose();
+        return;
       }
-      pending.push(id);
-    }
-    const loadOne = (id: string) => {
-      const existing = this.inFlight.get(id);
-      if (existing) return existing;
-      const task = (async () => {
-        try {
-          const response = await fetch(
-            `${import.meta.env.BASE_URL}assets/buildings/${id}.json`,
-          );
-          if (!response.ok) throw new Error(`Missing building ${id}`);
-          const data: SpriteData = await response.json();
-          if (this.disposed) return;
-          const textures = await Promise.all(
-            data.textures.map((t) =>
-              this.loader.loadAsync(
-                `${import.meta.env.BASE_URL}assets/buildings/${t.file}`,
-              ),
-            ),
-          );
-          if (this.disposed) {
-            for (const texture of textures) texture.dispose();
-            return;
-          }
-          for (const texture of textures) {
-            limitTexture(texture, this.textureLimit);
-            texture.colorSpace = T.SRGBColorSpace;
-            texture.minFilter = texture.magFilter = T.LinearFilter;
-            texture.generateMipmaps = false;
-          }
-          this.assets.set(id, {
-            data,
-            textures,
-            // SC buildings include a ground footprint below their authored
-            // pivot. Composite the full billboard above opaque terrain; Three
-            // still sorts these transparent sprites by their arena position.
-            materials: textures.map((texture) => {
-              const material = makeMaterial(texture);
-              material.depthTest = false;
-              return material;
-            }),
-            geometry: new Map(),
-            scale:
-              (id === "king"
-                ? 3.5
-                : id === "mortar"
+      for (const texture of textures) prepareAtlas(texture, this.textureLimit);
+      this.assets.set(id, {
+        data,
+        textures,
+        // SC buildings include a ground footprint below their authored
+        // pivot. Composite the full billboard above opaque terrain; Three
+        // still sorts these transparent sprites by their arena position.
+        materials: textures.map((texture) => {
+          const material = makeMaterial(texture);
+          material.depthTest = false;
+          return material;
+        }),
+        geometry: new Map(),
+        scale:
+          (id === "king"
+            ? 3.5
+            : id === "mortar"
+              ? 2.8
+              : id === "bomb-tower"
+                ? 2.5
+                : id === "x-bow"
                   ? 2.8
-                  : id === "bomb-tower"
+                  : id === "elixir-collector"
                     ? 2.5
-                    : id === "x-bow"
-                      ? 2.8
-                      : id === "elixir-collector"
-                        ? 2.5
-                        : id === "goblin-hut"
+                    : id === "goblin-hut"
+                      ? 2.5
+                      : id === "tombstone"
+                        ? 2.3
+                        : id === "furnace"
                           ? 2.5
-                          : id === "tombstone"
-                            ? 2.3
-                            : id === "furnace"
-                              ? 2.5
-                              : id === "barbarian-hut"
-                                ? 2.7
-                                : id === "inferno-tower"
-                                  ? 2.4
-                                  : 2.2) /
-              (data.bounds[2] - data.bounds[0]),
-          });
-          onLoaded?.(id);
-        } catch (error) {
-          console.warn(`Using static building artwork for ${id}`, error);
-        } finally {
-          this.inFlight.delete(id);
-        }
-      })();
-      this.inFlight.set(id, task);
-      return task;
-    };
-    await Promise.all([
-      ...waitExisting,
-      loadLimited(
-        pending,
-        Number.isFinite(this.textureLimit) ? 3 : 6,
-        (id) => loadOne(id),
-      ),
-    ]);
+                          : id === "barbarian-hut"
+                            ? 2.7
+                            : id === "inferno-tower"
+                              ? 2.4
+                              : 2.2) /
+          (data.bounds[2] - data.bounds[0]),
+      });
+      onLoaded?.(id);
+    } catch (error) {
+      console.warn(`Using static building artwork for ${id}`, error);
+    }
+  }
+  async load(ids: Iterable<string> = LIVE_BUILDINGS, onLoaded?: (id: string) => void) {
+    const pending: Promise<void>[] = [];
+    for (const id of ids) {
+      if (!this.assets.has(id))
+        pending.push(this.loads.request(id, () => this.loadOne(id, onLoaded)));
+    }
+    await Promise.all(pending);
   }
   make(id: string, team: Team): BuildingSprite | null {
     let asset = this.assets.get(id === "princess" ? "king" : id);
@@ -259,6 +234,7 @@ export class BuildingLibrary {
     target: { x: number; y: number } | undefined,
     camera: T.Camera,
     time = 0,
+    version?: number,
   ) {
     if ((e.card === "cannon" || e.card === "x-bow") && target) {
       const angle = Math.atan2(target.x - e.x, -(target.y - e.y));
@@ -391,8 +367,7 @@ export class BuildingLibrary {
       q.copy(cq);
     const scale =
       e.deploy > 0
-        ? Math.max(0.05, 1 - e.deploy / (e.card === "mortar" ? 4 :
-          e.card === "x-bow" ? xBow.deployTime : 1))
+        ? Math.max(0.05, 1 - e.deploy / (e.card === "tower" ? 1 : deploymentTime(e.card, version)))
         : 1;
     const sx = sprite.mesh.scale.x < 0 ? -scale : scale;
     if (

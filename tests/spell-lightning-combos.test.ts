@@ -96,7 +96,7 @@ describe("spells that redirect active Lightning", () => {
     expect(battle.play("red", 0, king.x, king.y).ok).toBe(true);
     step(battle, 8);
     expect(blocker.hp).toBe(0);
-    expect(king.hp).toBe(3);
+    expect(king.hp).toBe(32);
     expect(battle.winner).toBeNull();
   });
 
@@ -125,8 +125,8 @@ describe("spells that redirect active Lightning", () => {
     expect(battle.winner).toBe("red");
   });
 
-  it("uses the ordinary AI timer to combine its newly drawn Zap with Lightning", () => {
-    const b = new Battle({ seed: 8, ai: true });
+  it.each(["classic", "double"] as const)("respects the %s draw time for a Zap and Lightning combo", (mode) => {
+    const b = new Battle({ seed: 8, ai: true, mode });
     for (const e of b.entities) e.active = false;
     const king = b.entities.find((e) => e.team === "blue" && e.king)!;
     king.hp = 80;
@@ -188,7 +188,7 @@ describe("spells that redirect active Lightning", () => {
   it("preserves ordinary Princess finishers before the regulation clock matters", () => {
     const { battle } = setup(7 / 30);
     const princess = battle.entities.find((e) => e.team === "blue" && !e.king)!;
-    princess.hp = 50;
+    princess.hp = 48;
     expect(forecast(battle).tracksCrowns).toBe(false);
     think(battle);
     expect(battle.actions.at(-1)?.card).toBe("zap");
@@ -316,7 +316,7 @@ describe("spells that redirect active Lightning", () => {
     expect(battle.play("red", 0, king.x, king.y).ok).toBe(true);
     step(battle, 8);
     expect(king.hp).toBeCloseTo(
-      1000 - 77 - 552,
+      1000 - 48 - 552,
     );
     expect(battle.winner).toBeNull();
   });

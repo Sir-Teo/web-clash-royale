@@ -1,22 +1,36 @@
+import defense from "./apk-defense-settings.json" with { type: "json" };
+import { attackRadius } from "./attack-range";
+import bottle from "./apk-rage-settings.json" with { type: "json" };
+import special from "./apk-special-settings.json" with { type: "json" };
+import death from "./apk-death-settings.json" with { type: "json" };
+import melee from "./apk-charge-settings.json" with { type: "json" };
+import troops from "./apk-troop-settings.json" with { type: "json" };
+import squad from "./apk-musketeers-settings.json" with { type: "json" };
+import mobileFurnace from "./apk-furnace-settings.json" with { type: "json" };
+import spirit from "./apk-spirit-settings.json" with { type: "json" };
 import data from "./combat-data.json" with { type: "json" };
 import settings from "./combat-settings.json" with { type: "json" };
 import heal from "./heal-data.json" with { type: "json" };
-import rocket from "./rocket-data.json" with { type: "json" };
+export { directSpellFlight } from "./direct-spells";
 import guards from "./guards-data.json" with { type: "json" };
 import darkPrince from "./dark-prince-data.json" with { type: "json" };
 import freeze from "./freeze-data.json" with { type: "json" };
 import rage from "./rage-data.json" with { type: "json" };
 import lumberjack from "./lumberjack-data.json" with { type: "json" };
 import type { CardId } from "./cards";
-import type { AreaEffect, Entity, Point, Team } from "./engine";
+import type { AreaEffect, Entity } from "./engine";
 
-export const COMBAT_STEP = 1 / 30;
+import apk from "./apk-card-settings.json" with { type: "json" };
+import production from "./apk-production-settings.json" with { type: "json" };
+import { indexRules, APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, DEFENSE_RULES, CURRENT_RULES, COMBAT_STEP } from "./match-pacing";
+export { COMBAT_STEP };
 export const LEVEL_DURATION_RULES = 66;
 
 export function leveledAreaDuration(
   card: "freeze" | "rage" | "lumberjack",
-  rulesVersion = LEVEL_DURATION_RULES,
+  rulesVersion = CURRENT_RULES,
 ) {
+  if (card !== "freeze" && rulesVersion >= RAGE_RULES) return bottle.durations[card];
   const rules = card === "freeze" ? freeze : card === "rage" ? rage : lumberjack.deathBottle;
   // The normalized roster is level 11; Epic starts at 6 and Legendary at 9.
   const upgrades = card === "lumberjack" ? 11 - 9 : 11 - 6;
@@ -54,50 +68,87 @@ const TRAITS_BY_KEY = data as Record<string, CombatTraits>;
 const KING_TOWER_TRAITS = TRAITS_BY_KEY["king-tower"];
 const PRINCESS_TOWER_TRAITS = TRAITS_BY_KEY["princess-tower"];
 
-export function combatTraits(e: Pick<Entity, "card" | "king">): CombatTraits {
-  if (e.card === "tower")
-    return e.king ? KING_TOWER_TRAITS : PRINCESS_TOWER_TRAITS;
-  return TRAITS_BY_KEY[e.card];
+function withTimings(
+  traits: Record<string, CombatTraits>,
+  timings: Record<string, { windup: number; projectileSpeed?: number; sight?: number; ignoresKnockback?: boolean }>,
+) {
+  const result = { ...traits };
+  for (const [id, timing] of Object.entries(timings)) {
+    const base = traits[id];
+    result[id] = {
+      ...base,
+      windup: timing.windup,
+      sight: timing.sight ?? base.sight,
+      ignoresKnockback: timing.ignoresKnockback ?? base.ignoresKnockback,
+      projectile: base.projectile && timing.projectileSpeed !== undefined
+        ? { ...base.projectile, speed: timing.projectileSpeed }
+        : base.projectile,
+    };
+  }
+  return result;
+}
+const rules69Traits = withTimings(TRAITS_BY_KEY, apk.combat);
+rules69Traits["skeleton-army"] = rules69Traits.skeletons;
+const productionTraits = withTimings(rules69Traits, production.combat);
+const rules71Traits: Record<string, CombatTraits> = { ...productionTraits, heal: spirit.combat };
+const rules72Traits: Record<string, CombatTraits> = { ...rules71Traits, furnace: mobileFurnace.combat };
+
+/** Lock the mode until the next attack or a change of target after stun. */
+export function beginSquadAttack(e: Entity, target: Entity) {
+  // Match ordinary reach geometry for the package target_in_range filter.
+  const reach = squad.melee.range + attackRadius(e) + target.radius;
+  const dx = target.x - e.x, dy = target.y - e.y;
+  e.melee = !target.air && dx * dx + dy * dy <= reach * reach ? true : undefined;
+  return e.melee ? squad.melee.damage : e.damage;
 }
 
-// Distances in these historical tables use 1,000 units per tile; speeds use 60.
-// Preserve curated level-11 damage/health/intervals while reconstructing timing.
-export const FIREBALL_SPEED = 600 / 60;
-export const FIREBALL_KNOCKBACK = 1800 / 1000;
-export const ARROWS_SPEED = 800 / 60;
-export const SPELL_CROWN_TOWER_DAMAGE_FRACTION = 0.3;
-export const ARROWS_WAVES = 3;
-export const ARROWS_WAVE_GAP = 0.2;
+const squadTraits = squad.members.map(member => ({ ...squad.combat, windup: member.windup }));
+const rules73Traits: Record<string, CombatTraits> = { ...rules72Traits, "three-musketeers": squadTraits[0] };
+const rules74Traits = withTimings(rules73Traits, troops.combat);
+rules74Traits["minion-horde"] = rules74Traits.minions;
+rules74Traits["goblin-gang"] = rules74Traits.goblins;
+const rules75Traits = withTimings(rules74Traits, melee.combat);
+const rules76Traits = withTimings(rules75Traits, death.combat);
+const rules77Traits = withTimings(rules76Traits, special.combat);
+const rules78Traits = withTimings(rules77Traits, bottle.combat);
+const liveTraits = withTimings(rules78Traits, defense.combat);
+
+const traitsByVersion = indexRules(TRAITS_BY_KEY, {
+  [APK_CARD_RULES]: rules69Traits,
+  [PRODUCTION_RULES]: productionTraits,
+  [SPIRIT_RULES]: rules71Traits,
+  [FURNACE_RULES]: rules72Traits,
+  [SQUAD_RULES]: rules73Traits,
+  [TROOP_RULES]: rules74Traits,
+  [CHARGE_RULES]: rules75Traits,
+  [DEATH_RULES]: rules76Traits,
+  [SPECIAL_RULES]: rules77Traits,
+  [RAGE_RULES]: rules78Traits,
+  [DEFENSE_RULES]: liveTraits,
+});
+
+// Barrel uses Goblin. The hand and Gang use Goblin_Stab with a different load time.
+const barrelGoblin = { ...rules69Traits.goblins, windup: apk.barrel.windup };
+export function combatTraits(e: Pick<Entity, "card" | "king" | "barrelGoblin" | "squadSlot">, version = CURRENT_RULES): CombatTraits {
+  if (e.barrelGoblin && version >= APK_CARD_RULES) return barrelGoblin;
+  if (e.card === "tower")
+    return e.king ? KING_TOWER_TRAITS : PRINCESS_TOWER_TRAITS;
+  if (e.squadSlot !== undefined && version >= SQUAD_RULES) return squadTraits[e.squadSlot];
+  return (traitsByVersion[version] ?? liveTraits)[e.card];
+}
+
 export const KING_ACTIVATION_TIME = settings.kingActivationSeconds;
 // The level-11 Rare conversion, rounded once per source healing tick.
 export const HEAL_PER_TICK = Math.round(
   ((heal.sourceHealPerSecond * 1152) / 450) * heal.healInterval,
 );
 
+const oldShields = {
+  "dark-prince": Math.round(darkPrince.sourceShieldHitpoints * 1.1 ** 5),
+  guards: Math.round(guards.sourceShieldHitpoints * 1.1 ** 5),
+};
 /** Starting shields are separate from troop body health. */
-export function cardShieldHitpoints(id: CardId): number {
-  if (id === "dark-prince")
-    return Math.round(darkPrince.sourceShieldHitpoints * 1.1 ** 5);
-  if (id === "guards")
-    return Math.round(guards.sourceShieldHitpoints * 1.1 ** 5);
-  return 0;
-}
-
-/** Current-rule direct spell travel, shared by casting and AI timing. */
-export function directSpellFlight(card: CardId, team: Team, point: Point) {
-  const origin = { x: 9, y: team === "blue" ? 30 : 2 };
-  const speed =
-    card === "rocket"
-      ? rocket.speed
-      : card === "fireball"
-        ? FIREBALL_SPEED
-        : ARROWS_SPEED;
-  const duration =
-    card === "zap"
-      ? 0.15
-      : Math.max(
-          COMBAT_STEP,
-          Math.hypot(origin.x - point.x, origin.y - point.y) / speed,
-        );
-  return { origin, speed, duration };
+export function cardShieldHitpoints(id: CardId, version = CURRENT_RULES): number {
+  if (id !== "dark-prince" && id !== "guards") return 0;
+  return (version >= CHARGE_RULES ? melee.shields : oldShields)[id];
 }

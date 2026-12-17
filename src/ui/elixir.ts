@@ -1,3 +1,4 @@
+import { ELIXIR_EPSILON, MAX_ELIXIR } from "../game/match-pacing";
 import { preloadNativeImages } from "./native-assets";
 import {
   freezeNativeArtwork,
@@ -6,6 +7,13 @@ import {
   type NativeData,
 } from "./native";
 import { setAttribute, setText } from "./dom";
+
+// Match the tolerance used by Battle.play at exact regeneration boundaries.
+export function displayElixir(value: number) {
+  const clamped = Math.max(0, Math.min(MAX_ELIXIR, value));
+  const next = Math.ceil(clamped);
+  return clamped + ELIXIR_EPSILON >= next ? next : clamped;
+}
 
 export interface ElixirSpend {
   time: number;
@@ -28,7 +36,7 @@ export class ElixirFeedback {
     this.multiplier = multiplier;
     this.gain = this.rateStart = null;
     this.pulse = null;
-    this.fullSince = value >= 10 ? time : null;
+    this.fullSince = value >= MAX_ELIXIR ? time : null;
     this.spends = [];
   }
   spend(cost: number, time: number, after: number) {
@@ -39,7 +47,7 @@ export class ElixirFeedback {
     if (time < this.time) this.reset(time, value, multiplier);
     if (time > this.time && Math.floor(value) > Math.floor(this.value))
       this.gain = this.pulse = time;
-    if (value >= 10) this.fullSince ??= time;
+    if (value >= MAX_ELIXIR) this.fullSince ??= time;
     else this.fullSince = null;
     if (multiplier !== this.multiplier) this.rateStart = time;
     this.time = time;
@@ -220,13 +228,13 @@ export class NativeElixir {
     this.invalidateCache();
     this.host.style.aspectRatio = `${this.trackWidth + 54} / 62`;
     this.host.style.setProperty("--elixir-total", String(this.trackWidth + 54));
-    this.host.style.setProperty("--elixir-unit", String(this.trackWidth / 10));
+    this.host.style.setProperty("--elixir-unit", String(this.trackWidth / MAX_ELIXIR));
     this.bar.querySelector("svg")?.setAttribute("viewBox", this.viewBox);
     if (!this.data) return;
     // Native placeholders receive layout dimensions from the game client.
     this.groups("bar_bg", "transform", `scale(${this.trackWidth / 400} 1)`);
     this.groups("", "transform", `translate(${this.trackWidth - 400} 0)`);
-    for (let i = 1; i < 10; i++) {
+    for (let i = 1; i < MAX_ELIXIR; i++) {
       const part = this.data.clips.elixir_bar.frames[0].find(
         (p) => p.binding === `d${i}`,
       )!;
@@ -289,7 +297,7 @@ export class NativeElixir {
   }
   reset(time = 0, value = 5, multiplier = 1) {
     this.invalidateCache();
-    this.feedback.reset(time, value, multiplier);
+    this.feedback.reset(time, displayElixir(value), multiplier);
     if (this.floatCount > 0) {
       this.floats.replaceChildren();
       this.floatCount = 0;
@@ -315,7 +323,7 @@ export class NativeElixir {
       }
       this.pendingTrackWidth = null;
     }
-    value = Math.max(0, Math.min(10, value));
+    value = displayElixir(value);
     if (
       time === this.lastTime &&
       value === this.lastValue &&
@@ -346,13 +354,13 @@ export class NativeElixir {
       this.lastValueNow = valueNow;
     }
     if (integerChanged || multChanged || costChanged) {
-      const valueText = `${integer} of 10 elixir, ${multiplier} times regeneration${selectedCost !== null ? `, selected card costs ${selectedCost}` : ""}`;
+      const valueText = `${integer} of ${MAX_ELIXIR} elixir, ${multiplier} times regeneration${selectedCost !== null ? `, selected card costs ${selectedCost}` : ""}`;
       if (valueText !== this.lastValueText) {
         this.host.setAttribute("aria-valuetext", valueText);
         this.lastValueText = valueText;
       }
     }
-    const full = value >= 10;
+    const full = value >= MAX_ELIXIR;
     if (full !== this.lastFull) {
       this.host.classList.toggle("full", full);
       this.lastFull = full;
@@ -381,7 +389,7 @@ export class NativeElixir {
       if (multChanged) setText(this.rate, `${multiplier}×`);
       return;
     }
-    const unit = this.trackWidth / 10;
+    const unit = this.trackWidth / MAX_ELIXIR;
     const total = this.trackWidth + 54;
     const width = value * unit;
     if (width !== this.lastBarWidth) {
@@ -434,7 +442,7 @@ export class NativeElixir {
       this.setGroupAttr(this.ghostGroups, "opacity", "0");
       this.lastGhostOpacity = "0";
     }
-    const cost = Math.max(0, Math.min(10, selectedCost ?? 0));
+    const cost = Math.max(0, Math.min(MAX_ELIXIR, selectedCost ?? 0));
     const reqHidden = !cost;
     if (reqHidden !== this.lastReqHidden) {
       this.requirement.classList.toggle("hidden", reqHidden);
@@ -556,4 +564,4 @@ export class NativeElixir {
     }
   }
 }
-export const elixirMarkup = `<div class="elixir-hud" id="elixir-hud" role="meter" aria-label="Elixir" aria-valuemin="0" aria-valuemax="10" aria-valuenow="5"><span id="elixir-number">5</span><div class="elixir-art" aria-hidden="true"></div><div class="elixir-glints" aria-hidden="true"><div class="elixir-tip hidden"></div><div class="elixir-flow hidden"></div></div><div class="elixir-requirement hidden" aria-hidden="true"></div><div class="elixir-gain hidden" aria-hidden="true"></div><div class="elixir-floats" aria-hidden="true"></div><div class="elixir-warning hidden" aria-hidden="true"></div><div id="elixir-rate" class="native-elixir-rate hidden" aria-label="Elixir regeneration"></div></div>`;
+export const elixirMarkup = `<div class="elixir-hud" id="elixir-hud" role="meter" aria-label="Elixir" aria-valuemin="0" aria-valuemax="${MAX_ELIXIR}" aria-valuenow="5"><span id="elixir-number">5</span><div class="elixir-art" aria-hidden="true"></div><div class="elixir-glints" aria-hidden="true"><div class="elixir-tip hidden"></div><div class="elixir-flow hidden"></div></div><div class="elixir-requirement hidden" aria-hidden="true"></div><div class="elixir-gain hidden" aria-hidden="true"></div><div class="elixir-floats" aria-hidden="true"></div><div class="elixir-warning hidden" aria-hidden="true"></div><div id="elixir-rate" class="native-elixir-rate hidden" aria-label="Elixir regeneration"></div></div>`;

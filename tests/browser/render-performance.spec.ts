@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { expectedAnimations, expectedBuildings, expectedEffects } from "./native-assets";
+import { expectedAnimations, expectedEffects } from "./native-assets";
 import sharp from "sharp";
 
 test("cold production startup requests the renderer before main finishes loading", async ({
@@ -103,10 +103,10 @@ test("battle scenery stays batched after native assets load", async ({ page }) =
   await expect(page.locator("#battle-button")).toBeVisible({ timeout: 60000 });
   await expect.poll(async () => {
     const state = await page.evaluate(() => (window as any).__arena.state);
-    return [state.loadedAnimations, state.loadedBuildings, state.loadedEffects];
+    return [state.matchArt.missingAnimations.length, state.matchArt.missingBuildings.length, state.loadedEffects];
   }, { timeout: 120000 }).toEqual([
-    expectedAnimations,
-    expectedBuildings,
+    0,
+    0,
     expectedEffects,
   ]);
   await page.locator("#battle-button").click();

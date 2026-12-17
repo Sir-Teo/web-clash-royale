@@ -1,0 +1,49 @@
+{
+  "maxElixir": 10,
+  "timelines": {
+    "Default": {
+      "regulation": 180,
+      "overtime": 120,
+      "start": 6,
+      "phases": [
+        {
+          "seconds": 120,
+          "fullBarMs": 28000,
+          "multiplier": 1,
+          "drawMs": 1000
+        },
+        {
+          "seconds": 120,
+          "fullBarMs": 14000,
+          "multiplier": 2,
+          "drawMs": 500
+        },
+        {
+          "seconds": 60,
+          "fullBarMs": 9300,
+          "multiplier": 3,
+          "drawMs": 350
+        }
+      ]
+    },
+    "DoubleElixir": {
+      "regulation": 180,
+      "overtime": 120,
+      "start": 0,
+      "phases": [
+        {
+          "seconds": 300,
+          "fullBarMs": 14000,
+          "multiplier": 2,
+          "drawMs": 500
+        }
+      ]
+    }
+  },
+  "omitFromStartingHand": [
+    "elixir-collector",
+    "mirror"
+  ],
+  "reactionCooldownMs": 2000,
+  "reactionSoundCooldownMs": 3000
+}

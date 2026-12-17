@@ -78,7 +78,7 @@ describe("AI damaging spell targets", () => {
   it.each(["fireball", "arrows", "zap", "rocket"] as const)(
     "uses %s's actual Crown Tower damage to identify a lethal target",
     (card) => {
-      const damage = Math.ceil(CARD_MAP[card].damage * 40 / 100);
+      const damage = { fireball: 159, arrows: 75, rocket: 342, zap: 48 }[card];
       expect(
         damageSpellTarget(card, "red", [tower(damage)])?.lethalTower,
       ).toBeDefined();
@@ -110,7 +110,7 @@ describe("AI damaging spell targets", () => {
     });
   });
   it("reserves incoming blasts, including Arrows waves, without counting enemy or expired shots", () => {
-    const target = tower(500);
+    const target = tower(300);
     expect(
       damageSpellTarget(
         "rocket",
@@ -250,7 +250,7 @@ describe("AI damaging spell targets", () => {
   });
   it("uses the cheaper lethal spell when several spells can finish the same tower", () => {
     const b = new Battle({ seed: 17, ai: false });
-    b.entities.find((e) => e.team === "blue" && !e.king)!.hp = 50;
+    b.entities.find((e) => e.team === "blue" && !e.king)!.hp = 48;
     b.players.red.hand = ["rocket", "fireball", "arrows", "zap"];
     b.players.red.elixir = 10;
     think(b);

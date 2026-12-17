@@ -43,6 +43,10 @@ describe("native deployment effects", () => {
         expect(effect).toBeUndefined();
         continue;
       }
+      if (card.id === "heal") {
+        expect(effect).toBe("deploy:ice-spirit");
+        continue;
+      }
       const id = card.id as keyof typeof definitions.deployments;
       expect(effect).toBe(`deploy:${id}`);
       const row = rows.find((r: any) => r.Name === profiles[id].source)!;
@@ -171,11 +175,11 @@ describe("native deployment effects", () => {
     play(battle, "witch");
     cursor.reset(battle.audioEvents);
     const births: ReturnType<NativeDeploymentEffects["consume"]> = [];
-    while (births.length < 3 && battle.time < 10) {
+    while (births.length < 4 && battle.time < 10) {
       battle.step();
       births.push(...cursor.consume(battle.audioEvents, battle.entities, battle.seed, battle.time));
     }
-    expect(births).toHaveLength(3);
+    expect(births).toHaveLength(4);
     expect(births.every((b) => b.effect === "deploy:skeletons")).toBe(true);
     for (const birth of births)
       expect(destructionPlan(birth.effect, birth.seed, birth.team)).toEqual([]);

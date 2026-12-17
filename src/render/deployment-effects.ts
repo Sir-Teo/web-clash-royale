@@ -1,3 +1,4 @@
+import { CURRENT_RULES, FURNACE_RULES } from "../game/match-pacing";
 import type { CombatAudioEvent } from "../game/combat-audio-events";
 import type { Entity, Point, Team } from "../game/engine";
 import { deploymentEffect } from "./destruction";
@@ -25,6 +26,7 @@ export class NativeDeploymentEffects {
     entities: readonly Entity[],
     seed: number,
     now: number,
+    version = CURRENT_RULES,
   ): DeploymentBurst[] {
     const len = events.length;
     if (len === 0 || events[len - 1].id <= this.cursor)
@@ -35,7 +37,8 @@ export class NativeDeploymentEffects {
       if (event.id <= this.cursor) continue;
       this.cursor = event.id;
       if (event.phase !== "spawn") continue;
-      const effect = deploymentEffect(event.profile);
+      const effect = deploymentEffect(event.profile === "furnace" && version >= FURNACE_RULES
+        ? "musketeer" : event.profile);
       // Older hosts omit origin. Their still-deploying entity has not moved;
       // beyond that point skip instead of inventing its birth position.
       const actor = event.origin

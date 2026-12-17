@@ -11,6 +11,7 @@ export function minerInterceptTarget(
   entities: readonly Entity[],
   legal: (point: Point) => boolean,
   areas: readonly AreaEffect[] = [],
+  version?: number,
 ): Point | undefined {
   const origin = { x: 9, y: team === "red" ? 3 : 29 };
   // One arena diagonal bounds every legal flight. Scan whole simulation steps
@@ -25,6 +26,7 @@ export function minerInterceptTarget(
       legal,
       areas,
       steps * COMBAT_STEP,
+      version,
     );
     if (!point) continue;
     const arrival = impactSteps(

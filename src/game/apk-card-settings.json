@@ -1,0 +1,395 @@
+{
+  "level": 11,
+  "commonPercent": 256,
+  "cards": {
+    "archers": {
+      "cost": 3,
+      "count": 2
+    },
+    "arrows": {
+      "cost": 3,
+      "count": 1
+    },
+    "baby-dragon": {
+      "cost": 4,
+      "count": 1
+    },
+    "balloon": {
+      "cost": 5,
+      "count": 1
+    },
+    "bandit": {
+      "cost": 3,
+      "count": 1
+    },
+    "barbarian-hut": {
+      "cost": 6,
+      "count": 1
+    },
+    "barbarians": {
+      "cost": 5,
+      "count": 5,
+      "hp": 716,
+      "damage": 192,
+      "interval": 1.4,
+      "speed": 1.0,
+      "range": 0.7
+    },
+    "bats": {
+      "cost": 2,
+      "count": 5
+    },
+    "battle-ram": {
+      "cost": 4,
+      "count": 1
+    },
+    "bomb-tower": {
+      "cost": 4,
+      "count": 1
+    },
+    "bomber": {
+      "cost": 2,
+      "count": 1,
+      "splash": 1.5,
+      "hp": 304,
+      "damage": 212,
+      "interval": 1.8,
+      "speed": 1.0,
+      "range": 4.5
+    },
+    "bowler": {
+      "cost": 5,
+      "count": 1
+    },
+    "cannon": {
+      "cost": 3,
+      "count": 1
+    },
+    "clone": {
+      "cost": 3,
+      "count": 1
+    },
+    "dark-prince": {
+      "cost": 4,
+      "count": 1
+    },
+    "dart-goblin": {
+      "cost": 3,
+      "count": 1
+    },
+    "electro-wizard": {
+      "cost": 4,
+      "count": 1
+    },
+    "elite-barbarians": {
+      "cost": 6,
+      "count": 2
+    },
+    "elixir-collector": {
+      "cost": 6,
+      "count": 1
+    },
+    "executioner": {
+      "cost": 5,
+      "count": 1
+    },
+    "fire-spirits": {
+      "cost": 1,
+      "count": 1,
+      "splash": 2.3,
+      "hp": 215,
+      "damage": 215,
+      "interval": 0.3,
+      "speed": 2.0,
+      "range": 2.5
+    },
+    "fireball": {
+      "cost": 4,
+      "count": 1
+    },
+    "freeze": {
+      "cost": 4,
+      "count": 1
+    },
+    "furnace": {
+      "cost": 4,
+      "count": 1
+    },
+    "giant": {
+      "cost": 5,
+      "count": 1
+    },
+    "giant-skeleton": {
+      "cost": 6,
+      "count": 1
+    },
+    "goblin-barrel": {
+      "cost": 3,
+      "count": 1
+    },
+    "goblin-gang": {
+      "cost": 3,
+      "count": 6
+    },
+    "goblin-hut": {
+      "cost": 4,
+      "count": 1
+    },
+    "goblins": {
+      "cost": 2,
+      "count": 4,
+      "hp": 202,
+      "damage": 125,
+      "interval": 1.1,
+      "speed": 2.0,
+      "range": 0.5
+    },
+    "golem": {
+      "cost": 8,
+      "count": 1
+    },
+    "graveyard": {
+      "cost": 5,
+      "count": 1
+    },
+    "guards": {
+      "cost": 3,
+      "count": 3
+    },
+    "hog-rider": {
+      "cost": 4,
+      "count": 1
+    },
+    "ice-golem": {
+      "cost": 2,
+      "count": 1
+    },
+    "ice-spirit": {
+      "cost": 1,
+      "count": 1
+    },
+    "ice-wizard": {
+      "cost": 3,
+      "count": 1
+    },
+    "inferno-dragon": {
+      "cost": 4,
+      "count": 1
+    },
+    "inferno-tower": {
+      "cost": 5,
+      "count": 1
+    },
+    "knight": {
+      "cost": 3,
+      "count": 1
+    },
+    "lava-hound": {
+      "cost": 7,
+      "count": 1
+    },
+    "lightning": {
+      "cost": 6,
+      "count": 1
+    },
+    "log": {
+      "cost": 2,
+      "count": 1
+    },
+    "lumberjack": {
+      "cost": 4,
+      "count": 1
+    },
+    "mega-minion": {
+      "cost": 3,
+      "count": 1
+    },
+    "miner": {
+      "cost": 3,
+      "count": 1
+    },
+    "mini-pekka": {
+      "cost": 4,
+      "count": 1
+    },
+    "minion-horde": {
+      "cost": 5,
+      "count": 6
+    },
+    "minions": {
+      "cost": 3,
+      "count": 3
+    },
+    "mirror": {
+      "cost": 1,
+      "count": 1
+    },
+    "mortar": {
+      "cost": 4,
+      "count": 1
+    },
+    "musketeer": {
+      "cost": 4,
+      "count": 1
+    },
+    "night-witch": {
+      "cost": 4,
+      "count": 1
+    },
+    "pekka": {
+      "cost": 7,
+      "count": 1
+    },
+    "poison": {
+      "cost": 4,
+      "count": 1
+    },
+    "prince": {
+      "cost": 5,
+      "count": 1
+    },
+    "princess": {
+      "cost": 3,
+      "count": 1
+    },
+    "rage": {
+      "cost": 2,
+      "count": 1
+    },
+    "rocket": {
+      "cost": 6,
+      "count": 1
+    },
+    "royal-giant": {
+      "cost": 6,
+      "count": 1
+    },
+    "skeleton-army": {
+      "cost": 3,
+      "count": 15
+    },
+    "skeletons": {
+      "cost": 1,
+      "count": 3,
+      "hp": 81,
+      "damage": 81,
+      "interval": 1.1,
+      "speed": 1.5,
+      "range": 0.5
+    },
+    "sparky": {
+      "cost": 6,
+      "count": 1
+    },
+    "spear-goblins": {
+      "cost": 2,
+      "count": 3,
+      "hp": 133,
+      "damage": 81,
+      "interval": 1.6,
+      "speed": 2.0,
+      "range": 5.0
+    },
+    "tesla": {
+      "cost": 4,
+      "count": 1
+    },
+    "three-musketeers": {
+      "cost": 9,
+      "count": 3
+    },
+    "tombstone": {
+      "cost": 3,
+      "count": 1
+    },
+    "tornado": {
+      "cost": 3,
+      "count": 1
+    },
+    "valkyrie": {
+      "cost": 4,
+      "count": 1
+    },
+    "witch": {
+      "cost": 5,
+      "count": 1
+    },
+    "wizard": {
+      "cost": 5,
+      "count": 1
+    },
+    "x-bow": {
+      "cost": 6,
+      "count": 1
+    },
+    "zap": {
+      "cost": 2,
+      "count": 1
+    }
+  },
+  "combat": {
+    "barbarians": {
+      "windup": 0.4
+    },
+    "bomber": {
+      "windup": 0.2,
+      "projectileSpeed": 6.666666666666667
+    },
+    "fire-spirits": {
+      "windup": 0.2,
+      "projectileSpeed": 6.666666666666667
+    },
+    "goblins": {
+      "windup": 0.6
+    },
+    "skeletons": {
+      "windup": 0.5
+    },
+    "spear-goblins": {
+      "windup": 0.5,
+      "projectileSpeed": 8.333333333333334
+    }
+  },
+  "radii": {
+    "barbarians": 700,
+    "bats": 750,
+    "elite-barbarians": 700,
+    "goblin-gang": 1000,
+    "goblins": 700,
+    "minion-horde": 600,
+    "skeletons": 500,
+    "spear-goblins": 800
+  },
+  "barrel": {
+    "offsets": [
+      [
+        0,
+        -500
+      ],
+      [
+        500,
+        500
+      ],
+      [
+        -500,
+        500
+      ]
+    ],
+    "deploy": 1.1,
+    "windup": 0.3
+  },
+  "musketeers": [
+    [
+      0,
+      -1000
+    ],
+    [
+      -1000,
+      1000
+    ],
+    [
+      1000,
+      1000
+    ]
+  ]
+}

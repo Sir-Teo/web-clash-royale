@@ -1,9 +1,12 @@
+import { CURRENT_RULES, FURNACE_RULES, SPIRIT_RULES, SQUAD_RULES } from "../game/match-pacing";
+import squad from "../game/apk-musketeers-settings.json" with { type: "json" };
 import { isCharging } from "../game/charge";
 import * as T from "three";
-import { limitTexture } from "./texture";
+import { AssetQueue, AtlasLoader } from "./texture";
 import type { CardId } from "../game/cards";
 import type { Entity } from "../game/engine";
-import executioner from "../game/executioner-data.json" with { type: "json" };
+import { specialAttacks } from "../game/special-attacks";
+import effectSheets from "./effect-texture-aliases.json" with { type: "json" };
 import textureAliases from "./texture-aliases.json" with { type: "json" };
 import { selectClip } from "./animation";
 import { hasNativeDeployFilter } from "./deploy-filter";
@@ -22,6 +25,35 @@ interface FramePart {
 // SC1 DisplayObjectInstance values: normal, multiply, screen, additive.
 export const SPRITE_BLENDS = [0, 3, 4, 8] as const;
 export type SpriteId = CardId | "tower-princess" | "dark-prince-shield" | "guards-shield";
+export function troopSpriteId(id: SpriteId, shield?: number | boolean): SpriteId {
+  if (shield) {
+    if (id === "guards") return "guards-shield";
+    if (id === "dark-prince") return "dark-prince-shield";
+  }
+  if (id === "skeleton-army") return "skeletons";
+  if (id === "minion-horde") return "minions";
+  return id;
+}
+
+// Cards whose summons, split forms or riders have independent artwork.
+const extraSprites: Partial<Record<SpriteId, readonly SpriteId[]>> = {
+  "dark-prince": ["dark-prince-shield"],
+  guards: ["guards-shield"],
+  golem: ["golemite"],
+  "lava-hound": ["lava-pup"],
+  "night-witch": ["bats"],
+  witch: ["skeletons"],
+  "battle-ram": ["barbarians"],
+  "barbarian-hut": ["barbarians"],
+  "goblin-hut": ["spear-goblins"],
+  "goblin-gang": ["goblins", "spear-goblins"],
+  "goblin-barrel": ["goblins"],
+  "bomb-tower": ["bomber"],
+  graveyard: ["skeletons"],
+  tombstone: ["skeletons"],
+  furnace: ["fire-spirits"],
+};
+
 export interface SpriteData {
   version: 2;
   textures: { file: string; width: number; height: number }[];
@@ -33,6 +65,7 @@ export interface SpriteData {
   frames: FramePart[][];
 }
 export interface SpriteAsset {
+  firstFrame?: number;
   data: SpriteData;
   textures: T.Texture[];
   materials: T.MeshBasicMaterial[];
@@ -253,7 +286,7 @@ export interface AnimatedSprite {
 }
 export type SpriteState = Pick<
   Entity,
-  "id" | "card" | "team" | "x" | "y" | "attack" | "interval" | "move" | "chargeDistance" | "deploy" | "dash" | "dashCharge"
+  "id" | "card" | "team" | "x" | "y" | "attack" | "interval" | "move" | "chargeDistance" | "deploy" | "dash" | "dashCharge" | "squadSlot" | "melee"
 > & { animationTime?: number };
 const heights: Partial<Record<SpriteId, number>> = {
   knight: 1.65,
@@ -262,6 +295,8 @@ const heights: Partial<Record<SpriteId, number>> = {
   wizard: 1.8,
   "ice-wizard": 1.8,
   "ice-spirit": 1.05,
+  heal: 1.05,
+  furnace: 2.35,
   "fire-spirits": 1.25,
   "ice-golem": 1.75,
   princess: 1.7,
@@ -274,6 +309,7 @@ const heights: Partial<Record<SpriteId, number>> = {
   "lava-pup": 1.3,
   "royal-giant": 2.8,
   musketeer: 1.9,
+  "three-musketeers": 2.45,
   "mini-pekka": 1.75,
   goblins: 1.3,
   "dart-goblin": 1.5,
@@ -306,6 +342,17 @@ const heights: Partial<Record<SpriteId, number>> = {
   balloon: 4,
   "tower-princess": 1.35,
 };
+export const SPRITE_IDS = Object.keys(heights) as readonly SpriteId[];
+
+export function collectSprites(wanted: Set<SpriteId>, id: CardId, version = CURRENT_RULES) {
+  if (id === "heal" && version < SPIRIT_RULES) return;
+  const mapped = id === "three-musketeers" && version < SQUAD_RULES
+    ? "musketeer" : troopSpriteId(id);
+  if (heights[mapped] !== undefined && !(mapped === "furnace" && version < FURNACE_RULES))
+    wanted.add(mapped);
+  const extras = extraSprites[mapped];
+  if (extras) for (const child of extras) wanted.add(child);
+}
 export function makeMaterial(texture: T.Texture) {
   const material = new T.MeshBasicMaterial({
     map: texture,
@@ -709,162 +756,136 @@ export function spriteGeometry(asset: SpriteAsset, index: number) {
   }
   return geometry;
 }
+function textureKey(file: string) {
+  return (textureAliases as Record<string, string>)[file] ?? file;
+}
+
+/** Keep the active match and a bounded set of recently used atlases.
+ * Call only after resetting the scene and settling all outstanding loads.
+ * Shared sheets count once and survive until their last family leaves. */
+export function trimInactiveArt<K>(
+  assets: Map<K, SpriteAsset>,
+  active: ReadonlySet<K>,
+  budget: number,
+  release?: (file: string, texture: T.Texture) => void,
+  pinned?: ReadonlySet<T.Texture>,
+) {
+  const retained = new Set<T.Texture>(pinned);
+  const cold: K[] = [];
+  for (const [id, asset] of assets) {
+    if (!active.has(id)) cold.push(id);
+    else for (const texture of asset.textures) retained.add(texture);
+  }
+  if (!cold.length) return;
+
+  // Keep insertion order as recency between matches. A replay seek with
+  // the same active art never changes which textures can be discarded.
+  for (const id of active) {
+    const asset = assets.get(id);
+    if (!asset) continue;
+    assets.delete(id);
+    assets.set(id, asset);
+  }
+  const evict: K[] = [];
+  for (let i = cold.length - 1; i >= 0; i--) {
+    const id = cold[i], asset = assets.get(id)!;
+    let bytes = 0;
+    for (const texture of asset.textures) {
+      if (retained.has(texture)) continue;
+      const image = texture.image as { width: number; height: number };
+      bytes += image.width * image.height * 4;
+    }
+    if (bytes > budget) {
+      evict.push(id);
+      continue;
+    }
+    budget -= bytes;
+    for (const texture of asset.textures) retained.add(texture);
+  }
+  for (const id of evict) {
+    const asset = assets.get(id)!;
+    assets.delete(id);
+    for (const geometry of asset.geometry.values()) geometry.dispose();
+    for (const material of asset.materials) material.dispose();
+    asset.textures.forEach((texture, i) => {
+      if (retained.has(texture)) return;
+      retained.add(texture);
+      release?.(asset.data.textures[i].file, texture);
+      texture.dispose();
+    });
+    if (asset === lastBytesAsset) lastBytesAsset = lastBytesMeta = null;
+    if (asset.data === lastCompiledData) lastCompiledData = lastCompiledShapes = null;
+  }
+}
+
 export class SpriteLibrary {
   assets = new Map<SpriteId, SpriteAsset>();
-  private loader = new T.TextureLoader();
-  private textureLoads = new Map<string, Promise<T.Texture>>();
-  private assetLoads = new Map<SpriteId, Promise<void>>();
-  private pendingQueue: SpriteId[] = [];
-  private priorityIds: readonly SpriteId[] = [];
+  private readonly atlases: AtlasLoader;
+  private readonly loads: AssetQueue<SpriteId>;
   private disposed = false;
-  constructor(private readonly textureLimit = Infinity) {}
+  constructor(textureLimit = Infinity, private readonly effects?: AtlasLoader) {
+    this.atlases = new AtlasLoader("animations", textureLimit);
+    this.loads = new AssetQueue(Number.isFinite(textureLimit) ? 4 : 12);
+  }
+  trimInactive(active: ReadonlySet<SpriteId>, budget: number) {
+    trimInactiveArt(this.assets, active, budget,
+      (file, texture) => this.atlases.forget(textureKey(file), texture),
+      this.effects?.textures);
+  }
   private loadTexture(file: string) {
-    const canonical =
-      (textureAliases as Record<string, string>)[file] ?? file;
-    let pending = this.textureLoads.get(canonical);
-    if (!pending) {
-      pending = this.loader
-        .loadAsync(
-          `${import.meta.env.BASE_URL}assets/animations/${canonical}`,
-        )
-        .then((texture) => {
-          if (this.disposed) {
-            texture.dispose();
-            throw new Error("SpriteLibrary disposed");
-          }
-          limitTexture(texture, this.textureLimit);
-          texture.colorSpace = T.SRGBColorSpace;
-          texture.minFilter = T.LinearFilter;
-          texture.magFilter = T.LinearFilter;
-          texture.generateMipmaps = false;
-          return texture;
-        });
-      this.textureLoads.set(canonical, pending);
-    }
-    return pending;
+    const canonical = textureKey(file);
+    const shared = (effectSheets as Record<string, string>)[canonical];
+    return shared && this.effects ? this.effects.load(shared) : this.atlases.load(canonical);
   }
-  private loadOne(id: SpriteId, onLoaded?: (id: SpriteId) => void) {
-    if (this.assets.has(id)) return Promise.resolve();
-    const existing = this.assetLoads.get(id);
-    if (existing) return existing;
-    const task = (async () => {
-      try {
-        // Overlap the primary sheet fetch with the JSON metadata fetch;
-        // 47/49 families use `${id}-0.webp` and the remaining two share sheets.
-        const guessedFile =
-          id === "elite-barbarians"
-            ? "barbarians-0.webp"
-            : id === "guards-shield"
-              ? "guards-0.webp"
-              : `${id}-0.webp`;
-        const prefetchedTexture = this.loadTexture(guessedFile);
-        prefetchedTexture.catch(() => {});
-        const response = await fetch(
-          `${import.meta.env.BASE_URL}assets/animations/${id}.json`,
-        );
-        if (!response.ok) throw new Error(`Missing animation ${id}`);
-        const data: SpriteData = await response.json();
-        if (this.disposed) return;
-        const textures = await Promise.all(
-          data.textures.map((t) => this.loadTexture(t.file)),
-        );
-        if (this.disposed) return;
-        this.assets.set(id, {
-          data,
-          textures,
-          materials: textures.map(makeMaterial),
-          geometry: new Map(),
-          scale: heights[id]! / (data.bounds[3] - data.bounds[1]),
-        });
-        onLoaded?.(id);
-      } catch (error) {
-        if (!this.disposed) console.warn(`Using fallback model for ${id}`, error);
-      } finally {
-        this.assetLoads.delete(id);
-      }
-    })();
-    this.assetLoads.set(id, task);
-    return task;
+  private async loadOne(id: SpriteId, onLoaded?: (id: SpriteId) => void) {
+    if (this.disposed || this.assets.has(id)) return;
+    try {
+      // Overlap the primary sheet fetch with the JSON metadata fetch;
+      // Two families share the base unit’s filename.
+      const guessedFile =
+        id === "elite-barbarians"
+          ? "barbarians-0.webp"
+          : id === "guards-shield"
+            ? "guards-0.webp"
+            : `${id}-0.webp`;
+      const prefetchedTexture = this.loadTexture(guessedFile);
+      prefetchedTexture.catch(() => {});
+      const response = await fetch(
+        `${import.meta.env.BASE_URL}assets/animations/${id}.json`,
+      );
+      if (!response.ok) throw new Error(`Missing animation ${id}`);
+      const data: SpriteData = await response.json();
+      if (this.disposed) return;
+      const textures = await Promise.all(
+        data.textures.map((t) => this.loadTexture(t.file)),
+      );
+      if (this.disposed) return;
+      this.assets.set(id, {
+        data,
+        textures,
+        materials: textures.map(makeMaterial),
+        geometry: new Map(),
+        scale: heights[id]! / (data.bounds[3] - data.bounds[1]),
+      });
+      onLoaded?.(id);
+    } catch (error) {
+      if (!this.disposed) console.warn(`Using fallback model for ${id}`, error);
+    }
   }
-  prioritize(ids: readonly SpriteId[]) {
-    this.priorityIds = ids;
-    if (ids.length === 0 || this.pendingQueue.length === 0) return;
-    const wanted = new Set<SpriteId>();
-    for (let i = 0; i < ids.length; i++) {
-      const id = ids[i];
-      const mapped =
-        id === "skeleton-army"
-          ? "skeletons"
-          : id === "minion-horde"
-            ? "minions"
-            : id === "three-musketeers"
-              ? "musketeer"
-              : id;
-      if (heights[mapped] !== undefined) wanted.add(mapped);
-      if (mapped === "dark-prince") wanted.add("dark-prince-shield");
-      else if (mapped === "guards") wanted.add("guards-shield");
-      else if (mapped === "golem") wanted.add("golemite");
-      else if (mapped === "lava-hound") wanted.add("lava-pup");
-      else if (mapped === "night-witch") wanted.add("bats");
-      else if (mapped === "witch") wanted.add("skeletons");
-      else if (mapped === "battle-ram") wanted.add("barbarians");
+
+  async load(ids: Iterable<SpriteId> = SPRITE_IDS, onLoaded?: (id: SpriteId) => void) {
+    const pending: Promise<void>[] = [];
+    for (const id of ids) {
+      if (heights[id] !== undefined && !this.assets.has(id))
+        pending.push(this.loads.request(id, () => this.loadOne(id, onLoaded)));
     }
-    if (wanted.size === 0) return;
-    const head: SpriteId[] = [];
-    const tail: SpriteId[] = [];
-    for (let i = 0; i < this.pendingQueue.length; i++) {
-      const item = this.pendingQueue[i];
-      if (wanted.has(item)) head.push(item);
-      else tail.push(item);
-    }
-    this.pendingQueue = head.concat(tail);
+    await Promise.all(pending);
   }
-  async load(
-    ids: readonly SpriteId[] = Object.keys(heights) as SpriteId[],
-    onLoaded?: (id: SpriteId) => void,
-  ) {
-    const queue: SpriteId[] = [];
-    const waitExisting: Promise<void>[] = [];
-    for (let i = 0; i < ids.length; i++) {
-      const id = ids[i];
-      if (heights[id] === undefined || this.assets.has(id)) continue;
-      const existing = this.assetLoads.get(id);
-      if (existing) {
-        waitExisting.push(existing);
-        continue;
-      }
-      queue.push(id);
-    }
-    if (queue.length === 0) {
-      if (waitExisting.length > 0) await Promise.all(waitExisting);
-      return;
-    }
-    const isFullQueue = ids.length > 1;
-    if (isFullQueue) {
-      this.pendingQueue = queue;
-      this.prioritize(this.priorityIds);
-    }
-    const concurrency = Math.min(
-      queue.length,
-      Number.isFinite(this.textureLimit) ? 4 : 12,
-    );
-    const workers = Array.from({ length: concurrency }, async () => {
-      while (!this.disposed) {
-        const next = isFullQueue ? this.pendingQueue.shift() : queue.shift();
-        if (!next) break;
-        await this.loadOne(next, onLoaded);
-      }
-    });
-    await Promise.all([...waitExisting, ...workers]);
-  }
-  make(id: SpriteId): AnimatedSprite | null {
-    const asset = this.assets.get(
-      id === "skeleton-army" ? "skeletons" :
-      id === "minion-horde" ? "minions" :
-      id === "three-musketeers" ? "musketeer" : id,
-    );
+  make(id: SpriteId, shield?: number | boolean): AnimatedSprite | null {
+    const asset = this.assets.get(troopSpriteId(id, shield));
     if (!asset) return null;
-    const frame = Object.values(asset.data.clips)[0].frames[0];
+    // A squad has 218 clips. Resolve its initial pose once across all spawns.
+    const frame = asset.firstFrame ??= Object.values(asset.data.clips)[0].frames[0];
     const mesh = new T.Mesh(spriteGeometry(asset, frame), asset.materials);
     mesh.renderOrder = 1;
     return { mesh, asset, lastFrame: frame, facingX: 0, facingY: 0 };
@@ -877,6 +898,7 @@ export class SpriteLibrary {
     time: number,
     camera: T.Camera,
     motion?: { x: number; y: number },
+    version?: number,
   ) {
     if (e.card === "bandit" && e.dash?.goal) {
       sprite.facingX = e.dash.goal.x - e.x;
@@ -933,7 +955,7 @@ export class SpriteLibrary {
         kindIdx = 2;
       }
     } else if (moving) {
-      if (e.chargeDistance !== undefined && isCharging(e)) {
+      if (e.chargeDistance !== undefined && isCharging(e, version)) {
         kind = "charge";
         kindIdx = 4;
       } else {
@@ -944,10 +966,20 @@ export class SpriteLibrary {
       kind = "idle";
       kindIdx = 0;
     }
-    const clipKey = ((e.team === "blue" ? 0 : 1) * 7 + kindIdx) * 9 + (direction - 1);
+    let clipKey = ((e.team === "blue" ? 0 : 1) * 7 + kindIdx) * 9 + (direction - 1);
+    const slot = e.squadSlot;
+    if (slot !== undefined) {
+      // Each member and attack mode owns a bank of 2 teams × 7 actions × 9 facings.
+      clipKey += ((slot + 1) * 2 + (kindIdx === 2 && e.melee ? 1 : 0)) * 126;
+    }
     let clip = sprite.cachedClip;
     if (clip === undefined || sprite.cachedClipKey !== clipKey) {
-      clip = selectClip(sprite.asset.data.clips, e.team, kind, direction);
+      if (slot !== undefined) {
+        const member = squad.members[slot];
+        const melee = kindIdx === 2 && e.melee;
+        const prefix = member.art === "normal" ? "" : member.art + "-";
+        clip = sprite.asset.data.clips[`${e.team}-${prefix}${melee ? "melee" : kind}-${direction}`];
+      } else clip = selectClip(sprite.asset.data.clips, e.team, kind, direction);
       sprite.cachedClip = clip;
       sprite.cachedClipKey = clipKey;
     }
@@ -972,7 +1004,7 @@ export class SpriteLibrary {
           : kindIdx === 5
             ? 1
             : kindIdx === 3
-              ? executioner.projectile.visualTime
+              ? specialAttacks(version).axeVisualTime
               : e.interval;
       const needed = clipLen / interval;
       if (needed > fps) fps = needed;
@@ -993,7 +1025,7 @@ export class SpriteLibrary {
     const cq = camera.quaternion;
     if (q.x !== cq.x || q.y !== cq.y || q.z !== cq.z || q.w !== cq.w)
       q.copy(cq);
-    const scale =
+    const scale = slot !== undefined ? squad.members[slot].scale / squad.members[0].scale :
       e.deploy > 0 && !hasNativeDeployFilter(e.card) && e.card !== "lumberjack"
         ? Math.max(0.05, 1 - e.deploy)
         : 1;
@@ -1222,7 +1254,6 @@ export class SpriteLibrary {
 
   destroy() {
     this.disposed = true;
-    this.pendingQueue.length = 0;
     const textures = new Set<T.Texture>();
     for (const asset of this.assets.values()) {
       for (let i = 0; i < asset.materials.length; i++)
@@ -1238,8 +1269,10 @@ export class SpriteLibrary {
         meta.slabOffset = 0;
       }
     }
-    for (const texture of textures) texture.dispose();
+    for (const texture of textures)
+      if (!this.atlases.textures.has(texture) && !this.effects?.textures.has(texture))
+        texture.dispose();
+    this.atlases.destroy();
     this.assets.clear();
-    this.textureLoads.clear();
   }
 }

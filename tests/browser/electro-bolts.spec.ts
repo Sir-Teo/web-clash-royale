@@ -1,5 +1,6 @@
+import { CURRENT_RULES } from "../../src/game/match-pacing";
 import { test, expect } from "@playwright/test";
-import { expectedEffects, expectedAnimations } from "./native-assets";
+import { expectedEffects, waitForMatchArt } from "./native-assets";
 import { CARDS, STARTER_DECK } from "../../src/game/cards";
 
 test("Electro Wizard concentrates or splits native bolts and retains earlier replay behavior", async ({
@@ -116,9 +117,7 @@ test("Electro Wizard card explains each bolt and deploys from the real hand", as
   await expect
     .poll(async () => (await state())?.loadedCards, { timeout: 60000 })
     .toBe(CARDS.length);
-  await expect
-    .poll(async () => (await state())?.loadedAnimations, { timeout: 60000 })
-    .toBe(expectedAnimations);
+  await waitForMatchArt(page);
   await page.locator('#deck-preview [data-card-info="electro-wizard"]').click();
   await expect(page.locator(".detail-art.native-card-ready text")).toHaveText([
     "4",
@@ -163,7 +162,7 @@ test("Electro Wizard card explains each bolt and deploys from the real hand", as
     .poll(async () => (await state())?.elixir, { timeout: 30000 })
     .toBeGreaterThanOrEqual(4);
   const before = await state();
-  expect(before.rulesVersion).toBe(66);
+  expect(before.rulesVersion).toBe(CURRENT_RULES);
   const slot = before.hand.indexOf("electro-wizard");
   expect(slot).toBeGreaterThanOrEqual(0);
   await page.locator(`#hand [data-slot="${slot}"]`).click();

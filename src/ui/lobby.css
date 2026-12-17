@@ -1,0 +1,901 @@
+/* The lobby and the match share a single WebGL surface. Only the lobby
+   reserves space for the dock, rewards and shortcuts. */
+body:not(.in-battle) {
+  --lobby-nav-height: calc(
+    clamp(60px, 8svh, 78px) + env(safe-area-inset-bottom, 0px)
+  );
+  --bar: calc(clamp(54px, 9svh, 80px) + env(safe-area-inset-top, 0px));
+  --heading: clamp(54px, 9svh, 78px);
+  --rewards: clamp(108px, 17svh, 142px);
+  --gutter: clamp(0px, 2svh, 24px);
+  --title-font: "Supercell Magic", var(--display);
+  --edge: #071c3e;
+  --emboss: 0 2px 0 var(--edge), 0 3px 2px #04193999;
+  --gloss:
+    inset 0 2px 0 #ffffff4d, inset 0 -3px 0 #08153e44, 0 3px 0 var(--edge);
+  background: #13579e;
+  color: white;
+
+  .app-shell {
+    max-width: none;
+    padding-bottom: calc(var(--lobby-nav-height) + 12px);
+    background:
+      radial-gradient(ellipse at 50% 40%, #48dfff99, transparent 49%),
+      linear-gradient(45deg, #73d5ff12 25%, transparent 25% 75%, #73d5ff12 75%),
+      linear-gradient(
+        -45deg,
+        #73d5ff12 25%,
+        transparent 25% 75%,
+        #73d5ff12 75%
+      ),
+      linear-gradient(#12478b, #1c75bf 44%, #123e84);
+    background-size:
+      cover,
+      56px 56px,
+      56px 56px,
+      cover;
+    background-attachment: fixed;
+  }
+
+  .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    height: var(--bar);
+    padding: env(safe-area-inset-top, 0px) max(3vw, env(safe-area-inset-right))
+      0 max(3vw, env(safe-area-inset-left));
+    gap: 10px;
+    background: linear-gradient(#274879, #162e57);
+    border-bottom: 2px solid var(--edge);
+    box-shadow:
+      inset 0 -2px #ffffff20,
+      0 3px 0 #06214955;
+  }
+  .brand {
+    margin: 0;
+  }
+  .brand b {
+    font-size: 24px;
+    text-shadow: var(--emboss);
+  }
+  .brand small {
+    color: #9cd7ff;
+  }
+  .brand-shield {
+    width: 35px;
+    height: 39px;
+  }
+  .top-actions {
+    gap: 12px;
+  }
+  .gold-wallet {
+    border: 1px solid #5473a2;
+    border-radius: 10px;
+    padding: 2px 14px 2px 0;
+    background: #0a2042;
+    box-shadow: inset 0 3px #04162d;
+    gap: 8px;
+  }
+  .gold-wallet b {
+    font: 14px var(--title-font);
+    text-shadow: var(--emboss);
+  }
+  .coin {
+    margin-left: -6px;
+    background: linear-gradient(135deg, #fff59a, #ffc000 65%, #f28c11);
+    color: #a45106;
+    border: 2px solid #fff099;
+    box-shadow:
+      0 2px #a35400,
+      0 0 0 2px var(--edge);
+  }
+  .sound-toggle,
+  #arena-settings,
+  .mode-select {
+    min-width: 44px;
+    height: 44px;
+    color: white;
+    background: linear-gradient(#527daf, #386399 52%, #305587 52%);
+    border-radius: 10px;
+    border: 2px solid #0c294c;
+    box-shadow: var(--gloss);
+    text-shadow: var(--emboss);
+  }
+  .sound-toggle svg,
+  #arena-settings svg {
+    width: 22px;
+    height: 22px;
+  }
+  .primary-nav {
+    z-index: 20;
+    position: fixed;
+    inset: auto 0 0;
+    height: var(--lobby-nav-height);
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 190px));
+    justify-content: center;
+    gap: 0;
+    border-top: 3px solid var(--edge);
+    box-shadow:
+      0 -2px 0 #69c6ff88,
+      0 -6px 12px #00184033;
+    background: linear-gradient(#365686, #203b65 55%, #1d345a);
+  }
+  .primary-nav button {
+    flex-direction: column;
+    justify-content: center;
+    color: #daeaff;
+    border-inline: 1px solid #152e51;
+    box-shadow: inset 1px 2px #ffffff24;
+    text-shadow: var(--emboss);
+    padding: 0;
+    gap: 3px;
+    font: 11px var(--title-font);
+    outline-offset: -4px;
+  }
+  .primary-nav button svg {
+    width: clamp(23px, 3.5svh, 33px);
+    height: clamp(23px, 3.5svh, 33px);
+    stroke-width: 2.4;
+    filter: drop-shadow(0 2px #081b3e);
+  }
+  .primary-nav button.active {
+    margin-top: -7px;
+    border-radius: 12px 12px 0 0;
+    background: linear-gradient(#44bbff, #1372d1 65%, #125db5);
+    border: 2px solid var(--edge);
+    border-bottom: 0;
+    box-shadow: inset 0 3px 0 #baf3ff99;
+    color: white;
+  }
+  .primary-nav .active svg {
+    color: #ffe16c;
+  }
+  .primary-nav button.active:after {
+    display: none;
+  }
+  .workspace {
+    width: 100%;
+    max-width: 1360px;
+    margin: var(--gutter) auto 0;
+    padding-inline: max(3vw, env(safe-area-inset-left))
+      max(3vw, env(safe-area-inset-right));
+    grid-template-columns: minmax(230px, 1fr) minmax(380px, 1.8fr) minmax(
+        264px,
+        1fr
+      );
+    gap: 2.5vw;
+  }
+  .arena-panel {
+    border: none;
+    box-shadow: none;
+    background: transparent;
+    overflow: visible;
+    min-width: 0;
+    display: grid;
+    height: clamp(
+      400px,
+      100svh - var(--bar) - var(--lobby-nav-height) - var(--gutter) - 16px,
+      924px
+    );
+    grid-template-rows: var(--heading) minmax(0, 1fr) var(--rewards);
+  }
+  .arena-heading {
+    padding: 0 4px;
+    gap: 8px;
+    background: transparent;
+  }
+  .arena-heading .eyebrow {
+    display: block;
+    color: #ffe06b;
+    font-size: 11px;
+    line-height: 1;
+    text-shadow: var(--emboss);
+  }
+  .arena-heading h1 {
+    color: white;
+    font: clamp(16px, 1.5vw, 21px)/1.25 var(--title-font);
+    text-shadow: var(--emboss);
+    white-space: nowrap;
+  }
+  .mode-select {
+    background: linear-gradient(#246bb1, #164883);
+    gap: 6px;
+    font-size: 13px;
+    padding: 0 10px;
+  }
+  .mode-select svg {
+    color: #a2e4ff;
+    width: 16px;
+    height: 16px;
+  }
+  .arena-stage {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    background: none;
+    overflow: visible;
+  }
+  .arena-stage > :is(.arena-canvas, .graphics-warning, .arena-preview) {
+    grid-area: 1 / 1 / 2 / 2;
+  }
+  .arena-canvas {
+    background: #143a55;
+    opacity: 0;
+    pointer-events: none;
+    overflow: hidden;
+    border-radius: 18px;
+    touch-action: pan-y pinch-zoom;
+  }
+  .arena-stage:has(.arena-preview[aria-pressed="true"]) .arena-canvas {
+    opacity: 1;
+  }
+  .arena-vignette,
+  .arena-corner {
+    display: none;
+  }
+  .chest-tray {
+    width: min(100%, 464px);
+    justify-self: center;
+    padding: 4px 0;
+    display: grid;
+    grid-template-rows: 26px 1fr;
+    gap: 3px;
+    background: transparent;
+    border: none;
+  }
+  .chest-heading {
+    margin: 0;
+  }
+  .chest-heading > :is(h3, b) {
+    color: #deefff;
+    text-shadow: var(--emboss);
+    font-size: 11px;
+  }
+  .chest-slot {
+    border: 2px solid #072d60;
+    border-radius: 12px;
+    box-shadow:
+      inset 0 3px 1px #061b3c66,
+      0 2px #8ecfff55;
+    background: #103f7dbf;
+    color: #a4cff7;
+    min-height: 0;
+    gap: 4px;
+    padding: 3px 0;
+  }
+  .chest-slot svg {
+    color: #78ade5;
+    stroke-width: 3;
+  }
+  .chest-slot img {
+    width: 80%;
+    height: clamp(30px, 6svh, 55px);
+    object-fit: contain;
+  }
+  .chest-slot.empty:first-child b {
+    color: #ffebae;
+  }
+  .chest-slot.filled {
+    background: radial-gradient(#1db9ff, #1261ab);
+    border-color: #ffda65;
+    gap: 3px;
+  }
+  .chest-slot.filled > b {
+    color: white;
+  }
+  .chest-slot.filled > span {
+    text-shadow: var(--emboss);
+  }
+  .chest-tray :is(button, h3) {
+    scroll-margin-bottom: calc(var(--lobby-nav-height) + 8px);
+  }
+  .app-footer {
+    margin: 16px auto 0;
+    max-width: 1280px;
+    color: #b1d6ff;
+  }
+}
+
+.player-card {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  min-width: 0;
+  max-width: 100%;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  text-align: left;
+  text-shadow: var(--emboss);
+}
+.player-details {
+  min-width: 0;
+}
+.player-details .player-name {
+  display: block;
+  font: 14px var(--title-font);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.player-card > svg {
+  width: 14px;
+  color: #a3c8f3;
+}
+.player-score {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #ffdb57;
+  font: 14px var(--display);
+}
+.player-score svg {
+  width: 16px;
+  height: 16px;
+  fill: #f39c15;
+}
+.player-insignia {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.player-insignia svg {
+  width: 46px;
+  height: 46px;
+  fill: #108aff;
+  stroke: #72d6ff;
+  filter: drop-shadow(0 3px #051c48);
+}
+.player-insignia span {
+  position: absolute;
+  font: 18px var(--title-font);
+}
+
+.in-battle .arena-preview {
+  display: none;
+}
+.arena-preview {
+  overflow: clip;
+  container-type: size;
+  position: relative;
+  z-index: 3;
+  padding: 0;
+  background: none;
+  border-radius: 18px;
+  outline-offset: -4px;
+  touch-action: pan-y pinch-zoom;
+}
+.stadium-tile {
+  position: absolute;
+  aspect-ratio: 1;
+  /* The upper 29% of the exported tile is transparent. */
+  --tile-size: min(112cqw, 122cqh, 560px);
+  width: var(--tile-size);
+  top: calc(50% - var(--tile-size) * 0.64);
+  left: calc(50% - var(--tile-size) * 0.5);
+  pointer-events: none;
+}
+.arena-preview:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(
+    #fff2 0deg 9deg,
+    transparent 10deg 20deg
+  );
+  mask-image: radial-gradient(ellipse, black, transparent 70%);
+}
+.stadium-tile::before {
+  content: "";
+  position: absolute;
+  inset: 90% 15% 2%;
+  border-radius: 50%;
+  box-shadow: 0 10px 17px #0326598c;
+}
+/* A fixed viewBox keeps WebKit from resampling the PNG differently on rotation. */
+.stadium-tile > svg {
+  height: auto;
+  position: relative;
+  display: block;
+  width: 100%;
+}
+.stadium-score {
+  position: absolute;
+  inset: 87% 0 2%;
+  justify-content: center;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font: clamp(10px, min(4cqw, 4.4cqh), 17px) var(--title-font);
+  color: white;
+  text-shadow: var(--emboss);
+}
+.stadium-score svg {
+  width: 1.25em;
+  height: 1.25em;
+  color: #ffdc55;
+  fill: #f29609;
+}
+.arena-preview[aria-pressed="true"] .stadium-tile,
+.arena-preview[aria-pressed="true"]:before {
+  display: none;
+}
+.arena-preview .preview-icon {
+  position: absolute;
+  bottom: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid #9bdfff70;
+  background: #092959aa;
+  border-radius: 10px;
+}
+.lobby-bottom {
+  z-index: 4;
+  grid-area: 2 / 1;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 260px) minmax(0, 115px);
+  gap: 12px;
+  justify-content: center;
+  padding: 12px 3px 18px;
+}
+.lobby-bottom button {
+  transition: none;
+  transform: translateZ(0);
+  width: 100%;
+  height: clamp(52px, 8.4svh, 76px);
+  padding: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: var(--title-font);
+  font-weight: 400;
+  color: white;
+  border: 2px solid var(--edge);
+  border-radius: 14px;
+  text-shadow:
+    0 3px #592604,
+    0 0 3px #592604;
+  background: linear-gradient(#ffdf56, #ffcc25 48%, #ffae09 50%, #ffb80b);
+  box-shadow:
+    inset 0 3px #fff6ae,
+    inset 0 -4px #ed8507,
+    0 4px #9d4c00,
+    0 6px var(--edge);
+  font-size: clamp(21px, 3.4svh, 30px);
+}
+.lobby-bottom button svg {
+  width: 1.2em;
+  height: 1.2em;
+  filter: drop-shadow(0 2px #783a05);
+}
+.lobby-bottom .friend-button {
+  line-height: 1.25;
+  background: linear-gradient(#65c6ff, #37a4f8 48%, #228aea 50%, #2f95ee);
+  box-shadow:
+    inset 0 3px #aeeaff,
+    inset 0 -4px #1164bd,
+    0 4px #103779,
+    0 6px var(--edge);
+  font-size: 12px;
+  gap: 6px;
+  text-shadow: var(--emboss);
+}
+.lobby-bottom .friend-button svg {
+  width: 24px;
+  height: 24px;
+  filter: drop-shadow(0 2px #104b87);
+}
+
+body:not(.in-battle) {
+  .left-sidebar,
+  .right-sidebar {
+    align-self: center;
+    min-width: 0;
+  }
+  .panel,
+  .lobby-help {
+    padding: 16px;
+    border: 2px solid #0b2b57;
+    border-radius: 17px;
+    background: linear-gradient(#285996, #173974);
+    box-shadow:
+      inset 0 2px 0 #ffffff38,
+      0 4px 0 #08234b,
+      0 12px 18px #001b4033;
+  }
+  .section-heading h3 {
+    margin: 0;
+    font: 16px var(--title-font);
+    color: white;
+    text-shadow: var(--emboss);
+  }
+  .section-heading > svg {
+    color: #ffdc54;
+    fill: #e9960a;
+    width: 24px;
+    height: 24px;
+  }
+  .next-arena {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    background: radial-gradient(#62b3fc66, transparent 70%);
+    margin-block: 12px;
+    text-shadow: var(--emboss);
+  }
+  .next-arena img {
+    width: clamp(124px, 19svh, 190px);
+    margin-top: -30px;
+  }
+  .next-arena > div {
+    display: grid;
+    gap: 3px;
+  }
+  .next-arena small {
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    color: #99d7ff;
+  }
+  .next-arena b {
+    font: 16px var(--title-font);
+  }
+  .next-arena span {
+    font-size: 12px;
+    color: #ffde72;
+  }
+  .next-arena svg {
+    width: 14px;
+    height: 14px;
+  }
+  .road-caption,
+  .road-caption b {
+    color: #daecff;
+    font-size: 11px;
+  }
+  .road-line {
+    height: 9px;
+    margin-block: 18px 13px;
+  }
+  .road-line b {
+    top: -7px;
+  }
+  .lobby-help {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: space-between;
+    position: relative;
+    padding: 0 8px 0 36%;
+    min-height: 74px;
+    overflow: hidden;
+    background: linear-gradient(#409be2, #1667bd);
+    text-shadow: var(--emboss);
+    font: 13px var(--title-font);
+  }
+  .lobby-help img {
+    position: absolute;
+    width: 45%;
+    left: -6%;
+    top: -5px;
+  }
+  .deck-panel .eyebrow {
+    display: none;
+  }
+  .deck-number {
+    color: #ffe977;
+    background: #102e61;
+  }
+  .deck-tabs button {
+    background: #103264;
+    border: 1px solid #4e84b7;
+    font: 14px var(--display);
+    color: white;
+  }
+  .deck-tabs button.active {
+    background: #ffca2f;
+    color: #603b00;
+    border-color: #ffee9b;
+  }
+  .deck-tabs span,
+  .deck-summary,
+  .deck-summary > span:last-child {
+    color: #cae7ff;
+    font-size: 11px;
+  }
+  .deck-actions .secondary-button {
+    background: linear-gradient(#4385c3, #295da1);
+    color: white;
+    box-shadow: var(--gloss);
+  }
+  .deck-actions > #edit-deck {
+    background: linear-gradient(#30b8ff, #127ad6);
+  }
+  /* Touch browsers can keep :hover until the next tap. */
+  @media (hover: none) {
+    .app-shell button:hover {
+      filter: none;
+    }
+  }
+  @media (hover: hover) {
+    .app-shell button:hover:not(:disabled, .arena-preview) {
+      filter: brightness(1.12);
+    }
+  }
+}
+@media (min-width: 1001px) {
+  body:not(.in-battle) {
+    .deck-tabs {
+      margin: 12px 0 16px;
+      flex-wrap: wrap;
+    }
+    .deck-tabs button {
+      width: 36px;
+      height: 36px;
+    }
+    .deck-actions {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .deck-actions > .secondary-button {
+      padding: 6px 2px;
+      min-height: 44px;
+    }
+    #edit-deck svg:last-child {
+      display: none;
+    }
+  }
+}
+@media (max-width: 1000px) {
+  body:not(.in-battle) {
+    .workspace {
+      grid-template-columns: minmax(0, 1fr) clamp(250px, 32vw, 280px);
+      display: grid;
+      gap: 18px;
+      padding-inline: max(11px, env(safe-area-inset-left))
+        max(11px, env(safe-area-inset-right));
+    }
+    .left-sidebar {
+      display: flex;
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+    .lobby-help {
+      padding-left: 106px;
+      justify-content: center;
+    }
+    .lobby-help img {
+      width: 128px;
+      left: -12px;
+    }
+    .journey {
+      display: none;
+    }
+    .deck-panel {
+      padding: 12px 10px 14px;
+    }
+    .brand {
+      display: none;
+    }
+    .topbar {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .arena-heading {
+      padding-inline: 0;
+      gap: 6px;
+    }
+    .arena-heading h1 {
+      font-size: clamp(12px, 3.9vw, 16px);
+    }
+    .arena-heading .eyebrow {
+      font-size: 9px;
+    }
+    .mode-select {
+      padding: 0 6px;
+      gap: 4px;
+      font-size: 12px;
+    }
+    .mode-select svg:first-child {
+      display: none;
+    }
+  }
+}
+@media (max-width: 720px) {
+  body:not(.in-battle) {
+    .workspace {
+      max-width: 560px;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .left-sidebar {
+      grid-row: 3;
+    }
+    .right-sidebar {
+      margin: 0;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .top-actions {
+      gap: 8px;
+    }
+    .gold-wallet {
+      padding-right: 8px;
+    }
+    .gold-wallet b,
+    .player-details .player-name {
+      font-size: 12px;
+    }
+    .player-card {
+      gap: 4px;
+    }
+    .player-insignia svg {
+      width: 38px;
+      height: 38px;
+    }
+    .player-insignia span {
+      font-size: 15px;
+    }
+    .lobby-bottom {
+      grid-template-columns: minmax(0, 228px) minmax(0, 30%);
+    }
+    .friend-button {
+      font-size: 11px;
+    }
+    .chest-slots {
+      gap: 6px;
+    }
+  }
+}
+@media (max-width: 360px) {
+  body:not(.in-battle) {
+    .arena-heading h1 {
+      font: 18px var(--display);
+    }
+    .arena-heading .mode-select {
+      padding-inline: 4px;
+    }
+    .friend-button svg {
+      display: none;
+    }
+  }
+}
+@media (max-height: 560px) {
+  body:not(.in-battle) {
+    --gutter: 0px;
+    .arena-panel {
+      height: auto;
+      grid-template-rows:
+        var(--heading) max(
+          122px,
+          100svh - var(--bar) - var(--heading) - var(--lobby-nav-height) - 10px
+        )
+        var(--rewards);
+    }
+    .chest-tray {
+      margin-top: 10px;
+    }
+    .lobby-bottom {
+      padding-block: 5px 10px;
+    }
+    .left-sidebar,
+    .right-sidebar {
+      align-self: start;
+    }
+  }
+}
+@media (max-height: 380px), (min-width: 721px) and (max-height: 560px) {
+  body:not(.in-battle) {
+    .arena-stage {
+      grid-template-columns: minmax(0, 1fr) clamp(139px, 35%, 194px);
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .lobby-bottom {
+      grid-area: 1 / 2;
+      grid-template-columns: minmax(0, 1fr);
+      align-content: center;
+      gap: 10px;
+      padding: 0 3px 6px;
+    }
+    .lobby-bottom button {
+      height: 44px;
+      font-size: 18px;
+    }
+    .lobby-bottom .friend-button {
+      font-size: 11px;
+    }
+    .friend-button br {
+      display: none;
+    }
+    .friend-button span {
+      word-spacing: 1px;
+    }
+    .arena-preview .preview-icon {
+      width: 26px;
+      height: 26px;
+      bottom: 0;
+      right: 2px;
+    }
+  }
+}
+
+@media (min-width: 721px) and (max-width: 1000px) and (max-height: 540px) {
+  body:not(.in-battle) {
+    .deck-panel {
+      padding: 7px 9px 10px;
+    }
+    .deck-panel .section-heading {
+      display: none;
+    }
+    .deck-tabs {
+      margin: 0 0 5px;
+    }
+    .deck-grid {
+      grid-template-columns: repeat(4, minmax(0, 45px));
+      gap: 4px;
+    }
+    .deck-summary {
+      margin-block: 6px;
+    }
+  }
+}
+
+/* Carry the same palette through the lobby dialogs, leaving match overlays alone. */
+body:not(.in-battle) {
+  .modal {
+    border-color: #679cd0;
+    background: linear-gradient(#284e84, #192f52 230px);
+    box-shadow:
+      inset 0 2px #ffffff36,
+      0 0 0 3px #071c3e,
+      0 8px 0 #051833,
+      0 24px 65px #0008;
+  }
+  .modal-heading h2 {
+    color: white;
+    text-shadow: var(--emboss);
+  }
+  .modal-heading .eyebrow {
+    color: #a8ddff;
+  }
+  .modal-heading .close-modal {
+    background: linear-gradient(#ff8373, #e83c3a);
+    border: 2px solid #601a25;
+    box-shadow:
+      inset 0 2px #ffb4a3,
+      0 2px #581e2e;
+    color: white;
+  }
+  .close-modal svg {
+    stroke-width: 3;
+  }
+  .modal:has(> .mode-list) {
+    background: #203f6e;
+    transform: translateZ(0);
+  }
+  .mode-option {
+    background: #2a548b;
+    border-color: #0f2e58;
+    box-shadow:
+      inset 0 1px #ffffff30,
+      0 2px #0a2042;
+  }
+  .mode-option[aria-current="true"] {
+    border-color: #ffdb4c;
+    background: #175d95;
+  }
+  .mode-option-copy {
+    color: #d1e6ff;
+  }
+  .mode-icon {
+    background: #132f58;
+    color: #ffe16f;
+  }
+}

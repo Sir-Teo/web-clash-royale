@@ -1,9 +1,10 @@
+import { stageCard } from "./fixtures/hand";
 import { sendPeerCommand } from "./helpers/peer-command";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Battle, STEP } from "../src/game/engine";
-import { CARD_MAP, STARTER_DECK } from "../src/game/cards";
+import { cardsForRules, STARTER_DECK } from "../src/game/cards";
 import { applySnapshot, perspective, snapshot } from "../src/network/perspective";
 import { PeerMatch } from "../src/network/peer-match";
 import type { ServerMessage } from "../src/network/protocol";
@@ -16,7 +17,8 @@ const hash = (path: string) => createHash("sha256").update(readFileSync(path)).d
 const deck = ["heal", ...STARTER_DECK.filter((card) => card !== "arrows")];
 
 function battle() {
-  const match = new Battle({ seed: 9, ai: false, deck, enemyDeck: deck });
+  const base = new Battle({ seed: 9, ai: false, deck, enemyDeck: deck });
+  const match = new Battle({ replay: { ...base.exportReplay(), version: 70 } });
   for (const tower of match.entities) tower.active = false;
   for (const team of ["blue", "red"] as const) {
     match.players[team].elixir = 10;
@@ -37,7 +39,7 @@ describe("archived Heal card", () => {
       target: "own-troops", ignoresBuildings: true,
       visual: "Healing",
     });
-    expect(CARD_MAP.heal).toMatchObject({ kind: "spell", rarity: "Rare", cost: 3, radius: 3 });
+    expect(cardsForRules(70).heal).toMatchObject({ kind: "spell", rarity: "Rare", cost: 3, radius: 3 });
     const cards = JSON.parse(readFileSync("public/assets/ui/cards/cards.json", "utf8"));
     expect(cards.portraits.heal).toMatchObject({ table: "spells_other", row: "Heal", name: "heal" });
     expect(audio.profiles.heal.cast.components).toEqual(
@@ -60,8 +62,8 @@ describe("archived Heal card", () => {
       ["red", "knight", 4, 22],
       ["blue", "cannon", 4, 22],
     ] as const) {
-      match.players[team].hand[0] = card;
-      expect(match.play(team, 0, x, team === "blue" ? y : 10).ok).toBe(true);
+      const slot = stageCard(match, team, card);
+      expect(match.play(team, slot, x, team === "blue" ? y : 10).ok).toBe(true);
     }
     const entities = match.entities.filter((e) => ["knight", "baby-dragon", "cannon"].includes(e.card));
     for (const entity of entities) {
@@ -70,9 +72,9 @@ describe("archived Heal card", () => {
       entity.y = 22;
       entity.hp -= 400;
     }
-    match.players.blue.hand[0] = "heal";
+    const slot = stageCard(match, "blue", "heal");
     match.players.blue.elixir = 10;
-    expect(match.play("blue", 0, 4, 22).ok).toBe(true);
+    expect(match.play("blue", slot, 4, 22).ok).toBe(true);
     for (let i = 0; i < 14; i++) match.step();
     expect(entities.every((e) => !e.heal || e.heal.elapsed < 0.5)).toBe(true);
     const before = entities.map((e) => e.hp);
@@ -113,7 +115,7 @@ describe("archived Heal card", () => {
     const seed = Array.from({ length: 100 }, (_, i) => i + 1).find((value) =>
       new Battle({ seed: value, ai: false, deck }).players.blue.hand.includes("heal"),
     )!;
-    const recorded = new Battle({ seed, ai: false, deck });
+    const recorded = new Battle({ replay: { ...new Battle({ seed, ai: false, deck }).exportReplay(), version: 70 } });
     expect(recorded.play("blue", recorded.players.blue.hand.indexOf("heal"), 4, 22).ok).toBe(true);
     for (let i = 0; i < 30; i++) recorded.step();
     const replay = new Battle({ replay: recorded.exportReplay() });
@@ -121,7 +123,10 @@ describe("archived Heal card", () => {
     expect(replay.areas).toEqual(recorded.areas);
   });
 
-  it("accepts the card through a browser peer host and shares its mirrored area", () => {
+});
+
+describe("live Heal Spirit", () => {
+  it("shares troop placement and pauses deployment on peer disconnect", () => {
     const seed = Array.from({ length: 100 }, (_, i) => i + 1).find((value) =>
       new Battle({ seed: value, ai: false, deck }).players.blue.hand.includes("heal"),
     )!;
@@ -137,11 +142,11 @@ describe("archived Heal card", () => {
       .toMatchObject({ ok: true });
     for (const team of ["blue", "red"] as const) {
       const state = messages.findLast(({ team: receiver, message }) => receiver === team && message.type === "state")!.message as Extract<ServerMessage, { type: "state" }>;
-      expect(state.state.areas?.[0]).toMatchObject({ card: "heal", team: "blue", x: 4, y: 22 });
+      expect(state.state.entities.find(e => e.card === "heal")).toMatchObject({ kind: "troop", team: "blue", x: 4, y: 22 });
     }
     host.availability("red", false);
-    const remaining = host.battle!.areas[0].remaining;
+    const remaining = host.battle!.entities.find(e => e.card === "heal")!.deploy;
     for (let i = 0; i < 30; i++) host.advance(STEP);
-    expect(host.battle!.areas[0].remaining).toBe(remaining);
+    expect(host.battle!.entities.find(e => e.card === "heal")!.deploy).toBe(remaining);
   });
 });

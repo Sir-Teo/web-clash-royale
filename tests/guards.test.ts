@@ -59,11 +59,11 @@ describe("archived Guards", () => {
 
   it("deploys three shielded fighters, absorbs a full breaking hit and replays formation", () => {
     expect(CARD_MAP.guards).toMatchObject({
-      cost: 3, count: 3, hp: 105, damage: 105, speed: 1.5,
-      range: 1.6, interval: 1.2, rarity: "Epic",
+      cost: 3, count: 3, hp: 81, damage: 117, speed: 1.5,
+      range: 1.6, interval: 1, rarity: "Epic",
     });
     expect(combatTraits({ card: "guards" })).toMatchObject({
-      source: "SkeletonWarrior", windup: 0.4, sight: 5.5,
+      source: "SkeletonWarrior", windup: 0.5, sight: 5.5,
     });
     const battle = new Battle({ seed, ai: false, deck, enemyDeck: deck });
     const positions = deploymentPositions("guards", { x: 4, y: 22 }, "blue", undefined, battle.rulesVersion);
@@ -77,30 +77,30 @@ describe("archived Guards", () => {
     expect(battle.players.blue.elixir).toBeCloseTo(beforeElixir - 3);
     const units = battle.entities.filter((e) => e.card === "guards");
     expect(units.map(({ x, y, deploy, shield }) => ({ x, y, deploy, shield })))
-      .toEqual(positions.map(({ x, y }) => ({ x, y, deploy: 1, shield: 242 })));
+      .toEqual(positions.map(({ x, y }) => ({ x, y, deploy: 1, shield: 256 })));
     expect(perspective(snapshot(battle), "red").entities.filter((e) =>
-      e.card === "guards" && e.shield === 242)).toHaveLength(3);
+      e.card === "guards" && e.shield === 256)).toHaveLength(3);
     const replay = new Battle({ replay: battle.exportReplay() });
     for (let i = 0; i <= battle.tick; i++) replay.step();
     expect(replay.entities.filter((e) => e.card === "guards")
       .map(({ x, y, shield }) => ({ x, y, shield })))
-      .toEqual(positions.map(({ x, y }) => ({ x, y, shield: 242 })));
+      .toEqual(positions.map(({ x, y }) => ({ x, y, shield: 256 })));
     const [first, second, third] = units;
     const health = json("public/assets/ui/health/health.json");
     expect(healthSelection(health, first).name).toBe("hp_shield_player_number");
     hurt(battle, first, 500);
     expect(first.shield).toBe(0);
-    expect(first.hp).toBe(105);
+    expect(first.hp).toBe(81);
     expect(healthSelection(health, first).name).toBe("hp_player_number");
     hurt(battle, second, 100);
-    expect(second.shield).toBe(142);
+    expect(second.shield).toBe(156);
     expect(healthSelection(health, second).name).toBe("hp_shield_player_medium");
-    expect(third.shield).toBe(242);
+    expect(third.shield).toBe(256);
     expect(battle.events.filter((event) => event.effect === "shield:guards"))
       .toHaveLength(1);
     expect(battle.audioEvents.filter((event) => event.phase === "shield-lost" &&
       event.profile === "guards")).toHaveLength(1);
-    hurt(battle, first, 105);
+    hurt(battle, first, 81);
     expect(first.hp).toBe(0);
   });
 });

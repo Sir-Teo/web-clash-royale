@@ -1,0 +1,93 @@
+{
+  "cards": {
+    "bowler": {
+      "hp": 2081,
+      "damage": 289,
+      "interval": 2.5,
+      "speed": 0.75,
+      "range": 4.0
+    },
+    "executioner": {
+      "splash": 1.0,
+      "hp": 1280,
+      "damage": 179,
+      "interval": 2.4,
+      "speed": 1.0,
+      "range": 4.5
+    },
+    "sparky": {
+      "splash": 1.8,
+      "hp": 1451,
+      "damage": 1331,
+      "interval": 4.0,
+      "speed": 0.75,
+      "range": 5.0
+    },
+    "inferno-dragon": {
+      "hp": 1295,
+      "damage": 35,
+      "interval": 0.4,
+      "speed": 1.0,
+      "range": 3.5
+    }
+  },
+  "combat": {
+    "bowler": {
+      "windup": 0.5,
+      "projectileSpeed": 2.8333333333333335,
+      "sight": 5.5,
+      "ignoresKnockback": true
+    },
+    "executioner": {
+      "windup": 0.5,
+      "projectileSpeed": 9.166666666666666,
+      "sight": 5.5,
+      "ignoresKnockback": false
+    },
+    "sparky": {
+      "windup": 1.0,
+      "projectileSpeed": 23.333333333333332,
+      "sight": 5.0,
+      "ignoresKnockback": true
+    },
+    "inferno-dragon": {
+      "windup": 0,
+      "sight": 5.5,
+      "ignoresKnockback": false
+    }
+  },
+  "ranges": {
+    "bowler": {
+      "projectileRadius": 1000,
+      "projectileRange": 7000,
+      "homing": false,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "executioner": {
+      "projectileRadius": 1000,
+      "projectileRange": 7000,
+      "homing": false,
+      "minimum": 4500,
+      "maximum": 0
+    }
+  },
+  "infernoStages": [
+    35,
+    120,
+    422
+  ],
+  "axeVisualTime": 1.5,
+  "boulderRadius": 1.8,
+  "boulderPushback": 1.0,
+  "sparky": {
+    "load": 3.0,
+    "recoil": 0.75
+  },
+  "radii": {
+    "bowler": 0.75,
+    "executioner": 0.6,
+    "sparky": 1.0,
+    "inferno-dragon": 0.5
+  }
+}

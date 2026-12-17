@@ -1,12 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { visuallySamePixels } from "./pixel-equality";
-import {
-  expectedAnimations,
-  expectedBuildings,
-  expectedCards,
-  expectedEffects,
-} from "./native-assets";
+import { expectedCards, expectedEffects, waitForMatchArt } from "./native-assets";
 
 test.use({ serviceWorkers: "block" });
 test.setTimeout(120000);
@@ -158,11 +153,7 @@ for (const viewer of ["blue", "red"])
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await boot(page, viewer);
-    await expect
-      .poll(async () => (await state(page)).loadedAnimations, {
-        timeout: 60000,
-      })
-      .toBe(expectedAnimations);
+    await waitForMatchArt(page);
     await nativeUIReady(page);
     await openReplay(page);
     const held = await quiet(page);
@@ -260,12 +251,19 @@ for (const viewer of ["blue", "red"])
     expect(playing.destruction.time - pausedEffects).toBeLessThan(
       playing.time - sought.time + 0.3,
     );
-    await page.locator("#replay-exit").click();
-    const lobby = await state(page);
-    await expect
-      .poll(async () => (await state(page)).renderedFrames)
-      .toBeGreaterThan(lobby.renderedFrames);
-    expect((await state(page)).screen).toBe("lobby");
+    // Capture the last frame at the exit event. The static lobby can
+    // repaint and sleep before Playwright's click promise resolves.
+    const exit = page.locator("#replay-exit");
+    await exit.evaluate(button => button.addEventListener("click", () => {
+      (window as any).__exitFrame = (window as any).__arena.renderedFrames;
+    }, { capture: true, once: true }));
+    await exit.click();
+    const beforeExit = await page.evaluate(() => (window as any).__exitFrame);
+    await expect.poll(async () => {
+      const lobby = await state(page);
+      return lobby.screen === "lobby" && lobby.renderedFrames > beforeExit &&
+        !lobby.frameLoopRunning && !lobby.renderPending;
+    }).toBe(true);
     expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBe(
       saved,
     );
@@ -305,8 +303,10 @@ test("late native artwork replaces a fallback while the replay is paused, then r
       .poll(async () => {
         const s = await state(page);
         return (
-          s.loadedAnimations === expectedAnimations - 1 &&
-          s.loadedBuildings === expectedBuildings &&
+          s.matchArt.coreReady &&
+          s.matchArt.missingAnimations.length === 1 &&
+          s.matchArt.missingAnimations[0] === "knight" &&
+          !s.matchArt.missingBuildings.length &&
           s.loadedEffects === expectedEffects &&
           s.units.some((e: any) => e.card === "knight") &&
           !s.frameLoopRunning
@@ -320,7 +320,7 @@ test("late native artwork replaces a fallback while the replay is paused, then r
     const fallback = await page.locator("#arena-canvas canvas").screenshot();
     release();
     const ready = await quiet(page);
-    expect(ready.loadedAnimations).toBe(expectedAnimations);
+    expect(ready.matchArt.missingAnimations).toEqual([]);
     expect(game(ready)).toEqual(game(held));
     expect(
       (await page.locator("#arena-canvas canvas").screenshot()).equals(
@@ -336,9 +336,7 @@ test("solo pause removes deployment artwork, sleeps and resumes without catching
   page,
 }) => {
   await boot(page);
-  await expect
-    .poll(async () => (await state(page)).loadedAnimations, { timeout: 60000 })
-    .toBe(expectedAnimations);
+  await waitForMatchArt(page);
   await page.locator("#battle-button").click();
   await expect
     .poll(async () => (await state(page)).intro.blocking, { timeout: 30000 })

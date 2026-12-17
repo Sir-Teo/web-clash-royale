@@ -65,6 +65,8 @@ document.querySelector("#cast")!.addEventListener("click", () => {
     battle.projectiles,
     battle.areas,
     battle.entities,
+    undefined,
+    battle.rulesVersion,
   )
     .withSpell(card, team, point)
     .reduce((sum, p) => sum + p.damage, 0);

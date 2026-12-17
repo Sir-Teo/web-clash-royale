@@ -72,7 +72,7 @@ it("uses a legal enemy-half tunnel and deals the native reduced Crown hit", () =
   expect(
     battle.projectiles.find((p) => p.style === "miner-travel"),
   ).toMatchObject({ tx: plan.point.x, ty: plan.point.y });
-  firstHit(battle, target, 78);
+  firstHit(battle, target, 39);
 });
 
 it("disrupts an exposed Collector with full building damage", () => {
@@ -89,14 +89,14 @@ it("disrupts an exposed Collector with full building damage", () => {
 it("finishes a one-hit Crown before attacking a Collector", () => {
   const battle = setup(),
     target = crown(battle);
-  target.hp = 78;
+  target.hp = 39;
   unit(battle, "elixir-collector", 1.5, 30.5);
   expect(minerTarget(context(battle))).toMatchObject({
     target: target.id,
     score: 8,
   });
   think(battle);
-  firstHit(battle, target, 78);
+  firstHit(battle, target, 39);
   expect(battle.players.red.crowns).toBe(1);
 });
 
@@ -105,10 +105,10 @@ it("avoids waking a healthy King but can finish it immediately", () => {
     target = king(battle);
   target.hp = 100;
   expect(minerTarget(context(battle))!.target).not.toBe(target.id);
-  target.hp = 78;
+  target.hp = 39;
   expect(minerTarget(context(battle))!.target).toBe(target.id);
   think(battle);
-  firstHit(battle, target, 78);
+  firstHit(battle, target, 39);
   expect(battle.winner).toBe("red");
 });
 
@@ -123,7 +123,7 @@ it("uses an open lane to hit the active King without the surviving Princess firi
     attackReach(crown(battle, "right"), { radius: 0.5 }),
   );
   think(battle);
-  firstHit(battle, target, 78);
+  firstHit(battle, target, 39);
 });
 
 it("lands outside an active King's coverage when attacking a Princess", () => {
@@ -220,6 +220,24 @@ it.each(["poison", "freeze", "tornado", "graveyard"] as const)(
     expect(minerTarget(context(battle))!.target).toBe(target.id);
   },
 );
+
+it("cuts off the shared damage forecast at each landing point's arrival", () => {
+  const battle = setup(), target = crown(battle, "right");
+  target.hp = 39;
+  const { x, y } = target;
+  // The red tunnel to the near edge reaches its attack window before the
+  // Rocket, while the longer trip around the same tower misses that window.
+  battle.projectiles.push({
+    id: 101, team: "red", x, y, tx: x, ty: y, target: null,
+    damage: 1484, remaining: 4.45, duration: 5, splash: 2,
+    air: true, style: "rocket", stun: 0, source: 0,
+  });
+  const plan = (near: boolean) => minerTarget({ ...context(battle),
+    legal: point => point.x === x && (point.y === y + 2 || (near && point.y === y - 2)),
+  });
+  expect(plan(false)).toBeUndefined();
+  expect(plan(true)).toMatchObject({ point: { x, y: y - 2 }, target: target.id, score: 8 });
+});
 
 it("does not duplicate a Crown kill covered by released damage", () => {
   const battle = setup(),

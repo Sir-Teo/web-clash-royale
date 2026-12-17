@@ -4,12 +4,7 @@ import { PRESETS } from "../../src/game/cards";
 import { encodeDeckCode } from "../../src/game/deck-code";
 import type { RecordEntry } from "../../src/game/profile";
 import { exportReplayFile } from "../../src/game/replay-file";
-import {
-  expectedAnimations,
-  expectedBuildings,
-  expectedEffects,
-  expectedHealth,
-} from "./native-assets";
+import { expectedEffects, expectedHealth, waitForMatchArt } from "./native-assets";
 
 test.use({ serviceWorkers: "block" });
 
@@ -224,6 +219,7 @@ test("menu navigation and replay controls retain unrelated icons", async ({
       const panel = page.locator(".arena-panel");
       const score = page.locator(".native-score-art > svg");
       const frame = async (label: string) => {
+        await waitForMatchArt(page);
         await page.waitForFunction(
           (assets) => {
             const { state } = (
@@ -239,8 +235,6 @@ test("menu navigation and replay controls retain unrelated icons", async ({
             );
           },
           {
-            loadedAnimations: expectedAnimations,
-            loadedBuildings: expectedBuildings,
             loadedEffects: expectedEffects,
             loadedHealth: expectedHealth,
           },

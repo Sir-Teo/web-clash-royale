@@ -1,0 +1,43 @@
+{
+  "version": "17.456.261206",
+  "split": "install_time_asset_pack.apk",
+  "fingerprintSha256": "d932955e24f2f9693abddc7864c2a4ebe5b932c47b0335982f11b95ad76b1e69",
+  "tables": {
+    "csv_logic/game_modes_base.csv": {
+      "fingerprint": "2f1fc05a2e9afeb55ac9a5fdbce08a01e1746a8e",
+      "decodedSha256": "e4f94f934d4c344f926070df1d5fcebad93eb04e37209adfcbf975cd5aac8515"
+    },
+    "csv_logic/battle_timelines.csv": {
+      "fingerprint": "8ccb81e5cd7597cd5d4dc32cf34c002a2e0dbcbf",
+      "decodedSha256": "8cc3ca12b21a12fa75a30887084178d0ab6a1304bf4c06244e12eb8cbddffc5e"
+    },
+    "csv_logic/spells_characters.toml": {
+      "fingerprint": "046db46a9df7c72cd895afb1ecc70cb3cd07569a",
+      "decodedSha256": "8af08b25c8a667382356d717d62c241d7fa7ec21cf0abf1b4c8b846cd73fa46c"
+    },
+    "csv_logic/spells_buildings.toml": {
+      "fingerprint": "37794eecda3cd0095d9a4bab716025caa29c724b",
+      "decodedSha256": "1a383b64cba4e5a3b027f5d0400c916b70a0876c0d45c7e1c7b8c39f219da00b"
+    },
+    "csv_logic/spells_other.toml": {
+      "fingerprint": "1bc5fbd86afb96716054b277a78ee4c954dcf6ca",
+      "decodedSha256": "71caaa7d93ee376af750741c147cd444cddc74c77a6e452ea8451bfe7a61d440"
+    },
+    "csv_logic/globals.csv": {
+      "fingerprint": "b4fcc9c2b80707649347b5e913a37d8b7595f135",
+      "decodedSha256": "32ac0d150b8de6f95a9125838470990dfba280dd13ba085cf47d659da5c0e1cb"
+    },
+    "csv_client/client_globals.csv": {
+      "fingerprint": "d0d4eae8f5b95ac14ba78cd06244d3be4674fa1c",
+      "decodedSha256": "5d939093f8071a527afb85055ef7d8b5948a11ab4a454719113903f5cb51bb0c"
+    }
+  },
+  "noDrawModes": {
+    "DoubleElixir": "DoubleElixir",
+    "Ladder": "Default",
+    "Friendly": "Default",
+    "Training": "Default",
+    "DoubleElixir_Friendly": "DoubleElixir"
+  },
+  "settingsSha256": "c1934fd07b3cb6e135b228cefb5221920535f271cecb9998496f42e6d1663db8"
+}

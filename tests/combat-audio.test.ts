@@ -188,7 +188,7 @@ describe("combat audio timing and lifecycle", () => {
     expect(dropped.actor).toBe(balloon.id);
     expect(dropped.time).toBe(death.time);
     expect(explosion.actor).toBe(balloon.id);
-    expect(explosion.time - death.time).toBeCloseTo(1, 8);
+    expect(explosion.time - death.time).toBeCloseTo(3, 8);
     expect(battle.entities.some((e) => e.id === balloon.id)).toBe(false);
     const plan = combatAudioPlan(
       "balloon",
@@ -462,7 +462,7 @@ describe("canonical combat presentation events", () => {
     )!;
     expect(charged.actor).toBe(prince.id);
     expect(battle.events.find((e) => e.type === "hit")?.value).toBe(
-      prince.damage * 2,
+      783,
     );
     expect(snapshot(battle).lifecycleAudioEvents).toContainEqual(charged);
     const guest = arena();

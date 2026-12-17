@@ -70,7 +70,11 @@ describe("AI persistent area spell targets", () => {
     b.players.red.hand = ["rage", "pekka", "pekka", "pekka"];
     b.players.red.elixir = 2;
     think(b);
-    expect(b.actions.at(-1)).toMatchObject({ card: "rage", x: 4, y: 20 });
+    const cast = b.actions.at(-1)!;
+    expect(cast.card).toBe("rage");
+    expect(Math.hypot(cast.x - 4, cast.y - 20)).toBeLessThan(3);
+    for (let i = 0; i < 15; i++) b.step();
+    expect(b.entities.find(e => e.id === 10)?.rage).toBeUndefined();
     b.step();
     expect(b.entities.find((e) => e.id === 10)?.rage).toBeDefined();
   });

@@ -117,7 +117,7 @@ describe("native battle announcements", () => {
     ["standard", 60],
     ["friendly", 180],
   ] as const)("times %s notices and sound to %is overtime", (pacing, seconds) => {
-    const at = (time: number) => ({ ...timing(time), pacing });
+    const at = (time: number) => ({ ...timing(time), pacing, rulesVersion: 67 });
     const end = 180 + seconds;
     expect(battleClock(at(180))).toEqual({ overtime: true, remaining: seconds });
     expect(announcementAt(at(180))).toEqual({

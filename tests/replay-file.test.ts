@@ -1,3 +1,4 @@
+import { CURRENT_RULES } from "../src/game/match-pacing";
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { Battle, type Replay } from "../src/game/engine";
@@ -32,6 +33,7 @@ describe("individual replay files", () => {
   it("round-trips all supported rules and only exports the recording", () => {
     const storage = { setItem: vi.fn() };
     vi.stubGlobal("localStorage", storage);
+    const current = new Battle({ seed: 42, ai: false }).exportReplay();
     const replays = [
       legacy,
       ...[2, 3, 4].map(
@@ -40,7 +42,9 @@ describe("individual replay files", () => {
             readFileSync(`tests/fixtures/combat-v${v}-replay.json`, "utf8"),
           ).replay,
       ),
-      ...[19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66].map(version => ({ ...new Battle({ seed: 42, ai: false }).exportReplay(), version: version as Replay["version"] })),
+      ...Array.from({ length: current.version - 4 }, (_, i) => ({
+        ...current, version: (i + 5) as Replay["version"],
+      })),
     ];
     for (const replay of replays) {
       const original = record(replay),
@@ -82,7 +86,8 @@ describe("individual replay files", () => {
   ] as const)(
     "rebuilds a full %s draw with unequal tower HP from a shared file",
     (pacing, deadline) => {
-      const live = new Battle({ seed: 42, ai: false, pacing });
+      const initial = new Battle({ seed: 42, ai: false, pacing });
+      const live = new Battle({ replay: { ...initial.exportReplay(), version: 67, duration: deadline } });
       const slot = live.players.blue.hand.findIndex((id) => id === "fireball" || id === "arrows");
       const target = live.entities.find((e) => e.kind === "tower" && e.team === "red" && !e.king)!;
       expect(live.play("blue", slot, target.x, target.y).ok).toBe(true);
@@ -137,7 +142,7 @@ describe("individual replay files", () => {
     p.version = 2;
     expect(() => importReplayFile(JSON.stringify(p))).toThrow(/replay/i);
     p.version = 1;
-    p.match.replay.version = 67;
+    p.match.replay.version = CURRENT_RULES + 1;
     expect(() => importReplayFile(JSON.stringify(p))).toThrow(/invalid/i);
   });
   it("bounds file bytes, names and recording duration", () => {

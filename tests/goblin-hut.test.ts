@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Battle, STEP } from "../src/game/engine";
-import { CARD_MAP, CARDS, STARTER_DECK } from "../src/game/cards";
+import { cardsForRules, CARDS, STARTER_DECK } from "../src/game/cards";
 import { perspective, snapshot } from "../src/network/perspective";
 import { PeerMatch } from "../src/network/peer-match";
 import type { ServerMessage } from "../src/network/protocol";
@@ -14,7 +14,7 @@ const hash = (path: string) => createHash("sha256").update(readFileSync(path)).d
 const deck = ["goblin-hut", ...STARTER_DECK.filter((id) => id !== "arrows")];
 
 function deployed() {
-  const battle = new Battle({ seed: 13, ai: false, deck, enemyDeck: deck });
+  const battle = new Battle({ replay: { ...new Battle({ seed: 13, ai: false, deck, enemyDeck: deck }).exportReplay(), version: 69 } });
   for (const tower of battle.entities) tower.active = false;
   battle.players.blue.hand[0] = "goblin-hut";
   battle.players.blue.elixir = 10;
@@ -38,8 +38,8 @@ describe("archived Goblin Hut", () => {
       spawnRadius: 0.4, fps: 30, frames: 5245,
     });
     expect(CARDS).toHaveLength(74);
-    expect(CARD_MAP["goblin-hut"]).toMatchObject({
-      kind: "building", rarity: "Rare", cost: 5, hp: 1792,
+    expect(cardsForRules(69)["goblin-hut"]).toMatchObject({
+      kind: "building", rarity: "Rare", cost: 4, hp: 1792,
       damage: 0, lifetime: 60,
     });
     const art = json("public/assets/buildings/goblin-hut.json");
@@ -94,15 +94,14 @@ describe("archived Goblin Hut", () => {
     expect(slot).toBeGreaterThanOrEqual(0);
     for (let i = 0; battle.players.blue.elixir < 5 && i < 180; i++) battle.step();
     expect(battle.play("blue", slot, 9, 22).ok).toBe(true);
-    for (let i = 0; i < Math.ceil(7 / STEP); i++) battle.step();
+    for (let i = 0; i < Math.ceil(32 / STEP); i++) battle.step();
     const replay = new Battle({ replay: battle.exportReplay() });
     for (let i = 0; i < battle.tick; i++) replay.step();
     expect(replay.actions).toEqual(battle.actions);
     expect(spearCount(replay)).toBe(spearCount(battle));
-    expect(replay.entities.find((e) => e.card === "goblin-hut")?.spawnTimer)
-      .toBeCloseTo(battle.entities.find((e) => e.card === "goblin-hut")!.spawnTimer);
+    expect(replay.entities).toEqual(battle.entities);
     const guest = perspective(snapshot(battle), "red");
-    expect(guest.entities.some((e) => e.card === "goblin-hut")).toBe(true);
+    expect(guest.entities.some((e) => e.card === "goblin-hut")).toBe(false);
     expect(guest.entities.some((e) => e.card === "spear-goblins")).toBe(true);
   });
 
@@ -123,7 +122,9 @@ describe("archived Goblin Hut", () => {
       ({ team, message }) => team === "blue" && message.type === "ack",
     )?.message as Extract<ServerMessage, { type: "ack" }>;
     expect(ack.ok).toBe(true);
-    for (let i = 0; i < Math.ceil(6.1 / STEP); i++) peer.advance(STEP);
+    expect(spearCount(peer.battle!)).toBe(0);
+    (peer.battle as any).spawn("knight", "red", 9, 18);
+    for (let i = 0; i < Math.ceil(1.1 / STEP); i++) peer.advance(STEP);
     const guest = perspective(snapshot(peer.battle!), "red");
     expect(guest.entities.some((e) => e.card === "goblin-hut")).toBe(true);
     expect(guest.entities.some((e) => e.card === "spear-goblins")).toBe(true);

@@ -8,9 +8,11 @@ type SightBody = Pick<Entity, "card" | "king" | "radius">;
 export const nativeSightRange = (
   body: SightBody,
   ownRadiusFactor = NATIVE_RANGE_RADIUS_FACTOR,
-) => combatTraits(body).sight + body.radius * ownRadiusFactor;
+  version?: number,
+) => combatTraits(body, version).sight + body.radius * ownRadiusFactor;
 
 /** Resolved sight is retained in snapshots; older recordings keep their bound. */
 export const acquisitionSight = (
   body: Pick<Entity, "card" | "king" | "range" | "sightRange">,
-) => body.sightRange ?? Math.max(combatTraits(body).sight, body.range);
+  version?: number,
+) => body.sightRange ?? Math.max(combatTraits(body, version).sight, body.range);

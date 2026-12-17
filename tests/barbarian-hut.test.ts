@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Battle, STEP, type Entity } from "../src/game/engine";
-import { CARD_MAP, CARDS, STARTER_DECK } from "../src/game/cards";
+import { cardsForRules, CARDS, STARTER_DECK } from "../src/game/cards";
 import { perspective, snapshot } from "../src/network/perspective";
 import { PeerMatch } from "../src/network/peer-match";
 import type { ServerMessage } from "../src/network/protocol";
@@ -20,7 +20,7 @@ const spawned = (battle: Battle) => battle.audioEvents.filter(
 ).length;
 
 function deployed(team: "blue" | "red" = "blue") {
-  const battle = new Battle({ seed: 13, ai: false, deck, enemyDeck: deck });
+  const battle = new Battle({ replay: { ...new Battle({ seed: 13, ai: false, deck, enemyDeck: deck }).exportReplay(), version: 69 } });
   for (const tower of battle.entities) tower.active = false;
   battle.players[team].hand[0] = "barbarian-hut";
   battle.players[team].elixir = 10;
@@ -34,7 +34,7 @@ function destroy(battle: Battle, hut: Entity) {
 }
 
 describe("archived Barbarian Hut", () => {
-  it("pins its seven-elixir rules, native two-team model and portrait", () => {
+  it("pins its archived source and current six-elixir cost, native two-team model and portrait", () => {
     const manifest = json("reference/client/barbarian-hut-manifest.json");
     for (const input of manifest.inputs) expect(hash(input.path)).toBe(input.sha256);
     expect(hash(manifest.output.path)).toBe(manifest.output.sha256);
@@ -47,8 +47,8 @@ describe("archived Barbarian Hut", () => {
       spawnRadius: 0.4, fps: 30, blueFrames: 1, redFrames: 1,
     });
     expect(CARDS).toHaveLength(74);
-    expect(CARD_MAP["barbarian-hut"]).toMatchObject({
-      kind: "building", rarity: "Rare", cost: 7, hp: 2816,
+    expect(cardsForRules(69)["barbarian-hut"]).toMatchObject({
+      kind: "building", rarity: "Rare", cost: 6, hp: 2816,
       damage: 0, lifetime: 60,
     });
     const art = json("public/assets/buildings/barbarian-hut.json");

@@ -1,3 +1,4 @@
+import { CURRENT_RULES } from "./match-pacing";
 import { projectileCrownDamage } from "./crown-damage";
 import { aiBodyValue } from "./ai-body-value";
 import { CARD_MAP } from "./cards";
@@ -23,7 +24,7 @@ export function logSpellTarget(
   cost = CARD_MAP.log.cost,
   kingDeadline = Infinity,
   finisher?: MatchFinisher,
-  rulesVersion = 56,
+  rulesVersion = CURRENT_RULES,
 ): SpellTarget | undefined {
   const enemies: Entity[] = [];
   let king: Entity | undefined;
@@ -42,7 +43,7 @@ export function logSpellTarget(
   }
   const race =
     king && !finisher
-      ? createKingSpellRace("log", team, king, projectiles, areas, entities)
+      ? createKingSpellRace("log", team, king, projectiles, areas, entities, rulesVersion)
       : undefined;
   const launchStep = impactSteps(log.launchMinimumDistance / log.launchSpeed);
   const horizon =
@@ -101,7 +102,7 @@ export function logSpellTarget(
         ? lethal
           ? 0
           : (Math.min(damage, hp) / entity.maxHp) * 2
-        : aiBodyValue(entity) *
+        : aiBodyValue(entity, rulesVersion) *
           Math.min(
             1,
             Math.min(damage, hp) / (entity.maxHp + (entity.maxShield ?? 0)) +

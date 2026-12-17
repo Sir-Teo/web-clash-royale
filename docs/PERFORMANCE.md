@@ -4,11 +4,13 @@ This document summarizes the performance architecture across simulation, AI, net
 
 ## Simulation & AI
 
+- **Projectile launches** reuse versioned attack traits for speed, launch position and height. Princess volleys cache their four fixed-point directions. Only their randomized distances vary per shot. The combat loop builds one array of decorative goals.
+
 - **Packed Y-sorted 36-column spatial index** (`src/game/battle-core.ts`): Per-team column slices store contiguous `Float64Array` coordinates/radii and bitflags with monotonic Y early-exit, per-column Y-interval skipping, outward occupied-column spiral search, and O(1) death/same-column updates.
 - **Branchless 3-bucket collision grid** (`separateGroup` in `src/game/battle-core.ts`): Uses `maxScale = 0.99 / maxPad` on a 32 × 32 dynamic bitmask grid so every entity's overlap envelope spans at most 3 buckets per axis, cutting full `Math.hypot` calls by 95.9% while preserving bit-exact IEEE-754 distances and SHA-256 entity hashes.
-- **Step ID directory & hot-loop guards**: `beginStepIndex` caches direct entity/meta tables by ID (avoiding repeated card-name hash lookups), skips idle active towers via X-axis bounds, guards charge damage on `meta.isCharger`, and avoids point-object allocations on single-target impacts.
+- **Entity lookup** — A typed array maps ordinary entity IDs to roster slots. The lookup checks the occupant's ID after compaction or checkpoint restoration. A sparse map is allocated only for IDs outside the direct range. Combat metadata follows the live roster.
 - **Allocation-free AI hot paths** (`src/game/ai.ts`, `spell-targeting.ts`, `spell-reservations.ts`, `king-defense.ts`, `army-targeting.ts`, `spawner-targeting.ts`): Single-pass entity scans, zero-alloc idle fast paths (`ZERO_RESERVATION`, empty attempts), lazy forecast construction, gated motion-path generation (only when Tornado/Hog/Balloon are active), and exact value early-exits before candidate grid scoring.
-- **Replay checkpoints** (`src/game/replay-checkpoint.ts`): Snapshots mutable state every 300 ticks, cutting visited red-side seeks by >90% simulation steps.
+- **Replay checkpoints** (`src/game/replay-checkpoint.ts`): The viewer saves mutable state every 60 ticks and shares the list copy routines with multiplayer baselines.
 
 ## Wire protocol & snapshots
 
@@ -19,11 +21,11 @@ This document summarizes the performance architecture across simulation, AI, net
 
 ## WebGL renderer & staged asset loading
 
-- **Indexed interleaved sprite geometry** (`src/render/sprites.ts`): Compiles each unique SC1 animation frame into one 12-float interleaved vertex buffer plus one index buffer allocated from 64-KiB `ArrayBuffer` slabs (49.1% fewer stored vertices, 44.9% fewer bytes across all 47,982 frames, 100% Float32 golden-hash exact). Skips zero-initialized `z = 0` and zero `scAdd` stores, uses a 2D `boundingSphere` fast path for single-layer frames (47.5% of frames), and bounds inactive cache residency to 8 MiB via an O(N) LRU trimmer with a bulk whole-asset eviction fast path.
+- **Indexed interleaved sprite geometry** (`src/render/sprites.ts`): Compiles each unique animation frame into one 12-float interleaved vertex buffer plus one index buffer allocated from 64-KiB `ArrayBuffer` slabs (49.2% fewer stored vertices, 45.0% fewer bytes across the 50,025 frames measured in rules 72, 100% Float32 golden-hash exact). Skips zero-initialized `z = 0` and zero `scAdd` stores, uses a 2D `boundingSphere` fast path for single-layer frames, and bounds inactive cache residency to 8 MiB via an O(N) LRU trimmer with a bulk whole-asset eviction fast path.
 - **Two-stage priority asset loading** (`src/render/arena.ts`, `buildings.ts`, `sprites.ts`):
   - **Stage 1** loads arena floor, shelf-packed scenery billboard atlas, King/Princess towers, Tower Princess sprite, and health bars first so the lobby drops to native 16-draw-call rendering immediately (~7.8 MB initial lobby transfer instead of 65+ MB).
   - The scenery atlas tries narrower shelves at full resolution and extrudes each tile's edges on a reusable tile-sized canvas. On desktop Chromium, the RGBA atlas went from 30.9 MiB (7678 × 1056) to 18.9 MiB (810 × 6118), and the combined source area of the 76 canvas self-copies went from 616 to 32 megapixels. The 1024 px phone atlas limit is unchanged.
-  - **Stage 2** loads effects, remaining buildings, and troop sprite sheets with bounded concurrency. Sprite requests (4 mobile / 12 desktop) prioritize active battle hands and queues from the first wave, including summoned troops. Fallback visuals upgrade without resetting live battle state.
+  - **Stage 2** loads effects and the current [match artwork](#match-artwork-loading). Concurrent jobs are limited to four character families and three buildings on mobile or twelve families and six buildings on desktop. Overlapping requests for a family share a single job.
   - Fallback 3D models (`src/render/models.ts`) use vertex-color batching (`batchSceneryColors`), dropping early fallback draw calls from 101 to 11.
 - **Instanced batching & zero-stall WebGL lifecycle**: `SpriteBatcher`, `GroundBatcher`, `SparkParticles`, and `DestructionEffects` batch identical frames/markers/particles with dirty-span instance matrix uploads. `Arena.resize()` and `adaptResolution()` guard against redundant `WebGLRenderer.setSize` / `setPixelRatio` backbuffer reallocations, and `prewarmShaders()` warms unique core, uninstanced shadow/ring, and effect/particle shader programs via `compileAsync`.
 - **Adaptive mobile quality** (`src/render/quality.ts`, `texture.ts`): Coarse-pointer devices target 30 FPS (DPR ≤ 1, 1024 px max atlas cap reducing uncompressed atlas storage by 66.1%, 2× health atlas, sun shadow map disabled); paused/modal scenes halt `requestAnimationFrame` completely.
@@ -35,6 +37,67 @@ This document summarizes the performance architecture across simulation, AI, net
 - **Code splitting & lazy hydration**: `ai` (62.6 kB / 22.8 kB gz), `peer-client` (44.7 kB / 13.8 kB gz), and `card-details` (11.8 kB / 4.1 kB gz) load lazily on demand. `scripts/lib/pack-data.ts` compacts and lazily hydrates large static JSON tables (`destruction-data.json`, `combat-audio-data.json`, `death-audio-data.json`, `combat-data.json`, `placement-bounds-data.json`, `charge-marker-data.json`, `screen-shake-data.json`, and all 8 filter timelines) so cold lobby startup parses none of them eagerly.
 
 ## Verified benchmarks
+
+### Rules 80 arrow rendering and spell targeting
+
+Flight and impact now share one set of offsets per wave and team. This removes repeated array and point allocation, square roots and trigonometry. The renderer replaces any remaining projectile placeholders when the corresponding artwork loads, even during a pause.
+
+Lightning follow-up searches formerly filtered the entity list, mapped IDs and joined the results for every candidate. They now build a single key during a scan on a stationary board. With a Tornado in play the exact aim point already determines the path, so cache hits skip the scan and flight calculation.
+
+| Operation | Calls | Before | After |
+| --- | ---: | ---: | ---: |
+| Ten arrow offsets per wave | 50,000 | 24.70 ms | 0.52 ms |
+| Repeated stationary Lightning follow-up | 40,000 | 28.90 ms | 19.50 ms |
+| Repeated Lightning follow-up during a pull | 40,000 | 26.87 ms | 5.85 ms |
+
+These are microbenchmarks on the development machine. Each time is the median of 11 alternating samples after four warm-ups. The offset comparison uses identical geometry calculated on demand. The follow-up tests use 26 troops, six towers and 24 repeating aim points. The checks compare the resulting coordinates and forecast packets. These measurements cover warm lookups only. Overall frame times also depend on rendering and simulation.
+
+### Rules 79 defensive buildings
+
+Tesla checks its current target and the enemy team's existing bounds before scanning for threats. A pull or explosion that invalidates positions disables the bounds shortcut. The fallback checks range before target eligibility. Target selection still uses the ordinary priority and tie rules. A direct hit skips the projectile allocation, audio lookup and flight update. Building decay is computed once per card and shared with the peer predictor. Ground bombs and bottles skip projectile arc and tangent calculations.
+
+The local benchmark compared two builds of rules 79 that differed only in Tesla's wake check. Each sample ran 40,000 updates over 20 boards, alternating builds for seven warmups and 31 measured pairs. Active boards put the sole nearby enemy last. These median times isolate that function and exclude index construction, rendering and the rest of the simulation.
+
+| Enemies | Tesla state | Full scan | Updated | Reduction |
+| ---: | --- | ---: | ---: | ---: |
+| 8 | Idle | 5.79 ms | 0.62 ms | 89% |
+| 48 | Idle | 34.07 ms | 0.63 ms | 98% |
+| 8 | Locked | 5.87 ms | 1.57 ms | 73% |
+| 48 | Locked | 33.01 ms | 1.46 ms | 96% |
+| 8 | Acquiring | 4.50 ms | 2.44 ms | 46% |
+| 48 | Acquiring | 35.15 ms | 13.47 ms | 62% |
+
+A separate comparison against a full scan covered 4,096 seeded boards before indexing, after indexing and after simulated displacements. All 12,288 decisions agreed.
+
+### Rules 78 area targeting and production
+
+Five production paths now share the same four precomputed step sizes for Rage and Ice Wizard slow. The attack clock still truncates in the native 50 ms domain. Movement and production keep continuous rates. Forecasts include pending Rage fields only when a damaging bottle is in flight.
+
+Before generating pairwise spell centers, the AI sums the value of all eligible bodies. It skips the geometric search when even the full group cannot justify a cast. Lethal tower targets, timed finishes, King races and defensive evaluations keep the detailed search. A local comparison of 512 boards returned the same target or decision to wait on every board. Across 31 alternating pairs after seven warmups, six passes over 444 boards where Rage was declined took a median 1.667 ms before and 0.868 ms after. The other 68 boards took 0.263 ms and 0.262 ms. These timings isolate Rage targeting.
+
+### Rules 77 combat lookups and projectile prediction
+
+`indexRules` resolves the applicable card and combat tables once per version. Battle metadata is built on demand and shared when a historical body has the same traits as the live one. Comparing 76 bodies under rules 1 through 77 against the previous lookup code gave identical results for all 5,852 combinations, including the distinct rules 71 Heal Spirit.
+
+The attack clock importer compares both Inferno traces against the ordinary attacks and rejects mismatched deltas. Both use one table of four rates calculated at startup. The earlier rules still use their original multiplication order.
+
+Bowler and Executioner use the same contact test in battle and in forecasts. Prediction can reject stationary misses before stepping through a path and stop after the last possible hit. A local benchmark of 4,096 scenarios returned the same 1,755 damage packets in each implementation. Each sample ran three passes. Across 27 rotating triples after six warmups, median time fell from 13.069 ms to 8.300 ms with shared contact logic and early termination, then to 4.025 ms with stationary rejection. This measures projectile prediction only. Repeated 20-game replay timings showed little overall difference.
+
+### Rules 76 area forecasts
+
+Stationary attack forecasts compute area membership once, share one read-only array of positions between frames, and advance only relevant control effects. Damage calculations still address every area in its original slot. A movement callback or an active opposing Tornado on a movable troop keeps per-step positions and rechecks control effects. Split formations also reuse offsets calculated once per ruleset.
+
+In 1,024 scenarios covering movement, stationary attacks, overlapping effects, hidden troops, structures and Freeze target locks, all 60 projected frames matched the previous implementation. Across 25 alternating pairs of 4,096 forecasts after six warmups, the medians fell from 17.64 to 7.45 ms. The full 860-game simulation and replay digest stayed identical. This measures the forecast function in Node. It does not establish a comparable change in frame rate or whole-match speed.
+
+### Rules 75 movement and Miner planning
+
+The peer client shares bridge routing, clamping and charge progress with the simulator through `movement-step.ts`. Its production chunk fell from 45.25 to 44.43 kB minified and from 14.04 to 13.68 kB gzip. A dependency test keeps combat settings and archived card data out of the peer graph.
+
+Miner planning now reuses ring offsets and a single sorted damage forecast per target. Each viable point uses its own travel cutoff. Keeping the best candidate during the scan preserves tie order. Across 384 scenarios, including reversed teams, incoming spells and different defenses, the selected target, position and score were identical. The median for 2,304 calls fell from 51.39 to 25.59 ms over 19 alternating pairs after five warmups. Replaying 20 full rules 75 battles took 138.97 and 137.50 ms over 31 pairs after ten warmups. The larger improvement was specific to the planner.
+
+### Rules 74 projectile calculations
+
+Two local Node comparisons used identical random draws before and after caching directions. In 13 alternating pairs after four warmups, the median for 50,000 sets of four decorative arrow positions fell from 13.65 to 1.24 ms, then from 14.18 to 1.28 ms on repeat. The first 5,000 volleys had identical coordinates and random state. Whole-engine measurements varied in both directions on the same 20 recordings. The measured improvement applies to arrow positions alone.
 
 Measured on this Linux VM (Node 22.23.5, Chromium headless SwiftShader at 390 × 844 mobile viewport) comparing commit `3dda7c8` baseline vs. current worktree with 100% bit-exact simulation and sprite golden hashes:
 
@@ -82,15 +145,64 @@ five pairs. Match-state hashes (including actions and events) and swarm
 entity hashes matched in every sample. The collision-only change is within
 timing noise; the collision algorithm was not changed.
 
+### Rules 70 measurements
+
+The comparison used the same rules on both sides. In 25 alternating pairs of 17 AI matches after five warmups, the median elapsed times were 162.8 ms before and 160.4 ms after the entity lookup change. Timing varied across runs. Before the separate change to defensive hut placement, 860 games covering 74 cards produced identical state digests across the optimization. The final AI changed play decisions as expected. All 860 updated games reproduced their live results on replay. A separate set of 860 rules-69 recordings retained its original digest.
+
+The collection shares clip paths and color filters within each dialog. Portraits and text stay local to each card. The grid went from 14,216 to 4,892 elements. Including shared definitions and the rest of the dialog, the count fell from 15,901 to 6,691. On desktop Chromium, 15 alternating samples after three warmups gave median times of 22.1 ms and 7.7 ms for five search changes with synchronous layout. This measures input handling and layout, excluding paint. Three modal screenshots matched pixel for pixel.
+
+### Rules 71 measurements
+
+The area update now shares one expiry calculation, starts compaction at the first expired entry and skips the entity status loop when no troop carries a timed status. A local benchmark ran 25,000 index builds, area updates and index teardowns with 126 entities and one active Freeze with no recipients. After five warmup pairs, the median of 21 alternating samples fell from 64.57 to 57.94 ms. The final entity and area hashes matched. The result applies only to that isolated case.
+
+The spirit atlas takes 241,782 bytes at 380 × 500. The original 759 × 999 lossless conversion took 503,772 bytes. The new dimensions save 2,272,964 bytes of base-level RGBA texture memory before mipmaps. Fifty character families now load 45 distinct atlases.
+
+### Rules 72 measurements
+
+The engine selects one shared table of card flags, body geometry and summon profiles for each battle. It replaces only changed metadata for older rules. This removes the parallel flag dictionary and repeated summon version selection during combat.
+
+A replay benchmark sampled every 43rd game from 860 saved rules 71 games. Each batch covered 20 games and 108,457 simulation ticks. After four warmups per engine, 13 alternating batches had median times of 126.25 ms before and 126.65 ms after. Both engines produced identical final state hashes. The 0.3 percent difference is within the observed run-to-run variation.
+
+The 51 character families use 46 distinct atlases. The 1,024 × 1,024 Furnace atlas takes 969,448 bytes on disk and 4 MiB as base-level RGBA. The layered projectile shares it. The untrimmed warm cache in the sprite profile held 29,148,210 bytes of typed array views. Trimming released 20,760,216 bytes and kept 8,387,994 bytes of views on 8.625 MiB of backing slabs. Live matches skip the old hut's 732,795-byte display list and 202 × 256 texture. The offline cache retains both for replays.
+
+### Rules 73 measurements
+
+The renderer resolves the initial frame once per loaded sprite family. A squad deployment previously enumerated 218 clips for each new sprite. The cached frame number survives geometry eviction without retaining the GPU buffer. Startup queues prioritize shield art, spawned units and the correct version of Three Musketeers.
+
+With geometry warm, creating 1,560 sprites (30 per family) took a median of 1.73 ms before the cache change and 1.23 ms afterward. For 1,500 squad sprites it took 15.99 and 1.11 ms respectively. Both runs used the same rules 73 art and returned identical first-frame hashes. These are Node mesh creation measurements, excluding WebGL draw time and asset downloads.
+
+The 52 families use 47 distinct atlases. The squad adds a 1,298,610-byte WebP sheet (4 MiB as base-level RGBA) and a 1,223,791-byte JSON display list. The cache profile covers 40,268 character frames. Trimming released 23,061,546 bytes, retaining 8,388,072 bytes of views on 8.4375 MiB of backing slabs.
+
+The same 20 rules 72 recordings covered 112,725 ticks on both engine builds. After four warmup pairs, the medians of 13 alternating samples were 128.09 ms for rules 72 and 129.15 ms for rules 73. Both final state hashes matched. The 0.8 percent difference is within the timing variation observed on this machine.
+
+### Match artwork loading
+
+The starter lobby needs six troop families, the Tower Princess and the shared tower sheet. A cold production Chromium run with the offline worker disabled gave identical totals on the desktop and phone profiles. The second row includes the lobby. Seed 43 adds the opponent's deck and both children of Goblin Gang.
+
+| Character and building files | Previous requests | Current requests | Previous encoded bytes | Current encoded bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Starter lobby | 121 | 16 | 45,226,776 | 7,715,555 |
+| Through first battle | 121 | 25 | 45,226,776 | 10,283,322 |
+
+These numbers cover the animation and building directories. They exclude shared effects, scenery, scripts, UI, sounds and the separate offline installation. The offline cache still includes the complete roster and historical art. The browser decodes only the needed character and building families.
+
+Between matches the renderer retains up to 12 MiB of inactive character textures and 4 MiB of inactive building textures on mobile. Desktop allowances are 24 and 8 MiB. The budgets estimate base-level RGBA bytes from image dimensions. They exclude active assets, shared effects, geometry and driver overhead. During a change of deck, eviction waits for outstanding loads before disposing textures. The active match and any aliases using the same sheet keep their textures.
+
+Battle Ram, Sparky and Valkyrie share byte-identical sheets with the effects library. In the high-density phone fixture with all 52 families, 11 building sets and 126 bodies, this reduced unique character, building and effect atlas storage from 146,889,088 to 138,292,400 bytes. The 1,024-pixel limit and 140 MiB test budget stayed unchanged.
+
 ## Reproducing profiles
 
 ```sh
 node scripts/profile-engine.mjs                  # 120-unit retarget churn + SHA-256 hash
 node scripts/profile-engine.mjs --collisions     # 126-unit separation + distance call count
+node scripts/profile-engine.mjs --projectiles    # 4,096 rolling projectile forecasts + packet hash
 node scripts/profile-engine.mjs --matches        # Seeded complete AI matches + SHA-256 state hash
 node scripts/profile-engine.mjs --matches --reference=8734da5
-node scripts/profile-sprite-geometry.mjs         # Full 47,982-frame Float32 golden hash audit
-node scripts/profile-sprite-cache.mjs            # Full 49-asset warm + 8 MiB LRU trim profile
+node scripts/profile-sprite-geometry.mjs         # Full 53,821-frame Float32 golden hash audit
+node scripts/profile-sprite-cache.mjs            # Full 52-asset warm + 8 MiB LRU trim profile
+node scripts/profile-match-assets.mjs           # Cold starter lobby and seed 43, Vite :5188
+node scripts/profile-sprite-cache.mjs --spawns   # Add first-frame hashes and mesh creation timings
+node scripts/profile-collection.mjs --cycles     # Search and layout median on a warm collection
 node scripts/profile-native-ui.mjs               # Retained vs reference SVG construction (Vite :5188)
 node scripts/profile-runtime.mjs --phone         # Live WebGL draw calls & JS frame profile (Vite :5188)
 node scripts/profile-paused.mjs                  # Paused replay zero-redraw / zero-mutation probe (Vite :5188)

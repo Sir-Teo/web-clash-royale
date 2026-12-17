@@ -40,7 +40,7 @@ describe("archived Bandit", () => {
       hitsGround: true, hitsAir: false,
       dash: { minimum: 4, maximum: 6, damage: 320, cooldown: 1,
         filter: "filter_bandit_charge", travelEffect: "assassin_dashing" } });
-    expect(CARD_MAP.bandit).toMatchObject({ cost: 3, hp: 908, damage: 194,
+    expect(CARD_MAP.bandit).toMatchObject({ cost: 3, hp: 906, damage: 194,
       hitsAir: false });
     const model = json("public/assets/animations/manifest.json").files
       .find((file: { id: string }) => file.id === "bandit");

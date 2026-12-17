@@ -426,3 +426,18 @@ it("records and replays a complete current game with projectile attacks", () => 
     expect(digest(replay)).toBe(p.digest);
   }
 });
+
+it.each(["furnace", "heal"] as const)("uses the started-projectile extension for %s from rules 72", card => {
+  const { b, actor, target } = scene(card, "blue", 72);
+  const base = attackReach(actor, target);
+  expect(actor.nativePendingRange).toBe(true);
+  expect(pendingAttackReach(actor, target)).toBeCloseTo(base + 0.5);
+  target.y = actor.y - base - 0.49;
+  b.step();
+  expect(actor.pendingAttack?.target).toBe(target.id);
+  target.y = actor.y - base - 0.51;
+  b.step();
+  expect(actor.pendingAttack).toBeUndefined();
+  const old = match(71);
+  expect(cast(old, card, "blue", 4, 22)[0].nativePendingRange).toBeUndefined();
+});

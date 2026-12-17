@@ -835,6 +835,57 @@
       "clips": 54,
       "frames": 1800,
       "uniqueFrames": 1016
+    },
+    {
+      "id": "heal",
+      "source": "chr_heal_spirit_dl",
+      "metadataSha256": "e496c8fbfe853e11cbb0358282b316fc380c34a3e1bd0debf65345c9e4b0894e",
+      "dataSha256": "4a14801518a9b330023f2c2eaacc233cd8eba3731ee8e5ea023cc056f3ac7cd7",
+      "textures": [
+        {
+          "file": "heal-0.webp",
+          "sha256": "4f7409abd2f69932f170b99c01cca25c95ceca6fe7750715388c2ea606b695b4",
+          "originalSha256": "16014fc9a9849717da386178bce0b8dc0509d56b4ab592413eaa606980184feb"
+        }
+      ],
+      "shapes": 88,
+      "clips": 20,
+      "frames": 705,
+      "uniqueFrames": 595
+    },
+    {
+      "id": "furnace",
+      "source": "chr_furnace_rework",
+      "metadataSha256": "cb76e16909d90b268b2d690cb5c39610982eab0727df0f29fa7d7467e20ef21d",
+      "dataSha256": "55c0eae538a686cfa7a08a5b079926ce7887d0481874c3480189444820ac42c9",
+      "textures": [
+        {
+          "file": "furnace-0.webp",
+          "sha256": "6030339281f6409b053e135c4497a4b333496c996002a66e63ce8da3441b8596",
+          "originalSha256": "243fa4acef25e7c35de0dc79cc06f71839ac51a63ce9d8c4796aa4b39dc88aa3"
+        }
+      ],
+      "shapes": 767,
+      "clips": 55,
+      "frames": 2094,
+      "uniqueFrames": 1448
+    },
+    {
+      "id": "three-musketeers",
+      "source": "chr_three_musketeers",
+      "metadataSha256": "669b9f01ece7cba660f928acde073d7506fae3c7acb3d5c8ef878e2df52f0d42",
+      "dataSha256": "a788ceecf06ab4d2ca8be561577b94908b5894c2d3a3018a5fbb01d900baee65",
+      "textures": [
+        {
+          "file": "three-musketeers-0.webp",
+          "sha256": "3120eb09c1855bf5e8118aff9e589f05b1808f339798a3bd438b2d57ca7d3f23",
+          "originalSha256": "e0e2492cab05908eb4766e786d98f0c6240c392cfe496857279ad5907ad928f0"
+        }
+      ],
+      "shapes": 2139,
+      "clips": 218,
+      "frames": 5762,
+      "uniqueFrames": 3796
     }
   ]
 }

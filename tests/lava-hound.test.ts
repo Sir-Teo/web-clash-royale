@@ -46,14 +46,14 @@ describe("archived Lava Hound", () => {
           homing: true, export: "particle_coal1", trail: "lava_pups_emitter" } } });
     expect(CARDS).toHaveLength(74);
     expect(CARDS.some((card) => card.id === "lava-pup")).toBe(false);
-    expect(CARD_MAP["lava-hound"]).toMatchObject({ cost: 7, hp: 3630,
-      damage: 54, air: true, hitsAir: true, buildingsOnly: true });
-    expect(CARD_MAP["lava-pup"]).toMatchObject({ hp: 217, damage: 54,
+    expect(CARD_MAP["lava-hound"]).toMatchObject({ cost: 7, hp: 3581,
+      damage: 71, air: true, hitsAir: true, buildingsOnly: true });
+    expect(CARD_MAP["lava-pup"]).toMatchObject({ hp: 215, damage: 81,
       air: true, hitsAir: true });
-    expect(entityVisualHeight({ card: "lava-hound", air: true })).toBe(5);
+    expect(entityVisualHeight({ card: "lava-hound", air: true })).toBe(4);
     expect(entityVisualHeight({ card: "lava-pup", air: true })).toBe(3.5);
     expect(entityVisualHeight({ card: "minions", air: true })).toBe(1.5);
-    expect(projectileHitHeight({ card: "lava-hound", air: true, kind: "troop" })).toBe(5.1);
+    expect(projectileHitHeight({ card: "lava-hound", air: true, kind: "troop" })).toBe(4.1);
     expect(projectileHitHeight({ card: "lava-pup", air: true, kind: "troop" })).toBe(3.6);
     const models = json("public/assets/animations/manifest.json").files;
     for (const [id, source, clips] of [
@@ -94,8 +94,8 @@ describe("archived Lava Hound", () => {
       game.step();
     expect(hound.target).toBe(tower.id);
     const shot = game.projectiles.find((p) => p.style === "lava-hound")!;
-    expect(shot).toMatchObject({ damage: 54, air: true, homing: true,
-      speed: 400 / 60, fromHeight: 6.8, toHeight: 1.8 });
+    expect(shot).toMatchObject({ damage: 71, air: true, homing: true,
+      speed: 400 / 60, fromHeight: 5.8, toHeight: 1.8 });
     expect(knight.hp).toBe(knight.maxHp);
   });
 
@@ -113,7 +113,8 @@ describe("archived Lava Hound", () => {
     expect(enemy.hp).toBe(hp);
     const pups = game.entities.filter((e) => e.card === "lava-pup" && e.team === "blue");
     expect(pups).toHaveLength(6);
-    expect(pups.every((e) => e.hp === 217 && e.air && e.deploy === 1)).toBe(true);
+    for (const pup of pups) expect(Math.hypot(pup.x - hound.x, pup.y - hound.y)).toBeCloseTo(2.5);
+    expect(pups.every((e) => e.hp === 215 && e.air && e.deploy === 1)).toBe(true);
     expect(game.audioEvents.filter((e) => e.phase === "spawn" && e.profile === "lava-pup"))
       .toHaveLength(6);
     const guest = perspective(snapshot(game), "red");
@@ -126,7 +127,7 @@ describe("archived Lava Hound", () => {
       speed: 0, cooldown: 0 });
     for (let i = 0; i < 40 && !game.projectiles.some((p) => p.style === "lava-pup"); i++)
       game.step();
-    expect(game.projectiles.some((p) => p.style === "lava-pup" && p.air && p.damage === 54 && p.fromHeight === 3.6))
+    expect(game.projectiles.some((p) => p.style === "lava-pup" && p.air && p.damage === 81 && p.fromHeight === 3.6))
       .toBe(true);
   });
 });

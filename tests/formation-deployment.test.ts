@@ -70,7 +70,7 @@ describe("source-backed small card formations", () => {
           const guest = perspective(snapshot(battle), team).entities.filter(
             (e) => e.kind === "troop",
           );
-          const preview = deploymentPositions(id as CardId, { x: ownX, y: 22 });
+          const preview = deploymentPositions(id as CardId, { x: ownX, y: 22 }, "blue", undefined, battle.rulesVersion);
           guest.forEach((body, i) => {
             expect(body.x).toBeCloseTo(preview[i].x, 10);
             expect(body.y).toBeCloseTo(preview[i].y, 10);
@@ -86,7 +86,7 @@ describe("source-backed small card formations", () => {
   );
   it("retains large/single layouts and keeps the existing browser edge clamps", () => {
     for (const card of ["skeleton-army", "knight"] as const)
-      expect(deploymentPositions(card, { x: 4, y: 22 })).toEqual(
+      expect(deploymentPositions(card, { x: 4, y: 22 }, "blue", undefined, 22)).toEqual(
         deploymentPositions(card, { x: 4, y: 22 }, "blue", undefined, 18),
       );
     for (const card of Object.keys(data.cards) as CardId[])

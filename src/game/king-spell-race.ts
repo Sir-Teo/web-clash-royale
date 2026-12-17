@@ -13,6 +13,7 @@ export function finishesKingBefore(
   areas: readonly AreaEffect[],
   deadline: number,
   entities?: readonly Entity[],
+  version?: number,
 ): boolean {
   return (
     !Number.isFinite(deadline) ||
@@ -23,6 +24,7 @@ export function finishesKingBefore(
       projectiles,
       areas,
       entities,
+      version,
     ).stepAt(point) < deadline
   );
 }

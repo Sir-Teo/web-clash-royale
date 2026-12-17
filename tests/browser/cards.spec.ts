@@ -14,7 +14,7 @@ test("native portraits use separate frames and the draw animation freezes and se
   const knight = page.locator('#gallery [data-native-card="knight"]');
   await expect(knight.locator("text")).toHaveText(["3", "Knight", "Level 11"]);
   await expect(page.locator('#gallery [data-native-card="bomber"] text'))
-    .toHaveText(["3", "Bomber", "Level 11"]);
+    .toHaveText(["2", "Bomber", "Level 11"]);
   await knight.click();
   await expect(knight).toHaveAttribute("data-card-clip", "deck-selected");
   const hand = page.locator('#hand [data-slot="0"]');
@@ -222,4 +222,38 @@ test("unavailable native cards retain usable fallback artwork and deployment con
   await expect(card.locator(".cost")).toBeVisible();
   await expect(page.locator("#hand .native-card-ready")).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test("a replacement counts down while other slots remain playable", async ({ page }, info) => {
+  await page.goto("/");
+  await page.locator("#battle-button").click();
+  const hand = page.locator("#hand .hand-card");
+  await expect(hand.first()).toBeEnabled({ timeout: 15000 });
+  await expect(page.locator("#opponent-elixir")).toBeHidden();
+  const slot = await hand.evaluateAll((nodes) =>
+    nodes.findIndex((e) => Number(e.getAttribute("data-card-cost")) <= 5),
+  );
+  expect(slot).toBeGreaterThanOrEqual(0);
+  const card = hand.nth(slot);
+  const next = await page.locator(".next-card-picture").getAttribute("data-native-card");
+  await card.click();
+  const point = await page.evaluate(() => (window as any).__arena.project(4, 23));
+  await page.mouse.click(point.x, point.y);
+  await expect(card).toHaveAttribute("data-native-card", next!);
+  await expect(card).toBeDisabled();
+  await expect(card).toHaveAccessibleName(/drawing/);
+  await page.keyboard.press(String(slot + 1));
+  await expect(card).toHaveAttribute("aria-pressed", "false");
+  await expect(hand.nth((slot + 1) % 4)).toBeEnabled();
+  await page.screenshot({ path: info.outputPath("draw.png") });
+  await page.locator("#pause-button").click();
+  const frozen = await card.getAttribute("style");
+  await page.waitForTimeout(250);
+  expect(await card.getAttribute("style")).toBe(frozen);
+  await expect(card).toBeDisabled();
+  await page.locator("#resume-button").click();
+  await expect(card).toBeEnabled();
+  await expect(card).not.toHaveAttribute("data-draw-seconds", /.+/);
+  await page.keyboard.press(String(slot + 1));
+  await expect(card).toHaveAttribute("aria-pressed", "true");
 });

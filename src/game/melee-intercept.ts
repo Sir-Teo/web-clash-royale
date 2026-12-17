@@ -8,9 +8,10 @@ import { freezeTargetWasHit } from "./freeze";
 import { deploymentRadius, deploymentTime } from "./deployment";
 import type { AreaEffect, Entity, Point, Team } from "./engine";
 import iceWizard from "./ice-wizard-data.json" with { type: "json" };
-import battleRam from "./battle-ram-data.json" with { type: "json" };
-import rage from "./rage-data.json" with { type: "json" };
+import { chargeProfile } from "./movement-step";
+import { rageForRules } from "./rage";
 
+const battleRam = chargeProfile("battle-ram")!;
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** Lead a moving building-seeker through the defender's deployment and windup. */
@@ -22,6 +23,7 @@ export function meleeInterceptTarget(
   legal: (point: Point) => boolean,
   areas: readonly AreaEffect[] = [],
   travelTime = 0,
+  version?: number,
 ): Point | undefined {
   const candidate = CARD_MAP[card],
     traits = combatTraits({ card });
@@ -88,12 +90,13 @@ export function meleeInterceptTarget(
   );
   const wait = Math.max(0, threat.deploy, threat.stun, frozen);
   const moving = Math.max(0, horizon - wait);
+  const rage = rageForRules(version);
   const rageUntil = Math.max(0, (threat.rage?.remaining ?? 0) - wait);
   const slowUntil = Math.max(0, (threat.slow?.remaining ?? 0) - wait);
   const distanceCharge = threat.card === "battle-ram" &&
     threat.chargeDistance !== undefined;
   const chargeAt = threat.card === "battle-ram" && !distanceCharge
-    ? Math.max(0, battleRam.chargeRange - threat.move) : Infinity;
+    ? Math.max(0, battleRam.range - threat.move) : Infinity;
   // Integrate only changes in the current movement modifiers, bounded by the
   // deployment horizon. No entities or simulation clocks are advanced.
   const boundaries = [...new Set([0, moving, rageUntil, slowUntil, chargeAt]
@@ -107,15 +110,15 @@ export function meleeInterceptTarget(
         (middle < rageUntil ? rage.speedMultiplier : 1) *
         (middle < slowUntil ? iceWizard.speedMultiplier : 1);
       const remaining = Math.max(0,
-        battleRam.chargeRange - threat.chargeDistance! - travel);
+        battleRam.range - threat.chargeDistance! - travel);
       const walking = Math.min(end - start, remaining / speed);
-      travel += speed * walking + speed * battleRam.chargeSpeedMultiplier *
+      travel += speed * walking + speed * battleRam.multiplier *
         (end - start - walking);
     } else {
       travel += threat.speed * (end - start) *
         (middle < rageUntil ? rage.speedMultiplier : 1) *
         (middle < slowUntil ? iceWizard.speedMultiplier : 1) *
-        (middle > chargeAt ? battleRam.chargeSpeedMultiplier : 1);
+        (middle > chargeAt ? battleRam.multiplier : 1);
     }
   }
   const gap = distance(threat, target);

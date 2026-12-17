@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { csvRows } from "../scripts/lib/csv.mjs";
-import { CARD_MAP, LEGACY_CARD_VITALS } from "../src/game/cards";
+import { ARCHIVED_CARD_MAP as CARD_MAP, LEGACY_CARD_VITALS } from "../src/game/cards";
 import { Battle } from "../src/game/engine";
 import type { CardId } from "../src/game/cards";
 import type { Replay } from "../src/game/engine";
@@ -52,7 +52,7 @@ describe("source-normalized troop vitals", () => {
   it("spawns version-9 values and retains version-8 health and damage in old replays", () => {
     const base = new Battle({ seed: 97, ai: false });
     for (const version of [8, 9, 10, 11, 12, 13, 14, 15, 16] as const) {
-      const battle = version === 16 ? base : new Battle({
+      const battle = new Battle({
         replay: { ...base.exportReplay(), version } as Replay,
       });
       for (const id of ["mini-pekka", "bomber", "baby-dragon", "prince",

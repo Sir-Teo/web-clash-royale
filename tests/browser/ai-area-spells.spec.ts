@@ -90,24 +90,19 @@ for (const scene of ["early", "shield", "late"])
       if (i < 2) expect(await actions()).toEqual([]);
     }
     const late = scene === "late";
-    const defend = scene !== "early";
     expect(
       (await actions()).map((a: any) => ({ card: a.card, tick: a.tick })),
     ).toEqual([
       { card: "lightning", tick: late ? 70 : 60 },
-      ...(defend ? [{ card: "freeze", tick: 74 }] : []),
+      { card: "freeze", tick: 74 },
     ]);
     const result = await state();
     expect(result.winner).toBeNull();
     expect(result.kings.find((e: any) => e.team === "red").hp).toBe(
-      defend ? 300 : 300 - CARD_MAP.lumberjack.damage,
+      scene === "early" ? 254 : 300,
     );
-    if (!defend) {
-      const hand = JSON.parse((await output.getAttribute("data-ai-spells"))!);
-      expect(hand.hand).toContain("freeze");
-      expect(hand.elixir).toBeGreaterThan(4);
-      const remaining = result.entities.filter((e: any) => e.team === "blue");
-      expect(remaining).toHaveLength(0);
+    if (scene === "early") {
+      expect(result.entities.filter((e: any) => e.team === "blue")).toHaveLength(0);
     } else if (scene === "shield") {
       const remaining = result.entities.filter((e: any) => e.team === "blue");
       expect(remaining).toHaveLength(2);
@@ -151,7 +146,7 @@ for (const card of ["freeze", "tornado"])
     }
     const result = await state();
     expect(result.winner).toBeNull();
-    expect(result.kings.find((e: any) => e.team === "red").hp).toBe(58);
+    expect(result.kings.find((e: any) => e.team === "red").hp).toBe(300 - CARD_MAP.lumberjack.damage);
     expect(result.entities.filter((e: any) => e.team === "red")).toEqual([]);
     const hand = JSON.parse((await output.getAttribute("data-ai-spells"))!);
     expect(hand.hand).toContain(card);
@@ -265,7 +260,7 @@ for (const scene of [
     const result = await state();
     expect(result.winner).toBeNull();
     expect(result.kings.find((e: any) => e.team === "red").hp).toBe(
-      scene === "ai-combined-split" ? 82 : 300,
+      scene === "ai-combined-split" ? 300 - 217 : 300,
     );
     expect(await actions()).toHaveLength(1);
     if (scene === "ai-combined-freeze")
@@ -442,7 +437,7 @@ for (const scene of ["ai-freeze-king", "ai-freeze-race", "ai-freeze-ranged"])
     await step();
     const survived = await state();
     expect(survived.winner).toBeNull();
-    expect(survived.kings.find((e: any) => e.team === "red").hp).toBe(100);
+    expect(survived.kings.find((e: any) => e.team === "red").hp).toBe(attacker === "lumberjack" ? 54 : 100);
     expect(
       survived.entities.some((e: any) => e.card === attacker && e.hp > 0),
     ).toBe(false);
@@ -522,14 +517,14 @@ test("AI freezes an active charged Inferno lock before a late winning Rocket", a
   ]);
   expect(await actions()).toHaveLength(1);
   const defended = await state();
-  expect(defended.kings.find((e: any) => e.team === "red").hp).toBe(671);
+  expect(defended.kings.find((e: any) => e.team === "red").hp).toBe(678);
   expect(
     defended.entities.find((e: any) => e.card === "inferno-dragon").stun,
   ).toBeGreaterThan(0);
   await step();
   const survived = await state();
   expect(survived.winner).toBeNull();
-  expect(survived.kings.find((e: any) => e.team === "red").hp).toBe(671);
+  expect(survived.kings.find((e: any) => e.team === "red").hp).toBe(678);
   expect(await actions()).toHaveLength(1);
   await page.screenshot({
     path: info.outputPath("ai-inferno-king-defense.png"),

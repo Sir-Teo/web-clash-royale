@@ -74,7 +74,7 @@ for (const scenario of [
       for (let i = 0; i < 10 && !(await state()).minerHits.length; i++)
         await second();
       const hit = await state(),
-        amount = scenario === "collector" ? 194 : 78;
+        amount = scenario === "collector" ? 194 : 39;
       expect(hit.minerHits[0]).toMatchObject({
         x: target.x,
         y: target.y,

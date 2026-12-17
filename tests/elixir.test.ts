@@ -1,13 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { ElixirFeedback } from "../src/ui/elixir";
+import { displayElixir, ElixirFeedback } from "../src/ui/elixir";
 import { textureMatrix } from "../src/ui/native";
 import { parseSC } from "../scripts/lib/sc.mjs";
 const data = JSON.parse(
   readFileSync("public/assets/ui/elixir/elixir.json", "utf8"),
 );
 describe("native elixir HUD", () => {
+  it("shows spendable elixir on the same tick that regeneration reaches a whole point", () => {
+    let value = 0;
+    for (let i = 0; i < 83; i++) value += 1 / 30 / 2.8;
+    expect(displayElixir(value)).toBeLessThan(1);
+    expect(displayElixir(value + 1 / 30 / 2.8)).toBe(1);
+    expect(displayElixir(9.999999999)).toBe(10);
+    expect(displayElixir(-1e-12)).toBe(0);
+  });
   it("retains all eight full source clips, text styles, and hashed assets", () => {
     const manifest = JSON.parse(
       readFileSync("public/assets/ui/elixir/manifest.json", "utf8"),

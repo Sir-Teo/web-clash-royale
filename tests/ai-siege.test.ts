@@ -1,3 +1,4 @@
+import { archivedBattle } from "./helpers/archived-battle";
 import { expect, it, vi } from "vitest";
 import { Battle, type Entity, type Projectile } from "../src/game/engine";
 import { CARD_MAP, type CardId } from "../src/game/cards";
@@ -16,8 +17,9 @@ const deck: CardId[] = [
   "golem",
   "archers",
 ];
-function setup(card: CardId = "x-bow", elixir = 8) {
-  const battle = new Battle({ seed: 12, ai: false, enemyDeck: deck });
+function setup(card: CardId = "x-bow", elixir = 8, archived = false) {
+  const options = { seed: 12, ai: false, enemyDeck: deck };
+  const battle = archived ? archivedBattle(71, options) : new Battle(options);
   battle.players.red.hand = [card, "knight", "golem", "musketeer"];
   battle.players.red.elixir = elixir;
   return battle;
@@ -161,7 +163,7 @@ it.each([
 ] as const)(
   "combines %s and %s plans without blocking the cheaper funded building",
   (siege, hut, expected) => {
-    const battle = setup(siege, 6);
+    const battle = setup(siege, 6, hut === "furnace");
     battle.players.red.hand = [siege, hut, "knight", "golem"];
     think(battle);
     expect(battle.actions[0].card).toBe(expected);

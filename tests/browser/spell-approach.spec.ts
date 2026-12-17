@@ -31,7 +31,7 @@ for (const card of ["balloon", "hog", "crown-hog"]) {
     const accepted = await actions();
     const spell = card === "balloon" ? "rocket" : "fireball";
     expect(accepted.map((a: any) => [a.card, a.tick])).toEqual([[spell, 74]]);
-    expect(accepted[0].y).toBeLessThan((card === "balloon" ? 20 : 13) - 2);
+    expect(accepted[0].y).toBeLessThan((card === "balloon" ? 20 : 15) - 2);
     expect(
       (await state()).entities.filter(
         (e: any) => e.card === (card === "balloon" ? "balloon" : "hog-rider"),

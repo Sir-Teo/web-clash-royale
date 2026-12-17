@@ -25,8 +25,8 @@ describe("archived Inferno Dragon", () => {
       hitEffect: "inferno_hit_effect", hitsAir: true,
     });
     expect(CARD_MAP["inferno-dragon"]).toMatchObject({
-      hp: 1210, damage: 36, cost: 4, rarity: "Legendary",
-      air: true, hitsAir: true, range: 4, interval: 0.4,
+      hp: 1295, damage: 35, cost: 4, rarity: "Legendary",
+      air: true, hitsAir: true, range: 3.5, interval: 0.4,
     });
     const animations = JSON.parse(readFileSync("public/assets/animations/manifest.json", "utf8"));
     const sprite = animations.files.find((file: { id: string }) => file.id === "inferno-dragon");
@@ -60,9 +60,9 @@ describe("archived Inferno Dragon", () => {
     Object.assign(target, { x: 4, y: 18, deploy: 0, active: false, hp: 10000, maxHp: 10000 });
     for (let i = 0; i < 160; i++) battle.step();
     const hits = battle.events.filter((event) => event.type === "hit" && event.card === "inferno-dragon");
-    expect(hits.map((event) => event.value)).toContain(36);
-    expect(hits.map((event) => event.value)).toContain(121);
-    expect(hits.map((event) => event.value)).toContain(424);
+    expect(hits.map((event) => event.value)).toContain(35);
+    expect(hits.map((event) => event.value)).toContain(120);
+    expect(hits.map((event) => event.value)).toContain(422);
     expect(dragon.inferno).toMatchObject({ target: target.id, stage: 2 });
     expect(snapshot(battle).entities.find((e) => e.id === dragon.id)?.inferno?.stage).toBe(2);
     dragon.stun = 0.5;

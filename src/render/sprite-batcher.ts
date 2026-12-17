@@ -329,6 +329,7 @@ export class SpriteBatcher {
 
   clear() {
     this.finish();
+    this.groupPool.length = 0;
     for (const [geometry, batch] of this.batches) this.remove(geometry, batch);
     this.nextPruneFrame = Infinity;
   }

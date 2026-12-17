@@ -1,24 +1,29 @@
-import { projectileCrownDamage } from "./crown-damage";
+import { advanceDeploy, decayDamage } from "./building-clock";
+import defense from "./apk-defense-settings.json" with { type: "json" };
+import { spiritHealing, spiritPulseDue } from "./spirit-healing";
+import { minerCrownDamage, projectileCrownDamage, splashDamage } from "./crown-damage";
 import { poisonTickDamage } from "./poison-damage";
 import { banditDashSpeed, banditDashGoal, banditGoalFrame } from "./bandit-dash";
 import { advanceBanditRecovery, banditRecoveryRemaining, banditOrdinaryCommitted, bindBanditRecovery, type BanditRecoveryClock } from "./bandit-recovery";
-import { banditChargeInRange } from "./bandit-startup";
-import { barrelFormation } from "./barrel-formation";
+import { banditChargeInRange, dashProfile } from "./bandit-startup";
+import { barrelDeployTime, barrelFormation } from "./barrel-formation";
 import { distantTarget, distantTargetFromTowers, spawnLane, type NativeLane } from "./distant-targets";
 import { attackRadius, minimumAttackDistance, NATIVE_RANGE_RADIUS_FACTOR } from "./attack-range";
 import { areaRandom, areaRandomSeed } from "./area-random";
 import { acquisitionSight, nativeSightRange } from "./sight-range";
 import { canPauseAttack, hasOrdinaryStunPause, resumeAttackTarget } from "./attack-stun";
 import { electroExtraTarget } from "./electro-bolts";
-import { advanceSummonClock, summonProfile, type SummonProfile } from "./summon-clock";
-import { balloonBombProfile } from "./balloon-bomb";
-import { chargeRange, chargedAttackDamage, resetMovement } from "./charge";
+import { advanceSummonClock, collectorProfile, summonProfile, type SummonProfile } from "./summon-clock";
+import { deathBombFor, deathEffects } from "./death-effects";
+import { chargeRange, chargedAttackDamage, ramBreakup, resetMovement } from "./charge";
 import { advanceMovement } from "./movement";
-import { isPlayableCard } from "./playable-cards";
+import { deal, cycle } from "./hand";
+import { isPlayableCard, validDeck } from "./playable-cards";
 import { captureReplayState } from "./replay-checkpoint";
-import { CARD_MAP, LEGACY_BALLOON_STATS, LEGACY_BUILDING_STATS, LEGACY_CARD_SPLASH, LEGACY_CARD_STATS, LEGACY_CARD_VITALS, STARTER_DECK } from "./cards";
+import { cardsForRules, CARD_MAP, LEGACY_CARD_SPLASH, STARTER_DECK } from "./cards";
+import { replayEntity } from "./replay-entities";
 import type { CardId } from "./cards";
-import { clonePosition, cloneShield, deploymentPositions, deploymentTime, deploymentVisualDelay, goblinGangCharacter } from "./deployment";
+import { clonePosition, cloneShield, deployedBody, deploymentRadius, mortarMinimum, deploymentPositions, deploymentTime, deploymentVisualDelay, goblinGangCharacter } from "./deployment";
 import { deploymentYBounds } from "./placement-bounds";
 import { sparkyLoadRate } from "./sparky-preload";
 import { freezeTargetWasHit } from "./freeze";
@@ -28,12 +33,22 @@ import { hasProjectileMuzzle, projectileMuzzleHeight } from "./projectile-muzzle
 import { hasProjectileVolley, projectileVolley, volleyRandom } from "./projectile-volley";
 import { hasProjectileRange } from "./projectile-range";
 import { advanceAnimationClock } from "./animation-clock";
-import { attackFlight } from "./attack-flight";
+import { attackFlight, projectileFlight, usesProjectile } from "./attack-flight";
 import {
-  battleEndTime,
-  DOUBLE_ELIXIR_AT,
+  APK_CARD_RULES,
+  PRODUCTION_RULES,
+  SPIRIT_RULES,
+  FURNACE_RULES,
+  DEATH_RULES,
+  SPECIAL_RULES,
+  RAGE_RULES,
+  DEFENSE_RULES,
+  CURRENT_RULES,
+  MAX_ELIXIR,
+  canAfford,
+  matchTimeline,
   REGULATION_SECONDS,
-  TRIPLE_ELIXIR_AT,
+  type Mode,
   validMatchPacing,
   type MatchPacing,
 } from "./match-pacing";
@@ -41,12 +56,9 @@ import { selectLightningTarget } from "./lightning-strikes";
 import { tornadoPull } from "./tornado-pull";
 import {
   combatTraits,
+  beginSquadAttack,
   cardShieldHitpoints,
   COMBAT_STEP,
-  directSpellFlight,
-  FIREBALL_KNOCKBACK,
-  ARROWS_WAVES,
-  ARROWS_WAVE_GAP,
   KING_ACTIVATION_TIME,
   HEAL_PER_TICK,
   leveledAreaDuration,
@@ -54,13 +66,14 @@ import {
 } from "./combat";
 import { towerSites } from "./arena-layout";
 import { audioProfile } from "./combat-audio-events";
+import deathSettings from "./apk-death-settings.json" with { type: "json" };
 import flyingHeights from "./flight-heights.json" with { type: "json" };
 import collisionRadii from "./archived-collision-radii.json" with { type: "json" };
 import freeze from "./freeze-data.json" with { type: "json" };
 import poison from "./poison-data.json" with { type: "json" };
 import heal from "./heal-data.json" with { type: "json" };
 import rage from "./rage-data.json" with { type: "json" };
-import rocket from "./rocket-data.json" with { type: "json" };
+import { appendDirectShots, deploymentShock } from "./direct-spells";
 import lightning from "./lightning-data.json" with { type: "json" };
 import log from "./log-data.json" with { type: "json" };
 import tornado from "./tornado-data.json" with { type: "json" };
@@ -69,21 +82,19 @@ import graveyard from "./graveyard-data.json" with { type: "json" };
 import clone from "./clone-data.json" with { type: "json" };
 import mirror from "./mirror-data.json" with { type: "json" };
 import iceWizard from "./ice-wizard-data.json" with { type: "json" };
-import { advanceInfernoClock, infernoAttackRate, infernoDamage, infernoProfile } from "./inferno";
-import { attackClockRate } from "./attack-clock";
+import { advanceInfernoClock, infernoDamage, infernoProfile } from "./inferno";
+import { attackClockRate, nativeAttackRate } from "./attack-clock";
 import { barrelTargetScoreBias, comparePrimaryScores, primaryTargetScore } from "./primary-score";
 import { primaryCandidateVisibleWithScore, primaryViewerProfile } from "./primary-geometry";
 import electroWizard from "./electro-wizard-data.json" with { type: "json" };
 import miner from "./miner-data.json" with { type: "json" };
-import bowler from "./bowler-data.json" with { type: "json" };
-import darkPrince from "./dark-prince-data.json" with { type: "json" };
-import battleRam from "./battle-ram-data.json" with { type: "json" };
+import { specialAttacks } from "./special-attacks";
+import { touchesSegment } from "./projectile-contact";
 import executioner from "./executioner-data.json" with { type: "json" };
 import sparky from "./sparky-data.json" with { type: "json" };
-import lumberjack from "./lumberjack-data.json" with { type: "json" };
-import iceSpirit from "./ice-spirit-data.json" with { type: "json" };
-import iceGolem from "./ice-golem-data.json" with { type: "json" };
-import giantSkeleton from "./giant-skeleton-data.json" with { type: "json" };
+import bottle from "./apk-rage-settings.json" with { type: "json" };
+import { rageForRules } from "./rage";
+import { advanceAreaClock, fieldSlowDuration } from "./area-clock";
 import mortar from "./mortar-data.json" with { type: "json" };
 import xBow from "./x-bow-data.json" with { type: "json" };
 import elixirCollector from "./elixir-collector-data.json" with { type: "json" };
@@ -93,15 +104,13 @@ import furnace from "./furnace-data.json" with { type: "json" };
 import barbarianHut from "./barbarian-hut-data.json" with { type: "json" };
 import nightWitch from "./night-witch-data.json" with { type: "json" };
 import bandit from "./bandit-data.json" with { type: "json" };
-import golem from "./golem-data.json" with { type: "json" };
-import lavaHound from "./lava-hound-data.json" with { type: "json" };
 import type {
   AudioProfile,
   CombatAudioEvent,
   CombatAudioPhase,
 } from "./combat-audio-events";
 export type Team = "blue" | "red";
-export type Mode = "classic" | "training" | "double";
+export type { Mode } from "./match-pacing";
 export const STEP = COMBAT_STEP;
 export const other = (t: Team): Team => (t === "blue" ? "red" : "blue");
 export interface Point {
@@ -142,6 +151,11 @@ export interface Entity extends Point {
   nativeDistantMirrored?: true;
   /** Native source units squared; assigned to actual Barrel children. */
   targetScoreBias?: number;
+  barrelGoblin?: true;
+  /** Stable position in the package character list, independent of entity IDs. */
+  squadSlot?: number;
+  /** Attack selected at windup. Keep it through the follow-through animation. */
+  melee?: true;
   air: boolean;
   damage: number;
   range: number;
@@ -225,6 +239,8 @@ export interface Entity extends Point {
   activation?: number;
   lane?: "left" | "right";
   lifetime?: number;
+  /** Per-tick health loss for rules 79 defenses. */
+  decayStep?: number;
   spawnTimer: number;
   /** Rules 21: next child within a serial summon wave. */
   spawnIndex?: number;
@@ -269,6 +285,8 @@ export interface Projectile extends Point {
   arc?: number;
   knockback?: number;
   towerDamageFraction?: number;
+  /** Exact per-wave tower hit in direct spells from rules 80. */
+  towerDamage?: number;
   rollHits?: number[];
   returning?: boolean;
   turn?: Point;
@@ -293,6 +311,8 @@ export interface AreaEffect extends Point {
   damageAt?: number;
   struck?: number[];
   freezeOnCast?: true;
+  /** Ice Golem fields before rules 76 retain their original slow and expiry. */
+  slowDuration?: number;
   rageAffectsStructures?: true;
   /** Rules 24: Graveyard spawns retain their own deterministic random stream. */
   spawnRandomState?: number;
@@ -306,7 +326,7 @@ export interface BattleEvent extends Point {
   value?: number;
   origin?: Point & { height: number };
   height?: number;
-  effect?: "balloon-bomb" | "giant-skeleton-bomb" | "log-die" | "graveyard-appear" | "clone-appear" | "miner-travel" | "hit:bowler" | "shield:dark-prince" | "shield:guards" | "axe-die" | "bottle:lumberjack" | "summon:night-witch" | "dash-start:bandit" | "dash-charge:bandit" | "dash-launch:bandit" | "dash-end:bandit" | "hit-special:bandit" | "ice-golem-slow";
+  effect?: "hit:squad-melee" | "balloon-bomb" | "giant-skeleton-bomb" | "log-die" | "graveyard-appear" | "clone-appear" | "miner-travel" | "hit:bowler" | "shield:dark-prince" | "shield:guards" | "axe-die" | "bottle:lumberjack" | "summon:night-witch" | "dash-start:bandit" | "dash-charge:bandit" | "dash-launch:bandit" | "dash-end:bandit" | "hit-special:bandit" | "ice-golem-slow";
   arrowVolley?: { projectileId: number; staggered: boolean };
 }
 export interface Action extends Point {
@@ -314,10 +334,16 @@ export interface Action extends Point {
   team: Team;
   card: CardId;
 }
+// The validator and the replay type share one upper bound.
+type ReplayVersions<Previous extends number[] = []> =
+  Previous["length"] extends typeof CURRENT_RULES
+    ? Exclude<Previous[number], 0> | typeof CURRENT_RULES
+    : ReplayVersions<[...Previous, Previous["length"]]>;
+
 export interface Replay {
   perspective?: Team;
   rulesFamily?: "origin";
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 60 | 61 | 62 | 63 | 64 | 65 | 66;
+  version: ReplayVersions;
   seed: number;
   mode: Mode;
   pacing?: MatchPacing;
@@ -332,6 +358,8 @@ export interface PlayerState {
   queue: CardId[];
   crowns: number;
   lastPlayed?: CardId;
+  /** Absolute simulation ticks. Other cards stay available during a draw. */
+  draws?: ({ card: CardId; readyAt: number } | null)[];
 }
 export interface EngineOptions {
   seed?: number;
@@ -367,6 +395,7 @@ const distLe = (ax: number, ay: number, bx: number, by: number, limit: number) =
   return Math.hypot(dx, dy) <= limit;
 };
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
+const archivedTesla = { rise: 0.8, hide: 0.8 };
 const GENERIC_PROJECTILE_STYLES = new Set([
   "arrow",
   "cannonball",
@@ -377,7 +406,6 @@ const SPECIAL_PROJECTILE_STYLES: Record<string, true> = Object.assign(
   Object.create(null),
   {
     "miner-travel": true,
-    "rage-bottle": true,
     "log-launch": true,
     log: true,
     bowler: true,
@@ -395,6 +423,7 @@ const CF_HITS_AIR = 64;
 const CF_BUILDINGS_ONLY = 128;
 const STEP_HAS_TROOPS = 256;
 interface CardHotMeta {
+  card: CardId | "tower";
   flags: number;
   rear: number;
   side: number;
@@ -409,14 +438,12 @@ interface CardHotMeta {
   lostAttack: TargetLossMode | undefined;
   ordinaryStunPause: true | undefined;
   isCharger: boolean;
+  decayStep: number | undefined;
   spawnTimer: number;
-  windup: number;
 }
-const CARD_META: Record<string, CardHotMeta> = Object.create(null);
-const CARD_FLAGS: Record<string, number> = Object.create(null);
-for (const card of Object.values(CARD_MAP)) {
+function cardMeta(card: (typeof CARD_MAP)[CardId], version: number): CardHotMeta {
   const id = card.id;
-  const summon = summonProfile(id);
+  const summon = summonProfile(id, version);
   let flags = 0;
   if (summon !== undefined) flags |= CF_SUMMONER;
   if (id === "bandit") flags |= CF_BANDIT;
@@ -428,59 +455,67 @@ for (const card of Object.values(CARD_MAP)) {
   if (card.hitsAir) flags |= CF_HITS_AIR;
   if (card.buildingsOnly) flags |= CF_BUILDINGS_ONLY;
   const isUnit = card.kind !== "spell";
-  const profile = isUnit ? primaryViewerProfile({ card: id }) : undefined;
+  const profile = isUnit ? primaryViewerProfile({ card: id }, version) : undefined;
   const radius = isUnit
-    ? ((collisionRadii.cards as Record<string, number>)[id] ?? 0.5)
+    ? (deploymentRadius(id, version) ?? 0.5)
     : 0;
-  const sightRange = isUnit ? nativeSightRange({ card: id, radius }) : 0;
-  const spawnTimer =
-    summon?.start ??
-    (id === "night-witch"
-      ? nightWitch.spawn.pause
-      : id === "elixir-collector"
-        ? elixirCollector.generateInterval
-        : id === "goblin-hut"
-          ? goblinHut.spawnPause
-          : id === "tombstone"
-            ? tombstone.spawnPause
-            : id === "furnace"
-              ? furnace.spawnPause
-              : id === "barbarian-hut"
-                ? barbarianHut.spawnPause
-                : 4);
-  CARD_FLAGS[id] = flags;
-  CARD_META[id] = {
+  const sightRange = isUnit ? nativeSightRange({ card: id, radius }, undefined, version) : 0;
+  const spawnTimer = summon?.start ?? (id === "elixir-collector" ? collectorProfile(version).interval : 4);
+  return {
+    card: id,
     flags,
     rear: profile?.rear ?? 0,
     side: profile?.side ?? 0,
     summon,
     radius,
     sightRange,
-    baseShield: isUnit ? cardShieldHitpoints(id) : 0,
-    pendingRange: isUnit && hasPendingRange(id) ? true : undefined,
-    projectileMuzzle: isUnit && hasProjectileMuzzle(id) ? true : undefined,
+    baseShield: isUnit ? cardShieldHitpoints(id, version) : 0,
+    pendingRange: isUnit && hasPendingRange(id, undefined, version) ? true : undefined,
+    projectileMuzzle: isUnit && hasProjectileMuzzle(id, undefined, version) ? true : undefined,
     projectileVolley: isUnit && hasProjectileVolley(id) ? true : undefined,
     projectileRange: isUnit && hasProjectileRange(id) ? true : undefined,
     lostAttack: isUnit ? targetLossMode({ card: id }) : undefined,
-    ordinaryStunPause: isUnit && hasOrdinaryStunPause(id) ? true : undefined,
-    isCharger: isUnit && Number.isFinite(chargeRange(id)),
+    ordinaryStunPause: isUnit && card.damage > 0 && hasOrdinaryStunPause(id) ? true : undefined,
+    isCharger: isUnit && Number.isFinite(chargeRange(id, version)),
+    decayStep: version >= DEFENSE_RULES && card.lifetime && id in defense.deploy
+      ? (card.hp / card.lifetime) * STEP : undefined,
     spawnTimer,
-    windup: isUnit ? combatTraits({ card: id }).windup : 0,
   };
 }
-const KING_PROFILE_META: CardHotMeta = (() => {
-  const p = primaryViewerProfile({ card: "tower", king: true });
+// Select one shared table per battle. Only changed bodies need extra metadata.
+// This keeps replay policy and spawn-clock lookups out of the combat loop.
+const CARD_META: Record<string, CardHotMeta> = Object.create(null);
+for (const card of Object.values(CARD_MAP)) CARD_META[card.id] = cardMeta(card, CURRENT_RULES);
+// Historical metadata is only needed when a replay is opened. Pre-69 combat
+// shares the original metadata policy, with earlier flags applied by replayEntity.
+const archivedMetadata: (typeof CARD_META | undefined)[] = [];
+function metadataForRules(version: number) {
+  if (version >= CURRENT_RULES) return CARD_META;
+  const key = Math.max(APK_CARD_RULES, version);
+  const cached = archivedMetadata[key];
+  if (cached) return cached;
+  const table: typeof CARD_META = Object.create(null);
+  for (const card of Object.values(cardsForRules(key))) {
+    table[card.id] = card === CARD_MAP[card.id] ? CARD_META[card.id] : cardMeta(card, key);
+  }
+  // Heal changed from a spell to a troop in 71. Its extended pending
+  // range arrived one version later, without replacing that card object.
+  if (key < FURNACE_RULES) table.heal = cardMeta(cardsForRules(SPIRIT_RULES).heal, SPIRIT_RULES);
+  archivedMetadata[key] = table;
+  return table;
+}
+function towerMeta(king: boolean): CardHotMeta {
+  const tower = { card: "tower" as const, king };
+  const p = primaryViewerProfile(tower);
+  const radius = collisionRadii.towers[king ? "king" : "princess"];
   return {
+    card: "tower",
     flags: CF_HITS_AIR,
     rear: p.rear,
     side: p.side,
     summon: undefined,
-    radius: collisionRadii.towers.king,
-    sightRange: nativeSightRange({
-      card: "tower",
-      king: true,
-      radius: collisionRadii.towers.king,
-    }),
+    radius,
+    sightRange: nativeSightRange({ ...tower, radius }),
     baseShield: 0,
     pendingRange: true,
     projectileMuzzle: true,
@@ -489,46 +524,23 @@ const KING_PROFILE_META: CardHotMeta = (() => {
     lostAttack: undefined,
     ordinaryStunPause: true,
     isCharger: false,
+    decayStep: undefined,
     spawnTimer: 0,
-    windup: combatTraits({ card: "tower", king: true }).windup,
   };
-})();
-const PRINCESS_PROFILE_META: CardHotMeta = (() => {
-  const p = primaryViewerProfile({ card: "tower", king: false });
-  return {
-    flags: CF_HITS_AIR,
-    rear: p.rear,
-    side: p.side,
-    summon: undefined,
-    radius: collisionRadii.towers.princess,
-    sightRange: nativeSightRange({
-      card: "tower",
-      king: false,
-      radius: collisionRadii.towers.princess,
-    }),
-    baseShield: 0,
-    pendingRange: true,
-    projectileMuzzle: true,
-    projectileVolley: undefined,
-    projectileRange: undefined,
-    lostAttack: undefined,
-    ordinaryStunPause: true,
-    isCharger: false,
-    spawnTimer: 0,
-    windup: combatTraits({ card: "tower", king: false }).windup,
-  };
-})();
-CARD_FLAGS["tower"] = CF_HITS_AIR;
+}
+const KING_PROFILE_META = towerMeta(true);
+const PRINCESS_PROFILE_META = towerMeta(false);
+
 const DIRECT_ID_MAX = 8192;
 function trimHead<T>(list: T[], max: number) {
   const excess = list.length - max;
   if (excess <= 0) return;
-  for (let i = 0; i < max; i++) list[i] = list[i + excess];
-  list.length = max;
+  if (excess === 1) list.shift();
+  else list.splice(0, excess);
 }
-const initialSparkyCooldown = (deploy: number) => sparky.sourceLoadTime + deploy;
+const initialSparkyCooldown = (deploy: number, version: number) => specialAttacks(version).sparky.load + deploy;
 
-function createModernTowerEntity(
+function createTowerEntity(
   id: number,
   team: Team,
   x: number,
@@ -594,7 +606,7 @@ function createModernTowerEntity(
   };
 }
 
-function createModernUnitEntity(
+function createUnitEntity(
   entityId: number,
   id: CardId,
   team: Team,
@@ -609,6 +621,7 @@ function createModernUnitEntity(
   deploy: number,
   visualDelay: number,
   laneHintX: number | undefined,
+  version = CURRENT_RULES,
 ): Entity {
   const isBandit = id === "bandit";
   const isSparky = id === "sparky";
@@ -628,7 +641,7 @@ function createModernUnitEntity(
     radius: meta.radius,
     rangeRadiusFactor: NATIVE_RANGE_RADIUS_FACTOR,
     sightRange: meta.sightRange,
-    minimumRange: id === "mortar" ? mortar.minimumRange : undefined,
+    minimumRange: id === "mortar" ? mortarMinimum(version) : undefined,
     nativeExtraTargets: id === "electro-wizard" ? true : undefined,
     nativePendingRange: meta.pendingRange,
     nativeProjectileMuzzle: meta.projectileMuzzle,
@@ -655,7 +668,7 @@ function createModernUnitEntity(
     air: !!c.air,
     damage: c.damage,
     range: c.range,
-    cooldown: isSparky ? initialSparkyCooldown(deploy) : 0.4,
+    cooldown: isSparky ? initialSparkyCooldown(deploy, version) : 0.4,
     interval: c.interval,
     speed: c.speed,
     target: null,
@@ -670,6 +683,7 @@ function createModernUnitEntity(
     chargeDistance: meta.isCharger ? 0 : undefined,
     active: true,
     lifetime: c.lifetime,
+    decayStep: meta.decayStep,
     spawnIndex: meta.summon ? 0 : undefined,
     spawnTimer: meta.spawnTimer,
     burrow: isTesla
@@ -702,6 +716,7 @@ function cloneModernUnitEntity(
   shield: number,
   resetSparky: boolean,
   resetFreeze: boolean,
+  version = CURRENT_RULES,
 ): Entity {
   return {
     id,
@@ -725,6 +740,8 @@ function cloneModernUnitEntity(
     nativeProjectileVolley: entity.nativeProjectileVolley,
     nativeProjectileRange: entity.nativeProjectileRange,
     nativeProjectileStep: entity.nativeProjectileStep,
+    barrelGoblin: entity.barrelGoblin,
+    squadSlot: entity.squadSlot,
     nativeLostAttack: entity.nativeLostAttack,
     nativeRetainedPoison: entity.nativeRetainedPoison,
     nativeBanditDash: entity.nativeBanditDash,
@@ -747,7 +764,7 @@ function cloneModernUnitEntity(
     air: entity.air,
     damage: entity.damage,
     range: entity.range,
-    cooldown: resetSparky ? initialSparkyCooldown(clone.buffDuration) : 0.4,
+    cooldown: resetSparky ? initialSparkyCooldown(clone.buffDuration, version) : 0.4,
     interval: entity.interval,
     speed: entity.speed,
     target: null,
@@ -762,6 +779,7 @@ function cloneModernUnitEntity(
     chargeDistance: entity.chargeDistance !== undefined ? 0 : undefined,
     active: entity.active,
     lifetime: entity.lifetime,
+    decayStep: entity.decayStep,
     spawnIndex: entity.spawnIndex,
     spawnTimer: entity.spawnTimer,
     burrow: undefined,
@@ -791,8 +809,8 @@ function cloneModernUnitEntity(
 // Generalize V8 field representations (Smi->Double, None->HeapObject/Tagged) once
 // at module load so TurboFan never aborts or deoptimizes mid-battle on map deprecation.
 {
-  const wt1 = createModernTowerEntity(1, "blue", 3.5, 25.5, 3052.5, 1.4, 7.5, true, undefined);
-  const wt2 = createModernTowerEntity(2, "red", 14.5, 6.5, 3052, 1.4, 7.5, false, "left");
+  const wt1 = createTowerEntity(1, "blue", 3.5, 25.5, 3052.5, 1.4, 7.5, true, undefined);
+  const wt2 = createTowerEntity(2, "red", 14.5, 6.5, 3052, 1.4, 7.5, false, "left");
   wt1.age = 0.5;
   wt1.cooldown = 0.5;
   wt1.attack = 0.5;
@@ -811,11 +829,11 @@ function cloneModernUnitEntity(
   wt1.attackPausedByStun = true;
   wt2.hp = 3000.5;
 
-  const wu1 = createModernUnitEntity(
+  const wu1 = createUnitEntity(
     3, "knight", "blue", 4.5, 20.5, "troop", 1400.5, 199.5, true,
     CARD_META.knight, CARD_MAP.knight, 1.5, 0.1, 4.5,
   );
-  const wu2 = createModernUnitEntity(
+  const wu2 = createUnitEntity(
     4, "bandit", "red", 14.5, 12.5, "building", 1400, 0, false,
     CARD_META.bandit, CARD_MAP.bandit, 1, 0, undefined,
   );
@@ -872,24 +890,31 @@ function cloneModernUnitEntity(
   cloneModernUnitEntity(wu1, 5, 4.5, 20.5, 0, false, false);
 }
 
-export function entityVisualHeight(e: Pick<Entity, "card" | "air">): number {
-  if (!e.air) return 0.2;
-  return flyingHeights[e.card as keyof typeof flyingHeights]?.flyingHeight ?? 2.2;
+const liveHeights = { ...flyingHeights, ...deathSettings.flight };
+function flightProfile(e: Pick<Entity, "card">, version: number) {
+  return (version >= DEATH_RULES ? liveHeights : flyingHeights)[e.card as keyof typeof flyingHeights];
 }
-export function entityProjectileStartHeight(e: Pick<Entity, "card" | "air">): number | null {
+export function entityVisualHeight(e: Pick<Entity, "card" | "air">, version = CURRENT_RULES): number {
+  if (!e.air) return 0.2;
+  return flightProfile(e, version)?.flyingHeight ?? 2.2;
+}
+export function entityProjectileStartHeight(e: Pick<Entity, "card" | "air">, version = CURRENT_RULES): number | null {
   if (!e.air) return null;
-  const flight = flyingHeights[e.card as keyof typeof flyingHeights];
+  const flight = flightProfile(e, version);
   return flight ? flight.flyingHeight + flight.projectileStartZ : null;
 }
-export function projectileHitHeight(e?: Pick<Entity, "card" | "air" | "kind">): number {
-  return e?.air ? entityVisualHeight(e) + 0.1 : e?.kind === "tower" ? 1.8 : 0.6;
+export function projectileHitHeight(e?: Pick<Entity, "card" | "air" | "kind">, version = CURRENT_RULES): number {
+  return e?.air ? entityVisualHeight(e, version) + 0.1 : e?.kind === "tower" ? 1.8 : 0.6;
 }
 export class Battle {
   readonly seed: number;
-  readonly mode: Mode;
+  mode: Mode;
   readonly deck: CardId[];
   readonly enemyDeck: CardId[];
   readonly rulesFamily: "origin" = "origin";
+  private readonly cards: typeof CARD_MAP;
+  readonly #rage: ReturnType<typeof rageForRules>;
+  readonly #metadata: typeof CARD_META;
   readonly rulesVersion: Replay["version"];
   pacing?: MatchPacing;
   /** Rules 31 world layout; snapshots also preserve older hosts' policy. */
@@ -900,6 +925,8 @@ export class Battle {
   nativeGroupFormation?: true;
   /** Rules 36 source column bounds for ordinary ground troop requests. */
   nativeGroundDeployment?: true;
+  /** A remote host can use a different set of deployment rules. */
+  deploymentVersion?: Replay["version"];
   /** View-only X reflection for previews after a guest rotates the arena. */
   nativeArmyViewMirrored?: true;
   tick = 0;
@@ -946,14 +973,8 @@ export class Battle {
   private redMinY = Infinity;
   private redMaxY = -Infinity;
   private idDirSlots = new Int32Array(256);
-  private idDirStamp = new Int32Array(256);
-  private idDirEntity: (Entity | undefined)[] = [];
-  private idDirMeta: (CardHotMeta | undefined)[] = [];
-  private idHashUsed = false;
-  private idHashKeys = new Float64Array(256);
-  private idHashSlots = new Int32Array(256);
-  private idHashStamp = new Int32Array(256);
-  private idHashGen = 0;
+  // Only out-of-range IDs need a sparse index. A normal match allocates none.
+  private overflowSlots?: Map<number, number>;
   private entityMeta: CardHotMeta[] = [];
   private blueEntities: Entity[] = [];
   private redEntities: Entity[] = [];
@@ -1028,7 +1049,10 @@ export class Battle {
     const r = options.replay;
     if (r?.actions.some((action) => !isPlayableCard(action.card)))
       throw new Error("Replay contains an unplayable card.");
-    this.rulesVersion = r?.version ?? 66;
+    this.rulesVersion = r?.version ?? CURRENT_RULES;
+    this.cards = cardsForRules(this.rulesVersion);
+    this.#metadata = metadataForRules(this.rulesVersion);
+    this.#rage = rageForRules(this.rulesVersion);
     this.nativeTowerLayout = this.rulesVersion >= 31 ? true : undefined;
     this.nativeArmyFormation = this.rulesVersion >= 34 ? true : undefined;
     this.nativeGroupFormation = this.rulesVersion >= 35 ? true : undefined;
@@ -1054,36 +1078,20 @@ export class Battle {
           "arrows",
         ]),
     ];
-    this.validateDeck(this.deck);
-    this.validateDeck(this.enemyDeck);
+    if (!validDeck(this.deck) || !validDeck(this.enemyDeck))
+      throw new Error("A deck must contain eight unique valid cards.");
     this.ai = !r && (options.ai ?? true);
     this.replayActions = r?.actions ?? null;
     this.replayDuration = r?.duration;
-    const player = (deck: CardId[]): PlayerState => {
-      const shuffled = [...deck];
-      for (let i = shuffled.length - 1; i > 0; i--) {
-        const j = Math.floor(this.random() * (i + 1));
-        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-      }
-      return {
-        elixir: 5,
-        hand: shuffled.slice(0, 4),
-        queue: shuffled.slice(4),
-        crowns: 0,
-      };
+    const { start, legacy } = this.timeline;
+    const random = () => this.random();
+    this.players = {
+      blue: deal(this.deck, random, start, legacy),
+      red: deal(this.enemyDeck, random, start, legacy),
     };
-    this.players = { blue: player(this.deck), red: player(this.enemyDeck) };
     for (const site of towerSites(this.nativeTowerLayout))
       this.makeTower(site.team, site.x, site.y, site.king, site.lane);
     if (this.replayDuration === 0) this.applyReplayActions();
-  }
-  private validateDeck(deck: CardId[]) {
-    if (
-      deck.length !== 8 ||
-      new Set(deck).size !== 8 ||
-      deck.some((id) => !isPlayableCard(id))
-    )
-      throw new Error("A deck must contain eight unique valid cards.");
   }
   random() {
     this.randomState =
@@ -1093,27 +1101,24 @@ export class Battle {
   get time() {
     return this.tick * STEP;
   }
+  private get timeline() {
+    return matchTimeline(this.mode, this.pacing, this.rulesVersion);
+  }
+  get hpTiebreaker() {
+    return this.timeline.hpTiebreaker;
+  }
   get phase() {
-    const time = this.time;
-    return !this.pacing && time >= TRIPLE_ELIXIR_AT
-      ? "triple"
-      : time >= REGULATION_SECONDS
-        ? "overtime"
-        : time >= DOUBLE_ELIXIR_AT
-          ? "double"
-          : "normal";
+    return this.timeline.phaseAt(this.tick).name;
   }
   get multiplier() {
-    const time = this.time;
-    if (!this.pacing && time >= TRIPLE_ELIXIR_AT) return 3;
-    return this.mode === "double" || time >= DOUBLE_ELIXIR_AT ? 2 : 1;
+    return this.timeline.phaseAt(this.tick).multiplier;
+  }
+  get elixirRate() {
+    return this.timeline.phaseAt(this.tick).perSecond;
   }
   get remaining() {
     const time = this.time;
-    const deadline = time >= REGULATION_SECONDS
-      ? battleEndTime(this.pacing)
-      : REGULATION_SECONDS;
-    return Math.max(0, deadline - time);
+    return Math.max(0, (time >= REGULATION_SECONDS ? this.timeline.end : REGULATION_SECONDS) - time);
   }
   private makeTower(
     team: Team,
@@ -1124,75 +1129,12 @@ export class Battle {
   ) {
     // The archived King and Princess have 2,400 and 1,400 base HP.
     // Princess HP already uses the roster's 2.18 tower scale (3,052 / 1,400).
-    const rv = this.rulesVersion;
-    const kingHp = rv >= 11 ? Math.round((2400 * 3052) / 1400) : 4824;
-    const radius =
-      rv >= 15
-        ? collisionRadii.towers[king ? "king" : "princess"]
-        : king
-          ? 1.25
-          : 1.05;
-    const hp = king ? kingHp : 3052;
-    const sightRange =
-      rv >= 25 ? nativeSightRange({ card: "tower", king, radius }) : undefined;
-    if (rv >= 64) {
-      // Single pre-warmed monomorphic shape shared by all King and Princess towers.
-      this.addEntity(
-        createModernTowerEntity(
-          this.nextId++,
-          team,
-          x,
-          y,
-          hp,
-          radius,
-          sightRange!,
-          king,
-          lane,
-        ),
-      );
-      return;
-    }
-    this.addEntity({
-      id: this.nextId++,
-      team,
-      x,
-      y,
-      card: "tower",
-      kind: "tower",
-      ...(rv >= 44 ? { nativeProjectileCrownDamage: true as const } : {}),
-      ...(rv >= 45 ? { nativeAreaCrownDamage: true as const } : {}),
-      ...(rv >= 46 ? { nativeBuffCrownDamage: true as const } : {}),
-      hp,
-      maxHp: hp,
-      radius,
-      ...(rv >= 24 ? { rangeRadiusFactor: NATIVE_RANGE_RADIUS_FACTOR } : {}),
-      ...(rv >= 25 ? { sightRange } : {}),
-      ...(rv >= 28 ? { nativeAttackClock: true as const } : {}),
-      ...(rv >= 64 ? { nativeStunPause: true as const } : {}),
-      ...(rv >= 38 && hasPendingRange("tower", king) ? { nativePendingRange: true as const } : {}),
-      ...(rv >= 40 && hasProjectileMuzzle("tower", king) ? { nativeProjectileMuzzle: true as const } : {}),
-      ...(rv >= 43 ? { nativeProjectileStep: true as const } : {}),
-      ...(rv >= 29 ? { nativePrimaryScore: true as const } : {}),
-      ...(rv >= 30 ? { nativePrimaryGeometry: true as const } : {}),
-      ...(rv >= 32 ? { nativeDistantTargets: true as const, nativeLane: king ? 0 as const : lane === "left" ? 1 as const : 2 as const } : {}),
-      air: false,
-      damage: 109,
-      range: king ? 7 : 7.5,
-      cooldown: 0,
-      interval: king ? 1 : 0.8,
-      speed: 0,
-      target: null,
-      age: 0,
-      deploy: 0,
-      stun: 0,
-      attack: 0,
-      move: 0,
-      king,
-      lane,
-      active: !king,
-      spawnTimer: 0,
-      ...(king && rv >= 4 ? { activation: 0 } : {}),
-    });
+    const meta = king ? KING_PROFILE_META : PRINCESS_PROFILE_META;
+    const hp = king ? Math.round((2400 * 3052) / 1400) : 3052;
+    const tower = createTowerEntity(
+      this.nextId++, team, x, y, hp, meta.radius, meta.sightRange, king, lane,
+    );
+    this.addEntity(this.rulesVersion < 64 ? replayEntity(tower, this.rulesVersion) : tower);
   }
   canPlace(
     team: Team,
@@ -1216,7 +1158,7 @@ export class Battle {
     id = resolved;
     if (!isPlayableCard(id))
       return { ok: false, reason: "Unknown card." };
-    const c = CARD_MAP[id];
+    const c = this.cards[id];
     if (c.kind === "spell") {
       if (id === "log" && (team === "blue" ? y < 17.5 : y > 14.5))
         return {
@@ -1263,10 +1205,15 @@ export class Battle {
   cardCost(team: Team, id: CardId): number | null {
     const resolved = this.cardForPlay(team, id);
     return resolved
-      ? (resolved === "bomber" && this.rulesVersion < 6
-          ? 2
-          : CARD_MAP[resolved].cost) + (id === "mirror" ? mirror.surcharge : 0)
+      ? this.cards[resolved].cost + (id === "mirror" ? mirror.surcharge : 0)
       : null;
+  }
+  drawTicksLeft(team: Team, slot: number) {
+    const player = this.players[team];
+    const draw = player.draws?.[slot];
+    return draw && draw.card === player.hand[slot]
+      ? Math.max(0, draw.readyAt - this.tick)
+      : 0;
   }
   play(
     team: Team,
@@ -1277,12 +1224,14 @@ export class Battle {
     const p = this.players[team];
     const played = p.hand[slot];
     if (!played) return { ok: false, reason: "Select a card." };
+    if (this.drawTicksLeft(team, slot))
+      return { ok: false, reason: "That card is still being drawn." };
     const id = this.cardForPlay(team, played);
     const cost = this.cardCost(team, played);
     if (!id || cost === null)
       return { ok: false, reason: "Play another card before Mirror." };
-    const c = CARD_MAP[id];
-    if (p.elixir + 1e-6 < cost)
+    const c = this.cards[id];
+    if (!canAfford(p.elixir, cost))
       return { ok: false, reason: `You need ${cost} elixir.` };
     const allowed = this.canPlace(team, played, x, y);
     if (!allowed.ok) return allowed;
@@ -1294,8 +1243,7 @@ export class Battle {
     if (teamTroops > 160)
       return { ok: false, reason: "Too many troops on the field." };
     p.elixir -= cost;
-    p.hand[slot] = p.queue.shift()!;
-    p.queue.push(played);
+    cycle(p, slot, this.tick, this.timeline.phaseAt(this.tick).drawTicks);
     if (this.rulesVersion >= 5) p.lastPlayed = id;
     this.actions.push({ tick: this.tick, team, card: played, x, y });
     if (id !== "miner")
@@ -1308,8 +1256,12 @@ export class Battle {
         played === "mirror" ? cost : undefined,
       );
     if (played === "mirror") this.emitAudio("cast", team, "mirror");
-    this.emitAudio("cast", team, id);
+    if (id !== "heal" || c.kind === "spell") this.emitAudio("cast", team, id);
     if (c.kind === "spell") {
+      if (id === "rage" && this.rulesVersion >= RAGE_RULES) {
+        this.dropRage(team, x, y, 0);
+        return { ok: true, reason: "" };
+      }
       if (id === "goblin-barrel") {
         const origin = { x: 9, y: team === "blue" ? 30 : 2 };
         const duration = Math.max(
@@ -1431,69 +1383,8 @@ export class Battle {
           this.emitAudio("impact", team, id);
         return { ok: true, reason: "" };
       }
-      const {
-        origin,
-        speed,
-        duration: flightDuration,
-      } = directSpellFlight(id, team, { x, y });
-      const modern = this.rulesVersion >= 2;
-      const duration =
-        id === "zap"
-          ? 0.15
-          : modern
-            ? flightDuration
-            : id === "arrows"
-              ? 0.65
-              : 0.9;
-      // The archived custom first arrow deals the spell's full damage; its
-      // fourteen companions are visual only. Older replays keep three hits.
-      const waves = modern && id === "arrows" && this.rulesVersion < 16
-        ? ARROWS_WAVES : 1;
-      for (let wave = 0; wave < waves; wave++) {
-        this.projectiles.push({
-          id: this.nextId++,
-          team,
-          x: team === "blue" ? 9 : 9,
-          y: team === "blue" ? 30 : 2,
-          tx: x,
-          ty: y,
-          target: null,
-          damage: c.damage / waves,
-          remaining: duration,
-          duration,
-          splash: id === "arrows" && this.rulesVersion < 6 ? 3.6 : c.radius!,
-          air: true,
-          style: id,
-          stun: c.stun ?? 0,
-          source: 0,
-          ...(modern
-            ? {
-                flight: id === "zap" ? { x, y } : { ...origin },
-                speed: id === "zap" ? undefined : speed,
-                homing: false,
-                elapsed: 0,
-                delay: id === "arrows" && this.rulesVersion >= 16
-                  ? undefined : wave * ARROWS_WAVE_GAP,
-                fromHeight: id === "zap" ? 7 : 2.4,
-                toHeight: 0.2,
-                arc: id === "arrows" ? 9 : id === "zap" ? 0 : 6,
-                knockback:
-                  id === "rocket"
-                    ? rocket.knockback
-                    : id === "fireball"
-                      ? FIREBALL_KNOCKBACK
-                      : 0,
-                ...(id === "rocket"
-                  ? { towerDamageFraction: rocket.crownTowerDamageFraction }
-                  : this.rulesVersion >= 12 &&
-                    (id === "fireball" || id === "arrows" || id === "zap")
-                    ? { towerDamageFraction: 0.4 }
-                    : {}),
-              }
-            : {}),
-        });
-        this.audioProjectiles.set(this.projectiles.at(-1)!.id, id);
-      }
+      const waves = appendDirectShots(this.projectiles, this.nextId, c, team, { x, y }, this.rulesVersion);
+      for (let i = 0; i < waves; i++) this.audioProjectiles.set(this.nextId++, id);
     } else if (id === "miner") {
       const origin = { x: 9, y: team === "blue" ? 29 : 3 };
       const duration = Math.max(STEP, dist(origin, { x, y }) / miner.travelSpeed);
@@ -1505,22 +1396,15 @@ export class Battle {
       });
       this.emit("spell", team, origin.x, origin.y, "miner", 0, { effect: "miner-travel" });
     } else {
-      const unitId: CardId =
-        id === "minion-horde"
-          ? "minions"
-          : id === "three-musketeers"
-            ? "musketeer"
-            : id;
+      const unitId = deployedBody(id, this.rulesVersion);
       const positions = deploymentPositions(
         id,
         { x, y },
         team,
-        this.rulesVersion < 6
-          ? id === "goblins" ? 4 : id === "skeletons" ? 3 : undefined
-          : undefined,
+        undefined,
         this.rulesVersion,
         undefined,
-        this.nativeGroundDeployment ? deploymentYBounds(id, this.entities, team, x) : undefined,
+        this.nativeGroundDeployment ? deploymentYBounds(id, this.entities, team, x, undefined, this.rulesVersion) : undefined,
       );
       for (const [index, point] of positions.entries())
         this.spawn(
@@ -1534,6 +1418,8 @@ export class Battle {
           deploymentTime(id, this.rulesVersion),
           this.rulesVersion >= 18 ? deploymentVisualDelay(id, index, positions.length, this.rulesVersion) : 0,
           x,
+          false,
+          unitId === "three-musketeers" ? index : undefined,
         );
     }
     return { ok: true, reason: "" };
@@ -1542,134 +1428,18 @@ export class Battle {
     this.spawn(id, parent.team, x, y, audio, deploy, 0, undefined,
       this.rulesVersion >= 61 && parent.clone === true);
   }
-  private spawn(id: CardId, team: Team, x: number, y: number, audio = true, deploy = 1, visualDelay = 0, laneHintX?: number, cloned = false) {
-    const rv = this.rulesVersion;
-    const c = CARD_MAP[id];
+  private spawn(id: CardId, team: Team, x: number, y: number, audio = true, deploy = 1, visualDelay = 0, laneHintX?: number, cloned = false, squadSlot?: number) {
+    const c = this.cards[id];
+    const meta = this.#metadata[id];
     const entityId = this.nextId++;
     const kind = c.kind === "building" ? "building" : "troop";
-    if (rv >= 64) {
-      // Single pre-warmed monomorphic V8 shape shared by every troop and building in current rules,
-      // keeping exact JSON key insertion order and omitting targetScoreBias/nativeDistantMirrored.
-      const meta = CARD_META[id];
-      const hp = cloned ? 1 : c.hp;
-      const shield = cloned ? Math.min(1, meta.baseShield) : meta.baseShield;
-      this.addEntity(
-        createModernUnitEntity(
-          entityId,
-          id,
-          team,
-          x,
-          y,
-          kind,
-          hp,
-          shield,
-          cloned,
-          meta,
-          c,
-          deploy,
-          visualDelay,
-          laneHintX,
-        ),
-      );
-      if (audio)
-        this.emitAudio("spawn", team, id, entityId, undefined, { x, y });
-      return;
-    }
-    const stats = rv < 7 ? LEGACY_CARD_STATS[id] ?? c : c;
-    const legacyBuilding = rv < 8 ? LEGACY_BUILDING_STATS[id] : undefined;
-    const legacyVitals = rv < 9 ? LEGACY_CARD_VITALS[id] : undefined;
-    const legacyBalloon = rv < 10 && id === "balloon"
-      ? LEGACY_BALLOON_STATS : undefined;
-    const hp = cloned ? 1 : legacyVitals?.hp ?? c.hp;
-    const initialSummon = rv >= 21 ? summonProfile(id) : undefined;
-    const baseShield = cardShieldHitpoints(id);
-    const shield = cloned ? Math.min(1, baseShield) : baseShield;
-    const legacyRadius = c.kind === "building" ? 0.8 :
-      hp > 3000 ? 0.55 : c.count > 2 ? 0.25 : 0.37;
-    const radius = rv >= 15
-      ? (collisionRadii.cards as Record<string, number>)[id]
-      : legacyRadius;
-    const lostAttack = rv >= 39 ? targetLossMode({ card: id }) : undefined;
-    const spawnTimer =
-      initialSummon?.start ??
-      (id === "night-witch"
-        ? nightWitch.spawn.pause
-        : id === "elixir-collector"
-          ? elixirCollector.generateInterval
-          : id === "goblin-hut"
-            ? goblinHut.spawnPause
-            : id === "tombstone"
-              ? tombstone.spawnPause
-              : id === "furnace"
-                ? furnace.spawnPause
-                : id === "barbarian-hut"
-                  ? barbarianHut.spawnPause
-                  : 4);
-    {
-      this.addEntity({
-        id: entityId,
-        team,
-        x,
-        y,
-        card: id,
-        kind,
-        hp,
-        maxHp: hp,
-        ...(shield ? { shield, maxShield: shield } : {}),
-        ...(cloned ? { clone: true } : {}),
-        radius,
-        ...(rv >= 24 ? { rangeRadiusFactor: NATIVE_RANGE_RADIUS_FACTOR } : {}),
-        ...(rv >= 25 ? { sightRange: nativeSightRange({ card: id, radius }) } : {}),
-        ...(rv >= 26 && id === "mortar" ? { minimumRange: mortar.minimumRange } : {}),
-        ...(rv >= 27 && id === "electro-wizard" ? { nativeExtraTargets: true as const } : {}),
-        ...(rv >= 38 && hasPendingRange(id) ? { nativePendingRange: true as const } : {}),
-        ...(rv >= 40 && hasProjectileMuzzle(id) ? { nativeProjectileMuzzle: true as const } : {}),
-        ...(rv >= 41 && hasProjectileVolley(id) ? { nativeProjectileVolley: true as const } : {}),
-        ...(rv >= 42 && hasProjectileRange(id) ? { nativeProjectileRange: true as const } : {}),
-        ...(rv >= 43 ? { nativeProjectileStep: true as const } : {}),
-        ...(lostAttack ? { nativeLostAttack: lostAttack } : {}),
-        ...(rv >= 47 && id === "tesla" ? { nativeRetainedPoison: true as const } : {}),
-        ...(rv >= 48 && id === "bandit" ? { nativeBanditDash: true as const } : {}),
-        ...(rv >= 49 && id === "bandit" ? { nativeBanditGoal: true as const } : {}),
-        ...(rv >= 50 && id === "bandit" ? { nativeBanditStartup: true as const } : {}),
-        ...(rv >= 51 && id === "bandit" ? { nativeBanditReentry: true as const } : {}),
-        ...(rv >= 52 && id === "bandit" ? { nativeBanditRecovery: true as const } : {}),
-        ...(rv >= 53 && id === "bandit" ? { nativeBanditCadence: true as const } : {}),
-        ...(rv >= 54 && id === "bandit" ? { nativeBanditTransitions: true as const } : {}),
-        ...(rv >= 55 && id === "bandit" ? { nativeBanditOrdinary: true as const } : {}),
-        ...(rv >= 56 && id === "bandit" ? { nativeBanditTargetReset: true as const } : {}),
-        ...(rv >= 28 ? { nativeAttackClock: true as const } : {}),
-        ...(rv >= 64 && hasOrdinaryStunPause(id) ? { nativeStunPause: true as const } : {}),
-        ...(rv >= 29 ? { nativePrimaryScore: true as const } : {}),
-        ...(rv >= 30 ? { nativePrimaryGeometry: true as const } : {}),
-        ...(rv >= 32 ? { nativeDistantTargets: true as const, nativeLane: spawnLane(x, laneHintX) } : {}),
-        air: !!c.air,
-        damage: legacyBalloon?.damage ?? legacyVitals?.damage ?? c.damage,
-        range: legacyBalloon?.range ?? stats.range,
-        cooldown: id === "sparky" ? initialSparkyCooldown(deploy) : 0.4,
-        interval: legacyBalloon?.interval ?? legacyBuilding?.interval ?? stats.interval,
-        speed: id === "balloon" && rv < 13
-          ? LEGACY_CARD_STATS.balloon!.speed : stats.speed,
-        target: null,
-        age: 0,
-        deploy,
-        ...(visualDelay > 0 ? { deployVisualDelay: visualDelay } : {}),
-        stun: 0,
-        attack: 0,
-        ...(id === "sparky" ? { sparkyCharge: 0 } : {}),
-        ...(id === "sparky" && rv >= 37 ? { nativeSparkyPreload: true as const } : {}),
-        move: 0,
-        ...(rv >= 17 && Number.isFinite(chargeRange(id))
-          ? { chargeDistance: 0 } : {}),
-        active: true,
-        lifetime: legacyBuilding?.lifetime ?? c.lifetime,
-        ...(initialSummon ? { spawnIndex: 0 } : {}),
-        spawnTimer,
-        ...(id === "tesla" && rv >= 3
-          ? { burrow: { exposure: 0, idle: 0, phase: "hidden" as const } }
-          : {}),
-      });
-    }
+    const hp = cloned ? 1 : c.hp;
+    const shield = cloned ? Math.min(1, meta.baseShield) : meta.baseShield;
+    const unit = createUnitEntity(
+      entityId, id, team, x, y, kind, hp, shield, cloned, meta, c, deploy, visualDelay, laneHintX, this.rulesVersion,
+    );
+    if (squadSlot !== undefined) unit.squadSlot = squadSlot;
+    this.addEntity(this.rulesVersion < 64 ? replayEntity(unit, this.rulesVersion) : unit);
     if (audio)
       this.emitAudio("spawn", team, id, entityId, undefined, { x, y });
   }
@@ -1753,59 +1523,27 @@ export class Battle {
     this.redColIdx = new Int8Array(cap);
     this.redColBuilt = false;
   }
-  private ensureDirectId(id: number) {
-    let cap = this.idDirSlots.length;
-    while (cap <= id) cap *= 2;
-    if (cap > DIRECT_ID_MAX) cap = DIRECT_ID_MAX;
-    const nextSlots = new Int32Array(cap);
-    const nextStamp = new Int32Array(cap);
-    nextSlots.set(this.idDirSlots);
-    nextStamp.set(this.idDirStamp);
-    this.idDirSlots = nextSlots;
-    this.idDirStamp = nextStamp;
-  }
-  private ensureIdHash(minCount: number, rehashExisting: boolean) {
-    if (minCount * 2 < this.idHashKeys.length) return;
-    let cap = this.idHashKeys.length;
-    while (minCount * 2 >= cap) cap *= 2;
-    this.idHashKeys = new Float64Array(cap);
-    this.idHashSlots = new Int32Array(cap);
-    this.idHashStamp = new Int32Array(cap);
-    this.idHashGen = 1;
-    this.idDirStamp.fill(0);
-    if (rehashExisting) {
-      const entities = this.entities;
-      const limit = entities.length - 1;
-      for (let i = 0; i < limit; i++) this.insertIdIndex(entities[i].id, i);
-    }
-  }
-  private insertIdIndex(id: number, entityIdx: number) {
-    if ((id >>> 0) < DIRECT_ID_MAX && (id | 0) === id) {
-      if (id >= this.idDirSlots.length) this.ensureDirectId(id);
-      this.idDirSlots[id] = entityIdx;
-      this.idDirStamp[id] = this.idHashGen;
+  private indexNewId(id: number, slot: number) {
+    if ((id >>> 0) >= DIRECT_ID_MAX || (id | 0) !== id) {
+      (this.overflowSlots ??= new Map()).set(id, slot);
       return;
     }
-    this.idHashUsed = true;
-    this.insertIdHash(id, entityIdx);
-  }
-  private insertIdHash(id: number, entityIdx: number) {
-    const keys = this.idHashKeys;
-    const slots = this.idHashSlots;
-    const stamp = this.idHashStamp;
-    const gen = this.idHashGen;
-    const mask = keys.length - 1;
-    let h = (id ^ (id >>> 8)) & mask;
-    while (stamp[h] === gen) {
-      if (keys[h] === id) {
-        slots[h] = entityIdx;
-        return;
-      }
-      h = (h + 1) & mask;
+    if (id >= this.idDirSlots.length) {
+      let cap = this.idDirSlots.length;
+      while (cap <= id) cap *= 2;
+      const next = new Int32Array(cap);
+      next.set(this.idDirSlots);
+      this.idDirSlots = next;
     }
-    keys[h] = id;
-    slots[h] = entityIdx;
-    stamp[h] = gen;
+    this.idDirSlots[id] = slot;
+  }
+  // The roster is compacted between ticks. Checking the occupant avoids a
+  // parallel generation array and makes removed IDs harmless after a restore.
+  private indexedSlot(id: number) {
+    const slot = (id >>> 0) < this.idDirSlots.length && (id | 0) === id
+      ? this.idDirSlots[id]
+      : this.overflowSlots?.get(id);
+    return slot !== undefined && this.entities[slot]?.id === id ? slot : -1;
   }
   private buildTeamCols(isBlue: boolean) {
     const len = isBlue ? this.blueEntities.length : this.redEntities.length;
@@ -1902,25 +1640,7 @@ export class Battle {
   private markStepEntityDead(e: Entity) {
     this.stepHasDeaths = true;
     if (!this.stepActive) return;
-    const id = e.id;
-    let entityIdx = -1;
-    if ((id >>> 0) < this.idDirSlots.length && (id | 0) === id) {
-      if (this.idDirStamp[id] === this.idHashGen) entityIdx = this.idDirSlots[id];
-      if (id < this.idDirEntity.length) this.idDirEntity[id] = undefined;
-    } else if (this.idHashUsed) {
-      const keys = this.idHashKeys;
-      const stamp = this.idHashStamp;
-      const gen = this.idHashGen;
-      const mask = keys.length - 1;
-      let h = (id ^ (id >>> 8)) & mask;
-      while (stamp[h] === gen) {
-        if (keys[h] === id) {
-          entityIdx = this.idHashSlots[h];
-          break;
-        }
-        h = (h + 1) & mask;
-      }
-    }
+    const entityIdx = this.indexedSlot(e.id);
     if (entityIdx < 0) return;
     const slot = this.entityTeamSlot[entityIdx];
     if (e.team === "blue") {
@@ -1950,14 +1670,13 @@ export class Battle {
       next.set(this.entityTeamSlot);
       this.entityTeamSlot = next;
     }
-    this.ensureIdHash(entityIdx + 1, true);
-    this.insertIdIndex(entity.id, entityIdx);
+    this.indexNewId(entity.id, entityIdx);
     const meta =
       entity.kind === "tower"
         ? entity.king
           ? KING_PROFILE_META
           : PRINCESS_PROFILE_META
-        : CARD_META[entity.card];
+        : this.#metadata[entity.card];
     this.entityMeta[entityIdx] = meta;
     const cf = meta ? meta.flags : 0;
     if (entity.burrow !== undefined || (cf & CF_TESLA) !== 0)
@@ -2169,22 +1888,8 @@ export class Battle {
   private findEntity(id: number | null | undefined): Entity | undefined {
     if (id === null || id === undefined) return undefined;
     if (this.stepActive) {
-      const dirSlots = this.idDirSlots;
-      if ((id >>> 0) < dirSlots.length && (id | 0) === id)
-        return this.idDirStamp[id] === this.idHashGen
-          ? this.entities[dirSlots[id]]
-          : undefined;
-      if (!this.idHashUsed) return undefined;
-      const keys = this.idHashKeys;
-      const stamp = this.idHashStamp;
-      const gen = this.idHashGen;
-      const mask = keys.length - 1;
-      let h = (id ^ (id >>> 8)) & mask;
-      while (stamp[h] === gen) {
-        if (keys[h] === id) return this.entities[this.idHashSlots[h]];
-        h = (h + 1) & mask;
-      }
-      return undefined;
+      const slot = this.indexedSlot(id);
+      return slot < 0 ? undefined : this.entities[slot];
     }
     const entities = this.entities;
     for (let i = 0; i < entities.length; i++)
@@ -2196,7 +1901,7 @@ export class Battle {
     this.stepPositionsDirty = false;
     this.blueColBuilt = false;
     this.redColBuilt = false;
-    this.idHashUsed = false;
+    this.overflowSlots?.clear();
     const entities = this.entities;
     const len = entities.length;
     if (len > this.entityTeamSlot.length) {
@@ -2206,14 +1911,9 @@ export class Battle {
     }
     if (len > this.blueX.length) this.growBlueBuffers(len);
     if (len > this.redX.length) this.growRedBuffers(len);
-    if (++this.idHashGen === 0x7fffffff) {
-      this.idDirStamp.fill(0);
-      this.idHashStamp.fill(0);
-      this.idHashGen = 1;
-    }
     let hasBurrow = false;
     let hasScoreBias = false;
-    let hasBuffed = this.areas.length > 0;
+    let hasBuffed = false;
     let hasDeaths = false;
     let stepFlags = 0;
     let blueMaxR = 0;
@@ -2256,61 +1956,23 @@ export class Battle {
     const redR = this.redR;
     const redFlags = this.redFlags;
     let dirSlots = this.idDirSlots;
-    let dirStamp = this.idDirStamp;
-    let dirCap = dirSlots.length;
-    const dirEntity = this.idDirEntity;
-    const dirMeta = this.idDirMeta;
-    const gen = this.idHashGen;
     const teamSlot = this.entityTeamSlot;
     for (let i = 0; i < len; i++) {
       const entity = entities[i];
       const id = entity.id;
       const kind = entity.kind;
-      let meta: CardHotMeta | undefined;
-      if ((id >>> 0) < dirCap && (id | 0) === id) {
-        dirSlots[id] = i;
-        dirStamp[id] = gen;
-        if (dirEntity[id] === entity) {
-          meta = dirMeta[id];
-        } else {
-          meta =
-            kind !== "tower"
-              ? CARD_META[entity.card]
-              : entity.king
-                ? KING_PROFILE_META
-                : PRINCESS_PROFILE_META;
-          dirEntity[id] = entity;
-          dirMeta[id] = meta;
-        }
-      } else if ((id >>> 0) < DIRECT_ID_MAX && (id | 0) === id) {
-        this.ensureDirectId(id);
+      if ((id >>> 0) < dirSlots.length && (id | 0) === id) dirSlots[id] = i;
+      else {
+        this.indexNewId(id, i);
         dirSlots = this.idDirSlots;
-        dirStamp = this.idDirStamp;
-        dirCap = dirSlots.length;
-        dirSlots[id] = i;
-        dirStamp[id] = gen;
-        meta =
-          kind !== "tower"
-            ? CARD_META[entity.card]
-            : entity.king
-              ? KING_PROFILE_META
-              : PRINCESS_PROFILE_META;
-        dirEntity[id] = entity;
-        dirMeta[id] = meta;
-      } else {
-        if (!this.idHashUsed) {
-          this.ensureIdHash(len, false);
-          this.idHashUsed = true;
-        }
-        this.insertIdHash(id, i);
-        meta =
-          kind !== "tower"
-            ? CARD_META[entity.card]
-            : entity.king
-              ? KING_PROFILE_META
-              : PRINCESS_PROFILE_META;
       }
-      entityMeta[i] = meta!;
+      // Keep metadata proportional to the live roster, never the event ID.
+      let meta = entityMeta[i];
+      if (kind === "tower")
+        meta = entity.king ? KING_PROFILE_META : PRINCESS_PROFILE_META;
+      else if (meta?.card !== entity.card)
+        meta = this.#metadata[entity.card];
+      entityMeta[i] = meta;
       if (kind !== "tower") {
         if (meta) stepFlags |= meta.flags;
         if (kind === "troop") stepFlags |= STEP_HAS_TROOPS;
@@ -2504,7 +2166,7 @@ export class Battle {
       const entity = this.findEntity(actor);
       if (entity) {
         pitchMultiplier =
-          (entity.rage ? rage.audioPitchMultiplier : 1) *
+          (entity.rage ? this.#rage.audioPitchMultiplier : 1) *
           (entity.slow ? iceWizard.audioPitchMultiplier : 1);
       }
     }
@@ -2565,7 +2227,7 @@ export class Battle {
                 : null);
     if (profile)
       this.emitAudio(
-        p.style === "bomb" || p.style === "rage-bottle" ? "death-impact" : "impact",
+        p.style === "bomb" || (p.style === "rage-bottle" && p.source !== 0) ? "death-impact" : "impact",
         p.team,
         profile,
         p.source || undefined,
@@ -2619,36 +2281,23 @@ export class Battle {
           (this.mode === "training" ? 2.5 : 1.1) + this.random() * 1.3;
       }
     }
-    const beforeTime = this.tick * STEP;
-    const pacing = this.pacing;
-    const beforePhase =
-      !pacing && beforeTime >= TRIPLE_ELIXIR_AT
-        ? 3
-        : beforeTime >= REGULATION_SECONDS
-          ? 2
-          : beforeTime >= DOUBLE_ELIXIR_AT
-            ? 1
-            : 0;
+    const timeline = this.timeline;
+    const phase = timeline.phaseAt(this.tick);
     this.tick++;
-    const now = this.tick * STEP;
-    const multiplier =
-      !pacing && now >= TRIPLE_ELIXIR_AT
-        ? 3
-        : this.mode === "double" || now >= DOUBLE_ELIXIR_AT
-          ? 2
-          : 1;
-    const elixirGain = (STEP / 2.8) * multiplier;
+    const now = this.time;
+    const transition = this.tick === phase.until;
+    const elixirGain = transition && timeline.legacy ? timeline.phaseAt(this.tick).gain : phase.gain;
     const bluePlayer = this.players.blue;
     const redPlayer = this.players.red;
-    bluePlayer.elixir = Math.min(10, bluePlayer.elixir + elixirGain);
-    redPlayer.elixir = Math.min(10, redPlayer.elixir + elixirGain);
+    bluePlayer.elixir = Math.min(MAX_ELIXIR, bluePlayer.elixir + elixirGain);
+    redPlayer.elixir = Math.min(MAX_ELIXIR, redPlayer.elixir + elixirGain);
     // The native manager admits objects before any component can spawn one.
     const snapshotBeforeAreas = this.rulesVersion >= 57;
     const entityCount = snapshotBeforeAreas ? this.entities.length : undefined;
     const projectileCount = snapshotBeforeAreas ? this.projectiles.length : undefined;
     this.beginStepIndex();
     try {
-      if (this.stepHasBuffed) this.updateAreas();
+      if (this.areas.length || this.stepHasBuffed) this.updateAreas();
       if (this.rulesVersion === 1) this.updateLegacyCombat();
       else this.updateCombat(entityCount, projectileCount);
       if (this.stepHasDeaths && this.rulesVersion >= 5) this.resolveKingLosses();
@@ -2665,15 +2314,7 @@ export class Battle {
       }
       entities.length = liveCount;
     }
-    const afterPhase =
-      !pacing && now >= TRIPLE_ELIXIR_AT
-        ? 3
-        : now >= REGULATION_SECONDS
-          ? 2
-          : now >= DOUBLE_ELIXIR_AT
-            ? 1
-            : 0;
-    if (beforePhase !== afterPhase) this.emit("phase", "blue", 9, 16);
+    if (transition) this.emit("phase", "blue", 9, 16);
     if (
       now >= REGULATION_SECONDS &&
       bluePlayer.crowns !== redPlayer.crowns
@@ -2684,8 +2325,8 @@ export class Battle {
           ? "Sudden death"
           : "More crowns",
       );
-    if (!this.winner && now >= battleEndTime(pacing)) {
-      if (pacing) this.finish("draw", "Time expired");
+    if (!this.winner && this.tick >= timeline.endTick) {
+      if (!timeline.hpTiebreaker) this.finish("draw", "Time expired");
       else {
         let blue = Infinity,
           red = Infinity;
@@ -2707,10 +2348,15 @@ export class Battle {
   }
   private updateAreas() {
     // A death can append a cloud while another area is taking its turn.
+    let firstExpired = -1;
     const areaLimit = this.rulesVersion >= 58 ? this.areas.length : Infinity;
     for (let i = 0; i < this.areas.length && i < areaLimit; i++) {
       const area = this.areas[i];
-      const age = area.duration - area.remaining;
+      // Use the start-of-step lifetime for every effect and expire once.
+      const remaining = area.remaining;
+      const age = area.duration - remaining;
+      advanceAreaClock(area);
+      if (!area.remaining && firstExpired < 0) firstExpired = i;
       if (area.card === "ice-golem") {
         const targets = this.stepActive
           ? area.team === "blue"
@@ -2726,13 +2372,13 @@ export class Battle {
             !distLt(entity.x, entity.y, area.x, area.y, area.radius + entity.radius)
           )
             continue;
+          this.stepHasBuffed = true;
           entity.slow ??= { remaining: 0 };
           entity.slow.remaining = Math.max(
             entity.slow.remaining,
-            iceGolem.slowDuration,
+            fieldSlowDuration(area),
           );
         }
-        area.remaining = Math.max(0, area.remaining - STEP);
         continue;
       }
       if (area.card === "clone") {
@@ -2777,6 +2423,7 @@ export class Battle {
               shield,
               resetSparky,
               resetFreeze,
+              this.rulesVersion,
             );
           } else {
             copy = {
@@ -2792,7 +2439,7 @@ export class Battle {
               target: null,
               age: 0,
               deploy: clone.buffDuration,
-              cooldown: resetSparky ? initialSparkyCooldown(clone.buffDuration) : 0.4,
+              cooldown: resetSparky ? initialSparkyCooldown(clone.buffDuration, this.rulesVersion) : 0.4,
               attack: 0,
               move: 0,
               ...(entity.chargeDistance !== undefined ? { chargeDistance: 0 } : {}),
@@ -2819,8 +2466,6 @@ export class Battle {
             effect: "clone-appear",
           });
         }
-        area.remaining = Math.max(0, area.remaining - STEP);
-        if (area.remaining < 1e-8) area.remaining = 0;
         continue;
       }
       if (area.card === "graveyard") {
@@ -2846,8 +2491,6 @@ export class Battle {
           });
           this.emitAudio("summon", area.team, "graveyard");
         }
-        area.remaining = Math.max(0, area.remaining - STEP);
-        if (area.remaining < 1e-8) area.remaining = 0;
         continue;
       }
       if (area.card === "lightning") {
@@ -2867,7 +2510,7 @@ export class Battle {
             const damage = projectileCrownDamage(
               "lightning",
               target,
-              CARD_MAP.lightning.damage,
+              this.cards.lightning.damage,
               lightning.crownTowerDamageFraction,
             );
             this.hurt(target, damage);
@@ -2884,14 +2527,12 @@ export class Battle {
               "lightning",
               damage,
               {
-                height: projectileHitHeight(target),
+                height: projectileHitHeight(target, this.rulesVersion),
               },
             );
             this.emitAudio("impact", area.team, "lightning");
           }
         }
-        area.remaining = Math.max(0, area.remaining - STEP);
-        if (area.remaining < 1e-8) area.remaining = 0;
         continue;
       }
       if (area.card === "tornado") {
@@ -2927,11 +2568,9 @@ export class Battle {
                 this.stepPositionsDirty = true;
               }
             }
-            if (damage) this.hurt(entity, CARD_MAP.tornado.damage);
+            if (damage) this.hurt(entity, this.cards.tornado.damage);
           }
         }
-        area.remaining = Math.max(0, area.remaining - STEP);
-        if (area.remaining < 1e-8) area.remaining = 0;
         continue;
       }
       if (area.freezeOnCast) {
@@ -2958,8 +2597,16 @@ export class Battle {
           if (entity && entity.hp > 0)
             entity.stun = Math.max(entity.stun, STEP * 2);
         }
-        area.remaining = Math.max(0, area.remaining - STEP);
-        if (area.remaining < 1e-8) area.remaining = 0;
+        continue;
+      }
+      if (area.card === "heal" && area.struck) {
+        if (spiritPulseDue(area, age)) {
+          for (const id of area.struck) {
+            const body = this.findEntity(id);
+            if (body && body.hp > 0)
+              body.hp = Math.min(body.maxHp, body.hp + spiritHealing.amount);
+          }
+        }
         continue;
       }
       const periodic = area.card === "poison" || area.card === "heal" || area.card === "rage";
@@ -2971,7 +2618,7 @@ export class Battle {
             ? poison.areaHitInterval
             : area.card === "heal"
               ? heal.areaHitInterval
-            : rage.areaHitInterval);
+            : this.#rage.areaHitInterval);
       if (!periodic || areaHit) {
         const sameTeam = area.card === "rage" || area.card === "heal";
         const targets = this.stepActive
@@ -2992,6 +2639,7 @@ export class Battle {
             !distLt(entity.x, entity.y, area.x, area.y, area.radius + entity.radius)
           )
             continue;
+          if (periodic) this.stepHasBuffed = true;
           if (area.card === "freeze" && !entity.dash)
             entity.stun = Math.max(entity.stun, STEP * 2);
           else if (area.card === "poison")
@@ -3006,17 +2654,15 @@ export class Battle {
             entity.rage ??= { remaining: 0 };
             entity.rage.remaining = Math.max(
               entity.rage.remaining,
-              Math.min(rage.buffDuration, area.remaining),
+              Math.min(this.#rage.buffDuration, remaining),
             );
           }
         }
       }
-      area.remaining = Math.max(0, area.remaining - STEP);
-      if (area.remaining < 1e-8) area.remaining = 0;
     }
-    if (this.areas.length > 0) {
-      let activeAreas = 0;
-      for (let i = 0; i < this.areas.length; i++) {
+    if (firstExpired >= 0) {
+      let activeAreas = firstExpired;
+      for (let i = firstExpired + 1; i < this.areas.length; i++) {
         const area = this.areas[i];
         if (area.remaining > 0) this.areas[activeAreas++] = area;
       }
@@ -3092,7 +2738,7 @@ export class Battle {
   }
   private attackSplash(card: CardId | "tower") {
     if (card === "tower") return 0;
-    const current = CARD_MAP[card].splash ?? 0;
+    const current = this.cards[card].splash ?? 0;
     return this.rulesVersion < 14 ? LEGACY_CARD_SPLASH[card] ?? current : current;
   }
   // Frozen rules for saved v1 battles. New matches use updateCombat below.
@@ -3128,10 +2774,7 @@ export class Battle {
         }
       }
       if (e.card === "night-witch") {
-        e.spawnTimer -=
-          STEP *
-          (e.rage ? rage.spawnSpeedMultiplier : 1) *
-          (e.slow ? iceWizard.spawnSpeedMultiplier : 1);
+        e.spawnTimer -= this.#rage.spawnStep(!!e.rage, !!e.slow);
         if (e.spawnTimer <= 1e-8) {
           e.spawnTimer += nightWitch.spawn.pause;
           this.emitAudio("summon", e.team, "night-witch", e.id,
@@ -3149,7 +2792,7 @@ export class Battle {
           }
         }
       }
-      const card = e.card === "tower" ? null : CARD_MAP[e.card];
+      const card = e.card === "tower" ? null : this.cards[e.card];
       const splash = this.attackSplash(e.card);
       const canAttack = (v: Entity) =>
         v.hp > 0 &&
@@ -3275,7 +2918,7 @@ export class Battle {
     if ((!this.stepActive || this.stepHasBurrow) && this.isHidden(target))
       return false;
     if (e.card === "tower") return true;
-    const cf = CARD_FLAGS[e.card] | 0;
+    const cf = this.#metadata[e.card].flags;
     return (
       (!target.air || (cf & CF_HITS_AIR) !== 0) &&
       ((cf & CF_BUILDINGS_ONLY) === 0 || target.kind !== "troop") &&
@@ -3295,7 +2938,7 @@ export class Battle {
         ? e.king
           ? KING_PROFILE_META
           : PRINCESS_PROFILE_META
-        : CARD_META[e.card]);
+        : this.#metadata[e.card]);
     const cf = meta ? meta.flags : 0;
     const hitsAir = (cf & CF_HITS_AIR) !== 0 || e.kind === "tower";
     const buildingsOnly = (cf & CF_BUILDINGS_ONLY) !== 0;
@@ -3333,7 +2976,7 @@ export class Battle {
       )
         return current;
     }
-    const sight = e.sightRange ?? acquisitionSight(e);
+    const sight = e.sightRange ?? acquisitionSight(e, this.rulesVersion);
     if (
       current &&
       current.kind === "troop" &&
@@ -3872,7 +3515,7 @@ export class Battle {
       }
     } else {
       const ownAttackRadius = usePrimaryGeometry ? attackRadius(e) : 0;
-      const profile = usePrimaryGeometry ? primaryViewerProfile(e) : undefined;
+      const profile = usePrimaryGeometry ? primaryViewerProfile(e, this.rulesVersion) : undefined;
       for (let i = 0; i < candidates.length; i++) {
         const candidate = candidates[i];
         if (
@@ -3954,6 +3597,7 @@ export class Battle {
   }
   private cancelAttack(e: Entity) {
     this.cancelAudio(e);
+    if (e.melee) e.melee = undefined;
     e.pendingAttack = undefined;
     if (e.attackPausedByStun) {
       if (this.rulesVersion < 64) delete e.attackPausedByStun;
@@ -3974,28 +3618,45 @@ export class Battle {
   private isHidden(e: Entity) {
     return e.deploy <= 0 && e.burrow?.phase === "hidden";
   }
-  private updateTesla(e: Entity) {
-    const state = e.burrow!;
-    const enemies = this.stepActive
-      ? e.team === "blue"
-        ? this.redEntities
-        : this.blueEntities
-      : this.entities;
-    let threat = false;
-    for (let i = 0; i < enemies.length; i++) {
-      const target = enemies[i];
-      if (this.validTarget(e, target) && this.inRange(e, target)) {
-        threat = true;
-        break;
+  private outsideEnemyBounds(e: Entity, isBlue: boolean, reach: number) {
+    return e.y + reach < (isBlue ? this.redMinY : this.blueMinY) ||
+      e.y - reach > (isBlue ? this.redMaxY : this.blueMaxY) ||
+      e.x + reach < (isBlue ? this.redMinX : this.blueMinX) ||
+      e.x - reach > (isBlue ? this.redMaxX : this.blueMaxX);
+  }
+  // Tesla can wake for any visible enemy, including aircraft. This is only
+  // a presence check. acquireTarget still resolves priority and ties.
+  private teslaThreat(e: Entity) {
+    const blue = e.team === "blue";
+    const enemies = this.stepActive ? (blue ? this.redEntities : this.blueEntities) : this.entities;
+    if (this.stepActive) {
+      if (e.target != null) {
+        const locked = this.findEntity(e.target);
+        if (locked && this.validTarget(e, locked) && this.inRange(e, locked)) return true;
+      }
+      if (!this.stepPositionsDirty) {
+        const reach = e.range + (blue ? this.redMaxRadius : this.blueMaxRadius)
+          + e.radius * (e.rangeRadiusFactor ?? 0.35) + 1e-6;
+        if (this.outsideEnemyBounds(e, blue, reach)) return false;
       }
     }
+    for (let i = 0; i < enemies.length; i++) {
+      const target = enemies[i];
+      if (this.inRange(e, target) && this.validTarget(e, target)) return true;
+    }
+    return false;
+  }
+  private updateTesla(e: Entity) {
+    const state = e.burrow!;
+    const { rise, hide } = this.rulesVersion >= DEFENSE_RULES ? defense.tesla : archivedTesla;
+    const threat = this.teslaThreat(e);
     if (threat) {
       state.idle = 0;
       if (state.exposure < 1) {
         if (state.phase !== "rising")
           this.emitAudio("appear", e.team, audioProfile(e), e.id);
         state.phase = "rising";
-        state.exposure = Math.min(1, state.exposure + STEP / 0.8);
+        state.exposure = Math.min(1, state.exposure + STEP / rise);
         if (state.exposure >= 1 - 1e-8) state.exposure = 1;
         this.cancelAttack(e);
       }
@@ -4007,16 +3668,21 @@ export class Battle {
       state.idle += STEP;
       this.cancelAttack(e);
       e.target = null;
-      if (state.idle >= 0.8 && state.exposure > 0) {
+      if (state.idle >= hide && state.exposure > 0) {
         if (state.phase !== "sinking")
           this.emitAudio("hide", e.team, audioProfile(e), e.id);
         state.phase = "sinking";
-        state.exposure = Math.max(0, state.exposure - STEP / 0.8);
+        state.exposure = Math.max(0, state.exposure - STEP / hide);
         if (state.exposure < 1e-8) state.exposure = 0;
       }
       if (state.exposure === 0) state.phase = "hidden";
     }
     return false;
+  }
+  private collect(e: Entity, amount: number) {
+    const owner = this.players[e.team];
+    owner.elixir = Math.min(MAX_ELIXIR, owner.elixir + amount);
+    this.emitAudio("collect", e.team, "elixir-collector", e.id, undefined, { x: e.x, y: e.y });
   }
   private stepSpecialBuilding(
     e: Entity,
@@ -4028,58 +3694,27 @@ export class Battle {
     if (e.card === "elixir-collector") {
       const productionStep =
         rulesVersion >= 60
-          ? STEP *
-            (raged ? rage.spawnSpeedMultiplier : 1) *
-            (slowed ? iceWizard.spawnSpeedMultiplier : 1)
+          ? this.#rage.spawnStep(raged, slowed)
           : STEP;
       e.spawnTimer -= productionStep;
       if (e.spawnTimer <= 1e-8) {
-        e.spawnTimer += elixirCollector.generateInterval;
+        const economy = collectorProfile(rulesVersion);
+        e.spawnTimer += economy.interval;
         e.attack =
           (elixirCollector.frames - elixirCollector.actionFrame - 1) /
           elixirCollector.fps;
-        this.players[e.team].elixir = Math.min(
-          10,
-          this.players[e.team].elixir + elixirCollector.collectAmount,
-        );
-        this.emitAudio(
-          "collect",
-          e.team,
-          "elixir-collector",
-          e.id,
-          undefined,
-          { x: e.x, y: e.y },
-        );
+        this.collect(e, economy.amount);
       }
       return true;
     }
-    if (e.card === "goblin-hut") {
+    if (e.card === "goblin-hut" || e.card === "tombstone") {
+      const goblins = e.card === "goblin-hut";
+      const rules = goblins ? goblinHut : tombstone;
       e.spawnTimer -= STEP * hitSpeed;
       if (e.spawnTimer <= 1e-8) {
-        e.spawnTimer += goblinHut.spawnPause;
-        this.spawn(
-          "spear-goblins",
-          e.team,
-          e.x,
-          e.y + (e.team === "blue" ? -1 : 1) * goblinHut.spawnRadius,
-          true,
-          1,
-        );
-      }
-      return true;
-    }
-    if (e.card === "tombstone") {
-      e.spawnTimer -= STEP * hitSpeed;
-      if (e.spawnTimer <= 1e-8) {
-        e.spawnTimer += tombstone.spawnPause;
-        this.spawn(
-          "skeletons",
-          e.team,
-          e.x,
-          e.y + (e.team === "blue" ? -1 : 1) * tombstone.spawnRadius,
-          true,
-          1,
-        );
+        e.spawnTimer += rules.spawnPause;
+        this.spawn(goblins ? "spear-goblins" : "skeletons", e.team, e.x,
+          e.y + (e.team === "blue" ? -1 : 1) * rules.spawnRadius);
       }
       return true;
     }
@@ -4142,17 +3777,19 @@ export class Battle {
     );
     if (e.nativeSparkyPreload && !e.pendingAttack)
       e.cooldown = Math.max(0, cooldownBefore - STEP * loadRate);
+    const load = specialAttacks(this.rulesVersion).sparky.load;
     const before = e.sparkyCharge ?? 0;
-    const charge = Math.min(sparky.sourceLoadTime, before + STEP * loadRate);
+    const next = before + STEP * loadRate;
+    const charge = this.rulesVersion >= SPECIAL_RULES && next + 1e-8 >= load ? load : Math.min(load, next);
     e.sparkyCharge = charge;
-    const q = sparky.sourceLoadTime * 0.25;
+    const q = load * 0.25;
     if (before < q && charge >= q)
       this.emitAudio("load-1", e.team, "sparky", e.id);
     if (before < q * 2 && charge >= q * 2)
       this.emitAudio("load-2", e.team, "sparky", e.id);
     if (before < q * 3 && charge >= q * 3)
       this.emitAudio("load-3", e.team, "sparky", e.id);
-    if (before < sparky.sourceLoadTime && charge >= sparky.sourceLoadTime)
+    if (before < load && charge >= load)
       this.emitAudio("load-ready", e.team, "sparky", e.id);
     return preloadTarget;
   }
@@ -4163,10 +3800,7 @@ export class Battle {
     rulesVersion: number,
   ) {
     if (e.card === "witch") {
-      e.spawnTimer -=
-        STEP *
-        (raged ? rage.spawnSpeedMultiplier : 1) *
-        (slowed ? iceWizard.spawnSpeedMultiplier : 1);
+      e.spawnTimer -= this.#rage.spawnStep(raged, slowed);
       if (e.spawnTimer <= 0) {
         e.spawnTimer = 7;
         this.emitAudio("summon", e.team, audioProfile(e), e.id);
@@ -4179,10 +3813,7 @@ export class Battle {
           );
       }
     } else if (e.card === "night-witch") {
-      e.spawnTimer -=
-        STEP *
-        (raged ? rage.spawnSpeedMultiplier : 1) *
-        (slowed ? iceWizard.spawnSpeedMultiplier : 1);
+      e.spawnTimer -= this.#rage.spawnStep(raged, slowed);
       if (e.spawnTimer <= 1e-8) {
         e.spawnTimer += nightWitch.spawn.pause;
         this.emitAudio("summon", e.team, "night-witch", e.id, undefined, {
@@ -4215,10 +3846,14 @@ export class Battle {
       const target = resumeAttackTarget(
         e,
         e.team === "blue" ? this.redEntities : this.blueEntities,
+        this.rulesVersion,
       );
       if (target) {
         e.target = target.id;
-        if (pending.target !== target.id) pending.retargetedByStun = true;
+        if (pending.target !== target.id) {
+          pending.retargetedByStun = true;
+          if (e.squadSlot !== undefined) pending.damage = beginSquadAttack(e, target);
+        }
         pending.target = target.id;
       } else this.cancelAttack(e);
     }
@@ -4258,7 +3893,7 @@ export class Battle {
     ) {
       const distance = dist(e, target) - target.radius;
       const admitted = e.nativeBanditStartup
-        ? !e.dashAttraction && banditChargeInRange(e, target)
+        ? !e.dashAttraction && banditChargeInRange(e, target, false, this.rulesVersion)
         : distance >= bandit.dash.minimum && distance <= bandit.dash.maximum;
       if (admitted) {
         if (e.banditRecovery)
@@ -4269,7 +3904,7 @@ export class Battle {
           const before = (this.tick - 1) * STEP;
           e.dashCharge = {
             target: target.id,
-            remainingMs: bandit.dash.startup.chargeMs,
+            remainingMs: dashProfile(this.rulesVersion).chargeMs,
             carry: Math.max(
               0,
               before - Math.floor((before + 1e-8) / frameTime) * frameTime,
@@ -4322,9 +3957,9 @@ export class Battle {
           delete e.banditRecovery.animating;
           e.cooldown = Math.max(
             0,
-            e.interval - Math.min(e.interval, combatTraits(e).windup),
+            e.interval - Math.min(e.interval, combatTraits(e, this.rulesVersion).windup),
           );
-          this.releaseAttack(e, target, chargedAttackDamage(e));
+          this.releaseAttack(e, target, chargedAttackDamage(e, this.rulesVersion));
           resetMovement(e);
           return true;
         }
@@ -4335,7 +3970,7 @@ export class Battle {
       }
       e.pendingAttack = {
         target: target.id,
-        damage: chargedAttackDamage(e),
+        damage: chargedAttackDamage(e, this.rulesVersion),
         remaining: banditRecoveryRemaining(e.banditRecovery, hitSpeed),
         recovery: e.banditRecovery,
       };
@@ -4394,20 +4029,11 @@ export class Battle {
         ) {
           const isBlue = e.team === "blue";
           const maxSight =
-            (e.sightRange ?? acquisitionSight(e)) +
+            (e.sightRange ?? acquisitionSight(e, this.rulesVersion)) +
             (isBlue ? this.redMaxRadius : this.blueMaxRadius) +
             2 +
             1e-6;
-          const oppMinY = isBlue ? this.redMinY : this.blueMinY;
-          const oppMaxY = isBlue ? this.redMaxY : this.blueMaxY;
-          const oppMinX = isBlue ? this.redMinX : this.blueMinX;
-          const oppMaxX = isBlue ? this.redMaxX : this.blueMaxX;
-          if (
-            e.y + maxSight < oppMinY ||
-            e.y - maxSight > oppMaxY ||
-            e.x + maxSight < oppMinX ||
-            e.x - maxSight > oppMaxX
-          ) {
+          if (this.outsideEnemyBounds(e, isBlue, maxSight)) {
             e.age += STEP;
             if (e.attack > 0) {
               const na = e.attack - STEP;
@@ -4433,15 +4059,15 @@ export class Battle {
         e.kind === "troop" &&
         (raged || slowed || e.stun > STEP || e.animationTime !== undefined)
       )
-        advanceAnimationClock(e, now);
+        advanceAnimationClock(e, now, rulesVersion);
       const hitSpeed =
         !raged && !slowed
           ? 1
-          : rulesVersion >= 23 &&
+          : !e.nativeAttackClock && rulesVersion >= 23 &&
               hasInferno &&
               (e.card === "inferno-tower" || e.card === "inferno-dragon")
-            ? infernoAttackRate(raged, slowed)
-            : attackClockRate(e, raged, slowed);
+            ? nativeAttackRate(raged, slowed, rulesVersion)
+            : attackClockRate(e, raged, slowed, rulesVersion);
       const nextStun = e.stun > 0 ? Math.max(0, e.stun - STEP) : e.stun;
       const paused = nextStun > 0 && canPauseAttack(e);
       e.age += STEP;
@@ -4470,7 +4096,7 @@ export class Battle {
       const summoner =
         hasSummoner && rulesVersion >= 21 ? meta?.summon : undefined;
       if (e.deploy > 0) {
-        e.deploy -= STEP;
+        e.deploy = advanceDeploy(e, e.deploy);
         if (e.card === "electro-wizard" && e.deploy <= 1e-8) {
           e.deploy = 0;
           this.electroDeployZap(e);
@@ -4480,7 +4106,7 @@ export class Battle {
         else continue;
       }
       if (e.kind === "building" && e.lifetime) {
-        this.hurt(e, (e.maxHp / e.lifetime) * STEP, true);
+        this.hurt(e, decayDamage(e, e.hp), true);
         if (e.hp <= 0) continue;
       }
       if (e.kind === "tower" && (e.activation ?? 0) > 0) {
@@ -4500,7 +4126,7 @@ export class Battle {
         this.interruptAttackForStun(e);
         if (isSparky) {
           e.sparkyCharge = 0;
-          e.cooldown = sparky.sourceLoadTime;
+          e.cooldown = specialAttacks(rulesVersion).sparky.load;
         }
         resetMovement(e);
         continue;
@@ -4520,12 +4146,12 @@ export class Battle {
         continue;
       }
       if (summoner) {
+        // Freeze the clock while idle so a quiet lane never banks a burst.
+        if (summoner.reach && !this.hasNearbyTroop(e, summoner.reach)) continue;
         const spawn = advanceSummonClock(
           e,
           summoner,
-          STEP *
-            (raged ? rage.spawnSpeedMultiplier : 1) *
-            (slowed ? iceWizard.spawnSpeedMultiplier : 1),
+          this.#rage.spawnStep(raged, slowed),
         );
         if (spawn) this.emitSummon(e, summoner, spawn);
         if (e.kind === "building") continue;
@@ -4549,7 +4175,6 @@ export class Battle {
       }
       if (
         rulesVersion < 21 &&
-        !summoner &&
         (e.card === "witch" || e.card === "night-witch")
       )
         this.stepLegacySummoner(e, raged, slowed, rulesVersion);
@@ -4612,7 +4237,7 @@ export class Battle {
             // Resume the shared ordinary cadence from its post-windup phase.
             e.cooldown = Math.max(
               0,
-              e.interval - Math.min(e.interval, combatTraits(e).windup),
+              e.interval - Math.min(e.interval, combatTraits(e, this.rulesVersion).windup),
             );
           } else {
             pending.remaining -= STEP * hitSpeed;
@@ -4669,18 +4294,12 @@ export class Battle {
         )
           continue;
         if (e.cooldown <= 1e-8) {
-          const damage =
-            meta && meta.isCharger ? chargedAttackDamage(e) : e.damage;
+          const damage = e.squadSlot !== undefined ? beginSquadAttack(e, target) :
+            meta && meta.isCharger ? chargedAttackDamage(e, this.rulesVersion) : e.damage;
           if (e.move !== 0 || e.chargeDistance !== undefined) resetMovement(e);
           e.cooldown = e.interval;
           e.attack = e.interval;
-          const windup = meta
-            ? meta.windup
-            : e.card === "tower"
-              ? e.king
-                ? KING_PROFILE_META.windup
-                : PRINCESS_PROFILE_META.windup
-              : CARD_META[e.card].windup;
+          const windup = combatTraits(e, rulesVersion).windup;
           const remaining = Math.max(STEP, Math.min(e.interval, windup));
           e.pendingAttack =
             e.nativeLostAttack === "point"
@@ -4708,7 +4327,7 @@ export class Battle {
           );
         const prevX = e.x,
           prevY = e.y;
-        advanceMovement(e, target);
+        advanceMovement(e, target, this.rulesVersion);
         if (e.x !== prevX || e.y !== prevY) this.syncStepPosition(e, entityIdx);
       }
     }
@@ -4741,7 +4360,7 @@ export class Battle {
   private previewBanditRecovery(e: Entity, clock: BanditRecoveryClock) {
     const elapsedMs = e.nativeBanditCadence
       ? clock.elapsedMs % (bandit.sourceHitSpeed * 1000) : clock.elapsedMs;
-    const preparationMs = (bandit.sourceHitSpeed - Math.min(e.interval, combatTraits(e).windup)) * 1000;
+    const preparationMs = (bandit.sourceHitSpeed - Math.min(e.interval, combatTraits(e, this.rulesVersion).windup)) * 1000;
     if (!clock.animating && elapsedMs >= preparationMs) {
       clock.animating = true;
       e.attack = Math.max(0, e.interval - (elapsedMs - preparationMs) / 1000);
@@ -4750,7 +4369,7 @@ export class Battle {
   }
   private advanceBanditCharge(e: Entity, target: Entity | undefined, hitSpeed: number) {
     const charge = e.dashCharge!;
-    if (!target || e.dashAttraction || !banditChargeInRange(e, target, true)) {
+    if (!target || e.dashAttraction || !banditChargeInRange(e, target, true, this.rulesVersion)) {
       e.dashCharge = undefined;
       e.target = null;
       if (e.nativeBanditTargetReset && e.banditRecovery) {
@@ -4837,24 +4456,33 @@ export class Battle {
       ...(e.nativeBanditTargetReset && target ? { target: target.id } : {}) };
     e.dash = undefined;
     if (e.nativeBanditReentry) e.dashReentry = true;
-    e.dashCooldown = bandit.dash.cooldown;
+    e.dashCooldown = dashProfile(this.rulesVersion).chargeMs / 1000;
     e.cooldown = e.interval;
     resetMovement(e);
     this.emitAudio("dash-end", e.team, "bandit", e.id);
     this.emit("spell", e.team, e.x, e.y, "bandit", e.id,
       { effect: "dash-end:bandit" });
     if (target && hit) {
-      const damage = Math.round(bandit.dash.damage * 1.1 ** 2);
+      const damage = dashProfile(this.rulesVersion).damage;
       this.hurt(target, damage, false, false, !!e.nativeBanditGoal);
       this.emit("hit", e.team, target.x, target.y, "bandit", damage,
         { effect: "hit-special:bandit" });
       this.emitAudio("impact-special", e.team, "bandit", e.id);
     }
   }
-  /** Preserve existing child placement/art; only the source clock changes. */
+  private hasNearbyTroop(hut: Entity, reach: number) {
+    const enemies = hut.team === "blue" ? this.redEntities : this.blueEntities;
+    for (let i = 0; i < enemies.length; i++) {
+      const target = enemies[i];
+      if (target.hp > 0 && target.kind === "troop" && !target.dash &&
+          !this.isHidden(target) && distLe(hut.x, hut.y, target.x, target.y, reach + target.radius))
+        return true;
+    }
+    return false;
+  }
   private emitSummon(e: Entity, profile: SummonProfile,
     wave: { index: number; count: number; startsWave: boolean }) {
-    if (wave.startsWave && e.card === "witch")
+    if (wave.startsWave && (e.card === "witch" || (e.card === "furnace" && e.kind === "troop")))
       this.emitAudio("summon", e.team, audioProfile(e), e.id);
     if (wave.startsWave && e.card === "night-witch") {
       this.emitAudio("summon", e.team, "night-witch", e.id,
@@ -4867,7 +4495,12 @@ export class Battle {
       let x = e.x, y = e.y;
       let deploy = 1;
       const direction = e.team === "blue" ? -1 : 1;
-      if (e.card === "witch") {
+      if (profile.radius !== undefined) {
+        const angle = (index * 360 / profile.count + (profile.angle ?? 0)) * Math.PI / 180;
+        x = clamp(e.x - direction * Math.sin(angle) * profile.radius, 0.6, 17.4);
+        y = clamp(e.y + direction * Math.cos(angle) * profile.radius, 0.8, 31.2);
+        deploy = profile.deploy ?? deploymentTime(profile.child as CardId, this.rulesVersion);
+      } else if (e.card === "witch") {
         x = clamp(e.x + (index - 1) * 0.6, 0.6, 17.4);
         y = clamp(e.y + direction * 0.8, 0.8, 31.2);
       } else if (e.card === "night-witch") {
@@ -4878,7 +4511,7 @@ export class Battle {
         const rules = e.card === "goblin-hut" ? goblinHut : e.card === "tombstone" ? tombstone : e.card === "furnace" ? furnace : barbarianHut;
         y = e.y + direction * rules.spawnRadius;
         if (e.card === "furnace" || e.card === "barbarian-hut")
-          x += index === 0 ? -0.22 : 0.22;
+          x += (index - (profile.count - 1) / 2) * 0.44;
         if (e.card === "furnace") deploy = furnace.spiritDeployTime;
         if (e.card === "barbarian-hut") deploy = barbarianHut.unitDeployTime;
       }
@@ -4907,7 +4540,7 @@ export class Battle {
     const lock = e.inferno;
     resetMovement(e);
     if (this.rulesVersion >= 23) {
-      advanceInfernoClock(card, lock, STEP, !!e.rage, !!e.slow);
+      advanceInfernoClock(card, lock, STEP, !!e.rage, !!e.slow, this.rulesVersion);
     } else {
       const source = infernoProfile(card);
       lock.elapsed += STEP;
@@ -4918,28 +4551,26 @@ export class Battle {
     if (lock.hitTimer > 1e-8) return;
     lock.hitTimer += e.interval;
     e.attack = e.interval;
-    const damage = infernoDamage(card, lock.stage);
+    const damage = infernoDamage(card, lock.stage, this.rulesVersion);
     this.hurt(target, damage);
     this.emit("hit", e.team, target.x, target.y, e.card, damage, {
-      height: projectileHitHeight(target),
+      height: projectileHitHeight(target, this.rulesVersion),
     });
     this.emitImpactAudio(e, damage);
     if (target.hp <= 0) this.cancelAttack(e);
   }
   private electroDeployZap(e: Entity) {
-    // The archived spawn references Zap at level index 8. The historical
-    // Common upgrade curve is reconstructed as 10% per index.
-    const damage = Math.round(
-      electroWizard.deployZap.sourceDamage *
-      1.1 ** electroWizard.deployZap.levelIndex,
-    );
+    const shock = deploymentShock(this.rulesVersion);
+    const { damage, radius, stun } = shock;
     for (const target of this.entities) {
       if (!this.validTarget(e, target) ||
-          dist(e, target) >= electroWizard.deployZap.radius + target.radius)
+          !distLt(e.x, e.y, target.x, target.y, radius + target.radius))
         continue;
-      this.hurt(target, projectileCrownDamage("zap", target, damage, 0.4));
+      const hit = target.kind === "tower" && "towerDamage" in shock
+        ? shock.towerDamage : projectileCrownDamage("zap", target, damage, 0.4);
+      if (hit > 0) this.hurt(target, hit);
       if (target.hp > 0 && !target.dash) {
-        target.stun = Math.max(target.stun, electroWizard.deployZap.stun);
+        target.stun = Math.max(target.stun, stun);
         this.interruptAttackForStun(target);
         target.move = 0;
       }
@@ -4954,14 +4585,14 @@ export class Battle {
     if (e.card === "executioner") {
       // Shared flight geometry selects source range initialization for new
       // bodies and retains the historical extension for older replays.
-      const { start, end: turn, duration } = attackFlight(e, aim)!;
-      const height = projectileMuzzleHeight(e, entityVisualHeight(e)) ?? executioner.projectile.height;
+      const { start, end: turn, duration, speed } = attackFlight(e, aim, this.rulesVersion)!;
+      const height = projectileMuzzleHeight(e, entityVisualHeight(e, this.rulesVersion)) ?? executioner.projectile.height;
       this.projectiles.push({
         id: this.nextId++, team: e.team, x: e.x, y: e.y,
         tx: turn.x, ty: turn.y, turn, target: null, damage,
         remaining: duration, duration, splash: 0, air: true,
         style: "executioner", stun: 0, source: e.id,
-        flight: start, speed: executioner.projectile.speed,
+        flight: start, speed,
         elapsed: 0, homing: false,
         fromHeight: height,
         toHeight: height,
@@ -4975,16 +4606,16 @@ export class Battle {
       const {
         start: { x, y },
         end: { x: tx, y: ty },
-        duration,
-      } = attackFlight(e, aim)!;
-      const height = projectileMuzzleHeight(e, entityVisualHeight(e)) ?? 0.9;
+        duration, speed,
+      } = attackFlight(e, aim, this.rulesVersion)!;
+      const height = projectileMuzzleHeight(e, entityVisualHeight(e, this.rulesVersion)) ?? 0.9;
       const p: Projectile = {
         id: this.nextId++, team: e.team, x, y, tx, ty, target: null,
         damage, remaining: duration, duration, splash: 0, air: false,
         style: "bowler", stun: 0, source: e.id, flight: { x, y },
-        speed: bowler.projectile.speed, elapsed: 0, homing: false,
+        speed, elapsed: 0, homing: false,
         fromHeight: height, toHeight: height, arc: 0,
-        knockback: bowler.projectile.knockback, rollHits: [],
+        knockback: specialAttacks(this.rulesVersion).bowler.knockback, rollHits: [],
       };
       this.projectiles.push(p);
       this.audioProjectiles.set(p.id, audioProfile(e));
@@ -4998,21 +4629,25 @@ export class Battle {
     }
     if (e.card === "sparky") {
       e.sparkyCharge = 0;
-      const { start, duration } = attackFlight(e, target)!;
+      const { start, duration, speed } = attackFlight(e, target, this.rulesVersion)!;
+      const cannon = specialAttacks(this.rulesVersion).sparky;
       this.projectiles.push({
         id: this.nextId++, team: e.team, x: e.x, y: e.y,
         tx: target.x, ty: target.y, target: target.id, damage,
-        remaining: duration, duration, splash: sparky.projectile.radius,
+        remaining: duration, duration, splash: this.cards.sparky.splash!,
         air: false, style: "sparky", stun: 0, source: e.id,
-        knockback: sparky.pushback,
-        flight: start, speed: sparky.projectile.speed,
+        ...(cannon.pushback ? { knockback: cannon.pushback } : {}),
+        flight: start, speed,
         elapsed: 0, homing: true,
-        fromHeight: projectileMuzzleHeight(e, entityVisualHeight(e)) ?? sparky.projectileStart.height,
+        fromHeight: projectileMuzzleHeight(e, entityVisualHeight(e, this.rulesVersion)) ?? sparky.projectileStart.height,
         toHeight: target.kind === "tower" ? 1.8 : 0.6, arc: 0,
       });
       this.audioProjectiles.set(this.projectiles.at(-1)!.id, audioProfile(e));
       this.emitAudio("launch", e.team, "sparky", e.id, undefined,
         { x: e.x, y: e.y });
+      // AttackPushBack belongs to the shooter. Recoil neither interrupts
+      // the firing animation nor grants the blast a victim knockback.
+      if (cannon.recoil) this.displace(e, target, cannon.recoil);
       return;
     }
     if (e.card === "battle-ram") {
@@ -5023,9 +4658,10 @@ export class Battle {
       return;
     }
     if (e.card === "dark-prince") {
+      const radius = this.cards[e.card].splash!;
       for (const victim of this.entities) {
         if (!this.validTarget(e, victim) ||
-            dist(victim, target) > darkPrince.splash + victim.radius) continue;
+            dist(victim, target) > radius + victim.radius) continue;
         this.hurt(victim, damage);
         this.emit("hit", e.team, victim.x, victim.y, "dark-prince", damage);
         this.emitImpactAudio(e, damage);
@@ -5044,7 +4680,7 @@ export class Battle {
           }
           this.emit("hit", e.team, victim.x, victim.y, "electro-wizard", damage, {
             origin: { x: e.x, y: e.y, height: 1.5 },
-            height: projectileHitHeight(victim),
+            height: projectileHitHeight(victim, this.rulesVersion),
           });
           this.emitImpactAudio(e, damage);
         };
@@ -5074,37 +4710,45 @@ export class Battle {
         }
         this.emit("hit", e.team, victim.x, victim.y, "electro-wizard", damage, {
           origin: { x: e.x, y: e.y, height: 1.5 },
-          height: projectileHitHeight(victim),
+          height: projectileHitHeight(victim, this.rulesVersion),
         });
         this.emitImpactAudio(e, damage);
       }
       return;
     }
+    const traits = combatTraits(e, this.rulesVersion);
+    if (!e.melee && usesProjectile(e.card, traits, this.rulesVersion)) {
+      this.releaseProjectileAttack(e, target, target, damage, traits);
+      return;
+    }
     const splash = this.attackSplash(e.card);
-    const traits = combatTraits(e);
-    const p = traits.projectile;
-    if (p || e.card === "balloon" || e.card === "tesla") {
-      this.releaseProjectileAttack(e, target, target, damage);
-    } else if (splash) {
+    if (splash) {
       this.releaseAreaAttack(e, damage, splash);
     } else {
       const dealt = e.card === "miner" && target.kind === "tower"
-        ? Math.round(damage * miner.crownTowerDamageFraction)
+        ? minerCrownDamage(damage, this.rulesVersion)
         : damage;
       this.hurt(target, dealt);
-      this.emit("hit", e.team, target.x, target.y, e.card, dealt);
-      this.emitImpactAudio(e, dealt);
+      this.emit("hit", e.team, target.x, target.y, e.card, dealt,
+        e.melee ? { effect: "hit:squad-melee" } :
+        e.card === "tesla" ? { origin: { x: e.x, y: e.y, height: 1.8 },
+          height: projectileHitHeight(target, this.rulesVersion) } : undefined);
+      if (e.melee) this.emitAudio("impact-special", e.team, audioProfile(e), e.id);
+      else this.emitImpactAudio(e, dealt);
     }
   }
-  private releaseProjectileAttack(e: Entity, target: Entity | undefined, aim: Point, damage: number) {
-    const card = e.card === "tower" ? null : CARD_MAP[e.card];
+  private releaseProjectileAttack(
+    e: Entity, target: Entity | undefined, aim: Point, damage: number,
+    traits = combatTraits(e, this.rulesVersion),
+  ) {
+    const card = e.card === "tower" ? null : this.cards[e.card];
     const splash = this.attackSplash(e.card);
-    const p = combatTraits(e).projectile;
+    const p = traits.projectile;
     const {
       start: { x: launchX, y: launchY },
       speed,
       duration,
-    } = attackFlight(e, aim)!;
+    } = projectileFlight(e, aim, traits, this.rulesVersion)!;
     const defaultFromHeight =
       e.kind === "tower"
         ? e.king
@@ -5125,7 +4769,7 @@ export class Battle {
               : e.air
                 ? 2.3
                 : 0.8;
-    const fromHeight = projectileMuzzleHeight(e, entityVisualHeight(e)) ?? entityProjectileStartHeight(e) ?? defaultFromHeight;
+    const fromHeight = projectileMuzzleHeight(e, entityVisualHeight(e, this.rulesVersion), traits.source, this.rulesVersion) ?? entityProjectileStartHeight(e, this.rulesVersion) ?? defaultFromHeight;
     this.projectiles.push({
       id: this.nextId++,
       team: e.team,
@@ -5140,7 +4784,7 @@ export class Battle {
       splash,
       air: e.kind === "tower" || !!card?.hitsAir,
       style: e.kind === "tower" ? (e.king ? "cannonball" : "arrow") : e.card,
-      stun: e.card === "ice-spirit" ? iceSpirit.freezeDuration : 0,
+      stun: e.card === "ice-spirit" ? deathEffects(this.rulesVersion).freeze : 0,
       source: e.id,
       ...(e.card === "ice-wizard" ? { slow: iceWizard.slowDuration } : {}),
       flight: { x: launchX, y: launchY },
@@ -5148,26 +4792,26 @@ export class Battle {
       elapsed: 0,
       homing: p?.homing ?? true,
       fromHeight,
-      toHeight: projectileHitHeight(target),
+      toHeight: projectileHitHeight(target, this.rulesVersion),
       arc:
         e.card === "balloon" || e.card === "tesla"
           ? 0
           : (p?.gravity ?? 0) / 100,
     });
     this.audioProjectiles.set(this.projectiles.at(-1)!.id, audioProfile(e));
-    if (e.card === "ice-spirit" || e.card === "fire-spirits")
+    if (e.card === "ice-spirit" || e.card === "fire-spirits" || e.card === "heal")
       this.hurt(e, e.hp);
     if (e.card === "princess") {
       // The archived character fires one damaging custom first projectile
       // and four copies of PrincessProjectileDeco without damage.
       const first = this.projectiles.at(-1)!;
-      const goals = projectileVolley(e, aim, (bound) => Math.floor(volleyRandom(e, this.seed) * bound))?.slice(1)
+      const goals = projectileVolley(e, aim, (bound) => Math.floor(volleyRandom(e, this.seed) * bound), traits.source)
         ?? [-2, -1, 1, 2].map((offset) => ({
           x: clamp(aim.x + offset * 0.38, 0.5, 17.5),
           y: clamp(aim.y + Math.abs(offset) * 0.14, 0.6, 31.4),
         }));
       for (const { x: tx, y: ty } of goals) {
-        const childFlight = e.nativeProjectileMuzzle ? attackFlight(e, { x: tx, y: ty })! : undefined;
+        const childFlight = e.nativeProjectileMuzzle ? projectileFlight(e, { x: tx, y: ty }, traits, this.rulesVersion)! : undefined;
         const duration = childFlight?.duration ?? Math.max(
           STEP,
           dist(e, { x: tx, y: ty }) / (speed ?? 1),
@@ -5207,6 +4851,52 @@ export class Battle {
     this.emit("hit", e.team, e.x, e.y, e.card, damage);
     this.emitImpactAudio(e, damage);
   }
+  private healSpiritImpact(team: Team, x: number, y: number) {
+    const { radius, duration } = spiritHealing;
+    // Each impact grants its own buff. Capture recipients once, so movement
+    // cannot transfer later pulses to a different troop.
+    const allies = this.stepActive
+      ? team === "blue" ? this.blueEntities : this.redEntities
+      : this.entities;
+    const struck: number[] = [];
+    for (const e of allies) {
+      if (e.team === team && e.kind === "troop" && e.hp > 0 &&
+          distLt(e.x, e.y, x, y, radius + e.radius)) struck.push(e.id);
+    }
+    if (struck.length)
+      this.areas.push({ id: this.nextId++, team, card: "heal", x, y, radius,
+        duration, remaining: duration, struck });
+    this.emitAudio("cast", team, "heal", undefined, undefined, { x, y });
+  }
+
+  private dropRage(team: Team, x: number, y: number, source: number) {
+    const id = this.nextId++;
+    const card = this.cards.rage;
+    const live = this.rulesVersion >= RAGE_RULES;
+    const duration = live ? bottle.deploy : 0.5;
+    this.projectiles.push({
+      id, team, x, y, tx: x, ty: y, target: null, damage: card.damage,
+      remaining: duration, duration, splash: live ? card.radius! : 0,
+      air: live, style: "rage-bottle", stun: 0, source, flight: { x, y },
+      elapsed: 0, fromHeight: 0.2, toHeight: 0.2, arc: 0,
+    });
+    this.audioProjectiles.set(id, source ? "lumberjack" : "rage");
+  }
+
+  private landRage(p: Projectile) {
+    const { team, tx: x, ty: y } = p;
+    const card = p.source ? "lumberjack" : "rage";
+    const duration = leveledAreaDuration(card, this.rulesVersion);
+    this.areas.push({
+      id: this.nextId++, team, card: "rage", x, y,
+      radius: this.cards.rage.radius!, duration, remaining: duration,
+      ...(this.rulesVersion >= 60 ? { rageAffectsStructures: true } : {}),
+    });
+    this.emit("hit", team, x, y, card, p.damage, { effect: "bottle:lumberjack" });
+    if (p.source) this.emit("spell", team, x, y, "rage");
+    this.projectileAudio(p);
+  }
+
   private updateProjectiles(projectileLimit = this.projectiles.length) {
     if (projectileLimit === 0) return;
     const projectiles = this.projectiles;
@@ -5234,7 +4924,7 @@ export class Battle {
           target = candidate;
           p.tx = target.x;
           p.ty = target.y;
-          p.toHeight = projectileHitHeight(target);
+          p.toHeight = projectileHitHeight(target, this.rulesVersion);
         }
       }
       p.elapsed = (p.elapsed ?? 0) + STEP;
@@ -5263,26 +4953,6 @@ export class Battle {
             hasExpired = true;
             this.spawn("miner", p.team, p.tx, p.ty);
             this.emit("deploy", p.team, p.tx, p.ty, "miner");
-          }
-          continue;
-        }
-        if (style === "rage-bottle") {
-          if (p.remaining <= 1e-8) {
-            p.remaining = 0;
-            hasExpired = true;
-            const duration = leveledAreaDuration("lumberjack", this.rulesVersion);
-            this.areas.push({
-              id: this.nextId++, team: p.team, card: "rage",
-              x: p.tx, y: p.ty,
-              radius: lumberjack.deathBottle.radius,
-              duration,
-              remaining: duration,
-              ...(this.rulesVersion >= 60 ? { rageAffectsStructures: true } : {}),
-            });
-            this.emit("hit", p.team, p.tx, p.ty, "lumberjack", 0,
-              { effect: "bottle:lumberjack" });
-            this.emit("spell", p.team, p.tx, p.ty, "rage");
-            this.projectileAudio(p);
           }
           continue;
         }
@@ -5379,89 +5049,55 @@ export class Battle {
           }
           continue;
         }
-        if (style === "bowler") {
+        if (style === "bowler" || style === "executioner") {
+          const axe = style === "executioner";
+          const profile = specialAttacks(this.rulesVersion)[style];
           const to = p.flight!;
           const dx = to.x - prevFx, dy = to.y - prevFy;
           const segment = dx * dx + dy * dy;
           const enemies = this.stepActive
-            ? p.team === "blue"
-              ? this.redEntities
-              : this.blueEntities
+            ? p.team === "blue" ? this.redEntities : this.blueEntities
             : this.entities;
-          for (let ei = 0; ei < enemies.length; ei++) {
+          const hits = p.rollHits!;
+          // Snapshot new spawns only on the next shot step, as with splash.
+          const limit = this.rulesVersion >= SPECIAL_RULES ? enemies.length : Infinity;
+          for (let ei = 0; ei < enemies.length && ei < limit; ei++) {
             const victim = enemies[ei];
-            if (victim.hp <= 0 || victim.team === p.team || victim.air ||
-                this.isHidden(victim) || p.rollHits!.includes(victim.id)) continue;
-            const progress = segment > 0
-              ? clamp(((victim.x - prevFx) * dx + (victim.y - prevFy) * dy) / segment, 0, 1)
-              : 0;
-            const nearestX = prevFx + dx * progress;
-            const nearestY = prevFy + dy * progress;
-            if (Math.hypot(victim.x - nearestX, victim.y - nearestY) >
-                bowler.projectile.radius + victim.radius) continue;
-            p.rollHits!.push(victim.id);
+            if (victim.hp <= 0 || victim.team === p.team || (!axe && victim.air) ||
+                !touchesSegment(prevFx, prevFy, dx, dy, segment, victim.x, victim.y, profile.radius + victim.radius) ||
+                this.isHidden(victim) || hits.includes(victim.id)) continue;
+            hits.push(victim.id);
             this.hurt(victim, p.damage);
-            this.emit("hit", p.team, victim.x, victim.y, "bowler", p.damage);
-            this.emitAudio("impact", p.team, "bowler", p.source);
-            if (victim.hp > 0 && victim.kind === "troop")
+            this.emit("hit", p.team, victim.x, victim.y, style, p.damage);
+            this.emitAudio("impact", p.team, style, p.source);
+            if (!axe && victim.hp > 0 && victim.kind === "troop")
               this.knockback(victim, {
-                x: victim.x - (p.tx - p.x) / p.duration / bowler.projectile.speed,
-                y: victim.y - (p.ty - p.y) / p.duration / bowler.projectile.speed,
+                x: victim.x - (p.tx - p.x) / p.duration / profile.speed,
+                y: victim.y - (p.ty - p.y) / p.duration / profile.speed,
               }, p.knockback ?? 0);
           }
-          if (p.remaining <= 1e-8) {
+          if (p.remaining > 1e-8) continue;
+          if (!axe) {
             this.emit("hit", p.team, p.tx, p.ty, "bowler", 0, { effect: "hit:bowler" });
             this.projectileAudio(p);
             if (p.remaining <= 0) hasExpired = true;
-          }
-          continue;
-        }
-        if (style === "executioner") {
-          const to = p.flight!;
-          const dx = to.x - prevFx, dy = to.y - prevFy;
-          const segment = dx * dx + dy * dy;
-          const enemies = this.stepActive
-            ? p.team === "blue"
-              ? this.redEntities
-              : this.blueEntities
-            : this.entities;
-          for (let ei = 0; ei < enemies.length; ei++) {
-            const victim = enemies[ei];
-            if (victim.hp <= 0 || victim.team === p.team || this.isHidden(victim) ||
-                p.rollHits!.includes(victim.id)) continue;
-            const progress = segment > 0
-              ? clamp(((victim.x - prevFx) * dx + (victim.y - prevFy) * dy) / segment, 0, 1)
-              : 0;
-            const nearestX = prevFx + dx * progress;
-            const nearestY = prevFy + dy * progress;
-            if (Math.hypot(victim.x - nearestX, victim.y - nearestY) >
-                executioner.projectile.radius + victim.radius) continue;
-            p.rollHits!.push(victim.id);
-            this.hurt(victim, p.damage);
-            this.emit("hit", p.team, victim.x, victim.y, "executioner", p.damage);
-            this.emitAudio("impact", p.team, "executioner", p.source);
-          }
-          if (p.remaining <= 1e-8) {
-            if (!p.returning) {
-              p.returning = true;
-              p.rollHits = [];
-              p.tx = p.x;
-              p.ty = p.y;
-              p.remaining = Math.hypot(p.flight!.x - p.x, p.flight!.y - p.y) /
-                executioner.projectile.speed;
-              p.duration = p.elapsed! + p.remaining;
-            } else {
-              this.emit("hit", p.team, p.x, p.y, "executioner", 0,
-                { effect: "axe-die" });
-              p.remaining = 0;
-              hasExpired = true;
-            }
+          } else if (!p.returning) {
+            p.returning = true;
+            p.rollHits = [];
+            p.tx = p.x;
+            p.ty = p.y;
+            p.remaining = Math.hypot(to.x - p.x, to.y - p.y) / profile.speed;
+            p.duration = p.elapsed! + p.remaining;
+          } else {
+            this.emit("hit", p.team, p.x, p.y, "executioner", 0, { effect: "axe-die" });
+            p.remaining = 0;
+            hasExpired = true;
           }
           continue;
         }
         if (style === "goblin-barrel") {
           if (p.remaining <= 1e-8) {
-            const formation = this.rulesVersion >= 33 ? barrelFormation({ x: p.tx, y: p.ty }, p.team) : undefined;
+            const formation = this.rulesVersion >= 33 ? barrelFormation({ x: p.tx, y: p.ty }, p.team, this.rulesVersion) : undefined;
             for (let i = 0; i < goblinBarrel.spawnCount; i++) {
               const angle =
                 -Math.PI / 2 + (i * Math.PI * 2) / goblinBarrel.spawnCount;
@@ -5473,9 +5109,11 @@ export class Battle {
                 clamp(formation?.[i].y ?? p.ty + Math.sin(angle) * spread, 0.8, 31.2),
                 true, 1, 0, p.tx,
               );
-              this.entities.at(-1)!.deploy = goblinBarrel.spawnDeployTime;
+              const child = this.entities.at(-1)!;
+              child.deploy = barrelDeployTime(this.rulesVersion);
+              if (this.rulesVersion >= APK_CARD_RULES) child.barrelGoblin = true;
               if (this.rulesVersion >= 29) {
-                this.entities.at(-1)!.targetScoreBias = barrelTargetScoreBias(i);
+                child.targetScoreBias = barrelTargetScoreBias(i);
                 if (this.stepActive) this.stepHasScoreBias = true;
               }
             }
@@ -5501,7 +5139,8 @@ export class Battle {
             : this.blueEntities
           : this.entities;
         const snapshotCount = enemies.length;
-        const hasBurrow = !this.stepActive || this.stepHasBurrow;
+        const bottleHit = style === "rage-bottle";
+        const hasBurrow = !bottleHit && (!this.stepActive || this.stepHasBurrow);
         let kbPoint: Point | undefined;
         for (let i = 0; i < snapshotCount; i++) {
           const e = enemies[i];
@@ -5513,14 +5152,7 @@ export class Battle {
             !distLt(e.x, e.y, ptx, pty, p.splash + e.radius)
           )
             continue;
-          this.hurt(
-            e,
-            p.source === 0
-              ? projectileCrownDamage(
-                  p.style, e, p.damage, p.towerDamageFraction ?? 0.3,
-                )
-              : p.damage,
-          );
+          this.hurt(e, splashDamage(p, e), false, bottleHit);
           if (e.hp <= 0) continue;
           if (p.stun && !e.dash) {
             e.stun = Math.max(e.stun, p.stun);
@@ -5550,6 +5182,11 @@ export class Battle {
         }
         if (target) this.hurt(target, p.damage);
       }
+      if (style === "rage-bottle") {
+        this.landRage(p);
+        continue;
+      }
+      if (p.style === "heal") this.healSpiritImpact(p.team, ptx, pty);
       this.emit(
         "hit",
         p.team,
@@ -5593,7 +5230,12 @@ export class Battle {
     }
   }
   private knockback(e: Entity, origin: Point, distance: number) {
-    if (e.kind !== "troop" || combatTraits(e).ignoresKnockback) return;
+    if (e.kind !== "troop" || combatTraits(e, this.rulesVersion).ignoresKnockback) return;
+    this.displace(e, origin, distance);
+    this.cancelAttack(e);
+    resetMovement(e);
+  }
+  private displace(e: Entity, origin: Point, distance: number) {
     const dx = e.x - origin.x,
       dy = e.y - origin.y,
       length = Math.hypot(dx, dy);
@@ -5619,11 +5261,9 @@ export class Battle {
     e.x = x;
     e.y = y;
     this.stepPositionsDirty = true;
-    this.cancelAttack(e);
-    resetMovement(e);
   }
   private moveToward(e: Entity, target: Entity) {
-    advanceMovement(e, target);
+    advanceMovement(e, target, this.rulesVersion);
   }
   private separateGroup(
     group: Entity[],
@@ -6038,7 +5678,23 @@ export class Battle {
     this.cancelAudio(e);
     this.emitAudio("death", e.team, audioProfile(e), e.id);
     this.emit("death", e.team, e.x, e.y, e.card);
-    if (e.card === "tombstone")
+    if (this.rulesVersion >= PRODUCTION_RULES) {
+      if (e.card === "elixir-collector") this.collect(e, collectorProfile().onDeath);
+      const wave = e.kind === "tower" ? undefined : this.#metadata[e.card]?.summon;
+      if (wave?.deathCount) {
+        const count = wave.deathCount;
+        const child = wave.child as CardId;
+        if (e.card === "night-witch") this.emitAudio("death-spawn", e.team, e.card, e.id);
+        for (let i = 0; i < count; i++) {
+          const angle = (i * 360 / count + (wave.angle ?? 0)) * Math.PI / 180;
+          const radius = wave.deathRadius ?? 0;
+          this.spawnChild(e, child,
+            clamp(e.x + Math.cos(angle) * radius, 0.6, 17.4),
+            clamp(e.y + Math.sin(angle) * radius, 0.8, 31.2),
+            e.card !== "night-witch", deploymentTime(child, this.rulesVersion));
+        }
+      }
+    } else if (e.card === "tombstone")
       for (let i = 0; i < tombstone.deathSpawnCount; i++) {
         const angle = (i * Math.PI * 2) / tombstone.deathSpawnCount;
         this.spawn("skeletons", e.team,
@@ -6046,104 +5702,81 @@ export class Battle {
           clamp(e.y + Math.sin(angle) * tombstone.spawnRadius, 0.8, 31.2),
           true, 1);
       }
-    if (e.card === "giant-skeleton") {
+    const bomb = deathBombFor(e.card, this.rulesVersion);
+    if (bomb) {
+      // The tower drops the same stationary bomb sprite and deploy sound as Giant Skeleton.
+      const falling = e.card === "balloon";
+      const id = this.nextId++;
       this.projectiles.push({
-        id: this.nextId++, team: e.team, x: e.x, y: e.y,
-        tx: e.x, ty: e.y, target: null,
-        damage: Math.round(giantSkeleton.bomb.sourceDamage * 1.1 ** 5),
-        remaining: giantSkeleton.bomb.deployTime,
-        duration: giantSkeleton.bomb.deployTime,
-        splash: giantSkeleton.bomb.radius,
-        air: giantSkeleton.bomb.hitsAir,
-        style: "giant-skeleton-bomb", stun: 0,
-        source: e.id, flight: { x: e.x, y: e.y }, elapsed: 0,
-        fromHeight: 0.2, toHeight: 0.2, arc: 0,
-        knockback: giantSkeleton.bomb.pushback,
+        id, team: e.team, x: e.x, y: e.y, tx: e.x, ty: e.y, target: null,
+        damage: bomb.damage, remaining: bomb.delay, duration: bomb.delay,
+        splash: bomb.radius, air: bomb.air,
+        style: falling ? "bomb" : "giant-skeleton-bomb", stun: 0, source: e.id,
+        ...(!falling || this.rulesVersion >= 2 ? {
+          flight: { x: e.x, y: e.y }, elapsed: 0,
+          fromHeight: falling ? 3.8 : 0.2, toHeight: 0.2, arc: 0,
+        } : {}),
+        ...(bomb.knockback ? { knockback: bomb.knockback } : {}),
       });
-      this.emitAudio("death-spawn", e.team, "giant-skeleton", e.id,
-        undefined, { x: e.x, y: e.y });
+      if (falling) this.audioProjectiles.set(id, "balloon");
+      this.emitAudio("death-spawn", e.team, falling ? "balloon" : "giant-skeleton", e.id,
+        undefined, falling ? undefined : { x: e.x, y: e.y });
     }
-    if (e.card === "ice-golem") {
-      this.areas.push({
-        id: this.nextId++, team: e.team, card: "ice-golem", x: e.x, y: e.y,
-        radius: iceGolem.deathRadius,
-        duration: iceGolem.deathAreaDuration,
-        remaining: iceGolem.deathAreaDuration,
-      });
-      this.emit("spell", e.team, e.x, e.y, "ice-golem", 0,
-        { effect: "ice-golem-slow" });
-      const damage = Math.round((iceGolem.deathDamage * 218) / 100);
-      const iceCount = this.entities.length;
-      for (let i = 0; i < iceCount; i++) {
+    if (e.card === "ice-golem" || e.card === "golem" || e.card === "golemite") {
+      const effects = deathEffects(this.rulesVersion);
+      const blast = e.card === "ice-golem" ? undefined : effects.blasts[e.card];
+      const { damage, radius } = blast ?? effects.ice;
+      if (!blast) {
+        const { duration, slow } = effects.ice;
+        this.areas.push({
+          id: this.nextId++, team: e.team, card: "ice-golem", x: e.x, y: e.y,
+          radius, duration, remaining: duration,
+          ...(this.rulesVersion >= DEATH_RULES ? { slowDuration: slow } : {}),
+        });
+        this.emit("spell", e.team, e.x, e.y, "ice-golem", 0, { effect: "ice-golem-slow" });
+      }
+      // Snapshot victims before chained deaths can add new children.
+      const count = this.entities.length;
+      for (let i = 0; i < count; i++) {
         const victim = this.entities[i];
         if (victim.hp <= 0 || victim.team === e.team ||
-            dist(victim, e) >= iceGolem.deathRadius + victim.radius) continue;
+            (blast && !blast.air && victim.air) ||
+            !distLt(victim.x, victim.y, e.x, e.y, radius + victim.radius)) continue;
         this.hurt(victim, damage);
-        if (victim.hp > 0 && !victim.dash) {
+        if (victim.hp <= 0 || victim.dash) continue;
+        if (blast) this.knockback(victim, e, blast.knockback);
+        else {
           victim.slow ??= { remaining: 0 };
-          victim.slow.remaining = Math.max(victim.slow.remaining,
-            iceGolem.slowDuration);
+          victim.slow.remaining = Math.max(victim.slow.remaining, effects.ice.slow);
           this.stepHasBuffed = true;
         }
       }
     }
-    if (e.card === "golem" || e.card === "golemite") {
-      const profile = e.card === "golem" ? golem.golem : golem.golemite;
-      const death = profile.death;
-      const damage = Math.round(death.damage * 1.1 ** 5);
-      // Snapshot victims before a chained death can add fresh Golemites.
-      const golemCount = this.entities.length;
-      for (let i = 0; i < golemCount; i++) {
-        const victim = this.entities[i];
-        if (victim.hp <= 0 || victim.team === e.team ||
-            (!death.hitsAir && victim.air) ||
-            dist(victim, e) >= death.radius + victim.radius) continue;
-        this.hurt(victim, damage);
-        if (victim.hp > 0 && !victim.dash)
-          this.knockback(victim, e, death.pushback);
+    if (e.card === "golem" || e.card === "lava-hound") {
+      const split = deathEffects(this.rulesVersion)[e.card];
+      for (const offset of split.offsets) {
+        this.spawnChild(e, split.card,
+          clamp(e.x + offset.x, 0.6, 17.4), clamp(e.y + offset.y, 0.8, 31.2),
+          true, split.deploy);
       }
-      if (e.card === "golem")
-        for (let i = 0; i < golem.golem.deathSpawn.count; i++) {
-          const side = i - (golem.golem.deathSpawn.count - 1) / 2;
-          this.spawnChild(e, "golemite",
-            clamp(e.x + side * golem.golem.deathSpawn.radius, 0.6, 17.4),
-            clamp(e.y, 0.8, 31.2), true, golem.golemite.sourceDeployTime);
-        }
     }
-    if (e.card === "lava-hound")
-      for (let i = 0; i < lavaHound.hound.deathSpawn.count; i++) {
-        const angle = (i * Math.PI * 2) / lavaHound.hound.deathSpawn.count;
-        const radius = lavaHound.hound.deathSpawn.radius;
-        this.spawnChild(e, "lava-pup",
-          clamp(e.x + Math.cos(angle) * radius, 0.6, 17.4),
-          clamp(e.y + Math.sin(angle) * radius, 0.8, 31.2),
-          true, lavaHound.pup.sourceDeployTime);
-      }
     if (e.card === "battle-ram") {
       this.emitAudio("death-spawn", e.team, "battle-ram", e.id);
-      for (let i = 0; i < battleRam.deathSpawnCount; i++) {
-        const side = i - (battleRam.deathSpawnCount - 1) / 2;
+      const split = ramBreakup(this.rulesVersion);
+      for (let i = 0; i < split.count; i++) {
+        const side = i === 0 ? -1 : 1;
         this.spawnChild(
           e, "barbarians",
-          clamp(e.x + side * battleRam.deathSpawnRadius, 0.6, 17.4),
-          clamp(e.y, 0.8, 31.2), false, battleRam.deathSpawnDeployTime,
+          clamp(e.x + side * split.radius, 0.6, 17.4),
+          clamp(e.y, 0.8, 31.2), false, split.deploy,
         );
       }
     }
     if (e.card === "lumberjack") {
-      this.projectiles.push({
-        id: this.nextId++, team: e.team,
-        x: e.x, y: e.y, tx: e.x, ty: e.y,
-        target: null, damage: 0,
-        remaining: 0.5, duration: 0.5,
-        splash: 0, air: false, style: "rage-bottle", stun: 0,
-        source: e.id, flight: { x: e.x, y: e.y },
-        elapsed: 0, fromHeight: 0.2, toHeight: 0.2, arc: 0,
-      });
-      this.audioProjectiles.set(this.projectiles.at(-1)!.id, "lumberjack");
+      this.dropRage(e.team, e.x, e.y, e.id);
       this.emitAudio("death-spawn", e.team, "lumberjack", e.id);
     }
-    if (e.card === "night-witch") {
+    if (e.card === "night-witch" && this.rulesVersion < PRODUCTION_RULES) {
       this.emitAudio("death-spawn", e.team, "night-witch", e.id);
       for (let i = 0; i < nightWitch.deathSpawn.count; i++) {
         const angle = (i * 360 / nightWitch.deathSpawn.count +
@@ -6155,37 +5788,6 @@ export class Battle {
           false, deploymentTime("bats", this.rulesVersion),
         );
       }
-    }
-    if (e.card === "balloon") {
-      const bomb = balloonBombProfile(this.rulesVersion);
-      this.projectiles.push({
-        id: this.nextId++,
-        team: e.team,
-        x: e.x,
-        y: e.y,
-        tx: e.x,
-        ty: e.y,
-        target: null,
-        damage: bomb.damage,
-        remaining: bomb.delay,
-        duration: bomb.delay,
-        splash: bomb.radius,
-        air: bomb.air,
-        style: "bomb",
-        stun: 0,
-        source: e.id,
-        ...(this.rulesVersion >= 2
-          ? {
-              flight: { x: e.x, y: e.y },
-              elapsed: 0,
-              fromHeight: 3.8,
-              toHeight: 0.2,
-              arc: 0,
-            }
-          : {}),
-      });
-      this.audioProjectiles.set(this.projectiles.at(-1)!.id, "balloon");
-      this.emitAudio("death-spawn", e.team, "balloon", e.id);
     }
     if (e.kind === "tower") {
       const enemy = other(e.team);

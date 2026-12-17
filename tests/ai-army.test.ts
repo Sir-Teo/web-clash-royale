@@ -1,3 +1,4 @@
+import { archivedBattle } from "./helpers/archived-battle";
 import { expect, it, vi } from "vitest";
 import { Battle, type Entity, type Projectile } from "../src/game/engine";
 import { CARD_MAP, type CardId } from "../src/game/cards";
@@ -5,8 +6,9 @@ import { armyPlan } from "../src/game/army-targeting";
 import { SOLO_OPPONENTS } from "../src/game/opponents";
 import { perspective, snapshot } from "../src/network/perspective";
 
-function setup(card: CardId = "golem", elixir = 6) {
-  const b = new Battle({ seed: 12, ai: false });
+function setup(card: CardId = "golem", elixir = 6, archived = false) {
+  const options = { seed: 12, ai: false };
+  const b = archived ? archivedBattle(71, options) : new Battle(options);
   b.players.red.hand = [card, "knight", "skeletons", "archers"];
   b.players.red.elixir = elixir;
   return b;
@@ -16,8 +18,6 @@ const crown = (b: Battle, lane = "left") =>
   b.entities.find((e) => e.team === "blue" && e.lane === lane)!;
 const king = (b: Battle) =>
   b.entities.find((e) => e.team === "blue" && e.king)!;
-const child = (card: CardId): CardId =>
-  card === "three-musketeers" ? "musketeer" : card;
 function context(b: Battle) {
   return {
     team: "red" as const,
@@ -48,18 +48,17 @@ function unit(
   return b.entities.at(-1)!;
 }
 function hit(b: Battle, card: CardId, target: Entity) {
-  const hp = target.hp,
-    body = child(card);
+  const hp = target.hp;
   for (
     let i = 0;
-    i < 1500 && !b.events.some((e) => e.type === "hit" && e.card === body);
+    i < 1500 && !b.events.some((e) => e.type === "hit" && e.card === card);
     i++
   )
     b.step();
   expect(
-    b.events.find((e) => e.type === "hit" && e.card === body),
-  ).toMatchObject({ x: target.x, y: target.y, value: CARD_MAP[body].damage });
-  expect(hp - target.hp).toBeGreaterThanOrEqual(CARD_MAP[body].damage);
+    b.events.find((e) => e.type === "hit" && e.card === card),
+  ).toMatchObject({ x: target.x, y: target.y, value: CARD_MAP[card].damage });
+  expect(hp - target.hp).toBeGreaterThanOrEqual(CARD_MAP[card].damage);
 }
 
 it.each(["golem", "lava-hound", "three-musketeers"] as const)(
@@ -82,7 +81,7 @@ it.each(["golem", "lava-hound", "three-musketeers"] as const)(
     expect(b.actions[0]).toMatchObject({ card, x: target.x, y: 9 });
     expect(b.players.red.elixir).toBe(required - CARD_MAP[card].cost);
     expect(
-      b.entities.filter((e) => e.team === "red" && e.card === child(card)),
+      b.entities.filter((e) => e.team === "red" && e.card === card),
     ).toHaveLength(CARD_MAP[card].count);
     hit(b, card, target);
   },
@@ -104,7 +103,7 @@ it.each(["golem", "lava-hound", "three-musketeers"] as const)(
     expect(b.actions[0].card).toBe("mirror");
     expect(b.players.red.elixir).toBe(10 - CARD_MAP[card].cost - 1);
     expect(
-      b.entities.filter((e) => e.team === "red" && e.card === child(card)),
+      b.entities.filter((e) => e.team === "red" && e.card === card),
     ).toHaveLength(CARD_MAP[card].count);
   },
 );
@@ -130,9 +129,11 @@ it("does not buy another live tank, while an expiring clone does not suppress a 
   expect(armyPlan(context(b))).toBeDefined();
 });
 
-it("recognizes Three Musketeers by their actual Musketeer child bodies", () => {
+it("counts squad members separately from ordinary Musketeers", () => {
   const b = setup("three-musketeers");
   for (let i = 0; i < 3; i++) unit(b, "musketeer", "red", 4 + i, 9);
+  expect(armyPlan(context(b))).toBeDefined();
+  for (let i = 0; i < 3; i++) unit(b, "three-musketeers", "red", 4 + i, 10);
   expect(armyPlan(context(b))).toBeUndefined();
   b.entities.at(-1)!.hp = 0;
   expect(armyPlan(context(b))).toBeDefined();
@@ -181,7 +182,7 @@ it("permits a ready Collector before saving for a Golem", () => {
 });
 
 it("funds the cheaper hut or Graveyard pressure before a costly army", () => {
-  const hut = setup();
+  const hut = setup("golem", 6, true);
   hut.players.red.hand[1] = "furnace";
   think(hut);
   expect(hut.actions[0].card).toBe("furnace");
@@ -235,6 +236,24 @@ it.each(["miner", "goblin-barrel"] as const)(
     expect(b.actions).toHaveLength(1);
   },
 );
+
+it("keeps the moving squad out of a delayed Rocket on the way to the bridge", () => {
+  const b = setup("three-musketeers", 10);
+  b.players.blue.elixir = 10;
+  b.players.blue.hand[0] = "rocket";
+  expect(b.play("blue", 0, 3.5, 9).ok).toBe(true);
+  const shot = b.projectiles[0];
+  shot.delay = 2;
+  crown(b).hp = 2500;
+  for (let i = 0; i < 81; i++) b.step();
+  think(b);
+  expect(b.actions.at(-1)?.card).toBe("three-musketeers");
+  for (let i = 0; i < 150 && b.projectiles.includes(shot); i++) b.step();
+  expect(b.projectiles).not.toContain(shot);
+  const squad = b.entities.filter(e => e.card === "three-musketeers");
+  expect(squad).toHaveLength(3);
+  expect(squad.every(e => e.hp === e.maxHp)).toBe(true);
+});
 
 it("avoids a known Rocket footprint across the entire deployment formation", () => {
   const b = setup("three-musketeers");
@@ -343,7 +362,7 @@ it.each(["Musketeer Marshal", "Lava Captain", "Golem Warden"])(
           b.entities.some(
             (e) =>
               e.team === "red" &&
-              e.card === child(card) &&
+              e.card === card &&
               e.hp > 0 &&
               e.y >= 17.5,
           )

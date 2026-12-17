@@ -10,12 +10,7 @@ import {
   CARD_MAP,
   type CardId,
 } from "../../src/game/cards";
-import {
-  expectedCards,
-  expectedEffects,
-  expectedAnimations,
-  expectedBuildings,
-} from "./native-assets";
+import { expectedCards, expectedEffects } from "./native-assets";
 const expect = baseExpect.configure({ timeout: 20000 });
 test.use({ serviceWorkers: "block", actionTimeout: 20000 });
 const key = "browser-royale.profile.v1";
@@ -60,20 +55,20 @@ async function init(page: Page, name: string) {
         const s = await state(page);
         return s
           ? [
-              s.loadedAnimations,
+              s.matchArt?.missingAnimations.length,
               s.loadedCards,
               s.loadedEffects,
-              s.loadedBuildings,
+              s.matchArt?.missingBuildings.length,
             ]
           : [];
       },
       { timeout: 60000 },
     )
     .toEqual([
-      expectedAnimations,
+      0,
       expectedCards,
       expectedEffects,
-      expectedBuildings,
+      0,
     ]);
   await page.locator("#friend-button").click();
 }

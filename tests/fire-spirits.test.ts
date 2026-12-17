@@ -50,17 +50,18 @@ describe("archived Fire Spirits", () => {
     expect(CARDS).toHaveLength(74);
   });
 
-  it("spends two elixir, deploys a readable triangle and resolves a deterministic battle", () => {
+  it("spends one elixir, deploys a single Fire Spirit and resolves a deterministic battle", () => {
     expect(CARD_MAP["fire-spirits"]).toMatchObject({
-      cost: 2, count: 3, hp: 109, damage: 215, speed: 2,
-      range: 2, interval: 0.3, hitsAir: true, splash: 1.5,
+      cost: 1, count: 1, hp: 215, damage: 215, speed: 2,
+      range: 2.5, interval: 0.3, hitsAir: true, splash: 2.3,
     });
     expect(combatTraits({ card: "fire-spirits" })).toMatchObject({
       source: "FireSpirits", windup: 0.2, sight: 5.5,
       projectile: { source: "FireSpiritsProjectile", homing: true },
     });
-    const blue = deploymentPositions("fire-spirits", { x: 4, y: 22 }, "blue");
-    const red = deploymentPositions("fire-spirits", { x: 4, y: 10 }, "red");
+    expect(deploymentPositions("fire-spirits", { x: 4, y: 22 })).toEqual([{ x: 4, y: 22 }]);
+    const blue = deploymentPositions("fire-spirits", { x: 4, y: 22 }, "blue", undefined, 22);
+    const red = deploymentPositions("fire-spirits", { x: 4, y: 10 }, "red", undefined, 22);
     expect(blue).toEqual([
       { x: 4, y: 21.25 }, { x: 4.649, y: 22.375 }, { x: 3.351, y: 22.375 },
     ]);
@@ -72,12 +73,12 @@ describe("archived Fire Spirits", () => {
     expect(battle.play("red", battle.players.red.hand.indexOf("knight"), 4, 13.6).ok).toBe(true);
     const beforeElixir = battle.players.blue.elixir;
     expect(battle.play("blue", battle.players.blue.hand.indexOf("fire-spirits"), 4, 18.2).ok).toBe(true);
-    expect(battle.players.blue.elixir).toBeCloseTo(beforeElixir - 2);
+    expect(battle.players.blue.elixir).toBeCloseTo(beforeElixir - 1);
     const spirits = battle.entities.filter((e) => e.card === "fire-spirits");
-    expect(spirits).toHaveLength(3);
+    expect(spirits).toHaveLength(1);
     expect(spirits.every((e) => e.deploy === 1)).toBe(true);
     expect(perspective(snapshot(battle), "red").entities.filter((e) =>
-      e.card === "fire-spirits")).toHaveLength(3);
+      e.card === "fire-spirits")).toHaveLength(1);
     for (let i = 0; i < 240 && (spirits.some((e) => e.hp > 0) ||
       battle.projectiles.some((p) => p.style === "fire-spirits")); i++) battle.step();
     expect(spirits.every((e) => e.hp === 0)).toBe(true);
@@ -102,7 +103,7 @@ describe("archived Fire Spirits", () => {
       battle.projectiles.some((p) => p.style === "fire-spirits")); i++) battle.step();
     expect(spirits.every((e) => e.hp === 0)).toBe(true);
     expect(battle.events.filter((e) => e.type === "hit" && e.card === "fire-spirits"))
-      .toHaveLength(3);
+      .toHaveLength(1);
     expect(knight.hp).toBeLessThan(knight.maxHp);
   });
 });

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Battle, STEP } from "../src/game/engine";
-import { CARD_MAP, CARDS, STARTER_DECK } from "../src/game/cards";
+import { cardsForRules, CARDS, STARTER_DECK } from "../src/game/cards";
 import { combatAudioPlan } from "../src/game/combat-audio";
 import { perspective, snapshot } from "../src/network/perspective";
 import { PeerMatch } from "../src/network/peer-match";
@@ -16,7 +16,7 @@ const hash = (path: string) =>
 const deck = ["elixir-collector", ...STARTER_DECK.filter((id) => id !== "arrows")];
 
 function deployed() {
-  const battle = new Battle({ seed: 13, ai: false, deck, enemyDeck: deck });
+  const battle = new Battle({ replay: { ...new Battle({ seed: 13, ai: false, deck, enemyDeck: deck }).exportReplay(), version: 69 } });
   for (const tower of battle.entities) tower.active = false;
   battle.players.blue.hand[0] = "elixir-collector";
   battle.players.blue.elixir = 10;
@@ -38,7 +38,7 @@ describe("archived Elixir Collector", () => {
       collectSound: "sound_elixircollector_get",
     });
     expect(CARDS).toHaveLength(74);
-    expect(CARD_MAP["elixir-collector"]).toMatchObject({
+    expect(cardsForRules(69)["elixir-collector"]).toMatchObject({
       kind: "building", rarity: "Rare", cost: 6,
       hp: 1485, damage: 0, range: 0, lifetime: 70,
     });
@@ -96,11 +96,12 @@ describe("archived Elixir Collector", () => {
 
   it("replays production and carries both team and elixir totals to a guest", () => {
     let battle = new Battle({ seed: 1, ai: false, deck, enemyDeck: deck });
-    for (let seed = 2; !battle.players.blue.hand.includes("elixir-collector") && seed < 100; seed++)
+    for (let seed = 2; battle.players.blue.queue[0] !== "elixir-collector" && seed < 100; seed++)
       battle = new Battle({ seed, ai: false, deck, enemyDeck: deck });
-    const slot = battle.players.blue.hand.indexOf("elixir-collector");
-    expect(slot).toBeGreaterThanOrEqual(0);
-    for (let i = 0; battle.players.blue.elixir < 6 && i < 180; i++) battle.step();
+    const slot = 0;
+    expect(battle.play("blue", slot, 13, 22).ok).toBe(true);
+    expect(battle.players.blue.hand[slot]).toBe("elixir-collector");
+    for (let i = 0; battle.players.blue.elixir < 6 && i < 540; i++) battle.step();
     expect(battle.play("blue", slot, 4, 22).ok).toBe(true);
     for (let i = 0; i < Math.ceil(11 / STEP); i++) battle.step();
     const replay = new Battle({ replay: battle.exportReplay() });
@@ -134,7 +135,7 @@ describe("archived Elixir Collector", () => {
     expect(perspective(snapshot(peer.battle!), "red").entities.some(
       (entity) => entity.card === "elixir-collector",
     )).toBe(true);
-    for (let i = 0; i < Math.ceil(9.6 / STEP); i++) peer.advance(STEP);
+    for (let i = 0; i < Math.ceil(16.1 / STEP); i++) peer.advance(STEP);
     const guest = perspective(snapshot(peer.battle!), "red");
     expect(guest.players.red.elixir).toBeCloseTo(peer.battle!.players.blue.elixir);
     expect(guest.lifecycleAudioEvents?.some((event) => event.phase === "collect"))

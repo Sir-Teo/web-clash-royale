@@ -1,0 +1,16 @@
+{
+  "version": "17.456.261206",
+  "split": "install_time_asset_pack.apk",
+  "fingerprintSha256": "d932955e24f2f9693abddc7864c2a4ebe5b932c47b0335982f11b95ad76b1e69",
+  "tables": {
+    "csv_logic/spells_other_base.csv": {
+      "fingerprint": "12920d259d1f7a160ded0dc984d6e7060d67de2b",
+      "decodedSha256": "ec253c408fb6daf7e386a9d7b27a8c68c7249acbb5e4b1c1eb7d489b7c2c4eed"
+    },
+    "csv_logic/characters/healspirit.toml": {
+      "fingerprint": "2bd1d54654cdc1e100201bb6c888ec1ce9ef6d8f",
+      "decodedSha256": "69d359a5162954bc9c29ad512691d73513dbd127d6a95bc23c5b65bf0a522f2a"
+    }
+  },
+  "settingsSha256": "360f5eb41be00027e977a7bdaeb408f1b425c2a3da0008e458ea82471738f6e6"
+}

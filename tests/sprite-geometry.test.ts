@@ -19,7 +19,29 @@ function asset(data: SpriteData): SpriteAsset {
   };
 }
 
-it.each(golden.files)(
+// The SC5 import postdates the archived renderer snapshot.
+const spirit = {
+  "path": "public/assets/animations/heal.json",
+  "dataSha256": "4a14801518a9b330023f2c2eaacc233cd8eba3731ee8e5ea023cc056f3ac7cd7",
+  "frames": 595,
+  "trianglesSha256": "6f24442502fc97e6c73d798016a9682ff09b62e7e05138e9f4b832a3fe59d14a"
+};
+
+const furnace = {
+  "path": "public/assets/animations/furnace.json",
+  "dataSha256": "55c0eae538a686cfa7a08a5b079926ce7887d0481874c3480189444820ac42c9",
+  "frames": 1448,
+  "trianglesSha256": "e82cb2183aea419f00c63102d0c88ca0b6ce419d256f76191ac2aa27004d1b58"
+};
+
+const musketeers = {
+  "path": "public/assets/animations/three-musketeers.json",
+  "dataSha256": "a788ceecf06ab4d2ca8be561577b94908b5894c2d3a3018a5fbb01d900baee65",
+  "frames": 3796,
+  "trianglesSha256": "b8b452fc7c618fcaa4934829e855928888b85e22442d75b2548fc6f1750b1585"
+};
+
+it.each([...golden.files, spirit, furnace, musketeers])(
   "preserves every committed expanded triangle and bound in $path",
   (reference) => {
     const source = readFileSync(reference.path);

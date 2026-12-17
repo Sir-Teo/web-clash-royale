@@ -1,0 +1,24 @@
+{
+  "version": "17.456.261206",
+  "split": "install_time_asset_pack.apk",
+  "fingerprintSha256": "d932955e24f2f9693abddc7864c2a4ebe5b932c47b0335982f11b95ad76b1e69",
+  "tables": {
+    "csv_logic/spells_characters_base.csv": {
+      "fingerprint": "e70a62a2a91224e3b2b1edff03e29956760484fd",
+      "decodedSha256": "c407534e77c20dfae514e1b5afe1a860d86f5c3245303414ade58d5479fba3ea"
+    },
+    "csv_logic/spells_characters.toml": {
+      "fingerprint": "046db46a9df7c72cd895afb1ecc70cb3cd07569a",
+      "decodedSha256": "8af08b25c8a667382356d717d62c241d7fa7ec21cf0abf1b4c8b846cd73fa46c"
+    },
+    "csv_logic/characters/three_musketeer_rework.toml": {
+      "fingerprint": "43bce8363c5d2d3a2748fa7ea3bfd76dbfae4013",
+      "decodedSha256": "98a472afdb0d90d5d0cbf2cd8c21527df3eac39e157e63ba0d055efa3a06a4c0"
+    },
+    "csv_logic/characters/musketeer.toml": {
+      "fingerprint": "7180084f1c34d2bb341e519b77977a0e1e4cf491",
+      "decodedSha256": "4699e9f28c3b0ac8b286ab19dcd0b0085574ab2292196d3a7b68ab1214c7f386"
+    }
+  },
+  "settingsSha256": "8d04a919f3093e31ea310930e69cf727c78cab61050feac901068c7ba91566b7"
+}

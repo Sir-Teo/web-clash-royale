@@ -1,5 +1,5 @@
 import { validPeerPlayer, type PeerPlayer } from "./peer-player";
-import { isPlayableCard } from "../game/playable-cards";
+import { HAND_SIZE, isPlayableCard } from "../game/playable-cards";
 import { Battle, other, STEP } from "../game/battle-core";
 import type { Mode, Team } from "../game/battle-core";
 import { STARTER_DECK } from "../game/cards";
@@ -9,8 +9,8 @@ import { PEER_PROTOCOL } from "./protocol";
 import { snapshot } from "./perspective";
 import intro from "../ui/intro-settings.json" with { type: "json" };
 
-const MASKED_HAND = STARTER_DECK.slice(0, 4);
-const MASKED_QUEUE = STARTER_DECK.slice(4);
+const MASKED_HAND = STARTER_DECK.slice(0, HAND_SIZE);
+const MASKED_QUEUE = STARTER_DECK.slice(HAND_SIZE);
 const TEAMS = ["blue", "red"] as const;
 
 /** Browser-owned match. Both players use the same validated command path. */
@@ -118,6 +118,7 @@ export class PeerMatch {
         players: {
           ...base.players,
           [opp]: {
+            masked: true as const,
             elixir: 0,
             crowns: base.players[opp].crowns,
             hand: MASKED_HAND,
@@ -236,7 +237,7 @@ export class PeerMatch {
     } else if (
       (m.type === "emote" || m.type === "quick-chat") &&
       ["countdown", "playing"].includes(this.room.phase) &&
-      this.elapsed - this.reactions[team] >= EMOTE_COOLDOWN
+      this.elapsed - this.reactions[team] + 1e-9 >= EMOTE_COOLDOWN
     ) {
       if (m.type === "emote" && isEmote(m.kind ?? "laugh")) {
         this.reactions[team] = this.elapsed;

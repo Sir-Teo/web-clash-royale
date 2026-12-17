@@ -1,8 +1,9 @@
+import { archivedBattle } from "./helpers/archived-battle";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { Battle, STEP } from "../src/game/engine";
-import { CARD_MAP, STARTER_DECK } from "../src/game/cards";
+import { STEP } from "../src/game/engine";
+import { cardsForRules, STARTER_DECK } from "../src/game/cards";
 import { snapshot } from "../src/network/perspective";
 import { continuousEffect, destructionPlan, impactEffect } from "../src/render/destruction";
 import rules from "../src/game/inferno-tower-data.json" with { type: "json" };
@@ -22,7 +23,7 @@ describe("archived Inferno Tower", () => {
       hitSpeed: 0.4, range: 6, lifetime: 40, hitsAir: true,
       beamArt: ["inferno_beam", "inferno_beam_stage2", "inferno_beam_stage3"],
     });
-    expect(CARD_MAP["inferno-tower"]).toMatchObject({
+    expect(cardsForRules(78)["inferno-tower"]).toMatchObject({
       hp: 2048, damage: 51, cost: 5, rarity: "Rare",
       hitsAir: true, range: 6, interval: 0.4,
     });
@@ -45,7 +46,7 @@ describe("archived Inferno Tower", () => {
   });
 
   it("ramps against a ground target, syncs the stage, and resets after stun", () => {
-    const battle = new Battle({
+    const battle = archivedBattle(78, {
       seed: 7, ai: false,
       deck: ["inferno-tower", ...STARTER_DECK.filter((id) => id !== "arrows")],
     });
@@ -74,7 +75,7 @@ describe("archived Inferno Tower", () => {
   });
 
   it("acquires an airborne target and keeps the lock in the guest snapshot", () => {
-    const battle = new Battle({ seed: 19, ai: false });
+    const battle = archivedBattle(78, { seed: 19, ai: false });
     for (const tower of battle.entities) tower.active = false;
     battle.players.blue.hand[0] = "inferno-tower";
     battle.players.red.hand[0] = "minions";

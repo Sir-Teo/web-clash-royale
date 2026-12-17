@@ -40,15 +40,15 @@ describe("archived Princess", () => {
       cost: 3,
       rarity: "Legendary",
       hp: 261,
-      damage: 169,
+      damage: 168,
       range: 9,
       interval: 3,
       hitsAir: true,
-      splash: 2.5,
+      splash: 2,
     });
     expect(combatTraits({ card: "princess" }).projectile).toMatchObject({
       source: "PrincessProjectileDeco",
-      speed: 450 / 60,
+      speed: 600 / 60,
       homing: false,
     });
     const animations = JSON.parse(
@@ -136,7 +136,7 @@ describe("archived Princess", () => {
     expect(shots.filter((p) => p.decorative)).toHaveLength(4);
     expect(shots.filter((p) => p.damage > 0)).toHaveLength(1);
     expect(shots.find((p) => p.damage > 0)).toMatchObject({
-      splash: 2.5,
+      splash: 2,
       air: true,
       target: knight.id,
       style: "princess",

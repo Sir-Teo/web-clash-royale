@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import { GroundBatcher } from "../src/render/ground-batcher";
 import {
   SpriteLibrary,
+  collectSprites,
+  type SpriteId,
   spriteGeometry,
   type SpriteAsset,
   type SpriteData,
@@ -84,24 +86,43 @@ it("keeps unchanged ground instances on the GPU and queues only the changed span
   material.dispose();
 });
 
-it("starts the first sprite load wave with preselected deck art and its dependencies", async () => {
+it("resolves the initial squad pose once even if its geometry is evicted", () => {
+  const library = new SpriteLibrary();
+  const group = asset("three-musketeers");
+  library.assets.set("three-musketeers", group);
+  const reads = vi.fn(Reflect.ownKeys);
+  group.data.clips = new Proxy(group.data.clips, { ownKeys: reads });
+  try {
+    const first = library.make("three-musketeers")!;
+    expect(library.make("three-musketeers")!.mesh.geometry).toBe(first.mesh.geometry);
+    library.trimGeometryCache(0);
+    const next = library.make("three-musketeers")!;
+    expect(next.mesh.geometry).not.toBe(first.mesh.geometry);
+    expect(next.lastFrame).toBe(first.lastFrame);
+    expect(reads).toHaveBeenCalledOnce();
+  } finally {
+    library.destroy();
+  }
+});
+
+it.each([72, 73])("loads deck and summon art in the first wave for rules %i", async version => {
   const library = new SpriteLibrary(1024);
-  const texture = vi.spyOn(T.TextureLoader.prototype, "loadAsync")
-    .mockResolvedValue(new T.Texture());
+  const texture = vi.spyOn(T.TextureLoader.prototype, "loadAsync").mockResolvedValue(new T.Texture());
   const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
     new Response(JSON.stringify({ bounds: [0, 0, 1, 1], textures: [] })),
   );
   try {
-    library.prioritize(["night-witch"]);
-    const loading = library.load([
-      "knight", "barbarians", "wizard", "archers", "night-witch", "bats",
-    ]);
-    const firstWave = fetch.mock.calls.map(([url]) => String(url).split("/").at(-1));
+    const wanted = new Set<SpriteId>();
+    for (const id of ["three-musketeers", "night-witch", "tombstone"] as const)
+      collectSprites(wanted, id, version);
+    const loading = library.load(wanted);
+    const wave = fetch.mock.calls.map(([url]) => String(url).split("/").at(-1));
     await loading;
-    expect(firstWave).toEqual([
-      "night-witch.json", "bats.json", "knight.json", "barbarians.json",
+    expect(wave).toEqual([
+      version === 72 ? "musketeer.json" : "three-musketeers.json",
+      "night-witch.json", "bats.json", "skeletons.json",
     ]);
-    expect(library.assets.size).toBe(6);
+    expect(library.assets.size).toBe(4);
   } finally {
     library.destroy();
     fetch.mockRestore();

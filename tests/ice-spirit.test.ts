@@ -51,7 +51,7 @@ describe("archived Ice Spirit", () => {
 
   it("spends one elixir and freezes a target after its one-use splash projectile", () => {
     expect(CARD_MAP["ice-spirit"]).toMatchObject({
-      cost: 1, count: 1, hp: 227, damage: 121, speed: 2,
+      cost: 1, count: 1, hp: 215, damage: 110, speed: 2,
       range: 2.5, interval: 0.3, hitsAir: true, splash: 1.5,
     });
     expect(combatTraits({ card: "ice-spirit" })).toMatchObject({
@@ -72,7 +72,7 @@ describe("archived Ice Spirit", () => {
     for (let i = 0; i < 240 && knight.stun <= 0; i++) battle.step();
     expect(spirit.hp).toBe(0);
     expect(knight.hp).toBeLessThan(knight.maxHp);
-    expect(knight.stun).toBeGreaterThan(0);
+    expect(knight.stun).toBeCloseTo(1.1);
     expect(battle.events.some((e) => e.type === "hit" && e.card === "ice-spirit")).toBe(true);
     const replay = new Battle({ replay: battle.exportReplay() });
     for (let i = 0; i < battle.tick; i++) replay.step();

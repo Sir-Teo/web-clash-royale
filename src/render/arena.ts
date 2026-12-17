@@ -1,9 +1,11 @@
+import { DIRECT_RULES } from "../game/match-pacing";
+import { CURRENT_RULES, FURNACE_RULES } from "../game/match-pacing";
 import * as T from "three";
 import { Battle, entityVisualHeight } from "../game/battle-core";
 import { LEVEL_DURATION_RULES } from "../game/combat";
 import { deploymentYBounds } from "../game/placement-bounds";
 import type { Entity, Point, Team } from "../game/engine";
-import { CARD_MAP } from "../game/cards";
+import { CARD_MAP, cardsForRules } from "../game/cards";
 import { placementTerritory } from "./placement-territory";
 import type { CardId } from "../game/cards";
 import {
@@ -19,15 +21,16 @@ import {
   batchSceneryColors,
 } from "./models";
 import type { Model } from "./models";
-import { SpriteLibrary } from "./sprites";
+import { SpriteLibrary, trimInactiveArt, troopSpriteId } from "./sprites";
 import { SpriteBatcher } from "./sprite-batcher";
 import { GroundBatcher } from "./ground-batcher";
 import { SparkParticles } from "./spark-particles";
-import type { AnimatedSprite } from "./sprites";
+import type { AnimatedSprite, SpriteAsset } from "./sprites";
 import { EffectLibrary } from "./effects";
 import type { EffectSprite } from "./effects";
 import {
   makeProjectile,
+  projectileArt,
   rocketFlightPoint,
   logFlightPoint,
   curvedFlightPoint,
@@ -39,6 +42,7 @@ import type { ProjectileVisual } from "./projectiles";
 import { DeploymentPreview } from "./deployment";
 import { BlindSpotIndicator } from "./blind-spot";
 import { placementRanges } from "./placement-ranges";
+import { MatchArt, type ArtScope } from "./match-art";
 import { BuildingLibrary } from "./buildings";
 import type { BuildingSprite } from "./buildings";
 import { destroyedTowerSites, towerSites } from "../game/arena-layout";
@@ -240,11 +244,12 @@ export class Arena {
   private width = 1;
   private height = 1;
   private resized = false;
+  private pendingBufferRatio?: number;
   private warmedCoreShaders = false;
   private warmedEffectShaders = false;
   private labels: HTMLDivElement;
   private destroyed = false;
-  private sprites = new SpriteLibrary(this.quality.textureLimit);
+  private sprites = new SpriteLibrary(this.quality.textureLimit, this.effects.atlases);
   private towerArt = new Map<
     string,
     { texture: T.Texture; aspect: number; anchor: [number, number] }
@@ -252,7 +257,11 @@ export class Arena {
   private contextLost = false;
   private restoringContext = false;
   private frameRequested = true;
-  private loadingAssets = true;
+  private loadingCore = true;
+  private loadingDecks = 0;
+  private towersReady = false;
+  private art = new MatchArt(CURRENT_RULES);
+  private get loadingAssets() { return this.loadingCore || this.loadingDecks > 0; }
   private lastReducedMotion = this.reducedMotionValue;
   onFrameRequested: () => void = () => {};
   onContextLost: () => void = () => {};
@@ -398,9 +407,9 @@ export class Arena {
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
     this.resize();
-    void this.loadAllAssets();
+    void this.loadArenaAssets();
   }
-  private async loadAllAssets() {
+  private async loadArenaAssets() {
     const loader = new T.TextureLoader();
     // Queue health atlas and fallback tower art concurrently without blocking
     // Stage 1 scenery/native towers or waking paused replays before Stage 2 finishes.
@@ -408,7 +417,7 @@ export class Arena {
     const fallbackTask = this.loadFallbackArtwork(loader);
     // Stage 1: load critical arena floor, scenery, and king/princess towers
     // immediately so the arena transitions to native rendering within
-    // hundreds of milliseconds instead of starving behind all 49 troop sheets.
+    // hundreds of milliseconds, before loading either deck.
     await Promise.all([
       this.loadArenaFloor(loader),
       this.loadSceneryBillboards(loader),
@@ -420,29 +429,83 @@ export class Arena {
     this.prewarmShaders();
     this.requestFrame();
 
-    // Stage 2: load effects, remaining buildings, and remaining troop sprites in
-    // bounded concurrency, prioritizing active battle decks without wiping live state.
-    const upgrade = () => {
-      if (!this.destroyed) this.upgradeFallbackVisuals();
-    };
+    this.towersReady = true;
+    this.loadMatchArt();
     const effectsTask = this.effects.load().then(() => {
       if (this.destroyed) return;
+      if (this.effects.asset) this.upgradeProjectileArt();
       this.prewarmShaders();
       this.requestFrame();
     });
-    const buildingsTask = this.buildings.load(undefined, upgrade);
-    const spritesTask = this.sprites.load(undefined, upgrade);
-    await Promise.all([
-      healthTask,
-      effectsTask,
-      fallbackTask,
-      buildingsTask,
-      spritesTask,
-    ]);
+    await Promise.all([healthTask, effectsTask, fallbackTask]);
     if (this.destroyed) return;
-    this.loadingAssets = false;
+    this.loadingCore = false;
     this.upgradeFallbackVisuals();
-    this.requestFrame();
+  }
+  private readonly upgradeArt = (id: string) => {
+    if (this.destroyed) return;
+    this.upgradeFallbackVisuals();
+    if (id === "heal" || id === "furnace") this.upgradeProjectileArt(id);
+    const placement = this.placement;
+    if (!placement?.point || !this.deployment.object.visible) return;
+    const { card, point, valid, reason } = placement;
+    if (id !== card && card !== "goblin-gang" &&
+        id !== troopSpriteId(card, true) && id !== troopSpriteId(card)) return;
+    this.deployment.clear();
+    this.showPlacement(card, point, valid, reason);
+  };
+  private trimInactiveArt() {
+    // Limit spare base-level RGBA textures between matches. Never release
+    // a texture while another family could still be attaching to it.
+    if (this.destroyed || this.loadingDecks || !this.towersReady) return;
+    const budget = (this.quality.mobile ? 16 : 32) * 1024 * 1024;
+    this.sprites.trimInactive(this.art.sprites, budget * 0.75);
+    trimInactiveArt(this.buildings.assets, this.art.buildings, budget * 0.25);
+  }
+  private loadMatchArt() {
+    if (!this.towersReady || this.destroyed) return;
+    const sprites = this.missingAnimations;
+    const buildings = this.missingBuildings;
+    if (!sprites.length && !buildings.length) return;
+    this.loadingDecks++;
+    void Promise.all([
+      this.sprites.load(sprites, this.upgradeArt),
+      this.buildings.load(buildings, this.upgradeArt),
+    ]).finally(() => {
+      this.loadingDecks--;
+      this.trimInactiveArt();
+    });
+  }
+  get missingAnimations() {
+    return [...this.art.sprites].filter(id => !this.sprites.assets.has(id));
+  }
+  get missingBuildings() {
+    return [...this.art.buildings].filter(id => !this.buildings.assets.has(id));
+  }
+  get matchArt() {
+    return {
+      coreReady: !this.loadingCore,
+      animations: [...this.art.sprites],
+      buildings: [...this.art.buildings],
+      missingAnimations: this.missingAnimations,
+      missingBuildings: this.missingBuildings,
+    };
+  }
+  // Loading can finish while an opening cast or a replay is paused. Drop
+  // only placeholders that the next render can rebuild from the loaded art.
+  private upgradeProjectileArt(unit?: "heal" | "furnace") {
+    if (!this.battle || !this.shots.size) return;
+    let changed = false;
+    for (const p of this.battle.projectiles) {
+      const shot = this.shots.get(p.id);
+      if (!shot || shot.unitShot || shot.sprites.length) continue;
+      if (unit ? p.style !== unit : !projectileArt(p)) continue;
+      this.scene.remove(shot.object);
+      this.disposeObject(shot.object);
+      this.shots.delete(p.id);
+      changed = true;
+    }
+    if (changed && unit) this.requestFrame();
   }
   private upgradeFallbackVisuals() {
     const b = this.battle;
@@ -467,7 +530,8 @@ export class Arena {
         )
           shouldReplace = true;
       } else if (e.kind === "building") {
-        if ((v.model || v.art) && this.buildings.assets.has(e.card))
+        // Procedural building fallbacks have neither a troop model nor static art.
+        if (!v.building && this.buildings.assets.has(e.card))
           shouldReplace = true;
         else if (
           e.card === "bomb-tower" &&
@@ -480,19 +544,8 @@ export class Arena {
           shouldReplace = true;
       } else {
         if (v.model) {
-          const spriteKey =
-            e.shield && e.card === "dark-prince"
-              ? "dark-prince-shield"
-              : e.shield && e.card === "guards"
-                ? "guards-shield"
-                : e.card === "skeleton-army"
-                  ? "skeletons"
-                  : e.card === "minion-horde"
-                    ? "minions"
-                    : e.card === "three-musketeers"
-                      ? "musketeer"
-                      : e.card;
-          if (this.sprites.assets.has(spriteKey as CardId)) shouldReplace = true;
+          if (this.sprites.assets.has(troopSpriteId(e.card as CardId, e.shield)))
+            shouldReplace = true;
         } else if (!v.nativeHealth && this.health.loaded > 0) {
           shouldReplace = true;
         }
@@ -1195,7 +1248,7 @@ export class Arena {
         (this.waveUniforms.uWaveShift.value + dt * 0.35) % 20;
     this.waveUniforms.uWaveTime.value = time;
   }
-  setBattle(battle: Battle) {
+  setBattle(battle: Battle, scope: ArtScope = "match") {
     this.requestFrame();
     this.spriteBatcher.clear();
     this.groundBatcher.clear();
@@ -1256,14 +1309,9 @@ export class Arena {
     this.sprites.trimGeometryCache();
     this.battle = battle;
     this.lastEvent = battle.events.at(-1)?.id ?? 0;
-    if (this.loadingAssets) {
-      this.sprites.prioritize([
-        ...battle.players.blue.hand,
-        ...battle.players.red.hand,
-        ...battle.players.blue.queue,
-        ...battle.players.red.queue,
-      ]);
-    }
+    this.art = MatchArt.forBattle(battle, scope);
+    this.trimInactiveArt();
+    this.loadMatchArt();
   }
   /** Repaint a frozen scene after an external presentation change. */
   requestFrame() {
@@ -1322,7 +1370,10 @@ export class Arena {
       id,
       visible: shot.object.visible,
       position: shot.object.position.toArray(),
-      sprites: shot.sprites.map((sprite) => ({
+      sprites: shot.unitShot ? [{
+        name: shot.unitShot.asset.data.clips["blue-projectile-1"].source,
+        frame: shot.unitShot.lastFrame,
+      }] : shot.sprites.map((sprite) => ({
         name: sprite.name,
         frame: sprite.frame,
       })),
@@ -1489,9 +1540,9 @@ export class Arena {
     this.height = height;
     this.placementFeedback.style.setProperty("--placement-width", `${width}px`);
     this.placementFeedback.style.setProperty("--placement-height", `${height}px`);
-    this.renderer.setSize(width, height, false);
-    // Three rounds the viewport but floors the canvas size; use the backbuffer bounds.
-    this.renderer.setRenderTarget(null);
+    // Resizing clears WebGL immediately. Keep the previous frame visible
+    // until the next draw, even when a paused replay is asleep.
+    this.pendingBufferRatio ??= this.renderer.getPixelRatio();
     const ratio = width / height;
     const h = Math.max(34, 24 / ratio),
       w = h * ratio;
@@ -1514,8 +1565,8 @@ export class Arena {
         Math.floor(this.height * target) === Math.floor(this.height * current)
       )
         return;
-      this.renderer.setPixelRatio(target);
-      this.renderer.setRenderTarget(null);
+      this.pendingBufferRatio = target;
+      this.requestFrame();
     }
   }
   get targetFps() {
@@ -1583,7 +1634,8 @@ export class Arena {
     this.block.visible = !!id;
     this.riverBlock.visible = placementTerritory(id, true).river;
     this.cursor.visible = !!id && !!point;
-    const ranges = id ? placementRanges(id, this.battle?.rulesVersion ?? 0) : { inner: 0, outer: 0 };
+    const previewVersion = this.battle?.deploymentVersion ?? this.battle?.rulesVersion ?? CURRENT_RULES;
+    const ranges = id ? placementRanges(id, previewVersion) : { inner: 0, outer: 0 };
     this.blindSpot.show(point ? ranges.inner : 0, valid);
     this.placementFeedback.classList.toggle("hidden", !id || !point);
     this.blockedLanes.forEach((overlay, i) => {
@@ -1606,17 +1658,14 @@ export class Arena {
       return;
     }
     this.cursor.position.set(point.x - 9, 0.2, point.y - 16);
-    const card = CARD_MAP[id];
+    const card = cardsForRules(previewVersion)[id];
     const radius = ranges.outer;
     this.rangeRing.scale.set(radius, radius, 1);
     (this.rangeRing.material as T.MeshBasicMaterial).color.setHex(
       valid ? 0x9bffca : 0xff536a,
     );
-    const previewVersion = this.battle?.nativeGroundDeployment ? 36 : id === "skeleton-army" && this.battle
-      ? this.battle.nativeArmyFormation ? 34 : 33
-      : this.battle?.nativeGroupFormation ? 35 : Math.min(this.battle?.rulesVersion ?? 22, 34);
     const yBounds = this.battle?.nativeGroundDeployment
-      ? deploymentYBounds(id, this.battle.entities, "blue", point.x, this.battle.nativeArmyViewMirrored) : undefined;
+      ? deploymentYBounds(id, this.battle.entities, "blue", point.x, this.battle.nativeArmyViewMirrored, previewVersion) : undefined;
     if (card.kind !== "spell") this.deployment.show(id, point, valid, previewVersion, this.battle?.nativeArmyViewMirrored, yBounds);
     else this.deployment.object.visible = false;
     this.placementFeedback.classList.toggle("invalid", !valid);
@@ -1633,7 +1682,7 @@ export class Arena {
     const { x, y } = this.screen(
       point.x,
       point.y,
-      CARD_MAP[card].air ? entityVisualHeight({ card, air: true }) + 3.2 : 3.2,
+      CARD_MAP[card].air ? entityVisualHeight({ card, air: true }, this.battle?.rulesVersion) + 3.2 : 3.2,
     );
     if (x !== this.placementFeedbackX) {
       this.placementFeedbackX = x;
@@ -1653,6 +1702,12 @@ export class Arena {
     this.flagUniforms.uFlagTime.value = time;
     const b = this.battle;
     if (!b) return;
+    if (this.pendingBufferRatio !== undefined) {
+      this.renderer.setDrawingBufferSize(this.width, this.height, this.pendingBufferRatio);
+      this.pendingBufferRatio = undefined;
+      // Three rounds the viewport but floors the canvas size. Use the backbuffer bounds.
+      this.renderer.setRenderTarget(null);
+    }
     const dampAlpha = dt > 0 ? 1 - Math.exp(-25 * dt) : 0;
     if (++this.entityGen === 0x7fffffff) {
       this.entityStamp.fill(0);
@@ -1808,6 +1863,9 @@ export class Arena {
           ? unitArr[eid]
           : this.units.get(eid);
       if (!v) {
+        // Peer snapshots hide the other deck. Request newly revealed units
+        // only on first appearance, even for large swarms.
+        if (e.card !== "tower" && this.art.include(e.card)) this.loadMatchArt();
         let object: T.Group,
           model: Model | undefined,
           sprite: AnimatedSprite | undefined,
@@ -1894,10 +1952,7 @@ export class Arena {
         else if (e.kind === "building")
           object = buildingModel(e.card as CardId, e.team);
         else {
-          sprite = this.sprites.make(
-            e.shield && e.card === "dark-prince" ? "dark-prince-shield" :
-            e.shield && e.card === "guards" ? "guards-shield" : e.card as CardId,
-          ) ?? undefined;
+          sprite = this.sprites.make(e.card as CardId, e.shield) ?? undefined;
           if (sprite) {
             object = new T.Group();
             sprite.mesh.quaternion.copy(this.camera.quaternion);
@@ -1956,7 +2011,7 @@ export class Arena {
         }
         // Rebuilt/seeked entities may already be old while the clock is paused.
         // Initialize their actual position before any movement interpolation.
-        object.position.set(e.x - 9, entityVisualHeight(e), e.y - 16);
+        object.position.set(e.x - 9, entityVisualHeight(e, b.rulesVersion), e.y - 16);
         object.matrixAutoUpdate = false;
         object.matrixWorldAutoUpdate = false;
         this.scene.add(object);
@@ -2069,7 +2124,7 @@ export class Arena {
       }
     }
     if ((entityFlags & 1) !== 0 || this.infernoBeams.hasActive)
-      this.infernoBeams.update(entities, this.camera);
+      this.infernoBeams.update(entities, this.camera, b.rulesVersion);
     this.minerTrails.update(b.projectiles, this.camera);
     const liveShots = this.liveShots;
     liveShots.clear();
@@ -2101,7 +2156,7 @@ export class Arena {
       liveShots.add(p.id);
       let shot = this.shots.get(p.id);
       if (!shot) {
-        shot = makeProjectile(p, this.effects);
+        shot = makeProjectile(p, this.effects, this.sprites);
         this.shots.set(p.id, shot);
         this.scene.add(shot.object);
       }
@@ -2463,7 +2518,19 @@ export class Arena {
             beam.mesh.rotateZ(angle);
           }
         }
-        const nativeImpact = event.effect === "dash-charge:bandit" || event.effect === "dash-launch:bandit"
+        if (event.card === "three-musketeers") {
+          const atlas = this.sprites.assets.get(event.card);
+          const name = event.effect === "hit:squad-melee" ? "melee-hit" : "ranged-hit";
+          const clip = atlas?.data.clips[name];
+          if (clip) {
+            const hit = this.impact(name, impactPosition, clip.frames.length / clip.fps, eventAge, atlas);
+            // Overlapping melee flashes share a troop sheet and its actor scale.
+            if (hit) hit.mesh.scale.setScalar(0.65);
+            continue;
+          }
+        }
+        const nativeImpact = event.effect === "hit:squad-melee" ? impactEffect("musketeer") :
+          event.effect === "dash-charge:bandit" || event.effect === "dash-launch:bandit"
           ? undefined : event.effect ?? impactEffect(event.card ?? "");
         if (nativeImpact && this.effects.asset) {
           if (event.card === "arrows" && event.arrowVolley) {
@@ -2471,6 +2538,7 @@ export class Arena {
               event.arrowVolley.projectileId,
               event.arrowVolley.staggered,
               event.team,
+              (b.deploymentVersion ?? b.rulesVersion) >= DIRECT_RULES,
             );
             for (let i = 0; i < offsets.length; i++) {
               const offset = offsets[i];
@@ -2484,7 +2552,7 @@ export class Arena {
             }
           } else {
             this.destruction.burst(
-              nativeImpact,
+              nativeImpact === "heal" ? "heal-spirit" : nativeImpact,
               this.scratchVec2.set(ex, 0.2, ez),
               b.seed ^ event.id,
               event.team,
@@ -2542,14 +2610,16 @@ export class Arena {
         const site = towerSites(b.nativeTowerLayout).find(
           (s) => s.team === event.team && s.x === event.x && s.y === event.y,
         );
-        const effect = deathEffect(event.card ?? "", !!site?.king);
+        const profile = event.card === "furnace" && b.rulesVersion >= FURNACE_RULES
+          ? "fire-spirits" : event.card ?? "";
+        const effect = deathEffect(profile, !!site?.king);
         if (effect)
           this.destruction.burst(
             effect,
             this.scratchVec2.set(
               ex,
               event.card && event.card !== "tower"
-                ? entityVisualHeight({ card: event.card, air: !!CARD_MAP[event.card].air })
+                ? entityVisualHeight({ card: event.card, air: !!CARD_MAP[event.card].air }, b.rulesVersion)
                 : 0.2,
               ez,
             ),
@@ -2608,6 +2678,7 @@ export class Arena {
       entities,
       b.seed,
       b.time,
+      b.rulesVersion,
     );
     for (let i = 0; i < deployBursts.length; i++) {
       const burst = deployBursts[i];
@@ -2635,7 +2706,7 @@ export class Arena {
       );
     }
     if ((entityFlags & 1024) !== 0 || this.movementEffects.hasActive) {
-      const moveBursts = this.movementEffects.consume(entities, b.seed, b.time);
+      const moveBursts = this.movementEffects.consume(entities, b.seed, b.time, b.rulesVersion);
       for (let i = 0; i < moveBursts.length; i++) {
         const burst = moveBursts[i];
         this.destruction.burst(
@@ -2754,9 +2825,9 @@ export class Arena {
       this.groundBatcher.finish();
     }
   }
-  private impact(name: string, position: T.Vector3, life: number, age = 0) {
+  private impact(name: string, position: T.Vector3, life: number, age = 0, source?: SpriteAsset) {
     if (this.impacts.length >= 120 || !this.battle || age >= life) return null;
-    const sprite = this.effects.make(name);
+    const sprite = this.effects.make(name, source);
     if (!sprite) return null;
     sprite.mesh.position.copy(position);
     sprite.mesh.quaternion.copy(this.camera.quaternion);
@@ -2773,7 +2844,7 @@ export class Arena {
     time: number,
   ) {
     const o = v.object;
-    const y = e.air ? entityVisualHeight(e) : 0.2;
+    const y = e.air ? entityVisualHeight(e, this.battle?.rulesVersion) : 0.2;
     const jump = e.card === "hog-rider" ? hogJumpHeight(e) : 0;
     const oldX = o.position.x,
       oldZ = o.position.z;
@@ -2824,8 +2895,7 @@ export class Arena {
     }
     if (v.sprite) {
       if (e.card === "dark-prince" || e.card === "guards") {
-        const source = e.shield ?
-          e.card === "guards" ? "guards-shield" : "dark-prince-shield" : e.card;
+        const source = troopSpriteId(e.card, e.shield);
         if (v.sprite.asset !== this.sprites.assets.get(source)) {
           const next = this.sprites.make(source);
           if (next) {
@@ -2851,6 +2921,7 @@ export class Arena {
         time,
         this.camera,
         this.motionVec,
+        this.battle?.rulesVersion,
       );
       const sm = v.sprite.mesh.scale;
       const sx = sm.x,
@@ -2897,6 +2968,7 @@ export class Arena {
         target,
         this.camera,
         time,
+        this.battle?.rulesVersion,
       );
     if (v.archer) {
       this.sprites.update(v.archer, e, target, false, time, this.camera);
@@ -2925,15 +2997,17 @@ export class Arena {
       ) {
         // Hidden health bar with unchanged vitals needs no position or transform update.
       } else {
-        const offset = this.health.data?.profiles[e.card]?.offsetY ?? 0;
-        const height = e.burrow
-          ? 0.65 + e.burrow.exposure * 2.05
-          : v.sprite
-            ? (v.sprite.asset.data.anchor[1] - v.sprite.asset.data.bounds[1]) *
-                v.sprite.asset.scale +
-              0.35 +
-              offset * v.sprite.asset.scale * 0.5
-            : 1.9;
+        let height = 1.9;
+        if (e.burrow) height = 0.65 + e.burrow.exposure * 2.05;
+        else if (v.sprite) {
+          const { data, scale } = v.sprite.asset;
+          const offset = this.health.data?.profiles[e.card]?.offsetY ?? 0;
+          const top = (data.anchor[1] - data.bounds[1]) * scale;
+          // Sprites face the camera. A world-Y offset alone is foreshortened
+          // by the camera tilt, so the badge can hide a small troop entirely.
+          const clearance = (top + 6 * this.pixelsToWorld) / this.camRot[5];
+          height = Math.max(clearance, top + 0.35 + offset * scale * 0.5);
+        }
         this.healthPosition.set(ox, oy + height + jump, oz);
         this.health.update(
           nh,

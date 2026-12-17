@@ -81,8 +81,8 @@ for (const perspective of ["blue", "red"] as const)
     // Combat-born shots advance this frame; projectile-born shots wait for
     // the next snapshot. Preserve that existing one-tick phase distinction.
     const bombDelay = events[1].time - events[0].time;
-    expect(bombDelay).toBeGreaterThanOrEqual(1 - 1 / 30 - 1e-8);
-    expect(bombDelay).toBeLessThanOrEqual(1 + 1e-8);
+    expect(bombDelay).toBeGreaterThanOrEqual(3 - 1 / 30 - 1e-8);
+    expect(bombDelay).toBeLessThanOrEqual(3 + 1e-8);
     const expected = events.map((e) => ({
       ...combatAudioPlan(e.profile, e.phase, replay.seed ^ e.id, e.team)[0],
       time: e.time,

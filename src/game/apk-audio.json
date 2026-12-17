@@ -1,0 +1,42 @@
+{
+  "three-musketeers": {
+    "spawn": [
+      "apk_card_rare_three_musketeers_deploy"
+    ],
+    "launch": [
+      "apk_card_rare_three_musketeers_atk_01",
+      "apk_card_rare_three_musketeers_atk_02",
+      "apk_card_rare_three_musketeers_atk_03"
+    ],
+    "impact-special": [
+      "apk_card_rare_three_musketeers_melee_atk_01",
+      "apk_card_rare_three_musketeers_melee_atk_02",
+      "apk_card_rare_three_musketeers_melee_atk_03"
+    ]
+  },
+  "furnace": {
+    "spawn": [
+      "apk_card_rare_furnace_deploy"
+    ],
+    "attack": [
+      "apk_card_rare_furnace_atk_cast_01",
+      "apk_card_rare_furnace_atk_cast_02"
+    ],
+    "impact": [
+      "apk_card_rare_furnace_atk_hit_01",
+      "apk_card_rare_furnace_atk_hit_02"
+    ],
+    "summon": [
+      "apk_card_rare_furnace_fire_spirit_spawn_01",
+      "apk_card_rare_furnace_fire_spirit_spawn_02"
+    ],
+    "death": [
+      "apk_npc_die_02"
+    ]
+  },
+  "heal": {
+    "spawn": [
+      "apk_heal_spirit_deploy_vo_01_dl"
+    ]
+  }
+}

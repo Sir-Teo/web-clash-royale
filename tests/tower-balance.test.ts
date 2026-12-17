@@ -1,3 +1,4 @@
+import { CURRENT_RULES } from "../src/game/match-pacing";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { csvRows } from "../scripts/lib/csv.mjs";
@@ -38,7 +39,7 @@ describe("source-normalized Crown Tower health", () => {
     const older = new Battle({ replay: {
       ...current.exportReplay(), version: 10,
     } as Replay });
-    expect(current.rulesVersion).toBe(66);
+    expect(current.rulesVersion).toBe(CURRENT_RULES);
     expect(current.entities.filter((e) => e.king).map((e) => e.maxHp))
       .toEqual([5232, 5232]);
     expect(older.entities.filter((e) => e.king).map((e) => e.maxHp))

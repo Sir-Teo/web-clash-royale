@@ -204,6 +204,12 @@ function fitText(text: string, style: TextStyle, font = '"Supercell Magic"') {
     ? ` textLength="${available}" lengthAdjust="spacingAndGlyphs"`
     : "";
 }
+/** One immutable frame can be reused across many portraits. Text and the
+ * variable portrait shape (-1) always remain local to each instance. */
+export interface SharedFrame {
+  defs: SVGDefsElement;
+  parts: Map<Part, string>;
+}
 export function renderNativeFrame(
   host: HTMLElement,
   data: NativeData,
@@ -221,14 +227,14 @@ export function renderNativeFrame(
     transform?: string;
     font?: string;
     stretch?: boolean;
+    sharedFrame?: SharedFrame;
     /** Horizontal clip overlap for rectangular atlas slices, in source units. */
     sliceOverlap?: Record<number, number>;
   },
 ) {
   const labels: string[] = [];
-  // Shapes can repeat under different part transforms and color filters.
-  // Share only their image markup within this render; callers may resize or
-  // replace native shapes before the next frame.
+  // Mutable shapes only reuse image markup within this render. The collection
+  // also shares clip paths and filters for immutable parts across its cards.
   let images: Map<Shape, string> | undefined;
   const frameParts = data.clips[name].frames[frame];
   const omit = options.omit;
@@ -239,8 +245,12 @@ export function renderNativeFrame(
     const part = frameParts[index];
     if (part.color[3] === 0 || (omit && omit.includes(part.binding!)))
       continue;
+    const shared = part.shape !== undefined && part.shape >= 0 ? options.sharedFrame : undefined;
+    const cachedPart = shared?.parts.get(part);
     let markup = "";
-    if (part.text !== undefined) {
+    if (cachedPart) {
+      markup = cachedPart;
+    } else if (part.text !== undefined) {
       const style = data.texts[part.text];
       const text =
         overrides[part.binding!] ?? data.translations[part.binding!] ?? "";
@@ -280,15 +290,20 @@ export function renderNativeFrame(
           }
           image = cached;
         }
-        if (!isTinted) {
-          pieces += `<defs><clipPath id="${clip}"><polygon points="${points}"/></clipPath></defs><g clip-path="url(#${clip})" opacity="${alphaStr}">${image}</g>`;
-        } else {
+        let definition = `<clipPath id="${clip}"><polygon points="${points}"/></clipPath>`;
+        let attributes = `opacity="${alphaStr}"`;
+        if (isTinted) {
           const filter = `${options.prefix}-tint-${index}-${p}`;
           const c = part.color;
-          pieces += `<defs><clipPath id="${clip}"><polygon points="${points}"/></clipPath><filter id="${filter}" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="linear" slope="${BYTE_ALPHA_STR[c[4]] ?? c[4] / 255}" intercept="${BYTE_ALPHA_STR[c[0]] ?? c[0] / 255}"/><feFuncG type="linear" slope="${BYTE_ALPHA_STR[c[5]] ?? c[5] / 255}" intercept="${BYTE_ALPHA_STR[c[1]] ?? c[1] / 255}"/><feFuncB type="linear" slope="${BYTE_ALPHA_STR[c[6]] ?? c[6] / 255}" intercept="${BYTE_ALPHA_STR[c[2]] ?? c[2] / 255}"/><feFuncA type="linear" slope="${alphaStr}"/></feComponentTransfer></filter></defs><g clip-path="url(#${clip})" filter="url(#${filter})">${image}</g>`;
+          definition += `<filter id="${filter}" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="linear" slope="${BYTE_ALPHA_STR[c[4]] ?? c[4] / 255}" intercept="${BYTE_ALPHA_STR[c[0]] ?? c[0] / 255}"/><feFuncG type="linear" slope="${BYTE_ALPHA_STR[c[5]] ?? c[5] / 255}" intercept="${BYTE_ALPHA_STR[c[1]] ?? c[1] / 255}"/><feFuncB type="linear" slope="${BYTE_ALPHA_STR[c[6]] ?? c[6] / 255}" intercept="${BYTE_ALPHA_STR[c[2]] ?? c[2] / 255}"/><feFuncA type="linear" slope="${alphaStr}"/></feComponentTransfer></filter>`;
+          attributes = `filter="url(#${filter})"`;
         }
+        if (shared) shared.defs.insertAdjacentHTML("beforeend", definition);
+        else pieces += `<defs>${definition}</defs>`;
+        pieces += `<g clip-path="url(#${clip})" ${attributes}>${image}</g>`;
       }
       markup = `<g transform="${matrix(part.matrix)}">${pieces}</g>`;
+      shared?.parts.set(part, markup);
     }
     if (options.bind && markup)
       content += `<g data-binding="${escape(part.binding ?? "")}">${markup}</g>`;

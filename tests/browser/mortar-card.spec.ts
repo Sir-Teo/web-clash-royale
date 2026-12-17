@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { CARDS, STARTER_DECK } from "../../src/game/cards";
-import { expectedBuildings, expectedEffects } from "./native-assets";
+import { expectedEffects, waitForMatchArt } from "./native-assets";
 
 const deck = ["mortar", ...STARTER_DECK.filter((id) => id !== "arrows")];
 
@@ -26,9 +26,7 @@ test("native Mortar deploys, aims and fires on desktop and phone", async ({
   await expect
     .poll(async () => (await state())?.loadedCards, { timeout: 60000 })
     .toBe(CARDS.length);
-  await expect
-    .poll(async () => (await state())?.loadedBuildings, { timeout: 60000 })
-    .toBe(expectedBuildings);
+  await waitForMatchArt(page);
   await expect
     .poll(async () => (await state())?.loadedEffects, { timeout: 60000 })
     .toBe(expectedEffects);
@@ -38,8 +36,8 @@ test("native Mortar deploys, aims and fires on desktop and phone", async ({
     "Mortar",
     "Level 11",
   ]);
-  await expect(page.locator('[data-card-stat="Minimum range"] b')).toHaveText("4.5 tiles");
-  await expect(page.locator('[data-card-stat="Deploy time"] b')).toHaveText("4 s");
+  await expect(page.locator('[data-card-stat="Minimum range"] b')).toHaveText("3.5 tiles");
+  await expect(page.locator('[data-card-stat="Deploy time"] b')).toHaveText("3.5 s");
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.evaluate(() => {
     Math.random = () => 0;
@@ -57,9 +55,9 @@ test("native Mortar deploys, aims and fires on desktop and phone", async ({
   await page.locator(`#hand [data-slot="${slot}"]`).click();
   await page.locator("canvas").focus();
   await page.keyboard.press("ArrowUp");
-  await expect.poll(async () => (await state()).placement?.minimumRange).toBe(5.1);
+  await expect.poll(async () => (await state()).placement?.minimumRange).toBe(4.1);
   const feedback = page.locator(".placement-feedback");
-  await expect(feedback).toContainText("Blind spot radius: 5.1 tiles");
+  await expect(feedback).toContainText("Blind spot radius: 4.1 tiles");
   const label = await feedback.boundingBox();
   const arena = await page.locator("#arena-canvas").boundingBox();
   expect(label!.x).toBeGreaterThanOrEqual(arena!.x);

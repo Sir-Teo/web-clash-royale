@@ -1,6 +1,6 @@
 import type { CardId } from "./cards";
 import type { Mode } from "./engine";
-import { validDeck } from "./profile";
+import { validDeck } from "./playable-cards";
 import type { Profile, RecordEntry } from "./profile";
 
 export interface DeckSelection {

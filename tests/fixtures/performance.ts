@@ -36,14 +36,14 @@ for (const entity of battle.entities) {
   entity.deploy = 0;
   entity.age = 3;
 }
-arena.setBattle(battle);
+arena.setBattle(battle, "roster");
 const crowns = Math.min(
   3,
   Math.max(0, Number(new URLSearchParams(location.search).get("crowns") ?? 0)),
 );
 let pendingCrowns = false;
 function burstCrowns() {
-  arena.setBattle(battle);
+  arena.setBattle(battle, "roster");
   pendingCrowns = true;
   for (let i = 0; i < crowns; i++)
     battle.events.push({

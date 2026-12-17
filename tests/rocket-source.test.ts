@@ -1,3 +1,4 @@
+import { stageCard } from "./fixtures/hand";
 import { sendPeerCommand } from "./helpers/peer-command";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -88,9 +89,9 @@ describe("native Rocket spell", () => {
     )!;
     tesla.deploy = 0;
     tesla.lifetime = undefined;
-    match.players.red.hand[0] = "knight";
+    const knightSlot = stageCard(match, "red", "knight");
     match.players.red.elixir = 10;
-    expect(match.play("red", 0, 8, 10).ok).toBe(true);
+    expect(match.play("red", knightSlot, 8, 10).ok).toBe(true);
     const knight = match.entities.find(
       (e) => e.card === "knight" && e.team === "red",
     )!;
@@ -98,9 +99,9 @@ describe("native Rocket spell", () => {
     knight.active = false;
     knight.x = 4;
     knight.y = 6;
-    match.players.red.hand[0] = "minions";
+    const minionsSlot = stageCard(match, "red", "minions");
     match.players.red.elixir = 10;
-    expect(match.play("red", 0, 8, 10).ok).toBe(true);
+    expect(match.play("red", minionsSlot, 8, 10).ok).toBe(true);
     const minion = match.entities.find(
       (e) => e.card === "minions" && e.team === "red",
     )!;
@@ -113,12 +114,12 @@ describe("native Rocket spell", () => {
     const shot = match.projectiles[0];
     expect(shot.speed).toBeCloseTo(rocket.speed);
     expect(shot.knockback).toBe(1.8);
-    expect(shot.towerDamageFraction).toBe(0.4);
+    expect(shot.towerDamage).toBe(342);
     expect(shot.duration).toBeGreaterThan(3);
     for (let i = 0; i < 30; i++) match.step();
     expect(tower.hp).toBe(hp);
     while (match.projectiles.length) match.step();
-    expect(tower.hp).toBeCloseTo(hp - Math.ceil(CARD_MAP.rocket.damage * 40 / 100));
+    expect(tower.hp).toBeCloseTo(hp - 342);
     expect(knight.hp).toBeLessThan(knight.maxHp);
     expect(minion.hp).toBeLessThan(minion.maxHp);
     expect(knight.y).not.toBe(6);
@@ -149,7 +150,7 @@ describe("native Rocket spell", () => {
       team: "red",
       tx: 14,
       ty: 26,
-      towerDamageFraction: 0.4,
+      towerDamage: 342,
     });
     const replica = new Battle({ seed: 8, ai: false });
     applySnapshot(replica, host, "red");
@@ -158,7 +159,7 @@ describe("native Rocket spell", () => {
     while (replay.tick < match.tick) replay.step();
     expect(replay.projectiles[0]).toMatchObject({
       style: "rocket",
-      towerDamageFraction: 0.4,
+      towerDamage: 342,
     });
   });
 
@@ -196,7 +197,7 @@ describe("native Rocket spell", () => {
       expect(state.state.projectiles[0]).toMatchObject({
         style: "rocket",
         team: "blue",
-        towerDamageFraction: 0.4,
+        towerDamage: 342,
       });
     }
     host.availability("red", false);

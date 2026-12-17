@@ -91,6 +91,15 @@ async function expectView(
     .poll(async () => (await state(page)).time)
     .toBeCloseTo(tick / 30, 5);
   const actual = await state(page);
+  const meter = page.getByRole("meter", { name: "Opponent elixir" });
+  await expect(meter).toBeVisible();
+  await expect(meter).toHaveAttribute(
+    "aria-valuenow",
+    String(Math.round(expected.players.red.elixir * 100) / 100),
+  );
+  await expect(meter.locator("strong")).toHaveText(
+    String(Math.floor(expected.players.red.elixir + 1e-6)),
+  );
   expect(actual.hand).toEqual(expected.players.blue.hand);
   expect(actual.elixir).toBeCloseTo(expected.players.blue.elixir, 6);
   expect(
@@ -180,8 +189,16 @@ for (const red of [false, true])
         .getByRole("button", { name: "Pause replay", exact: true })
         .click();
       await page.locator("#replay-speed").click();
+      await page.locator("#replay-seek").fill("5");
+      await expectView(page, record, red ? "red" : "blue", 15);
+      const drawing = page.locator("#hand [data-draw-seconds]");
+      await expect(drawing).toHaveAttribute("data-draw-seconds", "1");
+      await expect(drawing).toBeEnabled();
+      await drawing.click();
+      await page.getByRole("button", { name: "Back to replay", exact: true }).click();
       await page.locator("#replay-seek").fill("50");
       await expectView(page, record, red ? "red" : "blue", 150);
+      await expect(drawing).toHaveCount(0);
       const originalPlays = await page
         .locator("#replay-plays option")
         .allTextContents();
@@ -234,7 +251,22 @@ for (const red of [false, true])
           expect(bounds.x).toBeGreaterThanOrEqual(0);
           expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
         }
+        // A paused arena must redraw in the same task that clears the
+        // backbuffer. Otherwise rotation presents a blank frame under the HUD.
+        await expect.poll(async () => (await state(page)).frameLoopRunning).toBe(false);
+        const canvas = page.locator("#arena-canvas canvas");
+        const beforeResize = await canvas.evaluate((node) => {
+          const frame = (window as any).__arena.renderedFrames;
+          const observer = new MutationObserver(() => {
+            observer.disconnect();
+            (window as any).__rotationFrame = (window as any).__arena.renderedFrames;
+          });
+          observer.observe(node, { attributes: true, attributeFilter: ["width", "height"] });
+          return frame;
+        });
         await page.setViewportSize({ width: 390, height: 844 });
+        await expect.poll(() => page.evaluate(() => (window as any).__rotationFrame))
+          .toBeGreaterThan(beforeResize);
         await page.screenshot({
           path: info.outputPath("opponent-replay-side.png"),
           animations: "disabled",

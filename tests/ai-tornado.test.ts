@@ -251,7 +251,7 @@ describe("AI Tornado control", () => {
 
   it("prefers protection over a Rocket King finisher arriving too late", () => {
     const { battle, king } = setup();
-    battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 50;
+    battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 48;
     battle.players.red.hand = ["rocket", "tornado", "pekka", "pekka"];
     battle.players.red.elixir = 6;
     think(battle);
@@ -263,7 +263,7 @@ describe("AI Tornado control", () => {
   it("takes a genuinely earlier winning Zap", () => {
     const { battle, attacker } = setup();
     attacker.pendingAttack!.remaining = 0.5;
-    battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 50;
+    battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 48;
     battle.players.red.hand = ["zap", "tornado", "pekka", "pekka"];
     think(battle);
     expect(battle.actions.at(-1)?.card).toBe("zap");
@@ -274,7 +274,7 @@ describe("AI Tornado control", () => {
   it("keeps the rescue ahead of a same-step King draw", () => {
     const { battle, attacker, king } = setup();
     attacker.pendingAttack!.remaining = 0.15;
-    battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 50;
+    battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 48;
     battle.players.red.hand = ["zap", "tornado", "pekka", "pekka"];
     think(battle);
     expect(battle.actions.at(-1)?.card).toBe("tornado");
@@ -325,7 +325,7 @@ describe("AI Tornado control", () => {
         : ["tornado", "pekka", "pekka", "pekka"];
       b.players.red.queue = ["pekka", "pekka", "pekka", "pekka"];
       b.players.red.elixir = rocket ? 6 : 3;
-      if (rocket) b.entities.find((e) => e.team === "blue" && e.king)!.hp = 50;
+      if (rocket) b.entities.find((e) => e.team === "blue" && e.king)!.hp = 48;
       step(b, 120);
       expect(
         b.actions
@@ -439,7 +439,7 @@ describe("AI Tornado control", () => {
   it.each(golden.cases)(
     "preserves original pull frames for $input.card/$input.team at $input.at.x,$input.at.y",
     ({ input, frames }) => {
-      const { battle, attacker, spawn } = setup(input.team as Team);
+      const { battle, attacker, spawn } = setup(input.team as Team, 73);
       attacker.hp = 0;
       for (const tower of battle.entities.filter((e) => e.kind === "tower"))
         tower.hp = tower.maxHp;

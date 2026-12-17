@@ -1,7 +1,8 @@
 import { attackReach } from "./attack-range";
 import { comparePrimaryTargets } from "./primary-score";
 import { primaryCandidateVisible } from "./primary-geometry";
-import { CARD_MAP, type CardId } from "./cards";
+import { CURRENT_RULES } from "./match-pacing";
+import { cardsForRules, type CardId } from "./cards";
 import { deploymentRadius } from "./deployment";
 import type { Entity, Point, Team } from "./engine";
 
@@ -14,8 +15,10 @@ export function buildingLureTarget(
   threat: Entity,
   entities: readonly Entity[],
   legal: (point: Point) => boolean,
+  version = CURRENT_RULES,
 ): Point | undefined {
-  const candidate = CARD_MAP[card];
+  const cards = cardsForRules(version);
+  const candidate = cards[card];
   if (
     candidate.kind !== "building" ||
     candidate.hitsAir ||
@@ -24,7 +27,7 @@ export function buildingLureTarget(
     threat.kind !== "troop" ||
     !threat.air ||
     threat.card === "tower" ||
-    !CARD_MAP[threat.card].buildingsOnly
+    !cards[threat.card].buildingsOnly
   )
     return;
   const visible = entities.filter(
@@ -53,7 +56,7 @@ export function buildingLureTarget(
   const closerThanCrowns = (target: Point & { radius: number }) => threat.nativePrimaryScore
     ? crowns.every((crown) => comparePrimaryTargets(threat, target, crown) < 0)
     : distance(threat, target) - target.radius < crownDistance;
-  const radius = deploymentRadius(card);
+  const radius = deploymentRadius(card, version);
   if (
     visible.some(
       (e) =>

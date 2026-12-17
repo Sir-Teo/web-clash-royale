@@ -1,4 +1,4 @@
-import type { Texture } from "three";
+import { LinearFilter, SRGBColorSpace, TextureLoader, type Texture } from "three";
 
 /** Keep normalized atlas UVs while bounding decoded and GPU texture memory. */
 export function textureSize(width: number, height: number, limit: number) {
@@ -29,6 +29,54 @@ export function limitTexture(texture: Texture, limit: number) {
   return texture;
 }
 
+export function prepareAtlas(texture: Texture, limit: number) {
+  limitTexture(texture, limit);
+  texture.colorSpace = SRGBColorSpace;
+  texture.minFilter = texture.magFilter = LinearFilter;
+  texture.generateMipmaps = false;
+  return texture;
+}
+
+/** Coalesce fetches and decodes, including requests from another library.
+ * The owning library releases each texture once, even after partial failure. */
+export class AtlasLoader {
+  private readonly loader = new TextureLoader();
+  private readonly requests = new Map<string, Promise<Texture>>();
+  readonly textures = new Set<Texture>();
+  private disposed = false;
+
+  constructor(private readonly folder: string, private readonly limit: number) {}
+
+  load(file: string) {
+    const pending = this.requests.get(file);
+    if (pending) return pending;
+    const task = this.loader.loadAsync(`${import.meta.env.BASE_URL}assets/${this.folder}/${file}`)
+      .then(texture => {
+        if (this.disposed) {
+          texture.dispose();
+          throw new Error("Atlas loader disposed");
+        }
+        this.textures.add(texture);
+        return prepareAtlas(texture, this.limit);
+      });
+    this.requests.set(file, task);
+    task.catch(() => this.requests.delete(file));
+    return task;
+  }
+
+  forget(file: string, texture: Texture) {
+    this.requests.delete(file);
+    this.textures.delete(texture);
+  }
+
+  destroy() {
+    this.disposed = true;
+    for (const texture of this.textures) texture.dispose();
+    this.requests.clear();
+    this.textures.clear();
+  }
+}
+
 /** Bound simultaneous image decodes; callers retain their original atlas indexes. */
 export async function loadLimited<T>(
   items: readonly T[],
@@ -48,4 +96,41 @@ export async function loadLimited<T>(
       },
     ),
   );
+}
+
+/** Share a decode limit across overlapping hands, seeks and deck changes.
+ * Reserve a key when queued so repeated requests wait for the same job. */
+export class AssetQueue<K> {
+  private readonly jobs = new Map<K, Promise<void>>();
+  private readonly waiting: Array<() => void> = [];
+  private running = 0;
+
+  constructor(private readonly limit: number) {
+    if (!Number.isInteger(limit) || limit < 1) throw new RangeError("Invalid asset loading limit");
+  }
+
+  request(key: K, load: () => Promise<void>): Promise<void> {
+    const existing = this.jobs.get(key);
+    if (existing) return existing;
+    let start!: () => void;
+    const job = new Promise<void>((resolve, reject) => {
+      start = async () => {
+        this.running++;
+        try {
+          await load();
+          resolve();
+        } catch (error) {
+          reject(error);
+        } finally {
+          this.jobs.delete(key);
+          this.running--;
+          this.waiting.shift()?.();
+        }
+      };
+    });
+    this.jobs.set(key, job);
+    if (this.running < this.limit) start();
+    else this.waiting.push(start);
+    return job;
+  }
 }

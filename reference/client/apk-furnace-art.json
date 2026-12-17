@@ -1,0 +1,27 @@
+{
+  "version": "17.456.261206",
+  "fingerprintSha256": "d932955e24f2f9693abddc7864c2a4ebe5b932c47b0335982f11b95ad76b1e69",
+  "inputs": {
+    "sc/chr_furnace_rework.sc": "cb76e16909d90b268b2d690cb5c39610982eab0727df0f29fa7d7467e20ef21d",
+    "sc/chr_furnace_rework_0.sctx": "243fa4acef25e7c35de0dc79cc06f71839ac51a63ce9d8c4796aa4b39dc88aa3",
+    "image/chr/furnace.sctx": "eda6492472d3980b65dc787af6e3841485d70ae3658d0aa2ba0de1568acc6646"
+  },
+  "portraitSha256": "d0672b563bf24033b782cb5001191288cfa77f5708adcbf72293202485834ea4",
+  "sprite": {
+    "id": "furnace",
+    "source": "chr_furnace_rework",
+    "metadataSha256": "cb76e16909d90b268b2d690cb5c39610982eab0727df0f29fa7d7467e20ef21d",
+    "dataSha256": "55c0eae538a686cfa7a08a5b079926ce7887d0481874c3480189444820ac42c9",
+    "textures": [
+      {
+        "file": "furnace-0.webp",
+        "sha256": "6030339281f6409b053e135c4497a4b333496c996002a66e63ce8da3441b8596",
+        "originalSha256": "243fa4acef25e7c35de0dc79cc06f71839ac51a63ce9d8c4796aa4b39dc88aa3"
+      }
+    ],
+    "shapes": 767,
+    "clips": 55,
+    "frames": 2094,
+    "uniqueFrames": 1448
+  }
+}

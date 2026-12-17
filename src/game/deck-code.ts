@@ -1,5 +1,5 @@
 import type { CardId } from "./cards";
-import { validDeck } from "./profile";
+import { validDeck } from "./playable-cards";
 
 export const DECK_CODE_PREFIX = "BRA-DECK-1:";
 export const MAX_DECK_CODE_BYTES = 512;

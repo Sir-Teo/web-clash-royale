@@ -102,7 +102,7 @@ describe("native Goblin Barrel spell", () => {
       (e) => e.card === "goblins" && e.team === "blue",
     );
     expect(goblins).toHaveLength(3);
-    expect(goblins.every((e) => e.deploy === 1.2)).toBe(true);
+    expect(goblins.every((e) => e.deploy === 1.1)).toBe(true);
     expect(goblins.every((e) => Math.hypot(e.x - 4, e.y - 6) <= 1.5)).toBe(
       true,
     );

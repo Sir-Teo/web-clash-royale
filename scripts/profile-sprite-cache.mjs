@@ -1,4 +1,5 @@
 // Measure cached geometry bytes and referenced backing buffers, not GPU memory.
+import { createHash } from "node:crypto";
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 import * as T from "three";
@@ -61,6 +62,24 @@ const measure = () => {
     backingMiB: backingBytes / 1048576,
   };
 };
+// Keep the trim measurement independent of spawn order and mesh allocations.
+function profileSpawns(ids, spawns) {
+  const samples = [];
+  const frames = new Int32Array(spawns);
+  for (let round = -4; round < 13; round++) {
+    const start = performance.now();
+    for (let i = 0; i < spawns; i++)
+      frames[i] = library.make(ids[i % ids.length]).lastFrame;
+    if (round >= 0) samples.push(performance.now() - start);
+  }
+  return {
+    families: ids.length,
+    spawns,
+    framesSha256: createHash("sha256").update(frames).digest("hex"),
+    medianMs: [...samples].sort((a, b) => a - b)[6],
+    samples,
+  };
+}
 const before = measure(),
   warmMs = performance.now() - start,
   trimStart = performance.now();
@@ -79,6 +98,12 @@ console.log(
       before,
       after,
       releasedBytes: before.bytes - after.bytes,
+      spawnProfiles: process.argv.includes("--spawns")
+        ? [
+            profileSpawns([...library.assets.keys()], library.assets.size * 30),
+            profileSpawns(["three-musketeers"], 1500),
+          ]
+        : undefined,
     },
     null,
     2,

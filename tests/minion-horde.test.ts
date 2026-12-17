@@ -120,7 +120,7 @@ describe("Minion Horde", () => {
     expect(troops).toHaveLength(6);
     expect(new Set(troops.map((e) => e.id)).size).toBe(6);
     expect(troops.map(({ x, y }) => ({ x, y }))).toEqual(
-      deploymentPositions("minion-horde", { x: 4, y: 23 }),
+      deploymentPositions("minion-horde", { x: 4, y: 23 }, "blue", undefined, b.rulesVersion),
     );
     expect(troops.every((e) => e.air && e.hp === CARD_MAP.minions.hp)).toBe(
       true,

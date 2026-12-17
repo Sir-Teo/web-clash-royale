@@ -1,3 +1,4 @@
+import { CURRENT_RULES } from "../../src/game/match-pacing";
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { PRESETS, type CardId } from "../../src/game/cards";
@@ -186,7 +187,7 @@ for (const red of [false, true])
           opponentType: "ai",
           mode,
           replay: {
-            version: 66,
+            version: CURRENT_RULES,
             rulesFamily: "origin",
             mode,
             deck: before.deck,

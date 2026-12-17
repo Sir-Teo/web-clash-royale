@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { Battle, type Replay, type Team } from "../src/game/engine";
-import { type CardId, CARD_MAP } from "../src/game/cards";
+import { type CardId, ARCHIVED_CARD_MAP as CARD_MAP } from "../src/game/cards";
 import { groupFormation } from "../src/game/group-formation";
 import { deploymentPositions } from "../src/game/deployment";
 import {
@@ -60,7 +60,7 @@ for (const card of cards)
           x: row.center.x / 1000 + origin - origin,
           y: row.center.y / 1000 + origin - origin,
         };
-        const points = groupFormation(card, center, teamOf(row.ownerIndex))!;
+        const points = groupFormation(card, center, teamOf(row.ownerIndex), undefined, 35)!;
         expect(points).toHaveLength(row.children.length);
         for (const [index, point] of points.entries()) {
           expect(

@@ -58,7 +58,7 @@ for (const scenario of ["quiet", "pressure", "blast", "late"])
         target: null,
       });
       if (scenario === "quiet") {
-        for (let i = 0; i < 8; i++) await second();
+        for (let i = 0; i < 15; i++) await second();
         await expect.poll(async () => (await pump()).frame).toBeGreaterThan(0);
         expect((await pump()).collections).toBe(0);
         await page.screenshot({

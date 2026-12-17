@@ -11,12 +11,7 @@ import {
   CARD_MAP,
   type CardId,
 } from "../../src/game/cards";
-import {
-  expectedCards,
-  expectedEffects,
-  expectedAnimations,
-  expectedBuildings,
-} from "./native-assets";
+import { expectedCards, expectedEffects } from "./native-assets";
 const expect = baseExpect.configure({ timeout: 20000 });
 test.use({ serviceWorkers: "block", actionTimeout: 20000 });
 const key = "browser-royale.profile.v1";
@@ -62,8 +57,8 @@ async function init(page: Page, name: string) {
         return s
           ? [
               s.loadedEffects,
-              s.loadedAnimations,
-              s.loadedBuildings,
+              s.matchArt?.missingAnimations.length,
+              s.matchArt?.missingBuildings.length,
               s.loadedCards,
             ]
           : [];
@@ -72,8 +67,8 @@ async function init(page: Page, name: string) {
     )
     .toEqual([
       expectedEffects,
-      expectedAnimations,
-      expectedBuildings,
+      0,
+      0,
       expectedCards,
     ]);
   await page.locator("#friend-button").click();
@@ -354,6 +349,10 @@ for (const reverse of [false, true])
           STARTER_DECK.includes(id),
         ),
       ).toBe(true);
+      // The peer has no opponent deck until troops are revealed.
+      expect((await state(friend)).matchArt.animations).not.toContain("hog-rider");
+      expect((await state(page)).matchArt.animations).toContain("hog-rider");
+      expect((await state(page)).matchArt.buildings).toContain("cannon");
       // A saved name change during play is for future matches.
       await name(page, "Blue Future");
       await expect(page.locator(".match-bottom .player-name")).toHaveText(
@@ -444,6 +443,11 @@ for (const reverse of [false, true])
       await page.keyboard.press(String(slot + 1));
       await page.keyboard.press("Enter");
       await expect.poll(async () => (await state(page)).actions).toBe(1);
+      await expect.poll(async () => {
+        const { matchArt } = await state(friend);
+        return matchArt.animations.includes(hand.hand[slot]) &&
+          matchArt.missingAnimations.length === 0;
+      }).toBe(true);
       await friend.locator("#pause-button").click();
       await friend.locator("#online-surrender").click();
       for (const p of [page, friend])

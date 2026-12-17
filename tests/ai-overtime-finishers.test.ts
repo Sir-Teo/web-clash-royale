@@ -3,7 +3,8 @@ import { Battle, type EngineOptions, type Projectile } from "../src/game/engine"
 import { createMatchFinisher } from "../src/game/match-finisher";
 
 function setup(tick = 6000, pacing?: EngineOptions["pacing"]) {
-  const battle = new Battle({ seed: 12, ai: false, pacing });
+  const initial = new Battle({ seed: 12, ai: false, pacing });
+  const battle = pacing ? new Battle({ replay: { ...initial.exportReplay(), version: 67 } }) : initial;
   battle.tick = tick;
   for (const e of battle.entities) e.active = false;
   const king = battle.entities.find((e) => e.team === "red" && e.king)!;
@@ -11,7 +12,7 @@ function setup(tick = 6000, pacing?: EngineOptions["pacing"]) {
   const princess = battle.entities.find((e) => e.team === "blue" && !e.king)!;
   king.hp = 100;
   enemyKing.hp = 300;
-  princess.hp = 50;
+  princess.hp = 48;
   battle.players.red.hand = ["rocket", "zap", "pekka", "pekka"];
   battle.players.red.elixir = 6;
   const incoming = (
@@ -52,7 +53,7 @@ const forecast = (battle: Battle, team: "red" | "blue" = "red") =>
     { blue: battle.players.blue.crowns, red: battle.players.red.crowns },
     battle.remaining,
     true,
-    !battle.pacing,
+    battle.hpTiebreaker,
   );
 
 describe("AI overtime finishers", () => {
@@ -73,13 +74,13 @@ describe("AI overtime finishers", () => {
     const ownPrincess = battle.entities.find(
       (e) => e.team === "red" && !e.king,
     )!;
-    ownPrincess.hp = 50;
+    ownPrincess.hp = 48;
     battle.projectiles.push(incoming(ownPrincess, 0.5));
     think(battle);
     expect(battle.actions.at(-1)?.card).toBe("zap");
     finish(battle);
     expect(battle.winner).toBe("red");
-    expect(ownPrincess.hp).toBe(50);
+    expect(ownPrincess.hp).toBe(48);
   });
 
   it("takes the earliest overtime victory even without incoming damage", () => {
@@ -112,7 +113,7 @@ describe("AI overtime finishers", () => {
     finish(battle);
     expect(battle.winner).toBe("red");
     expect(battle.reason).toBe("Tiebreaker");
-    expect(princess.hp).toBe(23);
+    expect(princess.hp).toBe(52);
   });
 
   it("only credits a lethal spell that can arrive by the archived deadline", () => {
@@ -121,7 +122,7 @@ describe("AI overtime finishers", () => {
     let race = forecast(battle);
     expect(race.baseline).toEqual({ winner: "draw", step: 5 });
     expect(race.outcomeAt("zap", princess)).toEqual(race.baseline);
-    princess.hp = 50;
+    princess.hp = 48;
     race = forecast(battle);
     expect(race.outcomeAt("zap", princess)).toEqual({ winner: "red", step: 5 });
     battle.tick++;
@@ -130,7 +131,7 @@ describe("AI overtime finishers", () => {
     expect(battle.play("red", 1, princess.x, princess.y).ok).toBe(true);
     finish(battle);
     expect(battle.winner).toBe("draw");
-    expect(princess.hp).toBe(50);
+    expect(princess.hp).toBe(48);
   });
 
   it("treats a simultaneous Princess trade as survival, then continues playing", () => {
@@ -138,7 +139,7 @@ describe("AI overtime finishers", () => {
     const ownPrincess = battle.entities.find(
       (e) => e.team === "red" && !e.king,
     )!;
-    ownPrincess.hp = 50;
+    ownPrincess.hp = 48;
     battle.projectiles.push(incoming(ownPrincess, 0.15));
     const race = forecast(battle);
     expect(race.baseline).toEqual({ winner: "blue", step: 5 });
@@ -168,7 +169,7 @@ describe("AI overtime finishers", () => {
 
   it("can turn a certain King loss into a simultaneous King draw", () => {
     const { battle, king, enemyKing, incoming } = setup();
-    enemyKing.hp = 50;
+    enemyKing.hp = 48;
     battle.projectiles.push(incoming(king, 0.15));
     const race = forecast(battle);
     expect(race.outcomeAt("zap", enemyKing)).toEqual({
@@ -234,7 +235,7 @@ describe("AI overtime finishers", () => {
 
   it("forecasts both teams without changing combat state or consuming randomness", () => {
     const { battle, king } = setup();
-    king.hp = 50;
+    king.hp = 48;
     const before = JSON.stringify(battle);
     const race = forecast(battle, "blue");
     expect(race.outcomeAt("zap", king)).toEqual({ winner: "blue", step: 5 });
@@ -274,7 +275,7 @@ describe("AI overtime finishers", () => {
     "holds Zap when a queued %s hit already ends overtime earlier",
     (target) => {
       const { battle, enemyKing, princess, incoming } = setup();
-      enemyKing.hp = 50;
+      enemyKing.hp = 48;
       const tower = target === "king" ? enemyKing : princess;
       battle.projectiles.push({ ...incoming(tower, 0.05), team: "red" });
       battle.players.red.hand = ["zap", "pekka", "pekka", "pekka"];

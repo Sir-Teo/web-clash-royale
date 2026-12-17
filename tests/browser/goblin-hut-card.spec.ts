@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { CARDS, STARTER_DECK } from "../../src/game/cards";
-import { expectedBuildings, expectedEffects } from "./native-assets";
+import { expectedBuildings, expectedEffects, waitForMatchArt } from "./native-assets";
 
 test("Goblin Hut renders and produces one Spear Goblin per cycle on desktop and phone", async ({ page }, info) => {
   test.setTimeout(120000);
@@ -39,11 +39,10 @@ test("Goblin Hut can be selected and placed by touch or mouse", async ({ page },
   const state = () => page.evaluate(() => (window as any).__arena?.state);
   await expect.poll(async () => (await state())?.loadedCards, { timeout: 60000 })
     .toBe(CARDS.length);
-  await expect.poll(async () => (await state())?.loadedBuildings, { timeout: 60000 })
-    .toBe(expectedBuildings);
+  await waitForMatchArt(page);
   await page.locator('#deck-preview [data-card-info="goblin-hut"]').click();
   await expect(page.locator(".detail-art.native-card-ready text"))
-    .toHaveText(["5", "Goblin Hut", "Level 11"]);
+    .toHaveText(["4", "Goblin Hut", "Level 11"]);
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.evaluate(() => { Math.random = () => 0; });
   await page.locator("#battle-button").click();

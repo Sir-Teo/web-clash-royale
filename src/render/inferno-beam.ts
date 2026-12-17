@@ -39,7 +39,7 @@ export class NativeInfernoBeams {
     }));
   }
 
-  update(entities: readonly Entity[], camera: T.Camera) {
+  update(entities: readonly Entity[], camera: T.Camera, version?: number) {
     const active = this.activeIds;
     active.clear();
     let invReady = false;
@@ -88,7 +88,7 @@ export class NativeInfernoBeams {
           (tower ? infernoTower.projectileStartHeight : 2.3),
         entity.y - 16,
       );
-      tmpDest.set(target.x - 9, projectileHitHeight(target), target.y - 16);
+      tmpDest.set(target.x - 9, projectileHitHeight(target, version), target.y - 16);
       tmpProj.copy(tmpDest).sub(tmpSource).applyQuaternion(tmpInvQuat);
       const angle = Math.atan2(tmpProj.y, tmpProj.x);
       const bounds = (this.effects.asset!.data.clips[actor.beam.name] as unknown as { bounds: number[] }).bounds;

@@ -53,7 +53,6 @@ describe("native Minion Horde and Three Musketeers cards", () => {
     p.hand[1] = "three-musketeers";
     p.elixir = 10;
     const minion = CARD_MAP.minions;
-    const musketeer = CARD_MAP.musketeer;
     expect(CARD_MAP["minion-horde"]).toMatchObject({
       cost: 5,
       count: 6,
@@ -65,8 +64,8 @@ describe("native Minion Horde and Three Musketeers cards", () => {
     expect(CARD_MAP["three-musketeers"]).toMatchObject({
       cost: 9,
       count: 3,
-      hp: musketeer.hp,
-      damage: musketeer.damage,
+      hp: 906,
+      damage: 204,
       hitsAir: true,
     });
     expect(deploymentPositions("minion-horde", { x: 4, y: 22 })).toHaveLength(
@@ -90,7 +89,7 @@ describe("native Minion Horde and Three Musketeers cards", () => {
     expect(p.elixir).toBe(1);
     expect(
       battle.entities.filter(
-        (e) => e.card === "musketeer" && e.team === "blue",
+        (e) => e.card === "three-musketeers" && e.team === "blue",
       ),
     ).toHaveLength(3);
     expect(battle.actions.map((a) => a.card)).toEqual([
@@ -101,7 +100,7 @@ describe("native Minion Horde and Three Musketeers cards", () => {
     applySnapshot(replica, snapshot(battle), "blue");
     expect(
       replica.entities.filter(
-        (e) => e.card === "musketeer" && e.team === "blue",
+        (e) => e.card === "three-musketeers" && e.team === "blue",
       ),
     ).toHaveLength(3);
   });

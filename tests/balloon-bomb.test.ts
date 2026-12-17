@@ -23,6 +23,44 @@ function library() {
   return library;
 }
 
+it("keeps each frame of ground bombs and bottles above the grass at the projected tile", () => {
+  const art = library();
+  const camera = new T.OrthographicCamera(-12, 12, 18, -18, 0.1, 160);
+  camera.position.set(0, 40, 29);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+  const point = new T.Vector3();
+  for (const team of ["blue", "red"] as const) {
+    for (const style of ["bomb", "giant-skeleton-bomb", "rage-bottle"]) {
+      const p: Projectile = {
+        id: 1, team, source: 7, x: 4, y: 12, tx: 4, ty: 12, target: null, damage: 222,
+        remaining: 3, duration: 3, splash: 3, air: true, style, stun: 0, flight: { x: 4, y: 12 },
+      };
+      const shot = makeProjectile(p, art);
+      const sprite = shot.sprites[0];
+      const clip = art.asset!.data.clips[sprite.name];
+      const anchor = new T.Vector3(-5, 0.2, -4).project(camera);
+      let lowest = Infinity;
+      for (let i = 0; i < clip.frames.length; i++) {
+        p.elapsed = (i + 0.1) / clip.fps;
+        p.remaining = p.duration - p.elapsed;
+        updateProjectile(shot, p, art, camera);
+        shot.object.updateMatrixWorld();
+        point.setFromMatrixPosition(sprite.mesh.matrixWorld).project(camera);
+        expect(point.x).toBeCloseTo(anchor.x, 8);
+        expect(point.y).toBeCloseTo(anchor.y, 8);
+        const positions = sprite.mesh.geometry.getAttribute("position");
+        for (let j = 0; j < positions.count; j++) {
+          point.fromBufferAttribute(positions, j).applyMatrix4(sprite.mesh.matrixWorld);
+          lowest = Math.min(lowest, point.y);
+        }
+      }
+      expect(lowest, sprite.name).toBeGreaterThan(0.2);
+    }
+  }
+  art.destroy();
+});
+
 describe("native Balloon death bomb", () => {
   it("plays each team's drop once at its ground anchor, including paused and rebuilt projectiles", () => {
     const art = library(),

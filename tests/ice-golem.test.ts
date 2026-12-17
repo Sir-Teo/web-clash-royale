@@ -1,3 +1,4 @@
+import { stageCard } from "./fixtures/hand";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -26,9 +27,9 @@ function game() {
   return { battle, golem };
 }
 function opponent(battle: Battle, card: CardId, team: Team, x: number, y: number) {
-  battle.players[team].hand[0] = card;
+  const slot = stageCard(battle, team, card);
   battle.players[team].elixir = 10;
-  expect(battle.play(team, 0, x, team === "blue" ? 22 : 10).ok).toBe(true);
+  expect(battle.play(team, slot, x, team === "blue" ? 22 : 10).ok).toBe(true);
   const target = battle.entities.filter((e) => e.team === team && e.card === card).at(-1)!;
   Object.assign(target, { x, y, deploy: 0, active: false, speed: 0,
     hp: 10000, maxHp: 10000 });
@@ -68,7 +69,7 @@ describe("archived Ice Golem", () => {
 
   it("hunts buildings, then damages and slows ground and air on death", () => {
     expect(CARD_MAP["ice-golem"]).toMatchObject({
-      cost: 2, count: 1, hp: 1260, damage: 87, speed: 0.75,
+      cost: 2, count: 1, hp: 1228, damage: 84, speed: 0.75,
       range: 0.75, interval: 2.5, rarity: "Rare", buildingsOnly: true,
     });
     expect(combatTraits({ card: "ice-golem" })).toMatchObject({
@@ -83,12 +84,12 @@ describe("archived Ice Golem", () => {
     expect(battle.entities.find((e) => e.id === golem.target)?.kind).toBe("tower");
     golem.hp = 1;
     damage(battle, golem, 1);
-    expect(knight.hp).toBe(10000 - 87);
-    expect(air.hp).toBe(10000 - 87);
+    expect(knight.hp).toBe(10000 - 84);
+    expect(air.hp).toBe(10000 - 84);
     expect(distant.hp).toBe(10000);
     expect(ally.hp).toBe(10000);
-    expect(knight.slow?.remaining).toBe(2);
-    expect(air.slow?.remaining).toBe(2);
+    expect(knight.slow?.remaining).toBe(2.5);
+    expect(air.slow?.remaining).toBe(2.5);
     expect(battle.areas.filter((area) => area.card === "ice-golem"))
       .toHaveLength(1);
     expect(battle.events.some((event) => event.type === "spell" &&
@@ -97,12 +98,12 @@ describe("archived Ice Golem", () => {
     expect(guest.areas.some((area) => area.card === "ice-golem")).toBe(true);
     distant.x = 4.7;
     battle.step();
-    expect(distant.slow?.remaining).toBeGreaterThan(1.9);
+    expect(distant.slow?.remaining).toBeCloseTo(2.5 - STEP);
     expect(distant.hp).toBe(10000);
-    for (let i = 0; i < 65; i++) battle.step();
+    for (let i = 0; i < 29; i++) battle.step();
     expect(battle.areas.some((area) => area.card === "ice-golem")).toBe(false);
-    expect(knight.slow?.remaining).toBeGreaterThan(1.5);
-    for (let i = 0; i < 60; i++) battle.step();
+    expect(knight.slow?.remaining).toBeCloseTo(2.5 - STEP);
+    for (let i = 0; i < 75; i++) battle.step();
     expect(knight.slow).toBeUndefined();
   });
 
@@ -122,7 +123,7 @@ describe("archived Ice Golem", () => {
     battle.step();
 
     expect(golem.hp).toBe(0);
-    expect(slowed.slow?.remaining).toBe(rules.slowDuration);
+    expect(slowed.slow?.remaining).toBe(2.5);
     expect(target.hp).toBe(initialHp);
     expect(slowed.pendingAttack?.target).toBe(target.id);
 
@@ -152,7 +153,7 @@ describe("archived Ice Golem", () => {
     expect(remaining(battle)).toBeUndefined();
     battle.step();
     expect(battle.entities.some((e) => e.card === "ice-golem")).toBe(false);
-    expect(remaining(battle)).toBe(rules.deathAreaDuration);
+    expect(remaining(battle)).toBe(1);
 
     const record = battle.exportReplay();
     const current = new Battle({ replay: record });
@@ -165,15 +166,13 @@ describe("archived Ice Golem", () => {
     expect(remaining(earlier)).toBe(rules.deathAreaDuration - STEP);
     battle.step();
     earlier.step();
-    expect(remaining(battle)).toBe(rules.deathAreaDuration - STEP);
-    while (battle.tick < 159) {
-      battle.step();
-      earlier.step();
-    }
-    expect(remaining(battle)).toBeGreaterThan(0);
-    expect(remaining(earlier)).toBeUndefined();
+    expect(remaining(battle)).toBe(1 - STEP);
+    while (battle.tick < 129) battle.step();
+    expect(remaining(battle)).toBeCloseTo(STEP);
     battle.step();
     expect(remaining(battle)).toBeUndefined();
+    while (earlier.tick < 159) earlier.step();
+    expect(remaining(earlier)).toBeUndefined();
   });
 
   it("starts a Fireball-born cloud with the same full lifetime", () => {
@@ -187,8 +186,8 @@ describe("archived Ice Golem", () => {
 
     expect(golem.hp).toBe(0);
     const cloud = battle.areas.find((area) => area.card === "ice-golem");
-    expect(cloud?.remaining).toBe(rules.deathAreaDuration);
+    expect(cloud?.remaining).toBe(1);
     battle.step();
-    expect(cloud?.remaining).toBe(rules.deathAreaDuration - STEP);
+    expect(cloud?.remaining).toBe(1 - STEP);
   });
 });

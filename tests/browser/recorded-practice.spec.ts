@@ -1,3 +1,4 @@
+import { CURRENT_RULES } from "../../src/game/match-pacing";
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import {
@@ -71,11 +72,13 @@ async function deploy(page: Page) {
   await expect
     .poll(async () => (await state(page)).intro.blocking, { timeout: 15000 })
     .toBe(false);
+  // Returning from practice restores Double Elixir, which starts at zero.
+  const affordableTroop = (current: { hand: CardId[]; elixir: number }) =>
+    current.hand.findIndex(id => CARD_MAP[id].kind === "troop" && CARD_MAP[id].cost <= current.elixir);
+  await expect.poll(async () => affordableTroop(await state(page)), { timeout: 20000 })
+    .toBeGreaterThanOrEqual(0);
   const current = await state(page);
-  const slot = current.hand.findIndex(
-    (id: CardId) =>
-      CARD_MAP[id].kind === "troop" && CARD_MAP[id].cost <= current.elixir,
-  );
+  const slot = affordableTroop(current);
   expect(slot).toBeGreaterThanOrEqual(0);
   await page.keyboard.press(String(slot + 1));
   await page.keyboard.press("Enter");
@@ -214,7 +217,7 @@ for (const red of [false, true])
         opponentType: "ai",
         playerName: before.name,
         replay: {
-          version: 66,
+          version: CURRENT_RULES,
           rulesFamily: "origin",
           mode: "training",
           deck: before.deck,

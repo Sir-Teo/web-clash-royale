@@ -31,6 +31,7 @@ describe("origin-16 projectile launch compatibility", () => {
         target.team,
         battle.entities,
         battle.areas,
+        battle.rulesVersion,
       );
       expect(predicted).toHaveLength(1);
       expect(predicted[0].step).toBe(observed.hitTick);

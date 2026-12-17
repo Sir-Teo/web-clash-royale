@@ -1,7 +1,8 @@
+import { canAfford, CURRENT_RULES } from "./match-pacing";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
-import { CARD_MAP } from "./cards";
+import { cardsForRules } from "./cards";
 import { deploymentRadius } from "./deployment";
-import { barrelFormation } from "./barrel-formation";
+import { barrelDeployTime, barrelFormation } from "./barrel-formation";
 import { attackReach, NATIVE_RANGE_RADIUS_FACTOR } from "./attack-range";
 import { nativeSightRange } from "./sight-range";
 import { primaryCandidateVisible } from "./primary-geometry";
@@ -12,6 +13,7 @@ import { approachingBuildingThreat } from "./building-investment";
 import barrel from "./goblin-barrel-data.json" with { type: "json" };
 
 interface BarrelContext {
+  rulesVersion?: number;
   team: Team;
   elixir: number;
   cost: number;
@@ -32,7 +34,7 @@ const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export function barrelTarget(context: BarrelContext): BarrelTarget | undefined {
   const { team, entities, projectiles, areas } = context;
   if (
-    context.elixir + 1e-6 < context.cost + 2 ||
+    !canAfford(context.elixir, context.cost + 2) ||
     approachingBuildingThreat(team, entities)
   )
     return;
@@ -46,7 +48,9 @@ export function barrelTarget(context: BarrelContext): BarrelTarget | undefined {
   const princesses = enemies.filter(
     (entity) => entity.kind === "tower" && !entity.king,
   );
-  const goblin = CARD_MAP.goblins,
+  const version = context.rulesVersion ?? CURRENT_RULES;
+  const cards = cardsForRules(version);
+  const goblin = cards.goblins,
     radius = deploymentRadius("goblins");
   const origin = { x: 9, y: team === "red" ? 2 : 30 };
   const choices: (BarrelTarget & {
@@ -70,7 +74,7 @@ export function barrelTarget(context: BarrelContext): BarrelTarget | undefined {
       )
     )
       continue;
-    const bodies = barrelFormation(point, team).map((position, index) => ({
+    const bodies = barrelFormation(point, team, version).map((position, index) => ({
       card: "goblins" as const,
       team,
       x: Math.max(0.6, Math.min(17.4, position.x)),
@@ -102,7 +106,7 @@ export function barrelTarget(context: BarrelContext): BarrelTarget | undefined {
     )
       continue;
     const travel = distance(origin, point) / barrel.speed;
-    const ready = travel + barrel.spawnDeployTime + goblin.interval;
+    const ready = travel + barrelDeployTime(version) + goblin.interval;
     if (context.remaining < ready) continue;
     const committed = healthPackets(target, projectiles, areas, entities, ready)
       .filter((packet) => packet.step <= impactSteps(ready))
@@ -156,7 +160,7 @@ export function barrelTarget(context: BarrelContext): BarrelTarget | undefined {
       if (
         enemy.damage <= 0 ||
         !enemy.active ||
-        (enemy.card !== "tower" && CARD_MAP[enemy.card].buildingsOnly)
+        (enemy.card !== "tower" && cards[enemy.card].buildingsOnly)
       )
         continue;
       const covered = bodies.filter(
@@ -165,13 +169,13 @@ export function barrelTarget(context: BarrelContext): BarrelTarget | undefined {
       ).length;
       if (covered) {
         // A single-target defender fires once; splash can threaten the group.
-        const splash = enemy.card !== "tower" && CARD_MAP[enemy.card].splash;
+        const splash = enemy.card !== "tower" && cards[enemy.card].splash;
         exposure += (enemy.damage / enemy.interval) * (splash ? covered : 1);
       }
     }
     const survivors = health <= goblin.damage ? 1 : 2;
     const budget = (barrel.spawnCount - survivors + 1) * goblin.hp;
-    if (exposure * (barrel.spawnDeployTime + goblin.interval) >= budget)
+    if (exposure * (barrelDeployTime(version) + goblin.interval) >= budget)
       continue;
     const score =
       target.kind === "tower" && health <= goblin.damage

@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { CARDS, STARTER_DECK } from "../../src/game/cards";
-import { expectedAnimations } from "./native-assets";
+import { waitForMatchArt } from "./native-assets";
 
 const deck = ["bandit", ...STARTER_DECK.filter((id) => id !== "arrows")];
 
@@ -16,7 +16,7 @@ test("Bandit selects and deploys from the desktop and phone hand", async ({ page
   await page.goto("/");
   const state = () => page.evaluate(() => (window as any).__arena?.state);
   await expect.poll(async () => (await state())?.loadedCards, { timeout: 60000 }).toBe(CARDS.length);
-  await expect.poll(async () => (await state()).loadedAnimations, { timeout: 60000 }).toBe(expectedAnimations);
+  await waitForMatchArt(page);
   await page.locator('#deck-preview [data-card-info="bandit"]').click();
   await expect(page.locator(".detail-art.native-card-ready text")).toHaveText(["3", "Bandit", "Level 11"]);
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();

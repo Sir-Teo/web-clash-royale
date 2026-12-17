@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { expectedAnimations, expectedCards } from "./native-assets";
+import { expectedCards } from "./native-assets";
 
 test("Rocket can be added to a deck and cast through the real battle controls", async ({
   page,
@@ -44,16 +44,13 @@ test("Rocket can be added to a deck and cast through the real battle controls", 
   await expect
     .poll(
       () =>
-        page.evaluate(
-          (animations) => {
-            const state = (window as any).__arena?.state;
-            return (
-              state?.loadedAnimations === animations &&
-              state.renderPending === false
-            );
-          },
-          expectedAnimations,
-        ),
+        page.evaluate(() => {
+          const state = (window as any).__arena?.state;
+          return (
+            state?.matchArt.missingAnimations.length === 0 &&
+            state.renderPending === false
+          );
+        }),
       { timeout: 60000 },
     )
     .toBe(true);
@@ -89,12 +86,23 @@ test("Rocket can be added to a deck and cast through the real battle controls", 
     )
     .toBe(1);
   await page.getByRole("button", { name: "Pause battle", exact: true }).click();
-  const held = await page.evaluate(
-    () => (window as any).__arena.state.projectileArtwork,
-  );
+  // The simulation may be a tick ahead of the paced renderer. Check the
+  // clock immediately, then compare art after the final paused paint.
+  const held = await page.evaluate(async () => {
+    const arena = (window as any).__arena;
+    const time = arena.time;
+    await new Promise(requestAnimationFrame);
+    return { time, artwork: arena.state.projectileArtwork };
+  });
+  expect(
+    held.artwork.some((p: any) => p.sprites[0]?.name === "projectile_rocket"),
+  ).toBe(true);
   await page.waitForTimeout(180);
   expect(
-    await page.evaluate(() => (window as any).__arena.state.projectileArtwork),
+    await page.evaluate(() => {
+      const arena = (window as any).__arena;
+      return { time: arena.time, artwork: arena.state.projectileArtwork };
+    }),
   ).toEqual(held);
   await page.screenshot({
     path: info.outputPath("rocket-real-battle.png"),

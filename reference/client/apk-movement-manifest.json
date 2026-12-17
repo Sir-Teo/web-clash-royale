@@ -1,0 +1,20 @@
+{
+  "version": "17.456.261206",
+  "split": "install_time_asset_pack.apk",
+  "fingerprintSha256": "d932955e24f2f9693abddc7864c2a4ebe5b932c47b0335982f11b95ad76b1e69",
+  "tables": {
+    "csv_logic/characters/prince.toml": {
+      "fingerprint": "4bd9389295be0889869300d2518fd98be65ceeaa",
+      "decodedSha256": "6e1f9c15a2065dffa44483997276577234485be9ba79155d96d008912e6d23ca"
+    },
+    "csv_logic/characters/dark_prince.toml": {
+      "fingerprint": "9170cccfc21dcaa0f34d5f2a377b10985524d908",
+      "decodedSha256": "58bab2047930ee1ebe796d94cbec143b3cb0f71a7288e2f13a9f6f1629e9fe3a"
+    },
+    "csv_logic/characters/battleram.toml": {
+      "fingerprint": "a8349d5298abe6948adefbf74664e1485fb2a426",
+      "decodedSha256": "8de7d289efe2e71591645c90bfe6183a89461a50ee0f179c3228b987b10c1d73"
+    }
+  },
+  "settingsSha256": "85d1ecd010938aa5a44a1293a6df20e464a74b6b85d4d2e50bc8c6b14db16898"
+}

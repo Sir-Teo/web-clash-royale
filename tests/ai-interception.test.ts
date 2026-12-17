@@ -123,7 +123,7 @@ describe("bounded melee interception forecast", () => {
     hog.deploy = 0.5;
     hog.rage = { remaining: 1 };
     const point = intercept(b, "mini-pekka", hog)!;
-    expect(point.y).toBeCloseTo(14 - hog.speed * (1 + 0.5 * 0.35));
+    expect(point.y).toBeCloseTo(14 - hog.speed * (1 + 0.5 * 0.30));
   });
   it("waits for a known Freeze area to release the attacker", () => {
     const { b, hog } = scene(14);

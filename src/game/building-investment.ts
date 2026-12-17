@@ -23,26 +23,16 @@ export function buildingSpellDanger(
   projectiles: readonly Projectile[],
   areas: readonly AreaEffect[],
 ) {
-  const distance = (other: Point) =>
-    Math.hypot(point.x - other.x, point.y - other.y);
-  return (
-    projectiles.some(
-      (projectile) =>
-        projectile.team !== team &&
-        !projectile.decorative &&
-        projectile.remaining >= 0 &&
-        projectile.splash > 0 &&
-        (projectile.damage > 0 || projectile.stun > 0) &&
-        distance({ x: projectile.tx, y: projectile.ty }) <=
-          projectile.splash + radius,
-    ) ||
-    areas.some(
-      (area) =>
-        area.team !== team &&
-        area.remaining > 0 &&
-        !freezeCastComplete(area) &&
-        ["freeze", "poison", "graveyard", "lightning"].includes(area.card) &&
-        distance(area) <= area.radius + radius,
-    )
-  );
+  for (const p of projectiles) {
+    if (p.team !== team && !p.decorative && p.remaining >= 0 && p.splash > 0 &&
+        (p.damage > 0 || p.stun > 0) &&
+        Math.hypot(point.x - p.tx, point.y - p.ty) <= p.splash + radius) return true;
+  }
+  for (const area of areas) {
+    if (area.team === team || area.remaining <= 0 || freezeCastComplete(area)) continue;
+    if ((area.card === "freeze" || area.card === "poison" ||
+         area.card === "graveyard" || area.card === "lightning") &&
+        Math.hypot(point.x - area.x, point.y - area.y) <= area.radius + radius) return true;
+  }
+  return false;
 }

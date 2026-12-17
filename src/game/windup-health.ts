@@ -1,3 +1,6 @@
+import { advanceDeploy, decayDamage } from "./building-clock";
+import { advanceAreaClock } from "./area-clock";
+import { spiritHealing, spiritPulseDue } from "./spirit-healing";
 import { CARD_MAP } from "./cards";
 import { canPauseAttack } from "./attack-stun";
 import { COMBAT_STEP, HEAL_PER_TICK, combatTraits } from "./combat";
@@ -100,7 +103,13 @@ function healthProjection(
           if (hp > 0 && !attacker.dash && !hidden) beforeStun = lightningData.stunDuration;
         }
       }
-      if (
+      if (area.card === "heal" && area.struck) {
+        if (spiritPulseDue(area, age) && hp > 0 && area.struck.includes(attacker.id)) {
+          if (collect) events.push({ step, damage: spiritHealing.amount, healing: true,
+            phase: -0.5, born: 0, order: areaIndex });
+          hp = Math.min(attacker.maxHp, hp + spiritHealing.amount);
+        }
+      } else if (
         (area.card === "poison" || area.card === "heal") &&
         age + 1e-8 >= (area.hitAt ?? 0)
       ) {
@@ -142,9 +151,7 @@ function healthProjection(
         )
           record(step, CARD_MAP.tornado.damage, -1, areaIndex);
       }
-      area.remaining = Math.max(0, area.remaining - COMBAT_STEP);
-      if (area.card !== "ice-golem" && area.remaining < 1e-8)
-        area.remaining = 0;
+      advanceAreaClock(area);
     });
     if (healing) {
       healing.remaining = Math.max(0, healing.remaining - COMBAT_STEP);
@@ -181,11 +188,11 @@ function healthProjection(
       }
       if (poisoned.remaining < 1e-8) poisoned = undefined;
     }
-    if (deploy > 0) deploy -= COMBAT_STEP;
+    if (deploy > 0) deploy = advanceDeploy(attacker, deploy);
     else if (attacker.lifetime)
       record(
         step,
-        (attacker.maxHp / attacker.lifetime) * COMBAT_STEP,
+        decayDamage(attacker, hp),
         0.5,
         -1,
         true,
@@ -198,7 +205,7 @@ function healthProjection(
       const packet = packets[cursor++];
       if (hp <= 0) continue;
       if (collect) events.push(packet);
-      hurt(packet.damage);
+      hurt(packet.damage, false, packet.bypassHidden);
       if (hp <= 0) continue;
       const shot = projectiles[packet.order];
       const push =

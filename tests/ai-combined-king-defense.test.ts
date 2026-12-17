@@ -90,7 +90,7 @@ describe("combined pending King damage", () => {
     (card) => {
       const { battle, king, spawn } = setup();
       for (const x of [8.5, 9.5]) spawn("lumberjack", x);
-      battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 50;
+      battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 48;
       battle.players.red.hand = ["rocket", card, "pekka", "pekka"];
       const target = areaSpellTarget(
         card,
@@ -323,7 +323,7 @@ describe("combined pending King damage", () => {
     ({ remaining, expected }) => {
       const { battle, spawn } = setup();
       for (const x of [8.5, 9.5]) spawn("lumberjack", x, 4.5, remaining);
-      battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 50;
+      battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 48;
       battle.players.red.hand = ["zap", "freeze", "pekka", "pekka"];
       think(battle);
       expect(battle.actions.at(-1)?.card).toBe(expected);
@@ -351,7 +351,7 @@ describe("combined pending King damage", () => {
       const { battle, king, spawn, forecast } = setup();
       for (const x of [8.5, 9.5]) spawn("lumberjack", x);
       const enemy = battle.entities.find((e) => e.team === "blue" && e.king)!;
-      enemy.hp = 50;
+      enemy.hp = 48;
       battle.projectiles.push({
         id: 900,
         team: "red",
@@ -439,7 +439,7 @@ describe("combined pending King damage", () => {
       for (const e of b.entities) e.active = false;
       const king = b.entities.find((e) => e.team === "red" && e.king)!;
       Object.assign(king, { hp: 300, active: true, cooldown: 3 });
-      b.entities.find((e) => e.team === "blue" && e.king)!.hp = 50;
+      b.entities.find((e) => e.team === "blue" && e.king)!.hp = 48;
       if (card === "split") {
         b.entities = b.entities.filter((e) => !(e.team === "red" && !e.king));
         b.players.blue.crowns = 2;
@@ -466,7 +466,7 @@ describe("combined pending King damage", () => {
           .filter((a) => a.team === "red")
           .map((a) => ({ card: a.card, tick: a.tick })),
       ).toEqual([{ card: spell, tick: 74 }]);
-      expect(king.hp).toBe(card === "split" ? 82 : 300);
+      expect(king.hp).toBe(card === "split" ? 83 : 300);
       expect(b.winner).toBeNull();
     },
   );

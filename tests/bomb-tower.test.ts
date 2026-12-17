@@ -1,8 +1,9 @@
+import { archivedBattle } from "./helpers/archived-battle";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Battle, STEP } from "../src/game/engine";
-import { CARD_MAP, CARDS, STARTER_DECK } from "../src/game/cards";
+import { cardsForRules, CARDS, STARTER_DECK } from "../src/game/cards";
 import { combatTraits } from "../src/game/combat";
 import { projectileArt } from "../src/render/projectiles";
 import { deathEffect, impactEffect, launchEffect, destructionPlan } from "../src/render/destruction";
@@ -13,7 +14,7 @@ const json = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 const hash = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex");
 const deck = ["bomb-tower", ...STARTER_DECK.filter((id) => id !== "arrows")];
 function game() {
-  const battle = new Battle({ seed: 22, ai: false, deck, enemyDeck: deck });
+  const battle = archivedBattle(78, { seed: 22, ai: false, deck, enemyDeck: deck });
   for (const tower of battle.entities) tower.active = false;
   battle.players.blue.hand[0] = "bomb-tower";
   battle.players.blue.elixir = 10;
@@ -43,10 +44,10 @@ describe("archived Bomb Tower", () => {
       splash: 1.5, attachedCharacter: "Bomber", attachedCharacterHeight: 3.2,
       deathEffect: "BombTower_die", hitEffect: "BombTower_projectile_hit" });
     expect(CARDS).toHaveLength(74);
-    expect(CARD_MAP["bomb-tower"]).toMatchObject({ kind: "building", rarity: "Rare",
-      cost: 5, hp: 2432, damage: 256, range: 6, interval: 1.6,
+    expect(cardsForRules(78)["bomb-tower"]).toMatchObject({ kind: "building", rarity: "Rare",
+      cost: 4, hp: 2432, damage: 256, range: 6, interval: 1.6,
       lifetime: 40, splash: 1.5 });
-    expect(combatTraits({ card: "bomb-tower" })).toMatchObject({ source: "BombTower",
+    expect(combatTraits({ card: "bomb-tower" }, 78)).toMatchObject({ source: "BombTower",
       windup: 0.5, projectile: { source: "BombTowerProjectile",
         speed: 500 / 60, homing: false, gravity: 200 } });
     const sprite = json("public/assets/buildings/bomb-tower.json");

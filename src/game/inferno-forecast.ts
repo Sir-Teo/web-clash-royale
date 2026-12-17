@@ -1,3 +1,4 @@
+import { CURRENT_RULES } from "./match-pacing";
 import { attackReach } from "./attack-range";
 import { COMBAT_STEP } from "./combat";
 import type { AreaEffect, Entity, Point } from "./engine";
@@ -20,7 +21,7 @@ export function infernoKingPackets(
   order: number,
   health: WindupHealthEvaluator,
   proposed?: Point,
-  version = 23,
+  version = CURRENT_RULES,
 ): DamagePacket[] {
   const card = attacker.card;
   const lock = attacker.inferno;
@@ -32,7 +33,7 @@ export function infernoKingPackets(
   )
     return [];
   const clouds = currentAttackAreas(king, areas, proposed);
-  const frames = projectAreaFrames(attacker, clouds, 60);
+  const frames = projectAreaFrames(attacker, clouds, 60, undefined, version);
   const statuses = health(
     attacker,
     frames,
@@ -59,6 +60,7 @@ export function infernoKingPackets(
         COMBAT_STEP,
         frame.boost >= 1e-8,
         Math.max(frame.slow, shotSlow) >= 1e-8,
+        version,
       );
     } else {
       const source = infernoProfile(card);
@@ -80,7 +82,7 @@ export function infernoKingPackets(
       clock.hitTimer += attacker.interval;
       packets.push({
         step: index + 1,
-        damage: infernoDamage(card, clock.stage),
+        damage: infernoDamage(card, clock.stage, version),
         phase: 0.75,
         born: 0,
         order,

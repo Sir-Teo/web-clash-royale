@@ -114,3 +114,40 @@
   width: var(--elixir-rate-width);
   height: 38px;
 }
+
+#opponent-elixir {
+  display: none;
+}
+.in-replay #opponent-elixir {
+  display: flex;
+  align-items: center;
+  margin-top: 1px;
+  width: 100px;
+  max-width: 100%;
+  isolation: isolate;
+}
+#opponent-elixir strong {
+  display: grid;
+  place-items: center;
+  flex: 0 0 19px;
+  height: 19px;
+  border-radius: 50%;
+  border: 1px solid #ffcaff;
+  background: linear-gradient(#f06af7, #8d20c3);
+  box-shadow: 0 1px 2px #230533;
+  color: white;
+  font: 10px/1 "Supercell Magic", sans-serif;
+  text-shadow: 0 1px 2px #410854;
+}
+#opponent-elixir i {
+  flex: 1;
+  height: 10px;
+  z-index: -1;
+  margin-left: -3px;
+  border-radius: 0 4px 4px 0;
+  border: 1px solid #301444;
+  background:
+    repeating-linear-gradient(to right, transparent 0 calc(10% - 1px), #2c104580 calc(10% - 1px) 10%),
+    linear-gradient(#ffafff, #ec4afa 42%, #9d24d1) left / var(--fill, 50%) 100% no-repeat,
+    #221032db;
+}

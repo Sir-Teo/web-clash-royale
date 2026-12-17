@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import sharp from "sharp";
-import { expectedAnimations } from "./native-assets";
+import { expectedAnimations, waitForMatchArt } from "./native-assets";
 
 test.use({
   viewport: { width: 390, height: 844 },
@@ -13,11 +13,9 @@ const state = (page: Page) =>
   page.evaluate(() => (window as any).__arenaProfile?.state);
 async function ready(page: Page, path: string) {
   await page.goto(path);
-  await expect
-    .poll(async () => (await state(page))?.loadedAnimations, {
-      timeout: 120000,
-    })
-    .toBe(expectedAnimations);
+  await expect.poll(async () => (await state(page))?.loadedAnimations, {
+    timeout: 120000,
+  }).toBe(expectedAnimations);
   await expect
     .poll(async () => (await state(page))?.ready, { timeout: 120000 })
     .toBe(true);
@@ -123,13 +121,7 @@ test("keeps a real phone battle, input, pause and result responsive at its prese
     ),
   );
   await page.goto("/");
-  await expect
-    .poll(
-      () =>
-        page.evaluate(() => (window as any).__arena?.state.loadedAnimations),
-      { timeout: 120000 },
-    )
-    .toBe(expectedAnimations);
+  await waitForMatchArt(page);
   await page.locator("#battle-button").click();
   await expect
     .poll(

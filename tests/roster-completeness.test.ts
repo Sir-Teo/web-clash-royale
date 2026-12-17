@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { csvRows } from "../scripts/lib/csv.mjs";
-import { CARDS } from "../src/game/cards";
+import { ARCHIVED_CARD_MAP, CARDS } from "../src/game/cards";
 
 const portraits = JSON.parse(
   readFileSync("public/assets/ui/cards/cards.json", "utf8"),
@@ -37,7 +37,8 @@ describe("archived 1.8.1 card roster", () => {
       ]),
     );
     const mismatches: string[] = [];
-    for (const card of CARDS) {
+    for (const { id } of CARDS) {
+      const card = ARCHIVED_CARD_MAP[id];
       const { table, row } = portraits[card.id];
       const archived = source[table][row];
       for (const [field, actual, expected] of [

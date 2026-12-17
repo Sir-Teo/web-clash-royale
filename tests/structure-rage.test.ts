@@ -1,3 +1,4 @@
+import { archivedBattle } from "./helpers/archived-battle";
 import { describe, expect, it } from "vitest";
 import { Battle, STEP, type Team } from "../src/game/engine";
 import type { CardId } from "../src/game/cards";
@@ -8,7 +9,7 @@ import { perspective, snapshot } from "../src/network/perspective";
 const deck: CardId[] = [
   "rage", "tombstone", "tesla", "cannon", "elixir-collector", "giant", "knight", "archers",
 ];
-const battle = (seed: number) => new Battle({ seed, ai: false, deck, enemyDeck: deck });
+const battle = (seed: number) => archivedBattle(77, { seed, ai: false, deck, enemyDeck: deck });
 const advance = (world: Battle, tick: number) => {
   for (let i = world.tick; i < tick; i++) world.step();
   expect(world.tick).toBe(tick);
@@ -27,7 +28,7 @@ describe("Structure speed effects", () => {
     const giant = world.entities.find((e) => e.card === "giant")!;
     expect(tower.pendingAttack?.target).toBe(giant.id);
     play(world, "blue", "rage", 23);
-    const forecast = projectTornadoWindup(tower, giant, world.areas);
+    const forecast = projectTornadoWindup(tower, giant, world.areas, undefined, undefined, undefined, 77);
     const cooldown = cannon.cooldown;
     const hp = cannon.hp;
     world.step();
@@ -62,7 +63,8 @@ describe("Structure speed effects", () => {
   ] as const)("advances the $card production pulse but not its lifetime", ({
     card, seed, deployAt, rageAt, boosted, historical,
   }) => {
-    const world = battle(seed);
+    // Both sides of this historical comparison require identical opening hands.
+    const world = new Battle({ replay: { ...battle(seed).exportReplay(), version: 67 } });
     advance(world, deployAt);
     play(world, "blue", card, 22);
     advance(world, rageAt);
@@ -99,7 +101,8 @@ describe("Structure speed effects", () => {
 
   it("slows Collector production after a legal Ice Wizard hit without slowing its decay", () => {
     const enemyDeck = deck.map((card) => card === "cannon" ? "ice-wizard" : card);
-    const world = new Battle({ seed: 9, ai: false, deck, enemyDeck });
+    const initial = new Battle({ seed: 9, ai: false, deck, enemyDeck });
+    const world = new Battle({ replay: { ...initial.exportReplay(), version: 67 } });
     advance(world, 85);
     play(world, "blue", "elixir-collector", 18);
     play(world, "red", "ice-wizard", 14);

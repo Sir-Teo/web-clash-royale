@@ -66,7 +66,9 @@ const expectedAnimations = JSON.parse(
 await page.waitForFunction(
   ({ count, stress }) => {
     const state = (stress ? window.__arenaProfile : window.__arena).state;
-    return state.loadedAnimations === count && (!stress || state.ready);
+    return stress
+      ? state.loadedAnimations === count && state.ready
+      : !state.matchArt.missingAnimations.length && !state.matchArt.missingBuildings.length;
   },
   { count: expectedAnimations, stress },
   { timeout: 120000 },

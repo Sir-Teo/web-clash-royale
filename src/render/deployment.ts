@@ -1,9 +1,10 @@
 import * as T from "three";
-import { CARD_MAP } from "../game/cards";
+import { CURRENT_RULES } from "../game/match-pacing";
+import { CARD_MAP, cardsForRules } from "../game/cards";
 import type { CardId } from "../game/cards";
 import { entityVisualHeight } from "../game/battle-core";
 import type { Point } from "../game/engine";
-import { deploymentPositions, goblinGangCharacter } from "../game/deployment";
+import { deployedBody, deploymentPositions, goblinGangCharacter } from "../game/deployment";
 import type { DeploymentYBounds } from "../game/placement-bounds";
 import { troopModel } from "./models";
 import { SpriteLibrary } from "./sprites";
@@ -12,6 +13,7 @@ import type { AnimatedSprite, SpriteState } from "./sprites";
 export class DeploymentPreview {
   readonly object = new T.Group();
   private card: CardId | null = null;
+  private version = CURRENT_RULES;
   private units: {
     object: T.Group;
     sprite?: AnimatedSprite;
@@ -30,21 +32,21 @@ export class DeploymentPreview {
   get count() {
     return this.units.length;
   }
-  show(id: CardId, point: Point, valid: boolean, rulesVersion = 22, armyViewMirrored?: true, yBounds?: DeploymentYBounds) {
-    if (this.card !== id) {
+  show(id: CardId, point: Point, valid: boolean, rulesVersion = CURRENT_RULES, armyViewMirrored?: true, yBounds?: DeploymentYBounds) {
+    const points = deploymentPositions(id, point, "blue", undefined, rulesVersion, armyViewMirrored, yBounds);
+    if (this.card !== id || this.version !== rulesVersion || this.units.length !== points.length) {
       this.clear();
       this.card = id;
-      const card = CARD_MAP[id],
+      this.version = rulesVersion;
+      const cards = cardsForRules(rulesVersion);
+      const card = cards[id],
         materialCopies = new Map<T.Material, T.Material>();
-      for (let i = 0; i < card.count; i++) {
-        const body = id === "goblin-gang" ? goblinGangCharacter(i) : id;
+      for (let i = 0; i < points.length; i++) {
+        const body = id === "goblin-gang" ? goblinGangCharacter(i, rulesVersion) : deployedBody(id, rulesVersion);
         let object: T.Group, sprite: AnimatedSprite | undefined;
         if (card.kind === "building") object = this.building(id);
         else {
-          sprite = this.library.make(
-            body === "dark-prince" ? "dark-prince-shield" :
-            body === "guards" ? "guards-shield" : body,
-          ) ?? undefined;
+          sprite = this.library.make(body, true) ?? undefined;
           object = sprite ? new T.Group() : troopModel(body, "blue").group;
           if (sprite) object.add(sprite.mesh);
           else object.rotation.y = Math.PI;
@@ -80,11 +82,12 @@ export class DeploymentPreview {
           state: {
             id: i,
             card: body,
+            squadSlot: body === "three-musketeers" ? i : undefined,
             team: "blue",
             x: 0,
             y: 0,
             attack: 0,
-            interval: CARD_MAP[body].interval,
+            interval: cards[body].interval,
             move: 0,
             deploy: 0,
           },
@@ -92,11 +95,10 @@ export class DeploymentPreview {
       }
     }
     this.object.visible = true;
-    const points = deploymentPositions(id, point, "blue", undefined, rulesVersion, armyViewMirrored, yBounds);
     this.units.forEach((unit, i) => {
       unit.object.position.set(
         points[i].x - 9,
-        entityVisualHeight({ card: id, air: !!CARD_MAP[id].air }),
+        entityVisualHeight({ card: id, air: !!CARD_MAP[id].air }, rulesVersion),
         points[i].y - 16,
       );
       Object.assign(unit.state, points[i]);
@@ -118,7 +120,7 @@ export class DeploymentPreview {
           time,
           camera,
         );
-      else if (CARD_MAP[unit.state.card as CardId].kind === "building")
+      else if (cardsForRules(this.version)[unit.state.card as CardId].kind === "building")
         unit.object.traverse((o) => {
           if (o.userData.billboard) o.quaternion.copy(camera.quaternion);
         });

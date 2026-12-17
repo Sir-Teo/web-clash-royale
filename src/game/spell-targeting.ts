@@ -1,14 +1,18 @@
-import { projectileCrownDamage } from "./crown-damage";
+import { CURRENT_RULES } from "./match-pacing";
+import {
+  directHit,
+  directSpellDuration,
+  directWaves,
+  waveGap,
+} from "./direct-spells";
 import { aiBodyValue } from "./ai-body-value";
-import { CARD_MAP, type CardId } from "./cards";
+import { CARD_MAP, cardsForRules, type CardId } from "./cards";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
-import { directSpellFlight } from "./combat";
 import { impactSteps } from "./projectile-impacts";
 import { createSpellPullPaths } from "./spell-pull-paths";
 import { createSpellApproachPaths } from "./spell-approach-paths";
 import { createWindupHealth } from "./windup-health";
 import type { WindupHealthFrame } from "./tornado-pull";
-import rocket from "./rocket-data.json" with { type: "json" };
 import { createKingSpellRace, kingRacePriority } from "./king-damage";
 import type { MatchFinisher } from "./match-finisher";
 import { lightningSpellTarget } from "./lightning-targeting";
@@ -68,6 +72,25 @@ export function spellCandidatePoints(
   return [...points.values()];
 }
 
+function waveDamage(packet: number, shield: number, hits: number) {
+  if (shield <= 0 || packet <= 0) return packet * hits;
+  return (
+    Math.min(shield, packet * hits) +
+    Math.max(0, hits - Math.ceil(shield / packet)) * packet
+  );
+}
+
+function troopValue(
+  damage: number,
+  hp: number,
+  max: number,
+  cost: number,
+  defense: number,
+) {
+  const removal = hp > 1e-6 && hp <= damage + 1e-6 ? 0.35 : 0;
+  return cost * Math.min(1, Math.min(damage, hp) / max + removal) * defense;
+}
+
 /** Current positions plus known Tornado pulls; no simulation or random draws.
  * Unit value is measured per body (so swarms aren't counted as whole cards).
  * A pending friendly blast reserves damage at its fixed destination.
@@ -81,7 +104,7 @@ export function damageSpellTarget(
   cost = CARD_MAP[card].cost,
   kingDeadline = Infinity,
   finisher?: MatchFinisher,
-  rulesVersion = 56,
+  rulesVersion = CURRENT_RULES,
 ): SpellTarget | undefined {
   if (card === "log")
     return logSpellTarget(
@@ -103,9 +126,10 @@ export function damageSpellTarget(
       cost,
       kingDeadline,
       finisher,
+      rulesVersion,
     );
   if (!isDamageSpell(card)) return;
-  const rules = CARD_MAP[card],
+  const rules = cardsForRules(rulesVersion)[card],
     radius = rules.radius!;
   const enemies: Entity[] = [];
   let enemyKing: Entity | undefined;
@@ -134,10 +158,20 @@ export function damageSpellTarget(
   if (enemies.length === 0) return;
   const race =
     !finisher && Number.isFinite(kingDeadline) && enemyKing
-      ? createKingSpellRace(card, team, enemyKing, projectiles, areas, entities)
+      ? createKingSpellRace(
+          card,
+          team,
+          enemyKing,
+          projectiles,
+          areas,
+          entities,
+          rulesVersion,
+        )
       : undefined;
+  const waves = directWaves(card, rulesVersion);
+  const gap = waves > 1 ? impactSteps(waveGap(rulesVersion)) : 0;
   const castStep = (point: Point) =>
-    impactSteps(directSpellFlight(card, team, point).duration);
+    impactSteps(directSpellDuration(card, team, point, rulesVersion));
   let hasTornado = false;
   for (let i = 0; i < areas.length; i++) {
     if (areas[i].card === "tornado" && areas[i].remaining > 0) {
@@ -151,7 +185,10 @@ export function damageSpellTarget(
     | ReturnType<typeof createSpellPullPaths>
     | ReturnType<typeof createSpellApproachPaths>;
   if (hasTornado || hasApproachRunner) {
-    const pathSteps = castStep({ x: 0.5, y: team === "red" ? 31.3 : 0.7 }) + 3;
+    const pathSteps =
+      castStep({ x: 0.5, y: team === "red" ? 31.3 : 0.7 }) +
+      (waves - 1) * gap +
+      3;
     motionPath =
       (hasTornado ? createSpellPullPaths(areas, pathSteps) : undefined) ??
       (hasApproachRunner
@@ -165,7 +202,6 @@ export function damageSpellTarget(
     areas,
     motionPath,
   );
-  const crownFraction = card === "rocket" ? rocket.crownTowerDamageFraction : 0.4;
   const isRed = team === "red";
   const targetEntities: Entity[] = [];
   const evaluated: {
@@ -174,6 +210,7 @@ export function damageSpellTarget(
     y: number;
     path: readonly Point[] | undefined;
     survival: readonly WindupHealthFrame[] | undefined;
+    waveValues?: number[];
     radiusSq: number;
     value: number;
     penalty: number;
@@ -205,12 +242,13 @@ export function damageSpellTarget(
         survival = health.survival(e, motionPath.frames(e)!, areas);
       }
     }
-    const packet = projectileCrownDamage(card, e, rules.damage, crownFraction);
-    const damage = shield > 0 ? Math.min(shield, packet) : packet;
+    const packet = directHit(rules, e, rulesVersion);
+    const damage = waveDamage(packet, shield, waves);
     const r = radius + e.radius;
     targetEntities.push(e);
     if (e.kind === "tower") {
-      const value = hp <= damage + 1e-6 ? 0 : (Math.min(damage, hp) / e.maxHp) * 2;
+      const value =
+        hp <= damage + 1e-6 ? 0 : (Math.min(damage, hp) / e.maxHp) * 2;
       const lethal = hp > 1e-6 && hp <= damage + 1e-6;
       totalMaxValue += value;
       if (lethal) hasAnyLethal = true;
@@ -226,16 +264,27 @@ export function damageSpellTarget(
         lethal,
       });
     } else {
-      const bodyCost = aiBodyValue(e);
-      const removal = hp > 1e-6 && hp <= damage + 1e-6 ? 0.35 : 0;
+      const bodyCost = aiBodyValue(e, rulesVersion);
       const defense = (isRed ? e.y < 15 : e.y > 17) ? 1.2 : 1;
-      const value =
-        bodyCost *
-        Math.min(
-          1,
-          Math.min(damage, hp) / (e.maxHp + (e.maxShield ?? 0)) + removal,
-        ) *
-        defense;
+      const max = e.maxHp + (e.maxShield ?? 0);
+      const value = troopValue(damage, hp, max, bodyCost, defense);
+      // Only moving troops can take a partial volley. Reuse their shield
+      // and kill values across all candidate centers.
+      let waveValues: number[] | undefined;
+      if (path && waves > 1) {
+        waveValues = [0];
+        for (let n = 1; n < waves; n++)
+          waveValues.push(
+            troopValue(
+              waveDamage(packet, shield, n),
+              hp,
+              max,
+              bodyCost,
+              defense,
+            ),
+          );
+        waveValues.push(value);
+      }
       totalMaxValue += value;
       evaluated.push({
         entity: e,
@@ -245,6 +294,7 @@ export function damageSpellTarget(
         survival,
         radiusSq: r * r,
         value,
+        waveValues,
         penalty: 0,
         lethal: false,
       });
@@ -258,7 +308,13 @@ export function damageSpellTarget(
       let point: Point = entity;
       if (path)
         for (let i = 0; i < 6; i++) {
-          const next = path[Math.min(castStep(point), path.length) - 1];
+          const next =
+            path[
+              Math.min(
+                castStep(point) + Math.floor(waves / 2) * gap,
+                path.length,
+              ) - 1
+            ];
           if (Math.hypot(next.x - point.x, next.y - point.y) < 1e-6) break;
           point = next;
         }
@@ -290,6 +346,22 @@ export function damageSpellTarget(
       const stepIdx = step - 1;
       for (let ti = 0; ti < evalLen; ti++) {
         const target = evaluated[ti];
+        if (target.waveValues) {
+          let hits = 0;
+          for (let wave = 0; wave < waves; wave++) {
+            const index = stepIdx + wave * gap;
+            const position = target.path![index];
+            const dx = px - position.x,
+              dy = py - position.y;
+            if (
+              dx * dx + dy * dy < target.radiusSq &&
+              target.survival?.[index]?.afterAlive !== false
+            )
+              hits++;
+          }
+          value += target.waveValues[hits];
+          continue;
+        }
         const position = target.path?.[stepIdx] ?? target.entity;
         const dx = px - position.x;
         const dy = py - position.y;

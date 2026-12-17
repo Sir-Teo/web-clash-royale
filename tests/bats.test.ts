@@ -24,7 +24,7 @@ describe("archived Bats", () => {
       loopingFilter: "filter_wiggle",
     });
     expect(CARD_MAP.bats).toMatchObject({
-      hp: 83, damage: 83, cost: 2, count: 5,
+      hp: 81, damage: 81, cost: 2, count: 5,
       air: true, hitsAir: true, range: 1.2,
     });
     const model = json("public/assets/animations/manifest.json").files

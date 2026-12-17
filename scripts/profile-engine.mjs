@@ -6,8 +6,9 @@ import { fileURLToPath } from "node:url";
 
 const collisionsOnly = process.argv.includes("--collisions");
 const fullMatches = process.argv.includes("--matches");
-if (collisionsOnly && fullMatches)
-  throw new Error("Choose either --collisions or --matches");
+const projectilesOnly = process.argv.includes("--projectiles");
+if ([collisionsOnly, fullMatches, projectilesOnly].filter(Boolean).length > 1)
+  throw new Error("Choose one of --collisions, --matches or --projectiles");
 const reference = process.argv
   .find((arg) => arg.startsWith("--reference="))
   ?.slice(12);
@@ -19,7 +20,9 @@ const digest = (battle) =>
 
 const output = await build({
   stdin: {
-    contents: `
+    contents: projectilesOnly
+      ? 'export { projectileDamagePackets } from "./src/game/projectile-impacts";'
+      : `
       export { Battle } from "./src/game/engine";
       export { CARD_MAP } from "./src/game/cards";
       export { SOLO_OPPONENTS } from "./src/game/opponents";
@@ -54,9 +57,8 @@ const output = await build({
     : {}),
 });
 const source = Buffer.from(output.outputFiles[0].contents).toString("base64");
-const { Battle, CARD_MAP, SOLO_OPPONENTS } = await import(
-  `data:text/javascript;base64,${source}`
-);
+const { Battle, CARD_MAP, SOLO_OPPONENTS, projectileDamagePackets } =
+  await import(`data:text/javascript;base64,${source}`);
 
 function makeBattle() {
   const battle = new Battle({ seed: 12, ai: false });
@@ -138,7 +140,6 @@ function measureMatches() {
           const card = hand[slot];
           const offensiveSpell =
             CARD_MAP[card].kind === "spell" &&
-            card !== "heal" &&
             card !== "rage" &&
             card !== "clone" &&
             card !== "log";
@@ -172,15 +173,107 @@ function measureMatches() {
   };
 }
 
-const run = fullMatches ? measureMatches : () => measure(300);
-for (let i = 0; i < 3; i++) run();
-const samples = Array.from({ length: 9 }, run);
+// Fixed inputs keep geometry comparable across changes to card balance.
+function projectileProfile() {
+  const scenarios = [];
+  let state = 23239;
+  const rand = () =>
+    (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < 4096; i++) {
+    const x = 3 + rand() * 12,
+      y = 10 + rand() * 12;
+    const dx = rand() * 2 - 1,
+      dy = Math.sqrt(1 - dx * dx) * (i % 2 ? 1 : -1);
+    const axe = !!(i & 2),
+      returning = axe && !!(i & 4),
+      r = axe ? 1 : 1.8;
+    const dist = rand() * 7;
+    // Every ninth target lies on the tangent before floating-point rounding.
+    const side = i % 9 === 0 ? r + 0.5 : rand() * 8 - 4;
+    const target = {
+      id: 5,
+      x: x + dx * dist - dy * side,
+      y: y + dy * dist + dx * side,
+      team: "red",
+      kind: "troop",
+      radius: 0.5,
+      hp: 500,
+      air: i % 8 === 0,
+    };
+    const path =
+      i % 5
+        ? undefined
+        : Array.from({ length: 100 }, (_, k) => ({
+            x: target.x + k * 0.025,
+            y: target.y - k * 0.018,
+          }));
+    const shot = {
+      id: 1,
+      team: "blue",
+      style: axe ? "executioner" : "bowler",
+      speed: axe ? 550 / 60 : 170 / 60,
+      x,
+      y,
+      tx: returning ? x : x + 7 * dx,
+      ty: returning ? y : y + 7 * dy,
+      flight: {
+        x: x + dx * (returning ? 6 : 1),
+        y: y + dy * (returning ? 6 : 1),
+      },
+      air: axe,
+      remaining: 2,
+      damage: axe ? 179 : 289,
+      rollHits: i % 7 ? [] : [5],
+      returning,
+    };
+    scenarios.push([target, [shot], undefined, path]);
+  }
+
+  const hash = createHash("sha256");
+  let packets = 0;
+  for (const scenario of scenarios) {
+    const result = projectileDamagePackets(...scenario);
+    hash.update(JSON.stringify(result));
+    packets += result.length;
+  }
+  const passes = 3;
+  return {
+    info: {
+      scenarios: scenarios.length,
+      packets,
+      passes,
+      packetsSha256: hash.digest("hex"),
+    },
+    run() {
+      let total = 0;
+      const start = performance.now();
+      for (let pass = 0; pass < passes; pass++)
+        for (const scenario of scenarios)
+          total += projectileDamagePackets(...scenario).length;
+      const elapsed = performance.now() - start;
+      if (total !== packets * passes)
+        throw new Error("Projectile packet count changed during benchmark");
+      return { ms: Number(elapsed.toFixed(3)) };
+    },
+  };
+}
+const profile = projectilesOnly ? projectileProfile() : null;
+const run = profile?.run ?? (fullMatches ? measureMatches : () => measure(300));
+const warmups = profile ? 6 : 3;
+for (let i = 0; i < warmups; i++) run();
+const samples = Array.from({ length: profile ? 27 : 9 }, run);
 console.log(
   JSON.stringify(
     {
-      mode: fullMatches ? "matches" : collisionsOnly ? "collisions" : "battle",
+      mode: profile
+        ? "projectiles"
+        : fullMatches
+          ? "matches"
+          : collisionsOnly
+            ? "collisions"
+            : "battle",
       source: reference ?? "worktree",
-      ...(fullMatches ? {} : { steps: 300 }),
+      ...(profile?.info ?? (fullMatches ? {} : { steps: 300 })),
       samples,
       medianMs: samples.map((s) => s.ms).sort((a, b) => a - b)[
         samples.length >> 1

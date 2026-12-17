@@ -1,0 +1,143 @@
+{
+  "version": "17.456.261206",
+  "split": "install_time_asset_pack.apk",
+  "fingerprintSha256": "d932955e24f2f9693abddc7864c2a4ebe5b932c47b0335982f11b95ad76b1e69",
+  "tables": {
+    "csv_logic/spells_characters_base.csv": {
+      "fingerprint": "e70a62a2a91224e3b2b1edff03e29956760484fd",
+      "decodedSha256": "c407534e77c20dfae514e1b5afe1a860d86f5c3245303414ade58d5479fba3ea"
+    },
+    "csv_logic/spells_buildings_base.csv": {
+      "fingerprint": "937cdd8cd26bad17cad8ba281f9e715120e69f25",
+      "decodedSha256": "71a61cdd37e61b94a35c1e546b7a660c4b547ecc091858ae22fb7bf18b8fc27e"
+    },
+    "csv_logic/spells_other_base.csv": {
+      "fingerprint": "12920d259d1f7a160ded0dc984d6e7060d67de2b",
+      "decodedSha256": "ec253c408fb6daf7e386a9d7b27a8c68c7249acbb5e4b1c1eb7d489b7c2c4eed"
+    },
+    "csv_logic/spells_characters.toml": {
+      "fingerprint": "046db46a9df7c72cd895afb1ecc70cb3cd07569a",
+      "decodedSha256": "8af08b25c8a667382356d717d62c241d7fa7ec21cf0abf1b4c8b846cd73fa46c"
+    },
+    "csv_logic/rarities.csv": {
+      "fingerprint": "b5b5d6b58b00f7070e8f5709ce0a99a5ad9b038b",
+      "decodedSha256": "33a3d7c8d8f6a2a050b5517da645ec7a331439fe46fe14f34534f6747db92dc6"
+    },
+    "csv_logic/spells_other.toml": {
+      "fingerprint": "1bc5fbd86afb96716054b277a78ee4c954dcf6ca",
+      "decodedSha256": "71caaa7d93ee376af750741c147cd444cddc74c77a6e452ea8451bfe7a61d440"
+    },
+    "csv_logic/characters/goblinbarrelspell.toml": {
+      "fingerprint": "932c14bd1459314fbe444924dbe6e5e7d2d05048",
+      "decodedSha256": "bfba789cea9b5edb2050fc24023d2e2a779fee0cd06c52568b6874c658904294"
+    },
+    "csv_logic/characters/goblin.toml": {
+      "fingerprint": "9cd3c2d12d785f40afabab502fc76a4b4ebc99e7",
+      "decodedSha256": "09ab2dd168be451b76720c4535642f365eafd7f403ef632f331a5a783c2f5594"
+    },
+    "csv_logic/characters/barbarian.toml": {
+      "fingerprint": "d364469d18b9083331341e5c8b88142a4d74e738",
+      "decodedSha256": "4ddd98cf69f82575fcaf9da28a0880cb1d520bf7e9f2728012cd2f6beaa5ee8e"
+    },
+    "csv_logic/characters/bomber.toml": {
+      "fingerprint": "bbcfd04535a967ee9cc58ca69a3bdc05adc876d9",
+      "decodedSha256": "3cb2264e78b25fb38cd17ab484532c3e27cb018ff09ed9257660fe7d685e7f65"
+    },
+    "csv_logic/characters/firespirits.toml": {
+      "fingerprint": "b65285bc7211dd6a2e6170ad1f6ca94d17f7c5bd",
+      "decodedSha256": "b89710215557fea0e49ff1849d3e8d45edc8a81dc80dc69bed1129a4233c9df9"
+    },
+    "csv_logic/characters/goblin_stab.toml": {
+      "fingerprint": "afa0b1d224a1d04a3e85aaa889e82722e5f13029",
+      "decodedSha256": "dd0497ea4cac77b23175915baa70c9797c3b7899d7a5ba71838c621ecdf8526a"
+    },
+    "csv_logic/characters/skeleton.toml": {
+      "fingerprint": "376df5bb3232b9ecad07989fff7cf4fffbe199fb",
+      "decodedSha256": "3351c733c792d2dc7f15af8fd25ec907a8ef1b55821d84d35cca9752d89791b6"
+    },
+    "csv_logic/characters/speargoblin.toml": {
+      "fingerprint": "77a65026bd805012336a1a54602f463f2d36a759",
+      "decodedSha256": "bb55a4602541f2c0de5be2525aeb8493c94d22b511703a384a5637f044a6ec45"
+    }
+  },
+  "rows": {
+    "archers": "Archer",
+    "arrows": "Arrows",
+    "baby-dragon": "BabyDragon",
+    "balloon": "Balloon",
+    "bandit": "Assassin",
+    "barbarian-hut": "BarbarianHut",
+    "barbarians": "Barbarians",
+    "bats": "Bats",
+    "battle-ram": "BattleRam",
+    "bomb-tower": "BombTower",
+    "bomber": "Bomber",
+    "bowler": "Bowler",
+    "cannon": "Cannon",
+    "clone": "Clone",
+    "dark-prince": "DarkPrince",
+    "dart-goblin": "BlowdartGoblin",
+    "electro-wizard": "ElectroWizard",
+    "elite-barbarians": "AngryBarbarians",
+    "elixir-collector": "Elixir Collector",
+    "executioner": "AxeMan",
+    "fire-spirits": "FireSpirits",
+    "fireball": "Fireball",
+    "freeze": "Freeze",
+    "furnace": "FirespiritHut",
+    "giant": "Giant",
+    "giant-skeleton": "GiantSkeleton",
+    "goblin-barrel": "GoblinBarrel",
+    "goblin-gang": "GoblinGang",
+    "goblin-hut": "GoblinHut",
+    "goblins": "Goblins",
+    "golem": "Golem",
+    "graveyard": "Graveyard",
+    "guards": "SkeletonWarriors",
+    "heal": "Heal",
+    "hog-rider": "HogRider",
+    "ice-golem": "IceGolemite",
+    "ice-spirit": "IceSpirits",
+    "ice-wizard": "IceWizard",
+    "inferno-dragon": "InfernoDragon",
+    "inferno-tower": "InfernoTower",
+    "knight": "Knight",
+    "lava-hound": "LavaHound",
+    "lightning": "Lightning",
+    "log": "Log",
+    "lumberjack": "RageBarbarian",
+    "mega-minion": "MegaMinion",
+    "miner": "Miner",
+    "mini-pekka": "MiniPekka",
+    "minion-horde": "MinionHorde",
+    "minions": "Minions",
+    "mirror": "Mirror",
+    "mortar": "Mortar",
+    "musketeer": "Musketeer",
+    "night-witch": "DarkWitch",
+    "pekka": "Pekka",
+    "poison": "Poison",
+    "prince": "Prince",
+    "princess": "Princess",
+    "rage": "Rage",
+    "rocket": "Rocket",
+    "royal-giant": "RoyalGiant",
+    "skeleton-army": "SkeletonArmy",
+    "skeletons": "Skeletons",
+    "sparky": "ZapMachine",
+    "spear-goblins": "SpearGoblins",
+    "tesla": "Tesla",
+    "three-musketeers": "ThreeMusketeers",
+    "tombstone": "Tombstone",
+    "tornado": "Tornado",
+    "valkyrie": "Valkyrie",
+    "witch": "Witch",
+    "wizard": "Wizard",
+    "x-bow": "Xbow",
+    "zap": "Zap"
+  },
+  "replacements": {
+    "heal": "HealSpirit"
+  },
+  "settingsSha256": "e76c659493e152f0b2974f256252187f9d5e16dfa7586e3e2c543c9855608a06"
+}

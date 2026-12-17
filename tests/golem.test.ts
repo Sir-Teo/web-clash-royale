@@ -1,3 +1,4 @@
+import { stageCard } from "./fixtures/hand";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -26,9 +27,9 @@ const gameWithGolem = () => {
   return { game, golem };
 };
 const opponent = (game: Battle, card: "knight" | "minions", x: number, y: number) => {
-  game.players.red.hand[0] = card;
+  const slot = stageCard(game, "red", card);
   game.players.red.elixir = 10;
-  expect(game.play("red", 0, 4, 10).ok).toBe(true);
+  expect(game.play("red", slot, 4, 10).ok).toBe(true);
   const enemy = game.entities.filter((e) => e.team === "red" && e.card === card).at(-1)!;
   Object.assign(enemy, { x, y, deploy: 0, active: false, speed: 0, damage: 0,
     hp: 10000, maxHp: 10000 });
@@ -53,9 +54,9 @@ describe("archived Golem and Golemites", () => {
           pushback: 1.8, hitsAir: true } } });
     expect(CARDS).toHaveLength(74);
     expect(CARDS.some((card) => card.id === "golemite")).toBe(false);
-    expect(CARD_MAP.golem).toMatchObject({ cost: 8, hp: 5154, damage: 314,
+    expect(CARD_MAP.golem).toMatchObject({ cost: 8, hp: 5120, damage: 312,
       buildingsOnly: true });
-    expect(CARD_MAP.golemite).toMatchObject({ hp: 1047, damage: 64,
+    expect(CARD_MAP.golemite).toMatchObject({ hp: 1039, damage: 84,
       buildingsOnly: true });
     const models = json("public/assets/animations/manifest.json").files;
     for (const [id, source] of [["golem", "chr_golem"], ["golemite", "chr_golemite"]]) {
@@ -89,7 +90,7 @@ describe("archived Golem and Golemites", () => {
     const knight = opponent(game, "knight", 4, 20);
     const minion = opponent(game, "minions", 4.5, 20);
     const distant = opponent(game, "knight", 9, 20);
-    const blast = Math.round(rules.golem.death.damage * 1.1 ** 5);
+    const blast = 225;
     golem.hp = 1;
     damage(game, golem, 1);
     expect(knight.hp).toBe(10000 - blast);
@@ -100,7 +101,7 @@ describe("archived Golem and Golemites", () => {
     const children = game.entities.filter((e) => e.card === "golemite" && e.team === "blue");
     expect(children).toHaveLength(2);
     expect(children.every((e) => e.hp === CARD_MAP.golemite.hp && e.deploy === 1)).toBe(true);
-    expect(children.map((e) => e.x).sort()).toEqual([3.25, 4.75]);
+    expect(children.map((e) => e.x).sort()).toEqual([2.5, 5.5]);
     expect(game.audioEvents.filter((e) => e.profile === "golemite" && e.phase === "spawn"))
       .toHaveLength(2);
     const guest = perspective(snapshot(game), "red");
@@ -114,7 +115,7 @@ describe("archived Golem and Golemites", () => {
     knight.y = first.y - 0.5;
     const before = knight.hp;
     damage(game, first, 1);
-    expect(knight.hp).toBe(before - Math.round(rules.golemite.death.damage * 1.1 ** 5));
+    expect(knight.hp).toBe(before - 99);
     expect(children[1].hp).toBe(CARD_MAP.golemite.hp);
     expect(game.events.filter((e) => e.type === "death" && e.card === "golemite"))
       .toHaveLength(1);

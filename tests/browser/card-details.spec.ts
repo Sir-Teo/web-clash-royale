@@ -190,7 +190,10 @@ test("the compact inspector keeps Back available and restores its art and focus 
   await page.getByRole("button", { name: "Back to card details" }).press("Enter");
   await expect(trial).toBeFocused();
   expect(await panel.evaluate((element) => element.scrollTop)).toBe(scroll);
-  expect((await capture("after")).equals(initialPixels)).toBe(true);
+  const restored = await capture("after");
+  expect(restored.length).toBe(initialPixels.length);
+  // The rounded panel border can differ by one channel level on a repaint.
+  expect(restored.every((value, i) => Math.abs(value - initialPixels[i]) <= 1)).toBe(true);
 
   await trial.press("Enter");
   await resizeCard(page, shortLandscape);
@@ -220,10 +223,12 @@ test("spell details describe their actual damage, allegiance and timed effects",
     [
       "rage",
       {
-        "Speed boost": "+35%",
-        Duration: "8.5 s",
-        Linger: "Up to 2 s",
-        Targets: "Friendly troops & structures",
+        "Speed boost": "+30%",
+        Duration: "4.5 s",
+        Linger: "Up to 1 s",
+        "Impact damage": "179",
+        "Crown Tower damage": "46",
+        "Impact delay": "0.5 s",
       },
     ],
     [
@@ -241,17 +246,17 @@ test("spell details describe their actual damage, allegiance and timed effects",
     ],
     [
       "rocket",
-      { Damage: "1,484", "Crown Tower damage": "594", Radius: "2 tiles" },
+      { Damage: "1,484", "Crown Tower damage": "342", Radius: "2 tiles" },
     ],
     [
       "fireball",
-      { Damage: "689", "Crown Tower damage": "276", Knockback: "1.8 tiles" },
+      { Damage: "688", "Crown Tower damage": "159", Knockback: "1 tile" },
     ],
     [
       "arrows",
-      { "Volley damage": "366", "Crown Tower damage": "147", Waves: "1" },
+      { "Volley damage": "366", "Crown Tower damage": "75", Waves: "3", "Damage per wave": "122", "Wave interval": "0.2 s" },
     ],
-    ["zap", { Damage: "192", "Crown Tower damage": "77", Stun: "0.5 s" }],
+    ["zap", { Damage: "192", "Crown Tower damage": "48", Stun: "0.5 s" }],
   ] as const;
   for (const [id, expected] of cases) {
     await page.locator(`#deck-preview [data-card-info="${id}"]`).click();
@@ -327,9 +332,9 @@ test("shared-deck card inspection shows per-troop stats and building lifetimes w
       "minion-horde",
       {
         "Hitpoints per troop": "230",
-        "Damage per troop": "102",
+        "Damage per troop": "107",
         Count: "6",
-        "Hit interval": "1 s",
+        "Hit interval": "1.2 s",
       },
     ],
     [
@@ -353,7 +358,7 @@ test("shared-deck card inspection shows per-troop stats and building lifetimes w
     ["cannon", { Hitpoints: "824", Lifetime: "30 s", Targets: "Ground" }],
     [
       "tesla",
-      { Hitpoints: "1,152", Lifetime: `${CARD_MAP.tesla.lifetime} s`, Targets: "Air & ground" },
+      { Hitpoints: "1,182", Lifetime: `${CARD_MAP.tesla.lifetime} s`, Targets: "Air & ground" },
     ],
   ] as const) {
     await page.locator(`[data-code-card="${id}"]`).click();
@@ -397,12 +402,12 @@ test("shielded troop details separate body and shield hitpoints without changing
     [
       "guards",
       "Guards",
-      { "Hitpoints per troop": "105", "Shield per troop": "242", Count: "3" },
+      { "Hitpoints per troop": "81", "Shield per troop": "256", Count: "3" },
     ],
     [
       "dark-prince",
       "Dark Prince",
-      { Hitpoints: "1,184", "Shield hitpoints": "322", Count: "1" },
+      { Hitpoints: "1,200", "Shield hitpoints": "240", Count: "1" },
     ],
   ] as const) {
     await page.locator("#card-search").fill(query);
@@ -449,9 +454,9 @@ test("charger details show charge damage and distance on a narrow phone", async 
   const before = await page.evaluate((key) => localStorage.getItem(key), key);
   await page.locator('[data-nav="cards"]').click();
   for (const [id, name, damage, distance] of [
-    ["prince", "Prince", "784", "2.5 tiles"],
-    ["dark-prince", "Dark Prince", "467", "2.5 tiles"],
-    ["battle-ram", "Battle Ram", "610", "3 tiles"],
+    ["prince", "Prince", "783", "2.5 tiles"],
+    ["dark-prince", "Dark Prince", "532", "3 tiles"],
+    ["battle-ram", "Battle Ram", "573", "3 tiles"],
   ]) {
     await page.locator("#card-search").fill(name);
     await page.locator(`[data-collection="${id}"]`).click();
@@ -476,33 +481,34 @@ test("production and summoner details show initial waves, spacing and death spaw
   await page.locator('[data-nav="cards"]').click();
   for (const [id, name, expected] of [
     ["elixir-collector", "Elixir Collector", {
-      "Elixir per cycle": "1", "Production interval": "8.5 s", Lifetime: "70 s",
+      "Elixir per cycle": "1", "Production interval": "15 s", "Elixir on destruction": "1", Lifetime: "110 s",
     }],
     ["witch", "Witch", {
-      Spawns: "3 Skeletons", "First spawn delay": "0 s", "Wave interval": "7.5 s",
-      "Troop spacing": "0.3 s", "Spawn deploy time": "1 s", Targets: "Air & ground",
+      Spawns: "4 Skeletons", "First spawn delay": "1 s", "Wave interval": "7 s",
+      "Troop spacing": "0 s", "Spawn deploy time": "1 s", Targets: "Air & ground",
       "Spawn targets": "Ground", "Spawn hitpoints": number(CARD_MAP.skeletons.hp),
       "Spawn damage per hit": number(CARD_MAP.skeletons.damage),
     }],
     ["night-witch", "Night Witch", {
-      Spawns: "2 Bats", "First spawn delay": "0 s", "Spawn interval": "5 s",
-      "On destruction": "4 Bats", "Spawn targets": "Air & ground", Targets: "Ground",
+      Spawns: "2 Bats", "First spawn delay": "1 s", "Spawn interval": "5 s",
+      "On destruction": "1 Bat", "Spawn targets": "Air & ground", Targets: "Ground",
     }],
     ["goblin-hut", "Goblin Hut", {
-      Spawns: "1 Spear Goblin", "First spawn delay": "0 s", "Spawn interval": "4.95 s",
-      "Troop deploy time": "1 s", Lifetime: "60 s",
+      Spawns: "1 Spear Goblin", "First spawn delay": "0 s", "Spawn interval": "2.2 s",
+      "Troop deploy time": "0.5 s", Lifetime: "30 s", "On destruction": "1 Spear Goblin", "Activation range": "6 tiles",
     }],
     ["tombstone", "Tombstone", {
-      Spawns: "1 Skeleton", "First spawn delay": "0 s", "Spawn interval": "2.95 s",
-      "On destruction": "4 Skeletons", "Troop deploy time": "1 s", Lifetime: "40 s",
+      Spawns: "2 Skeletons", "First spawn delay": "0 s", "Wave interval": "4 s", "Troop spacing": "0.5 s",
+      "On destruction": "4 Skeletons", "Troop deploy time": "1 s", Lifetime: "30 s",
     }],
     ["furnace", "Furnace", {
-      Spawns: "2 Fire Spirits", "First spawn delay": "0 s", "Wave interval": "9.9 s",
-      "Troop spacing": "0.5 s", "Troop deploy time": "1 s", Lifetime: "50 s",
+      Damage: "179", Range: "5.5 tiles", Targets: "Air & ground", "Hit interval": "1.7 s",
+      Spawns: "1 Fire Spirit", "First spawn delay": "1.95 s", "Spawn interval": "5 s",
+      "Troop deploy time": "0.5 s", "Move speed": "1 tile/s",
     }],
     ["barbarian-hut", "Barbarian Hut", {
-      Spawns: "2 Barbarians", "First spawn delay": "0 s", "Wave interval": "14 s",
-      "Troop spacing": "0.5 s", "Troop deploy time": "1 s", Lifetime: "60 s",
+      Spawns: "3 Barbarians", "First spawn delay": "0 s", "Wave interval": "15 s", "On destruction": "1 Barbarian",
+      "Troop spacing": "0.5 s", "Troop deploy time": "1 s", Lifetime: "30 s",
     }],
   ] as const) {
     await page.locator("#card-search").fill(name);
@@ -511,13 +517,15 @@ test("production and summoner details show initial waves, spacing and death spaw
     for (const [label, value] of Object.entries(expected))
       await expect(page.locator(`[data-card-stat="${label}"] b`)).toHaveText(value);
     await expect(page.locator('[data-card-stat="Deploy time"] b')).toHaveText("1 s");
-    if (!["witch", "night-witch"].includes(id))
+    if (!["witch", "night-witch", "furnace"].includes(id))
       for (const label of ["Damage per hit", "Hit interval", "Range", "Targets"])
         await expect(page.locator(`[data-card-stat="${label}"]`)).toHaveCount(0);
     await expect(page.locator(".card-rule-note")).toContainText(
       id === "elixir-collector" ? "Stored elixir is capped at 10." :
-        id === "witch" ? "The first Skeleton wave starts as deployment finishes." :
-        id === "night-witch" ? "The first Bat wave starts as deployment finishes." :
+        id === "witch" ? "Skeletons appear together after deployment." :
+        id === "night-witch" ? "Summons Bats after deployment." :
+        id === "furnace" ? "The spawn clock starts after deployment." :
+        id === "goblin-hut" ? "Spawns only while enemy troops are in range." :
         "The first wave starts as deployment finishes.",
     );
     if (id === "tombstone")
@@ -548,8 +556,8 @@ test("death-spawn troop details distinguish released bodies, targets and timing"
     ["golem", "Golem", "golemite", {
       "On destruction": "2 Golemites", "Deploy time": "3 s",
       "Spawn targets": "Buildings", "Spawn deploy time": "1 s",
-      "Death damage": "314", "Death radius": "2 tiles",
-      "Golemite death damage": "64", "Golemite death radius": "2 tiles",
+      "Death damage": "225", "Death radius": "2 tiles",
+      "Golemite death damage": "99", "Golemite death radius": "2 tiles",
     }],
     ["lava-hound", "Lava Hound", "lava-pup", {
       "On destruction": "6 Lava Pups", "Deploy time": "1 s",
@@ -557,13 +565,13 @@ test("death-spawn troop details distinguish released bodies, targets and timing"
     }],
     ["battle-ram", "Battle Ram", "barbarians", {
       "On destruction": "2 Barbarians", "Deploy time": "1 s",
-      "Spawn targets": "Ground", "Spawn deploy time": "0.8 s",
-      "Charge damage": "610", "Charge distance": "3 tiles",
+      "Spawn targets": "Ground", "Spawn deploy time": "1 s",
+      "Charge damage": "573", "Charge distance": "3 tiles",
     }],
     ["night-witch", "Night Witch", "bats", {
-      "On destruction": "4 Bats", "Deploy time": "1 s",
+      "On destruction": "1 Bat", "Deploy time": "1 s",
       "Spawn targets": "Air & ground", "Spawn deploy time": "1 s",
-      Spawns: "2 Bats", "First spawn delay": "0 s", "Spawn interval": "5 s",
+      Spawns: "2 Bats", "First spawn delay": "1 s", "Spawn interval": "5 s",
     }],
   ] as const) {
     await page.locator("#card-search").fill(name);
@@ -601,8 +609,8 @@ test("Inferno detail panels show three per-hit stages and total lock times", asy
   const before = await page.evaluate((key) => localStorage.getItem(key), key);
   await page.locator('[data-nav="cards"]').click();
   for (const [id, name, damage] of [
-    ["inferno-tower", "Inferno Tower", ["51", "192", "1,024"]],
-    ["inferno-dragon", "Inferno Dragon", ["36", "121", "424"]],
+    ["inferno-tower", "Inferno Tower", ["43", "158", "847"]],
+    ["inferno-dragon", "Inferno Dragon", ["35", "120", "422"]],
   ] as const) {
     await page.locator("#card-search").fill(name);
     await page.locator(`[data-collection="${id}"]`).click();
@@ -626,8 +634,9 @@ test("Inferno detail panels show three per-hit stages and total lock times", asy
 });
 
 for (const [id, name, damage, delay] of [
-  ["giant-skeleton", "Giant Skeleton", "1,160", "3 s"],
-  ["balloon", "Balloon", "330", "1 s"],
+  ["giant-skeleton", "Giant Skeleton", "688", "3 s"],
+  ["bomb-tower", "Bomb Tower", "222", "3 s"],
+  ["balloon", "Balloon", "240", "3 s"],
 ] as const)
 test(`${name} details distinguish its delayed air-and-ground death bomb`, async ({ page }, info) => {
   const errors: string[] = [];
@@ -647,7 +656,8 @@ test(`${name} details distinguish its delayed air-and-ground death bomb`, async 
   await expect(page.locator(".card-rule-note")).toContainText("where it is destroyed");
   if (id === "giant-skeleton") await expect(page.locator(".card-rule-note")).toContainText("eligible troops");
   else {
-    await expect(page.locator(".card-rule-note")).toContainText("normal attack targets buildings");
+    await expect(page.locator(".card-rule-note")).toContainText(
+      id === "balloon" ? "normal attack targets buildings" : "normal attack targets ground enemies");
     await expect(page.locator('[data-card-stat="Bomb knockback"]')).toHaveCount(0);
   }
   await page.locator('[data-card-stat="Bomb targets"]').scrollIntoViewIfNeeded();

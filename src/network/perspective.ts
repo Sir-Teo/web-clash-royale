@@ -394,12 +394,13 @@ export function snapshot(b: Battle): BattleSnapshot {
       audioEvents.push(event);
     }
   }
-  const out = { tick: b.tick } as BattleSnapshot;
+  const out = { tick: b.tick, mode: b.mode } as BattleSnapshot;
   if (b.pacing) out.pacing = b.pacing;
   if (b.nativeTowerLayout) out.nativeTowerLayout = true;
   if (b.nativeArmyFormation) out.nativeArmyFormation = true;
   if (b.nativeGroupFormation) out.nativeGroupFormation = true;
   if (b.nativeGroundDeployment) out.nativeGroundDeployment = true;
+  out.deploymentVersion = b.deploymentVersion ?? b.rulesVersion;
   if (
     (b.nativeArmyFormation || b.nativeGroupFormation || b.nativeGroundDeployment) &&
     b.nativeArmyViewMirrored
@@ -424,11 +425,13 @@ export function snapshot(b: Battle): BattleSnapshot {
 export function applySnapshot(b: Battle, s: BattleSnapshot, team: Team) {
   const view = perspective(s, team);
   b.tick = view.tick;
+  b.mode = view.mode;
   b.pacing = view.pacing;
   b.nativeTowerLayout = view.nativeTowerLayout;
   b.nativeArmyFormation = view.nativeArmyFormation;
   b.nativeGroupFormation = view.nativeGroupFormation;
   b.nativeGroundDeployment = view.nativeGroundDeployment;
+  b.deploymentVersion = view.deploymentVersion;
   b.nativeArmyViewMirrored = view.nativeArmyViewMirrored;
   b.entities = view.entities;
   b.projectiles = view.projectiles;

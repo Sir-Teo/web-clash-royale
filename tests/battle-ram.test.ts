@@ -36,7 +36,7 @@ describe("archived Battle Ram", () => {
       deathSpawnDeployTime: 0.8, kamikaze: true,
     });
     expect(CARD_MAP["battle-ram"]).toMatchObject({
-      hp: 911, damage: 305, cost: 4, range: 0.5,
+      hp: 967, damage: 286, cost: 4, range: 0.5,
       interval: 0.4, buildingsOnly: true,
     });
     const sprite = json("public/assets/animations/manifest.json").files.find((file: { id: string }) => file.id === "battle-ram");
@@ -65,7 +65,7 @@ describe("archived Battle Ram", () => {
     Object.assign(cannon, { x: 4, y: 19.9, hp: 10000, maxHp: 10000, deploy: 0, damage: 0, active: false, lifetime: undefined });
     for (let i = 0; i < 90 && ram.hp > 0; i++) battle.step();
     expect(ram.hp).toBe(0);
-    expect(cannon.hp).toBe(9390);
+    expect(cannon.hp).toBe(9427);
     expect(knight.hp).toBe(10000);
     const barbarians = battle.entities.filter((e) => e.team === "blue" && e.card === "barbarians");
     expect(barbarians).toHaveLength(2);
@@ -97,7 +97,7 @@ describe("archived Battle Ram", () => {
     }
     for (let i = 0; i < 240 && ram.hp > 0; i++) battle.step();
     expect(ram.hp).toBe(0);
-    expect(battle.events.find((e) => e.type === "hit" && e.card === "battle-ram")?.value).toBe(610);
+    expect(battle.events.find((e) => e.type === "hit" && e.card === "battle-ram")?.value).toBe(573);
     expect(battle.entities.find((e) => e.team === "red" && e.card === "knight")?.hp).toBe(10000);
     expect(perspective(snapshot(battle), "red").entities.filter(
       (e) => e.team === "red" && e.card === "barbarians",

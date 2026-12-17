@@ -3,9 +3,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Battle, STEP, type Team } from "../src/game/engine";
-import { CARD_MAP, STARTER_DECK, type CardId } from "../src/game/cards";
+import { CARD_MAP, cardsForRules, STARTER_DECK, type CardId } from "../src/game/cards";
 import rules from "../src/game/clone-data.json";
-import sparky from "../src/game/sparky-data.json";
 import colors from "../src/render/clone-filter-data.json";
 import audio from "../src/game/combat-audio-data.json";
 import effects from "../src/render/destruction-data.json";
@@ -214,7 +213,7 @@ describe("native Clone spell", () => {
   it.each([
     { when: "charging", tick: 466, field: "dashCharge", oldTravel: [506] },
     { when: "dashing", tick: 482, field: "dash", oldTravel: [] },
-    { when: "recovering", tick: 489, field: "dashReentry", oldTravel: [] },
+    { when: "recovering", tick: 485, field: "dashReentry", oldTravel: [] },
   ] as const)("starts a fresh Bandit when cloning an original that is $when", ({ tick, field, oldTravel }) => {
     const deck: CardId[] = ["bandit", "clone", "knight", "goblins", "giant", "golem", "musketeer", "archers"];
     const { match, play } = recordedBattle(52, deck, deck);
@@ -246,19 +245,25 @@ describe("native Clone spell", () => {
         .map((e) => Math.round(e.time / STEP));
     advance(match, 528);
     expect(dashTicks(match, original.id, "dash-start")).toEqual([452]);
-    expect(dashTicks(match, original.id, "dash-travel")).toEqual([480]);
-    expect(dashTicks(match, original.id, "dash-end")).toEqual([489]);
+    expect(dashTicks(match, original.id, "dash-travel")).toEqual([474]);
+    expect(dashTicks(match, original.id, "dash-end")).toEqual([485]);
     expect(dashTicks(match, copy.id, "dash-start")).toEqual(tick === 466 ? [494] : []);
-    expect(dashTicks(match, copy.id, "dash-travel")).toEqual(tick === 466 ? [522] : []);
-    expect(dashTicks(match, copy.id, "dash-end")).toEqual(tick === 466 ? [527] : []);
+    expect(dashTicks(match, copy.id, "dash-travel")).toEqual(tick === 466 ? [516] : []);
+    expect(dashTicks(match, copy.id, "dash-end")).toEqual(tick === 466 ? [522] : []);
 
-    const historical = new Battle({ replay: { ...match.exportReplay(), version: 64 } });
-    advance(historical, tick + 1);
+    // Rules 64 reached dash recovery four ticks later. Cast at the
+    // corresponding position and phase in the original recording.
+    const oldTick = field === "dashReentry" ? 489 : tick;
+    const record = match.exportReplay();
+    const historical = new Battle({ replay: { ...record, version: 64,
+      actions: record.actions.map(a => a.card === "clone" ? { ...a, tick: oldTick } : a),
+    } });
+    advance(historical, oldTick + 1);
     expect(historical.entities.find((e) => e.clone)?.[field]).toBeDefined();
     advance(historical, 528);
     expect(dashTicks(historical, original.id, "dash-travel")).toEqual([480]);
     expect(dashTicks(historical, copy.id, "dash-travel")).toEqual(oldTravel);
-    expect(dashTicks(historical, copy.id, "dash-end")).toEqual(tick < 489 ? [512] : []);
+    expect(dashTicks(historical, copy.id, "dash-end")).toEqual(oldTick < 489 ? [512] : []);
     const replay = new Battle({ replay: match.exportReplay() });
     advance(replay, 528);
     expect(snapshot(replay)).toEqual(snapshot(match));
@@ -273,7 +278,7 @@ describe("native Clone spell", () => {
     play("blue", "clone", 4, 24.5);
     advance(match, 424);
     play("red", "arrows", 4, 23);
-    advance(match, 473);
+    advance(match, 460);
     const pups = (battle: Battle) => battle.entities.filter((e) => e.card === "lava-pup");
     expect(pups(match)).toHaveLength(6);
     for (const pup of pups(match))
@@ -282,11 +287,11 @@ describe("native Clone spell", () => {
 
     const replay = new Battle({ replay: match.exportReplay() });
     const earlier = new Battle({ replay: { ...match.exportReplay(), version: 60 } });
-    advance(replay, 473);
+    advance(replay, 460);
     advance(earlier, 473);
     expect(snapshot(replay)).toEqual(snapshot(match));
     expect(pups(earlier)).toHaveLength(6);
-    expect(pups(earlier).every((e) => !e.clone && e.hp === CARD_MAP["lava-pup"].hp))
+    expect(pups(earlier).every((e) => !e.clone && e.hp === cardsForRules(60)["lava-pup"].hp))
       .toBe(true);
   });
 
@@ -295,11 +300,11 @@ describe("native Clone spell", () => {
     play("blue", "night-witch", 4, 30);
     advance(match, 171);
     play("blue", "clone", 4.7, 26.4);
-    advance(match, 202);
+    advance(match, 232);
     expect(match.areas).toHaveLength(0);
     const copy = match.entities.find((e) => e.card === "night-witch" && e.clone)!;
     const present = new Set(match.entities.map((e) => e.id));
-    advance(match, 203);
+    advance(match, 233);
     expect(match.audioEvents).toContainEqual(
       expect.objectContaining({ phase: "summon", actor: copy.id, time: match.time }),
     );
@@ -321,15 +326,15 @@ describe("native Clone spell", () => {
     play("blue", "sparky", 4, 28);
     advance(match, 339);
     const original = match.entities.find((e) => e.card === "sparky")!;
-    expect(original.sparkyCharge).toBe(sparky.sourceLoadTime);
+    expect(original.sparkyCharge).toBe(3);
     play("blue", "clone", 4, 25);
     play("red", "giant", 4, 14);
     advance(match, 340);
     const copy = match.entities.find((e) => e.card === "sparky" && e.clone)!;
-    expect(original.sparkyCharge).toBe(sparky.sourceLoadTime);
+    expect(original.sparkyCharge).toBe(3);
     expect(copy).toMatchObject({
       sparkyCharge: 0,
-      cooldown: sparky.sourceLoadTime + rules.buffDuration,
+      cooldown: 3 + rules.buffDuration,
       deploy: rules.buffDuration,
     });
 
@@ -338,10 +343,10 @@ describe("native Clone spell", () => {
     advance(earlier, 515);
     const firstLaunch = (b: Battle, actor: number) =>
       b.audioEvents.find((e) => e.phase === "launch" && e.actor === actor)?.time;
-    expect(firstLaunch(match, original.id)).toBeCloseTo(460 * STEP, 8);
+    expect(firstLaunch(match, original.id)).toBeCloseTo(465 * STEP, 8);
     expect(firstLaunch(earlier, original.id)).toBeCloseTo(460 * STEP, 8);
     expect(firstLaunch(earlier, copy.id)).toBeCloseTo(474 * STEP, 8);
-    expect(firstLaunch(match, copy.id)).toBeCloseTo(514 * STEP, 8);
+    expect(firstLaunch(match, copy.id)).toBeCloseTo(484 * STEP, 8);
   });
 
   it("starts a fresh Inferno beam on the same target without resetting the original's ramp", () => {
@@ -368,16 +373,17 @@ describe("native Clone spell", () => {
 
     const earlier = new Battle({ replay: { ...match.exportReplay(), version: 61 } });
     advance(earlier, 568);
-    expect(earlier.entities.find((e) => e.id === copy.id)?.inferno)
-      .toMatchObject({ target: target.id, stage: 2 });
-    const copyDamage = (b: Battle) => {
-      const impact = b.audioEvents.find((e) => e.actor === copy.id && e.phase === "impact");
+    // Different lock ranges can change the sequence of event and entity IDs.
+    const oldCopy = earlier.entities.find(e => e.card === "inferno-dragon" && e.clone)!;
+    expect(oldCopy.inferno).toMatchObject({ target: target.id, stage: 2 });
+    const copyDamage = (b: Battle, actor: number) => {
+      const impact = b.audioEvents.find((e) => e.actor === actor && e.phase === "impact");
       return b.events.find((e) =>
         e.time === impact?.time && e.type === "hit" && e.card === "inferno-dragon"
       )?.value;
     };
-    expect(copyDamage(match)).toBe(36);
-    expect(copyDamage(earlier)).toBe(424);
+    expect(copyDamage(match, copy.id)).toBe(35);
+    expect(copyDamage(earlier, oldCopy.id)).toBe(424);
     const replay = new Battle({ replay: match.exportReplay() });
     advance(replay, 568);
     expect(snapshot(replay)).toEqual(snapshot(match));
@@ -425,12 +431,12 @@ describe("native Clone spell", () => {
       true,
       true,
     ]);
-    expect(peer.battle!.entities.filter((e) => e.clone)).toHaveLength(3);
+    expect(peer.battle!.entities.filter((e) => e.clone)).toHaveLength(4);
     const latest = messages.findLast(
       ({ team, message }) => team === "red" && message.type === "state",
     )?.message as Extract<ServerMessage, { type: "state" }>;
     expect(
       perspective(latest.state, "red").entities.filter((e) => e.clone),
-    ).toHaveLength(3);
+    ).toHaveLength(4);
   });
 });

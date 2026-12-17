@@ -1,0 +1,32 @@
+{
+  "version": "17.456.261206",
+  "split": "install_time_asset_pack.apk",
+  "fingerprintSha256": "d932955e24f2f9693abddc7864c2a4ebe5b932c47b0335982f11b95ad76b1e69",
+  "tables": {
+    "csv_logic/rarities.csv": {
+      "fingerprint": "b5b5d6b58b00f7070e8f5709ce0a99a5ad9b038b",
+      "decodedSha256": "33a3d7c8d8f6a2a050b5517da645ec7a331439fe46fe14f34534f6747db92dc6"
+    },
+    "csv_logic/spells_characters_base.csv": {
+      "fingerprint": "e70a62a2a91224e3b2b1edff03e29956760484fd",
+      "decodedSha256": "c407534e77c20dfae514e1b5afe1a860d86f5c3245303414ade58d5479fba3ea"
+    },
+    "csv_logic/characters/rage_barbarian.toml": {
+      "fingerprint": "8d76ef417cf57717ac99da4ff4856d3e24f84e87",
+      "decodedSha256": "c88ed2827ad041b4b9d0f83d540ae3628a62ad03986e00052dd90ee1f2bb204e"
+    },
+    "csv_logic/spells_other_base.csv": {
+      "fingerprint": "12920d259d1f7a160ded0dc984d6e7060d67de2b",
+      "decodedSha256": "ec253c408fb6daf7e386a9d7b27a8c68c7249acbb5e4b1c1eb7d489b7c2c4eed"
+    },
+    "csv_logic/characters/ragebottle.toml": {
+      "fingerprint": "2e59101157ea3c72685c08ab9618a363d808d6da",
+      "decodedSha256": "152358bc048708634318221d1ba72fbbd44e5b19e68f67bd28541e6c922aa196"
+    },
+    "csv_logic/game_object_filters.toml": {
+      "fingerprint": "8f99fb74052bedd95c3335f99e953a75bcd8e349",
+      "decodedSha256": "6c5b9631bb28df60f94bb2fcfb37cfdc0726f64f7755d9adc3502b6bb6ec0bec"
+    }
+  },
+  "settingsSha256": "588f3dc37d5020ca5aa34be0f112c098691abc4f6be9450fa39e29d90027015d"
+}

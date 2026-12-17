@@ -13,7 +13,7 @@ import type {
   Team,
 } from "../game/engine";
 // A peer must understand the current card rules and snapshot fields.
-export const PEER_PROTOCOL = 13;
+export const PEER_PROTOCOL = 27;
 export type RoomPhase = "waiting" | "countdown" | "playing" | "finished";
 export interface RoomState {
   code: string;
@@ -31,11 +31,13 @@ export interface RoomState {
 }
 export interface BattleSnapshot {
   tick: number;
+  mode: Mode;
   pacing?: MatchPacing;
   nativeTowerLayout?: true;
   nativeArmyFormation?: true;
   nativeGroupFormation?: true;
   nativeGroundDeployment?: true;
+  deploymentVersion?: Replay["version"];
   nativeArmyViewMirrored?: true;
   entities: Entity[];
   projectiles: Projectile[];
@@ -43,7 +45,7 @@ export interface BattleSnapshot {
   events: BattleEvent[];
   audioEvents?: CombatAudioEvent[];
   lifecycleAudioEvents?: CombatAudioEvent[];
-  players: Record<Team, PlayerState>;
+  players: Record<Team, PlayerState & { masked?: true }>;
   winner: Team | "draw" | null;
   reason: string;
   actionCount: number;

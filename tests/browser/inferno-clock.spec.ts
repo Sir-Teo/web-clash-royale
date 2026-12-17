@@ -1,3 +1,4 @@
+import { CURRENT_RULES } from "../../src/game/match-pacing";
 import { test, expect } from "@playwright/test";
 import { expectedEffects } from "./native-assets";
 import type { Replay } from "../../src/game/engine";
@@ -102,9 +103,9 @@ for (const card of ["inferno-tower", "inferno-dragon"] as const)
       }[];
     const rates: Record<string, number> = {
       normal: 1,
-      rage: 1.34,
+      rage: 1.30,
       slow: 0.64,
-      both: 0.86,
+      both: 0.84,
     };
     const clips =
       card === "inferno-tower"
@@ -117,7 +118,7 @@ for (const card of ["inferno-tower", "inferno-dragon"] as const)
     const check = async (seconds: number) => {
       const current = await state(),
         visual = await beams();
-      expect(current.version).toBe(66);
+      expect(current.version).toBe(CURRENT_RULES);
       expect(current.time).toBe(seconds);
       expect(current.bodies).toHaveLength(8);
       expect(visual).toHaveLength(8);

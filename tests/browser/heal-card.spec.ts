@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { CARD_MAP, CARDS } from "../../src/game/cards";
 import type { CardId } from "../../src/game/cards";
 
-test("Heal can be selected and cast from the real desktop and phone hand", async ({ page }, info) => {
+test("Heal Spirit can be selected and deployed from the real desktop and phone hand", async ({ page }, info) => {
   test.setTimeout(180000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -19,7 +19,10 @@ test("Heal can be selected and cast from the real desktop and phone hand", async
   const state = () => page.evaluate(() => (window as any).__arena?.state);
   await expect.poll(async () => (await state())?.loadedCards, { timeout: 60000 }).toBe(CARDS.length);
   await page.locator('#deck-preview [data-card-info="heal"]').click();
-  await expect(page.locator(".detail-art.native-card-ready text")).toHaveText(["3", "Heal", "Level 11"]);
+  await expect(page.locator(".detail-art.native-card-ready text")).toHaveText(["1", "Heal Spirit", "Level 11"]);
+  await expect(page.locator(".detail-art.native-card-ready image[href*='portrait-heal-spirit']")).toHaveCount(1);
+  await expect(page.locator('[data-card-stat="Total healing"] b')).toHaveText("396");
+  await page.screenshot({ path: info.outputPath("heal-card.png"), animations: "disabled" });
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.locator("#battle-button").click();
   await expect.poll(async () => (await state())?.intro.blocking, { timeout: 60000 }).toBe(false);
@@ -48,11 +51,12 @@ test("Heal can be selected and cast from the real desktop and phone hand", async
   expect(slot).toBeGreaterThanOrEqual(0);
   await expect(page.locator(`#hand [data-slot="${slot}"]`)).not.toHaveClass(/unaffordable/, { timeout: 30000 });
   await page.locator(`#hand [data-slot="${slot}"]`).click();
-  await tap(9, 10);
+  await tap(4, 22);
   await expect.poll(async () => (await state()).actions).toBeGreaterThan(before.actions);
-  await expect.poll(async () => (await state()).healAreas.length).toBe(1);
-  await expect.poll(async () => Object.keys((await state()).destruction.clips)
-    .some((clip) => clip.startsWith("heal_effect") || clip.startsWith("spell_heal_radius"))).toBe(true);
+  await expect.poll(async () => (await state()).units.some(
+    (e: { card: string; team: string }) => e.card === "heal" && e.team === "blue",
+  )).toBe(true);
+  expect((await state()).healAreas).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath("heal-real-battle.png"), fullPage: true });
   expect(errors).toEqual([]);

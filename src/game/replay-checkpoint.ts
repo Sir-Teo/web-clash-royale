@@ -74,24 +74,25 @@ export function clonePlayerFast(p: PlayerState): PlayerState {
   const out = { ...p };
   out.hand = p.hand.slice();
   out.queue = p.queue.slice();
+  if (p.draws) out.draws = p.draws.map((draw) => draw && { ...draw });
   return out;
 }
 
-function cloneEntities(list: readonly Entity[]): Entity[] {
+export function cloneEntities(list: readonly Entity[]): Entity[] {
   const len = list.length;
   const out = new Array<Entity>(len);
   for (let i = 0; i < len; i++) out[i] = cloneEntityFast(list[i]);
   return out;
 }
 
-function cloneProjectiles(list: readonly Projectile[]): Projectile[] {
+export function cloneProjectiles(list: readonly Projectile[]): Projectile[] {
   const len = list.length;
   const out = new Array<Projectile>(len);
   for (let i = 0; i < len; i++) out[i] = cloneProjectileFast(list[i]);
   return out;
 }
 
-function cloneAreas(list: readonly AreaEffect[]): AreaEffect[] {
+export function cloneAreas(list: readonly AreaEffect[]): AreaEffect[] {
   const len = list.length;
   const out = new Array<AreaEffect>(len);
   for (let i = 0; i < len; i++) out[i] = cloneAreaFast(list[i]);

@@ -23,7 +23,7 @@ describe("archived Miner", () => {
       travelEffect: "miner_travel_effect", deployFilter: "filter_deploy_unit_miner",
     });
     expect(CARD_MAP.miner).toMatchObject({
-      hp: 1210, damage: 194, cost: 3, range: 1.3, interval: 1.2,
+      hp: 1210, damage: 194, cost: 3, range: 1.2, interval: 1.3,
     });
     const sprite = json("public/assets/animations/manifest.json").files.find((file: { id: string }) => file.id === "miner");
     expect(sprite.clips).toBe(54);
@@ -65,7 +65,7 @@ describe("archived Miner", () => {
     const tower = battle.entities.find((e) => e.kind === "tower" && !e.king && e.team === "red" && e.lane === "left")!;
     for (let i = 0; i < 60 && !battle.events.some((e) => e.type === "hit" && e.card === "miner"); i++) battle.step();
     const hit = battle.events.find((e) => e.type === "hit" && e.card === "miner")!;
-    expect(hit.value).toBe(78);
-    expect(tower.hp).toBe(tower.maxHp - 78);
+    expect(hit.value).toBe(39);
+    expect(tower.hp).toBe(tower.maxHp - 39);
   });
 });

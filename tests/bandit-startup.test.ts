@@ -78,7 +78,7 @@ it("matches every captured initial and retained radius window", () => {
       ...([4, 6].includes(f.targetState) ? { dash: { target: 0, elapsed: 0, remaining: 1 } } : {}) };
     const radius = target.dash ? 0 : 500;
     const d2 = f.origin.reduce((n: number, v: number, i: number) => n + (v - f.target[i]) ** 2, 0);
-    expect(banditChargeInRange(actor, target)).toBe(d2 >= (4600 - radius) ** 2 && d2 <= (6000 + radius) ** 2);
+    expect(banditChargeInRange(actor, target, false, 50)).toBe(d2 >= (4600 - radius) ** 2 && d2 <= (6000 + radius) ** 2);
     expect(banditChargeInRange(actor, target, true)).toBe(d2 <= (7000 + radius) ** 2);
   }
 });

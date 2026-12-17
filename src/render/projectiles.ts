@@ -1,3 +1,4 @@
+import { spriteGeometry, type AnimatedSprite, type SpriteLibrary } from "./sprites";
 import * as T from "three";
 import type { Entity, Projectile } from "../game/engine";
 import { sphere } from "./models";
@@ -8,6 +9,7 @@ import { arrowOffsets } from "./arrow-volley";
 export interface ProjectileVisual {
   object: T.Group;
   sprites: EffectSprite[];
+  unitShot?: AnimatedSprite;
   isShadow?: boolean[];
   groundDrop: boolean;
 }
@@ -112,13 +114,21 @@ export function projectileArt(p: Projectile) {
 export function makeProjectile(
   p: Projectile,
   library: EffectLibrary,
+  units?: SpriteLibrary,
 ): ProjectileVisual {
   const object = new T.Group(),
     sprites: EffectSprite[] = [];
+  if (p.style === "heal" || p.style === "furnace") {
+    const unitShot = units?.make(p.style);
+    if (unitShot) {
+      object.add(unitShot.mesh);
+      return { object, sprites, unitShot, groundDrop: false };
+    }
+  }
   const art = projectileArt(p),
     offsets =
       p.style === "arrows"
-        ? arrowOffsets(p.id, p.delay !== undefined, p.team)
+        ? arrowOffsets(p.id, p.delay !== undefined, p.team, p.towerDamage !== undefined)
         : [],
     count = offsets.length || 1;
   if (art)
@@ -161,12 +171,9 @@ export function makeProjectile(
   }
   if (!sprites.length && p.style !== "zap" && p.style !== "tesla")
     sphere(object, 0, 0, 0, p.style === "fireball" ? 0.4 : 0.14, 0xffc561);
-  const groundDrop = sprites.some(
-    (sprite) =>
-      sprite.name.startsWith("balloon_bomb_") ||
-      sprite.name.startsWith("giant_skeleton_bomb_") ||
-      sprite.name === "rage_bottle_fall",
-  );
+  const groundDrop = sprites.length > 0 &&
+    (p.style === "bomb" || p.style === "giant-skeleton-bomb" || p.style === "rage-bottle");
+  if (groundDrop && p.style === "giant-skeleton-bomb") sprites[0].mesh.scale.setScalar(1.25);
   const isShadow = sprites.map((sprite) => SHADOW_SPRITES.has(sprite.name));
   return { object, sprites, isShadow, groundDrop };
 }
@@ -183,20 +190,28 @@ export function updateProjectile(
   // Version-1 replays do not have a flight point; preserve their visual path.
   const tx = p.flight ? p.tx : (target?.x ?? p.tx),
     ty = p.flight ? p.ty : (target?.y ?? p.ty);
+  const x = (p.flight?.x ?? T.MathUtils.lerp(p.x, tx, progress)) - 9;
+  const z = (p.flight?.y ?? T.MathUtils.lerp(p.y, ty, progress)) - 16;
+  const cq = camera.quaternion;
+  if (v.groundDrop) {
+    // The clip includes the fall. Draw the billboard one tile toward the
+    // orthographic camera so its lower edge clears the turf at the same pixel.
+    v.object.position.set(x, 0.2, z);
+    const sprite = v.sprites[0];
+    sprite.mesh.quaternion.copy(cq);
+    sprite.mesh.position.set(0, 0, 1).applyQuaternion(cq);
+    library.animate(sprite, p.elapsed ?? progress * p.duration);
+    return;
+  }
   const fromHeight = p.fromHeight ?? 1,
     toHeight = p.toHeight ?? 1;
   const arc = p.arc ?? (p.source === 0 ? 7 : 1.5);
   v.object.position.set(
-    (p.flight?.x ?? T.MathUtils.lerp(p.x, tx, progress)) - 9,
+    x,
     T.MathUtils.lerp(fromHeight, toHeight, progress) +
       Math.sin(progress * Math.PI) * arc,
-    (p.flight?.y ?? T.MathUtils.lerp(p.y, ty, progress)) - 16,
+    z,
   );
-  if (v.groundDrop)
-    // The native clip already contains the drop and landing. Anchor it on
-    // the ground so the generic projectile arc doesn't move it a second time.
-    v.object.position.y = 0.2;
-  const cq = camera.quaternion;
   if (
     cq.x !== cachedCamQx ||
     cq.y !== cachedCamQy ||
@@ -216,6 +231,22 @@ export function updateProjectile(
   );
   tmpTangent.applyQuaternion(tmpInvQuat);
   const angle = Math.atan2(tmpTangent.y, tmpTangent.x);
+  if (v.unitShot) {
+    const sprite = v.unitShot;
+    const { frames, fps } = sprite.asset.data.clips["blue-projectile-1"];
+    const directional = p.style === "heal";
+    const index = directional
+      ? Math.round(((angle / (2 * Math.PI) + 1) % 1) * frames.length) % frames.length
+      : Math.floor((p.elapsed ?? progress * p.duration) * fps) % frames.length;
+    const frame = frames[index];
+    if (frame !== sprite.lastFrame) {
+      sprite.mesh.geometry = spriteGeometry(sprite.asset, frame);
+      sprite.lastFrame = frame;
+    }
+    sprite.mesh.quaternion.copy(cq);
+    if (!directional) sprite.mesh.rotateZ(angle);
+    return;
+  }
   const sprites = v.sprites;
   const isShadow = v.isShadow;
   for (let i = 0; i < sprites.length; i++) {
@@ -269,8 +300,6 @@ export function updateProjectile(
       library.animate(sprite, p.elapsed ?? 0, true);
       sprite.mesh.rotateZ(angle);
       sprite.mesh.scale.setScalar(1.1);
-    } else if (name === "rage_bottle_fall") {
-      library.animate(sprite, p.elapsed ?? 0);
     } else if (name === "fireball_small" || name === "Tower_projectile1") {
       library.animate(sprite, p.elapsed ?? progress * p.duration, true);
       sprite.mesh.rotateZ(angle);
@@ -297,13 +326,6 @@ export function updateProjectile(
     } else if (name === "particle_coal1") {
       library.animate(sprite, p.elapsed ?? progress * p.duration, true);
       sprite.mesh.scale.setScalar(p.style === "lava-hound" ? 0.7 : 0.45);
-    } else if (name.startsWith("balloon_bomb_")) {
-      // Native attack_start/attack_end spans 31 frames at 30 FPS. Play once
-      // during the existing death-bomb flight; replay rules own its duration.
-      library.animate(sprite, p.elapsed ?? progress * p.duration);
-    } else if (name.startsWith("giant_skeleton_bomb_")) {
-      library.animate(sprite, p.elapsed ?? progress * p.duration);
-      sprite.mesh.scale.setScalar(1.25);
     } else library.animate(sprite, p.elapsed ?? progress * p.duration, true);
   }
 }

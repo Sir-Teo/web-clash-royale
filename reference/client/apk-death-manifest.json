@@ -1,0 +1,40 @@
+{
+  "version": "17.456.261206",
+  "split": "install_time_asset_pack.apk",
+  "fingerprintSha256": "d932955e24f2f9693abddc7864c2a4ebe5b932c47b0335982f11b95ad76b1e69",
+  "tables": {
+    "csv_logic/rarities.csv": {
+      "fingerprint": "b5b5d6b58b00f7070e8f5709ce0a99a5ad9b038b",
+      "decodedSha256": "33a3d7c8d8f6a2a050b5517da645ec7a331439fe46fe14f34534f6747db92dc6"
+    },
+    "csv_logic/spells_characters_base.csv": {
+      "fingerprint": "e70a62a2a91224e3b2b1edff03e29956760484fd",
+      "decodedSha256": "c407534e77c20dfae514e1b5afe1a860d86f5c3245303414ade58d5479fba3ea"
+    },
+    "csv_logic/characters/balloon.toml": {
+      "fingerprint": "a86a1cddda122ce5ca359df66e761ba45831bcda",
+      "decodedSha256": "69d636600c935ef07674045f8e3cdcae94bf5625f34fb3ebb7c8471b4fd3316b"
+    },
+    "csv_logic/characters/giantskeleton.toml": {
+      "fingerprint": "0203fe78a399ddf79038b9e97e5cdac4756d8359",
+      "decodedSha256": "81e126ade421418d55c7a7ecd57e0d1415457ced1277c1fdcfe6b19ff4d634ee"
+    },
+    "csv_logic/characters/golem.toml": {
+      "fingerprint": "6cf1cee4ee3c42af72484a6b77dba1756c5e52aa",
+      "decodedSha256": "3a3c1981c628a9b8f4073e08ae98bf4c8e19b60db69e9d26878717b3513176e8"
+    },
+    "csv_logic/characters/lavahound.toml": {
+      "fingerprint": "df357816422ece212bbc1fab5633c64b584f1262",
+      "decodedSha256": "49c9e4f0aa6f95d8589bac958af8c9ce11dd0c1f606c7ba1a76e71955528ade7"
+    },
+    "csv_logic/characters/icegolemite.toml": {
+      "fingerprint": "5c63854adcc64f051b47b081d4d014baf1e9fff8",
+      "decodedSha256": "4c33e13ec6027ec25a08ae238bff5301855b5721dfb253d94fd08b030fd83803"
+    },
+    "csv_logic/characters/icespirits.toml": {
+      "fingerprint": "829ad2fc1df0f09a87122459496017aef804abf0",
+      "decodedSha256": "86c075a72bc2e627769902cca6de965f71d48fe652099aee02f2995f866371e0"
+    }
+  },
+  "settingsSha256": "52dda43b0e17a2031ef87fa9f9565a0869dbfbc9a4b876164a6a364f92b5acd7"
+}

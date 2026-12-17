@@ -35,7 +35,7 @@ describe("archived Dark Prince", () => {
       chargeSpeedMultiplier: 2, shieldBreakEffect: "GuardShieldDown",
     });
     expect(CARD_MAP["dark-prince"]).toMatchObject({
-      cost: 4, hp: 1184, damage: 234, range: 1.05, interval: 1.5, splash: 1,
+      cost: 4, hp: 1200, damage: 266, range: 1.2, interval: 1.4, splash: 1.1,
     });
     const files = json("public/assets/animations/manifest.json").files;
     for (const id of ["dark-prince", "dark-prince-shield"]) {
@@ -55,7 +55,7 @@ describe("archived Dark Prince", () => {
   it("absorbs one full hit with its shield and then exposes body health", () => {
     const { battle, prince } = makeBattle();
     const health = json("public/assets/ui/health/health.json");
-    expect(prince.shield).toBe(322);
+    expect(prince.shield).toBe(240);
     expect(healthSelection(health, prince).name).toBe("hp_shield_player_number");
     battle.players.red.hand[0] = "fireball";
     battle.players.red.elixir = 10;
@@ -75,7 +75,7 @@ describe("archived Dark Prince", () => {
 
   it("charges for special damage and splashes nearby ground enemies", () => {
     const { battle, prince } = makeBattle();
-    Object.assign(prince, { move: 2.6, chargeDistance: 2.5, speed: 0 });
+    Object.assign(prince, { move: 3, chargeDistance: 3, speed: 0 });
     const victims = [];
     for (const [x, y, card] of [[4, 19.9, "knight"], [4.8, 19.9, "knight"], [4.4, 19.8, "minions"]] as [number, number, "knight" | "minions"][]) {
       battle.players.red.hand[0] = card;
@@ -88,9 +88,9 @@ describe("archived Dark Prince", () => {
     for (let i = 0; i < 90 && battle.events.filter((event) => event.type === "hit" && event.card === "dark-prince").length < 2; i++) battle.step();
     const hits = battle.events.filter((event) => event.type === "hit" && event.card === "dark-prince");
     expect(hits).toHaveLength(2);
-    expect(hits.map((event) => event.value)).toEqual([467, 467]);
-    expect(victims[0].hp).toBe(9533);
-    expect(victims[1].hp).toBe(9533);
+    expect(hits.map((event) => event.value)).toEqual([532, 532]);
+    expect(victims[0].hp).toBe(9468);
+    expect(victims[1].hp).toBe(9468);
     expect(victims[2].hp).toBe(10000);
   });
 });

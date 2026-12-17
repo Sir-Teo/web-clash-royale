@@ -1,8 +1,9 @@
+import { archivedBattle } from "./helpers/archived-battle";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Battle } from "../src/game/engine";
-import { CARD_MAP, STARTER_DECK } from "../src/game/cards";
+import { cardsForRules, STARTER_DECK } from "../src/game/cards";
 import { combatAudioPlan } from "../src/game/combat-audio";
 import { perspective, snapshot } from "../src/network/perspective";
 import { destructionPlan } from "../src/render/destruction";
@@ -24,7 +25,7 @@ describe("archived Lumberjack", () => {
         radius: 5, hitInterval: 0.3, buffTime: 2,
         hitsGround: true, hitsAir: true, ownTroopsOnly: true,
         speedMultiplier: 1.35, hitSpeedMultiplier: 1.35 } });
-    expect(CARD_MAP.lumberjack).toMatchObject({ hp: 1150, damage: 242,
+    expect(cardsForRules(77).lumberjack).toMatchObject({ hp: 1150, damage: 242,
       cost: 4, range: 0.7, interval: 0.7 });
     const model = json("public/assets/animations/manifest.json").files.find((file: {id:string}) => file.id === "lumberjack");
     expect(model.clips).toBe(58);
@@ -36,7 +37,7 @@ describe("archived Lumberjack", () => {
   });
 
   it("drops one bottle, then Rages friendly troops and structures", () => {
-    const battle = new Battle({ seed: 53, ai: false,
+    const battle = archivedBattle(77, { seed: 53, ai: false,
       deck: ["lumberjack", ...STARTER_DECK.filter((id) => id !== "arrows")],
     });
     for (const tower of battle.entities) tower.active = false;
@@ -91,7 +92,7 @@ describe("archived Lumberjack", () => {
 
   it("keeps a level-11 death bottle active past the base lifetime without changing older replays", () => {
     const deck = ["lumberjack", "rage", "freeze", "knight", "giant", "goblins", "musketeer", "archers"];
-    const battle = new Battle({ seed: 1, ai: false, deck, enemyDeck: deck });
+    const battle = archivedBattle(77, { seed: 1, ai: false, deck, enemyDeck: deck });
     expect(battle.play("blue", battle.players.blue.hand.indexOf("lumberjack"), 4, 18).ok).toBe(true);
     const seek = (b: Battle, tick: number) => {
       while (b.tick < tick) b.step();

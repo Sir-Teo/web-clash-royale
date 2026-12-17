@@ -1,7 +1,7 @@
 import { CARDS } from "../../src/game/cards";
 import { test, expect } from "@playwright/test";
 import sharp from "sharp";
-import { expectedCards, expectedAnimations } from "./native-assets";
+import { expectedCards, waitForMatchArt } from "./native-assets";
 const card = "three-musketeers",
   key = "browser-royale.profile.v1";
 test("Three Musketeers persist, require nine elixir and render three native bodies through replay", async ({
@@ -48,8 +48,10 @@ test("Three Musketeers persist, require nine elixir and render three native bodi
   for (const [label, value] of [
     ["Count", "3"],
     ["Elixir", "9"],
-    ["Hitpoints per troop", "720"],
-    ["Damage per troop", "218"],
+    ["Hitpoints per troop", "906"],
+    ["Damage per troop", "204"],
+    ["Melee damage", "314"],
+    ["Melee range", "1.6 tiles"],
     ["Targets", "Air & ground"],
   ])
     await expect(page.locator(`[data-card-stat="${label}"] b`)).toHaveText(
@@ -62,7 +64,7 @@ test("Three Musketeers persist, require nine elixir and render three native bodi
   await expect.poll(async () => (await state()).loadedCards).toBe(CARDS.length);
   await expect(page.locator(".modal-backdrop")).toBeVisible();
   await expect(
-    page.locator('.detail-art image[href$="portrait-three-musketeers.webp"]'),
+    page.locator('.detail-art image[href$="portrait-three-musketeers-rework.webp"]'),
   ).toHaveCount(1);
   // WebKit can paint SVG text before its cached image resources settle.
   // Inspect the portrait interior, excluding the cost and card-name text.
@@ -112,9 +114,7 @@ test("Three Musketeers persist, require nine elixir and render three native bodi
   await expect
     .poll(async () => (await state()).intro.blocking, { timeout: 15000 })
     .toBe(false);
-  await expect
-    .poll(async () => (await state()).loadedAnimations, { timeout: 30000 })
-    .toBe(expectedAnimations);
+  await waitForMatchArt(page);
   await expect.poll(async () => (await state()).loadedCards).toBe(CARDS.length);
   const slot = (await state()).hand.indexOf(card);
   expect(slot).toBeGreaterThanOrEqual(0);
@@ -141,7 +141,7 @@ test("Three Musketeers persist, require nine elixir and render three native bodi
   await expect
     .poll(
       async () =>
-        (await state()).health.filter((e: any) => e.maxHp === 720 && e.y > 20)
+        (await state()).health.filter((e: any) => e.maxHp === 906 && e.y > 20)
           .length,
     )
     .toBe(3);
@@ -150,7 +150,7 @@ test("Three Musketeers persist, require nine elixir and render three native bodi
   expect(held.hand).not.toContain(card);
   expect(
     held.health
-      .filter((e: any) => e.maxHp === 720 && e.y > 20)
+      .filter((e: any) => e.maxHp === 906 && e.y > 20)
       .every((e: any) => e.hp > 0),
   ).toBe(true);
   await page.screenshot({
@@ -169,7 +169,7 @@ test("Three Musketeers persist, require nine elixir and render three native bodi
   await expect
     .poll(
       async () =>
-        (await state()).health.filter((e: any) => e.maxHp === 720 && e.y > 20)
+        (await state()).health.filter((e: any) => e.maxHp === 906 && e.y > 20)
           .length,
     )
     .toBe(3);

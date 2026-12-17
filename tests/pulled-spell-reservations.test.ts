@@ -1,3 +1,4 @@
+import { stageCard } from "./fixtures/hand";
 import { describe, expect, it } from "vitest";
 import { Battle, type Point, type Team } from "../src/game/engine";
 import { CARD_MAP, type CardId } from "../src/game/cards";
@@ -20,9 +21,9 @@ function board(team: Team = "red") {
   const body = battle.entities.at(-1)!;
   Object.assign(body, { hp: 500, active: false, deploy: 0 });
   const cast = (card: CardId, point: Point) => {
-    battle.players[team].hand[0] = card;
+    const slot = stageCard(battle, team, card);
     battle.players[team].elixir = 10;
-    expect(battle.play(team, 0, point.x, point.y).ok).toBe(true);
+    expect(battle.play(team, slot, point.x, point.y).ok).toBe(true);
   };
   const step = (count: number) => {
     for (let i = 0; i < count; i++) battle.step();
@@ -62,8 +63,8 @@ describe("spell reservations follow current pulls", () => {
           const s = blast(card, team, inward),
             control = blast(card, team, inward, false);
           expect(s.reserve()).toBe(inward ? CARD_MAP[card].damage : 0);
-          const shot = s.battle.projectiles.find((p) => p.style === card)!;
-          const ticks = impactSteps(shot.remaining);
+          const ticks = Math.max(...s.battle.projectiles.filter(p => p.style === card)
+            .map(p => impactSteps(p.remaining) + (p.delay ? impactSteps(p.delay) : 0)));
           s.step(ticks);
           control.step(ticks);
           expect(s.body.hp).toBe(

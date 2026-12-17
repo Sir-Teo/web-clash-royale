@@ -1,0 +1,16 @@
+{
+  "version": "17.456.261206",
+  "split": "install_time_asset_pack.apk",
+  "fingerprintSha256": "d932955e24f2f9693abddc7864c2a4ebe5b932c47b0335982f11b95ad76b1e69",
+  "tables": {
+    "csv_logic/spells_buildings_base.csv": {
+      "fingerprint": "937cdd8cd26bad17cad8ba281f9e715120e69f25",
+      "decodedSha256": "71a61cdd37e61b94a35c1e546b7a660c4b547ecc091858ae22fb7bf18b8fc27e"
+    },
+    "csv_logic/characters/furnace_rework.toml": {
+      "fingerprint": "7111e86fefa84cb73337d11cb07fe0f75e202771",
+      "decodedSha256": "f25e2885441a641240ae571993ece55faaf0d55e03591285e7b80b0360d10ba1"
+    }
+  },
+  "settingsSha256": "0c269e8ac4c56e1c006bc386b480900119b64178bd9b4283995e6637391c18b4"
+}

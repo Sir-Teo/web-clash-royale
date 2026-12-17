@@ -2,8 +2,8 @@ import { test, expect } from "@playwright/test";
 import { CARDS, STARTER_DECK } from "../../src/game/cards";
 
 const deck = ["mirror", "skeletons", ...STARTER_DECK.slice(0, 6)];
-// The archived shuffle produces both cards in the opening hand for this seed.
-const seed = 48;
+// Skeletons opens with Mirror next in the queue.
+const seed = 36;
 
 test("Mirror shows its changing cost and repeats a troop on desktop and phone", async ({
   page,
@@ -37,14 +37,12 @@ test("Mirror shows its changing cost and repeats a troop on desktop and phone", 
     .poll(async () => (await state())?.intro.blocking, { timeout: 60000 })
     .toBe(false);
   const before = await state();
-  const mirrorSlot = before.hand.indexOf("mirror");
+  expect(before.hand).not.toContain("mirror");
   const skeletonSlot = before.hand.indexOf("skeletons");
-  expect(mirrorSlot).toBeGreaterThanOrEqual(0);
+  await expect(page.locator(".next-card-picture")).toHaveAttribute("data-native-card", "mirror");
   expect(skeletonSlot).toBeGreaterThanOrEqual(0);
-  const mirror = page.locator(`#hand [data-slot="${mirrorSlot}"]`);
-  const originalMirror = await mirror.elementHandle();
-  await expect(mirror).toBeDisabled();
-  await expect(mirror.locator(".cost")).toHaveText("?");
+  const mirror = page.locator('#hand [data-native-card="mirror"]');
+  await expect(page.locator("#next-card-cost")).toHaveText("?");
   const tap = async (x: number, y: number) => {
     const point = await page.evaluate(
       ({ x, y }) => (window as any).__arena.project(x, y),
@@ -59,6 +57,8 @@ test("Mirror shows its changing cost and repeats a troop on desktop and phone", 
   await expect
     .poll(async () => (await state()).actions)
     .toBeGreaterThan(before.actions);
+  await expect(mirror).toBeDisabled();
+  const originalMirror = await mirror.elementHandle();
   await expect(mirror).toBeEnabled();
   expect(
     await mirror.evaluate(

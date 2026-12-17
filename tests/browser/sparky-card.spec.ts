@@ -16,9 +16,9 @@ test("Sparky charges and splashes ground defenders with its native cannon", asyn
     await expect.poll(time, { timeout: 15000 })
       .toBeGreaterThan(before + (seconds ? 0.99 : 0.099));
   };
-  for (let i = 0; i < 4; i++) await advance(true);
-  expect((await data()).charge).toBeGreaterThan(3.9);
-  expect((await data()).loadCues).toEqual(["load-1", "load-2", "load-3"]);
+  for (let i = 0; i < 3; i++) await advance(true);
+  expect((await data()).charge).toBe(3);
+  expect((await data()).loadCues).toEqual(["load-1", "load-2", "load-3", "load-ready"]);
   await page.screenshot({ path: info.outputPath("sparky-charged.png"), fullPage: true });
   for (let i = 0; i < 15 && !(await data()).shots.length; i++) await advance();
   expect((await data()).shots).toHaveLength(1);
@@ -27,7 +27,7 @@ test("Sparky charges and splashes ground defenders with its native cannon", asyn
   for (let i = 0; i < 12 && (await data()).shots.length; i++) await advance();
   expect((await data()).shots).toHaveLength(0);
   expect((await data()).hits).toBe(1);
-  expect((await data()).enemies.filter((enemy: any) => enemy.card === "knight").map((enemy: any) => enemy.hp)).toEqual([8427, 8427]);
+  expect((await data()).enemies.filter((enemy: any) => enemy.card === "knight").map((enemy: any) => enemy.hp)).toEqual([8669, 8669]);
   expect((await data()).enemies.filter((enemy: any) => enemy.card === "minions").every((enemy: any) => enemy.hp === 10000)).toBe(true);
   await page.screenshot({ path: info.outputPath("sparky-hit.png"), fullPage: true });
   expect(errors).toEqual([]);

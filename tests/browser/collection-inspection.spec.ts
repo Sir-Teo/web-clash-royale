@@ -220,7 +220,7 @@ test("rarity sorting groups matching cards and survives inspection and a tempora
   await page.locator('[data-nav="cards"]').click();
   const sort = page.getByLabel("Sort cards", { exact: true });
   await sort.selectOption("rarity");
-  expect((await collectionIds(page))[0]).toBe("ice-spirit");
+  expect((await collectionIds(page))[0]).toBe("fire-spirits");
   expect((await collectionIds(page)).at(-1)).toBe("lava-hound");
   await page.locator("#card-search").fill("goblin");
   const expected = [
@@ -285,7 +285,7 @@ test("plain-name search and combined collection filters preserve inspection stat
     .selectOption("cost-desc");
   expect((await collectionIds(page))[0]).toBe("three-musketeers");
   await page.getByLabel("Sort cards", { exact: true }).selectOption("cost-asc");
-  expect((await collectionIds(page))[0]).toBe("ice-spirit");
+  expect((await collectionIds(page))[0]).toBe("fire-spirits");
   await page.getByLabel("Elixir cost", { exact: true }).selectOption("4");
   await page.locator('[data-filter="troop"]').click();
   await expect(page.locator('[data-filter="troop"]')).toHaveAttribute(

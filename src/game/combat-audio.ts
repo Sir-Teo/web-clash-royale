@@ -1,3 +1,5 @@
+import { packageSamples, packageCue } from "./apk-audio";
+import { CURRENT_RULES } from "./match-pacing";
 import definitions from "./combat-audio-data.json" with { type: "json" };
 import type { GameAudio } from "./audio";
 import type { Team } from "./engine";
@@ -27,7 +29,14 @@ export function combatAudioPlan(
   phase: CombatAudioPhase | "charge",
   seed: number,
   team: Team = "blue",
+  version = CURRENT_RULES,
 ): CombatCue[] {
+  const samples = packageSamples(profile, version);
+  // Heal Spirit still uses the archived ring composition at impact.
+  if (samples && !(profile === "heal" && phase === "cast")) {
+    const files = samples[phase];
+    return files && phase !== "death" ? [packageCue(profile, phase, files, seed)] : [];
+  }
   const profiles = audioProfiles();
   if (
     phase === "cancel" ||
@@ -70,7 +79,13 @@ export function combatAudioPlan(
   });
 }
 
-export function* combatAudioFiles(profile: string) {
+export function* combatAudioFiles(profile: string, version = CURRENT_RULES) {
+  const samples = packageSamples(profile, version);
+  if (samples) {
+    for (const [phase, files] of Object.entries(samples))
+      if (files && phase !== "death") yield* files;
+    if (profile !== "heal") return;
+  }
   const profiles = audioProfiles();
   if (!Object.hasOwn(profiles, profile)) return;
   for (const value of Object.values(profiles[profile])) {
@@ -121,7 +136,7 @@ export class NativeCombatAudio {
       this.pending.push({ ...plan[i], time: origin + plan[i].delay });
     if (this.pending.length > 1) this.pending.sort((a, b) => a.time - b.time);
   }
-  consume(events: readonly CombatAudioEvent[], seed: number, now: number) {
+  consume(events: readonly CombatAudioEvent[], seed: number, now: number, version = CURRENT_RULES) {
     const len = events.length;
     if (len === 0 || events[len - 1].id <= this.cursor) return;
     let start = len - 1;
@@ -161,6 +176,7 @@ export class NativeCombatAudio {
         event.phase,
         seed ^ event.id,
         event.team,
+        version,
       );
       if (plan.length === 0) continue;
       const pitchMult = (event.pitch ?? 1) * (event.pitchMultiplier ?? 1);

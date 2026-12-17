@@ -1,3 +1,4 @@
+import { CURRENT_RULES } from "../src/game/match-pacing";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
   loadProfile,
@@ -168,7 +169,7 @@ describe("local progress", () => {
     p.history.push({ ...old, id: 16, replay: { ...old.replay, version: 15 } });
     saveProfile(p);
     expect(loadProfile().history.map((r) => r.replay.version)).toEqual([
-      66, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+      CURRENT_RULES, 1, 2, 3, 4, 5, 6, 7, 8, 9,
     ]);
     const raw = JSON.parse(data.get("browser-royale.profile.v1")!);
     raw.history.shift();

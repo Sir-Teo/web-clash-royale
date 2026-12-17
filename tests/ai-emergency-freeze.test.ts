@@ -23,6 +23,7 @@ function setup() {
   };
   spawn("giant", "red", 4, 20);
   spawn("witch", "red", 5, 20);
+  // Killing this attacker still costs the King 46 HP when the bottle lands.
   const attacker = spawn("lumberjack", "blue", king.x, king.y + 2);
   Object.assign(attacker, {
     hp: 200,
@@ -61,13 +62,18 @@ describe("AI emergency Freeze defense", () => {
           damage: ranged.damage,
         },
       });
-      battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 50;
+      battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 48;
       battle.players.red.hand = ["rocket", "freeze", "pekka", "pekka"];
       battle.players.red.elixir = 6;
       think(battle);
       expect(battle.actions.at(-1)?.card).toBe("freeze");
       for (let i = 0; i < 120 && !battle.winner; i++) battle.step();
-      expect(king.hp).toBe(card === "balloon" ? 70 : 100);
+      expect(king.hp).toBe(card === "balloon" ? 400 : 100);
+      if (card === "balloon") {
+        expect(battle.projectiles.some(p => p.style === "bomb")).toBe(true);
+        for (let i = 0; i < 90 && !battle.winner; i++) battle.step();
+        expect(king.hp).toBe(160);
+      }
       expect(ranged.hp).toBeLessThanOrEqual(0);
     },
   );
@@ -97,7 +103,7 @@ describe("AI emergency Freeze defense", () => {
           damage: ranged.damage,
         },
       });
-      battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 50;
+      battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 48;
       battle.players.red.hand = ["zap", "freeze", "pekka", "pekka"];
       think(battle);
       expect(battle.actions.at(-1)?.card).toBe(expected);
@@ -111,13 +117,13 @@ describe("AI emergency Freeze defense", () => {
     "defends the King instead of launching a %s finisher that would arrive after a fatal swing",
     (card) => {
       const { battle, king, attacker } = setup();
-      battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 50;
+      battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 48;
       battle.players.red.hand = [card, "freeze", "pekka", "pekka"];
       battle.players.red.elixir = Math.max(4, CARD_MAP[card].cost);
       think(battle);
       expect(battle.actions.at(-1)?.card).toBe("freeze");
       for (let i = 0; i < 120 && !battle.winner; i++) battle.step();
-      expect(king.hp).toBe(100);
+      expect(king.hp).toBe(100 - 46);
       expect(attacker.hp).toBeLessThanOrEqual(0);
       expect(battle.winner).toBeNull();
     },
@@ -157,19 +163,19 @@ describe("AI emergency Freeze defense", () => {
       attacker.pendingAttack!.remaining = remaining;
       if (rage) attacker.rage = { remaining: rage };
       if (slow) attacker.slow = { remaining: slow };
-      battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 50;
+      battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 48;
       battle.players.red.hand = ["zap", "freeze", "pekka", "pekka"];
       think(battle);
       expect(battle.actions.at(-1)?.card).toBe(expected);
       for (let i = 0; i < 120 && !battle.winner; i++) battle.step();
-      expect(king.hp).toBe(100);
+      expect(king.hp).toBe(expected === "zap" ? 100 : 100 - 46);
       expect(battle.winner).toBe(expected === "zap" ? "red" : null);
     },
   );
 
   it("checks a mirrored Rocket's travel before spending the extra elixir", () => {
     const { battle, king } = setup();
-    battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 50;
+    battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 48;
     battle.players.red.hand = ["mirror", "freeze", "pekka", "pekka"];
     battle.players.red.lastPlayed = "rocket";
     battle.players.red.elixir = 7;
@@ -177,7 +183,7 @@ describe("AI emergency Freeze defense", () => {
     expect(battle.actions.at(-1)?.card).toBe("freeze");
     expect(battle.players.red.elixir).toBe(3);
     for (let i = 0; i < 120 && !battle.winner; i++) battle.step();
-    expect(king.hp).toBe(100);
+    expect(king.hp).toBe(100 - 46);
   });
 
   it.each([0.1, 0.2, 0.5])(
@@ -185,7 +191,7 @@ describe("AI emergency Freeze defense", () => {
     (remaining) => {
       const { battle, king } = setup();
       const target = battle.entities.find((e) => e.team === "blue" && e.king)!;
-      target.hp = 300;
+      target.hp = 298;
       const queued: Projectile = {
         id: 900,
         team: "red",
@@ -211,7 +217,7 @@ describe("AI emergency Freeze defense", () => {
         remaining < 0.2 ? "zap" : "freeze",
       );
       for (let i = 0; i < 120 && !battle.winner; i++) battle.step();
-      expect(king.hp).toBe(100);
+      expect(king.hp).toBe(remaining < 0.2 ? 100 : 100 - 46);
       expect(battle.winner).toBe(remaining < 0.2 ? "red" : null);
     },
   );
@@ -231,13 +237,13 @@ describe("AI emergency Freeze defense", () => {
         duration: 6,
         remaining: 6,
       });
-      battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 50;
+      battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 48;
       battle.players.red.hand = ["zap", "freeze", "pekka", "pekka"];
       think(battle);
       const expected = card === "rage" ? "freeze" : "zap";
       expect(battle.actions.at(-1)?.card).toBe(expected);
       for (let i = 0; i < 120 && !battle.winner; i++) battle.step();
-      expect(king.hp).toBe(100);
+      expect(king.hp).toBe(expected === "zap" ? 100 : 100 - 46);
       expect(battle.winner).toBe(expected === "zap" ? "red" : null);
     },
   );
@@ -270,7 +276,7 @@ describe("AI emergency Freeze defense", () => {
     });
     expect(battle.players.red.elixir).toBe(0);
     for (let i = 0; i < 120 && !battle.winner; i++) battle.step();
-    expect(king.hp).toBe(100);
+    expect(king.hp).toBe(100 - 46);
     expect(attacker.hp).toBeLessThanOrEqual(0);
     expect(battle.winner).toBeNull();
     expect(battle.players.red.hand).toContain("clone");
@@ -286,7 +292,7 @@ describe("AI emergency Freeze defense", () => {
     expect(battle.areas.at(-1)?.card).toBe("freeze");
     expect(battle.players.red.elixir).toBe(0);
     for (let i = 0; i < 120 && !battle.winner; i++) battle.step();
-    expect(king.hp).toBe(100);
+    expect(king.hp).toBe(100 - 46);
     expect(attacker.hp).toBeLessThanOrEqual(0);
   });
 
@@ -305,7 +311,7 @@ describe("AI emergency Freeze defense", () => {
     king.hp = prince.damage + 1;
     battle.step();
     expect(prince.damage).toBeLessThan(king.hp);
-    expect(prince.pendingAttack?.damage).toBe(prince.damage * 2);
+    expect(prince.pendingAttack?.damage).toBe(783);
     expect(prince.pendingAttack!.damage).toBeGreaterThan(king.hp);
     const before = king.hp;
     think(battle);
@@ -372,7 +378,7 @@ describe("AI emergency Freeze defense", () => {
     const { battle, attacker } = setup();
     attacker.pendingAttack!.remaining = 0.4;
     const enemyKing = battle.entities.find((e) => e.team === "blue" && e.king)!;
-    enemyKing.hp = 50;
+    enemyKing.hp = 48;
     battle.players.red.hand = ["freeze", "zap", "pekka", "pekka"];
     think(battle);
     expect(battle.actions.at(-1)?.card).toBe("zap");

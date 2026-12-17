@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { expectedAnimations } from "./native-assets";
+import { waitForMatchArt } from "./native-assets";
 const phoneSizes = [
   { width: 320, height: 568 },
   { width: 360, height: 640 },
@@ -37,13 +37,7 @@ test("phone controls fit six sizes, rotate during play, and accept real touch in
   });
   await page.setViewportSize(phoneSizes[0]);
   await page.goto("/");
-  await expect
-    .poll(
-      () =>
-        page.evaluate(() => (window as any).__arena?.state.loadedAnimations),
-      { timeout: 30000 },
-    )
-    .toBe(expectedAnimations);
+  await waitForMatchArt(page);
   await page.locator("#battle-button").click();
   await expect(page.locator("#hand .game-card")).toHaveCount(4);
   await expect

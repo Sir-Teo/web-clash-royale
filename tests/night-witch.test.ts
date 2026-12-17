@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CARD_MAP, STARTER_DECK } from "../src/game/cards";
+import { cardsForRules, STARTER_DECK } from "../src/game/cards";
 import { Battle } from "../src/game/engine";
 import { combatAudioPlan } from "../src/game/combat-audio";
 import { perspective, snapshot } from "../src/network/perspective";
@@ -11,8 +11,8 @@ import rules from "../src/game/night-witch-data.json";
 const json = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 const hash = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex");
 const battle = () => {
-  const game = new Battle({ seed: 55, ai: false,
-    deck: ["night-witch", ...STARTER_DECK.filter((id) => id !== "arrows")] });
+  const game = new Battle({ replay: { ...new Battle({ seed: 55, ai: false,
+    deck: ["night-witch", ...STARTER_DECK.filter((id) => id !== "arrows")] }).exportReplay(), version: 69 } });
   for (const tower of game.entities) tower.active = false;
   game.players.blue.hand[0] = "night-witch";
   game.players.blue.elixir = 10;
@@ -37,7 +37,7 @@ describe("archived Night Witch", () => {
       deathSpawn: { character: "Bat", count: 4, radius: 2.5,
         angleShift: 90, pushback: true },
     });
-    expect(CARD_MAP["night-witch"]).toMatchObject({ cost: 4,
+    expect(cardsForRules(69)["night-witch"]).toMatchObject({ cost: 4,
       hp: 908, damage: 345, hitsAir: false });
     const model = json("public/assets/animations/manifest.json").files
       .find((file: { id: string }) => file.id === "night-witch");

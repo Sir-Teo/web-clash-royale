@@ -114,7 +114,7 @@ describe("native mixed Goblin Gang formation", () => {
           expect(body.hp).toBe(CARD_MAP[body.card].hp);
           expect(body.deploy).toBe(1);
         });
-        const preview = deploymentPositions("goblin-gang", { x: ownX, y: 22 });
+        const preview = deploymentPositions("goblin-gang", { x: ownX, y: 22 }, "blue", undefined, battle.rulesVersion);
         perspective(snapshot(battle), team)
           .entities.filter((e) => e.kind === "troop")
           .forEach((body, index) => {
@@ -148,7 +148,7 @@ describe("native mixed Goblin Gang formation", () => {
     "Mirror keeps native child types and source stats for %s",
     (team) => {
       const { battle, x, y } = scene(team, 4, 22, true);
-      const expected = deploymentPositions("goblin-gang", { x, y }, team);
+      const expected = deploymentPositions("goblin-gang", { x, y }, team, undefined, battle.rulesVersion);
       bodies(battle).forEach((body, index) => {
         expect(body.card).toBe(goblinGangCharacter(index));
         expect({ x: body.x, y: body.y }).toEqual(expected[index]);

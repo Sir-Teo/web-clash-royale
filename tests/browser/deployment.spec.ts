@@ -1,5 +1,6 @@
+import { CARD_MAP, type CardId } from "../../src/game/cards";
 import { test, expect } from "@playwright/test";
-import { expectedAnimations } from "./native-assets";
+import { waitForMatchArt } from "./native-assets";
 
 test("native deployment formations and invalid placement feedback work through the hand", async ({
   page,
@@ -27,13 +28,7 @@ test("native deployment formations and invalid placement feedback work through t
     ),
   );
   await page.goto("/");
-  await expect
-    .poll(
-      () =>
-        page.evaluate(() => (window as any).__arena?.state.loadedAnimations),
-      { timeout: 30000 },
-    )
-    .toBe(expectedAnimations);
+  await waitForMatchArt(page);
   await page.locator("#battle-button").click();
   const group = page
     .locator("#hand .game-card")
@@ -43,14 +38,9 @@ test("native deployment formations and invalid placement feedback work through t
       ),
     })
     .first();
-  const label = await group.getAttribute("aria-label");
-  const expected = /Skeleton Army/.test(label!)
-    ? 15
-    : /Archers/.test(label!)
-      ? 2
-      : /^Skeletons/.test(label!)
-        ? 4
-        : 3;
+  const slot = Number(await group.getAttribute("data-slot"));
+  const card = await page.evaluate(slot => (window as any).__arena.state.hand[slot], slot) as CardId;
+  const expected = CARD_MAP[card].count;
   await group.click();
   const friendly = await page.evaluate(() =>
     (window as any).__arena.project(9, 22),

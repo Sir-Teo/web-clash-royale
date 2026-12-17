@@ -1,3 +1,4 @@
+import { archivedBattle } from "./helpers/archived-battle";
 import { describe, expect, it } from "vitest";
 import {
   Battle,
@@ -11,8 +12,8 @@ import { projectTornadoWindup } from "../src/game/tornado-pull";
 import { createWindupHealth } from "../src/game/windup-health";
 import { snapshot } from "../src/network/perspective";
 
-function setup(team: Team = "red", card: CardId = "lumberjack", ai = false) {
-  const battle = new Battle({ seed: 12, ai });
+function setup(team: Team = "red", card: CardId = "lumberjack", ai = false, archived = false) {
+  const battle = archived ? archivedBattle(77, { seed: 12, ai }) : new Battle({ seed: 12, ai });
   for (const e of battle.entities) e.active = false;
   const king = battle.entities.find((e) => e.team === team && e.king)!;
   king.hp = 100;
@@ -380,13 +381,15 @@ describe("Lightning before a current King windup", () => {
   });
 
   it.each([
-    { card: "lumberjack", castAt: 60, defend: false },
+    { card: "lumberjack", castAt: 60, defend: false, archived: true },
+    { card: "lumberjack", castAt: 60, defend: true, archived: false },
     { card: "dark-prince", castAt: 60, defend: true },
     { card: "lumberjack", castAt: 70, defend: true },
   ] as const)(
     "the ordinary AI timer respects real $card Lightning timing ($castAt)",
-    ({ card, castAt, defend }) => {
-      const s = setup("red", card, true);
+    (row) => {
+      const { card, castAt, defend } = row;
+      const s = setup("red", card, true, "archived" in row && row.archived);
       Object.assign(s.king, { hp: 300, active: true, cooldown: 3 });
       Object.assign(s.attacker, {
         x: 8.5,
@@ -410,7 +413,10 @@ describe("Lightning before a current King windup", () => {
         { card: "lightning", tick: castAt },
         ...(defend ? [{ card: "freeze", tick: 74 }] : []),
       ]);
-      expect(s.king.hp).toBe(defend ? 300 : 300 - s.attacker.damage);
+      // Early Lightning kills one Lumberjack. Its bottle and the other
+      // attacker’s swing would now be lethal together.
+      expect(s.king.hp).toBe(!defend ? 300 - s.attacker.damage :
+        card === "lumberjack" && castAt === 60 ? 254 : 300);
       expect(s.battle.winner).toBeNull();
       if (!defend) {
         expect(s.battle.players.red.hand).toContain("freeze");

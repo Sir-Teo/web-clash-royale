@@ -1,4 +1,3 @@
-import { expectedAnimations } from "./native-assets";
 import { test, expect, type Page } from "@playwright/test";
 import { readFile, readFileSync } from "node:fs";
 import { promisify } from "node:util";
@@ -37,11 +36,11 @@ async function init(page: Page, history: unknown[] = []) {
     .poll(
       async () => {
         const s = await state(page);
-        return s ? [s.loadedIntros, s.loadedEndings, s.loadedAnimations] : [];
+        return s ? [s.loadedIntros, s.loadedEndings, s.matchArt?.missingAnimations.length] : [];
       },
       { timeout: 60000 },
     )
-    .toEqual([2, 5, expectedAnimations]);
+    .toEqual([2, 5, 0]);
 }
 async function rename(page: Page, name: string) {
   await page.locator("#arena-settings").click();

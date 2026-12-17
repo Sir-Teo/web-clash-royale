@@ -1,6 +1,6 @@
-import { projectileCrownDamage } from "./crown-damage";
-import { CARD_MAP, type CardId } from "./cards";
-import { directSpellFlight } from "./combat";
+import { CURRENT_RULES } from "./match-pacing";
+import { cardsForRules, type CardId } from "./cards";
+import { directHit, directSpellDuration, directWaves, waveGap } from "./direct-spells";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
 import {
   projectileDamagePackets,
@@ -9,7 +9,6 @@ import {
   type DamagePacket,
 } from "./projectile-impacts";
 import poison from "./poison-data.json" with { type: "json" };
-import rocket from "./rocket-data.json" with { type: "json" };
 import {
   currentLightningDamage,
   createMovingLightningPlan,
@@ -121,6 +120,7 @@ export function towerDamageForecast(
   areas: readonly AreaEffect[],
   entities?: readonly Entity[],
   lightningPackets?: ReadonlyMap<number, readonly DamagePacket[]>,
+  version = CURRENT_RULES,
 ) {
   const shots = projectileDamagePackets(target, projectiles, entities);
   const currentPoison = poisonDamagePackets(target, areas);
@@ -157,6 +157,7 @@ export function towerDamageForecast(
             entities,
             projectiles,
             areas,
+            version,
           );
           followups.set(card, forecast);
         }
@@ -199,7 +200,8 @@ export function towerDamageForecast(
         }
         return result;
       }
-      const radius = CARD_MAP[card].radius ?? 0;
+      const rules = cardsForRules(version)[card];
+      const radius = rules.radius ?? 0;
       if (
         Math.hypot(point.x - target.x, point.y - target.y) >=
         radius + target.radius
@@ -208,7 +210,7 @@ export function towerDamageForecast(
       const step =
         card === "poison"
           ? 0
-          : impactSteps(directSpellFlight(card, team, point).duration);
+          : impactSteps(directSpellDuration(card, team, point, version));
       const key = `${card}:${step}`;
       const known = cache.get(key);
       if (known !== undefined) return known;
@@ -227,21 +229,15 @@ export function towerDamageForecast(
                 duration: poison.duration,
               },
             ])
-          : [
-              ...currentPoison,
-              {
-                step,
-                damage: projectileCrownDamage(
-                  card,
-                  target,
-                  CARD_MAP[card].damage,
-                  card === "rocket" ? rocket.crownTowerDamageFraction : 0.4,
-                ),
-                phase: 1,
-                born: 0,
-                order: projectiles.length,
-              },
-            ];
+          : [...currentPoison];
+      if (card !== "poison") {
+        const damage = directHit(rules, target, version);
+        const waves = directWaves(card, version);
+        const gap = waves > 1 ? impactSteps(waveGap(version)) : 0;
+        for (let wave = 0; wave < waves; wave++) {
+          packets.push({ step: step + wave * gap, damage, phase: 1, born: 0, order: projectiles.length + wave });
+        }
+      }
       const result = [...shots, ...currentLightning, ...packets];
       cache.set(key, result);
       return result;
@@ -256,8 +252,9 @@ export function createKingSpellRace(
   projectiles: readonly Projectile[],
   areas: readonly AreaEffect[],
   entities?: readonly Entity[],
+  version = CURRENT_RULES,
 ) {
-  const forecast = towerDamageForecast(target, projectiles, areas, entities);
+  const forecast = towerDamageForecast(target, projectiles, areas, entities, undefined, version);
   const cache = new Map<readonly DamagePacket[], number>();
   const death = (packets: readonly DamagePacket[]) => {
     let step = cache.get(packets);

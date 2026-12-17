@@ -1,6 +1,7 @@
+import { CURRENT_RULES } from "./match-pacing";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
-import { CARD_MAP, type CardId } from "./cards";
-import { deploymentRadius, deploymentTime } from "./deployment";
+import { cardsForRules, type CardId } from "./cards";
+import { deploymentRadius, deploymentTime, mortarMinimum } from "./deployment";
 import { healthPackets } from "./status-health";
 import { impactSteps } from "./projectile-impacts";
 import {
@@ -15,11 +16,11 @@ import {
   approachingBuildingThreat,
   buildingSpellDanger,
 } from "./building-investment";
-import mortar from "./mortar-data.json" with { type: "json" };
 
 export const isSiegeCard = (card: CardId) =>
   card === "x-bow" || card === "mortar";
 interface SiegeContext {
+  rulesVersion?: number;
   team: Team;
   cards: readonly { id: CardId; played: CardId; cost: number | null }[];
   remaining: number;
@@ -36,10 +37,10 @@ export interface SiegePlan {
   requiredElixir: number;
 }
 
-/** Current-rule siege geometry; no entities, clocks or RNG are advanced. */
+/** Versioned siege geometry; no entities, clocks or RNG are advanced. */
 export function siegePlan(context: SiegeContext): SiegePlan | undefined {
   if (!context.cards.some((card) => isSiegeCard(card.played))) return;
-  const { team, entities, projectiles, areas, legal } = context;
+  const { team, entities, projectiles, areas, legal, rulesVersion: version = CURRENT_RULES } = context;
   if (context.remaining < 12 || approachingBuildingThreat(team, entities))
     return;
   if (
@@ -78,24 +79,24 @@ export function siegePlan(context: SiegeContext): SiegePlan | undefined {
     )
     .sort((a, b) => a.cost! - b.cost!);
   for (const choice of choices) {
-    const radius = deploymentRadius(choice.played);
+    const radius = deploymentRadius(choice.played, version);
     const body = {
       card: choice.played,
       team,
       x: 0,
       y: 0,
       radius,
-      range: CARD_MAP[choice.played].range,
+      range: cardsForRules(version)[choice.played].range,
       rangeRadiusFactor: NATIVE_RANGE_RADIUS_FACTOR,
-      sightRange: nativeSightRange({ card: choice.played, radius }),
+      sightRange: nativeSightRange({ card: choice.played, radius }, undefined, version),
       minimumRange:
-        choice.played === "mortar" ? mortar.minimumRange : undefined,
+        choice.played === "mortar" ? mortarMinimum(version) : undefined,
       nativePrimaryScore: true as const,
       nativePrimaryGeometry: true as const,
     };
+    const setup = deploymentTime(choice.played, version);
     for (const crown of crowns) {
       // Avoid paying for a target covered by released damage during setup.
-      const setup = deploymentTime(choice.played);
       const committed = healthPackets(
         crown,
         projectiles,

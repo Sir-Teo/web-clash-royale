@@ -1,0 +1,200 @@
+{
+  "cards": {
+    "balloon": {
+      "hp": 1676,
+      "damage": 640,
+      "interval": 2.0,
+      "speed": 1.0,
+      "range": 0.1
+    },
+    "giant-skeleton": {
+      "hp": 3361,
+      "damage": 276,
+      "interval": 1.3,
+      "speed": 1.0,
+      "range": 0.8
+    },
+    "golem": {
+      "hp": 5120,
+      "damage": 312,
+      "interval": 2.5,
+      "speed": 0.75,
+      "range": 0.75
+    },
+    "lava-hound": {
+      "hp": 3581,
+      "damage": 71,
+      "interval": 1.5,
+      "speed": 0.75,
+      "range": 3.5
+    },
+    "ice-golem": {
+      "hp": 1228,
+      "damage": 84,
+      "interval": 2.5,
+      "speed": 0.75,
+      "range": 0.75
+    },
+    "ice-spirit": {
+      "splash": 1.5,
+      "hp": 215,
+      "damage": 110,
+      "interval": 0.3,
+      "speed": 2.0,
+      "range": 2.5
+    },
+    "golemite": {
+      "hp": 1039,
+      "damage": 84,
+      "interval": 2.5,
+      "speed": 0.75,
+      "range": 0.25
+    },
+    "lava-pup": {
+      "hp": 215,
+      "damage": 81,
+      "interval": 1.7,
+      "speed": 1.0,
+      "range": 1.6
+    }
+  },
+  "combat": {
+    "balloon": {
+      "windup": 0.2,
+      "sight": 7.7,
+      "ignoresKnockback": false
+    },
+    "giant-skeleton": {
+      "windup": 0.3,
+      "sight": 5.0,
+      "ignoresKnockback": true
+    },
+    "golem": {
+      "windup": 1.0,
+      "sight": 7.5,
+      "ignoresKnockback": true
+    },
+    "lava-hound": {
+      "windup": 1.0,
+      "projectileSpeed": 6.666666666666667,
+      "sight": 5.5,
+      "ignoresKnockback": true
+    },
+    "ice-golem": {
+      "windup": 1.0,
+      "sight": 7.0,
+      "ignoresKnockback": false
+    },
+    "ice-spirit": {
+      "windup": 0.2,
+      "projectileSpeed": 6.666666666666667,
+      "sight": 5.5,
+      "ignoresKnockback": false
+    },
+    "golemite": {
+      "windup": 1.0,
+      "sight": 7.0,
+      "ignoresKnockback": false
+    },
+    "lava-pup": {
+      "windup": 1.0,
+      "projectileSpeed": 8.333333333333334,
+      "sight": 5.5,
+      "ignoresKnockback": false
+    }
+  },
+  "flight": {
+    "balloon": {
+      "source": "Balloon",
+      "flyingHeight": 3.0,
+      "projectileStartZ": 0.45
+    },
+    "lava-hound": {
+      "source": "LavaHound",
+      "flyingHeight": 4.0,
+      "projectileStartZ": 1.8
+    },
+    "lava-pup": {
+      "source": "LavaPups",
+      "flyingHeight": 3.5,
+      "projectileStartZ": 0.1
+    }
+  },
+  "sight": {
+    "balloon": {
+      "rear": 1.0,
+      "side": 2.0
+    },
+    "golem": {
+      "rear": 2.0,
+      "side": 1.9
+    },
+    "ice-golem": {
+      "rear": 2.0,
+      "side": 2.0
+    },
+    "golemite": {
+      "rear": 2.0,
+      "side": 2.0
+    }
+  },
+  "radii": {
+    "balloon": 0.5,
+    "giant-skeleton": 0.75,
+    "golem": 0.75,
+    "lava-hound": 0.75,
+    "ice-golem": 0.7,
+    "ice-spirit": 0.4,
+    "golemite": 0.5,
+    "lava-pup": 0.45
+  },
+  "bombs": {
+    "balloon": {
+      "damage": 240,
+      "radius": 3.0,
+      "knockback": 0.0,
+      "delay": 3.0,
+      "air": true
+    },
+    "giant-skeleton": {
+      "damage": 688,
+      "radius": 3.0,
+      "knockback": 1.8,
+      "delay": 3.0,
+      "air": true
+    }
+  },
+  "splits": {
+    "golem": {
+      "count": 2,
+      "radius": 1.5,
+      "deploy": 1.0
+    },
+    "lava-hound": {
+      "count": 6,
+      "radius": 2.5,
+      "deploy": 1.0
+    }
+  },
+  "blasts": {
+    "golem": {
+      "damage": 225,
+      "radius": 2.0,
+      "knockback": 1.8,
+      "air": true
+    },
+    "golemite": {
+      "damage": 99,
+      "radius": 2.0,
+      "knockback": 0.9,
+      "air": true
+    }
+  },
+  "freeze": 1.1,
+  "ice": {
+    "damage": 84,
+    "radius": 2.0,
+    "duration": 1.0,
+    "slow": 2.5
+  }
+}

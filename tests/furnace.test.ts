@@ -1,9 +1,10 @@
+import { archivedBattle } from "./helpers/archived-battle";
 import { sendPeerCommand } from "./helpers/peer-command";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Battle, STEP, type Entity } from "../src/game/engine";
-import { CARD_MAP, CARDS, STARTER_DECK } from "../src/game/cards";
+import { cardsForRules, CARDS, STARTER_DECK } from "../src/game/cards";
 import { perspective, snapshot } from "../src/network/perspective";
 import { PeerMatch } from "../src/network/peer-match";
 import type { ServerMessage } from "../src/network/protocol";
@@ -20,7 +21,7 @@ const spawned = (battle: Battle) => battle.audioEvents.filter(
 ).length;
 
 function deployed(team: "blue" | "red" = "blue") {
-  const battle = new Battle({ seed: 13, ai: false, deck, enemyDeck: deck });
+  const battle = archivedBattle(71, { seed: 13, ai: false, deck, enemyDeck: deck });
   for (const tower of battle.entities) tower.active = false;
   battle.players[team].hand[0] = "furnace";
   battle.players[team].elixir = 10;
@@ -47,7 +48,7 @@ describe("archived Furnace", () => {
       spawnRadius: 0.4, actionFrame: 13, fps: 30, frames: 300,
     });
     expect(CARDS).toHaveLength(74);
-    expect(CARD_MAP.furnace).toMatchObject({
+    expect(cardsForRules(71).furnace).toMatchObject({
       kind: "building", rarity: "Rare", cost: 4, hp: 1536,
       damage: 0, lifetime: 50,
     });
@@ -88,10 +89,10 @@ describe("archived Furnace", () => {
     expect(battle.entities.some((e) => e.id === furnace.id)).toBe(false);
   });
 
-  it("replays its half-second pending wave and carries it to a peer guest", () => {
-    let battle = new Battle({ seed: 1, ai: false, deck, enemyDeck: deck });
+  it("replays its half-second pending wave", () => {
+    let battle = archivedBattle(71, { seed: 1, ai: false, deck, enemyDeck: deck });
     for (let seed = 2; !battle.players.blue.hand.includes("furnace") && seed < 100; seed++)
-      battle = new Battle({ seed, ai: false, deck, enemyDeck: deck });
+      battle = archivedBattle(71, { seed, ai: false, deck, enemyDeck: deck });
     const slot = battle.players.blue.hand.indexOf("furnace");
     expect(slot).toBeGreaterThanOrEqual(0);
     for (let i = 0; battle.players.blue.elixir < 4 && i < 180; i++) battle.step();
@@ -105,6 +106,11 @@ describe("archived Furnace", () => {
     expect(guest.entities.some((e) => e.card === "furnace")).toBe(true);
     expect(guest.entities.some((e) => e.card === "fire-spirits")).toBe(true);
 
+  });
+});
+
+describe("live Furnace", () => {
+  it("carries the troop and a single summon to a peer guest", () => {
     const messages: { team: "blue" | "red"; message: ServerMessage }[] = [];
     const peer = new PeerMatch(
       "1234567890abcdef12345678", "classic", { name: "Blue", deck }, 13,
@@ -121,11 +127,12 @@ describe("archived Furnace", () => {
       ({ team, message }) => team === "blue" && message.type === "ack",
     )?.message as Extract<ServerMessage, { type: "ack" }>;
     expect(ack.ok).toBe(true);
-    while (!peer.battle!.entities.some((e) => e.card === "fire-spirits"))
+    for (let i = 0; i < 120 && !peer.battle!.entities.some((e) => e.card === "fire-spirits"); i++)
       peer.advance(STEP);
     const view = perspective(snapshot(peer.battle!), "red");
-    expect(view.entities.find((e) => e.card === "furnace")?.spawnIndex)
-      .toBe(1);
+    expect(view.entities.find((e) => e.card === "furnace"))
+      .toMatchObject({ kind: "troop", team: "red", spawnIndex: 0 });
+    expect(view.entities.find((e) => e.card === "fire-spirits")?.deploy).toBeCloseTo(0.5);
     expect(view.entities.filter((e) => e.card === "fire-spirits")).toHaveLength(1);
   });
 });

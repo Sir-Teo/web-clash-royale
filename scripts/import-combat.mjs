@@ -148,6 +148,11 @@ await writeFile(
   "src/game/combat-settings.json",
   JSON.stringify(
     {
+      drawCooldownMs: {
+        normal: Number(tables.globals.NEXT_SPELL_COOLDOWN_MILLISECONDS.NumberValue),
+        boosted: Number(tables.globals.NEXT_SPELL_COOLDOWN_MILLISECONDS_BOOST.NumberValue),
+        overtime: Number(tables.globals.NEXT_SPELL_COOLDOWN_MILLISECONDS_OVERTIME.NumberValue),
+      },
       kingActivationSeconds:
         Number(tables.globals.KING_ACTIVATE_TIME_MS.NumberValue) / 1000,
     },

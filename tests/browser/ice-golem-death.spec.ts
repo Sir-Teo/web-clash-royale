@@ -25,18 +25,18 @@ test("Ice Golem death damages and slows ground and air with native snow effects"
   const impact = await golem();
   expect(impact.alive).toBe(false);
   expect(impact.deaths).toBe(1);
-  expect(impact.area).toBeGreaterThan(1.8);
+  expect(impact.area).toBeCloseTo(0.9);
   expect(impact.targets.find((target: any) => !target.air)?.hp).toBeLessThan(10000);
   expect(impact.targets.some((target: any) => target.air && target.hp < 10000))
     .toBe(true);
-  expect(impact.targets.every((target: any) => target.slow > 1.8)).toBe(true);
+  expect(impact.targets.every((target: any) => target.slow > 2.4)).toBe(true);
   expect(impact.cold.length).toBeGreaterThanOrEqual(2);
   expect(impact.particles).toBeGreaterThan(0);
   expect(Object.keys(impact.clips)).toContain("snowflake_anim");
   expect(Object.keys(impact.clips)).toContain("freeze_effect_ground");
   for (let i = 0; i < 3; i++) await step();
   await page.screenshot({ path: info.outputPath("ice-golem-death-slow.png"), fullPage: true });
-  for (let i = 0; i < 18; i++) await step();
+  for (let i = 0; i < 6; i++) await step();
   expect((await golem()).area).toBe(0);
   expect(errors).toEqual([]);
 });

@@ -1,9 +1,10 @@
+import { archivedBattle } from "./helpers/archived-battle";
 import { sendPeerCommand } from "./helpers/peer-command";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Battle, STEP } from "../src/game/engine";
-import { CARD_MAP, CARDS, STARTER_DECK } from "../src/game/cards";
+import { cardsForRules, CARDS, STARTER_DECK } from "../src/game/cards";
 import { combatTraits } from "../src/game/combat";
 import { projectileArt } from "../src/render/projectiles";
 import {
@@ -21,7 +22,7 @@ const hash = (path: string) =>
   createHash("sha256").update(readFileSync(path)).digest("hex");
 const deck = ["mortar", ...STARTER_DECK.filter((id) => id !== "arrows")];
 function game() {
-  const battle = new Battle({ seed: 17, ai: false, deck, enemyDeck: deck });
+  const battle = archivedBattle(78, { seed: 17, ai: false, deck, enemyDeck: deck });
   for (const tower of battle.entities) tower.active = false;
   battle.players.blue.hand[0] = "mortar";
   battle.players.blue.elixir = 10;
@@ -74,7 +75,7 @@ describe("archived Mortar siege building", () => {
       projectileArt: "catapult_projectile1",
     });
     expect(CARDS).toHaveLength(74);
-    expect(CARD_MAP.mortar).toMatchObject({
+    expect(cardsForRules(78).mortar).toMatchObject({
       kind: "building",
       cost: 4,
       hp: 1515,
@@ -84,7 +85,7 @@ describe("archived Mortar siege building", () => {
       lifetime: 30,
       splash: 2,
     });
-    expect(combatTraits({ card: "mortar" })).toMatchObject({
+    expect(combatTraits({ card: "mortar" }, 78)).toMatchObject({
       source: "Mortar",
       windup: 1,
       sight: 11.5,

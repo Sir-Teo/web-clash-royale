@@ -81,3 +81,15 @@ export type CardId =
 const playableCards: ReadonlySet<string> = new Set(PLAYABLE_CARD_IDS);
 export const isPlayableCard = (value: unknown): value is CardId =>
   typeof value === "string" && playableCards.has(value);
+
+export const DECK_SIZE = 8;
+export const HAND_SIZE = 4;
+
+export function validDeck(value: unknown): value is CardId[] {
+  if (!Array.isArray(value) || value.length !== DECK_SIZE) return false;
+  // Indexed access also rejects holes in a sparse array, which every() skips.
+  for (let i = 0; i < DECK_SIZE; i++) {
+    if (!isPlayableCard(value[i]) || value.indexOf(value[i]) !== i) return false;
+  }
+  return true;
+}

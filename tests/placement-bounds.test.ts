@@ -7,7 +7,7 @@ import {
   type Replay,
   type Team,
 } from "../src/game/engine";
-import { type CardId, CARD_MAP } from "../src/game/cards";
+import { type CardId, ARCHIVED_CARD_MAP as CARD_MAP } from "../src/game/cards";
 import {
   deploymentYBounds,
   clampDeploymentY,

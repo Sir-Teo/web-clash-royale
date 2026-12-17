@@ -1,3 +1,5 @@
+import { spiritHealing } from "../game/spirit-healing";
+import archivedHeal from "../game/heal-data.json" with { type: "json" };
 import * as T from "three";
 import definitions from "./destruction-data.json" with { type: "json" };
 import { makeMaterial, effectMaterials, spriteGeometry } from "./sprites";
@@ -22,6 +24,7 @@ export type LandingEffect = `land:${keyof typeof definitions.landings}`;
 type DeploymentCard = keyof typeof definitions.deployments;
 export type DeploymentEffect = `deploy:${DeploymentCard}`;
 type NativeEffect =
+  | "heal-spirit"
   | DeathEffect
   | ImpactEffect
   | TrailEffect
@@ -59,6 +62,7 @@ function ensureEffectMaps() {
         IMPACT_EFFECT_MAP[bare] = key as ImpactEffect;
     }
   }
+  IMPACT_EFFECT_MAP.furnace = IMPACT_EFFECT_MAP.wizard;
   if (IMPACT_EFFECT_MAP.musketeer)
     IMPACT_EFFECT_MAP["three-musketeers"] = IMPACT_EFFECT_MAP.musketeer;
   if (IMPACT_EFFECT_MAP.minions)
@@ -76,6 +80,9 @@ function ensureEffectMaps() {
     LANDING_EFFECT_MAP[card] = `land:${card as keyof typeof definitions.landings}`;
   for (const key in definitions.effects)
     DEATH_EFFECT_MAP[key] = key as DeathEffect;
+  // Use the shared small-troop effects until the SC5 emitters are available.
+  DEPLOYMENT_EFFECT_MAP.heal = DEPLOYMENT_EFFECT_MAP["ice-spirit"];
+  DEATH_EFFECT_MAP.heal = DEATH_EFFECT_MAP["ice-spirit"];
 }
 
 export function deploymentEffect(card: string): DeploymentEffect | undefined {
@@ -140,6 +147,8 @@ export function destructionPlan(
   seed: number,
   team: Team = "blue",
 ): DebrisPlan[] {
+  const spirit = effect === "heal-spirit";
+  if (effect === "heal-spirit") effect = "heal";
   let state = seed | 0;
   // A separate cosmetic stream preserves existing clip, lifetime and motion
   // choices when adding source tails. Neither stream touches the combat RNG.
@@ -228,6 +237,21 @@ export function destructionPlan(
         ...(emitter.inertia ? { speed: Math.hypot(vx, vz) } : {}),
       });
     }
+  }
+  if (spirit) {
+    // Adapt the old ring to the troop burst. Drop emitters scheduled after
+    // expiry so late snapshots and replay seeks cannot restart the effect.
+    const scale = spiritHealing.radius / archivedHeal.radius;
+    let count = 0;
+    for (const plan of result) {
+      if (plan.delay >= spiritHealing.duration) continue;
+      plan.x *= scale;
+      plan.z *= scale;
+      plan.scale *= scale;
+      plan.life = Math.min(plan.life, spiritHealing.duration - plan.delay);
+      result[count++] = plan;
+    }
+    result.length = count;
   }
   return result;
 }

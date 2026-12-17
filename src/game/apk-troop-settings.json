@@ -1,0 +1,223 @@
+{
+  "cards": {
+    "archers": {
+      "hp": 304,
+      "damage": 112,
+      "interval": 0.9,
+      "speed": 1.0,
+      "range": 5.0
+    },
+    "baby-dragon": {
+      "splash": 1.5,
+      "hp": 1152,
+      "damage": 168,
+      "interval": 1.5,
+      "speed": 1.5,
+      "range": 3.5
+    },
+    "bats": {
+      "hp": 81,
+      "damage": 81,
+      "interval": 1.2,
+      "speed": 2.0,
+      "range": 1.2
+    },
+    "dart-goblin": {
+      "hp": 261,
+      "damage": 143,
+      "interval": 0.8,
+      "speed": 2.0,
+      "range": 6.5
+    },
+    "elite-barbarians": {
+      "hp": 1341,
+      "damage": 384,
+      "interval": 1.4,
+      "speed": 1.5,
+      "range": 1.2
+    },
+    "giant": {
+      "hp": 3968,
+      "damage": 253,
+      "interval": 1.5,
+      "speed": 0.75,
+      "range": 1.2
+    },
+    "hog-rider": {
+      "hp": 1697,
+      "damage": 317,
+      "interval": 1.6,
+      "speed": 2.0,
+      "range": 0.8
+    },
+    "knight": {
+      "hp": 1766,
+      "damage": 202,
+      "interval": 1.2,
+      "speed": 1.0,
+      "range": 1.2
+    },
+    "mega-minion": {
+      "hp": 837,
+      "damage": 312,
+      "interval": 1.5,
+      "speed": 1.0,
+      "range": 1.6
+    },
+    "mini-pekka": {
+      "hp": 1390,
+      "damage": 755,
+      "interval": 1.6,
+      "speed": 1.5,
+      "range": 0.8
+    },
+    "minions": {
+      "hp": 230,
+      "damage": 107,
+      "interval": 1.2,
+      "speed": 1.5,
+      "range": 2.5
+    },
+    "musketeer": {
+      "hp": 721,
+      "damage": 217,
+      "interval": 1.0,
+      "speed": 1.0,
+      "range": 6.0
+    },
+    "pekka": {
+      "hp": 3760,
+      "damage": 842,
+      "interval": 1.8,
+      "speed": 0.75,
+      "range": 1.2
+    },
+    "princess": {
+      "splash": 2.0,
+      "hp": 261,
+      "damage": 168,
+      "interval": 3.0,
+      "speed": 1.0,
+      "range": 9.0
+    },
+    "royal-giant": {
+      "hp": 3164,
+      "damage": 307,
+      "interval": 1.8,
+      "speed": 0.75,
+      "range": 5.0
+    },
+    "valkyrie": {
+      "splash": 2.0,
+      "hp": 1907,
+      "damage": 266,
+      "interval": 1.5,
+      "speed": 1.0,
+      "range": 1.2
+    },
+    "wizard": {
+      "splash": 1.5,
+      "hp": 755,
+      "damage": 304,
+      "interval": 1.4,
+      "speed": 1.0,
+      "range": 5.5
+    }
+  },
+  "combat": {
+    "archers": {
+      "windup": 0.5,
+      "projectileSpeed": 10.0,
+      "sight": 5.5,
+      "ignoresKnockback": false
+    },
+    "baby-dragon": {
+      "windup": 0.3,
+      "projectileSpeed": 8.333333333333334,
+      "sight": 5.5,
+      "ignoresKnockback": false
+    },
+    "bats": {
+      "windup": 0.6,
+      "sight": 5.5,
+      "ignoresKnockback": false
+    },
+    "dart-goblin": {
+      "windup": 0.35,
+      "projectileSpeed": 13.333333333333334,
+      "sight": 7.0,
+      "ignoresKnockback": false
+    },
+    "elite-barbarians": {
+      "windup": 0.5,
+      "sight": 6.0,
+      "ignoresKnockback": false
+    },
+    "giant": {
+      "windup": 0.5,
+      "sight": 7.5,
+      "ignoresKnockback": true
+    },
+    "hog-rider": {
+      "windup": 0.6,
+      "sight": 9.5,
+      "ignoresKnockback": false
+    },
+    "knight": {
+      "windup": 0.5,
+      "sight": 5.5,
+      "ignoresKnockback": false
+    },
+    "mega-minion": {
+      "windup": 0.4,
+      "projectileSpeed": 16.666666666666668,
+      "sight": 5.5,
+      "ignoresKnockback": false
+    },
+    "mini-pekka": {
+      "windup": 0.5,
+      "sight": 5.5,
+      "ignoresKnockback": false
+    },
+    "minions": {
+      "windup": 0.5,
+      "projectileSpeed": 16.666666666666668,
+      "sight": 5.5,
+      "ignoresKnockback": false
+    },
+    "musketeer": {
+      "windup": 0.7,
+      "projectileSpeed": 16.666666666666668,
+      "sight": 6.0,
+      "ignoresKnockback": false
+    },
+    "pekka": {
+      "windup": 0.5,
+      "sight": 5.0,
+      "ignoresKnockback": true
+    },
+    "princess": {
+      "windup": 0.3,
+      "projectileSpeed": 10.0,
+      "sight": 9.5,
+      "ignoresKnockback": false
+    },
+    "royal-giant": {
+      "windup": 0.9,
+      "projectileSpeed": 16.666666666666668,
+      "sight": 7.5,
+      "ignoresKnockback": true
+    },
+    "valkyrie": {
+      "windup": 0.1,
+      "sight": 5.5,
+      "ignoresKnockback": false
+    },
+    "wizard": {
+      "windup": 0.5,
+      "projectileSpeed": 10.0,
+      "sight": 5.5,
+      "ignoresKnockback": false
+    }
+  }
+}

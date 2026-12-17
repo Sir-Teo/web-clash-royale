@@ -5,7 +5,8 @@ import { COMBAT_STEP } from "./combat";
 import { advanceMovement } from "./movement";
 import { projectileDamagePackets } from "./projectile-impacts";
 import { projectAreaFrames, type WindupFrame } from "./tornado-pull";
-import rage from "./rage-data.json" with { type: "json" };
+import { withPendingRage } from "./rage";
+import rage from "./apk-rage-settings.json" with { type: "json" };
 
 const controls = new Set<AreaEffect["card"]>([
   "rage",
@@ -52,6 +53,7 @@ export function createSpellApproachPaths(
         (p.slow ?? 0) > 0 ||
         (p.knockback ?? 0) > 0 ||
         !(
+          p.style === "rage-bottle" ||
           (p.homing && p.source !== 0 && p.splash === 0) ||
           (!p.homing &&
             p.source === 0 &&
@@ -70,11 +72,11 @@ export function createSpellApproachPaths(
   // effect. These side effects are outside the approach path's status clocks.
   // Ignore shields and healing here to keep this rejection conservative.
   let releasedByTarget: Map<number, number> | null = null;
-  let arrows: Projectile[] | null = null;
+  let splashes: Projectile[] | null = null;
   for (let i = 0; i < projectiles.length; i++) {
     const p = projectiles[i];
     if (p.remaining <= 0) continue;
-    if (p.source === 0 && p.style === "arrows") (arrows ??= []).push(p);
+    if (p.splash > 0) (splashes ??= []).push(p);
     if (p.target !== null) {
       releasedByTarget ??= new Map();
       releasedByTarget.set(
@@ -84,20 +86,21 @@ export function createSpellApproachPaths(
     }
   }
   const doomedOthers: Entity[] = [];
-  if (releasedByTarget !== null || arrows !== null) {
+  if (releasedByTarget !== null || splashes !== null) {
     for (let i = 0; i < entities.length; i++) {
       const e = entities[i];
       if (e.kind !== "troop" || e.hp <= 0) continue;
       let dmg = releasedByTarget?.get(e.id) ?? 0;
-      if (arrows !== null) {
-        for (let j = 0; j < arrows.length; j++) {
-          const p = arrows[j];
+      if (splashes !== null) {
+        for (let j = 0; j < splashes.length; j++) {
+          const p = splashes[j];
           if (p.team !== e.team && (p.air || !e.air)) dmg += p.damage;
         }
       }
       if (dmg >= e.hp) doomedOthers.push(e);
     }
   }
+  const clouds = withPendingRage(areas, projectiles);
   const cache = new Map<
     Entity,
     { positions: readonly Point[]; frames: readonly WindupFrame[] }
@@ -181,7 +184,7 @@ export function createSpellApproachPaths(
     if (target.hp <= body.damage * hits + decay + released + 1e-8) return;
     const mover = { ...body };
     let deploy = body.deploy;
-    const frames = projectAreaFrames(body, areas, steps, (frame) => {
+    const frames = projectAreaFrames(body, clouds, steps, (frame) => {
       mover.x = frame.position.x;
       mover.y = frame.position.y;
       if (deploy > 0) {

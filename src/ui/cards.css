@@ -80,3 +80,33 @@
     font-size: 34px;
   }
 }
+
+/* The draw clock follows simulation ticks, including pauses and replay seeks. */
+.hand-card[data-draw-seconds] {
+  opacity: 1;
+  filter: none;
+}
+.hand-card[data-draw-seconds] > .native-card-art,
+.hand-card[data-draw-seconds] > img {
+  filter: saturate(0.55) brightness(0.62);
+}
+.hand-card[data-draw-seconds]::before {
+  content: attr(data-draw-seconds);
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  margin: auto;
+  display: grid;
+  place-items: center;
+  width: 48%;
+  aspect-ratio: 1;
+  height: auto;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle closest-side, #14233d 78%, transparent 82%),
+    conic-gradient(#fff3b3 var(--draw-sweep), #485673 0);
+  box-shadow: 0 1px 4px #081526d9;
+  color: white;
+  font: 15px/1 "Supercell Magic", sans-serif;
+  pointer-events: none;
+}

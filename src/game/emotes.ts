@@ -1,3 +1,4 @@
+import apk from "./apk-battle-settings.json" with { type: "json" };
 import phrases from "./quick-chat.json" with { type: "json" };
 export const EMOTES = ["laugh", "thumbs", "cry", "angry"] as const;
 export type EmoteKind = (typeof EMOTES)[number];
@@ -5,7 +6,8 @@ export const QUICK_CHAT_LABELS = phrases;
 export type QuickChatKind = keyof typeof phrases;
 export const QUICK_CHATS = Object.keys(phrases) as QuickChatKind[];
 export type ReactionKind = EmoteKind | QuickChatKind;
-export const EMOTE_COOLDOWN = 2.5;
+export const EMOTE_COOLDOWN = apk.reactionCooldownMs / 1000;
+export const EMOTE_SOUND_COOLDOWN_MS = apk.reactionSoundCooldownMs;
 export const EMOTE_LABELS: Record<EmoteKind, string> = {
   laugh: "King laugh",
   thumbs: "King thumbs up",

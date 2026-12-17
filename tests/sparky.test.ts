@@ -21,7 +21,7 @@ function scene() {
   expect(battle.play("blue", 0, 4, 22).ok).toBe(true);
   const sparky = battle.entities.find((e) => e.card === "sparky")!;
   Object.assign(sparky, { x: 4, y: 21, deploy: 0, speed: 0,
-    cooldown: rules.sourceLoadTime });
+    cooldown: 3 });
   const victims = [];
   for (const [card, x] of [["knight", 4], ["knight", 4.8], ["minions", 4.5]] as const) {
     battle.players.red.hand[0] = card;
@@ -47,8 +47,8 @@ describe("archived Sparky", () => {
       loadsBeforeFirstHit: true, ignoresPushback: true, pushback: 0.75,
       projectile: { damage: 1300, speed: 1400 / 60,
         radius: 1.8, homing: true, hitsGround: true, hitsAir: false } });
-    expect(CARD_MAP.sparky).toMatchObject({ hp: 1452, damage: 1573,
-      cost: 6, range: 4.5, interval: 5, hitsAir: false, splash: 1.8 });
+    expect(CARD_MAP.sparky).toMatchObject({ hp: 1451, damage: 1331,
+      cost: 6, range: 5, interval: 4, hitsAir: false, splash: 1.8 });
     const model = json("public/assets/animations/manifest.json").files.find((file: {id:string}) => file.id === "sparky");
     expect(model.clips).toBe(54);
     expect(model.metadataSha256).toBe(hash("reference/sc/chr_zap_machine.bin"));
@@ -62,18 +62,19 @@ describe("archived Sparky", () => {
 
   it("charges before the first shot and splashes nearby ground defenders only", () => {
     const { battle, sparky, victims } = scene();
-    for (let i = 0; i < 145; i++) battle.step();
+    for (let i = 0; i < 119; i++) battle.step();
     expect(battle.projectiles.some((p) => p.style === "sparky")).toBe(false);
-    expect(sparky.sparkyCharge).toBeGreaterThan(4.4);
+    expect(sparky.sparkyCharge).toBe(3);
     for (let i = 0; i < 20 && !battle.projectiles.some((p) => p.style === "sparky"); i++) battle.step();
     const shot = battle.projectiles.find((p) => p.style === "sparky")!;
     expect(shot).toBeTruthy();
     expect(projectileArt(shot)).toBe("zapMachine_projectile");
     expect(shot.homing).toBe(true);
+    const before = victims.map(e => [e.x, e.y]);
     for (let i = 0; i < 20 && battle.projectiles.some((p) => p.id === shot.id); i++) battle.step();
-    expect(victims.map((e) => e.hp)).toEqual([8427, 8427, 10000]);
-    expect(victims[0].y).toBeLessThan(18);
-    expect(victims[1].x).toBeGreaterThan(4.8);
+    expect(victims.map((e) => e.hp)).toEqual([8669, 8669, 10000]);
+    expect(sparky.y).toBeCloseTo(21.75);
+    expect(victims.map(e => [e.x, e.y])).toEqual(before);
     expect(battle.events.some((e) => e.type === "hit" && e.card === "sparky")).toBe(true);
     expect(battle.audioEvents.filter((e) => e.profile === "sparky" &&
       e.phase.startsWith("load-")).map((e) => e.phase))
@@ -89,11 +90,11 @@ describe("archived Sparky", () => {
     expect(battle.play("red", 0, 4, 21).ok).toBe(true);
     for (let i = 0; i < 10; i++) battle.step();
     expect(sparky.sparkyCharge).toBe(0);
-    expect(sparky.cooldown).toBeCloseTo(rules.sourceLoadTime);
+    expect(sparky.cooldown).toBeCloseTo(3);
     const resetAt = battle.time;
-    while (battle.time < resetAt + 4 && !battle.projectiles.some((p) => p.style === "sparky")) battle.step();
+    while (battle.time < resetAt + 3.7 && !battle.projectiles.some((p) => p.style === "sparky")) battle.step();
     expect(battle.projectiles.some((p) => p.style === "sparky")).toBe(false);
-    expect(sparky.sparkyCharge).toBeGreaterThan(3.5);
+    expect(sparky.sparkyCharge).toBe(3);
     for (let i = 0; i < Math.ceil(1.5 / STEP) &&
       !battle.projectiles.some((p) => p.style === "sparky"); i++) battle.step();
     expect(battle.projectiles.some((p) => p.style === "sparky")).toBe(true);

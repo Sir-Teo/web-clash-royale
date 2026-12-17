@@ -1,0 +1,59 @@
+{
+  "cards": {
+    "fireball": {
+      "damage": 688,
+      "radius": 2.5
+    },
+    "rocket": {
+      "damage": 1484,
+      "radius": 2.0
+    },
+    "arrows": {
+      "damage": 366,
+      "radius": 3.5
+    },
+    "zap": {
+      "damage": 192,
+      "radius": 2.5,
+      "stun": 0.5
+    }
+  },
+  "shots": {
+    "fireball": {
+      "damage": 688,
+      "towerPercent": -77,
+      "speed": 10.0,
+      "knockback": 1.0
+    },
+    "rocket": {
+      "damage": 1484,
+      "towerPercent": -77,
+      "speed": 5.833333333333333,
+      "knockback": 1.8
+    },
+    "arrows": {
+      "damage": 122,
+      "towerPercent": -80,
+      "speed": 18.333333333333332,
+      "knockback": 0.0
+    },
+    "zap": {
+      "damage": 192,
+      "towerDamage": 48,
+      "knockback": 0,
+      "speed": 0
+    }
+  },
+  "volley": {
+    "waves": 3,
+    "gap": 0.2,
+    "count": 10,
+    "impactRadius": 1.4
+  },
+  "spawn": {
+    "damage": 192,
+    "towerDamage": 0,
+    "radius": 3.0,
+    "stun": 0.5
+  }
+}

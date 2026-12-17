@@ -1,4 +1,4 @@
-import { CARD_MAP, type CardId } from "../../src/game/cards";
+import { cardsForRules, type CardId } from "../../src/game/cards";
 import { combatTraits } from "../../src/game/combat";
 import {
   Battle,
@@ -14,11 +14,11 @@ export interface FlightCase {
   angle: number;
 }
 const sources: Source[] = [
-  ...Object.values(CARD_MAP)
+  ...Object.values(cardsForRules(16))
     .filter(
       (c) =>
         c.kind !== "spell" &&
-        (combatTraits({ card: c.id }).projectile ||
+        (combatTraits({ card: c.id }, 16).projectile ||
           c.id === "balloon" ||
           c.id === "tesla"),
     )

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { csvRows } from "../scripts/lib/csv.mjs";
-import { CARDS, CARD_MAP } from "../src/game/cards";
+import { CARDS, CARD_MAP, cardsForRules } from "../src/game/cards";
 import type { CardId } from "../src/game/cards";
 import { Battle } from "../src/game/engine";
 import type { Replay } from "../src/game/engine";
@@ -21,7 +21,7 @@ const buildings = table("buildings");
 
 describe("archived collision radii", () => {
   it("pins every troop, building and tower's source collision bound", () => {
-    const ids = CARDS.filter((card) => card.kind !== "spell")
+    const ids = CARDS.filter((card) => cardsForRules(15)[card.id].kind !== "spell")
       .map((card) => card.id).concat("golemite", "lava-pup").sort();
     expect(Object.keys(radii.cards).sort()).toEqual(ids);
     for (const id of ids) {

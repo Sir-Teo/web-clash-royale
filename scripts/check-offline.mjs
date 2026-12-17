@@ -1,6 +1,19 @@
 import { chromium } from "playwright";
+import { build } from "esbuild";
 import { readFile } from "node:fs/promises";
 import scenery from "../src/render/scenery-assets.json" with { type: "json" };
+// Compare the cached app against the source rules, independently of the
+// running page. Bundle the TypeScript module for Node 22.12 compatibility.
+const { outputFiles } = await build({
+  entryPoints: ["src/game/match-pacing.ts"],
+  bundle: true,
+  write: false,
+  platform: "node",
+  format: "esm",
+});
+const { CURRENT_RULES } = await import(
+  `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`
+);
 const siteBase = process.env.VITE_BASE_PATH || "/";
 if (!siteBase.startsWith("/") || !siteBase.endsWith("/"))
   throw new Error("VITE_BASE_PATH must start and end with /");
@@ -9,6 +22,9 @@ const gameUrl = new URL(
 );
 if (!gameUrl.pathname.endsWith("/")) gameUrl.pathname += "/";
 
+const packageAudio = JSON.parse(
+  await readFile("reference/client/apk-audio-manifest.json", "utf8"),
+);
 const deathAudioManifest = JSON.parse(
   await readFile("reference/client/death-audio-manifest.json", "utf8"),
 );
@@ -21,12 +37,18 @@ const assetManifest = JSON.parse(
 const expectedEffects = JSON.parse(
   await readFile("public/assets/effects/manifest.json", "utf8"),
 ).clips;
-const expectedBuildings = JSON.parse(
-  await readFile("public/assets/buildings/manifest.json", "utf8"),
-).files.length;
-const expectedAnimations = JSON.parse(
-  await readFile("public/assets/animations/manifest.json", "utf8"),
-).files.length;
+// Verify every lazy match asset, including replay-only models, without
+// constructing an entire roster of WebGL materials on the lobby screen.
+const offlineMatchArt = new Set();
+for (const dir of ["animations", "buildings"]) {
+  const root = `assets/${dir}/`;
+  const manifest = JSON.parse(await readFile(`public/${root}manifest.json`, "utf8"));
+  for (const { id, textures } of manifest.files) {
+    offlineMatchArt.add(new URL(`${root}${id}.json`, gameUrl).href);
+    for (const { file } of textures)
+      offlineMatchArt.add(new URL(root + file, gameUrl).href);
+  }
+}
 const expectedCards = Object.keys(
   JSON.parse(await readFile("public/assets/ui/cards/cards.json", "utf8"))
     .portraits,
@@ -39,6 +61,7 @@ const sceneryLayout = JSON.parse(
   await readFile(`public/assets/scenery/${scenery.layout}`, "utf8"),
 );
 const offlineArtwork = [
+  "assets/arenas/arena1.png",
   "assets/arenas/arena2.png",
   "assets/characters/knight.png",
   ...[
@@ -53,6 +76,7 @@ const nativeAudioPaths = [
       ...deathAudioManifest.audioFiles,
       ...combatAudioManifest.audioFiles,
     ].map((file) => file.path.replace(/^public/, "")),
+    ...Object.keys(packageAudio.samples).map(file => `/assets/audio/${file}.ogg`),
     ...assetManifest.files
       .filter((file) => file.source.startsWith("music/"))
       .map((file) => `/assets/${file.path}`),
@@ -133,6 +157,29 @@ try {
   }, offlineArtwork);
   if (missingArtwork.length)
     throw new Error(`Missing offline artwork: ${missingArtwork.join(", ")}`);
+  const invalidArt = await page.evaluate(async paths => {
+    const missing = [];
+    for (let i = 0; i < paths.length; i += 8) {
+      await Promise.all(paths.slice(i, i + 8).map(async path => {
+        try {
+          const response = await fetch(path);
+          if (!response.ok) throw new Error();
+          if (path.endsWith(".json")) {
+            const data = await response.json();
+            if (!data.frames.length || !data.textures.length) throw new Error();
+          } else {
+            const bitmap = await createImageBitmap(await response.blob());
+            bitmap.close();
+          }
+        } catch {
+          missing.push(path);
+        }
+      }));
+    }
+    return missing;
+  }, [...offlineMatchArt]);
+  if (invalidArt.length)
+    throw new Error(`Invalid offline match art: ${invalidArt.join(", ")}`);
   const archiveCached = await page.evaluate(async () => {
     const urls = await Promise.all(
       (await caches.keys()).filter((name) => name.startsWith("browser-royale-"))
@@ -203,10 +250,10 @@ try {
       "Native combat/death audio or battle music is missing from the offline cache",
     );
   await page.waitForFunction(
-    ({ effects, buildings, animations, cards, health }) =>
+    ({ effects, cards, health }) =>
       window.__arena?.state.loadedEffects === effects &&
-      window.__arena?.state.loadedBuildings === buildings &&
-      window.__arena?.state.loadedAnimations === animations &&
+      window.__arena.state.matchArt.missingAnimations.length === 0 &&
+      window.__arena.state.matchArt.missingBuildings.length === 0 &&
       window.__arena?.state.loadedAnnouncements === 5 &&
       window.__arena?.state.loadedIntros === 2 &&
       window.__arena?.state.loadedElixir === 8 &&
@@ -222,8 +269,6 @@ try {
       window.__arena?.state.nativePrincessTowers === 4,
     {
       effects: expectedEffects,
-      buildings: expectedBuildings,
-      animations: expectedAnimations,
       cards: expectedCards,
       health: expectedHealth,
     },
@@ -237,10 +282,13 @@ try {
   await page.locator("#battle-button").click();
   await page.locator("#hand .game-card").first().waitFor();
   await page.waitForFunction(
-    () =>
-      window.__arena?.state.rulesVersion === 66 &&
+    (expectedRules) =>
+      window.__arena?.state.rulesVersion === expectedRules &&
       window.__arena.state.pacing === "standard" &&
+      window.__arena.state.matchArt.missingAnimations.length === 0 &&
+      window.__arena.state.matchArt.missingBuildings.length === 0 &&
       window.__arena.state.time > 0,
+    CURRENT_RULES,
   );
   await page.getByRole("button", { name: "King emotes", exact: true }).click();
   const voice = page.waitForResponse((r) =>
@@ -272,7 +320,7 @@ try {
       `Game requested assets outside its hosting path: ${[...misplaced].join(", ")}`,
     );
   console.log(
-    `Production offline reload, browser match worker, battle start, ${nativeAudioPaths.length} native combat/death/music files and connection/emote/voice/font/quick chat passed.`,
+    `Production offline reload, browser match worker, battle start, ${offlineMatchArt.size} animation/building files, ${nativeAudioPaths.length} native combat/death/music files and connection/emote/voice/font/quick chat passed.`,
   );
 } finally {
   await browser.close();

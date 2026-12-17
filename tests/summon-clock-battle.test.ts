@@ -22,7 +22,7 @@ const cards = [
 ] as const;
 const rows = (id: CardId) =>
   Object.fromEntries(
-    cardDetails(id).stats.map((row) => [row.label, row.value]),
+    cardDetails(id, 21).stats.map((row) => [row.label, row.value]),
   );
 function setup(
   card: SummonerCard,
@@ -39,7 +39,7 @@ function setup(
   expect(battle.play(team, 0, 9, team === "blue" ? 22 : 10).ok).toBe(true);
   const parent = battle.entities.find((e) => e.card === card)!;
   parent.speed = 0;
-  const profile = summonProfile(card)!;
+  const profile = summonProfile(card, version)!;
   const births: {
     time: number;
     count: number;
@@ -89,7 +89,7 @@ const digest = (battle: Battle) =>
     )
     .digest("hex");
 
-describe.each(cards)("current summoner: %s", (card) => {
+describe.each(cards)("rules 21 summoner: %s", (card) => {
   it.each(["blue", "red"] as const)(
     "starts on deployment expiry and follows its native wave (%s)",
     (team) => {

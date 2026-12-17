@@ -1,3 +1,4 @@
+import { specialAttacks } from "../../src/game/special-attacks";
 import physicalGroups from "../../src/game/group-formation-data.json" with { type: "json" };
 import { applySnapshot, snapshot } from "../../src/network/perspective";
 import { defensiveThreats } from "../../src/game/defensive-threats";
@@ -9,6 +10,7 @@ import { geometryLayout } from "./geometry-layout";
 import { spriteGeometry } from "../../src/render/sprites";
 import { Battle, STEP, entityVisualHeight } from "../../src/game/engine";
 import type { Entity, Replay, Team } from "../../src/game/engine";
+import { chargeRange } from "../../src/game/charge";
 import type { CardId } from "../../src/game/cards";
 import { CARD_MAP, CARDS, STARTER_DECK } from "../../src/game/cards";
 const sceneSelect = document.querySelector<HTMLSelectElement>("#scenario")!;
@@ -83,7 +85,9 @@ document.querySelector("#death-card")!.innerHTML = CARDS.filter(
 function cast(id: CardId, team: Team, x: number, y: number) {
   battle.players[team].elixir = 10;
   battle.players[team].hand[0] = id;
+  // Injected setup casts populate the scene before the playable hand is dealt.
   battle.play(team, 0, x, y);
+  delete battle.players[team].draws;
 }
 function unit(id: CardId, team: Team, x: number, y: number) {
   const ids = new Set(battle.entities.map((e) => e.id));
@@ -127,9 +131,11 @@ function setup() {
           : selectedScene === "ai-spells-mirror"
             ? 2
             : 12,
+    // Zap must finish drawing before the last Lightning pulse.
+    mode: selectedScene === "ai-lightning-combo" ? "double" : "classic",
     ai: selectedScene.startsWith("ai-"),
   });
-  if (selectedScene === "ai-miner-defense-legal") battle = new Battle({ seed: 73, ai: true,
+  if (selectedScene === "ai-miner-defense-legal") battle = new Battle({ seed: 17, ai: true,
     deck: ["hog-rider", "knight", "archers", "skeletons", "goblins", "fireball", "zap", "cannon"],
     enemyDeck: ["miner", "pekka", "three-musketeers", "golem", "rocket", "lightning", "freeze", "balloon"],
   });
@@ -137,6 +143,12 @@ function setup() {
     deck: ["wizard", "knight", "archers", "skeletons", "goblins", "fireball", "zap", "cannon"],
     enemyDeck: ["tornado", "log", "pekka", "golem", "lava-hound", "three-musketeers", "rocket", "lightning"],
   });
+  const archivedVersion = selectedScene === "ai-heal" ? 70 :
+    ["furnace", "ai-spawner-furnace", "ai-spawner-blast"].includes(selectedScene) ? 71 : undefined;
+  if (archivedVersion) {
+    battle = new Battle({ replay: { ...battle.exportReplay(), version: archivedVersion } });
+    Object.assign(battle, { ai: selectedScene.startsWith("ai-"), replayActions: null, replayDuration: undefined });
+  }
   if (selectedScene === "rage")
     Object.assign(battle, { replayActions: null, replayDuration: undefined });
   const rangeRules = new URL(location.href).searchParams.get("rules");
@@ -179,8 +191,9 @@ function setup() {
     scenario !== "golem";
   (document.querySelector("#kill-ice-golem") as HTMLElement).hidden =
     scenario !== "ice-golem";
-  (document.querySelector("#kill-giant-skeleton") as HTMLElement).hidden =
-    scenario !== "giant-skeleton";
+  const bombButton = document.querySelector<HTMLElement>("#kill-giant-skeleton")!;
+  bombButton.hidden = scenario !== "giant-skeleton" && scenario !== "bomb-tower";
+  bombButton.textContent = scenario === "bomb-tower" ? "Destroy Bomb Tower" : "Defeat Giant Skeleton";
   (document.querySelector("#kill-lava-hound") as HTMLElement).hidden =
     scenario !== "lava-hound";
   (document.querySelector("#spawn") as HTMLElement).hidden =
@@ -225,7 +238,7 @@ function setup() {
   } else if (scenario === "ai-inferno-king") {
     const king = battle.entities.find((e) => e.team === "red" && e.king)!;
     Object.assign(king, { hp: 1700, active: true, activation: 10 });
-    battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 50;
+    battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 48;
     const dragon = unit("inferno-dragon", "blue", king.x, king.y + 3)[0];
     Object.assign(dragon, { target: king.id, inferno: {
       target: king.id, elapsed: 1.7, stage: 0, hitTimer: 0.4,
@@ -246,7 +259,7 @@ function setup() {
     for (const e of unit(ranged ? "musketeer" : "lumberjack", "blue", king.x, king.y + (ranged ? 5.5 : 2)))
       Object.assign(e, { hp: 200, deploy: 2.3 });
     const race = scenario === "ai-freeze-race" || ranged;
-    if (race) battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 50;
+    if (race) battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 48;
     battle.players.red.hand = fast ? ["zap", "freeze", "pekka", "pekka"]
       : race ? ["rocket", "freeze", "pekka", "pekka"]
       : ["freeze", "clone", "pekka", "pekka"];
@@ -399,8 +412,10 @@ function setup() {
       battle.players.red.hand[3] = "mirror";
     }
   } else if (scenario.startsWith("ai-collector-")) {
-    battle.players.red.hand = ["elixir-collector", "rage", "heal", "clone"];
-    battle.players.red.queue = ["rage", "heal", "clone", "elixir-collector"];
+    // Leave the AI with support spells that require a push. Heal Spirit
+    // can start its own push, obscuring both saving and collection.
+    battle.players.red.hand = ["elixir-collector", "rage", "freeze", "clone"];
+    battle.players.red.queue = ["rage", "freeze", "clone", "elixir-collector"];
     battle.players.red.elixir = 8;
     if (scenario.endsWith("pressure")) {
       for (const entity of unit("knight", "blue", 4, 10))
@@ -510,7 +525,7 @@ function setup() {
     const king = battle.entities.find((e) => e.team === "red" && e.king)!;
     Object.assign(king, { hp: 600, active: true, cooldown: 3 });
     const inward = scenario.endsWith("in"), race = scenario.endsWith("race");
-    if (race) battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 50;
+    if (race) battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 48;
     for (const [x, hp, card] of [[8, 900, "knight"], [10, 800, "knight"], [13.25 + (inward ? 0.3 : -0.3), 400, "giant"]] as const)
       for (const e of unit(card, "red", x, king.y)) Object.assign(e, { hp, active: false });
     for (const e of unit("lumberjack", "blue", king.x, king.y + 2)) Object.assign(e, { hp: 200, deploy: 2.3 });
@@ -544,7 +559,7 @@ function setup() {
   } else if (scenario.startsWith("ai-approach-")) {
     const card = scenario.endsWith("balloon") ? "balloon" : "hog-rider";
     const target = battle.entities.find(e => e.team === "red" && !e.king && e.lane === "left")!;
-    const y = scenario === "ai-approach-arrows-hog" ? 11 : card === "balloon" ? 20 : 13;
+    const y = scenario === "ai-approach-arrows-hog" ? 11 : card === "balloon" ? 20 : 15;
     for (const e of unit(card, "blue", 3.5, y))
       Object.assign(e, { hp: card === "balloon" ? Math.min(CARD_MAP.rocket.damage, e.maxHp * 0.8) : CARD_MAP.fireball.damage, deploy: 2.4, target: target.id });
     battle.players.red.hand = [card === "balloon" ? "rocket" : "fireball", "three-musketeers", "three-musketeers", "three-musketeers"];
@@ -582,7 +597,7 @@ function setup() {
   } else if (scenario.startsWith("ai-combined-")) {
     const king = battle.entities.find((e) => e.team === "red" && e.king)!;
     Object.assign(king, { hp: 300, active: true, cooldown: 3 });
-    battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 50;
+    battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 48;
     const split = scenario === "ai-combined-split";
     if (split) {
       battle.entities = battle.entities.filter((e) => !(e.team === "red" && !e.king));
@@ -617,7 +632,7 @@ function setup() {
       for (const e of unit("lumberjack", "blue", king.x, king.y + 2))
         Object.assign(e, { hp: 200, deploy: 2.3 });
       const race = scenario === "ai-tornado-race";
-      if (race) battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 50;
+      if (race) battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 48;
       battle.players.red.hand = race ? ["rocket", "tornado", "pekka", "pekka"] : ["tornado", "pekka", "pekka", "pekka"];
       battle.players.red.elixir = race ? 6 : 3;
     }
@@ -675,7 +690,7 @@ function setup() {
     battle.tick = 5295;
     battle.entities.find((e) => e.team === "red" && e.king)!.hp = 100;
     battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 300;
-    battle.entities.find((e) => e.team === "blue" && !e.king)!.hp = 50;
+    battle.entities.find((e) => e.team === "blue" && !e.king)!.hp = 48;
     if (scenario === "ai-regulation-tie") {
       const removed = battle.entities.find((e) => e.team === "red" && !e.king)!;
       battle.entities = battle.entities.filter((e) => e.id !== removed.id);
@@ -695,8 +710,8 @@ function setup() {
       const reserved = scenario === "ai-overtime-reserved";
       battle.tick = 6000;
       king.hp = 100;
-      enemyKing.hp = reserved ? 50 : 300;
-      princess.hp = 50;
+      enemyKing.hp = reserved ? 48 : 300;
+      princess.hp = 48;
       const target = reserved ? princess : king;
       cast("rocket", reserved ? "red" : "blue", target.x, target.y);
       const incoming = battle.projectiles.at(-1)!;
@@ -725,7 +740,7 @@ function setup() {
     const king = battle.entities.find((e) => e.team === "red" && e.king)!;
     const enemyKing = battle.entities.find((e) => e.team === "blue" && e.king)!;
     king.hp = 100;
-    enemyKing.hp = scenario === "ai-launched-poison" ? 40 : 50;
+    enemyKing.hp = scenario === "ai-launched-poison" ? 40 : 48;
     cast("rocket", "blue", king.x, king.y);
     const incoming = battle.projectiles.at(-1)!;
     // Start with a physically consistent shot already partway along its path.
@@ -806,8 +821,8 @@ function setup() {
   } else if (scenario === "dark-prince") {
     const attacker = unit("dark-prince", "blue", 4, 21)[0];
     attacker.speed = 0;
-    attacker.move = 2.6;
-    attacker.chargeDistance = 2.5;
+    attacker.move = 3;
+    attacker.chargeDistance = chargeRange(attacker.card, battle.rulesVersion);
     for (const [card, x, y] of [
       ["knight", 4, 19.9], ["knight", 4.85, 19.9], ["minions", 5, 19.8],
     ] as [CardId, number, number][]) {
@@ -892,7 +907,7 @@ function setup() {
       const children = unit(card, team, x, y), attacker = children[0];
       for (const body of children.slice(1)) body.hp = 0;
       Object.assign(attacker, { speed: 0, cooldown: 0 });
-      if (card === "sparky") attacker.sparkyCharge = 4.5;
+      if (card === "sparky") attacker.sparkyCharge = specialAttacks(battle.rulesVersion).sparky.load;
       const target = unit(card === "sparky" ? "cannon" : "knight", team === "blue" ? "red" : "blue", x, y)[0];
       Object.assign(target, { active: false, hp: 1e6, maxHp: 1e6, speed: 0, lifetime: undefined });
       target.y = y + (team === "blue" ? -1 : 1) * (attackReach(attacker, target) - 0.01);
@@ -910,7 +925,7 @@ function setup() {
   } else if (scenario === "sparky") {
     const attacker = unit("sparky", "blue", 4, 21)[0];
     attacker.speed = 0;
-    attacker.cooldown = 4.5;
+    attacker.cooldown = specialAttacks(battle.rulesVersion).sparky.load;
     for (const [card, x] of [["knight", 4], ["knight", 4.8], ["minions", 4.5]] as [CardId, number][]) {
       for (const [index, target] of unit(card, "red", x, 18).entries()) {
         target.x = index ? 14 : x;
@@ -986,10 +1001,10 @@ function setup() {
         target.hp = target.maxHp = 10000;
       }
     }
-  } else if (scenario === "giant-skeleton") {
-    const skeleton = unit("giant-skeleton", "blue", 9, 21)[0];
-    skeleton.speed = 0;
-    skeleton.active = false;
+  } else if (scenario === "giant-skeleton" || scenario === "bomb-tower") {
+    const carrier = unit(scenario, "blue", 9, 21)[0];
+    carrier.speed = 0;
+    carrier.active = false;
     for (const [card, x] of [["knight", 9], ["minions", 9.7]] as [CardId, number][]) {
       for (const target of unit(card, "red", x, 20)) {
         target.active = false;
@@ -1188,6 +1203,7 @@ function setup() {
     unit("elixir-collector", "blue", 9, 22);
   } else if (scenario === "goblin-hut") {
     unit("goblin-hut", "blue", 9, 22);
+    Object.assign(unit("giant", "red", 9, 17)[0], { speed: 0, active: false });
   } else if (scenario === "tombstone") {
     unit("tombstone", "blue", 9, 22);
   } else if (scenario === "furnace") {
@@ -1344,7 +1360,7 @@ function setup() {
     unit("prince", "blue", 14, 21);
     unit("valkyrie", "red", 14, 19.9);
   }
-  arena.setBattle(battle);
+  arena.setBattle(battle, "roster");
 }
 document.querySelector("#guest-ruins")!.addEventListener("click", () => {
   if (sceneSelect.value === "ground-deployment") {
@@ -1358,7 +1374,7 @@ document.querySelector("#guest-ruins")!.addEventListener("click", () => {
       for (const body of host.entities) if (body.kind === "troop") body.active = false;
     } else host.entities = [];
     applySnapshot(battle, snapshot(host), "red");
-    groupGuestPhase++; arena.setBattle(battle);
+    groupGuestPhase++; arena.setBattle(battle, "roster");
     arena.showPlacement(card, { x: 4, y: 17.8 });
     return;
   }
@@ -1375,7 +1391,7 @@ document.querySelector("#guest-ruins")!.addEventListener("click", () => {
     } else host.entities = [];
     applySnapshot(battle, snapshot(host), "red");
     groupGuestPhase++;
-    arena.setBattle(battle);
+    arena.setBattle(battle, "roster");
     arena.showPlacement(card, { x: 4, y: 22 });
     return;
   }
@@ -1392,7 +1408,7 @@ document.querySelector("#guest-ruins")!.addEventListener("click", () => {
     } else host.entities = [];
     applySnapshot(battle, snapshot(host), "red");
     armyGuestPhase++;
-    arena.setBattle(battle);
+    arena.setBattle(battle, "roster");
     arena.showPlacement("skeleton-army", { x: 9, y: 22 });
     return;
   }
@@ -1425,7 +1441,7 @@ document.querySelector("#preview-invalid")!.addEventListener("click", () => {
 });
 document.querySelector("#open-deployment")!.addEventListener("click", () => {
   for (const body of battle.entities) if (body.kind === "tower" && !body.king && body.team === "red" && body.x < 9) body.hp = 0;
-  arena.setBattle(battle);
+  arena.setBattle(battle, "roster");
   const card = (document.querySelector("#death-card") as HTMLSelectElement).value as CardId;
   arena.showPlacement(card, { x: 4, y: 17.8 });
 });
@@ -1600,7 +1616,7 @@ document.querySelector("#destroy-both-kings")!.addEventListener("click", () => {
 });
 document
   .querySelector("#rebuild")!
-  .addEventListener("click", () => arena.setBattle(battle));
+  .addEventListener("click", () => arena.setBattle(battle, "roster"));
 document.querySelector("#attackers")!.addEventListener("click", () => {
   const attackers = battle.entities.filter(
     (e) => e.kind === "troop" && e.hp > 0,
@@ -1626,7 +1642,7 @@ function advance(ticks: number) {
       if (sceneSelect.value.startsWith("ai-approach-") && battle.tick === 73) {
         const balloon = sceneSelect.value.endsWith("balloon");
         const arrows = sceneSelect.value === "ai-approach-arrows-hog";
-        cast("rage", "blue", 3.5, balloon ? 20 : arrows ? 11 : 13);
+        cast("rage", "blue", 3.5, balloon ? 20 : arrows ? 11 : 15);
         if (arrows) cast("arrows", "red", 3.5, 15);
         if (sceneSelect.value === "ai-approach-crown-hog") {
           const target = battle.entities.find(e => e.team === "red" && !e.king && e.lane === "left")!;
@@ -1684,7 +1700,7 @@ function advance(ticks: number) {
       }
       const muzzleBefore = sceneSelect.value === "projectile-muzzle" ? [...attackClockTargets].map(([id,victim])=>{
         const actor = battle.entities.find(e=>e.id === id)!, target = battle.entities.find(e=>e.id === victim)!;
-        return { id, actor: { x: actor.x, y: actor.y, z: entityVisualHeight(actor) }, goal: { x: target.x, y: target.y } };
+        return { id, actor: { x: actor.x, y: actor.y, z: entityVisualHeight(actor, battle.rulesVersion) }, goal: { x: target.x, y: target.y } };
       }) : [];
       battle.step();
       for (const before of muzzleBefore) {
@@ -1729,7 +1745,7 @@ document.querySelector("#kill-ice-golem")!.addEventListener("click", () => {
     .hurt(golem, 1);
 });
 document.querySelector("#kill-giant-skeleton")!.addEventListener("click", () => {
-  const skeleton = battle.entities.find((e) => e.team === "blue" && e.card === "giant-skeleton" && e.hp > 0);
+  const skeleton = battle.entities.find((e) => e.team === "blue" && e.card === sceneSelect.value && e.hp > 0);
   if (!skeleton) return;
   skeleton.hp = 1;
   (battle as unknown as { hurt: (entity: typeof skeleton, amount: number) => void })
@@ -2226,7 +2242,7 @@ function render(now: number) {
     });
   (document.querySelector("#destruction") as HTMLElement).dataset.giantSkeleton =
     JSON.stringify({
-      alive: battle.entities.some((e) => e.team === "blue" && e.card === "giant-skeleton" && e.hp > 0),
+      alive: battle.entities.some((e) => e.team === "blue" && e.card === sceneSelect.value && e.hp > 0),
       bombs: battle.projectiles.filter((p) => p.style === "giant-skeleton-bomb")
         .map((p) => ({ id: p.id, remaining: p.remaining })),
       visuals: arena.projectileState.filter((p) =>
@@ -2526,10 +2542,10 @@ function render(now: number) {
       logHits: battle.events.filter(event => event.type === "hit" && event.card === "log" && event.value! > 0),
       graveyardHits: battle.events.filter(event => event.type === "hit" && event.card === "skeletons" && event.team === "red"),
       enemyKingActive: battle.entities.some(e => e.team === "blue" && e.king && e.active),
-      armyBodies: battle.entities.filter(e => e.team === "red" && e.hp > 0 && ["golem", "lava-hound", "musketeer"].includes(e.card))
+      armyBodies: battle.entities.filter(e => e.team === "red" && e.hp > 0 && ["golem", "lava-hound", "three-musketeers"].includes(e.card))
         .map(e => ({ id: e.id, card: e.card, x: e.x, y: e.y, hp: e.hp, maxHp: e.maxHp,
           deploy: e.deploy, target: e.target, native: !!(arena as any).units.get(e.id)?.sprite })),
-      armyHits: battle.events.filter(e => e.type === "hit" && e.team === "red" && ["golem", "lava-hound", "musketeer"].includes(e.card ?? "")),
+      armyHits: battle.events.filter(e => e.type === "hit" && e.team === "red" && ["golem", "lava-hound", "three-musketeers"].includes(e.card ?? "")),
       hostileRockets: battle.projectiles.filter(p => p.team === "blue" && p.style === "rocket").length,
       barrelHits: battle.events.filter(event => event.type === "hit" && event.card === "goblins" && event.team === "red"),
       barrelChildren: battle.entities.filter(e => e.card === "goblins" && e.team === "red")

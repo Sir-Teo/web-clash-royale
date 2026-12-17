@@ -1,8 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { CARDS, STARTER_DECK } from "../../src/game/cards";
-import { expectedBuildings, expectedEffects } from "./native-assets";
+import { expectedBuildings, expectedEffects, waitForMatchArt } from "./native-assets";
 
-test("Barbarian Hut renders and releases a staggered Barbarian pair", async ({ page }, info) => {
+test("Barbarian Hut renders and releases three staggered Barbarians", async ({ page }, info) => {
   test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -22,7 +22,8 @@ test("Barbarian Hut renders and releases a staggered Barbarian pair", async ({ p
   await expect.poll(async () => (await hut()).barbarians).toBe(2);
   await page.locator("#second").click();
   await page.locator("#second").click();
-  await page.screenshot({ path: info.outputPath("barbarian-hut-pair.png"), fullPage: true });
+  expect((await hut()).barbarians).toBe(3);
+  await page.screenshot({ path: info.outputPath("barbarian-hut-wave.png"), fullPage: true });
   const width = await page.evaluate(() => ({ viewport: innerWidth, content: document.body.scrollWidth }));
   expect(width.content).toBeLessThanOrEqual(width.viewport);
   expect(errors).toEqual([]);
@@ -42,11 +43,10 @@ test("Barbarian Hut can be selected and placed by touch or mouse", async ({ page
   const state = () => page.evaluate(() => (window as any).__arena?.state);
   await expect.poll(async () => (await state())?.loadedCards, { timeout: 60000 })
     .toBe(CARDS.length);
-  await expect.poll(async () => (await state())?.loadedBuildings, { timeout: 60000 })
-    .toBe(expectedBuildings);
+  await waitForMatchArt(page);
   await page.locator('#deck-preview [data-card-info="barbarian-hut"]').click();
   await expect(page.locator(".detail-art.native-card-ready text"))
-    .toHaveText(["7", "Barbarian Hut", "Level 11"]);
+    .toHaveText(["6", "Barbarian Hut", "Level 11"]);
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.evaluate(() => { Math.random = () => 0; });
   await page.locator("#battle-button").click();

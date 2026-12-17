@@ -9,7 +9,7 @@ function setup() {
   const king = battle.entities.find((e) => e.king && e.team === "red")!;
   const enemyKing = battle.entities.find((e) => e.king && e.team === "blue")!;
   king.hp = 100;
-  enemyKing.hp = 50;
+  enemyKing.hp = 48;
   battle.players.red.hand = ["arrows", "fireball", "pekka", "pekka"];
   battle.players.red.elixir = 4;
   const incoming = (remaining: number, damage = 500): Projectile => ({
@@ -79,7 +79,7 @@ describe("AI finishers against launched King damage", () => {
 
   it("chooses a faster center for the same Fireball instead of adding a distant troop to a losing blast", () => {
     const { battle, king, enemyKing, incoming } = setup();
-    enemyKing.hp = 200;
+    enemyKing.hp = 150;
     (
       battle as unknown as {
         spawn: (id: string, team: string, x: number, y: number) => void;
@@ -144,7 +144,7 @@ describe("AI finishers against launched King damage", () => {
 
   it("combines a queued troop shot with a new Zap before the fatal incoming shot", () => {
     const { battle, king, enemyKing, incoming } = setup();
-    enemyKing.hp = 280;
+    enemyKing.hp = 266;
     battle.projectiles.push(incoming(0.2), {
       ...incoming(0.1),
       id: 901,

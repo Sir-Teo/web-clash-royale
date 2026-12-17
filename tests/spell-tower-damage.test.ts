@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { csvRows } from "../scripts/lib/csv.mjs";
-import { CARD_MAP } from "../src/game/cards";
+import { cardsForRules } from "../src/game/cards";
 import { Battle, STEP } from "../src/game/engine";
 import type { CardId } from "../src/game/cards";
 import type { Replay } from "../src/game/engine";
@@ -47,7 +47,7 @@ describe("archived spell damage to Crown Towers", () => {
         ), `${id} v${version}`).toBe(true);
         for (let i = 0; i < 4 / STEP; i++) battle.step();
         expect(tower.hp, `${id} v${version}`).toBeCloseTo(
-          hp - CARD_MAP[id].damage * (version >= 12 ? 0.4 : 0.3),
+          hp - cardsForRules(version)[id].damage * (version >= 12 ? 0.4 : 0.3),
         );
       }
     }

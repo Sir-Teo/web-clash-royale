@@ -1,4 +1,4 @@
-import { expectedCards, expectedAnimations, expectedBuildings, expectedEffects } from "./native-assets";
+import { expectedEffects } from "./native-assets";
 import {
   test,
   expect as baseExpect,
@@ -41,14 +41,14 @@ async function init(page: Page, name: string, sound = false) {
         const ready = await state(page);
         return [
           ready.loadedEffects,
-          ready.loadedAnimations,
-          ready.loadedBuildings,
+          ready.matchArt?.missingAnimations.length,
+          ready.matchArt?.missingBuildings.length,
           ready.loadedCards,
         ];
       },
       { timeout: 120000 },
     )
-    .toEqual([expectedEffects, expectedAnimations, expectedBuildings, CARDS.length]);
+    .toEqual([expectedEffects, 0, 0, CARDS.length]);
   await expect(page.locator("#friend-button")).toBeVisible({ timeout: 120000 });
   await page.locator("#friend-button").click();
 }

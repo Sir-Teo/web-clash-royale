@@ -1,3 +1,5 @@
+import { advanceDeploy, decayDamage } from "./building-clock";
+import { spiritHealing } from "./spirit-healing";
 import { poisonTickDamage } from "./poison-damage";
 import { COMBAT_STEP, HEAL_PER_TICK } from "./combat";
 import type { AreaEffect, Entity, Projectile } from "./engine";
@@ -12,7 +14,6 @@ import heal from "./heal-data.json" with { type: "json" };
 export interface HealthPacket extends DamagePacket {
   healing?: boolean;
   bypassShield?: boolean;
-  bypassHidden?: boolean;
   bypassDash?: boolean;
 }
 
@@ -33,6 +34,7 @@ export function healthPackets(
         ? poisPackets
         : [...projPackets, ...poisPackets];
 
+  const last = Math.ceil((horizon - 1e-8) / COMBAT_STEP);
   let clouds: { remaining: number; duration: number; hitAt: number }[] | null =
     null;
   if (target.kind === "troop" && areas.length > 0) {
@@ -41,6 +43,18 @@ export function healthPackets(
     const tr = target.radius;
     for (let i = 0; i < areas.length; i++) {
       const a = areas[i];
+      if (a.card === "heal" && a.struck) {
+        if (!a.struck.includes(target.id)) continue;
+        const age = a.duration - a.remaining;
+        // Schedule only actual pulses, without a per-step simulation or a copy.
+        for (let at = a.hitAt ?? spiritHealing.interval; at <= a.duration + 1e-8; at += spiritHealing.interval) {
+          const step = Math.ceil((at - age - 1e-8) / COMBAT_STEP);
+          if (step > last) break;
+          packets.push({ step, damage: spiritHealing.amount, healing: true,
+            phase: -0.5, born: 0, order: i });
+        }
+        continue;
+      }
       if (
         a.card === "heal" &&
         a.team === target.team &&
@@ -55,15 +69,12 @@ export function healthPackets(
       }
     }
   }
-  const last = Math.ceil((horizon - 1e-8) / COMBAT_STEP);
   if (clouds !== null || target.heal !== undefined || target.lifetime) {
     let statusRemaining = target.heal ? target.heal.remaining : 0;
     let statusElapsed = target.heal ? target.heal.elapsed : 0;
     let hasStatus = target.heal !== undefined;
     let deploy = target.deploy;
-    const decayPerStep = target.lifetime
-      ? (target.maxHp / target.lifetime) * COMBAT_STEP
-      : 0;
+    let remainingHp = target.hp;
     for (let step = 1; step <= last; step++) {
       if (clouds !== null) {
         for (let i = 0; i < clouds.length; i++) {
@@ -97,16 +108,19 @@ export function healthPackets(
         }
         if (statusRemaining < 1e-8) hasStatus = false;
       }
-      if (deploy > 0) deploy -= COMBAT_STEP;
-      else if (decayPerStep > 0)
+      if (deploy > 0) deploy = advanceDeploy(target, deploy);
+      else if (target.lifetime) {
+        const damage = decayDamage(target, remainingHp);
+        remainingHp -= damage;
         packets.push({
           step,
-          damage: decayPerStep,
+          damage,
           bypassShield: true,
           phase: 0.5,
           born: 0,
           order: -1,
         });
+      }
     }
   }
   if (packets.length === 0) return packets;
@@ -179,7 +193,7 @@ export function poisonDamagePackets(
       }
     }
     if (!hasStatus) {
-      if (deploy > 0) deploy -= COMBAT_STEP;
+      if (deploy > 0) deploy = advanceDeploy(target, deploy);
       continue;
     }
     statusRemaining = Math.max(0, statusRemaining - COMBAT_STEP);
@@ -198,7 +212,7 @@ export function poisonDamagePackets(
       packets.push(pkt);
     }
     if (statusRemaining < 1e-8) hasStatus = false;
-    if (deploy > 0) deploy -= COMBAT_STEP;
+    if (deploy > 0) deploy = advanceDeploy(target, deploy);
   }
   return packets;
 }

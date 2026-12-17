@@ -21,8 +21,8 @@ test("Bandit dashes with native blue art, effects and heavy landing hit", async 
   expect((await data()).trail).toHaveLength(0);
   await page.screenshot({ path: info.outputPath("bandit-charge.png"), fullPage: true });
   const charging = await time();
-  await page.locator("#second").click();
-  await expect.poll(time).toBeGreaterThan(charging + 0.99);
+  for (let i = 0; i < 8; i++) await page.locator("#step").click();
+  await expect.poll(time).toBeGreaterThan(charging + 0.79);
   expect((await data()).unit.dash).toBeTruthy();
   expect((await data()).start).toBe(1);
   expect((await data()).cues).toContain("dash-travel");
@@ -38,7 +38,7 @@ test("Bandit dashes with native blue art, effects and heavy landing hit", async 
   await expect.poll(time).toBeGreaterThan(second + 0.99);
   expect((await data()).unit.dash).toBeUndefined();
   expect((await data()).normal).toBe(1);
-  expect((await data()).target.hp).toBe(10000 - Math.round(320 * 1.1 ** 2) - Math.round(160 * 1.1 ** 2));
+  expect((await data()).target.hp).toBe(10000 - 389 - 194);
   expect((await data()).end).toBe(1);
   expect((await data()).special).toBe(1);
   expect((await data()).filter).toHaveLength(0);

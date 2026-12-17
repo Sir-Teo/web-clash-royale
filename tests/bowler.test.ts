@@ -20,8 +20,8 @@ describe("archived Bowler", () => {
       projectile: { damage: 180, speed: 170 / 60, range: 6, radius: 1.8, knockback: 1,
         export: "bowler_projectile", shadowExport: "bowler_projectile_shadow" },
     });
-    expect(CARD_MAP.bowler).toMatchObject({ hp: 1933, damage: 290, cost: 5,
-      range: 5, interval: 2.5 });
+    expect(CARD_MAP.bowler).toMatchObject({ hp: 2081, damage: 289, cost: 5,
+      range: 4, interval: 2.5 });
     const sprite = json("public/assets/animations/manifest.json").files.find((file: { id: string }) => file.id === "bowler");
     expect(sprite.clips).toBe(54);
     expect(sprite.metadataSha256).toBe(hash("reference/sc/chr_bowler.bin"));
@@ -60,11 +60,11 @@ describe("archived Bowler", () => {
     const boulder = battle.projectiles.find((p) => p.style === "bowler")!;
     expect(boulder).toBeTruthy();
     expect(boulder.target).toBeNull();
-    expect(Math.hypot(boulder.tx - bowler.x, boulder.ty - bowler.y)).toBeCloseTo(6, 3);
+    expect(Math.hypot(boulder.tx - bowler.x, boulder.ty - bowler.y)).toBeCloseTo(7, 3);
     for (let i = 0; i < 90 && battle.projectiles.some((p) => p.id === boulder.id); i++) battle.step();
     expect(battle.projectiles.some((p) => p.id === boulder.id)).toBe(false);
-    expect(victims[0].hp).toBe(9710);
-    expect(victims[1].hp).toBe(9710);
+    expect(victims[0].hp).toBe(9711);
+    expect(victims[1].hp).toBe(9711);
     expect(victims[0].y).toBeLessThan(18);
     expect(victims[1].y).toBeLessThan(16.2);
     expect(victims[2].hp).toBe(10000);

@@ -1,0 +1,40 @@
+{
+  "version": "17.456.261206",
+  "split": "install_time_asset_pack.apk",
+  "fingerprintSha256": "d932955e24f2f9693abddc7864c2a4ebe5b932c47b0335982f11b95ad76b1e69",
+  "tables": {
+    "csv_logic/rarities.csv": {
+      "fingerprint": "b5b5d6b58b00f7070e8f5709ce0a99a5ad9b038b",
+      "decodedSha256": "33a3d7c8d8f6a2a050b5517da645ec7a331439fe46fe14f34534f6747db92dc6"
+    },
+    "csv_logic/spells_other_base.csv": {
+      "fingerprint": "12920d259d1f7a160ded0dc984d6e7060d67de2b",
+      "decodedSha256": "ec253c408fb6daf7e386a9d7b27a8c68c7249acbb5e4b1c1eb7d489b7c2c4eed"
+    },
+    "csv_logic/characters/fireballspell.toml": {
+      "fingerprint": "46e87fc7e35690c724c6935bd56218d1204d7759",
+      "decodedSha256": "7710ac3c881f33cad9d62dea8a7ec7596c3e78512df5cf2174581e14a5f4f9f5"
+    },
+    "csv_logic/characters/rocketspell.toml": {
+      "fingerprint": "a44d9351198c1b73f885a29bbf993042a9df1b5e",
+      "decodedSha256": "35421acaa8fe8723e8dd3112279de4b0906b8ff2c4413d36407f3f66a51af9c2"
+    },
+    "csv_logic/characters/arrows.toml": {
+      "fingerprint": "2ec98452cca38721f6d2c66080a6a1d738992076",
+      "decodedSha256": "eb06e43270691993bc140cddac8dd3c1e663b2b09b8b9bb4e98529c5453291ef"
+    },
+    "csv_logic/characters/zap.toml": {
+      "fingerprint": "ae648e2a3a31e9ec9c3e29eb51688628ff06c7dc",
+      "decodedSha256": "b3f40f6320f4d6c358ea96f5bcd0d60e165bbd5da65154e6e25b3e7fef2f3b43"
+    },
+    "csv_logic/spells_characters.toml": {
+      "fingerprint": "046db46a9df7c72cd895afb1ecc70cb3cd07569a",
+      "decodedSha256": "8af08b25c8a667382356d717d62c241d7fa7ec21cf0abf1b4c8b846cd73fa46c"
+    },
+    "csv_logic/characters/electro_wizard.toml": {
+      "fingerprint": "4803a745ca33fa88fdef2b9324dc529322454692",
+      "decodedSha256": "b80361fd3d530688bebc1cc5312ef4362562a4b4caefa7bf6ef3838fcf526409"
+    }
+  },
+  "settingsSha256": "e6492e3e43c78095fd021e1fc037a740becabad50363e4852e174e3b19ea7034"
+}

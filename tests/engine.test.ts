@@ -13,16 +13,32 @@ describe("battle rules", () => {
     for (let i = 0; i < ids.length; i++)
       expect(battle["findEntity"](ids[i])).toBe(battle.entities[i]);
   });
-  it("deploys the archived three Goblins and four Skeletons for their card costs", () => {
+  it("reindexes a compacted roster without keeping removed or overflow IDs", () => {
+    const b = new Battle({ ai: false });
+    const [removed, retained, sparse] = b.entities;
+    removed.id = 8100;
+    sparse.id = 2 ** 32 + 17;
+    b["beginStepIndex"]();
+    expect(b["findEntity"](removed.id)).toBe(removed);
+    expect(b["findEntity"](sparse.id)).toBe(sparse);
+    b["endStepIndex"]();
+    b.entities.splice(0, 3, retained);
+    b["beginStepIndex"]();
+    expect(b["findEntity"](removed.id)).toBeUndefined();
+    expect(b["findEntity"](sparse.id)).toBeUndefined();
+    expect(b["findEntity"](retained.id)).toBe(retained);
+    b["endStepIndex"]();
+  });
+  it("deploys four Goblins and three Skeletons for their card costs", () => {
     const battle = new Battle({ seed: 11, ai: false });
     battle.players.blue.hand[0] = "goblins";
     battle.players.red.hand[0] = "skeletons";
     expect(battle.play("blue", 0, 4, 22).ok).toBe(true);
     expect(battle.play("red", 0, 4, 10).ok).toBe(true);
-    expect(battle.entities.filter((e) => e.team === "blue" && e.card === "goblins")).toHaveLength(3);
-    expect(battle.entities.filter((e) => e.team === "red" && e.card === "skeletons")).toHaveLength(4);
-    expect(battle.players.blue.elixir).toBe(3);
-    expect(battle.players.red.elixir).toBe(4);
+    expect(battle.entities.filter((e) => e.team === "blue" && e.card === "goblins")).toHaveLength(4);
+    expect(battle.entities.filter((e) => e.team === "red" && e.card === "skeletons")).toHaveLength(3);
+    expect(battle.players.blue.elixir).toBe(4);
+    expect(battle.players.red.elixir).toBe(5);
   });
   it("can route a returning defender back across a bridge", () => {
     const b = new Battle({ ai: false, seed: 2 });
@@ -77,7 +93,7 @@ describe("battle rules", () => {
     const hp = t.hp;
     expect(b.play("blue", 0, t.x, t.y).ok).toBe(true);
     advance(b, 3);
-    expect(t.hp).toBeCloseTo(hp - Math.ceil(CARD_MAP.fireball.damage * 40 / 100));
+    expect(t.hp).toBeCloseTo(hp - 159);
   });
   it("requires ground troops to cross the bridges", () => {
     const b = new Battle({ seed: 1, ai: false });
@@ -100,7 +116,7 @@ describe("battle rules", () => {
   it("regenerates capped elixir and increases the rate at the correct phases", () => {
     const b = new Battle({ seed: 1, ai: false });
     advance(b, 2.8);
-    expect(b.players.blue.elixir).toBeCloseTo(6);
+    expect(b.players.blue.elixir).toBeCloseTo(7);
     advance(b, 20);
     expect(b.players.blue.elixir).toBe(10);
     b.tick = 120 / STEP;
@@ -190,7 +206,7 @@ describe("battle rules", () => {
     b.players.blue.hand[0] = "witch";
     b.play("blue", 0, 14, 21);
     advance(b, 5.2);
-    expect(b.entities.filter((e) => e.card === "skeletons")).toHaveLength(3);
+    expect(b.entities.filter((e) => e.card === "skeletons")).toHaveLength(4);
     advance(b, 27);
     expect(b.entities.some((e) => e.card === "cannon")).toBe(false);
   });

@@ -1,3 +1,4 @@
+import { spiritHealing } from "./spirit-healing";
 import { areaSpellTarget, isAreaSpell } from "./area-spell-targeting";
 import {
   damageSpellTarget,
@@ -19,10 +20,9 @@ import { finishesKingBefore } from "./king-spell-race";
 import { createKingDefense } from "./king-defense";
 import { launchedKingDeadline } from "./king-damage";
 import { createMatchFinisher, MATCH_DAMAGE_HORIZON } from "./match-finisher";
-import { REGULATION_SECONDS } from "./match-pacing";
+import { PRODUCTION_RULES, REGULATION_SECONDS, canAfford } from "./match-pacing";
 import { hasFriendlyLightning } from "./lightning-followup";
-import { CARD_MAP, type CardId } from "./cards";
-import mirror from "./mirror-data.json" with { type: "json" };
+import { cardsForRules, type Card, type CardId } from "./cards";
 import type { Battle, Point } from "./battle-core";
 
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -36,50 +36,50 @@ type HandEntry = {
   slot: number;
   played: CardId;
   cost: number | null;
-  c: (typeof CARD_MAP)[CardId];
+  c: Card;
 };
 
-const optimizedSpell = (id: CardId) => isDamageSpell(id) || isAreaSpell(id);
+const optimizedSpell = (id: CardId, version: number) => isDamageSpell(id) || isAreaSpell(id, version);
 
 /** Run one red-team AI decision tick against a battle instance. */
 export function thinkAI(battle: Battle) {
   const p = battle.players.red;
   const rawHand = p.hand;
   const handLen = rawHand.length;
-  const hand = new Array<HandEntry>(handLen);
+  const hand: HandEntry[] = [];
   const affordable: HandEntry[] = [];
   const rulesVersion = battle.rulesVersion;
+  const cards = cardsForRules(rulesVersion);
   let hasDamageOrPoison = false;
   let hasFreezeOrTornado = false;
   let hasSpell = false;
   let hasNonCollectorBuilding = false;
   let hasCollector = false;
   let hasMiner = false;
+  let hasSpirit = false;
   let hasBarrel = false;
   let hasSpawner = false;
   let hasSiege = false;
   let hasGraveyard = false;
   let hasArmy = false;
   for (let slot = 0; slot < handLen; slot++) {
+    if (battle.drawTicksLeft("red", slot)) continue;
     const id = rawHand[slot];
     const resolved = battle.cardForPlay("red", id);
     const played = resolved ?? id;
-    const c = CARD_MAP[played];
-    const cost = resolved
-      ? (resolved === "bomber" && rulesVersion < 6 ? 2 : c.cost) +
-        (id === "mirror" ? mirror.surcharge : 0)
-      : null;
+    const c = cards[played];
+    const cost = battle.cardCost("red", id);
     const entry: HandEntry = { id, slot, played, cost, c };
-    hand[slot] = entry;
-    if (isSpawnerCard(played)) hasSpawner = true;
+    hand.push(entry);
+    if (isSpawnerCard(played, rulesVersion)) hasSpawner = true;
     else if (isSiegeCard(played)) hasSiege = true;
     else if (played === "graveyard") hasGraveyard = true;
     else if (isArmyCard(played)) hasArmy = true;
-    if (cost !== null && cost <= p.elixir + 1e-6) {
+    if (cost !== null && canAfford(p.elixir, cost)) {
       affordable.push(entry);
       if (c.kind === "spell") {
         hasSpell = true;
-        if (isDamageSpell(played) || played === "poison")
+        if (isDamageSpell(played) || played === "poison" || (played === "rage" && c.damage > 0))
           hasDamageOrPoison = true;
         if (played === "freeze" || played === "tornado")
           hasFreezeOrTornado = true;
@@ -87,6 +87,8 @@ export function thinkAI(battle: Battle) {
       } else if (c.kind === "building") {
         if (played === "elixir-collector") hasCollector = true;
         else hasNonCollectorBuilding = true;
+      } else if (played === "heal") {
+        hasSpirit = true;
       } else if (played === "miner") {
         hasMiner = true;
       }
@@ -114,7 +116,8 @@ export function thinkAI(battle: Battle) {
           { blue: battle.players.blue.crowns, red: p.crowns },
           battle.remaining,
           battle.time >= REGULATION_SECONDS,
-          !battle.pacing,
+          battle.hpTiebreaker,
+          rulesVersion,
         )
       : undefined;
   const kingDefense = hasFreezeOrTornado
@@ -158,6 +161,7 @@ export function thinkAI(battle: Battle) {
             kingDeadline,
             finisher,
             kingDefense,
+            rulesVersion,
           );
       spellTargets[a.slot] = target;
       if (target) {
@@ -204,6 +208,7 @@ export function thinkAI(battle: Battle) {
               areas,
               deadline,
               entities,
+              rulesVersion,
             )
       )
         spellTargets[a.slot] = {
@@ -231,6 +236,7 @@ export function thinkAI(battle: Battle) {
           enemy,
           entities,
           (point) => battle.canPlace("red", a.played, point.x, point.y).ok,
+          rulesVersion,
         );
         lures[a.slot] = lure;
         if (lure) hasLure = true;
@@ -260,7 +266,19 @@ export function thinkAI(battle: Battle) {
       break;
     }
   }
-  if (!threat && p.elixir < 6 && battle.mode !== "training" && !hasSpellTarget)
+  // Support an injured push approaching the bridge. The spirit needs an
+  // enemy to leap at, and must start on a legal tile behind its own troops.
+  let escort: Point | undefined;
+  if (hasSpirit && !threat) {
+    let missing = spiritHealing.amount - 1;
+    for (const ally of entities) {
+      if (ally.team !== "red" || ally.kind !== "troop" || ally.hp <= 0 ||
+          ally.y < 9 || ally.y > 18 || ally.maxHp - ally.hp <= missing) continue;
+      missing = ally.maxHp - ally.hp;
+      escort = ally;
+    }
+  }
+  if (!threat && !escort && !canAfford(p.elixir, 6) && battle.mode !== "training" && !hasSpellTarget)
     return;
 
   const currentPlacementPolicy = rulesVersion >= 56;
@@ -272,6 +290,7 @@ export function thinkAI(battle: Battle) {
   const reinforcement =
     !threat && hasSpawner
       ? spawnerPlan({
+          rulesVersion,
           team: "red",
           cards: hand,
           remaining,
@@ -285,6 +304,7 @@ export function thinkAI(battle: Battle) {
   const siege =
     !threat && currentPlacementPolicy && hasSiege
       ? siegePlan({
+          rulesVersion,
           team: "red",
           cards: hand,
           remaining,
@@ -315,7 +335,7 @@ export function thinkAI(battle: Battle) {
           cards: hand,
           remaining,
           elixir: p.elixir,
-          elixirRate: battle.multiplier / 2.8,
+          elixirRate: battle.elixirRate,
           entities,
           projectiles,
           areas,
@@ -353,6 +373,7 @@ export function thinkAI(battle: Battle) {
       const a = affordable[i];
       if (a.played !== "elixir-collector") continue;
       const target = collectorTarget({
+        rulesVersion,
         team: "red",
         elixir: p.elixir,
         cost: a.cost!,
@@ -396,6 +417,7 @@ export function thinkAI(battle: Battle) {
       const a = affordable[i];
       if (a.played !== "goblin-barrel") continue;
       const target = barrelTarget({
+        rulesVersion,
         team: "red",
         elixir: p.elixir,
         cost: a.cost!,
@@ -412,7 +434,7 @@ export function thinkAI(battle: Battle) {
   }
   if (
     pressurePlan &&
-    p.elixir + 1e-6 < pressurePlan.requiredElixir &&
+    !canAfford(p.elixir, pressurePlan.requiredElixir) &&
     !hasSpellTarget &&
     !hasCollectorTarget &&
     !hasHighMinerOrBarrel
@@ -431,7 +453,7 @@ export function thinkAI(battle: Battle) {
       score = collectors?.[a.slot] ? 4 + jitter * 0.1 : -Infinity;
     else if (
       pressurePlan?.id === a.id &&
-      p.elixir + 1e-6 >= pressurePlan.requiredElixir
+      canAfford(p.elixir, pressurePlan.requiredElixir)
     )
       score = 4 + jitter * 0.1;
     else if (!threat && currentPlacementPolicy && a.played === "miner") {
@@ -451,7 +473,7 @@ export function thinkAI(battle: Battle) {
     else if (!threat && currentPlacementPolicy && isSiegeCard(a.played))
       score = -Infinity;
     else if (a.c.kind === "spell") {
-      if (optimizedSpell(a.played))
+      if (optimizedSpell(a.played, rulesVersion))
         score = target ? target.score + jitter * 0.1 : -Infinity;
       else if (threat) {
         let nearby = 0;
@@ -461,7 +483,8 @@ export function thinkAI(battle: Battle) {
         score += nearby > 2 ? 6 : -5;
         if (threat.hp < a.c.damage) score += 2;
       } else score -= 7;
-    } else if (buildingLures?.[a.slot])
+    } else if (escort && a.played === "heal") score = 3 + jitter * 0.1;
+    else if (buildingLures?.[a.slot])
       // A distraction buys time, but a direct air counter is preferable.
       score = 0.5 + jitter * 0.1;
     else if (threat) {
@@ -505,7 +528,7 @@ export function thinkAI(battle: Battle) {
         ? pressurePlan.point
         : undefined;
     let fallbackTower: (typeof entities)[number] | undefined;
-    if (!graveyardPoint && !barrels?.[a.slot] && !bestTarget && !optimizedSpell(a.played) && !threat) {
+    if (!graveyardPoint && !barrels?.[a.slot] && !bestTarget && !optimizedSpell(a.played, rulesVersion) && !threat) {
       for (let k = 0; k < entities.length; k++) {
         const e = entities[k];
         if (e.team === "blue" && e.kind === "tower" && !e.king && e.hp > 0) {
@@ -518,7 +541,7 @@ export function thinkAI(battle: Battle) {
       graveyardPoint ??
       barrels?.[a.slot]?.point ??
       bestTarget ??
-      (!optimizedSpell(a.played) ? (threat ?? fallbackTower) : undefined);
+      (!optimizedSpell(a.played, rulesVersion) ? (threat ?? fallbackTower) : undefined);
     if (!target) return;
     x = target.x;
     y = target.y;
@@ -530,16 +553,23 @@ export function thinkAI(battle: Battle) {
   if (a.c.kind === "building") {
     const lure = buildingLures?.[a.slot];
     const economy = collectors?.[a.slot];
+    // A defensive hut on the center tile can sleep through a flank attack.
+    // Keep the normal lure when available, otherwise cover the attacking lane.
+    const guard = threat && a.played === "goblin-hut" && rulesVersion >= PRODUCTION_RULES;
     x =
       economy?.x ??
       pressurePoint?.x ??
       lure?.x ??
-      (a.played === "mortar" ? lane : 9);
+      (guard ? clamp(threat.x, 3, 15) : a.played === "mortar" ? lane : 9);
     y =
       economy?.y ??
       pressurePoint?.y ??
       lure?.y ??
-      (a.played === "mortar" ? 14 : 10);
+      (guard ? clamp(threat.y - 2, 6, 12) : a.played === "mortar" ? 14 : 10);
+  }
+  if (escort && a.played === "heal" && a.c.kind === "troop") {
+    x = escort.x;
+    y = Math.min(14, escort.y - 1.5);
   }
   const tunnel = miners?.[a.slot];
   if (tunnel) {
@@ -563,6 +593,7 @@ export function thinkAI(battle: Battle) {
             entities,
             (point) => battle.canPlace("red", a.played, point.x, point.y).ok,
             areas,
+            rulesVersion,
           )
         : meleeInterceptTarget(
             a.played,
@@ -571,6 +602,8 @@ export function thinkAI(battle: Battle) {
             entities,
             (point) => battle.canPlace("red", a.played, point.x, point.y).ok,
             areas,
+            0,
+            rulesVersion,
           )
       : undefined;
   if (intercept) {

@@ -1,3 +1,4 @@
+import { expectedAnimations, expectedAtlases } from "./native-assets";
 import { test, expect } from "@playwright/test";
 
 test("byte-identical troop atlases load as one texture", async ({ page }) => {
@@ -9,12 +10,12 @@ test("byte-identical troop atlases load as one texture", async ({ page }) => {
       atlasRequests.push(request.url());
   });
   await page.goto("/tests/fixtures/animations.html");
-  await expect(page.locator("#status")).toHaveText("49 families loaded", { timeout: 120000 });
+  await expect(page.locator("#status")).toHaveText(`${expectedAnimations} families loaded`, { timeout: 120000 });
   expect(await page.evaluate(() => (window as any).__animationTextures)).toEqual({
-    references: 49,
-    unique: 44,
+    references: expectedAnimations,
+    unique: expectedAtlases,
     shared: true,
   });
-  expect(atlasRequests).toHaveLength(44);
+  expect(atlasRequests).toHaveLength(expectedAtlases);
   expect(errors).toEqual([]);
 });

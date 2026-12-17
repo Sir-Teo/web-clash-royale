@@ -25,7 +25,7 @@ export function createSpellDamageReservation(
   let horizon = 0;
   for (let i = 0; i < projectiles.length; i++) {
     const p = projectiles[i];
-    if (p.team === team && p.source === 0 && p.damage > 0 && p.remaining > 0) {
+    if (p.team === team && (p.source === 0 || p.style === "rage-bottle") && p.damage > 0 && p.remaining > 0) {
       if (!shots) shots = [];
       shots.push(p);
       const flight =
@@ -79,10 +79,18 @@ export function createSpellDamageReservation(
     if (
       entity.team === team ||
       entity.hp <= 0 ||
-      entity.dash ||
-      (entity.deploy <= 0 && entity.burrow?.phase === "hidden")
+      entity.dash
     )
       return 0;
+    if (entity.deploy <= 0 && entity.burrow?.phase === "hidden") {
+      // Only the Rage burst can hit a buried Tesla in this spell set.
+      let damage = 0;
+      if (shots) for (const shot of shots)
+        if (shot.style === "rage-bottle" &&
+            Math.hypot(shot.tx - entity.x, shot.ty - entity.y) < shot.splash + entity.radius)
+          damage += shot.damage;
+      return damage;
+    }
     const known = cache.get(entity);
     if (known !== undefined) return known;
     // A caller's longer, validated path has the same prefix. Short paths and

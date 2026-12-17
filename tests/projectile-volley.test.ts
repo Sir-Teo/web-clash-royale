@@ -226,7 +226,7 @@ for (const team of ["blue", "red"] as const)
           const flight = attackFlight(actor, {
             x: shots[i].tx,
             y: shots[i].ty,
-          })!;
+          }, b.rulesVersion)!;
           expect({ x: shots[i].x, y: shots[i].y }).toEqual(flight.start);
           expect(shots[i].duration).toBeCloseTo(flight.duration, 12);
         }

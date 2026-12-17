@@ -1,15 +1,160 @@
-export type MatchPacing = "standard" | "friendly";
+import archived from "./combat-settings.json" with { type: "json" };
+import apk from "./apk-battle-settings.json" with { type: "json" };
 
-export const REGULATION_SECONDS = 180;
-export const DOUBLE_ELIXIR_AT = REGULATION_SECONDS - 60;
-export const TRIPLE_ELIXIR_AT = REGULATION_SECONDS + 60;
-
-export function battleEndTime(pacing?: MatchPacing) {
-  const overtime = pacing === "standard" ? 60 : pacing === "friendly" ? 180 : 120;
-  return REGULATION_SECONDS + overtime;
+export const PRODUCTION_RULES = 70;
+export const SPIRIT_RULES = 71;
+export const FURNACE_RULES = 72;
+export const SQUAD_RULES = 73;
+export const TROOP_RULES = 74;
+export const CHARGE_RULES = 75;
+export const DEATH_RULES = 76;
+export const SPECIAL_RULES = 77;
+export const RAGE_RULES = 78;
+export const DEFENSE_RULES = 79;
+export const DIRECT_RULES = 80;
+export const CURRENT_RULES = DIRECT_RULES;
+export const APK_CARD_RULES = 69;
+/** Build a dense lookup once. Versions between changes share the same object. */
+export function indexRules<T>(initial: T, changes: Partial<Record<number, T>>): readonly T[] {
+  const index = [initial];
+  for (let v = 1; v <= CURRENT_RULES; v++) index.push(changes[v] ?? index[v - 1]);
+  return index;
 }
 
-export function validMatchPacing(pacing: unknown, mode: string, version: number) {
+export const TICKS_PER_SECOND = 30;
+export const COMBAT_STEP = 1 / TICKS_PER_SECOND;
+export type Mode = "classic" | "training" | "double";
+export type MatchPacing = "standard" | "friendly";
+export const REGULATION_SECONDS = apk.timelines.Default.regulation;
+export const MAX_ELIXIR = apk.maxElixir;
+export const ELIXIR_EPSILON = 1e-6;
+export const canAfford = (balance: number, cost: number) =>
+  balance + ELIXIR_EPSILON >= cost;
+
+interface Phase {
+  name: "normal" | "double" | "overtime" | "triple";
+  multiplier: number;
+  gain: number;
+  perSecond: number;
+  drawTicks: number;
+  until: number;
+}
+
+function timeline(
+  start: number,
+  overtime: number,
+  hpTiebreaker: boolean,
+  phases: Phase[],
+  legacy = false,
+) {
+  const end = REGULATION_SECONDS + overtime;
+  const last = phases.length - 1;
+  // No terminal phase change. Keep the final display rate when seeking to the end.
+  phases[last].until = Infinity;
+  return {
+    start,
+    end,
+    endTick: end * TICKS_PER_SECOND,
+    hpTiebreaker,
+    legacy,
+    phaseAt(tick: number): Readonly<Phase> {
+      for (let i = 0; i < last; i++)
+        if (tick < phases[i].until) return phases[i];
+      return phases[last];
+    },
+  };
+}
+
+// Compile package rows once. A rate can span the regulation/overtime boundary.
+function packageTimeline(source: typeof apk.timelines.Default) {
+  const phases: Phase[] = [];
+  let start = 0;
+  for (const row of source.phases) {
+    const end = start + row.seconds;
+    while (start < end) {
+      const overtime = start >= source.regulation;
+      const until = overtime ? end : Math.min(end, source.regulation);
+      const gain = (MAX_ELIXIR * 1000 * COMBAT_STEP) / row.fullBarMs;
+      phases.push({
+        name: overtime
+          ? row.multiplier === 3
+            ? "triple"
+            : "overtime"
+          : row.multiplier === 2
+            ? "double"
+            : "normal",
+        until: until * TICKS_PER_SECOND,
+        multiplier: row.multiplier,
+        // The displayed 3× label is rounded. The full bar takes exactly 9300 ms.
+        gain,
+        perSecond: gain / COMBAT_STEP,
+        drawTicks: Math.ceil((row.drawMs * TICKS_PER_SECOND) / 1000),
+      });
+      start = until;
+    }
+  }
+  return timeline(source.start, source.overtime, true, phases);
+}
+
+const normal = packageTimeline(apk.timelines.Default);
+const double = packageTimeline(apk.timelines.DoubleElixir);
+
+// Replays through 67 use the old global settings, 5 elixir and end-of-step accrual.
+function historical(
+  timedDraws: boolean,
+  pacing?: MatchPacing,
+  boosted = false,
+) {
+  const ms = archived.drawCooldownMs;
+  const phase = (
+    name: Phase["name"],
+    until: number,
+    multiplier: number,
+    delay: number,
+  ): Phase => ({
+    name,
+    until: until * TICKS_PER_SECOND,
+    multiplier,
+    gain: (COMBAT_STEP / 2.8) * multiplier,
+    perSecond: multiplier / 2.8,
+    drawTicks: timedDraws ? Math.round((delay * TICKS_PER_SECOND) / 1000) : 0,
+  });
+  const phases = [
+    phase("normal", 120, boosted ? 2 : 1, boosted ? ms.boosted : ms.normal),
+    phase("double", 180, 2, ms.boosted),
+    phase("overtime", 240, 2, ms.overtime),
+  ];
+  if (!pacing) phases.push(phase("triple", 300, 3, ms.overtime));
+  return timeline(
+    5,
+    pacing === "standard" ? 60 : pacing === "friendly" ? 180 : 120,
+    !pacing,
+    phases,
+    true,
+  );
+}
+const history = [false, true].map((timed) => ({
+  normal: historical(timed),
+  double: historical(timed, undefined, true),
+  standard: historical(timed, "standard"),
+  friendly: historical(timed, "friendly"),
+}));
+
+export function matchTimeline(
+  mode: Mode,
+  pacing?: MatchPacing,
+  version = CURRENT_RULES,
+) {
+  if (version >= 68) return mode === "double" ? double : normal;
+  const old = history[version === 67 ? 1 : 0];
+  return pacing ? old[pacing] : mode === "double" ? old.double : old.normal;
+}
+
+export function validMatchPacing(
+  pacing: unknown,
+  mode: string,
+  version: number,
+) {
   return (
     pacing === undefined ||
     (version >= 59 &&

@@ -1,0 +1,123 @@
+{
+  "version": "17.456.261206",
+  "fingerprintSha256": "d932955e24f2f9693abddc7864c2a4ebe5b932c47b0335982f11b95ad76b1e69",
+  "inputs": {
+    "soundbanks/card_rare_three_musketeers.bank": "36e50b2fbc3fc0cf61b53b7a6cca041574852d8fa523bffb4d9eaa0511188b73",
+    "soundbanks/card_rare_furnace.bank": "74cff855980ee8dda4806d51086c4ac5fd1fcba436039cc4e5968052d8377f68",
+    "soundbanks/card_rare_heal_spirit.bank": "13e25dcc53d4d7cab2780b4c6222d50cd8753ec30705160dc4fc21b07e198235"
+  },
+  "samples": {
+    "apk_card_rare_three_musketeers_deploy": {
+      "bank": "three_musketeers",
+      "sample": "card_rare_three_musketeers_deploy",
+      "frames": 247767,
+      "channels": 2,
+      "sha256": "ef57f99cc279fedd77472c7b768ea36551e17d5d8d31eb4a7886501808e2d58e"
+    },
+    "apk_card_rare_three_musketeers_atk_01": {
+      "bank": "three_musketeers",
+      "sample": "card_rare_three_musketeers_atk_01",
+      "frames": 56542,
+      "channels": 2,
+      "sha256": "91f969b245fba84690b71924e3a535d2582f5aecd76166efb3b37a3bf331ae34"
+    },
+    "apk_card_rare_three_musketeers_atk_02": {
+      "bank": "three_musketeers",
+      "sample": "card_rare_three_musketeers_atk_02",
+      "frames": 57028,
+      "channels": 2,
+      "sha256": "52e5cd82c2cf29811435c94477b781d02a2acd324ba682855a98cdf92328c842"
+    },
+    "apk_card_rare_three_musketeers_atk_03": {
+      "bank": "three_musketeers",
+      "sample": "card_rare_three_musketeers_atk_03",
+      "frames": 58046,
+      "channels": 2,
+      "sha256": "fe1ec924513688008e897bba1715603d72d4f7d663ce0f35ed6793d2fc876dcc"
+    },
+    "apk_card_rare_three_musketeers_melee_atk_01": {
+      "bank": "three_musketeers",
+      "sample": "card_rare_three_musketeers_melee_atk_01",
+      "frames": 49233,
+      "channels": 2,
+      "sha256": "4fbe0f57606555b775a0e0ea8127fc2eef7ce6a55557cdf5de1c69a810a47c4e"
+    },
+    "apk_card_rare_three_musketeers_melee_atk_02": {
+      "bank": "three_musketeers",
+      "sample": "card_rare_three_musketeers_melee_atk_02",
+      "frames": 56703,
+      "channels": 2,
+      "sha256": "7b7756e6745a22ba0e076269a0c1270bdddbf0c5aa852ad100692c445ec525fb"
+    },
+    "apk_card_rare_three_musketeers_melee_atk_03": {
+      "bank": "three_musketeers",
+      "sample": "card_rare_three_musketeers_melee_atk_03",
+      "frames": 53875,
+      "channels": 2,
+      "sha256": "fa375d055a2f78d654eacec94c1530cc8740339a6681857c88ce17b4ff02af77"
+    },
+    "apk_card_rare_furnace_deploy": {
+      "bank": "furnace",
+      "sample": "card_rare_furnace_deploy",
+      "frames": 151722,
+      "channels": 2,
+      "sha256": "07b34904e8bc9b7e32f3e4111b7b60431d4bc2a44707344ea7b9eabce9ad144a"
+    },
+    "apk_card_rare_furnace_atk_cast_01": {
+      "bank": "furnace",
+      "sample": "card_rare_furnace_atk_cast_01",
+      "frames": 83710,
+      "channels": 2,
+      "sha256": "02012a7703075d184203337fbffb3d093565f8c729f1df354e4cd2bc8f0c6e6d"
+    },
+    "apk_card_rare_furnace_atk_cast_02": {
+      "bank": "furnace",
+      "sample": "card_rare_furnace_atk_cast_02",
+      "frames": 84034,
+      "channels": 2,
+      "sha256": "bfb5be704935a5e6c9017b974840388658cfb428792b074d0488fa49a02ddcf9"
+    },
+    "apk_card_rare_furnace_atk_hit_01": {
+      "bank": "furnace",
+      "sample": "card_rare_furnace_atk_hit_01",
+      "frames": 63488,
+      "channels": 2,
+      "sha256": "c379b270a7c514db7d4ef76ba2dd09967a85b480389c4fb45be4f4dd33161332"
+    },
+    "apk_card_rare_furnace_atk_hit_02": {
+      "bank": "furnace",
+      "sample": "card_rare_furnace_atk_hit_02",
+      "frames": 67840,
+      "channels": 2,
+      "sha256": "50dba9d5c8b0bdb9779e123d59e01ca912c6a1b7f4f2b2fea469afac6b98300e"
+    },
+    "apk_card_rare_furnace_fire_spirit_spawn_01": {
+      "bank": "furnace",
+      "sample": "card_rare_furnace_fire_spirit_spawn_01",
+      "frames": 150046,
+      "channels": 2,
+      "sha256": "a23100221de33f9844f181cad5073d0e4cbae1f21fb9a0e4408457102eb4a400"
+    },
+    "apk_card_rare_furnace_fire_spirit_spawn_02": {
+      "bank": "furnace",
+      "sample": "card_rare_furnace_fire_spirit_spawn_02",
+      "frames": 165084,
+      "channels": 2,
+      "sha256": "8478e6fa26984a6cd37f3f13ccc0fb81b835b0df5141db8cfcad1906fe4d80d4"
+    },
+    "apk_npc_die_02": {
+      "bank": "furnace",
+      "sample": "npc_die_02",
+      "frames": 61505,
+      "channels": 1,
+      "sha256": "7bbbe10854d59f091c98126ff14ac9c58c02d8f6e0b0cfdd5c96f853f70ff1ff"
+    },
+    "apk_heal_spirit_deploy_vo_01_dl": {
+      "bank": "heal_spirit",
+      "sample": "heal_spirit_deploy_vo_01_dl",
+      "frames": 87078,
+      "channels": 1,
+      "sha256": "d04234347f122605611241ec2c6766ff8e61304204d2184c2b31783b4ca27a10"
+    }
+  }
+}

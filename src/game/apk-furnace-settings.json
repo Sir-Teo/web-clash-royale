@@ -1,0 +1,41 @@
+{
+  "card": {
+    "cost": 4,
+    "hp": 727,
+    "count": 1,
+    "speed": 1.0,
+    "interval": 1.7,
+    "damage": 179,
+    "range": 5.5,
+    "hitsAir": true
+  },
+  "combat": {
+    "source": "Furnace_rework",
+    "windup": 0.5,
+    "sight": 6.0,
+    "ignoresKnockback": false,
+    "projectile": {
+      "source": "Furnace_Rework_Projectile",
+      "speed": 10.0,
+      "homing": false,
+      "gravity": 20
+    }
+  },
+  "muzzle": {
+    "radius": 2000,
+    "z": 2000,
+    "y": 0,
+    "constantHeight": 1400
+  },
+  "radius": 0.6,
+  "wave": {
+    "source": "Furnace_rework",
+    "child": "fire-spirits",
+    "count": 1,
+    "interval": 0,
+    "start": 1.95,
+    "pause": 5.0,
+    "deploy": 0.5,
+    "radius": 3
+  }
+}

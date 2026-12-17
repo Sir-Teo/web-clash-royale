@@ -26,6 +26,7 @@ export function fatalKingWindups(
   team: Team,
   entities: readonly Entity[],
   areas: readonly AreaEffect[] = [],
+  rulesVersion?: number,
 ) {
   const king = entities.find((e) => e.team === team && e.king && e.hp > 0);
   if (!king) return [];
@@ -104,7 +105,7 @@ export function fatalKingWindups(
       for (const cloud of clouds) {
         if (cloud.remaining <= 0) continue;
         if (cloud.card === "ice-golem")
-          slow = Math.max(slow, iceGolem.slowDuration);
+          slow = Math.max(slow, cloud.slowDuration ?? iceGolem.slowDuration);
         else if (
           cloud.duration - cloud.remaining + 1e-8 >=
           (cloud.hitAt ?? 0)
@@ -113,7 +114,7 @@ export function fatalKingWindups(
           boost = Math.max(boost, Math.min(rage.buffDuration, cloud.remaining));
         }
         cloud.remaining = Math.max(0, cloud.remaining - COMBAT_STEP);
-        if (cloud.card !== "ice-golem" && cloud.remaining < 1e-8)
+        if ((cloud.card !== "ice-golem" || cloud.slowDuration !== undefined) && cloud.remaining < 1e-8)
           cloud.remaining = 0;
       }
       boost = Math.max(0, boost - COMBAT_STEP);
@@ -123,13 +124,14 @@ export function fatalKingWindups(
         COMBAT_STEP,
         boost >= 1e-8,
         slow >= 1e-8,
+        rulesVersion,
       );
       remaining -= delta;
       const released = recovery
         ? advanceBanditRecovery(recovery, COMBAT_STEP, delta / COMBAT_STEP)
         : remaining <= 1e-8;
       if (released) {
-        const flight = attackHitSteps(attacker, primary);
+        const flight = attackHitSteps(attacker, primary, rulesVersion);
         return Number.isFinite(flight)
           ? [{ attacker, step: step + flight - 1 }]
           : [];

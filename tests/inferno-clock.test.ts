@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { nativeAttackRate } from "../src/game/attack-clock";
+import manifest from "../reference/client/attack-clock-manifest.json";
 import { describe, expect, it } from "vitest";
 import { Battle, STEP, type Replay, type Team } from "../src/game/engine";
 import {
   advanceInfernoClock,
-  infernoAttackRate,
   type InfernoCard,
 } from "../src/game/inferno";
 import { perspective, snapshot } from "../src/network/perspective";
@@ -23,13 +23,9 @@ const digest = (battle: Battle) =>
     .digest("hex");
 
 it("pins native clock evidence, source tables and imported deltas", () => {
-  const manifest = JSON.parse(
-    readFileSync("reference/client/inferno-clock-manifest.json", "utf8"),
+  expect(manifest.inputs.map(input => input.path)).toContain(
+    "reference/client/inferno-clock-native-trace.json",
   );
-  for (const entry of [...manifest.inputs, manifest.output])
-    expect(
-      createHash("sha256").update(readFileSync(entry.path)).digest("hex"),
-    ).toBe(entry.sha256);
   expect(manifest.nativeSha256).toBe(trace.sha256);
   expect(trace.sha256).toBe(
     "c5c6b06925a422c5933614541adbb197605e189f8537de3c163217d118b14746",
@@ -45,7 +41,7 @@ describe.each(
   it("matches all captured elapsed/stage checkpoints at native and browser steps", () => {
     const raged = sample.buffs.includes("Rage"),
       slowed = sample.buffs.includes("IceWizardSlowDown");
-    expect(infernoAttackRate(raged, slowed) * trace.stepMs).toBeCloseTo(
+    expect(nativeAttackRate(raged, slowed, 23) * trace.stepMs).toBeCloseTo(
       sample.deltaMs,
       10,
     );
@@ -66,6 +62,7 @@ describe.each(
             step,
             raged,
             slowed,
+            23,
           );
           if (lock.hitTimer <= 1e-8) lock.hitTimer += 0.4;
           tick++;

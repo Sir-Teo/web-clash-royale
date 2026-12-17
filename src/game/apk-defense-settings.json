@@ -1,0 +1,108 @@
+{
+  "cards": {
+    "cannon": {
+      "hp": 824,
+      "damage": 202,
+      "interval": 1.0,
+      "lifetime": 30.0,
+      "range": 5.5
+    },
+    "tesla": {
+      "hp": 1182,
+      "damage": 220,
+      "interval": 1.1,
+      "lifetime": 25.0,
+      "range": 5.5
+    },
+    "bomb-tower": {
+      "splash": 1.5,
+      "hp": 1356,
+      "damage": 222,
+      "interval": 1.8,
+      "lifetime": 30.0,
+      "range": 6.0
+    },
+    "inferno-tower": {
+      "hp": 1748,
+      "damage": 43,
+      "interval": 0.4,
+      "lifetime": 30.0,
+      "range": 6.0
+    },
+    "mortar": {
+      "splash": 2.0,
+      "hp": 1369,
+      "damage": 266,
+      "interval": 4.7,
+      "lifetime": 30.0,
+      "range": 11.5
+    },
+    "x-bow": {
+      "hp": 1600,
+      "damage": 61,
+      "interval": 0.4,
+      "lifetime": 30.0,
+      "range": 11.5
+    }
+  },
+  "combat": {
+    "cannon": {
+      "windup": 0.9,
+      "projectileSpeed": 16.666666666666668,
+      "sight": 5.5
+    },
+    "tesla": {
+      "windup": 0.4,
+      "sight": 5.5
+    },
+    "bomb-tower": {
+      "windup": 0.5,
+      "projectileSpeed": 8.333333333333334,
+      "sight": 6.0
+    },
+    "inferno-tower": {
+      "windup": 0.0,
+      "sight": 6.0
+    },
+    "mortar": {
+      "windup": 1.0,
+      "projectileSpeed": 5.0,
+      "sight": 11.5
+    },
+    "x-bow": {
+      "windup": 0.4,
+      "projectileSpeed": 26.666666666666668,
+      "sight": 11.5
+    }
+  },
+  "deploy": {
+    "cannon": 1.0,
+    "tesla": 1.0,
+    "bomb-tower": 1.0,
+    "inferno-tower": 1.0,
+    "mortar": 3.5,
+    "x-bow": 3.5
+  },
+  "tesla": {
+    "rise": 0.8,
+    "hide": 0.8
+  },
+  "bomb": {
+    "damage": 222,
+    "radius": 3.0,
+    "knockback": 0.0,
+    "delay": 3.0,
+    "air": true
+  },
+  "infernoStages": [
+    43,
+    158,
+    847
+  ],
+  "minimumRange": 3.5,
+  "mortarMuzzle": {
+    "radius": 600,
+    "z": 2500,
+    "y": 0
+  }
+}

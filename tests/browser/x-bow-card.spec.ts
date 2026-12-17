@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { CARDS, STARTER_DECK } from "../../src/game/cards";
-import { expectedBuildings, expectedEffects } from "./native-assets";
+import { expectedEffects, waitForMatchArt } from "./native-assets";
 
 const deck = ["x-bow", ...STARTER_DECK.filter((id) => id !== "arrows")];
 
@@ -17,8 +17,7 @@ test("native X-Bow deploys, aims, and fires from desktop and phone", async ({ pa
   const state = () => page.evaluate(() => (window as any).__arena?.state);
   await expect.poll(async () => (await state())?.loadedCards, { timeout: 60000 })
     .toBe(CARDS.length);
-  await expect.poll(async () => (await state())?.loadedBuildings, { timeout: 60000 })
-    .toBe(expectedBuildings);
+  await waitForMatchArt(page);
   await expect.poll(async () => (await state())?.loadedEffects, { timeout: 60000 })
     .toBe(expectedEffects);
   await page.locator('#deck-preview [data-card-info="x-bow"]').click();

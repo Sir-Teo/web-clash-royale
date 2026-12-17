@@ -1,0 +1,85 @@
+import type { Entity, Point } from "./engine";
+import { COMBAT_STEP, CHARGE_RULES, CURRENT_RULES } from "./match-pacing";
+import motion from "./apk-movement-settings.json" with { type: "json" };
+
+export type MovingBody = Pick<Entity, "x" | "y" | "air" | "card" | "speed" | "move" | "chargeDistance">;
+type Charger = Pick<MovingBody, "card" | "move" | "chargeDistance">;
+const archived = {
+  prince: { range: 2.5, multiplier: 2 },
+  "dark-prince": { range: 2.5, multiplier: 2 },
+  "battle-ram": { range: 3, multiplier: 2 },
+};
+
+export function chargeProfile(card: Entity["card"], version = CURRENT_RULES) {
+  if (card === "prince" || card === "dark-prince" || card === "battle-ram")
+    return (version >= CHARGE_RULES ? motion : archived)[card];
+}
+
+export const chargeRange = (card: Entity["card"], version = CURRENT_RULES) =>
+  chargeProfile(card, version)?.range ?? Infinity;
+
+// Before rules 17, movement and artwork used a strict timer comparison.
+// Attacks used an inclusive comparison even in those recordings.
+export const timerLimit = (card: Entity["card"]) => card === "prince" ? 2.3 : chargeRange(card, 16);
+
+export function chargeProgress(e: Charger, version = CURRENT_RULES): number {
+  return e.chargeDistance === undefined
+    ? e.move / timerLimit(e.card)
+    : e.chargeDistance / chargeRange(e.card, version);
+}
+
+export function isCharging(e: Charger, version = CURRENT_RULES): boolean {
+  return e.chargeDistance === undefined
+    ? e.move > timerLimit(e.card)
+    : e.chargeDistance >= chargeRange(e.card, version);
+}
+
+/** Pure movement math for the simulation, AI and unmodified peer predictions. */
+export function advancePosition(e: MovingBody, target: Point, speed = e.speed, version = CURRENT_RULES) {
+  let x = target.x,
+    y = target.y;
+  const oldX = e.x,
+    oldY = e.y;
+  if (
+    !e.air &&
+    e.card !== "hog-rider" &&
+    ((oldY < 14.8 && y > 16) ||
+      (oldY > 17.2 && y < 16) ||
+      (oldY >= 14.8 && oldY <= 17.2))
+  ) {
+    x = oldX < 9 ? 4 : 14;
+    y = y < oldY ? (oldY > 17.2 ? 17.15 : 14.6) : oldY < 14.8 ? 14.85 : 17.4;
+  }
+  const dx = x - oldX,
+    dy = y - oldY;
+  // Stationary bodies still accumulate movement time and can be clamped
+  // after displacement. Avoid a square root for their ordinary zero step.
+  let d = 0;
+  if (speed === 0) {
+    const d2 = dx * dx + dy * dy;
+    if (d2 < 0.001 * 0.001 * (1 - 1e-9)) return;
+    if (d2 <= 0.001 * 0.001 * (1 + 1e-9) && Math.hypot(dx, dy) < 0.001) return;
+  } else {
+    d = dx === 0 ? Math.abs(dy) : dy === 0 ? Math.abs(dx) : Math.hypot(dx, dy);
+    if (d < 0.001) return;
+  }
+  const charge = e.chargeDistance === undefined ? undefined : chargeProfile(e.card, version);
+  if (charge) {
+    if (e.chargeDistance! >= charge.range) speed *= charge.multiplier;
+  } else if (e.move > 2.3 && e.move > timerLimit(e.card)) {
+    speed *= e.card === "prince" ? 1.8 : 2;
+  }
+  const move = Math.min(d, speed * COMBAT_STEP);
+  const nx = d === 0 ? oldX : oldX + (dx / d) * move;
+  const ny = d === 0 ? oldY : oldY + (dy / d) * move;
+  e.x = nx < 0.5 ? 0.5 : nx > 17.5 ? 17.5 : nx;
+  e.y = ny < 0.6 ? 0.6 : ny > 31.4 ? 31.4 : ny;
+  e.move += COMBAT_STEP;
+  if (e.chargeDistance !== undefined) {
+    const range = charge?.range ?? Infinity;
+    const distance = e.chargeDistance +
+      (e.x === oldX && e.y === oldY ? 0 : Math.hypot(e.x - oldX, e.y - oldY));
+    // Keep travel beyond readiness so coalesced frames can locate the crossing.
+    e.chargeDistance = Math.abs(distance - range) < 1e-8 ? range : distance;
+  }
+}

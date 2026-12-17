@@ -81,6 +81,53 @@ describe("browser-owned friendly match", () => {
     expect(blueState.state.players.red.elixir).toBe(0);
     expect(blueState.state.players.blue.elixir).toBeGreaterThan(0);
   });
+  it("enforces draw time on the host and only sends the draw to its owner", () => {
+    const { game, events, start } = match();
+    start();
+    const battle = game.battle!;
+    const player = battle.players.red;
+    player.elixir = 10;
+    const slot = 1;
+    const play = (seq: number) => send(game, "red", {
+      type: "play", seq, card: player.hand[slot], x: 4, y: 8,
+    });
+    play(1);
+    const stateFor = (team: Team) => {
+      const message = events.filter((e) => e.team === team && e.message.type === "state").at(-1)!.message;
+      if (message.type !== "state") throw new Error("Missing state");
+      return message.state.players.red;
+    };
+    expect(stateFor("blue").draws).toBeUndefined();
+    expect(stateFor("red").draws?.[slot]).toEqual({
+      card: player.hand[slot], readyAt: battle.tick + 30,
+    });
+    play(2);
+    expect(events.at(-1)?.message).toMatchObject({ type: "ack", seq: 2, ok: false, reason: expect.stringContaining("drawn") });
+    expect(battle.actions).toHaveLength(1);
+    for (let i = 0; i < 30; i++) game.advance(STEP);
+    play(3);
+    expect(battle.actions).toHaveLength(2);
+  });
+  it("does not send elixir corrections for the hidden player on either connection", () => {
+    const { game, start, events } = match();
+    start();
+    for (let i = 0; i < 6; i++) game.advance(STEP);
+    for (const team of ["blue", "red"] as const) {
+      const states = events.filter(e => e.team === team)
+        .map(e => e.message).filter(m => m.type === "state");
+      const first = states.at(-3)!;
+      const last = states.at(-1)!;
+      const hidden = team === "blue" ? "red" : "blue";
+      expect(first.state.players[hidden]).toMatchObject({ masked: true, elixir: 0 });
+      const packed = packPeerState(last, battleEventCursor(first, true), true);
+      expect(packed.delta).toBeDefined();
+      expect(packed.delta?.pl).toBeUndefined();
+      const rebuilt = unpackPeerState(packed.message, packed.eventWindow, {
+        matchId: first.matchId, events: first.state.events, state: first.state,
+      }, packed);
+      expect(rebuilt.state.players).toEqual(last.state.players);
+    }
+  });
   it("freezes combat and countdown when either browser is unavailable", () => {
     const { game, start } = match();
     start();
@@ -105,7 +152,10 @@ describe("browser-owned friendly match", () => {
     expect(events.filter((e) => e.message.type === "quick-chat")).toHaveLength(
       0,
     );
-    for (let i = 0; i < 80; i++) game.advance(STEP);
+    for (let i = 0; i < 59; i++) game.advance(STEP);
+    send(game, "blue", { type: "quick-chat", phrase: "good-luck" });
+    expect(events.filter((e) => e.message.type === "quick-chat")).toHaveLength(0);
+    game.advance(STEP);
     send(game, "blue", { type: "quick-chat", phrase: "good-luck" });
     expect(events.filter((e) => e.message.type === "quick-chat")).toHaveLength(
       2,
@@ -167,6 +217,49 @@ describe("manual peer signaling and bounded data packets", () => {
     ).toThrow("no matching baseline");
     for (const full of [message(161, 320), message(1, 2, "room:2")])
       expect(packPeerState(full, cursor)).toEqual({ kind: "event", message: full });
+  });
+  it.each(["classic", "double"] as const)("predicts %s elixir across the final rate change", (mode) => {
+    const b = new Battle({ mode, seed: 42, ai: false });
+    b.tick = 7199;
+    const read = () => ({
+      type: "state" as const, matchId: mode, countdownMs: 0,
+      state: structuredClone(snapshot(b)),
+    });
+    const previous = read();
+    b.step();
+    b.step();
+    const next = read();
+    const packet = packPeerState(next, battleEventCursor(previous, true), true);
+    expect(packet.delta).toBeDefined();
+    expect(packet.delta?.pl).toBeUndefined();
+    const restored = unpackPeerState(packet.message, packet.eventWindow, {
+      matchId: mode, events: previous.state.events, state: previous.state,
+    }, packet);
+    expect(restored.state.players).toEqual(next.state.players);
+  });
+  it("round-trips the Barrel Goblin attack profile through changes and removal", () => {
+    const b = new Battle({ seed: 7, ai: false });
+    b.players.blue.hand[0] = "goblins";
+    b.play("blue", 0, 4, 22);
+    const goblin = b.entities.find(e => e.card === "goblins")!;
+    const read = () => ({
+      type: "state" as const, matchId: "barrel", countdownMs: 0,
+      state: structuredClone(snapshot(b)),
+    });
+    let previous = read();
+    for (const flag of [true, true, undefined] as const) {
+      if (flag) goblin.barrelGoblin = flag;
+      else delete goblin.barrelGoblin;
+      b.step();
+      const next = read();
+      const packet = packPeerState(next, battleEventCursor(previous, true), true);
+      expect(packet.delta).toBeDefined();
+      const restored = unpackPeerState(packet.message, packet.eventWindow, {
+        matchId: "barrel", events: previous.state.events, state: previous.state,
+      }, packet);
+      expect(restored.state.entities).toEqual(next.state.entities);
+      previous = next;
+    }
   });
   it("reconstructs exact entities, projectiles, players and audio windows across a live match with stateDeltas", () => {
     for (const mode of ["classic", "double"] as const) {

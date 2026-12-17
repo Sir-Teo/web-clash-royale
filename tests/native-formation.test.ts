@@ -5,7 +5,7 @@ import {
   nativeFormationOffset,
   nativeCardFormation,
 } from "../src/game/native-formation";
-import { CARD_MAP, type CardId } from "../src/game/cards";
+import { ARCHIVED_CARD_MAP as CARD_MAP, type CardId } from "../src/game/cards";
 import golden from "./fixtures/native-formation-golden.json";
 import manifest from "../reference/client/formation-manifest.json";
 import data from "../src/game/formation-data.json";

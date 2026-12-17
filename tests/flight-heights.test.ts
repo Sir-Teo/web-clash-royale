@@ -28,8 +28,8 @@ it("uses the archived height and muzzle offset for every flying character", () =
     expect(card.air).toBe(true);
     expect(heights[id]).toEqual({ source, flyingHeight, projectileStartZ });
     const entity = { card: id as CardId, air: true, kind: "troop" as const };
-    expect(entityVisualHeight(entity)).toBe(flyingHeight);
-    expect(entityProjectileStartHeight(entity)).toBe(flyingHeight + projectileStartZ);
-    expect(projectileHitHeight(entity)).toBeCloseTo(flyingHeight + 0.1);
+    expect(entityVisualHeight(entity, 75)).toBe(flyingHeight);
+    expect(entityProjectileStartHeight(entity, 75)).toBe(flyingHeight + projectileStartZ);
+    expect(projectileHitHeight(entity, 75)).toBeCloseTo(flyingHeight + 0.1);
   }
 });

@@ -72,7 +72,7 @@ describe("reservation reuse keeps independent flight coverage", () => {
     )!;
     destination.hp = 1;
     s.cast("rage", s.body, "blue");
-    s.cast("arrows", { x: s.body.x, y: 6.3 });
+    s.cast("arrows", { x: s.body.x, y: 7 });
     const preferred = createSpellApproachPaths(
       b.entities,
       b.areas,

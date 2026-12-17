@@ -48,7 +48,7 @@ describe("card collection browsing", () => {
           (cards[i].cost - cards[i - 1].cost) * (order === "cost-asc" ? 1 : -1),
         ).toBeGreaterThanOrEqual(0);
       expect(cards[0].id).toBe(
-        order === "cost-asc" ? "ice-spirit" : "three-musketeers",
+        order === "cost-asc" ? "fire-spirits" : "three-musketeers",
       );
     }
   });
@@ -77,7 +77,6 @@ describe("card collection browsing", () => {
   it("combines rarity ordering with cost and kind filters", () => {
     expect(ids({ kind: "spell", cost: 3, order: "rarity" })).toEqual([
       "arrows",
-      "heal",
       "clone",
       "goblin-barrel",
       "tornado",
@@ -98,7 +97,6 @@ describe("card collection browsing", () => {
       "clone",
       "goblin-barrel",
       "tornado",
-      "heal",
       "arrows",
     ]);
   });

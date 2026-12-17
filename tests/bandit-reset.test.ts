@@ -59,7 +59,7 @@ it("reproduces every native target operation, finish window and ordinary request
   let updates=0,operations=0,requests=0;
   for(const row of [...native.cases,...native.controls]) {
     const clock:BanditRecoveryClock={elapsedMs:0,reloadMs:0,carry:0,target:1};
-    const rate=attackClockRate({nativeAttackClock:true},row.fields.modifiers.includes("Rage"),row.fields.modifiers.includes("IceWizardSlowDown"));
+    const rate=attackClockRate({nativeAttackClock:true},row.fields.modifiers.includes("Rage"),row.fields.modifiers.includes("IceWizardSlowDown"),77);
     const label=()=>clock.target===1?"a":clock.target===2?"b":null;
     for(const f of row.frames) {
       for(const op of f.operations) {

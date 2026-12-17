@@ -64,11 +64,11 @@ describe("native Royal Giant card", () => {
     expect(card).toMatchObject({
       kind: "troop",
       cost: 6,
-      hp: 3029,
-      damage: 202,
+      hp: 3164,
+      damage: 307,
       speed: 0.75,
-      range: 6.5,
-      interval: 1.7,
+      range: 5,
+      interval: 1.8,
       buildingsOnly: true,
     });
     expect(combatTraits({ card: "royal-giant" }).projectile).toMatchObject({
@@ -108,7 +108,7 @@ describe("native Royal Giant card", () => {
     expect(battle.entities.find((e) => e.id === giant.target)?.kind).toBe(
       "tower",
     );
-    expect(shot).toMatchObject({ style: "royal-giant", damage: 202 });
+    expect(shot).toMatchObject({ style: "royal-giant", damage: 307 });
     expect(projectileArt(shot!)).toBe("projectile_cannonball_large");
   });
 

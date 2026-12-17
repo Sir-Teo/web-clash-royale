@@ -1,3 +1,5 @@
+import { CURRENT_RULES } from "../src/game/match-pacing";
+import { stageCard } from "./fixtures/hand";
 import { describe, expect, it } from "vitest";
 import { Battle, STEP } from "../src/game/engine";
 import type { Entity, Replay, Team } from "../src/game/engine";
@@ -24,9 +26,9 @@ function sandboxAt(version: Replay["version"]) {
   return b;
 }
 function cast(b: Battle, id: CardId, team: Team, x: number, y: number) {
-  b.players[team].hand[0] = id;
+  const slot = stageCard(b, team, id);
   b.players[team].elixir = 10;
-  expect(b.play(team, 0, x, y).ok).toBe(true);
+  expect(b.play(team, slot, x, y).ok).toBe(true);
 }
 function unit(b: Battle, id: CardId, team: Team, x: number, y: number) {
   const ids = new Set(b.entities.map((e) => e.id));
@@ -59,7 +61,7 @@ describe("combat timing and targeting", () => {
       const traits = combatTraits({ card: card.id });
       expect(traits.windup).toBeGreaterThanOrEqual(0);
       if (card.id === "inferno-dragon") expect(traits.windup).toBe(0);
-      if (["elixir-collector", "goblin-hut", "tombstone", "furnace", "barbarian-hut"].includes(card.id)) {
+      if (["elixir-collector", "goblin-hut", "tombstone", "barbarian-hut"].includes(card.id)) {
         expect(traits.sight).toBe(0);
         expect(traits.projectile).toBeNull();
       } else expect(traits.sight).toBeGreaterThan(0);
@@ -94,8 +96,8 @@ describe("combat timing and targeting", () => {
       knight = unit(b, "knight", "blue", 9, 21);
     const target = dummy(b, "knight", "red", 9, 19.9);
     b.step();
-    expect(knight.pendingAttack?.remaining).toBeCloseTo(0.4);
-    advance(b, 0.3);
+    expect(knight.pendingAttack?.remaining).toBeCloseTo(0.5);
+    advance(b, 0.4);
     expect(target.hp).toBe(10000);
     advance(b, 0.1);
     expect(target.hp).toBe(10000 - knight.damage);
@@ -129,7 +131,7 @@ describe("combat timing and targeting", () => {
     prince.move = 3;
     prince.chargeDistance = 2.5;
     b.step();
-    expect(prince.pendingAttack?.damage).toBe(prince.damage * 2);
+    expect(prince.pendingAttack?.damage).toBe(783);
     cast(b, "zap", "red", 9, 21);
     advance(b, 0.2);
     expect(prince.pendingAttack).toBeUndefined();
@@ -206,7 +208,7 @@ describe("projectile impacts", () => {
     expect(knight.hp).toBe(10000);
     advance(b, 0.2);
     expect(knight.hp).toBe(10000 - CARD_MAP.fireball.damage);
-    expect(knight.y).toBeCloseTo(22.8);
+    expect(knight.y).toBeCloseTo(22);
     expect([giant.x, giant.y]).toEqual([10.5, 20]);
     expect(friend.hp).toBe(10000);
     expect([friend.x, friend.y]).toEqual([7.5, 20]);
@@ -434,7 +436,7 @@ describe("versioned battle replay", () => {
     }
     expect(b.winner).not.toBeNull();
     const record = b.exportReplay();
-    expect(record.version).toBe(66);
+    expect(record.version).toBe(CURRENT_RULES);
     const replay = new Battle({ replay: record });
     for (let i = 0; i < record.duration; i++) replay.step();
     expect(replay.winner).toEqual(b.winner);

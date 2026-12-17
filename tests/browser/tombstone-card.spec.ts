@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { CARDS, STARTER_DECK } from "../../src/game/cards";
-import { expectedBuildings, expectedEffects } from "./native-assets";
+import { expectedBuildings, expectedEffects, waitForMatchArt } from "./native-assets";
 
 test("Tombstone animates, spawns Skeletons, then releases four on death", async ({ page }, info) => {
   test.setTimeout(120000);
@@ -42,8 +42,7 @@ test("Tombstone can be selected and placed by touch or mouse", async ({ page }, 
   const state = () => page.evaluate(() => (window as any).__arena?.state);
   await expect.poll(async () => (await state())?.loadedCards, { timeout: 60000 })
     .toBe(CARDS.length);
-  await expect.poll(async () => (await state())?.loadedBuildings, { timeout: 60000 })
-    .toBe(expectedBuildings);
+  await waitForMatchArt(page);
   await page.locator('#deck-preview [data-card-info="tombstone"]').click();
   await expect(page.locator(".detail-art.native-card-ready text"))
     .toHaveText(["3", "Tombstone", "Level 11"]);

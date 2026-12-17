@@ -1,9 +1,10 @@
+import { archivedBattle } from "./helpers/archived-battle";
 import { sendPeerCommand } from "./helpers/peer-command";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Battle, STEP } from "../src/game/engine";
-import { CARD_MAP, STARTER_DECK } from "../src/game/cards";
+import { cardsForRules, STARTER_DECK } from "../src/game/cards";
 import { applySnapshot, perspective, snapshot } from "../src/network/perspective";
 import { PeerMatch } from "../src/network/peer-match";
 import type { ServerMessage } from "../src/network/protocol";
@@ -20,7 +21,7 @@ const hash = (path: string) =>
   createHash("sha256").update(readFileSync(path)).digest("hex");
 
 function match() {
-  const battle = new Battle({ seed: 4, ai: false, deck });
+  const battle = archivedBattle(77, { seed: 4, ai: false, deck });
   for (const tower of battle.entities) tower.active = false;
   battle.players.blue.elixir = 10;
   battle.players.red.elixir = 10;
@@ -38,7 +39,7 @@ describe("native Rage rules", () => {
       hitSpeedMultiplier: 1.35, speedMultiplier: 1.35,
       spawnSpeedMultiplier: 1.35, audioPitchMultiplier: 1.25,
     });
-    expect(CARD_MAP.rage).toMatchObject({ cost: 2, rarity: "Epic", kind: "spell", radius: 5 });
+    expect(cardsForRules(77).rage).toMatchObject({ cost: 2, rarity: "Epic", kind: "spell", radius: 5 });
     const cards = JSON.parse(readFileSync("public/assets/ui/cards/cards.json", "utf8"));
     expect(cards.portraits.rage).toMatchObject({
       name: "rage", table: "spells_other", row: "Rage",
@@ -146,7 +147,7 @@ describe("native Rage rules", () => {
   });
 
   it("replays the archived base duration before rules 66", () => {
-    const battle = new Battle({ seed: 1, ai: false, deck });
+    const battle = archivedBattle(77, { seed: 1, ai: false, deck });
     const hand = battle.players.blue.hand;
     expect(battle.play("blue", hand.indexOf("rage"), 4, 25.5).ok).toBe(true);
     for (let i = 0; i < 180; i++) battle.step();
@@ -176,6 +177,8 @@ describe("native Rage rules", () => {
     sendPeerCommand(host, "blue", { type: "play", seq: 1, card: "rage", x: 4, y: 22 });
     expect(messages.findLast(({ team, message }) => team === "blue" && message.type === "ack")?.message)
       .toMatchObject({ ok: true });
+    expect(host.battle!.projectiles[0]).toMatchObject({ style: "rage-bottle", damage: 179 });
+    for (let i = 0; i < 18; i++) host.advance(STEP);
     const states = messages.filter(({ message }) => message.type === "state");
     for (const team of ["blue", "red"] as const) {
       const state = states.findLast((entry) => entry.team === team)!.message as Extract<ServerMessage, { type: "state" }>;

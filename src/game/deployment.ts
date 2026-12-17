@@ -1,7 +1,15 @@
+import defense from "./apk-defense-settings.json" with { type: "json" };
+import special from "./apk-special-settings.json" with { type: "json" };
+import death from "./apk-death-settings.json" with { type: "json" };
+import melee from "./apk-charge-settings.json" with { type: "json" };
+import squad from "./apk-musketeers-settings.json" with { type: "json" };
+import mobileFurnace from "./apk-furnace-settings.json" with { type: "json" };
+import spirit from "./apk-spirit-settings.json" with { type: "json" };
+import { indexRules, CURRENT_RULES, DEFENSE_RULES, FURNACE_RULES, SQUAD_RULES, CHARGE_RULES, DEATH_RULES } from "./match-pacing";
 import { groupFormation } from "./group-formation";
 import { clampDeploymentY, type DeploymentYBounds } from "./placement-bounds";
 import { armyFormation } from "./army-formation";
-import { CARD_MAP } from "./cards";
+import { cardsForRules } from "./cards";
 import type { CardId } from "./cards";
 import type { Point } from "./engine";
 import type { Team } from "./engine";
@@ -36,8 +44,26 @@ export function clonePosition(entity: Point, center: Point, team: Team): Point {
   };
 }
 export const cloneShield = (shield: number | undefined) => (shield ?? 0) > 0 ? 1 : 0;
-export const deploymentRadius = (id: CardId) =>
-  (collisionRadii.cards as Record<string, number>)[id];
+const originalRadii = { ...collisionRadii.cards, heal: spirit.radius };
+const furnaceRadii = { ...originalRadii, furnace: mobileFurnace.radius };
+const squadRadii = { ...furnaceRadii, "three-musketeers": squad.radius };
+const meleeRadii = { ...squadRadii, ...melee.radii };
+const liveRadii = { ...meleeRadii, ...death.radii, ...special.radii };
+const radii = indexRules<Record<string, number>>(originalRadii, {
+  [FURNACE_RULES]: furnaceRadii,
+  [SQUAD_RULES]: squadRadii,
+  [CHARGE_RULES]: meleeRadii,
+  [DEATH_RULES]: liveRadii,
+});
+export const deploymentRadius = (id: CardId, version = CURRENT_RULES) =>
+  (radii[version] ?? liveRadii)[id];
+export const mortarMinimum = (version = CURRENT_RULES) =>
+  version >= DEFENSE_RULES ? defense.minimumRange : mortar.minimumRange;
+/** Replays through rules 72 used single Musketeer bodies for the squad. */
+export const deployedBody = (id: CardId, version: number) =>
+  id === "minion-horde" ? "minions" :
+  id === "three-musketeers" && version < SQUAD_RULES ? "musketeer" : id;
+
 /** Native mixed groups select the child before collision/edge adjustment. */
 export function goblinGangCharacter(index: number, rulesVersion = 22): "goblins" | "spear-goblins" {
   const secondary = rulesVersion >= 22
@@ -59,7 +85,7 @@ export function deploymentVisualDelay(id: CardId, index: number, count: number, 
   if (!row) return 0;
   return (Math.trunc(row.delayMs * index / count) % row.deployMs) / 1000;
 }
-export function deploymentTime(id: CardId, rulesVersion = 19): number {
+export function deploymentTime(id: CardId, rulesVersion = CURRENT_RULES): number {
   // DeployDelay is a visual group offset in the native client. Earlier browser
   // rules added it to combat readiness; retain that behavior only for replays.
   if (rulesVersion < 18) {
@@ -71,6 +97,8 @@ export function deploymentTime(id: CardId, rulesVersion = 19): number {
   }
   if (id === "guards") return guards.sourceDeployTime;
   if (id === "golem") return golem.golem.sourceDeployTime;
+  if (rulesVersion >= DEFENSE_RULES && id in defense.deploy)
+    return defense.deploy[id as keyof typeof defense.deploy];
   if (id === "mortar") return mortar.deployTime;
   if (id === "x-bow") return xBow.deployTime;
   if (id === "elixir-collector") return elixirCollector.deployTime;
@@ -82,7 +110,7 @@ export function deploymentPositions(
   point: Point,
   team: Team = "blue",
   countOverride?: number,
-  rulesVersion = 22,
+  rulesVersion = CURRENT_RULES,
   armyViewMirrored?: true,
   yBounds?: DeploymentYBounds,
 ): Point[] {
@@ -96,18 +124,19 @@ export function deploymentPositions(
 function deploymentLayout(
   id: CardId,
   point: Point,
-  team: Team = "blue",
-  countOverride?: number,
-  rulesVersion = 22,
+  team: Team,
+  countOverride: number | undefined,
+  rulesVersion: number,
   armyViewMirrored?: true,
 ): Point[] {
-  const count = countOverride ?? CARD_MAP[id].count;
-  if (id === "skeleton-army" && rulesVersion >= 34 && count === CARD_MAP[id].count)
+  const size = cardsForRules(rulesVersion)[id].count;
+  const count = countOverride ?? size;
+  if (id === "skeleton-army" && rulesVersion >= 34 && count === size)
     return armyFormation(point, team, armyViewMirrored).map((position) => ({
       x: Math.max(0.6, Math.min(17.4, position.x)),
       y: Math.max(0.8, Math.min(31.2, position.y)),
     }));
-  const physical = rulesVersion >= 35 ? groupFormation(id, point, team, armyViewMirrored) : undefined;
+  const physical = rulesVersion >= 35 ? groupFormation(id, point, team, armyViewMirrored, rulesVersion) : undefined;
   if (physical && physical.length === count)
     return physical.map((position) => ({
       x: Math.max(0.6, Math.min(17.4, position.x)),

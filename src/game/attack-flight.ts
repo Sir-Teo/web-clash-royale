@@ -1,4 +1,6 @@
-import { COMBAT_STEP, combatTraits } from "./combat";
+import { CURRENT_RULES, DEFENSE_RULES } from "./match-pacing";
+import { COMBAT_STEP, combatTraits, type CombatTraits } from "./combat";
+import { specialAttacks } from "./special-attacks";
 import { projectileRangeEnd } from "./projectile-range";
 import { projectileMuzzle } from "./projectile-muzzle";
 import type { Entity, Point } from "./engine";
@@ -21,39 +23,34 @@ export interface AttackFlight {
 export function attackFlight(
   attacker: Entity,
   target: Point,
+  rulesVersion?: number,
 ): AttackFlight | undefined {
+  if (attacker.melee) return;
   const card = attacker.card;
   if (card === "bowler" || card === "executioner") {
+    const projectile = specialAttacks(rulesVersion)[card];
     const muzzle = projectileMuzzle(attacker, target);
-    const dx = target.x - attacker.x,
-      dy = target.y - attacker.y;
-    const distance = Math.hypot(dx, dy) || 1;
-    const ux = dx / distance,
-      uy = dy / distance;
-    const boulder = card === "bowler";
-    const projectile = boulder ? bowler.projectile : executioner.projectile;
-    const offset = boulder ? 1 : 0.6;
-    const start = muzzle
-      ? { x: muzzle.x, y: muzzle.y }
-      : { x: attacker.x + ux * offset, y: attacker.y + uy * offset };
-    const reach = boulder
-      ? offset + bowler.projectile.range
-      : clamp(
-          distance + 2,
-          executioner.projectile.minDistance,
-          executioner.projectile.range,
-        );
-    const end =
-      projectileRangeEnd(attacker, target, start) ??
-      (boulder
-        ? {
-            x: clamp(start.x + ux * bowler.projectile.range, 0.5, 17.5),
-            y: clamp(start.y + uy * bowler.projectile.range, 0.6, 31.4),
-          }
-        : {
-            x: clamp(attacker.x + ux * reach, 0.5, 17.5),
-            y: clamp(attacker.y + uy * reach, 0.6, 31.4),
-          });
+    let start: Point, end: Point;
+    if (muzzle && attacker.nativeProjectileRange) {
+      start = { x: muzzle.x, y: muzzle.y };
+      end = projectileRangeEnd(attacker, target, start, rulesVersion)!;
+    } else {
+      // Before rule 42 endpoints were clamped to arena bounds.
+      const dx = target.x - attacker.x, dy = target.y - attacker.y;
+      const distance = Math.hypot(dx, dy) || 1;
+      const ux = dx / distance, uy = dy / distance;
+      const boulder = card === "bowler";
+      const offset = boulder ? 1 : 0.6;
+      start = muzzle ? { x: muzzle.x, y: muzzle.y }
+        : { x: attacker.x + ux * offset, y: attacker.y + uy * offset };
+      const reach = boulder ? bowler.projectile.range
+        : clamp(distance + 2, executioner.projectile.minDistance, executioner.projectile.range);
+      const origin = boulder ? start : attacker;
+      end = projectileRangeEnd(attacker, target, start, rulesVersion) ?? {
+        x: clamp(origin.x + ux * reach, 0.5, 17.5),
+        y: clamp(origin.y + uy * reach, 0.6, 31.4),
+      };
+    }
     return {
       start,
       end,
@@ -62,9 +59,23 @@ export function attackFlight(
       contactRadius: projectile.radius,
     };
   }
-  const projectile = combatTraits(attacker).projectile;
-  if (!projectile && card !== "balloon" && card !== "tesla") return;
-  const muzzle = projectileMuzzle(attacker, target);
+  return projectileFlight(attacker, target, combatTraits(attacker, rulesVersion), rulesVersion);
+}
+
+// Old recordings represented Tesla's direct discharge with a one-tick flight.
+export function usesProjectile(card: Entity["card"], traits: CombatTraits, version: number) {
+  return !!traits.projectile || card === "balloon" || (card === "tesla" && version < DEFENSE_RULES);
+}
+
+/** The release path already resolved the attacker's versioned traits. Reuse
+ * those for the launch point, speed and all decorative arrows. */
+export function projectileFlight(
+  attacker: Entity, target: Point, traits: CombatTraits, version = CURRENT_RULES,
+): AttackFlight | undefined {
+  const card = attacker.card;
+  const projectile = traits.projectile;
+  if (!usesProjectile(card, traits, version)) return;
+  const muzzle = projectileMuzzle(attacker, target, traits.source, version);
   let startX: number, startY: number;
   if (muzzle) {
     startX = muzzle.x;
@@ -89,10 +100,7 @@ export function attackFlight(
   }
   const start = { x: startX, y: startY };
   const end = { x: target.x, y: target.y };
-  const speed =
-    card === "sparky"
-      ? sparky.projectile.speed
-      : (projectile?.speed ?? (card === "tesla" ? 1000 : undefined));
+  const speed = projectile?.speed ?? (card === "tesla" ? 1000 : undefined);
   return {
     start,
     end,

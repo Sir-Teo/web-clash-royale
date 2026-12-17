@@ -1,0 +1,40 @@
+{
+  "version": "17.456.261206",
+  "split": "install_time_asset_pack.apk",
+  "fingerprintSha256": "d932955e24f2f9693abddc7864c2a4ebe5b932c47b0335982f11b95ad76b1e69",
+  "tables": {
+    "csv_logic/rarities.csv": {
+      "fingerprint": "b5b5d6b58b00f7070e8f5709ce0a99a5ad9b038b",
+      "decodedSha256": "33a3d7c8d8f6a2a050b5517da645ec7a331439fe46fe14f34534f6747db92dc6"
+    },
+    "csv_logic/spells_buildings_base.csv": {
+      "fingerprint": "937cdd8cd26bad17cad8ba281f9e715120e69f25",
+      "decodedSha256": "71a61cdd37e61b94a35c1e546b7a660c4b547ecc091858ae22fb7bf18b8fc27e"
+    },
+    "csv_logic/characters/cannon.toml": {
+      "fingerprint": "71c9e0f04e26f6e384e97cfca23d5fab09cf1b3d",
+      "decodedSha256": "9302194052d373ff95eafba4d080ae63876e6583da3e0a7a9656b0646d01e2b3"
+    },
+    "csv_logic/characters/tesla.toml": {
+      "fingerprint": "d7e9af73fb7387a60aadf70405eb321fcb66d16d",
+      "decodedSha256": "1557645509452fcec0eba6282658c836145d5eac7522b9155322b6d4493f3293"
+    },
+    "csv_logic/characters/bombtower.toml": {
+      "fingerprint": "4d9c26d351465a0cf03798ba96ac954fe6629298",
+      "decodedSha256": "aee53c141d63709a68d3e0e0d092fc7cd6ffb58c94815e18bec9279010f33312"
+    },
+    "csv_logic/characters/infernotower.toml": {
+      "fingerprint": "64ed7fbc1b0e87288410e336ba5c87fea009503a",
+      "decodedSha256": "1b757bf7509ba44639c7d2f687d3cc8cf5bac2f230538e9eac4292752f4cb0f3"
+    },
+    "csv_logic/characters/mortar.toml": {
+      "fingerprint": "14fa8a21bff53de87e81cf3c1d4ea11b753023ab",
+      "decodedSha256": "44da57d907f3ef3af7dc64ebf36a6419e5e2ed0e13fcaec887edc6797bac2662"
+    },
+    "csv_logic/characters/xbow.toml": {
+      "fingerprint": "d3f91ce9b01a551688a29355367435d880697757",
+      "decodedSha256": "da552276187220d161029b2018ea4eb2a9b3dab8d3d02efb219873b02f6db125"
+    }
+  },
+  "settingsSha256": "5ece66c4d139156926cd573ee519f29908d78579747c0231f5cae522294ca0a7"
+}

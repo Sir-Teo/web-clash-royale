@@ -49,6 +49,7 @@ import "./ui/deck-codes.css";
 import "./ui/announcements.css";
 import { NativeAnnouncements, battleClock } from "./ui/announcements";
 import "./ui/rooms.css";
+import "./ui/lobby.css";
 import "./ui/ending.css";
 import { NativeEnding } from "./ui/ending";
 import { NativeEmotes } from "./ui/emotes";
@@ -57,7 +58,8 @@ import { endResult } from "./ui/ending-data";
 import { network, signalLink } from "./network/session";
 import { applySnapshot } from "./network/perspective";
 import { NativeIntro, INTRO_ACTION_TIME } from "./ui/intro";
-import { NativeElixir, elixirMarkup } from "./ui/elixir";
+import { canAfford, CURRENT_RULES, APK_CARD_RULES } from "./game/match-pacing";
+import { NativeElixir, displayElixir, elixirMarkup } from "./ui/elixir";
 import { NativeBattleHud } from "./ui/hud";
 import "./ui/elixir.css";
 import { NativeCards, nativeCardArt } from "./ui/cards";
@@ -93,7 +95,6 @@ import {
   ArrowLeftRight,
   ExternalLink,
   X,
-  PackageOpen,
   Plus,
   Check,
   CalendarDays,
@@ -142,7 +143,6 @@ const icons = {
   "arrow-left-right": ArrowLeftRight,
   "external-link": ExternalLink,
   x: X,
-  "package-open": PackageOpen,
   plus: Plus,
   check: Check,
   "calendar-days": CalendarDays,
@@ -224,7 +224,7 @@ import {
 } from "./game/deck-code";
 import type { DeckSelection } from "./game/match-decks";
 import type { Mode, Point, Replay } from "./game/battle-core";
-import { CARDS, CARD_MAP, PRESETS, cardArt } from "./game/cards";
+import { CARDS, CARD_MAP, cardsForRules, PRESETS, cardArt } from "./game/cards";
 import type { CardId } from "./game/cards";
 import {
   loadProfile,
@@ -416,33 +416,54 @@ const modeNames: Record<Mode, string> = {
   training: "Training camp",
   double: "Double elixir",
 };
-const cardHTML = (id: CardId, attrs = "", extra = "") => {
-  const c = CARD_MAP[id];
+const cardHTML = (id: CardId, attrs = "", extra = "", version = CURRENT_RULES) => {
+  const c = cardsForRules(version)[id];
   const costLabel = id === "mirror" ? "variable elixir cost" : `${c.cost} elixir`;
-  return `<button class="game-card ${c.rarity.toLowerCase()} ${extra}" data-native-card="${id}" data-card-variant="${extra.includes("hand-card") ? "hand" : "deck"}" ${attrs} aria-label="${c.name}, ${costLabel}"><span class="cost">${c.cost}</span><img src="${cardArt(id)}" alt="${c.name}" draggable="false"/>${nativeCardArt}<span class="card-level">Level 11</span><span class="card-name">${c.name}</span></button>`;
+  return `<button class="game-card ${c.rarity.toLowerCase()} ${extra}" data-native-card="${id}" data-card-version="${version}" data-card-variant="${extra.includes("hand-card") ? "hand" : "deck"}" ${attrs} aria-label="${c.name}, ${costLabel}"><span class="cost">${c.cost}</span><img src="${cardArt(id, version)}" alt="${c.name}" draggable="false"/>${nativeCardArt}<span class="card-level">Level 11</span><span class="card-name">${c.name}</span></button>`;
 };
 
 $("#app").innerHTML = `
  <div class="app-shell">
   <header class="topbar">
+   <button class="player-card" data-settings aria-label="Edit profile">
+    <span class="player-insignia">${icon("shield")}<span>1</span></span>
+    <span class="player-details"><span class="player-name">${esc(profile.name)}</span><span class="player-score">${icon("trophy")}<b id="trophies">${fmt(profile.trophies)}</b></span></span>
+    ${icon("pencil")}
+   </button>
    <a class="brand" href="#" aria-label="Clash Royale home"><span class="brand-shield">${icon("crown")}</span><span><b>CLASH <em>ROYALE</em></b><small>BROWSER ARENA</small></span></a>
-   <nav class="primary-nav" aria-label="Main navigation"><button data-nav="battle" class="active">${icon("swords")}<span>Battle</span></button><button data-nav="cards">${icon("layers-2")}<span>Cards</span><b>${CARDS.length}</b></button><button data-nav="history">${icon("history")}<span>Battle log</span></button></nav>
-   <div class="top-actions"><div class="gold-wallet" title="Gold earned from battles and chests"><span class="coin">${icon("coins")}</span><b id="gold">${fmt(profile.gold)}</b><span class="wallet-label">GOLD</span></div><button class="icon-button sound-toggle" aria-label="Toggle sound effects" aria-keyshortcuts="m" title="Sound effects (M)">${icon(profile.sound ? "volume-2" : "volume-x")}</button><button class="avatar" data-settings aria-label="Player settings">T<span></span></button></div>
+   <nav class="primary-nav" aria-label="Main navigation">
+    <button data-nav="cards" aria-label="Cards ${CARDS.length}">${icon("layers-2")}<span>Cards</span></button>
+    <button data-nav="battle" class="active">${icon("swords")}<span>Battle</span></button>
+    <button data-nav="history">${icon("history")}<span>Battle log</span></button>
+   </nav>
+   <div class="top-actions"><div class="gold-wallet" title="Gold earned from battles and chests"><span class="coin">${icon("coins")}</span><b id="gold">${fmt(profile.gold)}</b></div><button class="icon-button sound-toggle" aria-label="Toggle sound effects" aria-keyshortcuts="m" title="Sound effects (M)">${icon(profile.sound ? "volume-2" : "volume-x")}</button></div>
   </header>
   <div class="workspace">
    <aside class="left-sidebar">
-    <section class="player-card"><div class="player-insignia">${icon("shield")}<span>1</span></div><div><span class="eyebrow">YOUR KINGDOM</span><h2 class="player-name">${esc(profile.name)}</h2><span class="player-status"><i></i> Ready for battle</span></div><button class="small-icon" data-settings aria-label="Edit profile">${icon("pencil")}</button></section>
-    <section class="journey panel"><div class="section-heading"><h3>Trophy road</h3>${icon("trophy")}</div><div class="trophy-total">${icon("trophy")}<b id="trophies">${fmt(profile.trophies)}</b><span>TROPHIES</span></div><div class="road-line"><span id="road-progress"></span><b>1</b><b>2</b></div><div class="road-caption"><span>Goblin Stadium</span><b id="road-count">0 / 300</b></div><div class="next-arena"><img src="${import.meta.env.BASE_URL}assets/arenas/arena2.png" alt="Bone Pit arena"/><div><small>NEXT MILESTONE</small><b>Bone Pit</b><span>300 trophies</span></div>${icon("lock-keyhole")}</div></section>
-    <section class="feature-card"><div class="feature-glow"></div><span class="eyebrow">A CROWN IS EARNED</span><h3>Small cards.<br>Big plays.</h3><p>Every elixir counts.<br>Make your next move matter.</p><img src="${import.meta.env.BASE_URL}assets/characters/knight.png" alt="Knight raising his sword"/><span class="feature-mark">${icon("swords")}</span></section>
-    <div class="local-save">${icon("hard-drive-download")}<div><b>YOUR PROGRESS, SAVED</b><span>Stored on this browser</span></div><i></i></div>
+    <section class="journey panel">
+     <div class="section-heading"><h3>Trophy Road</h3>${icon("trophy")}</div>
+     <div class="next-arena"><img src="${import.meta.env.BASE_URL}assets/arenas/arena2.png" alt=""/><div><small>NEXT ARENA</small><b>Bone Pit</b><span>${icon("lock-keyhole")} 300 trophies</span></div></div>
+     <div class="road-line"><span id="road-progress"></span><b>1</b><b>2</b></div>
+     <div class="road-caption"><span>Goblin Stadium</span><b id="road-count">0 / 300</b></div>
+    </section>
+    <button id="how-to-play" class="lobby-help"><img src="${import.meta.env.BASE_URL}assets/characters/knight.png" alt=""/><span>How to play</span>${icon("chevron-right")}</button>
    </aside>
    <main class="arena-panel">
     <div class="arena-heading"><div><span class="eyebrow">ARENA 1</span><h1>Goblin Stadium</h1></div><button class="mode-select" aria-haspopup="dialog" aria-labelledby="mode-label mode-name">${icon("swords")}<span id="mode-label" class="sr-only">Battle mode:</span><span id="mode-name">Classic 1v1</span>${icon("chevron-down")}</button><button class="icon-button hidden" id="replay-side" aria-label="View opponent side" aria-pressed="false" aria-controls="arena-canvas" title="View opponent side">${icon("arrow-left-right")}</button><button class="icon-button" id="arena-settings" aria-label="Battle settings">${icon("settings-2")}</button></div>
     <div class="arena-stage" id="arena-stage"><div class="arena-vignette"></div><div class="arena-canvas" id="arena-canvas"></div><p class="keyboard-deployment-a11y" id="keyboard-deployment-instructions">Battle controls: keys 1 through 4 select a card. Arrow keys aim in half-tile steps. Hold Shift for two-tile steps. Enter deploys. Escape cancels a selection or pauses. Space pauses. M toggles sound effects. Question mark opens controls. Tab leaves the battlefield.</p><p class="keyboard-deployment-a11y" id="keyboard-deployment-status" role="status" aria-live="polite" aria-atomic="true"></p>
      <div class="arena-corner top-left"></div><div class="arena-corner bottom-right"></div>
-     <div class="lobby-badge"><span class="live-dot"></span> THE ARENA IS YOURS</div>
-     <div class="lobby-bottom"><div class="battle-button-wrap"><span class="battle-flare"></span><button id="battle-button" class="battle-button">${icon("swords")} BATTLE ${icon("chevron-right")}</button></div><button id="friend-button" class="friend-button">${icon("users")} Play with a friend</button><span class="battle-caption">${icon("shield-check")} Level 11 cards <span>·</span> Offline AI opponent</span></div>
-     <div class="match-top hidden"><div class="competitor enemy"><span class="mini-shield red">${icon("shield")}</span><div><b>Royal Trainer</b><span>Training guild</span></div></div><div class="match-timer"><span id="phase-label">TIME LEFT</span><b id="match-clock">3:00</b></div><div id="connection-status" class="connection-status hidden" role="status"></div></div>
+     <div class="lobby-bottom">
+      <div class="battle-button-wrap"><button id="battle-button" class="battle-button">${icon("swords")} Battle</button></div>
+      <button id="friend-button" class="friend-button" aria-label="Play with a friend">${icon("users")}<span>Friendly <br/>battle</span></button>
+     </div>
+     <button class="arena-preview" aria-label="Show battlefield" aria-pressed="false" aria-controls="arena-canvas">
+      <span class="stadium-tile">
+       <svg viewBox="0 0 512 512" aria-hidden="true"><image href="${import.meta.env.BASE_URL}assets/arenas/arena1.png" width="512" height="512"/></svg>
+       <span class="stadium-score">${icon("trophy")}<b id="stadium-trophies"></b></span>
+      </span>
+      <span class="preview-icon">${icon("scan")}</span>
+     </button>
+     <div class="match-top hidden"><div class="competitor enemy"><span class="mini-shield red">${icon("shield")}</span><div><b>Royal Trainer</b><span>Training guild</span><div id="opponent-elixir" role="meter" aria-label="Opponent elixir" aria-valuemin="0" aria-valuemax="10" aria-valuenow="5"><strong>5</strong><i></i></div></div></div><div class="match-timer"><span id="phase-label">TIME LEFT</span><b id="match-clock">3:00</b></div><div id="connection-status" class="connection-status hidden" role="status"></div></div>
      <div class="match-crowns hidden"><div class="red">${icon("crown")}<b id="red-crowns">0</b></div><span>:</span><div class="blue"><b id="blue-crowns">0</b>${icon("crown")}</div></div>
      <div class="match-bottom hidden"><div class="competitor"><span class="mini-shield blue">${icon("shield")}</span><div><b class="player-name">${esc(profile.name)}</b><span>Browser kingdom</span></div></div><div class="battle-tools"><button id="battle-sound-button" class="small-icon" aria-label="${profile.sound ? "Mute sound effects" : "Enable sound effects"}" aria-keyshortcuts="m" title="Sound effects (M)">${icon(profile.sound ? "volume-2" : "volume-x")}</button><button id="emote-button" class="small-icon" aria-label="King emotes">${icon("smile")}</button><button id="pause-button" class="small-icon" aria-label="Pause battle">${icon("pause")}</button></div></div>
      <div id="deploy-hint" class="deploy-hint hidden">Select a card to deploy</div>
@@ -456,12 +477,17 @@ $("#app").innerHTML = `
     <div class="replay-controls hidden" role="group" aria-label="Replay controls"><div class="replay-position"><span id="replay-clock">0:00 / 0:00</span><div class="replay-timeline"><input id="replay-seek" aria-label="Replay timeline" aria-describedby="replay-timeline-help replay-keyboard-help" type="range" min="0" max="100" step="any" value="0"/></div></div><div class="replay-actions"><button id="replay-back" class="icon-button replay-jump" aria-label="Back 10 seconds" title="Back 10 seconds (Left arrow)">${icon("rotate-ccw")}<span>10</span></button><button id="replay-play" class="icon-button" aria-label="Pause replay">${icon("pause")}</button><button id="replay-forward" class="icon-button replay-jump" aria-label="Forward 10 seconds" title="Forward 10 seconds (Right arrow)">${icon("rotate-cw")}<span>10</span></button><button id="replay-speed" class="text-button" aria-label="Playback speed: 1×">1×</button><label class="text-button replay-plays" title="Jump to a recorded card play"><span aria-hidden="true">Plays</span><select id="replay-plays" aria-label="Card plays"><option value="">No recorded plays</option></select></label><button id="replay-exit" class="text-button">Exit</button></div><span id="replay-frame-feedback" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></span><span id="replay-timeline-help" class="sr-only">On the timeline, arrow keys step one frame without changing playback state.</span><span id="replay-keyboard-help" class="sr-only">Outside controls: Left or Right arrow skips ten seconds; hold Shift for one-second steps. Home goes to the beginning and End to the end. Square brackets jump to the previous or next card play. Comma and Period step back or forward one frame and pause playback. Minus slows playback; Plus or Equals speeds it up. M toggles sound effects. Space pauses, resumes or restarts a completed replay. Question mark opens controls. Keys 1 through 4 inspect hand cards. Tab to a hand card and press Enter or Space to inspect its current stats.</span></div>
    </main>
    <aside class="right-sidebar"><section class="deck-panel panel"><div class="section-heading"><div><span class="eyebrow">YOUR WINNING EIGHT</span><h3>Battle deck</h3></div><span class="deck-number">01</span></div><div class="deck-tabs" id="deck-tabs" role="group" aria-label="Saved battle decks"></div><div class="deck-grid" id="deck-preview"></div><div class="deck-summary"><span><i class="tiny-drop"></i> Average elixir <b id="average-elixir">3.5</b></span><span>8 / 8</span></div><div class="deck-actions"><button id="edit-deck" class="secondary-button">${icon("layers-2")} Edit deck ${icon("arrow-up-right")}</button><button id="share-deck" class="secondary-button" aria-label="Share battle deck code">${icon("copy")} Share code</button></div></section>
-    <section class="battle-brief panel"><div class="section-heading"><h3>Battle brief</h3>${icon("scroll-text")}</div><div class="brief-item"><span>${icon("crown")}</span><div><b>Take the crown</b><p>Destroy more towers. Take the King Tower for an instant win.</p></div></div><div class="brief-item"><span class="purple">${icon("droplet")}</span><div><b>Spend wisely</b><p>Elixir refills over time. Save some to defend your side.</p></div></div><div class="brief-item"><span class="blue">${icon("timer")}</span><div><b>Three minutes to take the lead.</b><p>In Classic, a tie starts one minute of sudden death, or three against a friend.</p></div></div><button id="how-to-play" class="text-button">How to play ${icon("arrow-right")}</button></section>
    </aside>
   </div>
   <footer class="app-footer"><span><i></i> BUILT FOR THE BROWSER. MADE FOR THE CROWN.</span><button id="about-button">Independent fan project ${icon("external-link")}</button><span class="fps-label">WEB ARENA · v0.1</span></footer>
  </div><div id="modal-root"></div><div class="toast" id="toast" role="status"></div><div id="drag-card" class="drag-card hidden"></div>`;
 
+const arenaPreview = $(".arena-preview");
+arenaPreview.onclick = () => {
+  const showing = arenaPreview.getAttribute("aria-pressed") === "true";
+  arenaPreview.setAttribute("aria-pressed", String(!showing));
+  arena.requestFrame();
+};
 const replayTimelineEl = $(".replay-timeline");
 const replaySeek = $<HTMLInputElement>("#replay-seek");
 let paintedReplayProgress = 0;
@@ -775,7 +801,9 @@ function refreshProfile() {
     );
   $("#road-progress").style.width =
     `${Math.min(100, (profile.trophies / 300) * 100)}%`;
-  $("#road-count").textContent = `${Math.min(profile.trophies, 300)} / 300`;
+  const progress = `${Math.min(profile.trophies, 300)} / 300`;
+  setText($("#road-count"), progress);
+  setText($("#stadium-trophies"), progress);
   const slots = $("#chest-slots");
   const chestTypes = profile.chests.join(",");
   if (slots.dataset.chestTypes !== chestTypes) {
@@ -785,7 +813,7 @@ function refreshProfile() {
       const type = profile.chests[i];
       return type
         ? `<button class="chest-slot filled ${type}" data-chest="${i}" aria-label="Open ${type} chest"><img src="${import.meta.env.BASE_URL}assets/chests/${type}.png" alt=""/><span>Open chest</span><b>${type}</b></button>`
-        : `<div class="chest-slot empty">${icon(i === 0 ? "package-open" : "plus")}<b>${i === 0 ? "Win a battle" : "Empty slot"}</b><span>${i === 0 ? "Earn your next chest" : "Ready for a reward"}</span></div>`;
+        : `<div class="chest-slot empty">${i === 0 ? `<img src="${import.meta.env.BASE_URL}assets/chests/wooden.png" alt=""/>` : icon("plus")}<b>${i === 0 ? "Win a battle" : "Empty slot"}</b></div>`;
     }).join("");
     slots
       .querySelectorAll<HTMLButtonElement>("[data-chest]")
@@ -977,8 +1005,8 @@ function enterLobby(keepPeerConnection: boolean) {
   arena.showPlacement(null, null);
   closeModal();
   battle = new Battle({ ai: false, seed: 1, deck: profile.deck });
-  arena.setBattle(battle);
-  $(".lobby-badge").classList.remove("hidden");
+  arena.setBattle(battle, "lobby");
+  arenaPreview.setAttribute("aria-pressed", "false");
   $(".lobby-bottom").classList.remove("hidden");
   $("#lobby-footer").classList.remove("hidden");
   $("#battle-tray").classList.add("hidden");
@@ -1075,7 +1103,8 @@ function startBattle(
     think: !online ? runLazyAI : undefined,
     seed,
   });
-  arena.setBattle(battle);
+  // Online games receive their visible hand in the joining snapshot.
+  if (!online) arena.setBattle(battle);
   preloadBattleEffects();
   opponentName = online
     ? (network.room?.players.find((p) => p.team !== network.team)?.name ??
@@ -1092,7 +1121,6 @@ function startBattle(
     online ? "Battle options" : "Pause battle",
   );
   $("#connection-status").classList.toggle("hidden", !online);
-  $(".lobby-badge").classList.add("hidden");
   $(".lobby-bottom").classList.add("hidden");
   $("#lobby-footer").classList.add("hidden");
   $("#battle-tray").classList.remove("hidden");
@@ -1123,6 +1151,8 @@ const phaseLabelEl = $("#phase-label");
 const matchTimerEl = $(".match-timer");
 const blueCrownsEl = $("#blue-crowns");
 const redCrownsEl = $("#red-crowns");
+const opponentElixir = $("#opponent-elixir");
+const opponentAmount = $("#opponent-elixir strong");
 const handEl = $("#hand");
 const handCaptionEl = $("#hand-caption");
 const replayClockEl = $("#replay-clock");
@@ -1137,12 +1167,14 @@ let uiOvertime: boolean | null = null;
 let uiUrgent: boolean | null = null;
 let uiBlueCrowns = -1;
 let uiRedCrowns = -1;
+let nextDrawReady = Infinity;
 let uiNextId: CardId | null = null;
 let uiNextCost: number | null | undefined = undefined;
 let uiNextMirror: string | null = null;
 let lastKeyboardArenaMode = -1;
 interface HandSlotCache {
   el: HTMLButtonElement;
+  drawTicks?: number;
   costEl: HTMLElement | null;
   id: CardId;
   cost: number | null;
@@ -1183,6 +1215,7 @@ function updateBattleUI(force = false) {
     setText(redCrownsEl, String(redCrowns));
   }
   const p = battle.players.blue;
+  const cards = cardsForRules(battle.rulesVersion);
   let handChanged = force || handSlotCache.length !== p.hand.length;
   if (!handChanged) {
     for (let i = 0; i < p.hand.length; i++) {
@@ -1197,7 +1230,7 @@ function updateBattleUI(force = false) {
     const template = document.createElement("template");
     p.hand.forEach((id, i) => {
       const previous = handEl.children.item(i) as HTMLButtonElement | null;
-      if (previous?.dataset.nativeCard === id) {
+      if (previous?.dataset.nativeCard === id && previous.dataset.cardVersion === String(battle.rulesVersion)) {
         if (handSlotCache[i]?.el !== previous) {
           handSlotCache[i] = {
             el: previous,
@@ -1215,7 +1248,7 @@ function updateBattleUI(force = false) {
       }
       template.innerHTML = cardHTML(
         id, `data-slot="${i}" aria-keyshortcuts="${i + 1}"`,
-        `hand-card ${selected === i ? "selected" : ""}`,
+        `hand-card ${selected === i ? "selected" : ""}`, battle.rulesVersion,
       );
       const e = template.content.firstElementChild as HTMLButtonElement;
       if (previous) previous.replaceWith(e);
@@ -1247,7 +1280,7 @@ function updateBattleUI(force = false) {
           intro.clock.blocking
         )
           return;
-        if (!event.isPrimary || event.button !== 0 || pointerDown) return;
+        if (e.disabled || !event.isPrimary || event.button !== 0 || pointerDown) return;
         clearKeyboardAim();
         activeSlot = Number(e.dataset.slot);
         pointerDown = true;
@@ -1259,7 +1292,7 @@ function updateBattleUI(force = false) {
     });
     handSlotCache.length = p.hand.length;
   }
-  const next = CARD_MAP[p.queue[0]];
+  const next = cards[p.queue[0]];
   const nextCost = battle.cardCost("blue", next.id);
   const nextMirror = next.id === "mirror" ? (p.lastPlayed ?? "") : "";
   if (
@@ -1269,7 +1302,7 @@ function updateBattleUI(force = false) {
     nextMirror !== uiNextMirror
   ) {
     if (force || next.id !== uiNextId) {
-      setAttribute(nextCardImgEl, "src", cardArt(next.id));
+      setAttribute(nextCardImgEl, "src", cardArt(next.id, battle.rulesVersion));
       setAttribute(nextCardImgEl, "alt", `Next card: ${next.name}`);
     }
     const nextCostStr = String(nextCost ?? "?");
@@ -1287,6 +1320,7 @@ function updateBattleUI(force = false) {
       nativeCards.draw(e);
     }
   }
+  nextDrawReady = Infinity;
   const baseDisabled =
     !graphicsAvailable ||
     (screen !== "replay" &&
@@ -1301,8 +1335,23 @@ function updateBattleUI(force = false) {
     const cost = battle.cardCost("blue", id);
     const mirror = id === "mirror" ? (p.lastPlayed ?? "") : "";
     const screenChanged = slot.screen !== screen;
+    const drawTicks = battle.drawTicksLeft("blue", i);
+    if (drawTicks) nextDrawReady = Math.min(nextDrawReady, battle.tick + drawTicks);
+    const drawingChanged = !!drawTicks !== !!slot.drawTicks;
+    if (slot.drawTicks !== drawTicks) {
+      slot.drawTicks = drawTicks;
+      if (drawTicks) {
+        const seconds = drawTicks * STEP;
+        setAttribute(e, "data-draw-seconds", String(Math.ceil(seconds)));
+        e.style.setProperty("--draw-sweep", `${(seconds - Math.ceil(seconds) + 1) * 360}deg`);
+      } else if (drawingChanged) {
+        e.removeAttribute("data-draw-seconds");
+        e.style.removeProperty("--draw-sweep");
+      }
+    }
     if (
       force ||
+      drawingChanged ||
       slot.cost !== cost ||
       slot.mirror !== mirror ||
       screenChanged
@@ -1318,18 +1367,18 @@ function updateBattleUI(force = false) {
       setAttribute(
         e,
         "aria-label",
-        `${screen === "replay" ? "Inspect " : ""}${CARD_MAP[id].name}, ${cost ?? "unknown"} elixir${id === "mirror" && p.lastPlayed ? `, repeats ${CARD_MAP[p.lastPlayed].name}` : ""}`,
+        `${screen === "replay" ? "Inspect " : ""}${cards[id].name}, ${cost ?? "unknown"} elixir${id === "mirror" && p.lastPlayed ? `, repeats ${cards[p.lastPlayed].name}` : ""}${drawTicks ? ", drawing" : ""}`,
       );
       slot.cost = cost;
       slot.mirror = mirror;
       slot.screen = screen;
     }
-    const disabled = baseDisabled || (screen !== "replay" && cost === null);
+    const disabled = baseDisabled || (screen !== "replay" && (cost === null || drawTicks > 0));
     if (force || slot.disabled !== disabled) {
       slot.disabled = disabled;
       if (e.disabled !== disabled) e.disabled = disabled;
     }
-    const unaffordable = cost === null || cost > p.elixir;
+    const unaffordable = cost === null || !canAfford(p.elixir, cost);
     if (force || slot.unaffordable !== unaffordable) {
       slot.unaffordable = unaffordable;
       e.classList.toggle("unaffordable", unaffordable);
@@ -1344,6 +1393,14 @@ function updateBattleUI(force = false) {
   }
   nativeCards.updateHand(handEl, battle.time);
   if (screen === "replay" && replayData) {
+    // Replay projection always places the far player on red.
+    const amount = displayElixir(battle.players.red.elixir);
+    const value = String(Math.round(amount * 100) / 100);
+    if (force || opponentElixir.getAttribute("aria-valuenow") !== value) {
+      setAttribute(opponentElixir, "aria-valuenow", value);
+      setText(opponentAmount, String(Math.floor(amount)));
+      opponentElixir.style.setProperty("--fill", (amount * 10).toFixed(2) + "%");
+    }
     if (!paused) setText(replayFrameFeedbackEl, "");
     setText(handCaptionEl, "Tap a hand card or press 1–4 to inspect");
     const elapsed = clock(battle.time);
@@ -1444,7 +1501,8 @@ function selectCard(slot: number, keyboard = false) {
     screen !== "battle" ||
     paused ||
     battle.winner ||
-    intro.clock.blocking
+    intro.clock.blocking ||
+    battle.drawTicksLeft("blue", slot) > 0
   )
     return;
   selected = selected === slot ? -1 : slot;
@@ -1496,7 +1554,7 @@ function refreshPlacement() {
     : repeated
       ? { ok: true, reason: "" }
       : { ok: false, reason: "Play another card before Mirror." };
-  const affordable = cost !== null && battle.players.blue.elixir + 1e-6 >= cost;
+  const affordable = cost !== null && canAfford(battle.players.blue.elixir, cost);
   const c = CARD_MAP[id];
   const playedCard = CARD_MAP[repeated ?? id];
   const name =
@@ -1936,7 +1994,6 @@ function playReplay(
   arena.setBattle(battle);
   preloadBattleEffects();
   arena.showPlacement(null, null);
-  $(".lobby-badge").classList.add("hidden");
   $(".lobby-bottom").classList.add("hidden");
   $("#lobby-footer").classList.add("hidden");
   $("#battle-tray").classList.remove("hidden");
@@ -2017,6 +2074,7 @@ function showReplayCard(
     arena.renderer.domElement.focus({ preventScroll: true });
   };
   showCard(id, back, backLabel, {
+    version: replayData.version,
     afterRender: () => {
       const footer = document.querySelector<HTMLElement>(".card-detail-footer");
       if (!footer) throw new Error("Replay card details are missing their footer.");
@@ -2068,7 +2126,7 @@ function showReplayDecks(back: () => void) {
   };
   modal(
     "Replay starting decks",
-    `<p class="room-note">The starting cards for the side you are viewing and its opponent. Reading them keeps the replay paused. Badges count cards played so far.</p><div class="match-decks">${(["viewed", "opponent"] as const).map((side) => `<section class="match-deck-panel" data-replay-deck-side="${side}" aria-label="${side === "viewed" ? "Viewed side starting deck" : "Opponent starting deck"}"><div class="match-deck-heading"><div><h3>${esc(names[side])}</h3><p>${side === "viewed" ? "Viewed side" : "Opponent"}</p></div><span><i class="tiny-drop"></i> ${deckAverageCostLabel(decks[side])} average</span></div><p class="replay-deck-play-total">${usage[side].total} ${usage[side].total === 1 ? "card play" : "card plays"} so far</p>${deckCompositionHTML(decks[side])}<div class="match-deck-grid">${decks[side].map((id, index) => cardHTML(id, `data-replay-deck-card="${index}"`)).join("")}</div><button class="text-button match-deck-code" data-replay-deck-code="${side}">${icon("copy")} Share deck code</button></section>`).join("")}</div><button class="secondary-button" id="replay-decks-back">Back to settings</button>`,
+    `<p class="room-note">The starting cards for the side you are viewing and its opponent. Reading them keeps the replay paused. Badges count cards played so far.</p><div class="match-decks">${(["viewed", "opponent"] as const).map((side) => `<section class="match-deck-panel" data-replay-deck-side="${side}" aria-label="${side === "viewed" ? "Viewed side starting deck" : "Opponent starting deck"}"><div class="match-deck-heading"><div><h3>${esc(names[side])}</h3><p>${side === "viewed" ? "Viewed side" : "Opponent"}</p></div><span><i class="tiny-drop"></i> ${deckAverageCostLabel(decks[side], battle.rulesVersion)} average</span></div><p class="replay-deck-play-total">${usage[side].total} ${usage[side].total === 1 ? "card play" : "card plays"} so far</p>${deckCompositionHTML(decks[side])}<div class="match-deck-grid">${decks[side].map((id, index) => cardHTML(id, `data-replay-deck-card="${index}"`, "", battle.rulesVersion)).join("")}</div><button class="text-button match-deck-code" data-replay-deck-code="${side}">${icon("copy")} Share deck code</button></section>`).join("")}</div><button class="secondary-button" id="replay-decks-back">Back to settings</button>`,
     "replay-decks",
     true,
   );
@@ -2566,7 +2624,7 @@ network.onMessage = (message) => {
       );
     else if (intro.clock.blocking) intro.clock.time = INTRO_ACTION_TIME;
     if (joining) {
-      arena.setBattle(battle);
+      arena.setBattle(battle, "peer");
       if (battle.tick > 0) {
         eventCursor = battle.events.at(-1)?.id ?? 0;
         combatAudio.skip(battle.audioEvents);
@@ -2583,7 +2641,7 @@ network.onMessage = (message) => {
     if (graphicsAvailable && !document.hidden && !battle.winner) {
       // Consume before another state replaces this snapshot or a graphics frame
       // delays presentation. The independent audio cursor prevents duplicates.
-      combatAudio.consume(battle.audioEvents, battle.seed, battle.time);
+      combatAudio.consume(battle.audioEvents, battle.seed, battle.time, battle.rulesVersion);
       updateCombatAudio();
     }
   }
@@ -2632,7 +2690,7 @@ function showModes() {
   if (screen !== "lobby") return;
   const choices = [
     { id: "classic", glyph: "swords", copy: "Win trophies and chests." },
-    { id: "double", glyph: "droplet", copy: "Double elixir from the start." },
+    { id: "double", glyph: "droplet", copy: "Start empty. Gain elixir at 2×." },
     { id: "training", glyph: "target", copy: "Relaxed AI. No trophy risk." },
   ] as const;
   const option = (
@@ -2804,7 +2862,7 @@ function bindDailyRecordButton(day: string | undefined, backLabel: string) {
     showDailyPractice(button, new Date(`${day}T00:00:00Z`), backLabel);
 }
 function practiceOptionsHTML() {
-  return `<div class="practice-pace"><label class="practice-choice" for="practice-pace">Practice pace<span><select id="practice-pace" aria-describedby="practice-pace-help">${(["training", "classic", "double"] as const).map((pace) => `<option value="${pace}" ${pace === practiceMode ? "selected" : ""}>${modeNames[pace]}</option>`).join("")}</select>${icon("chevron-down")}</span></label><p class="practice-pace-help" id="practice-pace-help">Training uses relaxed AI. Classic and Double elixir use regular AI; Double elixir refills twice as fast from the start.</p></div>${practiceSpeedHTML()}`;
+  return `<div class="practice-pace"><label class="practice-choice" for="practice-pace">Practice pace<span><select id="practice-pace" aria-describedby="practice-pace-help">${(["training", "classic", "double"] as const).map((pace) => `<option value="${pace}" ${pace === practiceMode ? "selected" : ""}>${modeNames[pace]}</option>`).join("")}</select>${icon("chevron-down")}</span></label><p class="practice-pace-help" id="practice-pace-help">Training uses relaxed AI. Training and Classic start with 6 elixir. Double elixir starts empty and refills at 2× throughout.</p></div>${practiceSpeedHTML()}`;
 }
 function recordModeName(record: RecordEntry) {
   return `${modeNames[record.mode]}${record.practice ? " · Practice" : ""}`;
@@ -3158,10 +3216,12 @@ function showCard(
   back?: () => void,
   backLabel = "Back to battle details",
   {
+    version = CURRENT_RULES,
     allowPracticeTrial = false,
     opener,
     afterRender,
   }: {
+    version?: number;
     allowPracticeTrial?: boolean;
     opener?: HTMLElement;
     afterRender?: () => void;
@@ -3172,8 +3232,8 @@ function showCard(
     resolveDetails: typeof import("./ui/card-details").cardDetails,
   ) => {
     if (req !== cardModalRequest) return;
-    const c = CARD_MAP[id];
-    const details = resolveDetails(id);
+    const c = cardsForRules(version)[id];
+    const details = resolveDetails(id, version);
     const action = back
       ? `<button class="secondary-button" id="card-back">${icon("arrow-right")} ${esc(backLabel)}</button>`
       : screen === "lobby"
@@ -3181,7 +3241,7 @@ function showCard(
         : "";
     modal(
       c.name,
-      `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-native-card="${id}" data-card-variant="deck">${nativeCardArt}<img src="${cardArt(id)}" alt="${c.name}"/><span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${c.description}</p><span class="level-pill">CURRENT ARENA STATS · LEVEL 11</span></div></div><div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}</div>` : ""}`,
+      `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-native-card="${id}" data-card-version="${version}" data-card-variant="deck">${nativeCardArt}<img src="${cardArt(id, version)}" alt="${c.name}"/><span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${c.description}</p><span class="level-pill">${version < APK_CARD_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span></div></div><div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}</div>` : ""}`,
       "card",
       false,
       opener,
@@ -3762,11 +3822,23 @@ function renderCollection() {
     return row;
   });
   if (children.length) {
-    if (
-      grid.children.length !== children.length ||
-      children.some((row, i) => grid.children[i] !== row)
-    )
-      grid.replaceChildren(...children);
+    if (!grid.firstChild) grid.append(...children);
+    else {
+      // Keep matching rows attached while narrowing a search. Each row owns
+      // a full SVG with local clip paths, expensive to detach and reinstall.
+      const wanted = new Set<Element>(children);
+      let cursor = grid.firstElementChild;
+      while (cursor) {
+        const next = cursor.nextElementSibling;
+        if (!wanted.has(cursor)) cursor.remove();
+        cursor = next;
+      }
+      cursor = grid.firstElementChild;
+      for (const row of children) {
+        if (row === cursor) cursor = cursor.nextElementSibling;
+        else grid.insertBefore(row, cursor);
+      }
+    }
     if (nativeCards.loaded > 0) {
       for (let i = 0; i < children.length; i++) {
         const card = children[i].firstElementChild as HTMLElement | null;
@@ -4161,7 +4233,7 @@ function showMatchDetails(
       $("#match-deck-slot").focus();
     });
   const section = (side: "yours" | "opponent") =>
-    `<section class="match-deck-panel" data-match-side="${side}" aria-label="${side === "yours" ? "Your recorded deck" : "Opponent recorded deck"}"><div class="match-deck-heading"><div><h3>${side === "yours" ? "Your deck" : "Opponent deck"}</h3><p>${side === "yours" ? esc(record.playerName ?? "Your starting eight") : esc(record.opponent ?? "Royal Trainer")}</p></div><span><i class="tiny-drop"></i> ${deckAverageCostLabel(decks[side])} average</span></div>${deckCompositionHTML(decks[side])}<div class="match-deck-grid">${decks[side].map((id) => cardHTML(id, `data-match-card="${id}"`)).join("")}</div>${deckCodeButton(side)}${editable ? `<button class="secondary-button" data-use-match-deck="${side}" aria-describedby="match-copy-note">${icon("layers-2")} ${side === "yours" ? "Use your recorded deck" : "Use opponent deck"}</button><button class="secondary-button" data-try-match-deck="${side}" aria-describedby="match-try-note">${icon("swords")} ${side === "yours" ? "Try your recorded deck" : "Try opponent deck"}</button>${side === "opponent" ? `${practiceOptionsHTML()}<button class="secondary-button" id="practice-recorded-deck" aria-describedby="practice-recorded-note">${icon("target")} Practice against this deck</button><p class="match-practice-note" id="practice-recorded-note">AI uses this recorded deck against your active deck. No trophies or rewards.</p>` : ""}` : ""}</section>`;
+    `<section class="match-deck-panel" data-match-side="${side}" aria-label="${side === "yours" ? "Your recorded deck" : "Opponent recorded deck"}"><div class="match-deck-heading"><div><h3>${side === "yours" ? "Your deck" : "Opponent deck"}</h3><p>${side === "yours" ? esc(record.playerName ?? "Your starting eight") : esc(record.opponent ?? "Royal Trainer")}</p></div><span><i class="tiny-drop"></i> ${deckAverageCostLabel(decks[side], record.replay.version)} average</span></div>${deckCompositionHTML(decks[side])}<div class="match-deck-grid">${decks[side].map((id) => cardHTML(id, `data-match-card="${id}"`, "", record.replay.version)).join("")}</div>${deckCodeButton(side)}${editable ? `<button class="secondary-button" data-use-match-deck="${side}" aria-describedby="match-copy-note">${icon("layers-2")} ${side === "yours" ? "Use your recorded deck" : "Use opponent deck"}</button><button class="secondary-button" data-try-match-deck="${side}" aria-describedby="match-try-note">${icon("swords")} ${side === "yours" ? "Try your recorded deck" : "Try opponent deck"}</button>${side === "opponent" ? `${practiceOptionsHTML()}<button class="secondary-button" id="practice-recorded-deck" aria-describedby="practice-recorded-note">${icon("target")} Practice against this deck</button><p class="match-practice-note" id="practice-recorded-note">AI uses this recorded deck against your active deck. No trophies or rewards.</p>` : ""}` : ""}</section>`;
   const backToResultButton = view.backToResult
     ? '<button class="text-button" id="match-result-back">Back to result</button>'
     : "";
@@ -4198,7 +4270,7 @@ function showMatchDetails(
     .querySelectorAll<HTMLButtonElement>("[data-match-card]")
     .forEach((button) => {
       button.onclick = () =>
-        showCard(button.dataset.matchCard as CardId, returnToModal(button));
+        showCard(button.dataset.matchCard as CardId, returnToModal(button), undefined, { version: record.replay.version });
     });
   if (!editable) return;
   document
@@ -4485,8 +4557,8 @@ function showHelp(
 ) {
   const replay = screen === "replay";
   const steps = replay
-    ? `<div class="help-steps"><div><b>1</b><span><h3>Find the moment.</h3><p>Drag the timeline or use the ten-second skip buttons. Open Plays to jump to a recorded card play. Seeking keeps your speed and paused state.</p></span></div><div><b>2</b><span><h3>See either side.</h3><p>Use View opponent side beside Battle settings to switch the arena, hand, elixir and names. View recorded player side switches back.</p></span></div><div><b>3</b><span><h3>Read the hand.</h3><p>Tap a hand card or press 1–4 to inspect its level-11 stats. Reading a card pauses playback. Back to replay restores the previous playback state, speed and viewing side.</p></span></div><div><b>4</b><span><h3>Study the timing.</h3><p>Use the speed and pause controls to review a push. Restart replay begins again with the chosen speed and viewing side.</p></span></div></div>`
-    : `<div class="help-steps"><div><b>1</b><span><h3>Pick your eight.</h3><p>Your deck has eight unique cards. Four are in your hand; playing one draws the next card.</p></span></div><div><b>2</b><span><h3>Make your move.</h3><p>Tap a card, then a valid position, or drag it into the arena. Most troops deploy on your half; most spells can target either half. Miner can tunnel across the river, and The Log starts on your side. Taking a Princess Tower opens that lane for deployment.</p></span></div><div><b>3</b><span><h3>Protect your kingdom.</h3><p>Troops fight automatically. Use tanks to soak up damage, ranged support to back them up, and spells to clear swarms.</p></span></div><div><b>4</b><span><h3>Take the crown.</h3><p>Destroy more towers in three minutes. In sudden death, taking the lead wins. Classic battles outside Practice can end in a draw; other modes break ties by lowest tower health. Destroying the King Tower wins instantly.</p></span></div></div>`;
+    ? `<div class="help-steps"><div><b>1</b><span><h3>Find the moment.</h3><p>Drag the timeline or use the ten-second skip buttons. Open Plays to jump to a recorded card play. Seeking keeps your speed and paused state.</p></span></div><div><b>2</b><span><h3>See either side.</h3><p>Use View opponent side beside Battle settings to switch the arena, hand, elixir and names. The bar under the far player’s name shows their elixir. View recorded player side switches back.</p></span></div><div><b>3</b><span><h3>Read the hand.</h3><p>Tap a hand card or press 1–4 to inspect its level-11 stats. Reading a card pauses playback. Back to replay restores the previous playback state, speed and viewing side.</p></span></div><div><b>4</b><span><h3>Study the timing.</h3><p>Use the speed and pause controls to review a push. Restart replay begins again with the chosen speed and viewing side.</p></span></div></div>`
+    : `<div class="help-steps"><div><b>1</b><span><h3>Pick your eight.</h3><p>Your deck has eight unique cards. You start with four cards. Mirror and Elixir Collector always start in the queue. Play a card to draw the next one.</p></span></div><div><b>2</b><span><h3>Make your move.</h3><p>Tap a card, then a valid position, or drag it into the arena. Most troops deploy on your half; most spells can target either half. Miner can tunnel across the river, and The Log starts on your side. Taking a Princess Tower opens that lane for deployment.</p></span></div><div><b>3</b><span><h3>Protect your kingdom.</h3><p>Troops fight automatically. Use tanks to soak up damage, ranged support to back them up, and spells to clear swarms.</p></span></div><div><b>4</b><span><h3>Take the crown.</h3><p>Destroy more towers in three minutes. A tie adds two minutes of sudden death. If crowns are still tied, the side with the weakest surviving tower loses. Equal health means a draw. Destroying the King Tower wins instantly.</p></span></div></div>`;
   const shortcuts = replay
     ? `<div class="keyboard-help"><span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> Inspect hand card</span><span><kbd>←</kbd><kbd>→</kbd> Skip ten seconds</span><span><kbd>Shift</kbd><kbd>←</kbd><kbd>→</kbd> Skip one second</span><span><kbd>Home</kbd><kbd>End</kbd> Start / end</span><span><kbd>[</kbd><kbd>]</kbd> Previous / next play</span><span><kbd>,</kbd><kbd>.</kbd> Previous / next frame · pauses</span><span><kbd>−</kbd><kbd>+</kbd> Slower / faster</span><span><kbd>M</kbd> Sound effects</span><span><kbd>?</kbd> Controls</span><span><kbd>Space</kbd> Pause / resume / restart</span><span><kbd>Esc</kbd> Close dialog / pause</span></div>`
     : `<div class="keyboard-help"><span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> Select card</span><span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> Aim · Shift for larger steps</span><span><kbd>Enter</kbd> Deploy</span><span><kbd>Esc</kbd> Cancel / pause</span><span><kbd>M</kbd> Sound effects</span><span><kbd>?</kbd> Controls</span><span><kbd>Space</kbd> Pause</span></div>`;
@@ -4511,8 +4583,8 @@ function preloadBattleEffects() {
   ]);
   const files = new Set(["button_click_02", "bad_drop_03"]);
   for (const card of cards) {
-    for (const file of combatAudioFiles(card)) files.add(file);
-    for (const file of deathAudioFiles(card)) files.add(file);
+    for (const file of combatAudioFiles(card, battle.rulesVersion)) files.add(file);
+    for (const file of deathAudioFiles(card, battle.rulesVersion)) files.add(file);
   }
   for (const profile of ["princess-tower", "king-tower"])
     for (const file of combatAudioFiles(profile)) files.add(file);
@@ -4541,7 +4613,7 @@ function processEvents() {
     deathAudio.reset();
     return;
   }
-  combatAudio.consume(battle.audioEvents, battle.seed, battle.time);
+  combatAudio.consume(battle.audioEvents, battle.seed, battle.time, battle.rulesVersion);
   const events = battle.events;
   const len = events.length;
   if (len === 0 || events[len - 1].id <= eventCursor) return;
@@ -4550,7 +4622,7 @@ function processEvents() {
   for (let i = start; i < len; i++) {
     const ev = events[i];
     eventCursor = ev.id;
-    deathAudio.queue(ev, battle.seed, battle.time, battle.nativeTowerLayout);
+    deathAudio.queue(ev, battle.seed, battle.time, battle.nativeTowerLayout, battle.rulesVersion);
     if (
       ev.team === "blue" &&
       (ev.type === "deploy" || ev.type === "spell") &&
@@ -4690,7 +4762,7 @@ document.addEventListener("pointermove", (e) => {
   $("#drag-card").classList.remove("hidden");
   if ($("#drag-card").dataset.nativeCard !== id) {
     $("#drag-card").innerHTML =
-      `<img src="${cardArt(id)}" alt=""/>${nativeCardArt}`;
+      `<img src="${cardArt(id, battle.rulesVersion)}" alt=""/>${nativeCardArt}`;
     $("#drag-card").dataset.nativeCard = id;
     $("#drag-card").dataset.cardVariant = "hand";
     $("#drag-card").classList.remove("native-card-ready");
@@ -4778,8 +4850,10 @@ document.querySelectorAll<HTMLButtonElement>("[data-nav]").forEach(
         showHistory();
       }
       if (nav === "battle") {
-        if (screen === "lobby") closeModal();
-        else if (screen === "replay") lobby();
+        if (screen === "lobby") {
+          closeModal();
+          window.scrollTo(0, 0);
+        } else if (screen === "replay") lobby();
       }
     }),
 );
@@ -5360,7 +5434,7 @@ function frame(now: number) {
       lastFpsTime = now;
     }
   }
-  if (now - lastUi > 90) {
+  if (now - lastUi > 90 || (screen !== "lobby" && battle.tick >= nextDrawReady)) {
     syncGraphicsStatus();
     if (
       screen !== "lobby" &&
@@ -5430,7 +5504,15 @@ function frame(now: number) {
     fpsFrames = fps = 0;
     arena.adaptResolution(0, false);
   }
-  if (!frozen || multiplayer || (graphicsAvailable && arena.repaintNeeded))
+  // Keep the still stadium tile idle between invalidations. The live preview
+  // and matches continue to animate, and opening either wakes the renderer.
+  const stillLobby =
+    screen === "lobby" && arenaPreview.getAttribute("aria-pressed") !== "true";
+  if (
+    (!frozen && !stillLobby) ||
+    multiplayer ||
+    (graphicsAvailable && arena.repaintNeeded)
+  )
     wakeFrame();
   else frameAsleep = frameHandle === undefined;
 }
@@ -5495,6 +5577,7 @@ Object.defineProperty(window, "__arena", {
         fps,
         renderedFrames: frameCount,
         renderPending: arena.needsFrame,
+        matchArt: arena.matchArt,
         animationTime,
         frameLoopRunning: frameHandle !== undefined,
         drawCalls: arena.renderer.info.render.calls,

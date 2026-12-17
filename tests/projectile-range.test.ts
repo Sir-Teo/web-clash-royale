@@ -191,8 +191,8 @@ for (const team of ["blue", "red"] as const)
           const aim = lost
             ? { ...actor.pendingAttack!.lastPoint! }
             : { x: victim.x, y: victim.y };
-          const flight = attackFlight(actor, aim)!;
-          const forecast = attackHitSteps(actor, victim);
+          const flight = attackFlight(actor, aim, b.rulesVersion)!;
+          const forecast = attackHitSteps(actor, victim, b.rulesVersion);
           const muzzle = projectileMuzzle(actor, aim)!;
           const f = source.ranges[card === "bowler" ? "Bowler" : "AxeMan"];
           const expected = initializeRangeGoal(
@@ -261,7 +261,7 @@ it("preserves rules-41 extensions and imports new unclamped edge endpoints", () 
   for (const card of ["bowler", "executioner"] as const) {
     const old = scene(card, "blue", 41);
     const near = { x: old.actor.x + 0.9, y: old.actor.y - 1.2 };
-    const flight = attackFlight(old.actor, near)!;
+    const flight = attackFlight(old.actor, near, old.b.rulesVersion)!;
     expect(old.actor.nativeProjectileRange).toBeUndefined();
     const extent = card === "bowler" ? 6 : 4.5;
     const base = card === "bowler" ? flight.start : old.actor;
@@ -270,7 +270,7 @@ it("preserves rules-41 extensions and imports new unclamped edge endpoints", () 
     const current = scene(card, "blue");
     Object.assign(current.actor, { x: 0.1, y: 0.1 });
     const aim = { x: -1, y: -1 };
-    const extended = attackFlight(current.actor, aim)!;
+    const extended = attackFlight(current.actor, aim, current.b.rulesVersion)!;
     expect(extended.end.x).toBeLessThan(0);
     expect(extended.end.y).toBeLessThan(0);
     expect(hasProjectileRange(card)).toBe(true);

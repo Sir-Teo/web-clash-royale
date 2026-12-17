@@ -1,9 +1,10 @@
+import { archivedBattle } from "./helpers/archived-battle";
 import { sendPeerCommand } from "./helpers/peer-command";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Battle, STEP } from "../src/game/engine";
-import { CARD_MAP, CARDS, STARTER_DECK } from "../src/game/cards";
+import { cardsForRules, CARDS, STARTER_DECK } from "../src/game/cards";
 import { combatTraits } from "../src/game/combat";
 import { projectileArt } from "../src/render/projectiles";
 import { impactEffect, launchEffect } from "../src/render/destruction";
@@ -31,11 +32,11 @@ describe("archived X-Bow siege building", () => {
       launchEffect: "XbowAttack", hitEffect: "ArrowHit",
     });
     expect(CARDS).toHaveLength(74);
-    expect(CARD_MAP["x-bow"]).toMatchObject({
+    expect(cardsForRules(78)["x-bow"]).toMatchObject({
       kind: "building", rarity: "Epic", cost: 6, hp: 1611,
       damage: 32, range: 11.5, interval: 0.3, lifetime: 40,
     });
-    expect(combatTraits({ card: "x-bow" })).toMatchObject({
+    expect(combatTraits({ card: "x-bow" }, 78)).toMatchObject({
       source: "Xbow", windup: 0.3, sight: 11.5,
       projectile: { source: "xbow_projectile", homing: true, gravity: 0 },
     });
@@ -59,7 +60,7 @@ describe("archived X-Bow siege building", () => {
   });
 
   it("waits four seconds, ignores air, and shoots a distant Crown Tower from its muzzle", () => {
-    const battle = new Battle({ seed: 31, ai: false, deck, enemyDeck: deck });
+    const battle = archivedBattle(78, { seed: 31, ai: false, deck, enemyDeck: deck });
     for (const tower of battle.entities) tower.active = false;
     battle.players.blue.hand[0] = "x-bow";
     battle.players.blue.elixir = 10;
@@ -93,9 +94,9 @@ describe("archived X-Bow siege building", () => {
   });
 
   it("replays its four-second setup and tower damage deterministically", () => {
-    let battle = new Battle({ seed: 1, ai: false, deck, enemyDeck: deck });
+    let battle = archivedBattle(78, { seed: 1, ai: false, deck, enemyDeck: deck });
     for (let seed = 2; !battle.players.blue.hand.includes("x-bow") && seed < 100; seed++)
-      battle = new Battle({ seed, ai: false, deck, enemyDeck: deck });
+      battle = archivedBattle(78, { seed, ai: false, deck, enemyDeck: deck });
     const slot = battle.players.blue.hand.indexOf("x-bow");
     expect(slot).toBeGreaterThanOrEqual(0);
     for (let i = 0; battle.players.blue.elixir < 6 && i < 180; i++) battle.step();

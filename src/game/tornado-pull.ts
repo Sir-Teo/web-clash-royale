@@ -3,12 +3,12 @@ import { attackReach, minimumAttackDistance } from "./attack-range";
 import { attackClockDelta, attackClockRate } from "./attack-clock";
 import { canPauseAttack, resumeAttackTarget } from "./attack-stun";
 import { pendingAttackInRange } from "./pending-range";
-import { COMBAT_STEP, rageIncludes } from "./combat";
+import { beginSquadAttack, COMBAT_STEP, rageIncludes } from "./combat";
 import { freezeTargetWasHit } from "./freeze";
 import type { AreaEffect, Entity, Point } from "./engine";
 import tornado from "./tornado-data.json" with { type: "json" };
-import rage from "./rage-data.json" with { type: "json" };
-import iceGolem from "./ice-golem-data.json" with { type: "json" };
+import { rageForRules } from "./rage";
+import { advanceAreaClock, fieldSlowDuration } from "./area-clock";
 
 const clamp = (n: number, min: number, max: number) =>
   Math.max(min, Math.min(max, n));
@@ -38,6 +38,7 @@ export interface WindupProjection {
   cancelledStep?: number;
   releaseStep?: number;
   retarget?: Entity;
+  squadAttack?: { damage: number; melee?: true };
 }
 export interface WindupFrame {
   position: Point;
@@ -61,6 +62,19 @@ export type WindupHealthEvaluator = (
   proposedIndex?: number,
 ) => readonly WindupHealthFrame[];
 
+function controlHits(body: Entity, position: Point, area: AreaEffect) {
+  if (area.card === "rage") {
+    if (!rageIncludes(body, area)) return false;
+  } else {
+    if (area.card === "freeze") {
+      const struck = freezeTargetWasHit(area, body.id);
+      if (struck !== undefined) return struck;
+    } else if (area.card !== "ice-golem") return false;
+    if (area.team === body.team || body.dash) return false;
+  }
+  return distance(position, area) < area.radius + body.radius;
+}
+
 /** Read-only area movement and control clocks, also used to place every
  * possible Lightning target at its own position within each area update. */
 export function projectAreaFrames(
@@ -68,53 +82,49 @@ export function projectAreaFrames(
   areas: readonly AreaEffect[],
   steps: number,
   advance?: (frame: WindupFrame) => Point,
+  version?: number,
 ): WindupFrame[] {
-  const clouds = areas.map((a) => ({ ...a }));
+  const rage = rageForRules(version);
   let position = { x: body.x, y: body.y };
   let boost = body.rage?.remaining ?? 0,
     slow = body.slow?.remaining ?? 0,
     stun = body.stun;
-  const hidden = body.deploy <= 0 && body.burrow?.phase === "hidden";
+  const canPull = body.kind === "troop" && !(body.deploy <= 0 && body.burrow?.phase === "hidden");
+  // A stationary forecast has one position per area for the entire windup.
+  // Keep all slots for damage forecasts, but tick only relevant control clocks.
+  const fixed = !advance && !(canPull && areas.some(a =>
+    a.card === "tornado" && a.team !== body.team && a.remaining > 0));
+  const positions = fixed ? areas.map(() => position) : undefined;
+  const clouds: AreaEffect[] = [];
+  for (const area of areas) {
+    if (fixed && (area.remaining <= 0 || !controlHits(body, position, area))) continue;
+    clouds.push({ ...area });
+  }
   const frames: WindupFrame[] = [];
   for (let step = 1; step <= steps; step++) {
-    const areaPositions: Point[] = [];
+    const areaPositions = positions ?? [];
     for (const cloud of clouds) {
-      areaPositions.push(position);
+      if (!fixed) areaPositions.push(position);
       if (cloud.remaining <= 0) continue;
-      const inside = distance(position, cloud) < cloud.radius + body.radius;
-      const age = cloud.duration - cloud.remaining;
-      if (
-        cloud.card === "ice-golem" &&
-        cloud.team !== body.team &&
-        inside &&
-        !body.dash
-      )
-        slow = Math.max(slow, iceGolem.slowDuration);
-      if (cloud.card === "freeze") {
-        const hit = freezeTargetWasHit(cloud, body.id) ??
-          (cloud.team !== body.team && inside && !body.dash);
-        if (cloud.freezeOnCast && !cloud.struck) cloud.struck = hit ? [body.id] : [];
+      if (cloud.card === "ice-golem") {
+        if (fixed || controlHits(body, position, cloud))
+          slow = Math.max(slow, fieldSlowDuration(cloud));
+      } else if (cloud.card === "freeze") {
+        const hit = fixed || controlHits(body, position, cloud);
+        if (!fixed && cloud.freezeOnCast && !cloud.struck) cloud.struck = hit ? [body.id] : [];
         if (hit) stun = Math.max(stun, COMBAT_STEP * 2);
+      } else if (cloud.duration - cloud.remaining + 1e-8 >= (cloud.hitAt ?? 0)) {
+        if (cloud.card === "rage") {
+          cloud.hitAt = (cloud.hitAt ?? 0) + rage.areaHitInterval;
+          if (fixed || controlHits(body, position, cloud))
+            boost = Math.max(boost, Math.min(rage.buffDuration, cloud.remaining));
+        } else if (cloud.card === "tornado") {
+          cloud.hitAt = (cloud.hitAt ?? 0) + tornado.areaHitInterval;
+          if (canPull && cloud.team !== body.team && distance(position, cloud) < cloud.radius + body.radius)
+            position = tornadoPull({ ...position, speed: body.speed }, cloud) ?? position;
+        }
       }
-      if (cloud.card === "rage" && age + 1e-8 >= (cloud.hitAt ?? 0)) {
-        cloud.hitAt = (cloud.hitAt ?? 0) + rage.areaHitInterval;
-        if (inside && rageIncludes(body, cloud))
-          boost = Math.max(boost, Math.min(rage.buffDuration, cloud.remaining));
-      }
-      if (cloud.card === "tornado" && age + 1e-8 >= (cloud.hitAt ?? 0)) {
-        cloud.hitAt = (cloud.hitAt ?? 0) + tornado.areaHitInterval;
-        if (
-          cloud.team !== body.team &&
-          inside &&
-          body.kind === "troop" &&
-          !hidden
-        )
-          position =
-            tornadoPull({ ...position, speed: body.speed }, cloud) ?? position;
-      }
-      cloud.remaining = Math.max(0, cloud.remaining - COMBAT_STEP);
-      if (cloud.card !== "ice-golem" && cloud.remaining < 1e-8)
-        cloud.remaining = 0;
+      advanceAreaClock(cloud);
     }
     boost = Math.max(0, boost - COMBAT_STEP);
     slow = Math.max(0, slow - COMBAT_STEP);
@@ -169,6 +179,7 @@ export function projectTornadoWindup(
   proposed?: Point,
   health?: WindupHealthEvaluator,
   candidates?: readonly Entity[],
+  version?: number,
 ): WindupProjection {
   if (!attacker.pendingAttack) return { position: { x: attacker.x, y: attacker.y } };
   const clouds = currentAttackAreas(target, areas, proposed);
@@ -185,13 +196,14 @@ export function projectTornadoWindup(
       )
     : 60;
   const project = (steps: number) => {
-    const frames = projectAreaFrames(attacker, clouds, steps);
+    const frames = projectAreaFrames(attacker, clouds, steps, undefined, version);
     return resolveWindup(
       attacker,
       target,
       frames,
       health?.(attacker, frames, clouds, proposed ? clouds.length - 1 : undefined),
       candidates,
+      version,
     );
   };
   const forecast = project(limit);
@@ -207,12 +219,14 @@ export function resolveWindup(
   frames: readonly WindupFrame[],
   statuses?: readonly WindupHealthFrame[],
   candidates: readonly Entity[] = [initialTarget],
+  version?: number,
 ): WindupProjection {
   let position = { x: attacker.x, y: attacker.y };
   if (!attacker.pendingAttack) return { position };
   const canPause = canPauseAttack(attacker);
   let target = initialTarget, paused = !!attacker.attackPausedByStun, impactStun = 0;
   let remaining = attacker.pendingAttack.remaining;
+  let squadAttack: WindupProjection["squadAttack"];
   const recovery = attacker.pendingAttack.recovery ? { ...attacker.pendingAttack.recovery } : undefined;
   let shotSlow = 0;
   const projected = attacker.nativePendingRange
@@ -237,6 +251,10 @@ export function resolveWindup(
       if (paused) {
         const fresh = resumeAttackTarget(projected ?? { ...attacker, ...position }, candidates);
         if (!fresh) return { position, cancelledStep: step };
+        if (fresh.id !== target.id && attacker.squadSlot !== undefined) {
+          const actor = projected ?? { ...attacker, ...position };
+          squadAttack = { damage: beginSquadAttack(actor, fresh), melee: actor.melee };
+        }
         target = fresh;
         paused = false;
       }
@@ -249,11 +267,15 @@ export function resolveWindup(
       )
         return { position, cancelledStep: step };
       const delta = attackClockDelta(attacker, COMBAT_STEP, frame.boost >= 1e-8,
-        Math.max(frame.slow, shotSlow) >= 1e-8);
+        Math.max(frame.slow, shotSlow) >= 1e-8, version);
       remaining -= delta;
       const released = recovery ? advanceBanditRecovery(recovery, COMBAT_STEP, delta / COMBAT_STEP) : remaining <= 1e-8;
-      if (released)
-        return { position, releaseStep: step, ...(target !== initialTarget ? { retarget: target } : {}) };
+      if (released) {
+        const result: WindupProjection = { position, releaseStep: step };
+        if (target !== initialTarget) result.retarget = target;
+        if (squadAttack) result.squadAttack = squadAttack;
+        return result;
+      }
     }
     if (status && (!status.afterAlive || status.interrupt || (!canPause && status.afterStun)))
       return { position, cancelledStep: step };

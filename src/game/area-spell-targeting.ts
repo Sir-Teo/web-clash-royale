@@ -1,5 +1,7 @@
+import { CURRENT_RULES, SPIRIT_RULES, RAGE_RULES } from "./match-pacing";
 import { aiBodyValue as bodyValue } from "./ai-body-value";
-import { CARD_MAP, type CardId } from "./cards";
+import bottle from "./apk-rage-settings.json" with { type: "json" };
+import { CARD_MAP, cardsForRules, type CardId } from "./cards";
 import { poisonTickDamage } from "./poison-damage";
 import type { AreaEffect, Entity, Projectile, Team } from "./engine";
 import poison from "./poison-data.json" with { type: "json" };
@@ -26,11 +28,11 @@ const AREA_SPELLS = new Set<CardId>([
   "rage",
   "freeze",
   "poison",
-  "heal",
   "clone",
   "tornado",
 ]);
-export const isAreaSpell = (card: CardId) => AREA_SPELLS.has(card);
+export const isAreaSpell = (card: CardId, version = CURRENT_RULES) =>
+  card === "heal" ? version < SPIRIT_RULES : AREA_SPELLS.has(card);
 const covered = (
   e: Entity,
   card: AreaEffect["card"],
@@ -66,7 +68,9 @@ export function areaSpellTarget(
   kingDeadline = Infinity,
   finisher?: MatchFinisher,
   kingDefense?: KingDefense,
+  rulesVersion = CURRENT_RULES,
 ): SpellTarget | undefined {
+  if (card === "heal" && rulesVersion >= SPIRIT_RULES) return;
   if (card === "tornado")
     return tornadoSpellTarget(
       team,
@@ -76,12 +80,15 @@ export function areaSpellTarget(
       cost,
       kingDefense,
       finisher,
+      rulesVersion,
     );
   if (card === "heal" || card === "clone")
-    return supportSpellTarget(card, team, entities, areas, projectiles, cost);
+    return supportSpellTarget(card, team, entities, areas, projectiles, cost, rulesVersion);
   if (card !== "rage" && card !== "freeze" && card !== "poison") return;
+  const burst = card === "rage" && rulesVersion >= RAGE_RULES;
+  const damaging = card === "poison" || burst;
   const reservedDamage =
-    card === "poison"
+    damaging
       ? createSpellDamageReservation(team, entities, projectiles, areas)
       : undefined;
   const friends: Entity[] = [];
@@ -98,10 +105,11 @@ export function areaSpellTarget(
     }
   }
   const race =
-    !finisher && card === "poison" && Number.isFinite(kingDeadline) && enemyKing
-      ? createKingSpellRace(card, team, enemyKing, projectiles, areas, entities)
+    !finisher && damaging && Number.isFinite(kingDeadline) && enemyKing
+      ? createKingSpellRace(card, team, enemyKing, projectiles, areas, entities, rulesVersion)
       : undefined;
-  const radius = CARD_MAP[card].radius!;
+  const rules = cardsForRules(rulesVersion)[card];
+  const radius = rules.radius!;
   const defense =
     card === "freeze"
       ? (kingDefense ?? createKingDefense(team, entities, projectiles, areas))
@@ -146,6 +154,8 @@ export function areaSpellTarget(
         e.stun > 1 ||
         (e.rage?.remaining ?? 0) > 0.5 ||
         covered(e, "rage", team, areas) ||
+        (burst && projectiles.some(p => p.style === "rage-bottle" && p.team === team &&
+          p.remaining > 0 && spellContains(p, e, radius + e.radius))) ||
         areas.some(
           (a) =>
             a.team !== team &&
@@ -167,7 +177,27 @@ export function areaSpellTarget(
         }
       }
       if (!engaged) continue;
-      pushTarget(e, bodyValue(e) * (0.25 + 0.75 * health(e)), 0, false);
+      pushTarget(e, bodyValue(e, rulesVersion) * (0.25 + 0.75 * health(e)), 0, false);
+    }
+    if (burst) {
+      for (const e of enemies) {
+        if (e.dash) continue;
+        const reserved = reservedDamage!(e);
+        const hp = e.hp + (e.shield ?? 0) - reserved;
+        const tower = e.kind === "tower";
+        if (hp <= 1e-6 && !(tower && (finisher || (e.king && race)))) continue;
+        const packet = tower ? bottle.towerDamage : rules.damage;
+        const shield = (e.shield ?? 0) - reserved;
+        const damage = shield > 0 ? Math.min(packet, shield) : packet;
+        const lethal = tower && hp > 0 && hp <= damage;
+        // Use the same units as the five-elixir push threshold. A burst
+        // that clears its own cost can also justify a cast without allies.
+        const value = tower
+          ? 2 * Math.min(damage, Math.max(0, hp)) / e.maxHp
+          : 5 / rules.cost * bodyValue(e, rulesVersion) *
+            (hp <= damage ? 1 : damage / (e.maxHp + (e.maxShield ?? 0)));
+        pushTarget(e, value, e.king && !e.active && !lethal ? rules.cost + 8 : 0, lethal);
+      }
     }
   } else if (card === "freeze") {
     for (let i = 0; i < enemies.length; i++) {
@@ -186,11 +216,11 @@ export function areaSpellTarget(
         for (let j = 0; j < friends.length; j++) {
           const friend = friends[j];
           if (canHit(e, friend) && near(friend, e, 1) && near(e, friend, 1))
-            support += bodyValue(friend) * (0.25 + 0.75 * health(friend));
+            support += bodyValue(friend, rulesVersion) * (0.25 + 0.75 * health(friend));
         }
         if (support < 2) continue;
       }
-      pushTarget(e, bodyValue(e) * (0.5 + 0.5 * health(e)), 0, false);
+      pushTarget(e, bodyValue(e, rulesVersion) * (0.5 + 0.5 * health(e)), 0, false);
     }
   } else {
     for (let i = 0; i < enemies.length; i++) {
@@ -250,7 +280,7 @@ export function areaSpellTarget(
           ? lethal
             ? 0
             : (Math.min(damage, hp) / e.maxHp) * 2
-          : bodyValue(e) *
+          : bodyValue(e, rulesVersion) *
             Math.min(
               1,
               Math.min(damage, hp) / (e.maxHp + (e.maxShield ?? 0)) +
@@ -268,6 +298,17 @@ export function areaSpellTarget(
     }
   }
   if (!targets.length) return;
+  const threshold = card === "rage" ? 5 * cost / rules.cost : cost * (card === "poison" ? 0.8 : 1);
+  if (!defense && !finisher && !race) {
+    // Even one perfect center cannot beat the sum over all bodies. Avoid
+    // constructing and scoring pairwise centers on low-value boards.
+    let maximum = 0;
+    for (const t of targets) {
+      if (t.lethal) { maximum = Infinity; break; }
+      maximum += t.value;
+    }
+    if (maximum < threshold) return;
+  }
   let best: SpellTarget | undefined;
   const candidatePoints = spellCandidatePoints(targetEntities, radius);
   const tLen = targets.length;
@@ -312,14 +353,10 @@ export function areaSpellTarget(
     const rescue = defense?.evaluate("freeze", point);
     if (rescue?.worsens) continue;
     protectsKing = !!rescue?.improves;
-    const threshold =
-      card === "rage"
-        ? (5 * cost) / CARD_MAP.rage.cost
-        : cost * (card === "poison" ? 0.8 : 1);
     // Keep emergency protection below a winning King hit, above ordinary
     // support value. Bound the crowd bonus so that priority cannot invert.
     const match =
-      card === "poison"
+      damaging
         ? finisher?.evaluate(card, point, cost, value)
         : undefined;
     const score =
@@ -331,7 +368,7 @@ export function areaSpellTarget(
               ? 10_000
               : 40) -
           cost -
-          poison.duration * 0.1 +
+          (burst ? bottle.deploy : poison.duration) * 0.1 +
           (king && race ? Math.min(100, value) : value) -
           penalty
         : protectsKing

@@ -1,3 +1,13 @@
+import direct from "./apk-direct-settings.json" with { type: "json" };
+import defense from "./apk-defense-settings.json" with { type: "json" };
+import bottle from "./apk-rage-settings.json" with { type: "json" };
+import special from "./apk-special-settings.json" with { type: "json" };
+import death from "./apk-death-settings.json" with { type: "json" };
+import melee from "./apk-charge-settings.json" with { type: "json" };
+import troops from "./apk-troop-settings.json" with { type: "json" };
+import squad from "./apk-musketeers-settings.json" with { type: "json" };
+import mobileFurnace from "./apk-furnace-settings.json" with { type: "json" };
+import spirit from "./apk-spirit-settings.json" with { type: "json" };
 import freeze from "./freeze-data.json" with { type: "json" };
 import poison from "./poison-data.json" with { type: "json" };
 import heal from "./heal-data.json" with { type: "json" };
@@ -48,6 +58,9 @@ import nightWitch from "./night-witch-data.json" with { type: "json" };
 import bandit from "./bandit-data.json" with { type: "json" };
 import golem from "./golem-data.json" with { type: "json" };
 import lavaHound from "./lava-hound-data.json" with { type: "json" };
+import apk from "./apk-card-settings.json" with { type: "json" };
+import production from "./apk-production-settings.json" with { type: "json" };
+import { indexRules, APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, DEFENSE_RULES, DIRECT_RULES, CURRENT_RULES } from "./match-pacing";
 import archivedStats from "./archived-card-stats.json" with { type: "json" };
 import archivedVitals from "./archived-card-vitals.json" with { type: "json" };
 import archivedSplash from "./archived-card-splash.json" with { type: "json" };
@@ -59,6 +72,7 @@ export interface Card {
   name: string;
   cost: number;
   rarity: "Common" | "Rare" | "Epic" | "Legendary";
+  portrait?: string;
   kind: "troop" | "spell" | "building";
   hp: number;
   damage: number;
@@ -655,7 +669,7 @@ const originalCards: Card[] = [
     "Inferno Dragon",
     infernoDragon.cost,
     Math.round(infernoDragon.sourceHitpoints * 1.1 ** 2),
-    infernoDamage("inferno-dragon", 0),
+    infernoDamage("inferno-dragon", 0, SPECIAL_RULES - 1),
     infernoDragon.sourceSpeed / 60,
     infernoDragon.sourceRange / 1000,
     infernoDragon.sourceHitSpeed / 1000,
@@ -884,7 +898,7 @@ const originalCards: Card[] = [
     "Inferno Tower",
     infernoTower.cost,
     Math.round(infernoTower.sourceHitpoints * 1152 / 450),
-    infernoDamage("inferno-tower", 0),
+    infernoDamage("inferno-tower", 0, DEFENSE_RULES - 1),
     0,
     infernoTower.range,
     infernoTower.hitSpeed,
@@ -1083,14 +1097,14 @@ export const LEGACY_BALLOON_STATS = {
   range: 0.9,
   interval: 2,
 } as const;
-export const CARDS: Card[] = originalCards.map((card) => ({
+const archivedCards: Card[] = originalCards.map((card) => ({
   ...card,
   ...sourceStats[card.id],
   ...sourceVitals[card.id],
   ...(sourceSplash[card.id] === undefined ? {} : { splash: sourceSplash[card.id] }),
 }));
-export const CARD_MAP = {
-  ...Object.fromEntries(CARDS.map((c) => [c.id, c])),
+export const ARCHIVED_CARD_MAP = {
+  ...Object.fromEntries(archivedCards.map((c) => [c.id, c])),
   // Spawned by Golem; never offered as a deck card.
   golemite: troop(
     "golemite",
@@ -1118,6 +1132,118 @@ export const CARD_MAP = {
     { rarity: "Legendary", air: true, hitsAir: true },
   ),
 } as Record<CardId, Card>;
+// Keep stable IDs for saved decks, portraits, and recorded actions.
+const currentCopy: Partial<Record<CardId, Partial<Pick<Card, "name" | "description">>>> = {
+  "fire-spirits": {
+    name: "Fire Spirit",
+    description: "A single Spirit leaps at ground or air enemies and explodes on contact.",
+  },
+  barbarians: { description: "Five sturdy melee fighters charge into battle together." },
+  goblins: { description: "Four speedy melee attackers. Small, mean, green and very good value." },
+  skeletons: { description: "Three tiny distractions. Cycle your deck and pull enemies off course." },
+};
+const { count: armyCount, cost: armyCost } = apk.cards["skeleton-army"];
+const overrides: Partial<Record<CardId, Partial<Card>>> = {
+  ...apk.cards,
+  "goblin-gang": { ...apk.cards["goblin-gang"], radius: apk.radii["goblin-gang"] / 1000 },
+  "skeleton-army": { ...apk.cards.skeletons, count: armyCount, cost: armyCost },
+};
+const rules69Map = { ...ARCHIVED_CARD_MAP };
+for (const card of archivedCards) {
+  const stats = overrides[card.id], copy = currentCopy[card.id];
+  if (stats || copy) rules69Map[card.id] = { ...card, ...stats, ...copy };
+}
+const productionStats: Partial<Record<CardId, Partial<Card>>> = production.cards;
+const productionCopy: Partial<Record<CardId, string>> = {
+  "goblin-hut": "Calls out Spear Goblins when enemies approach. One last Spear Goblin emerges when the hut falls.",
+  "barbarian-hut": "Deploys three Barbarians per wave and one more when destroyed.",
+  tombstone: "Releases Skeletons in pairs. Four more emerge when the Tombstone breaks.",
+  "elixir-collector": "Produces elixir every 15 seconds and gives one last elixir when destroyed.",
+  witch: "Summons four Skeletons at a time and blasts groups of enemies with splash damage.",
+  "night-witch": "Summons pairs of Bats and releases one last Bat when defeated.",
+};
+// Share unchanged definitions. Replacements start from the new body so a
+// spell radius or a building lifetime cannot survive a change of card kind.
+const rules70Map = { ...rules69Map };
+for (const id of Object.keys(productionStats) as CardId[]) {
+  const card = rules69Map[id];
+  rules70Map[id] = { ...card, ...productionStats[id], description: productionCopy[id] ?? card.description };
+}
+const rules71Map: Record<CardId, Card> = {
+  ...rules70Map,
+  heal: {
+    ...spirit.card, id: "heal", name: "Heal Spirit", portrait: "heal-spirit", kind: "troop", rarity: "Rare",
+    description: "Leaps at an enemy, dealing splash damage and healing nearby friendly troops.",
+  },
+};
+const rules72Map: Record<CardId, Card> = {
+  ...rules71Map,
+  furnace: {
+    ...mobileFurnace.card, id: "furnace", name: "Furnace", portrait: "furnace-rework", kind: "troop", rarity: "Rare",
+    description: "Walks into battle, firing at air and ground enemies and sending Fire Spirits ahead.",
+  },
+};
+const rules73Map: Record<CardId, Card> = {
+  ...rules72Map,
+  "three-musketeers": {
+    ...rules72Map["three-musketeers"], ...squad.card, portrait: "three-musketeers-rework",
+    description: "Three ranged fighters who switch to a stronger melee attack against nearby ground enemies.",
+  },
+};
+// Apply the body once, preserving the cost and size of each formation.
+function withBodies(base: Record<CardId, Card>, stats: Partial<Record<CardId, Partial<Card>>>) {
+  const result = { ...base };
+  for (const id of Object.keys(stats) as CardId[]) result[id] = { ...base[id], ...stats[id] };
+  return result;
+}
+const troopStats = {
+  ...troops.cards,
+  "minion-horde": troops.cards.minions,
+  "goblin-gang": { ...apk.cards.goblins, ...apk.cards["goblin-gang"] },
+};
+const rules74Map = withBodies(rules73Map, troopStats);
+const rules75Map = withBodies(rules74Map, melee.cards);
+const rules76Map = withBodies(rules75Map, death.cards);
+const rules77Map = withBodies(rules76Map, special.cards);
+const rules78Map = withBodies(rules77Map, {
+  ...bottle.cards,
+  rage: { ...bottle.cards.rage,
+    description: "Damages enemies on impact and speeds up friendly movement, attacks and production." },
+});
+const rules79Map = withBodies(rules78Map, {
+  ...defense.cards,
+  "bomb-tower": { ...defense.cards["bomb-tower"],
+    description: "Lobs bombs at ground enemies. When destroyed, drops a timed bomb that hits air and ground targets." },
+});
+export const CARD_MAP = withBodies(rules79Map, direct.cards);
+// Preserve collection order and exclude units that can only be summoned.
+export const CARDS = archivedCards.map(card => CARD_MAP[card.id]);
+// Rules 6 changed prices and body counts before the later stat migrations.
+const originalRoster = {
+  ...ARCHIVED_CARD_MAP,
+  bomber: { ...ARCHIVED_CARD_MAP.bomber, cost: 2 },
+  goblins: { ...ARCHIVED_CARD_MAP.goblins, count: 4, description: CARD_MAP.goblins.description },
+  skeletons: { ...ARCHIVED_CARD_MAP.skeletons, count: 3, description: CARD_MAP.skeletons.description },
+};
+const rosters = indexRules<Record<CardId, Card>>(originalRoster, {
+  6: ARCHIVED_CARD_MAP,
+  [APK_CARD_RULES]: rules69Map,
+  [PRODUCTION_RULES]: rules70Map,
+  [SPIRIT_RULES]: rules71Map,
+  [FURNACE_RULES]: rules72Map,
+  [SQUAD_RULES]: rules73Map,
+  [TROOP_RULES]: rules74Map,
+  [CHARGE_RULES]: rules75Map,
+  [DEATH_RULES]: rules76Map,
+  [SPECIAL_RULES]: rules77Map,
+  [RAGE_RULES]: rules78Map,
+  [DEFENSE_RULES]: rules79Map,
+  [DIRECT_RULES]: CARD_MAP,
+});
+export function cardsForRules(version: number): Record<CardId, Card> {
+  return rosters[version] ?? CARD_MAP;
+}
+
 export const STARTER_DECK: CardId[] = [
   "knight",
   "archers",
@@ -1164,7 +1290,13 @@ export const PRESETS: { name: string; description: string; deck: CardId[] }[] =
       ],
     },
   ];
-export const cardArt = (id: CardId) =>
-  `${import.meta.env.BASE_URL}assets/cards/${id}.png`;
-export const averageCost = (deck: CardId[]) =>
-  deck.reduce((n, id) => n + CARD_MAP[id].cost, 0) / deck.length;
+export function cardArt(id: CardId, version = CURRENT_RULES) {
+  const portrait = cardsForRules(version)[id].portrait;
+  return portrait
+    ? `${import.meta.env.BASE_URL}assets/ui/cards/portrait-${portrait}.webp`
+    : `${import.meta.env.BASE_URL}assets/cards/${id}.png`;
+}
+export function averageCost(deck: readonly CardId[], version = CURRENT_RULES) {
+  const cards = cardsForRules(version);
+  return deck.reduce((n, id) => n + cards[id].cost, 0) / deck.length;
+}

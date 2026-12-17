@@ -1,5 +1,5 @@
 import * as T from "three";
-import { limitTexture, loadLimited } from "./texture";
+import { AtlasLoader, loadLimited } from "./texture";
 import { effectMaterials, spriteGeometry } from "./sprites";
 import type { SpriteData, SpriteAsset } from "./sprites";
 
@@ -7,10 +7,15 @@ export interface EffectSprite {
   mesh: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial[]>;
   name: string;
   frame: number;
+  source?: SpriteAsset;
 }
 export class EffectLibrary {
   asset: SpriteAsset | null = null;
-  constructor(private readonly textureLimit = Infinity) {}
+  readonly atlases: AtlasLoader;
+  private disposed = false;
+  constructor(private readonly textureLimit = Infinity) {
+    this.atlases = new AtlasLoader("effects", textureLimit);
+  }
   async load() {
     try {
       const response = await fetch(
@@ -18,25 +23,16 @@ export class EffectLibrary {
       );
       if (!response.ok) throw new Error("Missing native effects");
       const data: SpriteData = await response.json();
-      const loader = new T.TextureLoader();
+      if (this.disposed) return;
       const textures: T.Texture[] = [];
       await loadLimited(
         data.textures,
         Number.isFinite(this.textureLimit) ? 2 : Infinity,
         async (t, index) => {
-          textures[index] = limitTexture(
-            await loader.loadAsync(
-              `${import.meta.env.BASE_URL}assets/effects/${t.file}`,
-            ),
-            this.textureLimit,
-          );
+          if (!this.disposed) textures[index] = await this.atlases.load(t.file);
         },
       );
-      for (const texture of textures) {
-        texture.colorSpace = T.SRGBColorSpace;
-        texture.minFilter = texture.magFilter = T.LinearFilter;
-        texture.generateMipmaps = false;
-      }
+      if (this.disposed) return;
       this.asset = {
         data,
         textures,
@@ -45,20 +41,19 @@ export class EffectLibrary {
         scale: 1 / 30,
       };
     } catch (error) {
-      console.warn("Using fallback projectile artwork", error);
+      if (!this.disposed) console.warn("Using fallback projectile artwork", error);
     }
   }
-  make(name: string): EffectSprite | null {
-    const a = this.asset,
-      clip = a?.data.clips[name];
+  make(name: string, source?: SpriteAsset): EffectSprite | null {
+    const a = source ?? this.asset, clip = a?.data.clips[name];
     if (!a || !clip) return null;
     const frame = clip.frames[0];
     const mesh = new T.Mesh(spriteGeometry(a, frame), a.materials);
     mesh.renderOrder = 2;
-    return { mesh, name, frame };
+    return { mesh, name, frame, source };
   }
   frame(sprite: EffectSprite, index: number) {
-    const a = this.asset;
+    const a = sprite.source ?? this.asset;
     if (!a) return;
     const frames = a.data.clips[sprite.name].frames;
     const frame =
@@ -69,13 +64,14 @@ export class EffectLibrary {
     }
   }
   animate(sprite: EffectSprite, seconds: number, loop = false) {
-    const clip = this.asset?.data.clips[sprite.name];
+    const clip = (sprite.source ?? this.asset)?.data.clips[sprite.name];
     if (!clip) return;
     const index = Math.floor(seconds * clip.fps);
     this.frame(sprite, loop ? index % clip.frames.length : index);
   }
   destroy() {
-    this.asset?.textures.forEach((t) => t.dispose());
+    this.disposed = true;
+    this.atlases.destroy();
     this.asset?.materials.forEach((m) => m.dispose());
     this.asset?.geometry.forEach((g) => g.dispose());
     this.asset = null;

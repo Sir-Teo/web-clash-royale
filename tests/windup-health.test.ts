@@ -441,7 +441,7 @@ describe("known attacker health before a King attack", () => {
 
   it.each([
     { card: "valkyrie", distance: 2, hit: 21 },
-    { card: "bomber", distance: 4, hit: 31 },
+    { card: "bomber", distance: 4, hit: 28 },
   ] as const)("accounts for $card splash reaching the King after retargeting", ({ card, distance, hit }) => {
     const s = setup(card);
     s.attacker.y = s.king.y + distance;

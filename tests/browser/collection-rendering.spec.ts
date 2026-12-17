@@ -64,6 +64,9 @@ test("collection search, type, cost and sort reuse native artwork within their d
       card,
       svg: card.querySelector(".native-card-art > svg"),
     }));
+    // Every visible card uses its own portrait but shares the frame filters.
+    const filters = grid.querySelectorAll("filter").length;
+    if (filters >= refs.length * 2) throw new Error("Duplicated card frame filters");
     let rebuilds = 0;
     const collect = (records: MutationRecord[]) => {
       for (const record of records)
@@ -93,6 +96,15 @@ test("collection search, type, cost and sort reuse native artwork within their d
   ] as const) {
     await search.fill(query);
     await expect(search).toBeFocused();
+    if (count) {
+      const sharedFilter = await page.locator("#collection-grid").evaluate(grid => {
+        const group = grid.querySelector(".native-card-art g[filter]");
+        const id = group?.getAttribute("filter")?.match(/#([^)]+)/)?.[1];
+        const filter = id && document.getElementById(id);
+        return !!filter && !grid.contains(filter);
+      });
+      expect(sharedFilter).toBe(true);
+    }
     await expect(page.locator("[data-collection]")).toHaveCount(count);
     await expect(page.locator("#collection-results")).toHaveText(
       `Showing ${count} of ${CARDS.length} cards.`,

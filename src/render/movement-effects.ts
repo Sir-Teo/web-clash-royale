@@ -39,6 +39,7 @@ export class NativeMovementEffects {
     entities: readonly Entity[],
     seed: number,
     now: number,
+    version?: number,
   ): MovementBurst[] {
     let bursts: MovementBurst[] | null = null;
     const epoch = ++this.epoch;
@@ -58,7 +59,7 @@ export class NativeMovementEffects {
           carried: 0,
           step: 0,
           charge: 0,
-          progress: chargeProgress(entity),
+          progress: chargeProgress(entity, version),
           seen: epoch,
         });
         continue;
@@ -87,12 +88,12 @@ export class NativeMovementEffects {
         distance <= Math.max(2.5, elapsed * 4);
       // Progress is normalized across current distance and historical timers.
       // A coalesced peer frame interpolates the cue along the movement path.
-      const progress = chargeProgress(entity);
+      const progress = chargeProgress(entity, version);
       if (
         chargeTravel &&
         (previous.progress < 1 ||
           (entity.chargeDistance === undefined && previous.progress === 1)) &&
-        isCharging(entity)
+        isCharging(entity, version)
       ) {
         const charge = chargeEffect(entity.card);
         if (charge) {

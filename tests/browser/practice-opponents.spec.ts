@@ -1,3 +1,4 @@
+import { CURRENT_RULES } from "../../src/game/match-pacing";
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import sharp from "sharp";
 import {
@@ -589,7 +590,7 @@ test("starts the selected practice, saves reward-free replays and repeats the sa
       opponentType: "ai",
       playerName: before.name,
       replay: {
-        version: 66,
+        version: CURRENT_RULES,
         rulesFamily: "origin",
         mode: "training",
         deck: before.decks[0],

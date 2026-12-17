@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { csvRows } from "../scripts/lib/csv.mjs";
-import { CARD_MAP, LEGACY_BALLOON_STATS } from "../src/game/cards";
+import { cardsForRules, LEGACY_BALLOON_STATS } from "../src/game/cards";
 import { Battle, STEP } from "../src/game/engine";
 import type { Replay } from "../src/game/engine";
 
@@ -10,7 +10,7 @@ const source = csvRows(readFileSync("reference/logic/characters.csv", "utf8"))
 
 describe("archived Balloon main attack", () => {
   it("uses the source movement speed, bomb damage, reach and three-second hit interval", () => {
-    expect(CARD_MAP.balloon).toMatchObject({
+    expect(cardsForRules(75).balloon).toMatchObject({
       speed: Number(source.Speed) / 60,
       damage: Math.round(Number(source.Damage) * 1.1 ** 5),
       range: Number(source.Range) / 1000,
@@ -28,7 +28,7 @@ describe("archived Balloon main attack", () => {
       battle.players.blue.elixir = 10;
       expect(battle.play("blue", 0, 4, 22).ok).toBe(true);
       const balloon = battle.entities.find((entity) => entity.card === "balloon")!;
-      const stats = version >= 10 ? CARD_MAP.balloon : LEGACY_BALLOON_STATS;
+      const stats = version >= 10 ? cardsForRules(version).balloon : LEGACY_BALLOON_STATS;
       expect(balloon).toMatchObject({
         damage: stats.damage, range: stats.range, interval: stats.interval,
       });

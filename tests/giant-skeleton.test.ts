@@ -1,3 +1,4 @@
+import { stageCard } from "./fixtures/hand";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -27,9 +28,9 @@ function game() {
   return { battle, skeleton };
 }
 function opponent(battle: Battle, card: CardId, team: Team, x: number, y: number) {
-  battle.players[team].hand[0] = card;
+  const slot = stageCard(battle, team, card);
   battle.players[team].elixir = 10;
-  expect(battle.play(team, 0, x, team === "blue" ? 22 : 10).ok).toBe(true);
+  expect(battle.play(team, slot, x, team === "blue" ? 22 : 10).ok).toBe(true);
   const target = battle.entities.filter((e) => e.team === team && e.card === card).at(-1)!;
   Object.assign(target, { x, y, deploy: 0, active: false, speed: 0,
     hp: 10000, maxHp: 10000 });
@@ -79,11 +80,11 @@ describe("archived Giant Skeleton", () => {
 
   it("drops a visible bomb before ground-and-air splash and pushback", () => {
     expect(CARD_MAP["giant-skeleton"]).toMatchObject({
-      cost: 6, hp: 3221, damage: 209, speed: 1,
-      range: 0.8, interval: 1.5, rarity: "Epic",
+      cost: 6, hp: 3361, damage: 276, speed: 1,
+      range: 0.8, interval: 1.3, rarity: "Epic",
     });
     expect(combatTraits({ card: "giant-skeleton" })).toMatchObject({
-      source: "GiantSkeleton", windup: 0.5,
+      source: "GiantSkeleton", windup: 0.3,
       sight: 5, ignoresKnockback: true,
     });
     const { battle, skeleton } = game();
@@ -95,7 +96,7 @@ describe("archived Giant Skeleton", () => {
     damage(battle, skeleton, 1);
     const bomb = battle.projectiles.find((p) => p.style === "giant-skeleton-bomb")!;
     expect(bomb).toMatchObject({ remaining: 3, duration: 3,
-      damage: 1160, splash: 3, air: true, knockback: 1.8,
+      damage: 688, splash: 3, air: true, knockback: 1.8,
       x: 4, y: 21 });
     expect(ground.hp).toBe(10000);
     expect(air.hp).toBe(10000);
@@ -105,8 +106,8 @@ describe("archived Giant Skeleton", () => {
     expect(ground.hp).toBe(10000);
     expect(battle.projectiles.some((p) => p.id === bomb.id)).toBe(true);
     battle.step();
-    expect(ground.hp).toBe(8840);
-    expect(air.hp).toBe(8840);
+    expect(ground.hp).toBe(9312);
+    expect(air.hp).toBe(9312);
     expect(distant.hp).toBe(10000);
     expect(ally.hp).toBe(10000);
     expect(ground.y).toBeLessThan(20);

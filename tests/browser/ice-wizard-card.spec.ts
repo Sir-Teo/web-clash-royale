@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { CARDS, STARTER_DECK } from "../../src/game/cards";
-import { expectedAnimations, expectedEffects } from "./native-assets";
+import { expectedEffects, waitForMatchArt } from "./native-assets";
 
 const deck = ["ice-wizard", ...STARTER_DECK.filter((id) => id !== "arrows")];
 
@@ -17,8 +17,7 @@ test("Ice Wizard can be selected and deployed from the real hand on desktop and 
   const state = () => page.evaluate(() => (window as any).__arena?.state);
   await expect.poll(async () => (await state())?.loadedCards, { timeout: 60000 })
     .toBe(CARDS.length);
-  await expect.poll(async () => (await state()).loadedAnimations, { timeout: 60000 })
-    .toBe(expectedAnimations);
+  await waitForMatchArt(page);
   await page.locator('#deck-preview [data-card-info="ice-wizard"]').click();
   await expect(page.locator(".detail-art.native-card-ready text"))
     .toHaveText(["3", "Ice Wizard", "Level 11"]);

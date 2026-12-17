@@ -37,16 +37,16 @@ test("Mortar placement marks its blind spot and clears it when hidden or switchi
   const initial = await state();
   expect(initial.placement).toMatchObject({
     card: "mortar",
-    minimumRange: 5.1,
+    minimumRange: 4.1,
     maximumRange: 12.1,
     valid: true,
     count: 1,
   });
-  expect(initial.inner).toBeLessThan(5.1);
-  expect(initial.outer).toBeGreaterThan(5.1);
+  expect(initial.inner).toBeLessThan(4.1);
+  expect(initial.outer).toBeGreaterThan(4.1);
   expect(initial.color).toBe(0xffcf78);
   await expect(page.locator(".placement-feedback")).toContainText(
-    "Blind spot radius: 5.1 tiles",
+    "Blind spot radius: 4.1 tiles",
   );
   const label = await page.locator(".placement-feedback").boundingBox();
   expect(label!.x).toBeGreaterThanOrEqual(0);
@@ -60,7 +60,7 @@ test("Mortar placement marks its blind spot and clears it when hidden or switchi
   await page.locator("#preview-invalid").click();
   await expect.poll(async () => (await state()).color).toBe(0xff536a);
   expect((await state()).placement).toMatchObject({
-    minimumRange: 5.1,
+    minimumRange: 4.1,
     valid: false,
   });
   await expect(page.locator(".placement-feedback")).toHaveText(
@@ -85,7 +85,7 @@ test("Mortar placement marks its blind spot and clears it when hidden or switchi
   await page.locator("#death-card").selectOption("mortar");
   await page.locator("#preview-formation").click();
   await expect.poll(async () => (await state()).visible).toBe(true);
-  expect((await state()).placement?.minimumRange).toBe(5.1);
+  expect((await state()).placement?.minimumRange).toBe(4.1);
   if (info.project.name !== "desktop") {
     await page.setViewportSize({ width: 844, height: 390 });
     await expect.poll(async () => (await state()).visible).toBe(true);

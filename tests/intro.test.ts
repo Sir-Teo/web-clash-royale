@@ -74,8 +74,8 @@ describe("native battle opening", () => {
     expect(clock.active).toBe(true);
     expect(battle.time).toBe(0);
     expect(battle.actions).toHaveLength(0);
-    expect(battle.players.blue.elixir).toBe(5);
-    expect(battle.players.red.elixir).toBe(5);
+    expect(battle.players.blue.elixir).toBe(6);
+    expect(battle.players.red.elixir).toBe(6);
     expect(clock.advance(STEP)).toBeCloseTo(STEP, 10);
     battle.step();
     expect(battle.time).toBe(STEP);

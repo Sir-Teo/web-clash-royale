@@ -31,12 +31,12 @@ if (output.some((p) => p.startsWith(sceneryDir))) {
   }
 }
 // Archived exports remain available online and to asset importers; only the
-// two images referenced by the lobby and the composed scenery ship offline.
+// images referenced by the lobby and the composed scenery ship offline.
 const files = output.filter((path) => {
   if (path.startsWith(sceneryDir)) return sceneryFiles.has(path);
   if (path.startsWith("dist/assets/sprites/")) return false;
   if (path.startsWith("dist/assets/arenas/"))
-    return path === "dist/assets/arenas/arena2.png";
+    return /^dist\/assets\/arenas\/arena[12]\.png$/.test(path);
   if (path.startsWith("dist/assets/characters/"))
     return path === "dist/assets/characters/knight.png";
   return true;

@@ -1,3 +1,5 @@
+import death from "./apk-death-settings.json" with { type: "json" };
+import { CURRENT_RULES, FURNACE_RULES, DEATH_RULES } from "./match-pacing";
 import type { Entity } from "./engine";
 import { attackRadius } from "./attack-range";
 import { combatTraits } from "./combat";
@@ -39,15 +41,19 @@ const PROFILE_BY_CARD: Record<string, PrimaryViewerProfile> = Object.create(null
 for (const [key, traits] of Object.entries(combatData as Record<string, { source: string }>)) {
   PROFILE_BY_CARD[key] = PROFILES[traits.source];
 }
+PROFILE_BY_CARD.heal = PROFILE_BY_CARD["ice-spirit"];
+const LIVE_PROFILES: Record<string, PrimaryViewerProfile> = { ...PROFILE_BY_CARD, ...death.sight };
 const KING_PROFILE = PROFILE_BY_CARD["king-tower"];
 const PRINCESS_PROFILE = PROFILE_BY_CARD["princess-tower"];
 
 export function primaryViewerProfile(
   viewer: Pick<Entity, "card" | "king">,
+  version = CURRENT_RULES,
 ): PrimaryViewerProfile {
+  if (viewer.card === "furnace" && version >= FURNACE_RULES) return PROFILE_BY_CARD.musketeer;
   if (viewer.card === "tower")
     return viewer.king ? KING_PROFILE : PRINCESS_PROFILE;
-  return PROFILE_BY_CARD[viewer.card] ?? PROFILES[combatTraits(viewer).source];
+  return (version >= DEATH_RULES ? LIVE_PROFILES : PROFILE_BY_CARD)[viewer.card] ?? PROFILES[combatTraits(viewer, version).source];
 }
 
 export function primaryCandidateVisibleWithScore(

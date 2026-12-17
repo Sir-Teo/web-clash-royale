@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { csvRows } from "../scripts/lib/csv.mjs";
-import { CARD_MAP, LEGACY_CARD_SPLASH } from "../src/game/cards";
+import { ARCHIVED_CARD_MAP, LEGACY_CARD_SPLASH } from "../src/game/cards";
 import { Battle, STEP } from "../src/game/engine";
 import type { Replay } from "../src/game/engine";
 
@@ -33,7 +33,7 @@ describe("archived troop splash radii", () => {
       const raw = Number(character.AreaDamageRadius) ||
         Number(projectiles[character.Projectile].Radius);
       expect(projected[id], id).toBe(raw / 1000);
-      expect(CARD_MAP[id].splash, id).toBe(projected[id]);
+      expect(ARCHIVED_CARD_MAP[id].splash, id).toBe(projected[id]);
     }
   });
 
@@ -42,7 +42,7 @@ describe("archived troop splash radii", () => {
   }) => {
     const base = new Battle({ seed: 143, ai: false });
     for (const version of [1, 13, 14, 15, 16] as const) {
-      const battle = version === 16 ? base : new Battle({
+      const battle = new Battle({
         replay: { ...base.exportReplay(), version } as Replay,
       });
       for (const tower of battle.entities) tower.active = false;

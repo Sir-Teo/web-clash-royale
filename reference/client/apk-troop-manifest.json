@@ -1,0 +1,84 @@
+{
+  "version": "17.456.261206",
+  "split": "install_time_asset_pack.apk",
+  "fingerprintSha256": "d932955e24f2f9693abddc7864c2a4ebe5b932c47b0335982f11b95ad76b1e69",
+  "tables": {
+    "csv_logic/rarities.csv": {
+      "fingerprint": "b5b5d6b58b00f7070e8f5709ce0a99a5ad9b038b",
+      "decodedSha256": "33a3d7c8d8f6a2a050b5517da645ec7a331439fe46fe14f34534f6747db92dc6"
+    },
+    "csv_logic/spells_characters_base.csv": {
+      "fingerprint": "e70a62a2a91224e3b2b1edff03e29956760484fd",
+      "decodedSha256": "c407534e77c20dfae514e1b5afe1a860d86f5c3245303414ade58d5479fba3ea"
+    },
+    "csv_logic/characters/archer.toml": {
+      "fingerprint": "d531c3d00fae6b64ef0a90d17a2b36e4c24e1404",
+      "decodedSha256": "9b52cac5ac74edbe5e296a097e5c5eb0a7c5dd59f2f16264106aa2f51375acfd"
+    },
+    "csv_logic/characters/babydragon.toml": {
+      "fingerprint": "34c3baeb887bcf001ab0c3b4c20dc2f757bf840c",
+      "decodedSha256": "f61c7f5dde295dd77302575907112e0e2edcdb81ec1d58b69f34d35692dba849"
+    },
+    "csv_logic/characters/bat.toml": {
+      "fingerprint": "7971f2835dcc2a117a417be49d1510c3bd407aae",
+      "decodedSha256": "f847cd2606b1ab6624ba2d790e74c0dfc1355a8c0e04a17c576d705b76c66211"
+    },
+    "csv_logic/characters/blowdartgoblin.toml": {
+      "fingerprint": "5f28f2f9bad8b4b6ec72c4ba7e99857cbe38272d",
+      "decodedSha256": "ce57fbc9742f62c2446e7974e7078d91597db1fa3f7b1c0f0085a9de426949df"
+    },
+    "csv_logic/characters/angrybarbarian.toml": {
+      "fingerprint": "9f3562fe1196b660579606cdba3c9bff2b9e154c",
+      "decodedSha256": "0b3e818f183ace03735e196517eecb837e6d6356ae1015f9e863984af2b90e22"
+    },
+    "csv_logic/characters/giant.toml": {
+      "fingerprint": "7f1d9e08919ec4ec854f0bb29dfe862f5572ae54",
+      "decodedSha256": "b907fa152a0afebae046aa5051ca9c5d02bbc730fa316c7bd0e7c9c9c8b42b0f"
+    },
+    "csv_logic/characters/hogrider.toml": {
+      "fingerprint": "7a03954f223bf08e452e51f0bbd37316620379fc",
+      "decodedSha256": "5ddd3691fbba7be98409ecb15e59125a90b52d9ccf5af5c0dd6910f40debbf94"
+    },
+    "csv_logic/characters/knight.toml": {
+      "fingerprint": "8e108d0d0a5016211f184e7669335bce2c521bbb",
+      "decodedSha256": "cfe2740944a450737dee9a0eaf7d706ba4b10ca9405006432af3580813974b4f"
+    },
+    "csv_logic/characters/megaminion.toml": {
+      "fingerprint": "133bfed8343f361a6e533281907d261f3d945d5e",
+      "decodedSha256": "754ad00cd0a90366b13b282950aa07d069d809418a7b98658c4bec0db65b6655"
+    },
+    "csv_logic/characters/minipekka.toml": {
+      "fingerprint": "b21ca6935ee5ecd1569a43ec58720db7ca300e17",
+      "decodedSha256": "4aaad7aa8c819a706cd38743aa8bbf471cd48e8a4e93a56144033a977d8a2b9b"
+    },
+    "csv_logic/characters/minion.toml": {
+      "fingerprint": "bc45ed02d9f6e7628db3cb5f2b5a62c9f1b96478",
+      "decodedSha256": "8b8961f4fbd27bb2c6ca8108089e90ca52a6765bb55dffceaa558556b2157b45"
+    },
+    "csv_logic/characters/musketeer.toml": {
+      "fingerprint": "7180084f1c34d2bb341e519b77977a0e1e4cf491",
+      "decodedSha256": "4699e9f28c3b0ac8b286ab19dcd0b0085574ab2292196d3a7b68ab1214c7f386"
+    },
+    "csv_logic/characters/pekka.toml": {
+      "fingerprint": "3334f6a39fc02147cf935041c11945fc9241461b",
+      "decodedSha256": "88464f2779a3651fbaffc45a3f669c83c18ad2d74aae6dffa0ab4e0f958a1229"
+    },
+    "csv_logic/characters/princess.toml": {
+      "fingerprint": "ce346595aec9416b30c3b438514b773e9a743c84",
+      "decodedSha256": "ade2c6ec43035159d48e40dceb11dea06909c31b547c4216b4908a1cbf97d72b"
+    },
+    "csv_logic/characters/royalgiant.toml": {
+      "fingerprint": "f10f31c74ed43a9eb3b0b28c29273d7340e4ca62",
+      "decodedSha256": "146a187b8463be531fadee55ac376967bd79224e13fa23cbb046944e6daf293f"
+    },
+    "csv_logic/characters/valkyrie.toml": {
+      "fingerprint": "25816f54fc5703a0d2cf806ecb2e87428040a02f",
+      "decodedSha256": "a3e577c737313a8c562e2738520cf515bcf600f43377893b49fc75fc71299338"
+    },
+    "csv_logic/characters/wizard.toml": {
+      "fingerprint": "eb325d50e81aafabedb8d43eafcaee864f5be790",
+      "decodedSha256": "cfc6d65431e1bd7554059d0a389272c1e4ed54040dcdc3c0cbc6ca55742b1b6d"
+    }
+  },
+  "settingsSha256": "b43b25e603e6578ec5cc343342ef29f3009d2f43ea0c4633f6f9c5927b9e0eea"
+}

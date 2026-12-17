@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { expectedEffects } from "./native-assets";
 
-test("three Fire Spirits splash ground and air with native projectiles and particles", async ({ page }, info) => {
+test("one Fire Spirit splashes ground and air with native projectiles and particles", async ({ page }, info) => {
   test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -19,15 +19,15 @@ test("three Fire Spirits splash ground and air with native projectiles and parti
     await page.locator("#step").click();
     await expect.poll(async () => (await state()).time).toBeGreaterThan(before + 0.099);
   };
-  await expect.poll(async () => (await spirits()).alive).toBe(3);
+  await expect.poll(async () => (await spirits()).alive).toBe(1);
   for (let i = 0; i < 40 && !(await spirits()).shots.length; i++) await step();
   const flight = await spirits();
   expect(flight.shots.length).toBeGreaterThan(0);
   expect(flight.visuals.length).toBeGreaterThan(0);
   await page.screenshot({ path: info.outputPath("fire-spirits-projectile.png"), fullPage: true });
-  for (let i = 0; i < 40 && (await spirits()).hits < 3; i++) await step();
+  for (let i = 0; i < 40 && (await spirits()).hits < 1; i++) await step();
   const impact = await spirits();
-  expect(impact.hits).toBe(3);
+  expect(impact.hits).toBe(1);
   expect(impact.alive).toBe(0);
   expect(impact.targets.find((target: any) => !target.air)?.hp).toBeLessThan(10000);
   expect(impact.targets.some((target: any) => target.air && target.hp < 10000))

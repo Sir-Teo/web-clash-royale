@@ -106,7 +106,7 @@ describe("stable spell approach paths", () => {
         "rocket",
         caster,
         s.battle.entities,
-        [],
+        s.battle.projectiles,
         s.battle.areas,
       )!;
       expect(point).toBeDefined();
@@ -129,7 +129,7 @@ describe("stable spell approach paths", () => {
       const s = setup("hog-rider", caster),
         control = setup("hog-rider", caster);
       for (const b of [s, control]) {
-        b.body.y = caster === "red" ? 12 : 20;
+        b.body.y = caster === "red" ? 14 : 18;
         b.body.hp = CARD_MAP.fireball.damage;
         b.cast("rage", b.team);
       }
@@ -138,7 +138,7 @@ describe("stable spell approach paths", () => {
         "fireball",
         caster,
         s.battle.entities,
-        [],
+        s.battle.projectiles,
         s.battle.areas,
       )!;
       expect(point).toBeDefined();
@@ -188,7 +188,7 @@ describe("stable spell approach paths", () => {
     (card) => {
       const s = setup(card),
         b = s.battle;
-      const initial = card === "balloon" ? 20 : 13;
+      const initial = card === "balloon" ? 20 : 15;
       s.body.y = initial;
       s.body.deploy = 2.4;
       const spell = card === "balloon" ? "rocket" : "fireball";
@@ -369,7 +369,7 @@ describe("stable spell approach paths", () => {
   it("leads Fireball on the ordinary AI timer while the defending Princess arrow is in flight", () => {
     const s = setup("hog-rider"),
       b = s.battle;
-    Object.assign(s.body, { y: 13, deploy: 2.4, hp: CARD_MAP.fireball.damage });
+    Object.assign(s.body, { y: 15, deploy: 2.4, hp: CARD_MAP.fireball.damage });
     (b as unknown as { ai: boolean }).ai = true;
     while (b.tick < 73) b.step();
     s.cast("rage", s.team);
@@ -407,7 +407,7 @@ describe("stable spell approach paths", () => {
     while (b.tick < 180) b.step();
     const actions = b.actions.filter((a) => a.team === "red");
     expect(actions.map((a) => [a.card, a.tick])).toEqual([["fireball", 74]]);
-    expect(actions[0].y).toBeLessThan(11);
+    expect(actions[0].y).toBeLessThan(13);
     expect(s.body.hp).toBe(0);
     expect(s.target.hp).toBe(s.target.maxHp);
   });

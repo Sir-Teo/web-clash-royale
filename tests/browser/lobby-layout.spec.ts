@@ -19,6 +19,7 @@ const primary = [
 
 type ArenaState = {
   renderedFrames: number;
+  frameLoopRunning: boolean;
   renderPending: boolean;
   intro: { blocking: boolean };
   time: number;
@@ -97,7 +98,6 @@ const measureLobby = (page: Page) =>
         const el = document.querySelector(selector)!;
         const { x, y, width, height, bottom, right } =
           el.getBoundingClientRect();
-        if (selector === ".avatar" && !width) return [];
         const points = [
           [x + width / 2, y + height / 2],
           [x + width / 2, y + 3],
@@ -146,7 +146,7 @@ const measureLobby = (page: Page) =>
         ),
       };
     },
-    [...primary, ".avatar"],
+    [...primary, ".player-card"],
   );
 
 test.use({ serviceWorkers: "block", reducedMotion: "reduce" });
@@ -321,4 +321,43 @@ test("the first-fold battle action launches a match and restores the lobby after
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await resize(page, portrait);
   await expect.poll(() => measureLobby(page)).toEqual(initial);
+});
+
+test("the stadium, rewards and live preview share the phone lobby", async ({
+  page,
+}, info) => {
+  await openLobby(page, portrait);
+  const preview = page.getByRole("button", { name: "Show battlefield" });
+  const touch = Boolean(info.project.use.hasTouch);
+  const dock = (await page.locator(".primary-nav").boundingBox())!;
+  const slots = (await page.locator("#chest-slots").boundingBox())!;
+  expect(slots.y + slots.height).toBeLessThan(dock.y);
+  await expect(preview.locator("image")).toBeVisible();
+  const art = await preview.locator("image").getAttribute("href");
+  expect(
+    await page.evaluate(async (url) => {
+      const image = new Image();
+      image.src = url!;
+      await image.decode();
+      return image.naturalWidth;
+    }, art),
+  ).toBeGreaterThan(0);
+  await expect
+    .poll(async () => (await state(page))?.frameLoopRunning)
+    .toBe(false);
+  await activate(page, ".arena-preview", touch);
+  await expect(preview).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#arena-canvas")).toHaveCSS("opacity", "1");
+  const frames = (await state(page))!.renderedFrames;
+  await expect
+    .poll(async () => (await state(page))?.renderedFrames)
+    .toBeGreaterThan(frames);
+  await activate(page, ".arena-preview", touch);
+  await expect(preview).toHaveAttribute("aria-pressed", "false");
+  await expect
+    .poll(async () => (await state(page))?.frameLoopRunning)
+    .toBe(false);
+  await page.locator("#edit-deck").scrollIntoViewIfNeeded();
+  await activate(page, '[data-nav="battle"]', touch);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
 });

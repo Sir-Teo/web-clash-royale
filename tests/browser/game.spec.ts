@@ -1,4 +1,4 @@
-import { expectedBuildings, expectedEffects } from "./native-assets";
+import { expectedEffects, waitForMatchArt } from "./native-assets";
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { CARDS } from "../../src/game/cards";
@@ -124,12 +124,7 @@ test("deck changes persist, battle deploys, pause and replay work", async ({
       { timeout: 30000 },
     )
     .toBe(expectedEffects);
-  await expect
-    .poll(
-      () => page.evaluate(() => (window as any).__arena.state.loadedBuildings),
-      { timeout: 30000 },
-    )
-    .toBe(expectedBuildings);
+  await waitForMatchArt(page);
   await expect
     .poll(
       () =>

@@ -1,3 +1,8 @@
 {
+  "drawCooldownMs": {
+    "normal": 2000,
+    "boosted": 1000,
+    "overtime": 1000
+  },
   "kingActivationSeconds": 3.3
 }

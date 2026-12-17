@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { expectedEffects } from "./native-assets";
 
-test("Night Witch summons native Bats and releases four after defeat", async ({ page }, info) => {
+test("Night Witch summons native Bats and releases one after defeat", async ({ page }, info) => {
   test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -17,7 +17,7 @@ test("Night Witch summons native Bats and releases four after defeat", async ({ 
   };
   await expect.poll(async () => (await data()).alive).toBe(true);
   expect((await data()).bats).toHaveLength(0);
-  await advance();
+  await advance(true);
   expect((await data()).bats).toHaveLength(2);
   expect((await data()).summons).toBe(1);
   expect((await data()).summonCues).toBe(1);
@@ -29,7 +29,7 @@ test("Night Witch summons native Bats and releases four after defeat", async ({ 
   for (let i = 0; i < 30 && (await data()).alive; i++) await advance();
   const after = await data();
   expect(after.alive).toBe(false);
-  expect(after.bats.filter((bat: any) => !prior.has(bat.id))).toHaveLength(4);
+  expect(after.bats.filter((bat: any) => !prior.has(bat.id))).toHaveLength(1);
   expect(after.deathCues).toBe(1);
   await page.screenshot({ path: info.outputPath("night-witch-death-bats.png"), fullPage: true });
   expect(errors).toEqual([]);

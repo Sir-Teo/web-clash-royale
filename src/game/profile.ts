@@ -1,7 +1,6 @@
-import { isPlayableCard } from "./playable-cards";
+import { isPlayableCard, validDeck } from "./playable-cards";
 import { CARDS, STARTER_DECK } from "./cards";
-import { COMBAT_STEP } from "./combat";
-import { battleEndTime, validMatchPacing } from "./match-pacing";
+import { matchTimeline, CURRENT_RULES, validMatchPacing } from "./match-pacing";
 import type { CardId } from "./cards";
 import type { Battle, Mode, Replay } from "./engine";
 export interface RecordEntry {
@@ -78,11 +77,7 @@ const base = (): Profile => ({
   emotesMuted: false,
   seenTutorial: false,
 });
-export const validDeck = (a: unknown): a is CardId[] =>
-  Array.isArray(a) &&
-  a.length === 8 &&
-  new Set(a).size === 8 &&
-  a.every(isPlayableCard);
+export { validDeck };
 export function normalizePlayerName(value: string) {
   const name = value.replace(/[\u0000-\u001f\u007f]/g, "").trim();
   // Keep the existing code-unit limit without cutting a surrogate pair.
@@ -137,13 +132,13 @@ export function validRecordEntry(value: unknown): value is RecordEntry {
       r.replay.rulesFamily === "origin") &&
     Number.isInteger(r.replay?.version) &&
     r.replay.version >= 1 &&
-    r.replay.version <= 66 &&
+    r.replay.version <= CURRENT_RULES &&
     Number.isSafeInteger(r.replay.seed) &&
     r.replay.mode === r.mode &&
     validMatchPacing(r.replay.pacing, r.replay.mode, r.replay.version) &&
     Number.isInteger(r.replay.duration) &&
     r.replay.duration >= 0 &&
-    r.replay.duration <= Math.round(battleEndTime(r.replay.pacing) / COMBAT_STEP) &&
+    r.replay.duration <= matchTimeline(r.replay.mode, r.replay.pacing, r.replay.version).endTick &&
     validDeck(r.replay.deck) &&
     validDeck(r.replay.enemyDeck) &&
     Array.isArray(r.replay.actions) &&

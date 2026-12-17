@@ -21,7 +21,7 @@ it("pins the source tables and native capture used by summoner profiles", () => 
     "c5c6b06925a422c5933614541adbb197605e189f8537de3c163217d118b14746",
   );
   expect(summonProfile("knight")).toBeUndefined();
-  expect(summonCycle(summonProfile("witch")!)).toBe(7.5);
+  expect(summonCycle(summonProfile("witch", 21)!)).toBe(7.5);
 });
 
 describe.each(trace.cases)(
@@ -37,7 +37,7 @@ describe.each(trace.cases)(
         pause: sample.pauseMs / 1000,
       };
       if (!sample.name.startsWith("witch-"))
-        expect(summonProfile(sample.name)).toMatchObject({
+        expect(summonProfile(sample.name, 21)).toMatchObject({
           start: profile.start,
           interval: profile.interval,
           count: profile.count,

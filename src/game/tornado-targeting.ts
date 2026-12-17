@@ -1,3 +1,4 @@
+import { CURRENT_RULES } from "./match-pacing";
 import { CARD_MAP } from "./cards";
 import { aiBodyValue } from "./ai-body-value";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
@@ -28,6 +29,7 @@ export function tornadoSpellTarget(
   cost = CARD_MAP.tornado.cost,
   kingDefense?: KingDefense,
   finisher?: MatchFinisher,
+  rulesVersion = CURRENT_RULES,
 ): SpellTarget | undefined {
   const enemies = entities.filter(
     (e) =>
@@ -88,7 +90,7 @@ export function tornadoSpellTarget(
         a.remaining > 0.5 &&
         spellContains(a, e, a.radius + e.radius),
     );
-    const bodyValue = aiBodyValue(e);
+    const bodyValue = aiBodyValue(e, rulesVersion);
     const nearTower = [...towers].sort(
       (a, b) => distance(e, a) - distance(e, b),
     )[0];

@@ -1,3 +1,4 @@
+import { CURRENT_RULES } from "../src/game/match-pacing";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -61,7 +62,7 @@ it("pins native distance charge fields and the retained static dataflow", async 
     ["battle-ram", "BattleRam"],
   ] as const) {
     const row = rows.find((r: any) => r.Name === name)!;
-    expect(chargeRange(card)).toBe(Number(row.ChargeRange) / 100);
+    expect(chargeRange(card, 17)).toBe(Number(row.ChargeRange) / 100);
     expect(Number(row.ChargeSpeedMultiplier)).toBe(200);
   }
   const trace = JSON.parse(
@@ -83,9 +84,9 @@ describe.each(chargers)("distance charge: %s", (card) => {
     (team) => {
       for (const [rage, slow, factor] of [
         [false, false, 1],
-        [true, false, 1.35],
+        [true, false, 1.30],
         [false, true, 0.65],
-        [true, true, 1.35 * 0.65],
+        [true, true, 1.30 * 0.65],
       ] as const) {
         const { battle, actor } = setup(card, team);
         actor.rage = rage ? { remaining: 100 } : undefined;
@@ -125,16 +126,21 @@ describe.each(chargers)("distance charge: %s", (card) => {
     const { battle, actor } = setup(card);
     const target = battle.entities.find((e) => e.team === "red" && !e.king)!;
     Object.assign(target, { x: 4, y: 22, hp: 10000, maxHp: 10000 });
-    actor.chargeDistance = chargeRange(card);
-    battle.step();
-    expect(actor.pendingAttack?.damage).toBe(
-      card === "prince" ? actor.damage * 2 : card === "dark-prince" ? 467 : 610,
-    );
-    expect(actor.chargeDistance).toBe(0);
-    actor.chargeDistance = chargeRange(card);
+    // Zap travels for five ticks. Stage it just before windup so even the
+    // ram's 50 ms strike can be interrupted on the next tick.
+    actor.active = false;
     battle.players.red.hand[0] = "zap";
     battle.players.red.elixir = 10;
     expect(battle.play("red", 0, actor.x, actor.y).ok).toBe(true);
+    for (let i = 0; i < 3; i++) battle.step();
+    actor.active = true;
+    actor.chargeDistance = chargeRange(card);
+    battle.step();
+    expect(actor.pendingAttack?.damage).toBe(
+      card === "prince" ? 783 : card === "dark-prince" ? 532 : 573,
+    );
+    expect(actor.chargeDistance).toBe(0);
+    actor.chargeDistance = chargeRange(card);
     for (let i = 0; i < 6; i++) battle.step();
     expect(actor.stun).toBeGreaterThan(0);
     expect(actor.pendingAttack).toBeUndefined();
@@ -241,7 +247,7 @@ it("leads a Battle Ram through a distance charge and modifier expiry without mut
   // Continuous planning may cross the charge boundary within a simulation step.
   expect(point.x).toBeLessThan(actor.x);
   expect(Math.hypot(point.x - mover.x, point.y - mover.y)).toBeLessThan(
-    actor.speed * 2 * 1.35 * STEP,
+    actor.speed * 2 * 1.30 * STEP,
   );
   expect(actor).toEqual(before);
 });
@@ -285,7 +291,7 @@ it("records and reconstructs a complete current match with all three chargers", 
   expect(live.winner).toBeTruthy();
   expect([...seen]).toEqual(expect.arrayContaining([...chargers]));
   const record = live.exportReplay();
-  expect(record.version).toBe(66);
+  expect(record.version).toBe(CURRENT_RULES);
   const replay = new Battle({ replay: record });
   for (const checkpoint of checkpoints) {
     while (replay.tick < checkpoint.tick && !replay.winner) replay.step();

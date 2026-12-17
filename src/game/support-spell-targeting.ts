@@ -1,6 +1,7 @@
+import { CURRENT_RULES } from "./match-pacing";
 import { attackReach, minimumAttackDistance } from "./attack-range";
 import { aiBodyValue } from "./ai-body-value";
-import { CARD_MAP } from "./cards";
+import { CARD_MAP, cardsForRules } from "./cards";
 import { combatTraits, HEAL_PER_TICK } from "./combat";
 import { clonePosition, cloneShield } from "./deployment";
 import { freezeCastComplete, freezeTargetWasHit } from "./freeze";
@@ -8,7 +9,7 @@ import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
 import heal from "./heal-data.json" with { type: "json" };
 import clone from "./clone-data.json" with { type: "json" };
 import poison from "./poison-data.json" with { type: "json" };
-import bowler from "./bowler-data.json" with { type: "json" };
+import { specialAttacks } from "./special-attacks";
 import {
   hiddenSpellTarget,
   spellCandidatePoints,
@@ -78,6 +79,7 @@ function healValue(
   enemies: readonly Entity[],
   areas: readonly AreaEffect[],
   projectiles: readonly Projectile[],
+  rulesVersion: number,
 ): number {
   const missing = entity.maxHp - entity.hp;
   if (missing <= 0) return 0;
@@ -119,7 +121,7 @@ function healValue(
     ticks(dwell + heal.buffDuration, elapsed) * HEAL_PER_TICK - reserved,
   );
   const restored = Math.min(Math.max(0, missing - reserved), available);
-  return (aiBodyValue(entity) * restored) / entity.maxHp;
+  return (aiBodyValue(entity, rulesVersion) * restored) / entity.maxHp;
 }
 
 function cloneValue(
@@ -128,6 +130,7 @@ function cloneValue(
   enemies: readonly Entity[],
   areas: readonly AreaEffect[],
   projectiles: readonly Projectile[],
+  rulesVersion: number,
 ): number {
   if (
     entity.clone ||
@@ -178,8 +181,8 @@ function cloneValue(
     return 0;
   const firstAttack =
     clone.buffDuration +
-    0.4 +
-    Math.min(entity.interval, combatTraits(entity).windup);
+    (entity.card === "sparky" && rulesVersion >= 62 ? specialAttacks(rulesVersion).sparky.load : 0.4) +
+    Math.min(entity.interval, combatTraits(entity, rulesVersion).windup);
   // The copy has a new ID; a single-target shot aimed at its original cannot
   // hit it. Area blasts can erase a copy before its first attack.
   if (
@@ -207,11 +210,11 @@ function cloneValue(
       enemy.card === "tower"
         ? 0
         : enemy.card === "bowler"
-          ? bowler.projectile.radius
+          ? specialAttacks(rulesVersion).bowler.radius
           : (CARD_MAP[enemy.card].splash ?? 0);
     return splash > 0 && close(enemy, entity, splash);
   });
-  return exposed ? 0 : aiBodyValue(entity);
+  return exposed ? 0 : aiBodyValue(entity, rulesVersion);
 }
 
 /** Friendly support only: read current bodies/timers without advancing RNG or
@@ -224,6 +227,7 @@ export function supportSpellTarget(
   areas: readonly AreaEffect[],
   projectiles: readonly Projectile[],
   cost: number,
+  rulesVersion = CURRENT_RULES,
 ): SpellTarget | undefined {
   const living = entities.filter((entity) => entity.hp > 0);
   const friends = living.filter(
@@ -235,7 +239,7 @@ export function supportSpellTarget(
   const values = new Map(
     friends.map((entity) => {
       if (card === "heal") {
-        const value = healValue(entity, enemies, areas, projectiles);
+        const value = healValue(entity, enemies, areas, projectiles, rulesVersion);
         return [entity.id, { left: value, right: value }] as const;
       }
       return [
@@ -247,8 +251,9 @@ export function supportSpellTarget(
             enemies,
             areas,
             projectiles,
+            rulesVersion,
           ),
-          right: cloneValue(entity, entity, enemies, areas, projectiles),
+          right: cloneValue(entity, entity, enemies, areas, projectiles, rulesVersion),
         },
       ] as const;
     }),
@@ -257,7 +262,7 @@ export function supportSpellTarget(
     const value = values.get(entity.id)!;
     return value.left > 0 || value.right > 0;
   });
-  const radius = CARD_MAP[card].radius!;
+  const radius = cardsForRules(rulesVersion)[card].radius!;
   let best: SpellTarget | undefined;
   for (const point of spellCandidatePoints(targets, radius)) {
     let value = 0;

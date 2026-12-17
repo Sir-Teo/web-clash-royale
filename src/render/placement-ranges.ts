@@ -1,21 +1,20 @@
-import { CARD_MAP, type CardId } from "../game/cards";
-import { deploymentRadius } from "../game/deployment";
+import { cardsForRules, type CardId } from "../game/cards";
+import { deploymentRadius, mortarMinimum } from "../game/deployment";
 import {
   attackReach,
   minimumAttackDistance,
   NATIVE_RANGE_RADIUS_FACTOR,
 } from "../game/attack-range";
-import mortar from "../game/mortar-data.json" with { type: "json" };
 
 /** A target's body may overlap the building's outer/inner boundary. */
 export function placementRanges(id: CardId, version: number) {
-  const card = CARD_MAP[id];
+  const card = cardsForRules(version)[id];
   let outer = card.radius ?? (card.kind === "building" ? card.range : 0.8);
-  let inner = id === "mortar" ? mortar.minimumRange : 0;
+  let inner = id === "mortar" ? mortarMinimum(version) : 0;
   if (card.kind === "building") {
     const body = {
       range: card.range,
-      radius: deploymentRadius(id),
+      radius: deploymentRadius(id, version),
       rangeRadiusFactor: NATIVE_RANGE_RADIUS_FACTOR,
       minimumRange: inner,
     };

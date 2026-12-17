@@ -65,10 +65,10 @@ describe("native Mega Minion card", () => {
     expect(CARD_MAP["mega-minion"]).toMatchObject({
       kind: "troop",
       cost: 3,
-      hp: 836,
-      damage: 320,
+      hp: 837,
+      damage: 312,
       speed: 1,
-      range: 2,
+      range: 1.6,
       interval: 1.5,
       rarity: "Rare",
       air: true,
@@ -94,7 +94,7 @@ describe("native Mega Minion card", () => {
         22,
       ).ok,
     ).toBe(true);
-    expect(battle.players.blue.elixir).toBe(2);
+    expect(battle.players.blue.elixir).toBe(3);
     const attacker = battle.entities.find((e) => e.card === "mega-minion")!;
     Object.assign(attacker, { deploy: 0, cooldown: 0 });
     battle.players.red.hand[0] = "minions";
@@ -117,7 +117,7 @@ describe("native Mega Minion card", () => {
     expect(attacker.target).toBe(target.id);
     expect(shot).toMatchObject({
       style: "mega-minion",
-      damage: 320,
+      damage: 312,
       target: target.id,
     });
     expect(projectileArt(shot!)).toBe("projectile_cannonball_small");

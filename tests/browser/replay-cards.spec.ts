@@ -30,7 +30,9 @@ test.beforeAll(async ({}, info) => {
   const deck = [...rules.PRESETS[0].deck];
   deck[0] = "mirror";
   for (let seed = 1; seed <= 100; seed++) {
-    const battle = new rules.Battle({ seed, ai: false, deck, enemyDeck: deck });
+    // Rules 67 could deal Mirror before either player had played a card.
+    const initial = new rules.Battle({ seed, ai: false, deck, enemyDeck: deck });
+    const battle = new rules.Battle({ replay: { ...initial.exportReplay(), version: 67 } });
     if (
       !["blue", "red"].every((team) =>
         battle.players[team].hand.includes("mirror"),
@@ -113,7 +115,7 @@ for (const perspective of ["blue", "red"] as const)
     await expect(page.getByRole("dialog")).toBeVisible();
     await expect(page.locator("#modal-title")).toHaveText("Mirror");
     await expect(page.locator(".level-pill")).toHaveText(
-      "CURRENT ARENA STATS · LEVEL 11",
+      "ARCHIVED ARENA STATS · LEVEL 11",
     );
     await expect(page.locator("#card-edit-deck")).toHaveCount(0);
     await page.screenshot({

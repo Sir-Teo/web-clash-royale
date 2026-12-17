@@ -1,10 +1,5 @@
 import { test, expect } from "@playwright/test";
-import {
-  expectedAnimations,
-  expectedBuildings,
-  expectedEffects,
-  expectedHealth,
-} from "./native-assets";
+import { expectedEffects, expectedHealth } from "./native-assets";
 import { readFileSync } from "node:fs";
 const replay = JSON.parse(
   readFileSync("tests/fixtures/combat-v4-replay.json", "utf8"),
@@ -331,19 +326,17 @@ test("live replay crown flights reach native counter artwork and seeking clears 
     .poll(
       () =>
         page.evaluate(
-          ({ effects, animations, buildings, health }) => {
+          ({ effects, health }) => {
             const s = (window as any).__arena.state;
             return (
               s.loadedEffects === effects &&
-              s.loadedAnimations === animations &&
-              s.loadedBuildings === buildings &&
+              !s.matchArt.missingAnimations.length &&
+              !s.matchArt.missingBuildings.length &&
               s.loadedHealth === health
             );
           },
           {
             effects: expectedEffects,
-            animations: expectedAnimations,
-            buildings: expectedBuildings,
             health: expectedHealth,
           },
         ),

@@ -26,13 +26,14 @@ test("Lumberjack drops the native bottle and leaves a friendly Rage area", async
   expect((await data()).bottles).toHaveLength(0);
   expect((await data()).impacts, JSON.stringify(await data())).toBe(1);
   expect((await data()).areas).toHaveLength(1);
-  expect((await data()).friends).toEqual([
-    { card: "knight", raged: true }, { card: "minions", raged: true },
-    { card: "minions", raged: true }, { card: "minions", raged: true },
-  ]);
+  const friends = (await data()).friends;
+  expect(friends).toHaveLength(4);
+  expect(friends[0]).toEqual({ card: "knight", raged: true });
+  // Only one Minion in this formation is inside the smaller field.
+  expect(friends.filter((e: any) => e.card === "minions" && e.raged)).toHaveLength(1);
   expect((await data()).enemies).toEqual([{ card: "knight", raged: false }]);
   await page.screenshot({ path: info.outputPath("lumberjack-rage.png"), fullPage: true });
-  for (let i = 0; i < 8; i++) await page.locator("#second").click();
+  for (let i = 0; i < 5; i++) await page.locator("#second").click();
   await expect.poll(async () => (await data()).areas.length).toBe(1);
   await page.locator("#second").click();
   await expect.poll(async () => (await data()).areas.length).toBe(0);

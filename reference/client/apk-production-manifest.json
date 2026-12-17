@@ -1,0 +1,40 @@
+{
+  "version": "17.456.261206",
+  "split": "install_time_asset_pack.apk",
+  "fingerprintSha256": "d932955e24f2f9693abddc7864c2a4ebe5b932c47b0335982f11b95ad76b1e69",
+  "tables": {
+    "csv_logic/spells_buildings_base.csv": {
+      "fingerprint": "937cdd8cd26bad17cad8ba281f9e715120e69f25",
+      "decodedSha256": "71a61cdd37e61b94a35c1e546b7a660c4b547ecc091858ae22fb7bf18b8fc27e"
+    },
+    "csv_logic/spells_characters_base.csv": {
+      "fingerprint": "e70a62a2a91224e3b2b1edff03e29956760484fd",
+      "decodedSha256": "c407534e77c20dfae514e1b5afe1a860d86f5c3245303414ade58d5479fba3ea"
+    },
+    "csv_logic/characters/barbarianhut.toml": {
+      "fingerprint": "3553b556b556eef05eae6d7e5e20ba63d8fdf4fa",
+      "decodedSha256": "789bed4203e08e6f546abc3d56c7c88f97cbca0b83f3524c5b2d1aced805cf19"
+    },
+    "csv_logic/characters/goblin_hut_rework.toml": {
+      "fingerprint": "12e0c8c1b199a9313bac966076a327332c6015ce",
+      "decodedSha256": "d95c43fcae72a133ef80fd97958a6b6a167bc93752e77112b65efbcc1ce80908"
+    },
+    "csv_logic/characters/tombstone.toml": {
+      "fingerprint": "cc796971b3187df0b9c342509b68d1692bbfb3f1",
+      "decodedSha256": "714a6af3368586743d57e1c62dcad54e37623c6e866c37da723bee18ba8646ed"
+    },
+    "csv_logic/characters/elixircollector.toml": {
+      "fingerprint": "26666957e656a3309d89fb18adbc1d1e59da67c0",
+      "decodedSha256": "cc52aba5a043ed10bce6aac77436ecc0be089f396586038d8a66f8c21dd1f5d7"
+    },
+    "csv_logic/characters/witch.toml": {
+      "fingerprint": "5533a929263bc313898476be82aa13a277c4e051",
+      "decodedSha256": "5d4dc7715c3a5a18cd55ef41ced9c0de9bcdfefe75b973fb74700cb029300770"
+    },
+    "csv_logic/characters/darkwitch.toml": {
+      "fingerprint": "389e7bb26ed9117235e411849fdd03af9b66fbf1",
+      "decodedSha256": "d03b24198193c6b63df4f5c3c71e721c1145df0b5a84d1d0d25519c5e03c1368"
+    }
+  },
+  "settingsSha256": "570f39fea720a34f9a9aef160ce4b701908d1e3f06443e2185510c1366c96903"
+}

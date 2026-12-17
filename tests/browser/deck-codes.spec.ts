@@ -1,3 +1,4 @@
+import { CURRENT_RULES } from "../../src/game/match-pacing";
 import { test, expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { STARTER_DECK, PRESETS } from "../../src/game/cards";
@@ -596,7 +597,7 @@ test("practices the shared code with the active deck, repeats it and preserves s
       opponentType: "ai",
       playerName: before.name,
       replay: {
-        version: 66,
+        version: CURRENT_RULES,
         rulesFamily: "origin",
         mode: "training",
         deck: before.deck,

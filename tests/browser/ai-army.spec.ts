@@ -66,7 +66,6 @@ for (const scenario of [
           : ["musketeers", "mirror", "blast"].includes(scenario)
             ? "three-musketeers"
             : "golem";
-      const body: CardId = card === "three-musketeers" ? "musketeer" : card;
       const target = initial.enemyCrowns.find(
         (e: any) => e.lane === (scenario === "blast" ? "left" : "right"),
       );
@@ -79,12 +78,12 @@ for (const scenario of [
       if (scenario === "saving")
         expect(placed.actions[0].tick / 30).toBeGreaterThanOrEqual(11);
       expect(
-        placed.armyBodies.filter((e: any) => e.card === body),
+        placed.armyBodies.filter((e: any) => e.card === card),
       ).toHaveLength(CARD_MAP[card].count);
       await expect
         .poll(async () =>
           (await state()).armyBodies
-            .filter((e: any) => e.card === body)
+            .filter((e: any) => e.card === card)
             .every((e: any) => e.native),
         )
         .toBe(true);
@@ -95,23 +94,23 @@ for (const scenario of [
         const safe = await state();
         expect(safe.hostileRockets).toBe(0);
         expect(
-          safe.armyBodies.filter((e: any) => e.card === body),
+          safe.armyBodies.filter((e: any) => e.card === card),
         ).toHaveLength(CARD_MAP[card].count);
         expect(
           safe.armyBodies
-            .filter((e: any) => e.card === body)
+            .filter((e: any) => e.card === card)
             .every((e: any) => e.hp === e.maxHp),
         ).toBe(true);
       }
       for (
         let i = 0;
-        i < 8 && !(await state()).armyHits.some((e: any) => e.card === body);
+        i < 8 && !(await state()).armyHits.some((e: any) => e.card === card);
         i++
       ) {
         const current = await state();
         const distance = Math.min(
           ...current.armyBodies
-            .filter((e: any) => e.card === body)
+            .filter((e: any) => e.card === card)
             .map((e: any) => Math.hypot(e.x - target.x, e.y - target.y)),
         );
         if (distance <= 12) break;
@@ -119,25 +118,25 @@ for (const scenario of [
       }
       for (
         let i = 0;
-        i < 25 && !(await state()).armyHits.some((e: any) => e.card === body);
+        i < 25 && !(await state()).armyHits.some((e: any) => e.card === card);
         i++
       )
         await advance();
       const hit = await state(),
-        impact = hit.armyHits.find((e: any) => e.card === body);
+        impact = hit.armyHits.find((e: any) => e.card === card);
       expect(impact).toMatchObject({
         x: target.x,
         y: target.y,
-        value: CARD_MAP[body].damage,
+        value: CARD_MAP[card].damage,
       });
       const damaged = hit.enemyCrowns.find((e: any) => e.id === target.id);
       expect(damaged).toBeDefined();
       expect(target.hp - damaged.hp).toBeGreaterThanOrEqual(
-        CARD_MAP[body].damage,
+        CARD_MAP[card].damage,
       );
       expect(
         hit.armyBodies.some(
-          (e: any) => e.card === body && e.native && e.target === target.id,
+          (e: any) => e.card === card && e.native && e.target === target.id,
         ),
       ).toBe(true);
       expect(hit.actions[0]).toEqual(placed.actions[0]);

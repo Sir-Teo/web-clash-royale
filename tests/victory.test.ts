@@ -34,7 +34,7 @@ describe("tower victory resolution", () => {
     ["standard", 7200],
     ["friendly", 10800],
   ] as const)("ends a %s crown tie at tick %i without an HP tiebreaker", (pacing, deadline) => {
-    const b = setup({ pacing });
+    const b = setup({ replay: { ...setup({ pacing }).exportReplay(), version: 67, duration: deadline } });
     const damaged = tower(b, "blue", false);
     damaged.hp -= 1;
     b.tick = 3598;
@@ -66,10 +66,10 @@ describe("tower victory resolution", () => {
 
   it("counts a friendly sudden-death crown on the last playable step", () => {
     const b = setup({ pacing: "friendly" });
-    b.tick = 10799;
+    b.tick = 8999;
     lethalZap(b, tower(b, "red", false));
     b.step();
-    expect(b.tick).toBe(10800);
+    expect(b.tick).toBe(9000);
     expect(b.winner).toBe("blue");
     expect(b.reason).toBe("Sudden death");
   });

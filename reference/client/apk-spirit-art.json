@@ -1,0 +1,27 @@
+{
+  "version": "17.456.261206",
+  "fingerprintSha256": "d932955e24f2f9693abddc7864c2a4ebe5b932c47b0335982f11b95ad76b1e69",
+  "inputs": {
+    "sc/chr_heal_spirit_dl.sc": "e496c8fbfe853e11cbb0358282b316fc380c34a3e1bd0debf65345c9e4b0894e",
+    "sc/chr_heal_spirit_dl_0.sctx": "16014fc9a9849717da386178bce0b8dc0509d56b4ab592413eaa606980184feb",
+    "image/chr/heal_spirit_dl.sctx": "55b69d16beeed1af8efede89f968b728dbab8c2e28f8ae57329a3f8e9815e6c3"
+  },
+  "portraitSha256": "a7f1f08fd0776cbe81c4a4b9b662d5b2218fb8d9673d98a625baef29e239b15a",
+  "sprite": {
+    "id": "heal",
+    "source": "chr_heal_spirit_dl",
+    "metadataSha256": "e496c8fbfe853e11cbb0358282b316fc380c34a3e1bd0debf65345c9e4b0894e",
+    "dataSha256": "4a14801518a9b330023f2c2eaacc233cd8eba3731ee8e5ea023cc056f3ac7cd7",
+    "textures": [
+      {
+        "file": "heal-0.webp",
+        "sha256": "4f7409abd2f69932f170b99c01cca25c95ceca6fe7750715388c2ea606b695b4",
+        "originalSha256": "16014fc9a9849717da386178bce0b8dc0509d56b4ab592413eaa606980184feb"
+      }
+    ],
+    "shapes": 88,
+    "clips": 20,
+    "frames": 705,
+    "uniqueFrames": 595
+  }
+}

@@ -18,9 +18,10 @@ test("Guards render three source shields, then expose their unshielded models", 
     await page.locator("#step").click();
     await expect.poll(async () => (await state()).time).toBeGreaterThan(before + 0.099);
   };
-  await expect.poll(async () => (await guards()).units.length).toBe(3);
-  expect((await guards()).units.every((unit: any) => unit.art === "shielded" &&
-    unit.shield === 242 && unit.health === "hp_shield_player_number")).toBe(true);
+  // The snapshot can arrive a frame before the sprite and health bar.
+  await expect.poll(async () => (await guards()).units.filter((unit: any) =>
+    unit.art === "shielded" && unit.shield === 256 &&
+    unit.health === "hp_shield_player_number").length).toBe(3);
   for (let i = 0; i < 7; i++) await step();
   await page.screenshot({ path: info.outputPath("guards-shielded.png"), fullPage: true });
   await page.locator("#break-shield").click();
@@ -29,7 +30,7 @@ test("Guards render three source shields, then expose their unshielded models", 
   expect(broken.shieldBreaks).toBe(3);
   expect(broken.shieldAudio).toBe(3);
   expect(broken.units.every((unit: any) => unit.art === "unshielded" &&
-    unit.shield === 0 && unit.hp === 105 &&
+    unit.shield === 0 && unit.hp === 81 &&
     ["hp_player_number", null].includes(unit.health))).toBe(true);
   expect(broken.particles).toBeGreaterThan(0);
   for (let i = 0; i < 4; i++) {

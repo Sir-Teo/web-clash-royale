@@ -4,6 +4,9 @@ import { createHash } from "node:crypto";
 const path = "reference/client/first-attacks-native-trace.json";
 const bytes = await readFile(path);
 const trace = JSON.parse(bytes);
+const infernoPath = "reference/client/inferno-clock-native-trace.json";
+const infernoBytes = await readFile(infernoPath);
+const inferno = JSON.parse(infernoBytes);
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 if (
   trace.sha256 !==
@@ -12,7 +15,9 @@ if (
   trace.steps !== 240
 )
   throw new Error("Recheck pinned native attack-clock profile");
-for (const input of trace.inputs)
+if (inferno.sha256 !== trace.sha256 || inferno.stepMs !== trace.stepMs)
+  throw new Error("Recheck Inferno and ordinary attack clock sources");
+for (const input of [...trace.inputs, ...inferno.inputs])
   if (sha256(await readFile(input.path)) !== input.sha256)
     throw new Error("Source tables differ from native attack-clock capture");
 const deltasMs = {};
@@ -50,6 +55,16 @@ for (const [mode, buffs] of [
   });
   if (new Set(measured).size !== 1)
     throw new Error("Native attack clocks disagree across source profiles");
+  const locks = inferno.cases.filter(
+    sample => JSON.stringify(sample.buffs) === JSON.stringify(buffs),
+  );
+  if (
+    locks.length !== 2 ||
+    !locks.some(sample => sample.card === "inferno-dragon") ||
+    !locks.some(sample => sample.card === "inferno-tower") ||
+    locks.some(sample => sample.deltaMs !== measured[0])
+  )
+    throw new Error(`Inferno and ordinary attack clocks disagree for ${mode}`);
   deltasMs[mode] = measured[0];
 }
 if (deltasMs.normal !== trace.stepMs)
@@ -65,7 +80,12 @@ await writeFile(
     {
       source: trace.source,
       nativeSha256: trace.sha256,
-      inputs: [...trace.inputs, { path, sha256: sha256(bytes) }],
+      inputs: [
+        ...trace.inputs,
+        ...inferno.inputs.filter(input => !trace.inputs.some(other => other.path === input.path)),
+        { path, sha256: sha256(bytes) },
+        { path: infernoPath, sha256: sha256(infernoBytes) },
+      ],
       output: { path: outputPath, sha256: sha256(output) },
     },
     null,
@@ -73,5 +93,5 @@ await writeFile(
   ) + "\n",
 );
 console.log(
-  "Imported common native attack-clock deltas from fourteen source profiles.",
+  "Imported common native attack-clock deltas from fourteen source profiles and both Inferno captures.",
 );

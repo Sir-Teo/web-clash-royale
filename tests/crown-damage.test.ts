@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { Battle, type Replay, type Team } from "../src/game/engine";
-import { CARD_MAP, type CardId } from "../src/game/cards";
+import { cardsForRules, type CardId } from "../src/game/cards";
 import { nativeCrownAmount } from "../src/game/crown-damage";
 import { projectileDamagePackets } from "../src/game/projectile-impacts";
 import { lightningDamageMap } from "../src/game/lightning-strikes";
@@ -115,12 +115,13 @@ for (const version of [43, 44] as const)
           const b = match(version);
           const { tower, point } = prepare(b, team, card, king);
           const amount =
-            version === 44 ? amounts[card] : CARD_MAP[card].damage * 0.4;
+            version === 44 ? amounts[card] : cardsForRules(version)[card].damage * 0.4;
           const planned = towerDamageForecast(
             tower,
             [],
             [],
             b.entities,
+            undefined, version,
           ).withSpell(card, team, point);
           expect(planned.reduce((sum, p) => sum + p.damage, 0)).toBe(amount);
           expect(b.play(team, 0, point.x, point.y).ok).toBe(true);
@@ -143,18 +144,18 @@ for (const card of cards)
     const b = match();
     const { tower } = prepare(b, "red", card, false);
     tower.hp = amounts[card];
-    expect(damageSpellTarget(card, "red", b.entities)?.lethalTower).toBe(
+    expect(damageSpellTarget(card, "red", b.entities, [], [], undefined, Infinity, undefined, b.rulesVersion)?.lethalTower).toBe(
       tower.id,
     );
     tower.hp++;
     expect(
-      damageSpellTarget(card, "red", b.entities)?.lethalTower,
+      damageSpellTarget(card, "red", b.entities, [], [], undefined, Infinity, undefined, b.rulesVersion)?.lethalTower,
     ).toBeUndefined();
     const old = match(43);
     const victim = prepare(old, "red", card, false).tower;
     victim.hp = amounts[card];
     expect(
-      damageSpellTarget(card, "red", old.entities)?.lethalTower,
+      damageSpellTarget(card, "red", old.entities, [], [], undefined, Infinity, undefined, old.rulesVersion)?.lethalTower,
     ).toBeUndefined();
   });
 
@@ -168,7 +169,7 @@ it("carries authoritative tower policy into guests and clears it on older-host r
   expect(guest.entities).toEqual(view.entities);
   const tower = guest.entities.find((e) => e.team === "blue" && e.king)!;
   expect(
-    towerDamageForecast(tower, [], [], guest.entities).withSpell(
+    towerDamageForecast(tower, [], [], guest.entities, undefined, guest.deploymentVersion).withSpell(
       "fireball",
       "red",
       tower,

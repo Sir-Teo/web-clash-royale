@@ -162,11 +162,23 @@ describe("bundled game artwork", () => {
       expect(readFileSync(`public/assets/animations/${file}`).equals(
         readFileSync(`public/assets/animations/${canonical}`),
       ), `${file} must remain byte-identical to ${canonical}`).toBe(true);
-    expect(manifest.files.length).toBe(49);
+    expect(manifest.files.length).toBe(52);
+    const conversions = new Map([
+      ["heal", ["spirit", "heal-spirit"]],
+      ["furnace", ["furnace", "furnace-rework"]],
+      ["three-musketeers", ["musketeers", "three-musketeers-rework"]],
+    ]);
     let total = 0;
     for (const file of manifest.files) {
       const bytes = readFileSync(`public/assets/animations/${file.id}.json`);
-      expect(
+      const converted = conversions.get(file.id);
+      if (converted) {
+        const [label, portrait] = converted;
+        const art = json(`reference/client/apk-${label}-art.json`);
+        expect(file).toEqual(art.sprite);
+        expect(file.metadataSha256).toBe(art.inputs[`sc/${file.source}.sc`]);
+        expect(createHash("sha256").update(readFileSync(`public/assets/ui/cards/portrait-${portrait}.webp`)).digest("hex")).toBe(art.portraitSha256);
+      } else expect(
         createHash("sha256")
           .update(readFileSync(`reference/sc/${file.source}.bin`))
           .digest("hex"),
@@ -221,6 +233,7 @@ describe("bundled game artwork", () => {
             "skeletons",
             "bats",
             "lava-pup",
+            "heal",
             "ice-spirit",
             "fire-spirits",
           ].includes(file.id)

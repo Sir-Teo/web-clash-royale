@@ -74,7 +74,7 @@ for (const map of ["Map", "MapTeamVsTeam"])
           x: row.center.x / 1000 + origin - origin,
           y: row.center.y / 1000 + origin - origin,
         };
-        const points = barrelFormation(center, team);
+        const points = barrelFormation(center, team, 33);
         for (const [index, point] of points.entries()) {
           expect(
             point.x,

@@ -1,14 +1,24 @@
+import { CURRENT_RULES } from "../src/game/match-pacing";
 import { describe, expect, it, vi } from "vitest";
-import { areaSpellTarget, isAreaSpell } from "../src/game/area-spell-targeting";
+import { areaSpellTarget as targetForRules, isAreaSpell } from "../src/game/area-spell-targeting";
 import {
   Battle,
   type AreaEffect,
   type Entity,
   type Projectile,
 } from "../src/game/engine";
-import { CARD_MAP, type CardId } from "../src/game/cards";
+import { cardsForRules, type CardId } from "../src/game/cards";
 import { deploymentRadius } from "../src/game/deployment";
 import { perspective, snapshot } from "../src/network/perspective";
+
+const CARD_MAP = cardsForRules(70);
+function areaSpellTarget(card: CardId, team: "blue" | "red", entities: Entity[],
+  areas: AreaEffect[] = [], projectiles: Projectile[] = [], cost = CARD_MAP[card].cost) {
+  return targetForRules(card, team, entities, areas, projectiles, cost, Infinity, undefined, undefined, 70);
+}
+function legacyBattle() {
+  return new Battle({ replay: { ...new Battle({ ai: false }).exportReplay(), version: 70 } });
+}
 
 function unit(id: number, card: CardId, extra: Partial<Entity> = {}): Entity {
   const c = CARD_MAP[card];
@@ -85,13 +95,14 @@ const think = (b: Battle) => (b as unknown as { think: () => void }).think();
 
 describe("friendly Heal and Clone AI", () => {
   it("classifies both support spells without optimizing unrelated archive spells", () => {
-    expect(isAreaSpell("heal")).toBe(true);
+    expect(isAreaSpell("heal", 70)).toBe(true);
+    expect(isAreaSpell("heal")).toBe(false);
     expect(isAreaSpell("clone")).toBe(true);
     expect(isAreaSpell("lightning")).toBe(false);
   });
 
   it("heals a valuable injured group on the enemy half, below six elixir", () => {
-    const b = new Battle({ ai: false });
+    const b = legacyBattle();
     const friends = [
       wounded(50, "musketeer"),
       wounded(51, "musketeer", 0.2, { x: 5 }),
@@ -110,7 +121,7 @@ describe("friendly Heal and Clone AI", () => {
   });
 
   it("ignores healthy, dead, enemy and structural health, including missing shields", () => {
-    const b = new Battle({ ai: false });
+    const b = legacyBattle();
     const guard = unit(50, "dark-prince", { maxShield: 200, shield: 0 });
     const invalid = [
       guard,
@@ -144,7 +155,7 @@ describe("friendly Heal and Clone AI", () => {
   });
 
   it("rescues wounded troops during their deployment instead of waiting for them to attack", () => {
-    const b = new Battle({ ai: false });
+    const b = legacyBattle();
     const friends = [
       wounded(50, "musketeer", 0.2, { deploy: 2, active: false }),
       wounded(51, "musketeer", 0.2, { deploy: 2, active: false, x: 5 }),
@@ -186,7 +197,7 @@ describe("friendly Heal and Clone AI", () => {
     const normal = areaSpellTarget("heal", "red", [wizard]);
     expect(normal).toBeDefined();
     expect(areaSpellTarget("heal", "red", [wizard], [], [], 4)).toBeUndefined();
-    const b = new Battle({ ai: false });
+    const b = legacyBattle();
     b.entities.push(wizard);
     b.players.red.hand = ["mirror", "pekka", "pekka", "pekka"];
     b.players.red.lastPlayed = "heal";
@@ -231,7 +242,7 @@ describe("friendly Heal and Clone AI", () => {
   });
 
   it("clones a ground/air push instead of aiming at a distant enemy group", () => {
-    const b = new Battle({ ai: false });
+    const b = legacyBattle();
     b.entities.push(
       unit(50, "giant"),
       unit(51, "baby-dragon", { x: 5 }),
@@ -297,7 +308,7 @@ describe("friendly Heal and Clone AI", () => {
   });
 
   it("can copy a forward deployment using the copy's own readiness delay", () => {
-    const b = new Battle({ ai: false });
+    const b = legacyBattle();
     const original = unit(50, "pekka", { deploy: 2 });
     b.entities.push(original);
     b.players.red.hand = ["clone", "pekka", "pekka", "pekka"];
@@ -387,7 +398,7 @@ describe("friendly Heal and Clone AI", () => {
       ),
     ).toBeDefined();
 
-    const b = new Battle({ ai: false });
+    const b = legacyBattle();
     for (const tower of b.entities) tower.active = false;
     b.entities.push(push);
     b.projectiles.push(blast);
@@ -400,7 +411,7 @@ describe("friendly Heal and Clone AI", () => {
   });
 
   it("considers Clone's actual separation when only one side can survive a damage cloud", () => {
-    const b = new Battle({ ai: false });
+    const b = legacyBattle();
     for (const tower of b.entities) tower.active = false;
     const originals = [
       unit(50, "pekka", { active: false }),
@@ -426,7 +437,7 @@ describe("friendly Heal and Clone AI", () => {
   });
 
   it("avoids an original about to inherit Poison even if the copy would be outside its radius", () => {
-    const b = new Battle({ ai: false });
+    const b = legacyBattle();
     const original = unit(50, "pekka", { x: 9 });
     b.entities.push(original);
     b.areas.push(
@@ -449,7 +460,7 @@ describe("friendly Heal and Clone AI", () => {
   });
 
   it("keeps both support targets pure, legal and consistent in the opposite perspective", () => {
-    const b = new Battle({ ai: false });
+    const b = legacyBattle();
     b.entities = [
       wounded(50, "wizard", 0.1),
       wounded(51, "musketeer", 0.1, { x: 5 }),
@@ -537,7 +548,7 @@ describe("friendly Heal and Clone AI", () => {
       expect(snapshot(replay)).toEqual(snapshot(battle));
       expect(replay.audioEvents).toEqual(battle.audioEvents);
       expect(replay.exportReplay()).toMatchObject({
-        version: 66,
+        version: CURRENT_RULES,
         rulesFamily: "origin",
       });
     });

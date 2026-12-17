@@ -1,16 +1,17 @@
+import { archivedBattle } from "./helpers/archived-battle";
 import { describe, expect, it } from "vitest";
 import { cardDetails } from "../src/ui/card-details";
-import { CARDS, CARD_MAP, type CardId } from "../src/game/cards";
+import { CARDS, CARD_MAP, cardsForRules, type CardId } from "../src/game/cards";
 import { Battle, STEP, type Entity } from "../src/game/engine";
-import rage from "../src/game/rage-data.json";
 
-const rows = (id: CardId) =>
+const rows = (id: CardId, version?: number) =>
   Object.fromEntries(
-    cardDetails(id).stats.map((row) => [row.label, row.value]),
+    cardDetails(id, version).stats.map((row) => [row.label, row.value]),
   );
 const numeric = (text: string) => Number(text.replaceAll(",", ""));
-function cast(id: CardId, x = 4, y = 6) {
-  const battle = new Battle({ seed: 4, ai: false });
+function cast(id: CardId, x = 4, y = 6, archived = false) {
+  const options = { seed: 4, ai: false };
+  const battle = archived ? archivedBattle(71, options) : new Battle(options);
   for (const e of battle.entities) e.active = false;
   battle.players.blue.hand[0] = id;
   battle.players.blue.elixir = 10;
@@ -41,8 +42,8 @@ describe("current card detail stats", () => {
     }
     expect(rows("minion-horde")).toMatchObject({
       "Hitpoints per troop": "230",
-      "Damage per troop": "102",
-      "Hit interval": "1 s",
+      "Damage per troop": "107",
+      "Hit interval": "1.2 s",
       Count: "6",
     });
   });
@@ -99,7 +100,7 @@ describe("current card detail stats", () => {
     const damage = battle.events.filter((event) => event.type === "hit" && event.card === id).map((event) => event.value);
     for (const stage of [1, 2, 3]) expect(damage).toContain(numeric(stats[`Stage ${stage} damage`]));
     expect(numeric(stats["Stage 1 damage"])).toBe(CARD_MAP[id].damage);
-    const rate = buff === "rage" ? 1.34 : buff === "slow" ? 0.64 : 1;
+    const rate = buff === "rage" ? 1.30 : buff === "slow" ? 0.64 : 1;
     for (const stage of [2, 3])
       expect(Math.abs(stages.get(stage - 1)! - parseFloat(stats[`Stage ${stage} after`]) / rate)).toBeLessThanOrEqual(STEP + 1e-8);
     expect(cardDetails(id).note).toContain("Rage accelerates the ramp and slow delays it");
@@ -119,14 +120,14 @@ describe("current card detail stats", () => {
   });
   it("describes individual troops and defensive buildings with their actual interval and lifetime", () => {
     expect(rows("knight")).toMatchObject({
-      Hitpoints: "1,666",
+      Hitpoints: "1,766",
       "Damage per hit": "202",
-      "Hit interval": "1.1 s",
+      "Hit interval": "1.2 s",
       Targets: "Ground",
     });
     expect(rows("cannon")).toMatchObject({
       Hitpoints: "824",
-      "Damage per hit": "175",
+      "Damage per hit": "202",
       Lifetime: "30 s",
       Targets: "Ground",
     });
@@ -149,7 +150,7 @@ describe("current card detail stats", () => {
     (battle as any).hurt(parent, parent.hp);
     const children = battle.entities.filter((e) => e.card === childId);
     expect(children.length).toBeGreaterThan(0);
-    expect(stats["On destruction"]).toBe(`${children.length} ${name}s`);
+    expect(stats["On destruction"]).toBe(`${children.length} ${name}${children.length === 1 ? "" : "s"}`);
     for (const child of children) {
       expect(numeric(stats["Spawn hitpoints"])).toBe(child.maxHp);
       expect(numeric(stats["Spawn damage per hit"])).toBe(child.damage);
@@ -225,7 +226,7 @@ describe("current card detail stats", () => {
     expect(parseFloat(stats["Deploy time"])).toBe(collector.deploy);
     expect(parseFloat(stats.Lifetime)).toBe(CARD_MAP[collector.card].lifetime);
     const collections: number[] = [];
-    for (let tick = 0; tick < 600 && collections.length < 2; tick++) {
+    for (let tick = 0; tick < 1000 && collections.length < 2; tick++) {
       const count = battle.audioEvents.filter((e) => e.phase === "collect").length;
       const before = battle.players.blue.elixir = 0;
       battle.step();
@@ -245,17 +246,22 @@ describe("current card detail stats", () => {
 
   it.each([
     ["goblin-hut", "spear-goblins", "1 Spear Goblin", 1],
-    ["tombstone", "skeletons", "1 Skeleton", 1],
+    ["tombstone", "skeletons", "2 Skeletons", 2],
     ["furnace", "fire-spirits", "2 Fire Spirits", 2],
-    ["barbarian-hut", "barbarians", "2 Barbarians", 2],
+    ["barbarian-hut", "barbarians", "3 Barbarians", 3],
   ] as const)("matches %s details to troop births and wave timing", (id, troop, description, count) => {
-    const battle = cast(id, 4, 22);
+    const battle = cast(id, 4, 22, id === "furnace");
     const building = battle.entities.find((e) => e.card === id)!;
-    const stats = rows(id);
+    const stats = rows(id, battle.rulesVersion);
     expect(numeric(stats.Hitpoints)).toBe(building.hp);
     expect(parseFloat(stats["Deploy time"])).toBe(building.deploy);
-    expect(parseFloat(stats.Lifetime)).toBe(CARD_MAP[id].lifetime);
+    expect(parseFloat(stats.Lifetime)).toBe(cardsForRules(battle.rulesVersion)[id].lifetime);
     expect(stats.Spawns).toBe(description);
+    if (id === "goblin-hut") {
+      (battle as any).spawn("giant", "red", 4, 18);
+      battle.entities.at(-1)!.speed = 0;
+      expect(parseFloat(stats["Activation range"])).toBe(6);
+    }
     const births: number[] = [];
     for (let tick = 0; tick < 1000 && births.length < count + 1; tick++) {
       const previousId = battle.entities.at(-1)!.id;
@@ -269,9 +275,9 @@ describe("current card detail stats", () => {
     expect(Math.abs(births[0] - parseFloat(stats["Deploy time"]) -
       parseFloat(stats["First spawn delay"]))).toBeLessThanOrEqual(2 * STEP);
     expect(Math.abs(births[count] - births[0] -
-      parseFloat(stats[count === 2 ? "Wave interval" : "Spawn interval"])))
+      parseFloat(stats[count > 1 ? "Wave interval" : "Spawn interval"])))
       .toBeLessThanOrEqual(STEP + 1e-8);
-    if (count === 2)
+    if (count > 1)
       expect(Math.abs(births[1] - births[0] - parseFloat(stats["Troop spacing"]))).toBeLessThanOrEqual(STEP + 1e-8);
     for (const label of ["Damage per hit", "Hit interval", "Range", "Targets"])
       expect(stats).not.toHaveProperty(label);
@@ -303,8 +309,9 @@ describe("current card detail stats", () => {
         8,
       );
       if (id === "arrows") {
-        expect(stats.Waves).toBe("1");
-        expect(cardDetails(id).note).toBe("A single flight of 15 arrows deals the full volley damage once.");
+        expect(stats.Waves).toBe("3");
+        expect(stats["Damage per wave"]).toBe("122");
+        expect(stats["Wave interval"]).toBe("0.2 s");
       }
       if (id === "zap") expect(stats.Stun).toBe("0.5 s");
     },
@@ -348,18 +355,17 @@ describe("current card detail stats", () => {
   });
   it("shows Rage's friendly boost and its capped lingering time", () => {
     const battle = cast("rage");
-    expect(rage.hitSpeedMultiplier).toBe(rage.speedMultiplier);
-    expect(rage.spawnSpeedMultiplier).toBe(rage.speedMultiplier);
-    expect(rage.capBuffToAreaTime).toBe(true);
+    for (let i = 0; i < 15; i++) battle.step();
     expect(rows("rage")).toMatchObject({
-      "Speed boost": "+35%",
+      "Speed boost": "+30%",
       Duration: `${battle.areas[0].duration} s`,
-      Linger: "Up to 2 s",
-      Targets: "Friendly troops & structures",
+      Linger: "Up to 1 s",
+      "Impact damage": "179",
+      "Crown Tower damage": "46",
+      "Impact delay": "0.5 s",
     });
-    expect(cardDetails("rage").note).toContain("ends when the area expires");
-    expect(cardDetails("rage").note).toContain("Does not reach hidden Tesla");
-    expect(rows("rage")).not.toHaveProperty("Damage");
+    expect(cardDetails("rage").note).toContain("including hidden Tesla");
+    expect(rows("rage", 77)).toMatchObject({ "Speed boost": "+35%", Duration: "8.5 s" });
   });
 
   it.each(["prince", "dark-prince", "battle-ram"] as const)(
@@ -370,7 +376,7 @@ describe("current card detail stats", () => {
       (battle as any).spawn(id, "blue", 4, 23);
       const unit = battle.entities.at(-1)!;
       Object.assign(unit, { deploy: 0, cooldown: 0, speed: 0,
-        chargeDistance: id === "battle-ram" ? 3 : 2.5 });
+        chargeDistance: id === "prince" ? 2.5 : 3 });
       const target = battle.entities.find((e) => e.team === "red" && !e.king)!;
       Object.assign(target, { x: 4, y: 22, hp: 10000, maxHp: 10000 });
       expect(rows(id)["Charge distance"]).toBe(`${unit.chargeDistance} tiles`);

@@ -2,6 +2,7 @@ import { preloadNativeImages } from "./native-assets";
 import {
   EMOTES,
   EMOTE_COOLDOWN,
+  EMOTE_SOUND_COOLDOWN_MS,
   EMOTE_LABELS,
   QUICK_CHATS,
   QUICK_CHAT_LABELS,
@@ -40,6 +41,7 @@ export class NativeEmotes {
   private data: EmoteData | null = null;
   private available = false;
   private nextSend = 0;
+  private nextVoice = { blue: 0, red: 0 };
   private muted = false;
   private open = false;
   private readonly reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -271,7 +273,9 @@ export class NativeEmotes {
     this.clock.show(team, kind);
     delete this.signatures[team];
     const voice = isEmote(kind) ? this.data?.voices[kind] : null;
-    if (voice && isEmote(kind)) {
+    const now = performance.now();
+    if (voice && isEmote(kind) && now >= this.nextVoice[team]) {
+      this.nextVoice[team] = now + EMOTE_SOUND_COOLDOWN_MS;
       const index = this.voices[kind] ?? 0;
       this.voices[kind] = index + 1;
       const stop = this.onCue(
@@ -301,6 +305,7 @@ export class NativeEmotes {
     this.clear();
     this.setOpen(false);
     this.nextSend = 0;
+    this.nextVoice.blue = this.nextVoice.red = 0;
   }
   suspend() {
     this.clear();

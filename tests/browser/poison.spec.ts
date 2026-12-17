@@ -13,11 +13,13 @@ test("native Poison damages both sides, animates on phones and clears after expi
   const filter = async () => JSON.parse((await node.getAttribute("data-poison-filter"))!);
   const structures = async () => JSON.parse((await node.getAttribute("data-poison-structures"))!);
   const particles = async () => JSON.parse((await node.getAttribute("data-state"))!).particles as number;
+  const starting = await entities();
+  expect(starting).toHaveLength(2);
   await page.locator("#poison-cast").click();
   await expect.poll(async () => (await areas()).length).toBe(2);
   expect((await areas()).map((area: { team: string }) => area.team)).toEqual(["blue", "red"]);
   await page.locator("#second").click();
-  await expect.poll(async () => (await entities()).every((entity: { hp: number }) => entity.hp < 1666)).toBe(true);
+  await expect.poll(async () => (await entities()).every((entity: { hp: number }, i: number) => entity.hp < starting[i].hp)).toBe(true);
   await expect.poll(async () => (await filter()).length).toBe(2);
   await expect.poll(async () => (await structures()).length).toBe(2);
   expect((await structures()).map((actor: { parts: number }) => actor.parts)).toEqual([1, 1]);

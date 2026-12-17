@@ -14,7 +14,7 @@ function setup(tick = 5370) {
     ownPrincess = tower("red");
   king.hp = 100;
   enemyKing.hp = 300;
-  princess.hp = 50;
+  princess.hp = 48;
   battle.players.red.hand = ["rocket", "zap", "pekka", "pekka"];
   battle.players.red.elixir = 6;
   const incoming = (target: Entity, remaining: number): Projectile => ({
@@ -103,7 +103,7 @@ describe("AI regulation finishers", () => {
     step(battle, 30);
     expect(battle.winner).toBe("red");
     expect(battle.reason).toBe("More crowns");
-    expect(princess.hp).toBe(50);
+    expect(princess.hp).toBe(48);
   });
 
   it("does not apply the HP tiebreaker at the regulation deadline", () => {
@@ -139,7 +139,7 @@ describe("AI regulation finishers", () => {
 
   it("includes a simultaneous Princess trade at the boundary before deciding overtime", () => {
     const { battle, princess, ownPrincess, incoming } = setup(5395);
-    ownPrincess.hp = 50;
+    ownPrincess.hp = 48;
     battle.projectiles.push(incoming(ownPrincess, 5 / 30));
     const race = forecast(battle);
     expect(race.baseline).toEqual({ winner: "blue", step: 5 });

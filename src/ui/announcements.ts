@@ -7,7 +7,8 @@ import {
 export { textureMatrix } from "./native";
 import type { Mode } from "../game/engine";
 import {
-  battleEndTime,
+  matchTimeline,
+  TICKS_PER_SECOND,
   REGULATION_SECONDS,
   type MatchPacing,
 } from "../game/match-pacing";
@@ -17,6 +18,7 @@ export interface BattleTiming {
   winner: string | null;
   mode: Mode;
   pacing?: MatchPacing;
+  rulesVersion?: number;
 }
 export type AnnouncementName =
   | "print_endTimer"
@@ -29,8 +31,8 @@ export interface Announcement {
   frame: number;
   overrides: Record<string, string>;
 }
-const phaseDeadline = (overtime: boolean, pacing?: MatchPacing) =>
-  overtime ? battleEndTime(pacing) : REGULATION_SECONDS;
+const phaseDeadline = (overtime: boolean, b: BattleTiming) =>
+  overtime ? matchTimeline(b.mode, b.pacing, b.rulesVersion).end : REGULATION_SECONDS;
 const frameAt = (time: number, start: number) =>
   Math.floor((time - start) * 30 + 1e-6);
 
@@ -41,7 +43,7 @@ const ANNOUNCEMENT_PATH = `${import.meta.env.BASE_URL}assets/ui`;
 export function battleClock(b: BattleTiming) {
   const overtime =
     b.time >= REGULATION_SECONDS && !(b.winner && b.time === REGULATION_SECONDS);
-  return { overtime, remaining: Math.max(0, phaseDeadline(overtime, b.pacing) - b.time) };
+  return { overtime, remaining: Math.max(0, phaseDeadline(overtime, b) - b.time) };
 }
 export function announcementAt(b: BattleTiming): Announcement | null {
   if (b.winner) return null;
@@ -54,7 +56,7 @@ export function announcementAt(b: BattleTiming): Announcement | null {
         : Math.min(356, 59 + Math.floor((10 - remaining) * 30 + 1e-6));
     return { name: "print_endTimer", frame, overrides: EMPTY_OVERRIDES };
   }
-  const deadline = phaseDeadline(overtime, b.pacing);
+  const deadline = phaseDeadline(overtime, b);
   if (remaining <= 30) {
     const frame = frameAt(b.time, deadline - 30);
     return frame < 80
@@ -76,7 +78,9 @@ export function announcementAt(b: BattleTiming): Announcement | null {
   }
   if (b.time < lastMinute) return null;
   const frame = frameAt(b.time, lastMinute);
-  const alreadyDouble = overtime ? b.pacing !== undefined : b.mode === "double";
+  const timeline = matchTimeline(b.mode, b.pacing, b.rulesVersion);
+  const tick = lastMinute * TICKS_PER_SECOND;
+  const alreadyDouble = timeline.phaseAt(tick).multiplier === timeline.phaseAt(tick - 1).multiplier;
   return frame < (alreadyDouble ? 71 : 148)
     ? {
         name: alreadyDouble
@@ -93,7 +97,7 @@ export function timingCue(before: number | null, b: BattleTiming) {
   const { overtime, remaining } = battleClock(b);
   if (before < REGULATION_SECONDS && overtime) return "sound_extra_time_jingle";
   const number = Math.ceil(remaining - 1e-8);
-  const previous = Math.ceil(phaseDeadline(overtime, b.pacing) - before - 1e-8);
+  const previous = Math.ceil(phaseDeadline(overtime, b) - before - 1e-8);
   return number >= 1 && number <= 10 && number !== previous
     ? `Countdown_${number}`
     : null;

@@ -1,3 +1,5 @@
+import { packageSamples, packageCue } from "./apk-audio";
+import { CURRENT_RULES } from "./match-pacing";
 import definitions from "./death-audio-data.json" with { type: "json" };
 import { towerSites } from "./arena-layout";
 import type { BattleEvent, Team } from "./engine";
@@ -20,7 +22,10 @@ export function deathAudioPlan(
   effect: string,
   seed: number,
   team: Team = "blue",
+  version = CURRENT_RULES,
 ): DeathCue[] {
+  const samples = packageSamples(effect, version);
+  if (samples?.death) return [packageCue(effect, "death", samples.death, seed)];
   if (!Object.hasOwn(definitions.effects, effect)) return [];
   let state = seed | 0;
   const random = () => {
@@ -49,7 +54,12 @@ export function deathAudioPlan(
   });
 }
 
-export function* deathAudioFiles(effect: string) {
+export function* deathAudioFiles(effect: string, version = CURRENT_RULES) {
+  const samples = packageSamples(effect, version);
+  if (samples?.death) {
+    yield* samples.death;
+    return;
+  }
   if (!Object.hasOwn(definitions.effects, effect)) return;
   const { components, enemyComponents } = definitions.effects[effect as Effect];
   for (const list of [components, enemyComponents])
@@ -61,7 +71,7 @@ export function* deathAudioFiles(effect: string) {
 export class NativeDeathAudio {
   private pending: (DeathCue & { time: number })[] = [];
   constructor(private readonly audio: Pick<GameAudio, "enabled" | "play">) {}
-  queue(event: BattleEvent, seed: number, now: number, nativeTowerLayout?: true) {
+  queue(event: BattleEvent, seed: number, now: number, nativeTowerLayout?: true, version = CURRENT_RULES) {
     if (
       event.type !== "death" ||
       !this.audio.enabled ||
@@ -78,7 +88,7 @@ export class NativeDeathAudio {
           site.y === event.y,
       );
     const effect = king ? "king" : (event.card ?? "");
-    for (const cue of deathAudioPlan(effect, seed ^ event.id, event.team)) {
+    for (const cue of deathAudioPlan(effect, seed ^ event.id, event.team, version)) {
       this.pending.push({ ...cue, time: event.time + cue.delay });
     }
   }

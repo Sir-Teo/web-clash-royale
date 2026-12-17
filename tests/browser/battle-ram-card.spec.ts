@@ -25,7 +25,7 @@ test("Battle Ram charges a building then releases two Barbarians on desktop and 
   expect((await data()).barbarians).toHaveLength(2);
   expect((await data()).hits).toBe(1);
   expect((await data()).deaths).toBe(1);
-  expect((await data()).cannon).toBe(9390);
+  expect((await data()).cannon).toBe(9427);
   expect((await data()).knight).toBe(10000);
   await page.screenshot({ path: info.outputPath("battle-ram-barbarians.png"), fullPage: true });
   expect(errors).toEqual([]);

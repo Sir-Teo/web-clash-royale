@@ -76,9 +76,9 @@ describe("AI Log corridor targeting", () => {
     expect(group.every((e) => e.hp === 0)).toBe(true);
   });
 
-  it("finds the narrow shared lane between two bodies", () => {
+  it("finds the narrow shared lane between two Archers", () => {
     const { battle, spawn, target } = setup();
-    const group = [3, 4.8].map((x) => spawn("goblins", x, 10));
+    const group = [3, 4.8].map((x) => spawn("archers", x, 10));
     const point = target()!;
     expect(point).toBeDefined();
     expect(point.x).toBeGreaterThan(3);

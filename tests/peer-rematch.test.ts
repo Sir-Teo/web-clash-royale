@@ -21,7 +21,8 @@ function match() {
     send("red", { type: "ready", ready: true });
   };
   const play = () => {
-    for (let i = 0; i < 120; i++) game.advance(STEP);
+    // The Double Elixir opener starts empty. Wait for the intro and five elixir.
+    for (let i = 0; i < 340; i++) game.advance(STEP);
   };
   const finish = () => {
     start();

@@ -68,11 +68,11 @@ describe("native Dart Goblin card", () => {
     expect(CARD_MAP["dart-goblin"]).toMatchObject({
       kind: "troop",
       cost: 3,
-      hp: 260,
-      damage: 116,
+      hp: 261,
+      damage: 143,
       speed: 2,
       range: 6.5,
-      interval: 0.7,
+      interval: 0.8,
       rarity: "Rare",
       hitsAir: true,
     });
@@ -102,7 +102,7 @@ describe("native Dart Goblin card", () => {
         22,
       ).ok,
     ).toBe(true);
-    expect(battle.players.blue.elixir).toBe(2);
+    expect(battle.players.blue.elixir).toBe(3);
     const attacker = battle.entities.find((e) => e.card === "dart-goblin")!;
     Object.assign(attacker, { deploy: 0, cooldown: 0 });
     battle.players.red.hand[0] = "minions";
@@ -125,7 +125,7 @@ describe("native Dart Goblin card", () => {
     expect(attacker.target).toBe(target.id);
     expect(shot).toMatchObject({
       style: "dart-goblin",
-      damage: 116,
+      damage: 143,
       target: target.id,
     });
     expect(projectileArt(shot!)).toBe("projectile_arrow_basic");

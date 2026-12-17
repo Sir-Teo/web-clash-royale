@@ -1,11 +1,16 @@
+import { CURRENT_RULES, FURNACE_RULES, SQUAD_RULES } from "./match-pacing";
 import type { Entity, Point } from "./engine";
 import { attackReach } from "./attack-range";
 import { combatTraits } from "./combat";
 import source from "./pending-range-data.json" with { type: "json" };
 
 /** Source Data projectile presence, independent of rendered attack artwork. */
-export function hasPendingRange(card: Entity["card"], king?: boolean) {
-  return source.projectileSources.includes(combatTraits({ card, king }).source);
+export function hasPendingRange(card: Entity["card"], king?: boolean, version = CURRENT_RULES) {
+  const traits = combatTraits({ card, king }, version);
+  if ((version >= FURNACE_RULES && (card === "heal" || card === "furnace")) ||
+      (version >= SQUAD_RULES && card === "three-musketeers"))
+    return traits.projectile !== undefined;
+  return source.projectileSources.includes(traits.source);
 }
 
 /** The browser windup is the remainder of HitSpeed after source LoadTime.
@@ -22,7 +27,10 @@ export function pendingAttackReach(
   >,
   target: Pick<Entity, "radius">,
 ) {
-  let extra = 0;
+  return attackReach(body, target) + pendingExtension(body);
+}
+
+function pendingExtension(body: Pick<Entity, "interval" | "pendingAttack" | "nativePendingRange">) {
   if (body.nativePendingRange && body.pendingAttack && body.interval > 0) {
     const elapsed = (body.interval - body.pendingAttack.remaining) * 1000;
     const integer = Math.round(elapsed);
@@ -33,9 +41,9 @@ export function pendingAttackReach(
       milliseconds >= 0 &&
       milliseconds % interval > source.startedThresholdMs
     )
-      extra = source.extraRange;
+      return source.extraRange;
   }
-  return attackReach(body, target) + extra;
+  return 0;
 }
 
 export function pendingAttackInRange(
@@ -43,19 +51,7 @@ export function pendingAttackInRange(
   target: Pick<Entity, "radius"> & Point,
 ) {
   const baseReach = attackReach(body, target);
-  let extra = 0;
-  if (body.nativePendingRange && body.pendingAttack && body.interval > 0) {
-    const elapsed = (body.interval - body.pendingAttack.remaining) * 1000;
-    const integer = Math.round(elapsed);
-    const milliseconds =
-      Math.abs(elapsed - integer) <= 1e-7 ? integer : elapsed;
-    const interval = body.interval * 1000;
-    if (
-      milliseconds >= 0 &&
-      milliseconds % interval > source.startedThresholdMs
-    )
-      extra = source.extraRange;
-  }
+  const extra = pendingExtension(body);
   const reach = baseReach + extra;
   const bound = extra > 0 ? reach + 1e-10 : reach;
   const dx = body.x - target.x;

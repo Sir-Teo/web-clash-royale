@@ -44,7 +44,7 @@ describe("native Goblin Gang card", () => {
       kind: "troop",
       cost: 3,
       count: 6,
-      radius: 0.7,
+      radius: 1,
     });
     const portraits = JSON.parse(
       readFileSync("public/assets/ui/cards/cards.json", "utf8"),
@@ -63,7 +63,7 @@ describe("native Goblin Gang card", () => {
       const positions = deploymentPositions("goblin-gang", { x: 9, y }, team);
       expect(positions).toHaveLength(6);
       expect(
-        positions.every((pos) => Math.hypot(pos.x - 9, pos.y - y) <= 1.401),
+        positions.every((pos) => Math.hypot(pos.x - 9, pos.y - y) <= 2.001),
       ).toBe(true);
       expect(battle.play(team, 0, 9, y).ok).toBe(true);
       expect(p.elixir).toBe(7);

@@ -195,18 +195,18 @@ describe("waiting peer loadouts", () => {
       .map(({ message }) => message)
       .filter((message) => message.type === "state")
       .at(-1)!;
-    game.battle!.tick = 8999;
+    game.battle!.tick = 7199;
     events.length = 0;
     for (let i = 0; i < 4; i++) game.advance(STEP);
     applySnapshot(guestView, state().state, "red");
     expect(guestView.pacing).toBe("friendly");
-    expect(guestView.multiplier).toBe(2);
+    expect(guestView.multiplier).toBe(3);
     expect(guestView.remaining).toBeCloseTo(60 - 3 * STEP);
     expect(guestView.winner).toBeNull();
-    game.battle!.tick = 10799;
+    game.battle!.tick = 8999;
     game.advance(STEP);
     expect(game.room.phase).toBe("finished");
-    expect(state().replay).toMatchObject({ pacing: "friendly", duration: 10800 });
+    expect(state().replay).toMatchObject({ pacing: "friendly", duration: 9000 });
     applySnapshot(guestView, state().state, "red");
     expect([guestView.winner, guestView.remaining]).toEqual(["draw", 0]);
   });

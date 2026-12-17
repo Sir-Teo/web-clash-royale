@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { STARTER_DECK } from "../../src/game/cards";
-import { expectedCards, expectedAnimations } from "./native-assets";
+import { expectedCards, waitForMatchArt } from "./native-assets";
 
 test.use({ serviceWorkers: "block" });
 for (const card of ["log", "miner"] as const)
@@ -32,11 +32,9 @@ for (const card of ["log", "miner"] as const)
     await expect
       .poll(async () => (await state())?.loadedCards, { timeout: 60000 })
       .toBe(expectedCards);
-    await expect
-      .poll(async () => (await state()).loadedAnimations, { timeout: 60000 })
-      .toBe(expectedAnimations);
+    await waitForMatchArt(page);
     await page.evaluate(() => {
-      Math.random = () => (48 - 1) / 2147483646;
+      Math.random = () => (36 - 1) / 2147483646;
     });
     await page.locator(".mode-select").click();
     await page.locator('[data-mode="training"]').click();
@@ -46,7 +44,7 @@ for (const card of ["log", "miner"] as const)
       .toBe(false);
     const hand = (await state()).hand;
     expect(hand).toContain(card);
-    expect(hand).toContain("mirror");
+    expect(hand).not.toContain("mirror");
     const tap = async (x: number, y: number) => {
       const point = await page.evaluate(
         ({ x, y }) => (window as any).__arena.project(x, y),
@@ -58,7 +56,7 @@ for (const card of ["log", "miner"] as const)
     };
     const original = page.locator(`#hand [data-native-card="${card}"]`);
     const mirror = page.locator('#hand [data-native-card="mirror"]');
-    await expect(mirror).toBeDisabled();
+    await expect(mirror).toHaveCount(0);
     const rendered = (await state()).renderedFrames;
     if (info.project.name === "desktop") await original.click();
     else await original.tap();
@@ -105,6 +103,13 @@ for (const card of ["log", "miner"] as const)
       );
       await expect(mirror).toHaveAttribute("aria-pressed", "true");
     }
+    // Miner arrival moves the camera. Project and tap on the same
+    // settled view so the two browser calls use identical coordinates.
+    if (card === "miner")
+      await expect.poll(async () => {
+        const { shake } = await state();
+        return shake.triggers > 0 && !shake.remaining && !shake.x && !shake.y;
+      }).toBe(true);
     await tap(6, card === "log" ? 22 : 8);
     await expect(mirror).toHaveCount(0);
     await page

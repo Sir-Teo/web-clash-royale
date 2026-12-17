@@ -205,7 +205,7 @@ describe("coordinated spell reservations", () => {
     battle.tick = 6000;
     const king = battle.entities.find((e) => e.team === "blue" && e.king)!;
     const ownKing = battle.entities.find((e) => e.team === "red" && e.king)!;
-    king.hp = 50;
+    king.hp = 48;
     ownKing.hp = 100;
     spawn("giant", king.x, king.y);
     battle.areas.push(cloud(king));

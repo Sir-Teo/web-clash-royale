@@ -1,8 +1,12 @@
 // Start Vite/preview on 5188; this probe also runs against an earlier build.
 import { chromium } from "playwright";
+import sharp from "sharp";
 const types = process.argv.includes("--types");
 const inspect = process.argv.includes("--inspect");
-if (types && inspect) throw new Error("Choose --types or --inspect");
+const cycles = process.argv.includes("--cycles");
+if (Number(types) + Number(inspect) + Number(cycles) > 1)
+  throw new Error("Choose --types, --inspect or --cycles");
+const searches = ["g", "go", "gob", "goblin", ""];
 const wholeDialog = types || inspect;
 
 const browser = await chromium.launch({
@@ -49,12 +53,29 @@ try {
   );
   await page.evaluate(() => document.fonts.ready);
   await page.locator("#card-search").focus();
-  if (wholeDialog) await page.mouse.move(0, 0);
+  await page.mouse.move(0, 0);
   await page.waitForTimeout(350);
   const scroll = await page.locator(".modal").evaluate((el) => el.scrollTop);
   const pixels = () =>
     page.locator(".modal").screenshot({ animations: "disabled" });
   const beforePixels = inspect ? null : await pixels();
+  // Warm the exact same retained rows for every sample. Force layout after
+  // each input so the browser cannot collapse all five changes into one.
+  const layout = cycles ? await page.evaluate(queries => {
+    const grid = document.querySelector("#collection-grid");
+    const input = document.querySelector("#card-search");
+    const samples = [];
+    for (let i = 0; i < 18; i++) {
+      const start = performance.now();
+      for (const query of queries) {
+        input.value = query;
+        input.dispatchEvent(new Event("input"));
+        void grid.offsetHeight;
+      }
+      if (i >= 3) samples.push(performance.now() - start);
+    }
+    return { medianMs: samples.slice().sort((a, b) => a - b)[7], samples };
+  }, searches) : undefined;
   const initial = await page.evaluate((wholeDialog) => {
     const grid = document.querySelector("#collection-grid");
     const refs = [...grid.querySelectorAll("[data-native-card]")].map(
@@ -117,7 +138,7 @@ try {
   } else
     for (const value of types
       ? ["troop", "spell", "building", "all"]
-      : ["g", "go", "gob", "goblin", ""]) {
+      : searches) {
       const start = performance.now();
       if (types) await page.locator(`[data-filter="${value}"]`).click();
       else await page.locator("#card-search").fill(value);
@@ -155,7 +176,7 @@ try {
         : {}),
     };
   }, inspect);
-  if (types) {
+  if (!inspect) {
     await page.locator("#card-search").focus();
     await page.mouse.move(0, 0);
     await page
@@ -165,18 +186,35 @@ try {
   }
   const afterPixels = inspect ? null : await pixels();
   if (errors.length) throw new Error(errors.join("\n"));
+  let comparison;
+  if (beforePixels && afterPixels) {
+    const [before, after] = await Promise.all(
+      [beforePixels, afterPixels].map(png => sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true })),
+    );
+    if (before.info.width !== after.info.width || before.info.height !== after.info.height)
+      throw new Error("Collection dialog resized after restoring filters");
+    let maxChannelDelta = 0;
+    let changedPixels = 0;
+    for (let i = 0; i < before.data.length; i += 4) {
+      let delta = 0;
+      for (let c = i; c < i + 4; c++)
+        delta = Math.max(delta, Math.abs(before.data[c] - after.data[c]));
+      if (delta) changedPixels++;
+      maxChannelDelta = Math.max(maxChannelDelta, delta);
+    }
+    comparison = { sameModalPixels: changedPixels === 0, changedPixels, maxChannelDelta };
+  }
   console.log(
     JSON.stringify(
       {
         url,
         mode: inspect ? "inspection" : types ? "type-filters" : "search",
         elapsedMs,
+        layout,
         inputs,
         initial,
         final,
-        ...(inspect
-          ? {}
-          : { sameModalPixels: beforePixels.equals(afterPixels) }),
+        ...comparison,
       },
       null,
       2,

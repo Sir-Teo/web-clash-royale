@@ -1,3 +1,4 @@
+import { CURRENT_RULES, FURNACE_RULES } from "./match-pacing";
 import type { Entity, Team } from "./engine";
 import type { CardId } from "./cards";
 import source from "./placement-bounds-data.json" with { type: "json" };
@@ -22,13 +23,14 @@ export function deploymentYBounds(
   team: Team,
   x: number,
   viewMirrored?: true,
+  version = CURRENT_RULES,
 ): DeploymentYBounds | undefined {
   const profile = (
     source.cards as Record<
       string,
       { flying: boolean; canDeployOnEnemySide: boolean }
     >
-  )[card];
+  )[card === "heal" ? "ice-spirit" : card === "furnace" && version >= FURNACE_RULES ? "musketeer" : card];
   if (!profile || profile.flying) return;
   const canonicalTeam = viewMirrored
     ? team === "blue"

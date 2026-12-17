@@ -1,0 +1,32 @@
+{
+  "cards": {
+    "lumberjack": {
+      "hp": 1282,
+      "damage": 256,
+      "interval": 0.8,
+      "speed": 2.0,
+      "range": 0.7
+    },
+    "rage": {
+      "radius": 3.0,
+      "damage": 179
+    }
+  },
+  "combat": {
+    "lumberjack": {
+      "windup": 0.4,
+      "sight": 5.5,
+      "ignoresKnockback": false
+    }
+  },
+  "deploy": 0.5,
+  "buffDuration": 1.0,
+  "areaHitInterval": 0.3,
+  "durations": {
+    "rage": 4.5,
+    "lumberjack": 5.5
+  },
+  "speedMultiplier": 1.3,
+  "audioPitchMultiplier": 1.25,
+  "towerDamage": 46
+}

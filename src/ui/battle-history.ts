@@ -1,4 +1,4 @@
-import { CARD_MAP } from "../game/cards";
+import { cardsForRules } from "../game/cards";
 import type { Mode } from "../game/engine";
 import type { RecordEntry } from "../game/profile";
 
@@ -44,8 +44,8 @@ export function historyMatches(
     const fields = [
       record.playerName ?? "",
       record.opponent ?? "Royal Trainer",
-      ...record.replay.deck.map((id) => CARD_MAP[id].name),
-      ...record.replay.enemyDeck.map((id) => CARD_MAP[id].name),
+      ...record.replay.deck.map((id) => cardsForRules(record.replay.version)[id].name),
+      ...record.replay.enemyDeck.map((id) => cardsForRules(record.replay.version)[id].name),
     ].map(searchable);
     return terms.every((term) => fields.some((field) => field.includes(term)))
       ? [{ record, index }]

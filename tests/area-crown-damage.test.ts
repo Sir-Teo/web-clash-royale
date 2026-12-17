@@ -102,6 +102,7 @@ for (const version of [44, 45] as const)
           [],
           [],
           b.entities,
+          undefined, version,
         ).withSpell("zap", team, tower);
         expect(proposed[0].damage).toBeCloseTo(amount, 12);
         expect(b.play(team, 0, tower.x, tower.y).ok).toBe(true);
@@ -136,17 +137,17 @@ for (const team of ["blue", "red"] as const)
           [],
           { blue: 0, red: 0 },
           60,
-          true,
+          true, true, version,
         );
         expect(finisher.outcomeAt("zap", tower)?.winner).toBe(
           version === 45 ? team : undefined,
         );
-        expect(damageSpellTarget("zap", team, b.entities)?.lethalTower).toBe(
+        expect(damageSpellTarget("zap", team, b.entities, [], [], 2, Infinity, undefined, version)?.lethalTower).toBe(
           version === 45 ? tower.id : undefined,
         );
         tower.hp = 78;
         expect(
-          damageSpellTarget("zap", team, b.entities)?.lethalTower,
+          damageSpellTarget("zap", team, b.entities, [], [], 2, Infinity, undefined, version)?.lethalTower,
         ).toBeUndefined();
       }
     });
@@ -209,7 +210,7 @@ it("preserves authoritative area damage in guest rotation and clears it on old-h
   applySnapshot(guest, saved, "red");
   const tower = guest.entities.find((e) => e.team === "blue" && e.king)!;
   expect(
-    towerDamageForecast(tower, [], [], guest.entities).withSpell(
+    towerDamageForecast(tower, [], [], guest.entities, undefined, guest.deploymentVersion).withSpell(
       "zap",
       "red",
       tower,
@@ -219,7 +220,7 @@ it("preserves authoritative area damage in guest rotation and clears it on old-h
   const older = guest.entities.find((e) => e.team === "blue" && e.king)!;
   expect(guest.entities.every((e) => !e.nativeAreaCrownDamage)).toBe(true);
   expect(
-    towerDamageForecast(older, [], [], guest.entities).withSpell(
+    towerDamageForecast(older, [], [], guest.entities, undefined, guest.deploymentVersion).withSpell(
       "zap",
       "red",
       older,
@@ -234,7 +235,7 @@ it("shows current Zap damage in the card panel", () => {
   );
   expect(stats).toMatchObject({
     Damage: "192",
-    "Crown Tower damage": "77",
+    "Crown Tower damage": "48",
     Stun: "0.5 s",
   });
 });

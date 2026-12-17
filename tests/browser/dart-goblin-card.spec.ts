@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { CARDS, STARTER_DECK } from "../../src/game/cards";
-import { expectedAnimations } from "./native-assets";
+import { waitForMatchArt } from "./native-assets";
 
 const deck = ["dart-goblin", ...STARTER_DECK.filter((id) => id !== "arrows")];
 
@@ -21,9 +21,7 @@ test("native Dart Goblin and its dart trail work from the desktop and phone hand
   await expect
     .poll(async () => (await state())?.loadedCards, { timeout: 60000 })
     .toBe(CARDS.length);
-  await expect
-    .poll(async () => (await state()).loadedAnimations, { timeout: 60000 })
-    .toBe(expectedAnimations);
+  await waitForMatchArt(page);
   await page.locator('#deck-preview [data-card-info="dart-goblin"]').click();
   await expect(page.locator(".detail-art.native-card-ready text")).toHaveText([
     "3",

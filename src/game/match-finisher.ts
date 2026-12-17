@@ -1,3 +1,4 @@
+import { CURRENT_RULES } from "./match-pacing";
 import { projectileCrownDamage } from "./crown-damage";
 import { CARD_MAP, type CardId } from "./cards";
 import { COMBAT_STEP } from "./combat";
@@ -31,6 +32,7 @@ export function createMatchFinisher(
   remaining: number,
   overtime = true,
   hpTiebreaker = true,
+  version = CURRENT_RULES,
 ) {
   const enemy = team === "red" ? "blue" : "red";
   // Include the final clock only when it falls within the damage horizon.
@@ -52,6 +54,7 @@ export function createMatchFinisher(
         areas,
         entities,
         lightningPackets,
+        version,
       );
       const cache = new Map<
         readonly DamagePacket[],
@@ -184,6 +187,7 @@ export function createMatchFinisher(
           entities,
           projectiles,
           areas,
+          version,
         );
         followups.set(card, forecast);
       }

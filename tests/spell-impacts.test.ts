@@ -1,3 +1,5 @@
+import { archivedBattle } from "./helpers/archived-battle";
+import { stageCard } from "./fixtures/hand";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import definitions from "../src/render/destruction-data.json";
@@ -14,12 +16,12 @@ import {
 
 describe("native Zap and Arrows impact compositions", () => {
   it("hits troops at the archived four-tile Arrows edge without extending beyond it", () => {
-    const battle = new Battle({ seed: 8, ai: false });
+    const battle = archivedBattle(79, { seed: 8, ai: false });
     for (const tower of battle.entities) tower.active = false;
     const targets = [13.3, 14.2].map((x) => {
-      battle.players.red.hand[0] = "knight";
+      const slot = stageCard(battle, "red", "knight");
       battle.players.red.elixir = 10;
-      expect(battle.play("red", 0, 4, 10).ok).toBe(true);
+      expect(battle.play("red", slot, 4, 10).ok).toBe(true);
       const target = battle.entities.filter((e) => e.team === "red" && e.card === "knight").at(-1)!;
       Object.assign(target, { x, y: 22, deploy: 0, active: false, hp: 10000, maxHp: 10000 });
       return target;
@@ -69,7 +71,7 @@ describe("native Zap and Arrows impact compositions", () => {
   it("damages once with the custom first arrow and leaves later entrants safe", () => {
     const base = new Battle({ seed: 160, ai: false });
     for (const version of [15, 16] as const) {
-      const battle = version === 16 ? base : new Battle({
+      const battle = new Battle({
         replay: { ...base.exportReplay(), version } as Replay,
       });
       for (const tower of battle.entities) tower.active = false;
@@ -148,7 +150,7 @@ describe("native Zap and Arrows impact compositions", () => {
   });
 
   it("keeps 15 unique arrows around one damaging hit in both perspectives", () => {
-    const battle = new Battle({ seed: 8, ai: false });
+    const battle = archivedBattle(79, { seed: 8, ai: false });
     for (const tower of battle.entities) tower.active = false;
     battle.players.blue.hand[0] = "arrows";
     battle.players.blue.elixir = 10;

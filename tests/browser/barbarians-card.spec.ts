@@ -1,10 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { CARDS, STARTER_DECK } from "../../src/game/cards";
-import { expectedAnimations } from "./native-assets";
+import { waitForMatchArt } from "./native-assets";
 
 const deck = ["barbarians", ...STARTER_DECK.filter((id) => id !== "arrows")];
 
-test("four native Barbarians deploy from the real desktop and phone hand", async ({
+test("five native Barbarians deploy from the real desktop and phone hand", async ({
   page,
 }, info) => {
   test.setTimeout(180000);
@@ -21,9 +21,7 @@ test("four native Barbarians deploy from the real desktop and phone hand", async
   await expect
     .poll(async () => (await state())?.loadedCards, { timeout: 60000 })
     .toBe(CARDS.length);
-  await expect
-    .poll(async () => (await state()).loadedAnimations, { timeout: 60000 })
-    .toBe(expectedAnimations);
+  await waitForMatchArt(page);
   await page.locator('#deck-preview [data-card-info="barbarians"]').click();
   await expect(page.locator(".detail-art.native-card-ready text")).toHaveText([
     "5",
@@ -65,7 +63,7 @@ test("four native Barbarians deploy from the real desktop and phone hand", async
           (e: any) => e.team === "blue" && e.card === "barbarians" && e.hp > 0,
         ).length,
     )
-    .toBe(4);
+    .toBe(5);
   await expect
     .poll(async () => (await state()).intro.active, { timeout: 30000 })
     .toBe(false);

@@ -1,3 +1,4 @@
+import { archivedBattle } from "./helpers/archived-battle";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
@@ -197,8 +198,8 @@ for (const team of ["blue", "red"] as const)
   ] as const)
     it(`${team} ${card} holds every new shot at its muzzle, then advances and hits on its forecast step`, () => {
       const { b, actor, victim } = scene(card, team);
-      const expected = attackFlight(actor, victim)!;
-      const hit = attackHitSteps(actor, victim);
+      const expected = attackFlight(actor, victim, b.rulesVersion)!;
+      const hit = attackHitSteps(actor, victim, b.rulesVersion);
       b.step();
       const shots = b.projectiles.filter((p) => p.source === actor.id);
       expect(shots).toHaveLength(card === "princess" ? 5 : 1);
@@ -208,7 +209,7 @@ for (const team of ["blue", "red"] as const)
         expect(p.remaining).toBe(p.duration);
         expect(p.flight).toEqual(
           p.decorative
-            ? attackFlight(actor, { x: p.tx, y: p.ty })!.start
+            ? attackFlight(actor, { x: p.tx, y: p.ty }, b.rulesVersion)!.start
             : expected.start,
         );
       }
@@ -294,7 +295,7 @@ it("defers a Poison-born Rage bottle without changing older replay timing", () =
     "archers",
     "cannon",
   ];
-  const b = new Battle({ seed: 37, ai: false, deck, enemyDeck: deck });
+  const b = archivedBattle(77, { seed: 37, ai: false, deck, enemyDeck: deck });
   const bottleAge = (battle: Battle) =>
     battle.projectiles.find((p) => p.style === "rage-bottle")?.elapsed;
   expect(b.play("red", b.players.red.hand.indexOf("lumberjack"), 4, 10).ok).toBe(true);
@@ -331,13 +332,13 @@ it("defers a Poison-born Rage bottle without changing older replay timing", () =
 });
 
 for (const card of ["musketeer", "bowler", "executioner", "knight"] as const)
-  it(`forecasts actual ${card} King damage with the authoritative first-update policy`, () => {
-    const { b, actor, victim } = scene(card, "red", 43, true);
+  it.each([43, 76, 77] as const)(`forecasts actual ${card} King damage under rules %i`, version => {
+    const { b, actor, victim } = scene(card, "red", version, true);
     const packets = pendingKingPackets(
       actor,
       victim,
       { position: actor, releaseStep: 1 },
-      0,
+      0, b.entities, victim, b.rulesVersion,
     );
     expect(packets.length).toBeGreaterThan(0);
     const fatal = fatalKingWindups(
@@ -345,8 +346,9 @@ for (const card of ["musketeer", "bowler", "executioner", "knight"] as const)
       b.entities.map((e) =>
         e.id === victim.id ? { ...e, hp: actor.damage } : e,
       ),
+      [], b.rulesVersion,
     );
-    expect(fatal[0].step).toBe(attackHitSteps(actor, victim));
+    expect(fatal[0].step).toBe(attackHitSteps(actor, victim, b.rulesVersion));
     const before = structuredClone(packets);
     const hits: number[] = [];
     let hp = victim.hp;

@@ -296,6 +296,11 @@ for (const [id, source] of Object.entries(sources)) {
     `${id}: ${Object.keys(clips).length} clips, ${totalFrames} frames (${frames.length} unique), ${usedShapes.size} shapes`,
   );
 }
+// These SC5 sprites are built separately by import-apk-sprites.py.
+for (const label of ["spirit", "furnace", "musketeers"]) {
+  const art = JSON.parse(await readFile(`reference/client/apk-${label}-art.json`, "utf8"));
+  manifest.files.push(art.sprite);
+}
 await writeFile(
   `${output}/manifest.json`,
   JSON.stringify(manifest, null, 2) + "\n",

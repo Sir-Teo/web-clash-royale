@@ -1,3 +1,4 @@
+import { stageCard } from "./fixtures/hand";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -42,9 +43,9 @@ describe("archived Electro Wizard", () => {
     battle.players.blue.elixir = battle.players.red.elixir = 10;
     expect(battle.play("blue", 0, 4, 22).ok).toBe(true);
     for (let i = 0; i < 2; i++) {
-      battle.players.red.hand[0] = "knight";
+      const slot = stageCard(battle, "red", "knight");
       battle.players.red.elixir = 10;
-      expect(battle.play("red", 0, 4, 10).ok).toBe(true);
+      expect(battle.play("red", slot, 4, 10).ok).toBe(true);
     }
     const wizard = battle.entities.find((e) => e.card === "electro-wizard")!;
     const targets = battle.entities.filter((e) => e.card === "knight" && e.team === "red");
@@ -54,7 +55,7 @@ describe("archived Electro Wizard", () => {
     for (let i = 0; i < Math.ceil(1 / STEP) + 1; i++) battle.step();
     expect(battle.events.some((e) => e.type === "hit" && e.card === "zap")).toBe(true);
     for (const target of targets) {
-      expect(target.hp).toBe(9839);
+      expect(target.hp).toBe(9808);
       expect(target.stun).toBeGreaterThan(0);
     }
     for (let i = 0; i < 35 && battle.events.filter((e) => e.card === "electro-wizard").length < 2; i++) battle.step();
@@ -63,6 +64,6 @@ describe("archived Electro Wizard", () => {
     expect(hits[0].time).toBe(hits[1].time);
     expect(hits.map((e) => e.value)).toEqual([121, 121]);
     expect(hits.every((e) => e.origin?.x === 4 && e.origin.height === 1.5)).toBe(true);
-    for (const target of targets) expect(target.hp).toBe(9718);
+    for (const target of targets) expect(target.hp).toBe(9687);
   });
 });

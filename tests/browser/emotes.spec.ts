@@ -471,3 +471,35 @@ test("the compact battle picker keeps its art and touch targets inside the arena
     await expect(menu).toBeHidden();
   }
 });
+
+test("reaction artwork updates during the three-second voice cooldown on each side", async ({ page }) => {
+  await page.goto("/tests/fixtures/emotes.html");
+  await expect(page.locator("#status")).toContainText("17 native clips");
+  const shots = await page.evaluate(() => {
+    let now = 100;
+    const cue = document.querySelector<HTMLElement>("#cue")!;
+    const send = (side: string, kind: string) => {
+      cue.textContent = "";
+      document.querySelector<HTMLSelectElement>("#kind")!.value = kind;
+      document.querySelector<HTMLButtonElement>(`#${side}-show`)!.click();
+      const bubble = document.querySelector<HTMLElement>(`.native-emote-bubble.${side}`)!;
+      return [bubble.dataset.kind, Boolean(cue.textContent)];
+    };
+    Object.defineProperty(performance, "now", { configurable: true, value: () => now });
+    try {
+      const results = [send("blue", "laugh")];
+      now += 2999;
+      results.push(send("blue", "cry"), send("red", "laugh"));
+      now++;
+      results.push(send("blue", "thumbs"));
+      document.querySelector<HTMLButtonElement>("#reset")!.click();
+      results.push(send("red", "cry"));
+      return results;
+    } finally {
+      Reflect.deleteProperty(performance, "now");
+    }
+  });
+  expect(shots).toEqual([
+    ["laugh", true], ["cry", false], ["laugh", true], ["thumbs", true], ["cry", true],
+  ]);
+});

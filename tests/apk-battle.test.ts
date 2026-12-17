@@ -1,0 +1,193 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { Battle, STEP, type Mode } from "../src/game/engine";
+import { EMOTE_COOLDOWN, EMOTE_SOUND_COOLDOWN_MS } from "../src/game/emotes";
+import { announcementAt, battleClock } from "../src/ui/announcements";
+import { snapshot } from "../src/network/perspective";
+import { ReplayTimeline } from "../src/replay-playback-core";
+
+const cheap = [
+  "skeletons",
+  "bats",
+  "goblins",
+  "zap",
+  "ice-spirit",
+  "ice-golem",
+  "spear-goblins",
+  "fire-spirits",
+];
+function match(mode: Mode = "classic") {
+  return new Battle({
+    seed: 42,
+    ai: false,
+    mode,
+    deck: cheap,
+    enemyDeck: cheap,
+  });
+}
+
+describe("17.456.261206 battle tables", () => {
+  it("pins the settings used by live battles and the reaction timers", () => {
+    const manifest = JSON.parse(
+      readFileSync("reference/client/apk-battle-manifest.json", "utf8"),
+    );
+    expect(manifest.version).toBe("17.456.261206");
+    expect(Object.keys(manifest.tables)).toHaveLength(7);
+    expect(
+      createHash("sha256")
+        .update(readFileSync("src/game/apk-battle-settings.json"))
+        .digest("hex"),
+    ).toBe(manifest.settingsSha256);
+    expect([EMOTE_COOLDOWN, EMOTE_SOUND_COOLDOWN_MS]).toEqual([2, 3000]);
+  });
+
+  it.each(["classic", "double", "training"] as const)(
+    "deals two legal, reproducible %s openers",
+    (mode) => {
+      const deck = [...cheap.slice(0, 6), "mirror", "elixir-collector"];
+      for (let seed = 1; seed <= 80; seed++) {
+        const b = new Battle({ seed, mode, ai: false, deck, enemyDeck: deck });
+        expect(b.rulesVersion).toBe(80);
+        for (const p of Object.values(b.players)) {
+          expect(p.elixir).toBe(mode === "double" ? 0 : 6);
+          expect(p.hand).toHaveLength(4);
+          expect(p.queue).toEqual(
+            expect.arrayContaining(["mirror", "elixir-collector"]),
+          );
+          expect([...p.hand, ...p.queue].sort()).toEqual([...deck].sort());
+        }
+        expect(new Battle({ replay: b.exportReplay() }).players).toEqual(
+          b.players,
+        );
+      }
+    },
+  );
+
+  it.each([
+    ["classic", 0, 28, 1],
+    ["training", 0, 28, 1],
+    ["classic", 3600, 14, 2],
+    ["classic", 5400, 14, 2],
+    ["classic", 7200, 9.3, 3],
+    ["double", 0, 14, 2],
+    ["double", 7200, 14, 2],
+  ] as const)(
+    "fills a %s bar at tick %i in %ds",
+    (mode, tick, seconds, multiplier) => {
+      const b = match(mode);
+      b.tick = tick;
+      b.players.blue.elixir = 0;
+      expect(b.multiplier).toBe(multiplier);
+      expect(b.elixirRate).toBeCloseTo(10 / seconds, 10);
+      const steps = Math.round(seconds / STEP);
+      for (let i = 1; i < steps; i++) b.step();
+      expect(b.players.blue.elixir).toBeCloseTo(10 - 10 / steps, 10);
+      b.step();
+      expect(b.players.blue.elixir).toBeCloseTo(10, 10);
+      b.step();
+      expect(b.players.blue.elixir).toBe(10);
+    },
+  );
+
+  it.each([
+    [3599, 28, 14],
+    [7199, 14, 9.3],
+  ])(
+    "integrates the interval starting at tick %i once",
+    (tick, before, after) => {
+      const b = match();
+      b.tick = tick;
+      b.step();
+      expect(b.players.red.elixir).toBeCloseTo(6 + (STEP * 10) / before, 12);
+      expect(b.events.filter((event) => event.type === "phase")).toHaveLength(
+        1,
+      );
+      b.step();
+      expect(b.players.red.elixir).toBeCloseTo(
+        6 + STEP * 10 * (1 / before + 1 / after),
+        12,
+      );
+    },
+  );
+
+  it.each([
+    ["classic", 3599, 30],
+    ["classic", 3600, 15],
+    ["classic", 7199, 15],
+    ["classic", 7200, 11],
+    ["double", 0, 15],
+    ["double", 7200, 15],
+  ] as const)(
+    "locks only the %s slot played at tick %i for %i ticks",
+    (mode, tick, ticks) => {
+      const b = match(mode);
+      b.tick = tick;
+      b.players.blue.elixir = 8;
+      expect(b.play("blue", 0, 4, 22).ok).toBe(true);
+      expect(b.drawTicksLeft("blue", 0)).toBe(ticks);
+      expect(b.play("blue", 1, 12, 22).ok).toBe(true);
+      for (let i = 1; i < ticks; i++) b.step();
+      const before = structuredClone(snapshot(b));
+      expect(b.play("blue", 0, 4, 22).ok).toBe(false);
+      expect(snapshot(b)).toEqual(before);
+      b.step();
+      expect(b.play("blue", 0, 4, 22).ok).toBe(true);
+    },
+  );
+
+  it.each(["standard", "friendly", undefined] as const)(
+    "uses two minutes of overtime for %s Classic",
+    (pacing) => {
+      const b = new Battle({ seed: 42, ai: false, pacing });
+      b.tick = 5400;
+      expect(battleClock(b)).toEqual({ overtime: true, remaining: 120 });
+      expect(announcementAt(b)?.overrides.TID_60S).toBe("+120s");
+      b.tick = 7200;
+      expect(announcementAt(b)?.overrides.TID_X2_ELIXIR).toBe("X3 Elixir");
+      b.tick = 8998;
+      b.entities.find((e) => e.team === "red" && !e.king)!.hp--;
+      b.step();
+      expect(b.winner).toBeNull();
+      b.step();
+      expect([b.tick, b.winner, b.reason]).toEqual([
+        9000,
+        "blue",
+        "Tiebreaker",
+      ]);
+    },
+  );
+
+  it("keeps Double at 2× through the final minute and retains old Double recordings", () => {
+    const live = match("double");
+    const old = new Battle({ replay: { ...live.exportReplay(), version: 67 } });
+    expect(old.players.red.elixir).toBe(5);
+    live.tick = old.tick = 7200;
+    expect(announcementAt(live)?.name).toBe("print_60secondsLeft_overtime");
+    expect(announcementAt(old)?.overrides.TID_X2_ELIXIR).toBe("X3 Elixir");
+    expect([live.multiplier, old.multiplier]).toEqual([2, 3]);
+  });
+
+  it("restores an in-progress draw when rewinding across a checkpoint", () => {
+    const b = match();
+    for (let i = 0; i < 90; i++) {
+      if (i === 55) expect(b.play("red", 1, 4, 10).ok).toBe(true);
+      b.step();
+    }
+    const timeline = new ReplayTimeline(
+      b.exportReplay(),
+      (options) => new Battle(options),
+    );
+    for (const [tick, left] of [
+      [90, 0],
+      [60, 25],
+      [84, 1],
+      [85, 0],
+      [60, 25],
+    ]) {
+      timeline.seek(tick);
+      expect(timeline.display("red").drawTicksLeft("blue", 1)).toBe(left);
+      expect(timeline.display("blue").drawTicksLeft("blue", 1)).toBe(0);
+    }
+  });
+});

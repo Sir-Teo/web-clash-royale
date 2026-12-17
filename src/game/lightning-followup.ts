@@ -1,5 +1,5 @@
-import { CARD_MAP, type CardId } from "./cards";
-import { directSpellFlight } from "./combat";
+import { cardsForRules, type CardId } from "./cards";
+import { appendDirectShots, directSpellDuration } from "./direct-spells";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
 import { currentLightningDamage, createWindupHealth } from "./windup-health";
 import { logSpellContains, logSpellProjectile } from "./log-flight";
@@ -10,7 +10,7 @@ import {
 } from "./projectile-impacts";
 import { poisonDamagePackets } from "./status-health";
 import poison from "./poison-data.json" with { type: "json" };
-import rocket from "./rocket-data.json" with { type: "json" };
+import { CURRENT_RULES } from "./match-pacing";
 import tornado from "./tornado-data.json" with { type: "json" };
 
 const FOLLOWUPS = new Set<CardId>([
@@ -19,6 +19,7 @@ const FOLLOWUPS = new Set<CardId>([
   "arrows",
   "rocket",
   "poison",
+  "rage",
   "log",
   "tornado",
 ]);
@@ -39,10 +40,11 @@ export function createLightningFollowup(
   entities: readonly Entity[],
   projectiles: readonly Projectile[],
   areas: readonly AreaEffect[],
+  version = CURRENT_RULES,
 ) {
   if (card === "log")
     return createLogLightningFollowup(team, entities, projectiles, areas);
-  const rules = CARD_MAP[card];
+  const rules = cardsForRules(version)[card];
   const towers = entities.filter(
     (e) => e.team !== team && e.kind === "tower" && e.hp > 0,
   );
@@ -51,46 +53,31 @@ export function createLightningFollowup(
     card === "tornado" ? createWindupHealth(projectiles, entities) : undefined;
   const moving =
     !!pull || areas.some((a) => a.card === "tornado" && a.remaining > 0);
+  const launches = card !== "poison" && !pull;
+  const radius = rules.radius ?? 0;
   return (point: Point) => {
-    const flight =
-      card === "poison" || pull
-        ? undefined
-        : directSpellFlight(card, team, point);
-    const members = entities.filter(
-      (e) =>
-        e.hp > 0 &&
-        e.team !== team &&
-        (!e.air || rules.hitsAir) &&
-        Math.hypot(e.x - point.x, e.y - point.y) <
-          (rules.radius ?? 0) + e.radius,
-    );
-    const key = `${moving ? `${point.x},${point.y}/` : ""}${flight ? impactSteps(flight.duration) : 0}:${members.map((e) => e.id).join(",")}`;
+    // Pulls can change contacts between waves, so reuse only identical aims.
+    // Static boards can share all centers with the same arrival and victims.
+    let key: string;
+    if (moving) {
+      key = point.x + "," + point.y;
+    } else {
+      key = launches ? String(impactSteps(directSpellDuration(card, team, point, version))) : "";
+      for (let i = 0; i < entities.length; i++) {
+        const e = entities[i];
+        if (e.hp <= 0 || e.team === team || (e.air && !rules.hitsAir)) continue;
+        if (Math.hypot(e.x - point.x, e.y - point.y) < radius + e.radius)
+          key += ":" + e.id;
+      }
+    }
     const known = cache.get(key);
     if (known) return known;
-    const proposedShots: readonly Projectile[] = flight
-      ? [
-          ...projectiles,
-          {
-            id: -1,
-            team,
-            source: 0,
-            x: flight.origin.x,
-            y: flight.origin.y,
-            tx: point.x,
-            ty: point.y,
-            target: null,
-            damage: rules.damage,
-            remaining: flight.duration,
-            duration: flight.duration,
-            splash: rules.radius ?? 0,
-            air: !!rules.hitsAir,
-            style: card,
-            stun: 0,
-            towerDamageFraction:
-              card === "rocket" ? rocket.crownTowerDamageFraction : 0.4,
-          },
-        ]
-      : projectiles;
+    let proposedShots = projectiles;
+    if (launches) {
+      const shots = projectiles.slice();
+      appendDirectShots(shots, -3, rules, team, point, version);
+      proposedShots = shots;
+    }
     const proposedAreas: readonly AreaEffect[] =
       card === "poison"
         ? [

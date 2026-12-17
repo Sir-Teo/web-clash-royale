@@ -42,11 +42,11 @@ describe("archived Elite Barbarians", () => {
 
   it("spends six elixir, places two symmetric melee units and replays their positions", () => {
     expect(CARD_MAP["elite-barbarians"]).toMatchObject({
-      cost: 6, count: 2, hp: 1207, damage: 323, speed: 2,
-      range: 1, interval: 1.5,
+      cost: 6, count: 2, hp: 1341, damage: 384, speed: 1.5,
+      range: 1.2, interval: 1.4,
     });
     expect(combatTraits({ card: "elite-barbarians" })).toMatchObject({
-      source: "AngryBarbarian", windup: 0.4, sight: 5.5,
+      source: "AngryBarbarian", windup: 0.5, sight: 6,
     });
     const battle = new Battle({ seed, ai: false, deck, enemyDeck: deck });
     const positions = deploymentPositions("elite-barbarians", { x: 4, y: 22 }, "blue", undefined, battle.rulesVersion);

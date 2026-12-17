@@ -42,6 +42,14 @@ afterEach(() => {
 });
 
 describe("playable card input boundaries", () => {
+  it("rejects an eight-slot deck with a missing entry at every boundary", () => {
+    const deck = [...STARTER_DECK];
+    delete deck[2];
+    expect(validDeck(deck)).toBe(false);
+    expect(validPeerPlayer({ ...player, deck })).toBe(false);
+    expect(() => encodeDeckCode(deck)).toThrow();
+    expect(() => new Battle({ deck })).toThrow();
+  });
   it("accepts the full collection while retaining spawned units only in the internal map", () => {
     expect(CARDS).toHaveLength(74);
     expect([...PLAYABLE_CARD_IDS].sort()).toEqual(

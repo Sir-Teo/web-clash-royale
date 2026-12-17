@@ -83,11 +83,11 @@ for (const reduced of [false, true])
     });
     await page.clock.runFor(16);
     await check();
+    // The package's one-second draw gate outlasts the reveal clip.
+    await expect(card).toBeDisabled();
     await page.keyboard.press(String(slot + 1));
-    await expect(card).toHaveAttribute("data-card-clip", "hand-selected");
+    expect((await state()).selected).toBe(-1);
     await page.clock.runFor(35);
-    await expect(card).toHaveAttribute("data-card-clip", "hand-selected");
-    await page.keyboard.press("Escape");
     await check();
     const heldSvg = await card
       .locator(".native-card-art > svg")
@@ -130,6 +130,14 @@ for (const reduced of [false, true])
             frame.frame < source.clips.reveal.labels.show_end,
         ),
       ).toBe(true);
+    await page.clock.runFor(600);
+    await expect(card).toBeEnabled();
+    await page.keyboard.press(String(slot + 1));
+    await expect(card).toHaveAttribute("data-card-clip", "hand-selected");
+    await page.clock.runFor(35);
+    await expect(card).toHaveAttribute("data-card-clip", "hand-selected");
+    await page.keyboard.press("Escape");
+    await check();
     const capture = info.outputPath("reveal-frames.json");
     await writeFile(capture, JSON.stringify(frames, null, 2) + "\n");
     await info.attach("reveal-frames.json", {

@@ -1,17 +1,23 @@
-import { projectileCrownDamage } from "../game/crown-damage";
+import { specialAttacks } from "../game/special-attacks";
+import squad from "../game/apk-musketeers-settings.json" with { type: "json" };
+import { spiritHealing } from "../game/spirit-healing";
+import { dashProfile } from "../game/bandit-startup";
+import { minerCrownDamage, projectileCrownDamage } from "../game/crown-damage";
 import { poisonTickDamage } from "../game/poison-damage";
-import { summonProfile, summonCycle } from "../game/summon-clock";
-import { balloonBombProfile } from "../game/balloon-bomb";
-import { CARD_MAP, type CardId } from "../game/cards";
+import { collectorProfile, summonProfile, summonCycle } from "../game/summon-clock";
+import { deathBombFor, deathEffects } from "../game/death-effects";
+import { CURRENT_RULES, SQUAD_RULES, RAGE_RULES, DIRECT_RULES } from "../game/match-pacing";
+import { CARD_MAP, cardsForRules, type CardId } from "../game/cards";
 import {
   cardShieldHitpoints,
-  FIREBALL_KNOCKBACK,
   HEAL_PER_TICK,
   leveledAreaDuration,
 } from "../game/combat";
 import poison from "../game/poison-data.json" with { type: "json" };
-import rage from "../game/rage-data.json" with { type: "json" };
-import rocket from "../game/rocket-data.json" with { type: "json" };
+import { rageForRules } from "../game/rage";
+import bottle from "../game/apk-rage-settings.json" with { type: "json" };
+import { directHit, directShot, directWaves, directKnockback, waveGap } from "../game/direct-spells";
+import direct from "../game/apk-direct-settings.json" with { type: "json" };
 import mirror from "../game/mirror-data.json" with { type: "json" };
 import clone from "../game/clone-data.json" with { type: "json" };
 import graveyard from "../game/graveyard-data.json" with { type: "json" };
@@ -19,20 +25,13 @@ import log from "../game/log-data.json" with { type: "json" };
 import lightning from "../game/lightning-data.json" with { type: "json" };
 import tornado from "../game/tornado-data.json" with { type: "json" };
 import heal from "../game/heal-data.json" with { type: "json" };
-import { chargeRange, chargedAttackDamage } from "../game/charge";
-import { deploymentTime } from "../game/deployment";
-import elixirCollector from "../game/elixir-collector-data.json" with { type: "json" };
-import goblinHut from "../game/goblin-hut-data.json" with { type: "json" };
+import { chargeRange, chargedAttackDamage, ramBreakup } from "../game/charge";
+import { deploymentTime, mortarMinimum } from "../game/deployment";
 import tombstone from "../game/tombstone-data.json" with { type: "json" };
 import furnace from "../game/furnace-data.json" with { type: "json" };
 import barbarianHut from "../game/barbarian-hut-data.json" with { type: "json" };
-import golem from "../game/golem-data.json" with { type: "json" };
-import lavaHound from "../game/lava-hound-data.json" with { type: "json" };
-import battleRam from "../game/battle-ram-data.json" with { type: "json" };
 import nightWitch from "../game/night-witch-data.json" with { type: "json" };
-import mortar from "../game/mortar-data.json" with { type: "json" };
 import { infernoDamage, infernoProfile } from "../game/inferno";
-import giantSkeleton from "../game/giant-skeleton-data.json" with { type: "json" };
 import electroWizard from "../game/electro-wizard-data.json" with { type: "json" };
 
 const crownDamage = (id: CardId, fraction: number) =>
@@ -43,29 +42,15 @@ const crownDamage = (id: CardId, fraction: number) =>
     fraction,
   );
 const buildingSpawns = {
-  "goblin-hut": { name: "Spear Goblin", rules: goblinHut, stagger: 0, deploy: 1 },
-  tombstone: { name: "Skeleton", rules: tombstone, stagger: 0, deploy: 1 },
-  furnace: { name: "Fire Spirit", rules: furnace, stagger: furnace.spawnInterval,
-    deploy: furnace.spiritDeployTime },
-  "barbarian-hut": { name: "Barbarian", rules: barbarianHut,
-    stagger: barbarianHut.spawnInterval,
-    deploy: barbarianHut.unitDeployTime },
+  "goblin-hut": { name: "Spear Goblin", deploy: 1 },
+  tombstone: { name: "Skeleton", deploy: 1 },
+  furnace: { name: "Fire Spirit", deploy: furnace.spiritDeployTime },
+  "barbarian-hut": { name: "Barbarian", deploy: barbarianHut.unitDeployTime },
 };
 const quantity = (count: number, name: string) => `${count} ${name}${count === 1 ? "" : "s"}`;
-const deathSpawns = {
-  golem: { card: "golemite", name: "Golemite", count: golem.golem.deathSpawn.count,
-    deploy: golem.golemite.sourceDeployTime,
-    note: "The Golem and each Golemite explode on death, damaging nearby air and ground enemies and knocking back eligible troops." },
-  "lava-hound": { card: "lava-pup", name: "Lava Pup", count: lavaHound.hound.deathSpawn.count,
-    deploy: lavaHound.pup.sourceDeployTime,
-    note: "The Hound targets buildings. Its Pups can attack air and ground enemies. The split deals no death damage." },
-  "battle-ram": { card: "barbarians", name: "Barbarian", count: battleRam.deathSpawnCount,
-    deploy: battleRam.deathSpawnDeployTime,
-    note: "The ram breaks on its first building hit or when destroyed, releasing its Barbarians." },
-  "night-witch": { card: "bats", name: "Bat", count: nightWitch.deathSpawn.count,
+const nightWitchSpawn = { card: "bats", name: "Bat", count: nightWitch.deathSpawn.count,
     deploy: deploymentTime("bats"),
-    note: "The first Bat wave starts as deployment finishes. Rage and slow affect the spawn clock. Death releases the listed Bats immediately, with their own deployment time." },
-} as const;
+    note: "The first Bat wave starts as deployment finishes. Rage and slow affect the spawn clock. Death releases the listed Bats immediately, with their own deployment time." } as const;
 
 type StatIcon =
   "heart" | "swords" | "timer" | "scan" | "crosshair" | "users" | "droplet";
@@ -90,10 +75,11 @@ const stat = (
 });
 
 /** Current normalized arena stats, including effect data consumed by Battle. */
-export function cardDetails(id: CardId): { stats: CardStat[]; note?: string } {
-  const c = CARD_MAP[id];
+export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardStat[]; note?: string } {
+  const cards = cardsForRules(version);
+  const c = cards[id];
   const cost = stat("Elixir", c.cost, "droplet");
-  const allegiance = ["rage", "heal", "clone"].includes(id)
+  const allegiance = c.kind === "spell" && ["rage", "heal", "clone"].includes(id)
     ? "Friendly "
     : c.kind === "spell"
       ? "Enemy "
@@ -109,40 +95,67 @@ export function cardDetails(id: CardId): { stats: CardStat[]; note?: string } {
     "crosshair",
   );
   const radius = stat("Radius", tiles(c.radius ?? 0), "scan");
-  if (id === "elixir-collector")
+  if (id === "elixir-collector") {
+    const economy = collectorProfile(version);
     return {
       stats: [
         stat("Hitpoints", c.hp, "heart"),
-        stat("Elixir per cycle", elixirCollector.collectAmount, "droplet"),
-        stat("Production interval", seconds(elixirCollector.generateInterval), "timer"),
-        stat("Deploy time", seconds(deploymentTime(id)), "timer"),
+        stat("Elixir per cycle", economy.amount, "droplet"),
+        stat("Production interval", seconds(economy.interval), "timer"),
+        ...(economy.onDeath ? [stat("Elixir on destruction", economy.onDeath, "droplet")] : []),
+        stat("Deploy time", seconds(deploymentTime(id, version)), "timer"),
         stat("Lifetime", seconds(c.lifetime!), "timer"),
         cost,
       ],
-      note: "The first collection occurs one production interval after deployment. Stored elixir is capped at 10. Production stops when the building is destroyed or expires.",
+      note: "Starts in the queue. The first collection occurs one production interval after deployment. Stored elixir is capped at 10. " +
+        (economy.onDeath ? "Destruction or expiry grants one final elixir." : "Production stops when the building is destroyed or expires."),
     };
-  if (Object.hasOwn(buildingSpawns, id)) {
-    const spawn = buildingSpawns[id as keyof typeof buildingSpawns];
-    const wave = summonProfile(id)!;
+  }
+  if (id === "furnace" && c.kind === "troop") {
+    const wave = summonProfile(id, version)!;
+    const child = cards[wave.child as CardId];
     return {
       stats: [
         stat("Hitpoints", c.hp, "heart"),
-        stat("Spawns", quantity(spawn.rules.spawnNumber, spawn.name), "users"),
+        stat("Damage", c.damage, "swords"),
+        stat("Hit interval", seconds(c.interval), "timer"),
+        stat("Range", tiles(c.range), "scan"),
+        targets,
+        stat("Move speed", `${number(c.speed)} tile/s`, "timer"),
+        stat("Spawns", quantity(wave.count, child.name), "users"),
         stat("First spawn delay", seconds(wave.start), "timer"),
-        stat(spawn.stagger ? "Wave interval" : "Spawn interval",
+        stat("Spawn interval", seconds(summonCycle(wave)), "timer"),
+        stat("Troop deploy time", seconds(wave.deploy!), "timer"),
+        stat("Deploy time", seconds(deploymentTime(id, version)), "timer"),
+        cost,
+      ],
+      note: "The spawn clock starts after deployment. Rage speeds it up and slow delays it.",
+    };
+  }
+  if (c.kind === "building" && Object.hasOwn(buildingSpawns, id)) {
+    const spawn = buildingSpawns[id as keyof typeof buildingSpawns];
+    const wave = summonProfile(id, version)!;
+    const deathCount = wave.deathCount ?? (id === "tombstone" ? tombstone.deathSpawnCount : 0);
+    return {
+      stats: [
+        stat("Hitpoints", c.hp, "heart"),
+        stat("Spawns", quantity(wave.count, spawn.name), "users"),
+        stat("First spawn delay", seconds(wave.start), "timer"),
+        stat(wave.interval ? "Wave interval" : "Spawn interval",
           seconds(summonCycle(wave)), "timer"),
-        ...(spawn.stagger ? [stat("Troop spacing", seconds(spawn.stagger), "timer")] : []),
-        stat("Deploy time", seconds(deploymentTime(id)), "timer"),
-        stat("Troop deploy time", seconds(spawn.deploy), "timer"),
-        ...(id === "tombstone" ? [stat("On destruction",
-          quantity(tombstone.deathSpawnCount, spawn.name), "users")] : []),
+        ...(wave.interval ? [stat("Troop spacing", seconds(wave.interval), "timer")] : []),
+        stat("Deploy time", seconds(deploymentTime(id, version)), "timer"),
+        stat("Troop deploy time", seconds(wave.deploy ?? spawn.deploy), "timer"),
+        ...(wave.reach ? [stat("Activation range", tiles(wave.reach), "scan")] : []),
+        ...(deathCount ? [stat("On destruction",
+          quantity(deathCount, spawn.name), "users")] : []),
         stat("Lifetime", seconds(c.lifetime!), "timer"),
         cost,
       ],
-      note: "The first wave starts as deployment finishes. " +
-        (id === "tombstone"
+      note: (wave.reach ? "Spawns only while enemy troops are in range. " : "The first wave starts as deployment finishes. ") +
+        (deathCount
           ? "The listed death spawn also occurs when its lifetime expires."
-          : spawn.stagger
+          : wave.interval
             ? "The second troop does not appear if the building is destroyed before it spawns."
             : "Spawning stops when the building is destroyed or expires."),
     };
@@ -154,7 +167,7 @@ export function cardDetails(id: CardId): { stats: CardStat[]; note?: string } {
           { id: "goblins", name: "Goblin", group: "Goblins" },
           { id: "spear-goblins", name: "Spear Goblin", group: "Spear Goblins" },
         ] as const).flatMap(({ id: troop, name, group }) => {
-          const unit = CARD_MAP[troop];
+          const unit = cards[troop];
           return [
             stat(group, c.count / 2, "users"),
             stat(`${name} hitpoints`, unit.hp, "heart"),
@@ -175,7 +188,25 @@ export function cardDetails(id: CardId): { stats: CardStat[]; note?: string } {
         stat("Elixir", `Previous card + ${mirror.surcharge}`, "droplet"),
         stat("Effect", "Repeat previous card", "users"),
       ],
-      note: "Play another card first. Copies its targeting and deployment rules.",
+      note: "Starts in the queue. Copies the last card you played, including its targeting and deployment rules.",
+    };
+  if (id === "heal" && c.kind === "troop")
+    return {
+      stats: [
+        stat("Hitpoints", c.hp, "heart"),
+        stat("Damage", c.damage, "swords"),
+        stat("Range", tiles(c.range), "scan"),
+        stat("Damage radius", tiles(c.splash!), "scan"),
+        stat("Move speed", `${number(c.speed)} tiles/s`, "timer"),
+        stat("Total healing", spiritHealing.amount * spiritHealing.duration / spiritHealing.interval, "heart"),
+        stat("Healing per pulse", spiritHealing.amount, "heart"),
+        stat("Pulse interval", seconds(spiritHealing.interval), "timer"),
+        stat("Heal duration", seconds(spiritHealing.duration), "timer"),
+        stat("Heal radius", tiles(spiritHealing.radius), "scan"),
+        targets,
+        cost,
+      ],
+      note: "Troops in range on impact keep healing as they move. Buildings are unaffected.",
     };
   if (id === "heal")
     return {
@@ -204,8 +235,8 @@ export function cardDetails(id: CardId): { stats: CardStat[]; note?: string } {
     return {
       stats: [
         stat("Summons", "3 Goblins", "users"),
-        stat("Hitpoints per Goblin", CARD_MAP.goblins.hp, "heart"),
-        stat("Damage per Goblin", CARD_MAP.goblins.damage, "swords"),
+        stat("Hitpoints per Goblin", cards.goblins.hp, "heart"),
+        stat("Damage per Goblin", cards.goblins.damage, "swords"),
         radius,
         cost,
       ],
@@ -271,7 +302,7 @@ export function cardDetails(id: CardId): { stats: CardStat[]; note?: string } {
     return {
       stats: [
         stat("Effect", "Freeze", "timer"),
-        stat("Duration", seconds(leveledAreaDuration(id)), "timer"),
+        stat("Duration", seconds(leveledAreaDuration(id, version)), "timer"),
         radius,
         targets,
         stat("Hidden Tesla", "Affected", "crosshair"),
@@ -279,7 +310,8 @@ export function cardDetails(id: CardId): { stats: CardStat[]; note?: string } {
       ],
       note: "Also freezes enemy buildings and Crown Towers.",
     };
-  if (id === "rage")
+  if (id === "rage") {
+    const rage = rageForRules(version);
     return {
       stats: [
         stat(
@@ -287,14 +319,21 @@ export function cardDetails(id: CardId): { stats: CardStat[]; note?: string } {
           `+${number((rage.speedMultiplier - 1) * 100)}%`,
           "timer",
         ),
-        stat("Duration", seconds(leveledAreaDuration(id)), "timer"),
+        stat("Duration", seconds(leveledAreaDuration(id, version)), "timer"),
         stat("Linger", `Up to ${seconds(rage.buffDuration)}`, "timer"),
         radius,
-        stat("Targets", "Friendly troops & structures", "crosshair"),
+        ...(version >= RAGE_RULES ? [
+          stat("Impact damage", c.damage, "swords"),
+          stat("Crown Tower damage", bottle.towerDamage, "swords"),
+          stat("Impact delay", seconds(bottle.deploy), "timer"),
+        ] : [stat("Targets", "Friendly troops & structures", "crosshair")]),
         cost,
       ],
-      note: "Boosts troop movement, allied attacks and building production. Does not reach hidden Tesla. The boost ends when the area expires.",
+      note: version >= RAGE_RULES
+        ? "Hits air and ground enemies once, including hidden Tesla. Boosts friendly troops and visible structures until the area expires."
+        : "Boosts troop movement, allied attacks and building production. Does not reach hidden Tesla. The boost ends when the area expires.",
     };
+  }
   if (id === "poison") {
     const dps = c.damage / poison.damageInterval;
     return {
@@ -316,47 +355,63 @@ export function cardDetails(id: CardId): { stats: CardStat[]; note?: string } {
     };
   }
   if (c.kind === "spell") {
-    const fraction = id === "rocket" ? rocket.crownTowerDamageFraction : 0.4;
+    const shot = directShot(id, version);
+    const waves = directWaves(id, version);
+    const tower = directHit(c, { kind: "tower", nativeProjectileCrownDamage: version >= 44 ? true : undefined,
+      nativeAreaCrownDamage: version >= 45 ? true : undefined }, version) * waves;
     return {
       stats: [
         stat(id === "arrows" ? "Volley damage" : "Damage", c.damage, "swords"),
-        stat("Crown Tower damage", crownDamage(id, fraction), "swords"),
+        stat("Crown Tower damage", tower, "swords"),
         radius,
         targets,
         id === "arrows"
-          ? stat("Waves", 1, "users")
+          ? stat("Waves", waves, "users")
           : id === "zap"
             ? stat("Stun", seconds(c.stun ?? 0), "timer")
             : stat(
                 "Knockback",
-                tiles(id === "rocket" ? rocket.knockback : FIREBALL_KNOCKBACK),
+                tiles(directKnockback(id, version)),
                 "scan",
               ),
+        ...(id === "arrows" && shot ? [
+          stat("Damage per wave", shot.damage, "swords"),
+          stat("Wave interval", seconds(waveGap(version)), "timer"),
+        ] : []),
         cost,
       ],
       note:
         id === "arrows"
-          ? "A single flight of 15 arrows deals the full volley damage once."
+          ? waves > 1 ? "Each wave hits separately. A shield absorbs the hit that breaks it." :
+            "A single flight of 15 arrows deals the full volley damage once."
           : id === "zap"
             ? "Stuns enemies and resets their attacks."
             : "Knockback applies to eligible troops.",
     };
   }
-  const shield = cardShieldHitpoints(id);
-  const charge = chargeRange(id);
+  const shield = cardShieldHitpoints(id, version);
+  const charge = chargeRange(id, version);
+  const dash = id === "bandit" ? dashProfile(version) : undefined;
   const inferno = id === "inferno-tower" || id === "inferno-dragon" ? id : undefined;
   const beam = inferno && infernoProfile(inferno);
-  const spawn = Object.hasOwn(deathSpawns, id)
-    ? deathSpawns[id as keyof typeof deathSpawns] : undefined;
-  const child = spawn && CARD_MAP[spawn.card];
-  const wave = summonProfile(id);
-  const summoned = wave && CARD_MAP[wave.child as CardId];
-  const deathBomb = id === "giant-skeleton" ? {
-    damage: Math.round(giantSkeleton.bomb.sourceDamage * 1.1 ** 5),
-    delay: giantSkeleton.bomb.deployTime, radius: giantSkeleton.bomb.radius,
-    air: giantSkeleton.bomb.hitsAir, knockback: giantSkeleton.bomb.pushback,
-  } : id === "balloon" ? { ...balloonBombProfile(), knockback: 0 } : undefined;
+  const effects = deathEffects(version);
+  const spawn = id === "golem"
+    ? { ...effects.golem, name: "Golemite",
+        note: "The Golem and each Golemite explode on death, damaging nearby air and ground enemies and knocking back eligible troops." }
+    : id === "lava-hound"
+    ? { ...effects[id], name: "Lava Pup",
+        note: "The Hound targets buildings. Its Pups can attack air and ground enemies. The split deals no death damage." }
+    : id === "battle-ram"
+    ? { card: "barbarians" as const, name: "Barbarian", ...ramBreakup(version),
+        note: "The ram breaks on its first building hit or when destroyed, releasing its Barbarians." }
+    : id === "night-witch" ? nightWitchSpawn : undefined;
+  const child = spawn && cards[spawn.card];
+  const wave = summonProfile(id, version);
+  const summoned = wave && cards[wave.child as CardId];
+  const deathBomb = deathBombFor(id, version);
+  const isSquad = id === "three-musketeers" && version >= SQUAD_RULES;
   const note = [
+    isSquad ? "Each Musketeer chooses a melee attack against nearby ground targets. Air targets always take ranged damage." : "",
     c.count > 1
       ? "Each troop has its own hitpoints. Damage is per troop, per hit."
       : "",
@@ -366,14 +421,20 @@ export function cardDetails(id: CardId): { stats: CardStat[]; note?: string } {
     Number.isFinite(charge)
       ? "Charges after moving the listed distance, doubling movement speed. Stun resets the charge."
       : "",
-    spawn ? `${spawn.note} Spawn hitpoints and damage are per troop.` : "",
+    spawn ? `${id === "night-witch" && wave?.start ? "Summons Bats after deployment. Rage and slow affect the spawn clock." : spawn.note} Spawn hitpoints and damage are per troop.` : "",
     id === "mortar" ? "Cannot target enemies inside the minimum range. Larger enemies can be targeted closer to the Mortar." : "",
     id === "electro-wizard" ? "Fires two bolts per attack. Both hit one opponent when no second target qualifies; otherwise each target takes one bolt." : "",
     inferno ? "Damage is per hit. Stage times use the attack clock: Rage accelerates the ramp and slow delays it. Stun, losing range or changing targets resets the beam." : "",
-    id === "witch" ? "The first Skeleton wave starts as deployment finishes. Skeletons appear separately at the listed spacing. Rage and slow affect the spawn clock. Spawn hitpoints and damage are per Skeleton." : "",
-    id === "balloon" ? "Drops a timed bomb where it is destroyed. The bomb damages nearby enemy air and ground troops and buildings. Its normal attack targets buildings." : "",
+    id === "witch" && wave?.start ? "Skeletons appear together after deployment. Rage and slow affect the spawn clock. Spawn hitpoints and damage are per Skeleton." : id === "witch" ? "The first Skeleton wave starts as deployment finishes. Skeletons appear separately at the listed spacing. Rage and slow affect the spawn clock. Spawn hitpoints and damage are per Skeleton." : "",
+    id === "bomb-tower" && deathBomb
+      ? "Drops a timed bomb where it is destroyed, even when its lifetime runs out. Its normal attack targets ground enemies." :
+    deathBomb && !deathBomb.air ? "Drops a timed bomb that damages nearby ground enemies." :
+    deathBomb ? "Drops a timed bomb where it is destroyed. The bomb damages nearby enemy air and ground units and buildings" +
+      (deathBomb.knockback ? ", knocking back eligible troops." : ".") +
+      (id === "balloon" ? " Its normal attack targets buildings." : " Its normal attack targets ground enemies.") : "",
+    id === "lumberjack" && version >= RAGE_RULES
+      ? "Drops a Rage bottle on death. It damages nearby enemies once and speeds up friendly troops and structures." :
     id === "lumberjack" ? "Drops a Rage bottle on death that boosts nearby friendly troops and structures." : "",
-    id === "giant-skeleton" ? "Drops a timed bomb where it is destroyed. The bomb damages nearby enemy air and ground units and buildings, knocking back eligible troops. Its normal attack targets ground enemies." : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -390,12 +451,28 @@ export function cardDetails(id: CardId): { stats: CardStat[]; note?: string } {
           ]
         : []),
       ...(inferno ? ([0, 1, 2] as const).map((stage) =>
-        stat(`Stage ${stage + 1} damage`, infernoDamage(inferno, stage), "swords"),
+        stat(`Stage ${stage + 1} damage`, infernoDamage(inferno, stage, version), "swords"),
       ) : [stat(
         id === "electro-wizard" ? "Damage per bolt" : c.count > 1 ? "Damage per troop" : "Damage per hit",
         c.damage,
         "swords",
       )]),
+      ...(id === "miner" ? [stat("Crown Tower damage", minerCrownDamage(c.damage, version), "swords")] : []),
+      ...(dash ? [
+        stat("Dash damage", dash.damage, "swords"),
+        stat("Dash range", `${dash.minimum}–${tiles(dash.maximum)}`, "scan"),
+        stat("Dash preparation", seconds(dash.chargeMs / 1000), "timer"),
+      ] : []),
+      ...(isSquad ? [
+        stat("Melee damage", squad.melee.damage, "swords"),
+        stat("Melee range", tiles(squad.melee.range), "scan"),
+      ] : []),
+      ...(id === "electro-wizard" && version >= DIRECT_RULES ? [
+        stat("Deploy damage", direct.spawn.damage, "swords"),
+        stat("Deploy radius", tiles(direct.spawn.radius), "scan"),
+        stat("Deploy stun", seconds(direct.spawn.stun), "timer"),
+        stat("Deploy Crown Tower damage", direct.spawn.towerDamage, "swords"),
+      ] : []),
       ...(id === "electro-wizard" ? [stat("Bolts per attack", electroWizard.targets, "crosshair")] : []),
       ...(beam ? [
         stat("Stage 2 after", seconds(beam.stageDurations[0]), "timer"),
@@ -405,20 +482,39 @@ export function cardDetails(id: CardId): { stats: CardStat[]; note?: string } {
         ? [
             stat("Charge damage", chargedAttackDamage({
               card: id, damage: c.damage, move: 0, chargeDistance: charge,
-            }), "swords"),
+            }, version), "swords"),
             stat("Charge distance", tiles(charge), "scan"),
           ]
         : []),
       stat("Hit interval", seconds(c.interval), "timer"),
       stat("Range", tiles(c.range), "scan"),
+      ...(id === "bowler" || id === "executioner" ? [
+        stat("Projectile range", tiles(specialAttacks(version)[id].fields.projectileRange / 1000), "scan"),
+        stat("Hit radius", tiles(specialAttacks(version)[id].radius), "scan"),
+      ] : []),
+      ...(id === "sparky" ? [
+        stat("Charge time", seconds(specialAttacks(version).sparky.load), "timer"),
+        ...(specialAttacks(version).sparky.recoil ? [
+          stat("Recoil", tiles(specialAttacks(version).sparky.recoil), "scan"),
+        ] : []),
+      ] : []),
       ...(id === "mortar" ? [
-        stat("Minimum range", tiles(mortar.minimumRange), "scan"),
-        stat("Deploy time", seconds(deploymentTime(id)), "timer"),
+        stat("Minimum range", tiles(mortarMinimum(version)), "scan"),
+      ] : []),
+      ...(id === "mortar" || id === "x-bow" ? [
+        stat("Deploy time", seconds(deploymentTime(id, version)), "timer"),
       ] : []),
       targets,
       c.kind === "building"
         ? stat("Lifetime", seconds(c.lifetime ?? 0), "timer")
         : stat("Count", c.count, "users"),
+      ...(id === "ice-spirit" ? [stat("Freeze duration", seconds(effects.freeze), "timer")] : []),
+      ...(id === "ice-golem" ? [
+        stat("Death damage", effects.ice.damage, "swords"),
+        stat("Death radius", tiles(effects.ice.radius), "scan"),
+        stat("Slow field duration", seconds(effects.ice.duration), "timer"),
+        stat("Slow duration", seconds(effects.ice.slow), "timer"),
+      ] : []),
       ...(deathBomb ? [
         stat("Death bomb damage", deathBomb.damage, "swords"),
         stat("Bomb delay", seconds(deathBomb.delay), "timer"),
@@ -426,9 +522,16 @@ export function cardDetails(id: CardId): { stats: CardStat[]; note?: string } {
         stat("Bomb targets", deathBomb.air ? "Air & ground" : "Ground", "crosshair"),
         ...(deathBomb.knockback ? [stat("Bomb knockback", tiles(deathBomb.knockback), "scan")] : []),
       ] : []),
-      ...(id === "lumberjack" ? [stat("Death Rage duration", seconds(leveledAreaDuration(id)), "timer")] : []),
+      ...(id === "lumberjack" && version >= RAGE_RULES ? [
+        stat("Bottle damage", cards.rage.damage, "swords"),
+        stat("Bottle Crown Tower damage", bottle.towerDamage, "swords"),
+        stat("Bottle radius", tiles(cards.rage.radius!), "scan"),
+        stat("Bottle delay", seconds(bottle.deploy), "timer"),
+        stat("Speed boost", `+${number((bottle.speedMultiplier - 1) * 100)}%`, "timer"),
+      ] : []),
+      ...(id === "lumberjack" ? [stat("Death Rage duration", seconds(leveledAreaDuration(id, version)), "timer")] : []),
       ...(id === "witch" && wave && summoned ? [
-        stat("Deploy time", seconds(deploymentTime(id)), "timer"),
+        stat("Deploy time", seconds(deploymentTime(id, version)), "timer"),
         stat("Spawns", quantity(wave.count, "Skeleton"), "users"),
         stat("First spawn delay", seconds(wave.start), "timer"),
         stat("Wave interval", seconds(summonCycle(wave)), "timer"),
@@ -440,13 +543,13 @@ export function cardDetails(id: CardId): { stats: CardStat[]; note?: string } {
         stat("Spawn deploy time", seconds(deploymentTime("skeletons")), "timer"),
       ] : []),
       ...(spawn && child ? [
-        stat("Deploy time", seconds(deploymentTime(id)), "timer"),
+        stat("Deploy time", seconds(deploymentTime(id, version)), "timer"),
         ...(id === "night-witch" ? [
-          stat("Spawns", quantity(nightWitch.spawn.count, spawn.name), "users"),
+          stat("Spawns", quantity(wave!.count, spawn.name), "users"),
           stat("First spawn delay", seconds(wave!.start), "timer"),
           stat("Spawn interval", seconds(summonCycle(wave!)), "timer"),
         ] : []),
-        stat("On destruction", quantity(spawn.count, spawn.name), "users"),
+        stat("On destruction", quantity(wave?.deathCount ?? spawn.count, spawn.name), "users"),
         stat("Spawn hitpoints", child.hp, "heart"),
         stat("Spawn damage per hit", child.damage, "swords"),
         stat("Spawn hit interval", seconds(child.interval), "timer"),
@@ -454,10 +557,10 @@ export function cardDetails(id: CardId): { stats: CardStat[]; note?: string } {
           child.hitsAir ? "Air & ground" : "Ground", "crosshair"),
         stat("Spawn deploy time", seconds(spawn.deploy), "timer"),
         ...(id === "golem" ? [
-          stat("Death damage", Math.round(golem.golem.death.damage * 1.1 ** 5), "swords"),
-          stat("Death radius", tiles(golem.golem.death.radius), "scan"),
-          stat("Golemite death damage", Math.round(golem.golemite.death.damage * 1.1 ** 5), "swords"),
-          stat("Golemite death radius", tiles(golem.golemite.death.radius), "scan"),
+          stat("Death damage", effects.blasts.golem.damage, "swords"),
+          stat("Death radius", tiles(effects.blasts.golem.radius), "scan"),
+          stat("Golemite death damage", effects.blasts.golemite.damage, "swords"),
+          stat("Golemite death radius", tiles(effects.blasts.golemite.radius), "scan"),
         ] : []),
       ] : []),
       cost,

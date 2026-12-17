@@ -51,7 +51,7 @@ test("native intro holds combat and elixir, pauses in the background, then enabl
   expect(held.time).toBe(0);
   expect(held.actions).toBe(0);
   expect(held.intro.blocking).toBe(true);
-  await expect(page.locator("#elixir-number")).toHaveText("5");
+  await expect(page.locator("#elixir-number")).toHaveText("6");
   await page.evaluate(() => {
     Object.defineProperty(document, "hidden", {
       configurable: true,

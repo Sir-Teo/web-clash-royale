@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { csvRows } from "../scripts/lib/csv.mjs";
 import { Battle, STEP, type Team } from "../src/game/engine";
-import { CARD_MAP, type CardId } from "../src/game/cards";
+import { CARD_MAP, cardsForRules, type CardId } from "../src/game/cards";
 import { combatTraits } from "../src/game/combat";
 import { deploymentPositions } from "../src/game/deployment";
 import { projectileArt } from "../src/render/projectiles";
@@ -75,10 +75,10 @@ describe("Three Musketeers", () => {
     }
     expect(chosen).toBeDefined();
     const b = chosen!;
-    step(b, 8 / STEP);
+    step(b, 18 / STEP);
     expect(b.actions[0]).toMatchObject({ team: "red", card });
     expect(
-      b.entities.filter((e) => e.team === "red" && e.card === "musketeer"),
+      b.entities.filter((e) => e.team === "red" && e.card === card),
     ).toHaveLength(3);
     expect(b.players.red.elixir).toBeGreaterThanOrEqual(0);
   });
@@ -119,8 +119,8 @@ describe("Three Musketeers", () => {
       "interval",
       "hitsAir",
     ])
-      expect(CARD_MAP[card][field]).toBe(CARD_MAP.musketeer[field]);
-    expect(combatTraits({ card })).toEqual(combatTraits({ card: "musketeer" }));
+      expect(cardsForRules(72)[card][field]).toBe(cardsForRules(72).musketeer[field]);
+    expect(combatTraits({ card }, 72)).toEqual(combatTraits({ card: "musketeer" }, 72));
     expect(filter.cards).toContain(card);
     const art = JSON.parse(
       readFileSync("public/assets/ui/cards/cards.json", "utf8"),
@@ -132,7 +132,7 @@ describe("Three Musketeers", () => {
     });
     expect(art.portraits[card].shape).not.toBe(art.portraits.musketeer.shape);
   });
-  it("shares all native Musketeer lifecycle profiles and medium health bars", () => {
+  it("retains archived lifecycle data and medium health bars", () => {
     for (const phase of [
       "attack",
       "launch",
@@ -174,14 +174,14 @@ describe("Three Musketeers", () => {
     expect(b.actions).toHaveLength(0);
     b.players.blue.elixir = 9;
     expect(b.play("blue", 0, 4, 23).ok).toBe(true);
-    const troops = b.entities.filter((e) => e.card === "musketeer");
+    const troops = b.entities.filter((e) => e.card === card);
     expect(troops).toHaveLength(3);
     expect(troops.map(({ x, y }) => ({ x, y }))).toEqual(
       deploymentPositions(card, { x: 4, y: 23 }, "blue", undefined, b.rulesVersion),
     );
     expect(new Set(troops.map((e) => e.id)).size).toBe(3);
     expect(
-      troops.every((e) => e.hp === 720 && e.damage === 218 && !e.air),
+      troops.every((e) => e.hp === 906 && e.damage === 204 && !e.air),
     ).toBe(true);
     expect(b.players.blue.elixir).toBe(0);
     expect(b.actions).toHaveLength(1);
@@ -189,7 +189,7 @@ describe("Three Musketeers", () => {
       b.audioEvents.filter((e) => e.profile === card && e.phase === "cast"),
     ).toHaveLength(1);
     expect(
-      b.audioEvents.filter((e) => e.profile === "musketeer" && e.phase === "spawn"),
+      b.audioEvents.filter((e) => e.profile === card && e.phase === "spawn"),
     ).toHaveLength(3);
   });
   it.each(["knight", "minions"] as const)(
@@ -213,17 +213,17 @@ describe("Three Musketeers", () => {
       // The source muzzle shortens flight; the earliest shot may hit before
       // the last sibling releases. Observe each actual projectile as it flies.
       const shots: Battle["projectiles"] = [];
-      for (let i = 0; i < 16; i++) {
+      for (let i = 0; i < 23; i++) {
         b.step();
         for (const shot of b.projectiles)
-          if (shot.style === "musketeer" && !shots.some(p=>p.source === shot.source)) shots.push(shot);
+          if (shot.style === card && !shots.some(p=>p.source === shot.source)) shots.push(shot);
       }
       expect(shots).toHaveLength(3);
       expect(
         shots.every((p) => projectileArt(p) === "projectile_cannonball_small"),
       ).toBe(true);
       expect(
-        b.audioEvents.filter((e) => e.profile === "musketeer" && e.phase === "launch"),
+        b.audioEvents.filter((e) => e.profile === card && e.phase === "launch"),
       ).toHaveLength(3);
       step(b, 25);
       expect(
@@ -231,20 +231,20 @@ describe("Three Musketeers", () => {
       ).toBeLessThan(before);
     },
   );
-  it("survives Fireball with ordinary Musketeer health, then emits one native death per body", () => {
+  it("survives Fireball with reworked squad health, then emits one native death per body", () => {
     const b = battle();
     play(b, "blue", card, 4, 23);
-    for (const e of b.entities.filter((e) => e.card === "musketeer")) e.speed = 0;
+    for (const e of b.entities.filter((e) => e.card === card)) e.speed = 0;
     play(b, "red", "fireball", 4, 23);
     step(b, 100);
-    const troops = b.entities.filter((e) => e.card === "musketeer");
+    const troops = b.entities.filter((e) => e.card === card);
     expect(troops).toHaveLength(3);
-    expect(troops.every((e) => e.hp === 31)).toBe(true);
+    expect(troops.every((e) => e.hp === 218)).toBe(true);
     play(b, "red", "arrows", 4, 23);
     step(b, 100);
-    expect(b.entities.filter((e) => e.card === "musketeer")).toHaveLength(0);
+    expect(b.entities.filter((e) => e.card === card)).toHaveLength(0);
     expect(
-      b.audioEvents.filter((e) => e.profile === "musketeer" && e.phase === "death"),
+      b.audioEvents.filter((e) => e.profile === card && e.phase === "death"),
     ).toHaveLength(3);
   });
   it("validates nine-elixir deployments from both direct peers without leaking the enemy hand", () => {
@@ -260,7 +260,7 @@ describe("Three Musketeers", () => {
     host.join({ name: "Red", deck });
     for (const team of ["blue", "red"] as const)
       sendPeerCommand(host, team, { type: "ready", ready: true });
-    for (let i = 0; i < 14 / STEP; i++) host.advance(STEP);
+    for (let i = 0; i < 11 / STEP; i++) host.advance(STEP);
     const before = host.battle!.players.blue.elixir;
     sendPeerCommand(host, "blue", { type: "play", seq: 1, card, x: 4, y: 22 });
     expect(host.battle!.actions).toHaveLength(0);
@@ -278,7 +278,7 @@ describe("Three Musketeers", () => {
       sendPeerCommand(host, team, command);
     }
     expect(host.battle!.actions).toHaveLength(2);
-    expect(host.battle!.entities.filter((e) => e.card === "musketeer")).toHaveLength(
+    expect(host.battle!.entities.filter((e) => e.card === card)).toHaveLength(
       6,
     );
     const packet = events.findLast(
@@ -287,7 +287,7 @@ describe("Three Musketeers", () => {
     if (packet.type !== "state") throw Error("missing state");
     const view = perspective(packet.state, "red");
     expect(
-      view.entities.filter((e) => e.card === "musketeer" && e.team === "blue"),
+      view.entities.filter((e) => e.card === card && e.team === "blue"),
     ).toHaveLength(3);
     expect(view.players.red.elixir).toBe(0);
     expect(view.players.blue.hand).toEqual(host.battle!.players.red.hand);

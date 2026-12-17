@@ -1,3 +1,4 @@
+import { stageCard } from "./fixtures/hand";
 import { describe, expect, it } from "vitest";
 import { Battle, type Point, type Team } from "../src/game/engine";
 import { CARD_MAP, type CardId } from "../src/game/cards";
@@ -6,8 +7,9 @@ import { createSpellPullPaths } from "../src/game/spell-pull-paths";
 import { createWindupHealth } from "../src/game/windup-health";
 import { pendingSpellDamage } from "../src/game/spell-reservations";
 
-function setup(team: Team = "red", group = true) {
-  const battle = new Battle({ seed: 12, ai: false });
+function setup(team: Team = "red", group = true, legacyHeal = false) {
+  const base = new Battle({ seed: 12, ai: false });
+  const battle = legacyHeal ? new Battle({ replay: { ...base.exportReplay(), version: 70 } }) : base;
   battle.entities.forEach((e) => (e.active = false));
   const bodies = (group ? [19, 20, 21] : [20]).map((y) => {
     (
@@ -25,9 +27,9 @@ function setup(team: Team = "red", group = true) {
     return body;
   });
   const cast = (card: CardId, point: Point, side = team) => {
-    battle.players[side].hand[0] = card;
+    const slot = stageCard(battle, side, card);
     battle.players[side].elixir = 10;
-    expect(battle.play(side, 0, point.x, point.y).ok).toBe(true);
+    expect(battle.play(side, slot, point.x, point.y).ok).toBe(true);
   };
   const aim = (card: CardId) =>
     damageSpellTarget(
@@ -198,9 +200,9 @@ describe("direct spells lead current Tornado pulls", () => {
       expect(s.bodies.every((e) => e.hp === 0)).toBe(true);
     });
 
-    it(`retains Rocket when current Heal keeps the targets alive (${team})`, () => {
-      const s = setup(team),
-        control = setup(team);
+    it(`retains Rocket when archived Heal keeps the targets alive (${team})`, () => {
+      const s = setup(team, true, true),
+        control = setup(team, true, true);
       for (const b of [s, control]) {
         b.bodies.forEach((e) => (e.hp = 200));
         b.cast("tornado", b.center);

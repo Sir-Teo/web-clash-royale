@@ -1,5 +1,5 @@
 import { STEP, type Replay } from "../game/battle-core";
-import { CARD_MAP } from "../game/cards";
+import { cardsForRules } from "../game/cards";
 
 export interface ReplayPlay {
   tick: number;
@@ -10,12 +10,13 @@ export interface ReplayPlay {
 /** Group simultaneous commands; seeking one frame later shows their effects.
  * The recorded final tick (including zero) already consumes boundary actions. */
 export function buildReplayPlays(replay: Replay): ReplayPlay[] {
+  const cards = cardsForRules(replay.version);
   const groups: ReplayPlay[] = [];
   const player = replay.perspective ?? "blue";
   for (const action of replay.actions) {
     const seconds = Math.floor(action.tick * STEP);
     const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-    const play = `${action.team === player ? "Player" : "Opponent"}: ${CARD_MAP[action.card].name}`;
+    const play = `${action.team === player ? "Player" : "Opponent"}: ${cards[action.card].name}`;
     const last = groups.at(-1);
     if (last?.tick === action.tick) last.label += ` · ${play}`;
     else

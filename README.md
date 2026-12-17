@@ -4,12 +4,12 @@ A private, independent browser fan game built with TypeScript, Three.js, and Vit
 
 ## Highlights
 
-- **74-card archived 1.8.1 roster** — build and save up to three 8-card decks (with shareable deck codes, elixir curve, search, filters, sorting, and undo/redo) normalized to tournament level 11.
-- **Deterministic 30-Hz combat engine (rules version 66)** — cancellable windups, defensive pulls, homing and ballistic projectiles, distance-based charges, Tesla burrowing, King Tower wake-up sequence, Freeze capture, Poison ticks, Rage structure/collector boosts, Tornado displacement, Clone shields and fresh charge states, and full replay determinism across rules versions 1–66.
+- **74-card roster with updated death effects, troop splits, charges, shields and dashes, dual-attack Three Musketeers, the moving Furnace, Heal Spirit, updated costs and squad sizes from 17.456.261206** — build and save up to three 8-card decks (with shareable deck codes, elixir curve, search, filters, sorting, and undo/redo) normalized to tournament level 11.
+- **Deterministic 30-Hz combat engine (rules version 80)** — three-wave Arrows, per-impact Crown damage, timed card draws, cancellable windups, defensive pulls, homing and ballistic projectiles, distance-based charges, Tesla burrowing and direct hits, timed Bomb Tower explosions, King Tower wake-up sequence, Freeze capture, Poison ticks, Rage impacts and structure boosts, Tornado displacement, Clone shields and fresh charge states, and full replay determinism across rules versions 1–79.
 - **17 curated AI opponents & practice modes** — Classic, Double Elixir, Training, Practice a Deck (any curated archetype, saved deck, shared deck code, or recorded replay deck at 0.5× / 1× / 2× speed with opening-shuffle retry), Card Trial, and UTC-seeded Daily Practice.
-- **Native SC1 WebGL & SVG presentation** — orthographic Three.js arena with Goblin Stadium scenery, indexed/interleaved native animations (49 character families, 12 buildings, 208 effects), instanced sprite/ground/spark batching, retained native SVG HUD/elixir/intro/ending/emote animations, and authentic combat/death audio.
+- **Native SC1 and SC5 artwork in WebGL and SVG** — orthographic Three.js arena with Goblin Stadium scenery, indexed/interleaved native animations (52 character families, 12 buildings, 208 effects), instanced sprite/ground/spark batching, retained native SVG HUD/elixir/intro/ending/emote animations, and authentic combat/death audio.
 - **Serverless 1v1 friendly battles** — direct WebRTC data-channel play over Wi-Fi or compatible remote networks using copy/share invite links (`CR1.…`), private deck confirmation, synchronized pause on tab hide, emotes/quick chat, rematches, and saved replays for both players.
-- **Full replay viewer & battle log** — scrubbable timeline, frame stepping (`,` / `.`), card-play jump menu (`[` / `]`), opponent-side perspective toggle, deck/card inspection, and portable replay JSON import/export.
+- **Full replay viewer & battle log** — scrubbable timeline, frame stepping (`,` / `.`), card-play jump menu (`[` / `]`), both elixir meters, opponent-side perspective toggle, deck/card inspection, and portable replay JSON import/export.
 
 ## Quick start
 
@@ -26,6 +26,8 @@ npm run check        # Full Vitest suite + production build
 ## Controls & shortcuts
 
 - **Battle**: click/tap/drag with primary pointer to deploy; `1`–`4` select hand cards; `Arrow` / `WASD` aim keyboard placement; `Enter` / `Space` deploy; `Escape` cancels or pauses.
+- **Card draws** — Mirror and Elixir Collector start in the queue. A replacement takes 1 second at 1×, 0.5 seconds at 2× and 11 simulation ticks at 3×. Other hand slots stay available.
+- **Battle pace** — Classic and Training start with 6 elixir. Regeneration doubles after two minutes and triples for the final minute of overtime. Double Elixir starts empty and stays at 2×. A tie after three minutes adds two minutes of sudden death.
 - **Replays**: `Space` pause/resume/restart; `Left` / `Right` skip 10 s (`Shift` for 1 s); `,` / `.` step one simulation frame; `[` / `]` jump between recorded card plays; `Home` / `End` jump to bounds; `-` / `+` change speed; `1`–`4` inspect hand cards.
 - **Deck builder**: `Alt + Left / Right` reorders a focused deck card.
 
@@ -33,6 +35,6 @@ npm run check        # Full Vitest suite + production build
 
 - [Architecture](docs/ARCHITECTURE.md) — simulation engine, AI planners, renderer, native UI, and bundle chunking.
 - [Multiplayer](docs/MULTIPLAYER.md) — front-end-only WebRTC 1v1 flow, LAN/hosting setup, and protocol details.
-- [Assets](docs/ASSETS.md) — archived 1.8.1 asset provenance, import pipeline, and build-time data compaction.
+- [Assets](docs/ASSETS.md) — archived artwork, 17.456.261206 battle settings and reproducible imports.
 - [Performance](docs/PERFORMANCE.md) — optimization architecture, verified benchmarks, and profiling commands.
 - [Verification & QA](docs/QA.md) — unit, replay-fidelity, offline, and Playwright browser test suites.

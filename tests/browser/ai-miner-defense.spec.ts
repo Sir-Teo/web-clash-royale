@@ -49,8 +49,15 @@ for (const scenario of [
     await advance();
     expect((await state()).actions).toEqual([]);
     await advance();
-    for (let i = 0; i < 5 && !(await state()).actions.length; i++)
+    if (scenario === "legal") {
+      // The first defense starts at 4.17s and has surfaced by 5s.
       await advance();
+      for (let i = 0; i < 5; i++) await page.locator("#step").click();
+      await expect.poll(async () => (await state()).time).toBeCloseTo(4.5);
+    } else {
+      for (let i = 0; i < 5 && !(await state()).actions.length; i++)
+        await advance();
+    }
     const placed = await state();
     expect(placed.actions).toHaveLength(1);
     expect(placed.actions[0].card).toBe(
@@ -58,7 +65,7 @@ for (const scenario of [
     );
     expect(placed.actions[0].y).toBeLessThan(14.5);
     if (scenario === "legal")
-      expect(placed.actions[0]).toMatchObject({ tick: 134, x: 14.5, y: 8.9 });
+      expect(placed.actions[0]).toMatchObject({ tick: 125, x: 14.5, y: 8.9 });
     await expect
       .poll(miner)
       .toMatchObject({ traveling: 1, units: 0, arrivals: 0 });

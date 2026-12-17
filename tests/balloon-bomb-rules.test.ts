@@ -15,7 +15,7 @@ import golden from "./fixtures/balloon-bomb-rules19-golden.json";
 
 const rows = () =>
   Object.fromEntries(
-    cardDetails("balloon").stats.map((row) => [row.label, row.value]),
+    cardDetails("balloon", 20).stats.map((row) => [row.label, row.value]),
   );
 const digest = (battle: Battle) =>
   createHash("sha256")
@@ -70,7 +70,7 @@ describe("source-backed Balloon death bomb", () => {
     });
     expect(rows()).not.toHaveProperty("Bomb knockback");
     expect(rows()["Damage per hit"]).not.toBe(rows()["Death bomb damage"]);
-    expect(cardDetails("balloon").note).toContain(
+    expect(cardDetails("balloon", 20).note).toContain(
       "normal attack targets buildings",
     );
     const art = JSON.parse(

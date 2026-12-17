@@ -1,10 +1,12 @@
 import { preloadNativeImages } from "./native-assets";
-import { CARD_MAP, type CardId } from "../game/cards";
+import { CURRENT_RULES } from "../game/match-pacing";
+import { CARDS, cardsForRules, type CardId } from "../game/cards";
 import {
   freezeNativeArtwork,
   renderNativeFrame,
   renderRetainedNativeFrame,
   type NativeData,
+  type SharedFrame,
 } from "./native";
 
 const THUMBNAIL_OMIT = ["elixar_count", "elixar_count/count"];
@@ -50,7 +52,8 @@ export const nativeCardArt =
 export class NativeCards {
   readonly reveal = new HandReveal();
   private data: CardData | null = null;
-  private portraits = new Map<CardId, CardData>();
+  private portraits = new Map<string, CardData>();
+  private portraitShapes = new Map<string, number>();
   private artHosts = new WeakMap<HTMLElement, HTMLElement>();
   private signatures = new WeakMap<HTMLElement, string>();
   private staticViews = new WeakMap<
@@ -61,22 +64,21 @@ export class NativeCards {
     }
   >();
   private staticSvgs = new WeakSet<Element>();
+  private readonly collectionFrames = new WeakMap<Element, SharedFrame>();
+  private loadedCount = 0;
   private serial = 0;
   private handFrameNeeded = false;
   private handFrameTime: number | null = null;
   private readonly reducedMotion = matchMedia(
     "(prefers-reduced-motion: reduce)",
   );
-  private handReduced = this.prefersReducedMotion();
+  private handReduced = this.reducedMotion.matches;
   constructor(private invalidate = () => {}) {
     this.reducedMotion.addEventListener?.("change", () => this.invalidate());
     void this.load();
   }
-  private prefersReducedMotion() {
-    return matchMedia("(prefers-reduced-motion: reduce)").matches;
-  }
   get loaded() {
-    return this.data ? Object.keys(this.data.portraits).length : 0;
+    return this.loadedCount;
   }
   private async load() {
     try {
@@ -85,12 +87,25 @@ export class NativeCards {
       );
       if (!response.ok) throw new Error(`Card artwork: ${response.status}`);
       const data: CardData = await response.json();
+      // Keep old and replacement art in the same preloaded shape library.
+      // The reserved -1 slot is the active portrait in each rendered frame.
+      let next = -2;
+      for (const { id, portrait } of CARDS) {
+        if (!portrait) continue;
+        const original = data.shapes[data.portraits[id].shape];
+        this.portraitShapes.set(portrait, next);
+        data.shapes[next--] = {
+          ...original,
+          polygons: original.polygons?.map(p => ({ ...p, file: `portrait-${portrait}.webp` })),
+        };
+      }
       await Promise.all([
         document.fonts.load('18px "Supercell Magic"'),
         preloadNativeImages(data, `${import.meta.env.BASE_URL}assets/ui/cards`),
       ]);
       freezeNativeArtwork(data);
       this.data = data;
+      this.loadedCount = Object.keys(data.portraits).length;
       this.hydrate();
       // Recheck a hand that changed before native artwork became available.
       this.handFrameNeeded = true;
@@ -109,7 +124,7 @@ export class NativeCards {
       .forEach((e) =>
         this.draw(
           e,
-          !this.prefersReducedMotion() && e.dataset.cardClip === "reveal"
+          !this.reducedMotion.matches && e.dataset.cardClip === "reveal"
             ? Number(e.dataset.cardFrame)
             : null,
         ),
@@ -121,7 +136,7 @@ export class NativeCards {
     this.handFrameTime = null;
   }
   animateHand(root: ParentNode, time: number) {
-    if (this.handReduced !== this.prefersReducedMotion()) {
+    if (this.handReduced !== this.reducedMotion.matches) {
       this.handFrameNeeded = true;
       this.handFrameTime = null;
     }
@@ -132,7 +147,7 @@ export class NativeCards {
     if (!this.data) return;
     this.handFrameNeeded = false;
     this.handFrameTime = time;
-    const reduced = this.prefersReducedMotion();
+    const reduced = this.reducedMotion.matches;
     this.handReduced = reduced;
     const clip = this.data.clips.reveal;
     const direct =
@@ -156,6 +171,22 @@ export class NativeCards {
       this.draw(e, reduced ? null : frame);
     }
   }
+  private collectionFrame(element: HTMLElement) {
+    const grid = element.closest("#collection-grid");
+    if (!grid) return;
+    const existing = this.collectionFrames.get(grid);
+    if (existing) return existing;
+    // Keep the shared artwork alive even when its first card is filtered out.
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("aria-hidden", "true");
+    svg.style.cssText = "position:absolute;width:0;height:0;pointer-events:none";
+    const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+    svg.append(defs);
+    grid.after(svg);
+    const frame: SharedFrame = { defs, parts: new Map() };
+    this.collectionFrames.set(grid, frame);
+    return frame;
+  }
   draw(element: HTMLElement, revealFrame: number | null = null) {
     const id = element.dataset.nativeCard as CardId;
     if (!this.data?.portraits[id]) return;
@@ -176,11 +207,15 @@ export class NativeCards {
             ? "reveal"
             : `${variant}${selected ? "-selected" : ""}`;
     const frame = clip === "reveal" ? revealFrame! : 0;
-    const cost = element.dataset.cardCost ?? String(CARD_MAP[id].cost);
+    const cards = cardsForRules(Number(element.dataset.cardVersion ?? CURRENT_RULES));
+    const card = cards[id];
+    const artKey = card.portrait ?? id;
+    const cost = element.dataset.cardCost ?? String(card.cost);
     const mirrorCard = element.dataset.mirrorCard as CardId | undefined;
-    const signature = `${id}:${clip}:${frame}:${cost}:${mirrorCard ?? ""}`;
+    const reflectedArt = mirrorCard ? cards[mirrorCard]?.portrait ?? mirrorCard : "";
+    const signature = `${artKey}:${card.name}:${clip}:${frame}:${cost}:${reflectedArt}`;
     if (this.signatures.get(host) === signature) return;
-    const staticKey = `${id}:${variant}:${cost}:${mirrorCard ?? ""}`;
+    const staticKey = `${artKey}:${card.name}:${variant}:${cost}:${reflectedArt}`;
     let saved = this.staticViews.get(host);
     const cached =
       clip !== "reveal" && saved?.key === staticKey
@@ -191,18 +226,17 @@ export class NativeCards {
       this.finishDraw(element, host, signature, clip, frame);
       return;
     }
-    let data = this.portraits.get(id);
+    let data = this.portraits.get(artKey);
     if (!data) {
       data = {
         ...this.data,
         shapes: {
           ...this.data.shapes,
-          [-1]: this.data.shapes[this.data.portraits[id].shape],
+          [-1]: this.data.shapes[this.portraitShapes.get(artKey) ?? this.data.portraits[id].shape],
         },
       };
-      this.portraits.set(id, data);
+      this.portraits.set(artKey, data);
     }
-    const card = CARD_MAP[id];
     cardOverrides["elixar_count/count"] = cost;
     cardOverrides["card/elixar_count/count"] = cost;
     cardOverrides.count = cost;
@@ -232,15 +266,16 @@ export class NativeCards {
         path: CARDS_PATH,
         viewBox,
         prefix: `native-card-${++this.serial}`,
+        sharedFrame: clip === "deck" && element.hasAttribute("data-collection")
+          ? this.collectionFrame(element) : undefined,
         fit: true,
         omit,
       });
     }
     if (id === "mirror" && mirrorCard && this.data.portraits[mirrorCard]) {
       const svg = host.firstElementChild as SVGSVGElement;
-      const portrait =
-        this.data.shapes[this.data.portraits[mirrorCard].shape].polygons?.[0]
-          .file;
+      const shape = this.portraitShapes.get(reflectedArt) ?? this.data.portraits[mirrorCard].shape;
+      const portrait = this.data.shapes[shape].polygons?.[0].file;
       if (portrait) {
         const href = `${CARDS_PATH}/${portrait}`;
         const existing = svg.querySelector<SVGImageElement>(".mirror-reflection");

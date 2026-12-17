@@ -1,0 +1,32 @@
+{
+  "card": {
+    "cost": 1,
+    "hp": 215,
+    "count": 1,
+    "speed": 2.0,
+    "interval": 0.3,
+    "damage": 110,
+    "range": 2.5,
+    "hitsAir": true,
+    "splash": 1.5
+  },
+  "combat": {
+    "source": "HealSpirit",
+    "windup": 0.2,
+    "sight": 5.5,
+    "ignoresKnockback": false,
+    "projectile": {
+      "source": "HealSpiritProjectile",
+      "speed": 6.666666666666667,
+      "homing": true,
+      "gravity": 400
+    }
+  },
+  "radius": 0.4,
+  "healing": {
+    "amount": 99,
+    "duration": 1.0,
+    "interval": 0.25,
+    "radius": 2.5
+  }
+}

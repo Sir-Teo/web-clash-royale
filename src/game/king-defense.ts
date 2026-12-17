@@ -1,15 +1,19 @@
-import { CARD_MAP } from "./cards";
+import { withPendingRage } from "./rage";
+import bottle from "./apk-rage-settings.json" with { type: "json" };
+import { CURRENT_RULES, RAGE_RULES } from "./match-pacing";
+import { CARD_MAP, cardsForRules } from "./cards";
 import { canPauseAttack } from "./attack-stun";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
 import { attackFlight } from "./attack-flight";
 import { leveledAreaDuration } from "./combat";
 import { kingDeathStep, towerDamageForecast } from "./king-damage";
 import {
+  impactSteps,
   projectileDamagePackets,
   type DamagePacket,
 } from "./projectile-impacts";
-import { projectTornadoWindup, type WindupProjection } from "./tornado-pull";
-import miner from "./miner-data.json" with { type: "json" };
+import { projectAreaFrames, projectTornadoWindup, type WindupProjection } from "./tornado-pull";
+import { minerCrownDamage } from "./crown-damage";
 import { infernoKingPackets } from "./inferno-forecast";
 import { createWindupHealth } from "./windup-health";
 import tornado from "./tornado-data.json" with { type: "json" };
@@ -24,28 +28,29 @@ export function pendingKingPackets(
   order: number,
   entities: readonly Entity[] = [king],
   primary: Entity = king,
+  version = CURRENT_RULES,
 ): DamagePacket[] {
   const release = projection.releaseStep;
   if (release === undefined || !attacker.pendingAttack) return [];
   const actor = { ...attacker, ...projection.position };
   primary = projection.retarget ?? primary;
+  if (projection.squadAttack) actor.melee = projection.squadAttack.melee;
   const damage =
     attacker.card === "miner"
-      ? Math.round(
-          attacker.pendingAttack.damage * miner.crownTowerDamageFraction,
-        )
-      : attacker.pendingAttack.damage;
+      ? minerCrownDamage(attacker.pendingAttack.damage, version)
+      : projection.squadAttack?.damage ?? attacker.pendingAttack.damage;
   if (actor.card === "electro-wizard" && actor.nativeExtraTargets) {
     const extra = electroExtraTarget(actor, primary, entities);
     return [primary, extra].filter((victim) => victim?.id === king.id)
       .map(() => ({ step: release, damage, phase: 0.75, born: 0, order }));
   }
   const targetsKing = primary.id === king.id;
-  const splash = !targetsKing && actor.card !== "tower" ? (CARD_MAP[actor.card].splash ?? 0) : 0;
-  const flight = attackFlight(actor, primary);
+  const splash = !targetsKing && actor.card !== "tower" ? (cardsForRules(version)[actor.card].splash ?? 0) : 0;
+  const flight = attackFlight(actor, primary, version);
   if (!flight) {
+    const center = actor.card === "dark-prince" ? primary : actor;
     if (!targetsKing && (!splash ||
-        Math.hypot(actor.x - king.x, actor.y - king.y) > splash + king.radius))
+        Math.hypot(center.x - king.x, center.y - king.y) > splash + king.radius))
       return [];
     return [{ step: release, damage, phase: 0.75, born: 0, order }];
   }
@@ -119,8 +124,9 @@ export function createKingDefense(
   projectiles: readonly Projectile[] = [],
   areas: readonly AreaEffect[] = [],
   knownEndingStep = Infinity,
-  version = 23,
+  version = CURRENT_RULES,
 ) {
+  areas = withPendingRage(areas, projectiles);
   let king: Entity | undefined;
   let opposingKing: Entity | undefined;
   for (let i = 0; i < entities.length; i++) {
@@ -155,10 +161,14 @@ export function createKingDefense(
   let health: ReturnType<typeof createWindupHealth> | undefined;
   const getHealth = () =>
     (health ??= createWindupHealth(projectiles, entities));
+  let lumberjacks: Entity[] | undefined;
   let attempts: typeof EMPTY_ATTEMPTS = EMPTY_ATTEMPTS;
   if (king) {
     for (let index = 0; index < entities.length; index++) {
       const attacker = entities[index];
+      if (version >= RAGE_RULES && attacker.card === "lumberjack" &&
+          attacker.team !== team && attacker.hp > 0 && (hasFriendlyHazard || attacker.poison))
+        (lumberjacks ??= []).push(attacker);
       if (
         attacker.team === team ||
         attacker.hp <= 0 ||
@@ -209,6 +219,7 @@ export function createKingDefense(
         undefined,
         h,
         entities,
+        version,
       );
       const order = projectiles.length + index;
       if (attempts === EMPTY_ATTEMPTS) attempts = [];
@@ -227,7 +238,7 @@ export function createKingDefense(
               undefined,
               version,
             )
-          : pendingKingPackets(attacker, king, projection, order, entities, target),
+          : pendingKingPackets(attacker, king, projection, order, entities, target, version),
       });
     }
   }
@@ -241,7 +252,7 @@ export function createKingDefense(
       : Infinity;
   const endingStep =
     knownEndingStep < opposingDeath ? knownEndingStep : opposingDeath;
-  if (!king || attempts.length === 0) {
+  if (!king || (!lumberjacks && attempts.length === 0)) {
     const baseline =
       king && (hasEnemyHazard || king.poison)
         ? kingDeathStep(
@@ -277,6 +288,24 @@ export function createKingDefense(
     projectionAreas = areas,
     proposedIndex?: number,
   ) => {
+    // An already released shot or Lightning strike may kill a Lumberjack
+    // even if the proposed Freeze stops his swing. The bottle is a new
+    // projectile and starts advancing on the step after the killing hit.
+    if (lumberjacks) {
+      for (const body of lumberjacks) {
+        const frames = projectAreaFrames(body, projectionAreas, 60);
+        const health = h.survival(body, frames, projectionAreas);
+        const index = health.findIndex(frame => !frame.afterAlive);
+        if (index < 0) continue;
+        const point = frames[index].position;
+        if (Math.hypot(point.x - king.x, point.y - king.y) >= bottle.cards.rage.radius + king.radius)
+          continue;
+        pending = [...pending, {
+          step: index + 1 + impactSteps(bottle.deploy), damage: bottle.towerDamage,
+          phase: 1, born: index + 1, order: body.id,
+        }];
+      }
+    }
     // A surviving hit before a pulse changes current HP and can redirect it.
     // Evaluate the original and proposed timelines independently; same-step
     // Combat and projectile packets remain after Lightning's area phase.
@@ -357,16 +386,19 @@ export function createKingDefense(
               card === "tornado" ? point : undefined,
               health,
               entities,
+              version,
             ),
             a.order,
             entities,
             a.target,
+            version,
           ),
     );
     const key = pending
       .map((packets) => packets.map((p) => p.step).join(","))
       .join("/");
-    const known = cache.get(key);
+    // Pulls may move a death bottle without changing any attack step.
+    const known = lumberjacks && card === "tornado" ? undefined : cache.get(key);
     if (known) return known;
     const projectionAreas =
       card === "tornado"
@@ -396,7 +428,7 @@ export function createKingDefense(
       improves: atRisk && deathStep > baseline,
       worsens: deathStep < baseline,
     };
-    cache.set(key, result);
+    if (!lumberjacks || card !== "tornado") cache.set(key, result);
     return result;
   };
   return { baseline, endingStep, attempts, threats, evaluate };

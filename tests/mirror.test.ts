@@ -18,8 +18,8 @@ const deck = ["mirror", "skeletons", ...STARTER_DECK.slice(0, 6)];
 const hash = (path: string) =>
   createHash("sha256").update(readFileSync(path)).digest("hex");
 const seed = Array.from({ length: 300 }, (_, i) => i + 1).find((value) => {
-  const hand = new Battle({ seed: value, ai: false, deck }).players.blue.hand;
-  return hand.includes("mirror") && hand.includes("skeletons");
+  const { hand, queue } = new Battle({ seed: value, ai: false, deck }).players.blue;
+  return queue[0] === "mirror" && hand.includes("skeletons");
 })!;
 
 describe("native Mirror card", () => {
@@ -47,20 +47,22 @@ describe("native Mirror card", () => {
   it("requires a previous card, spends the copied cost plus one and cycles Mirror", () => {
     const battle = new Battle({ seed, ai: false, deck });
     const p = battle.players.blue;
-    const mirror = p.hand.indexOf("mirror");
+    expect(p.hand).not.toContain("mirror");
     const skeletons = p.hand.indexOf("skeletons");
     expect(battle.cardCost("blue", "mirror")).toBeNull();
-    expect(battle.play("blue", mirror, 4, 22)).toMatchObject({ ok: false });
     expect(battle.actions).toHaveLength(0);
     expect(battle.play("blue", skeletons, 4, 22).ok).toBe(true);
     expect(p.lastPlayed).toBe("skeletons");
     expect(battle.cardCost("blue", "mirror")).toBe(2);
+    expect(p.hand[skeletons]).toBe("mirror");
+    expect(battle.play("blue", skeletons, 5, 22).ok).toBe(false);
+    for (let i = 0; i < 30; i++) battle.step();
     const previous = p.elixir;
     expect(battle.play("blue", p.hand.indexOf("mirror"), 5, 22).ok).toBe(true);
     expect(p.elixir).toBeCloseTo(previous - 2);
     expect(p.lastPlayed).toBe("skeletons");
     expect(battle.entities.filter((e) => e.card === "skeletons")).toHaveLength(
-      8,
+      6,
     );
     expect(battle.actions.at(-1)?.card).toBe("mirror");
     expect(p.queue.at(-1)).toBe("mirror");
@@ -89,6 +91,7 @@ describe("native Mirror card", () => {
     expect(battle.play("blue", p.hand.indexOf("skeletons"), 4, 22).ok).toBe(
       true,
     );
+    for (let i = 0; i < 30; i++) battle.step();
     expect(battle.play("blue", p.hand.indexOf("mirror"), 5, 22).ok).toBe(true);
     const state = snapshot(battle);
     const owner = perspective(state, "blue");
@@ -98,11 +101,11 @@ describe("native Mirror card", () => {
     expect(guest.players.blue.lastPlayed).toBe("skeletons");
     expect(guest.cardCost("blue", "mirror")).toBe(2);
     const replay = new Battle({ replay: battle.exportReplay() });
-    replay.step();
+    while (replay.tick < battle.tick) replay.step();
     expect(replay.actions).toEqual(battle.actions);
     expect(replay.players.blue.lastPlayed).toBe("skeletons");
     expect(replay.entities.filter((e) => e.card === "skeletons")).toHaveLength(
-      8,
+      6,
     );
   });
 
@@ -128,6 +131,7 @@ describe("native Mirror card", () => {
       x: 4,
       y: 22,
     });
+    for (let i = 0; i < 30; i++) peer.advance(STEP);
     sendPeerCommand(peer, "blue", { type: "play", seq: 3, card: "mirror", x: 5, y: 22 });
     const acks = messages.filter(
       ({ team, message }) => team === "blue" && message.type === "ack",
@@ -140,7 +144,7 @@ describe("native Mirror card", () => {
     ).toEqual([false, true, true]);
     expect(
       peer.battle!.entities.filter((e) => e.card === "skeletons"),
-    ).toHaveLength(8);
+    ).toHaveLength(6);
     expect(peer.battle!.actions.map((a) => a.card)).toEqual([
       "skeletons",
       "mirror",

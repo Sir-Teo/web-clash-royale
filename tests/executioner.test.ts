@@ -1,3 +1,4 @@
+import { stageCard } from "./fixtures/hand";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -23,7 +24,7 @@ describe("archived Executioner", () => {
         export: "executioner_projectile", shadowExport: "bowler_projectile_shadow",
         hitsAir: true, hitsGround: true },
     });
-    expect(CARD_MAP.executioner).toMatchObject({ hp: 1224, damage: 161,
+    expect(CARD_MAP.executioner).toMatchObject({ hp: 1280, damage: 179,
       cost: 5, interval: 2.4, range: 4.5, hitsAir: true, splash: 1 });
     const sprite = json("public/assets/animations/manifest.json").files.find((file: { id: string }) => file.id === "executioner");
     expect(sprite.clips).toBe(72);
@@ -47,9 +48,9 @@ describe("archived Executioner", () => {
     Object.assign(thrower, { x: 4, y: 21, deploy: 0, speed: 0 });
     const victims = [];
     for (const [card, y] of [["knight", 18], ["minions", 16.5]] as const) {
-      battle.players.red.hand[0] = card;
+      const slot = stageCard(battle, "red", card);
       battle.players.red.elixir = 10;
-      expect(battle.play("red", 0, 4, 10).ok).toBe(true);
+      expect(battle.play("red", slot, 4, 10).ok).toBe(true);
       const spawned = battle.entities.filter((e) => e.team === "red" && e.card === card);
       for (const [index, e] of spawned.entries())
         Object.assign(e, { x: index ? 14 : 4, y, deploy: 0,
@@ -68,8 +69,8 @@ describe("archived Executioner", () => {
     expect(guestAxe.turn).toEqual({ x: 18 - axe.turn!.x, y: 32 - axe.turn!.y });
     for (let i = 0; i < 100 && battle.projectiles.some((p) => p.id === axe.id); i++) battle.step();
     expect(battle.projectiles.some((p) => p.id === axe.id)).toBe(false);
-    expect(victims.map((e) => e.hp)).toEqual([9678, 9678]);
-    expect(battle.events.filter((e) => e.type === "hit" && e.card === "executioner" && e.value === 161)).toHaveLength(4);
+    expect(victims.map((e) => e.hp)).toEqual([9642, 9642]);
+    expect(battle.events.filter((e) => e.type === "hit" && e.card === "executioner" && e.value === 179)).toHaveLength(4);
     expect(battle.events.some((e) => e.effect === "axe-die")).toBe(true);
   });
 });

@@ -40,7 +40,7 @@ describe("released Arrows follow stable building approaches", () => {
               y: s.body.y + sign * (inward ? gap + 0.1 : -gap + 0.1),
             });
             const shot = s.battle.projectiles.at(-1)!;
-            shot.delay = delay;
+            for (const p of s.battle.projectiles) if (p.style === 'arrows') p.delay = (p.delay ?? 0) + delay;
             const before = JSON.stringify(s.battle);
             const paths = createSpellApproachPaths(
               s.battle.entities,
@@ -162,7 +162,7 @@ describe("released Arrows follow stable building approaches", () => {
     const target = s.battle.entities.find(
       (e) => e.team === "red" && !e.king && e.lane === "left",
     )!;
-    target.hp = Math.floor(CARD_MAP.arrows.damage * 0.4);
+    target.hp = 75;
     s.cast("arrows", target, s.team);
     expect(
       createSpellApproachPaths(

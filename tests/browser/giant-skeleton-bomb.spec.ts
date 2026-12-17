@@ -1,12 +1,13 @@
 import { test, expect } from "@playwright/test";
 import { expectedEffects } from "./native-assets";
 
-test("Giant Skeleton's native three-second bomb hits and pushes ground and air", async ({ page }, info) => {
+for (const card of ["giant-skeleton", "bomb-tower"] as const)
+test(card + " drops a three-second bomb that hits ground and air", async ({ page }, info) => {
   test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/tests/fixtures/combat.html");
-  await page.locator("#scenario").selectOption("giant-skeleton");
+  await page.locator("#scenario").selectOption(card);
   await expect(page.locator("#status")).toContainText(`${expectedEffects} effects`, {
     timeout: 60000,
   });
@@ -28,7 +29,7 @@ test("Giant Skeleton's native three-second bomb hits and pushes ground and air",
   expect(armed.visuals.length).toBeGreaterThan(0);
   expect(armed.targets.every((target: any) => target.hp === 10000)).toBe(true);
   for (let i = 0; i < 8; i++) await step();
-  await page.screenshot({ path: info.outputPath("giant-skeleton-bomb-fuse.png"), fullPage: true });
+  await page.screenshot({ path: info.outputPath(card + "-bomb-fuse.png"), fullPage: true });
   for (let i = 0; i < 25 && !(await skeleton()).hits; i++) await step();
   const blast = await skeleton();
   expect(blast.hits).toBe(1);
@@ -36,8 +37,10 @@ test("Giant Skeleton's native three-second bomb hits and pushes ground and air",
   expect(blast.targets.find((target: any) => !target.air)?.hp).toBeLessThan(10000);
   expect(blast.targets.some((target: any) => target.air && target.hp < 10000))
     .toBe(true);
+  if (card === "bomb-tower")
+    expect(blast.targets.every((target: any) => target.hp === 9778)).toBe(true);
   expect(blast.impactAudio).toBe(1);
   expect(blast.particles).toBeGreaterThan(0);
-  await page.screenshot({ path: info.outputPath("giant-skeleton-bomb-blast.png"), fullPage: true });
+  await page.screenshot({ path: info.outputPath(card + "-bomb-blast.png"), fullPage: true });
   expect(errors).toEqual([]);
 });

@@ -109,7 +109,7 @@ describe("King defense changes Lightning priority", () => {
     (s.battle as unknown as { think: () => void }).think();
     expect(s.battle.actions).toEqual([]);
     s.step(13);
-    expect(s.king.hp).toBe(58);
+    expect(s.king.hp).toBe(300 - s.attacker.damage);
     expect(s.battle.winner).toBeNull();
   });
 
@@ -133,7 +133,7 @@ describe("King defense changes Lightning priority", () => {
     });
     s.step(28);
     expect(s.battle.areas[0].struck).toEqual([blocker.id, s.giant.id]);
-    expect(s.king.hp).toBe(58);
+    expect(s.king.hp).toBe(300 - s.attacker.damage);
   });
 
   it("keeps a real rescue when the unprotected swing is itself fatal", () => {
@@ -227,7 +227,7 @@ describe("King defense changes Lightning priority", () => {
           tick: a.tick,
         })),
       ).toEqual([{ card: "lightning", team: "blue", tick: 46 }]);
-      expect(s.king.hp).toBe(58);
+      expect(s.king.hp).toBe(300 - s.attacker.damage);
       expect(s.giant.hp).toBe(0);
       expect(s.battle.winner).toBeNull();
       expect(s.battle.players.red.hand).toContain(card);

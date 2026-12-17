@@ -266,7 +266,7 @@ describe("King Lightning targets follow current pulls", () => {
           .map((a) => ({ card: a.card, tick: a.tick })),
       ).toEqual(inward ? [] : [{ card: "freeze", tick: 74 }]);
       expect(king.hp).toBeCloseTo(
-        inward ? 358 : 600 - 552,
+        inward ? 600 - 256 : 600 - 552,
       );
       expect(battle.winner).toBeNull();
     },

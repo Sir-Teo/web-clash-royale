@@ -102,8 +102,9 @@ it("requires the reserve with the same affordability tolerance as card commands"
 
 it("saves elixir late in regulation and throughout sudden death", () => {
   const input = context(setup());
-  expect(collectorTarget({ ...input, remaining: 70 })).toBeDefined();
-  expect(collectorTarget({ ...input, remaining: 69.99 })).toBeUndefined();
+  expect(collectorTarget({ ...input, remaining: 70, rulesVersion: 69 })).toBeDefined();
+  expect(collectorTarget({ ...input, remaining: 109.99 })).toBeUndefined();
+  expect(collectorTarget({ ...input, remaining: 110 })).toBeDefined();
   expect(
     collectorTarget({ ...input, remaining: 120, overtime: true }),
   ).toBeUndefined();
@@ -245,7 +246,7 @@ it("mirrors the policy exactly without changing entities, projectiles, areas or 
 
 it("uses Mirror's actual cost when considering another economy investment", () => {
   const battle = setup();
-  battle.players.red.hand = ["mirror", "rage", "heal", "clone"];
+  battle.players.red.hand = ["mirror", "rage", "freeze", "clone"];
   battle.players.red.lastPlayed = "elixir-collector";
   think(battle);
   expect(battle.actions).toEqual([]);
@@ -267,21 +268,9 @@ it("reconstructs a legal AI Collector investment, production and later card play
     "elixir-collector",
     "lightning",
   ];
-  let battle: Battle | undefined;
-  for (let seed = 1; seed < 1000; seed++) {
-    const candidate = new Battle({ seed, ai: true, enemyDeck });
-    if (
-      candidate.players.red.hand.every((card) =>
-        ["golem", "tornado", "elixir-collector", "lightning"].includes(card),
-      )
-    ) {
-      battle = candidate;
-      break;
-    }
-  }
-  expect(battle).toBeDefined();
-  const live = battle!;
-  for (let i = 0; i < 1200 && !live.winner; i++) live.step();
+  const live = new Battle({ seed: 27, ai: true, enemyDeck });
+  expect(live.players.red.queue[0]).toBe("elixir-collector");
+  for (let i = 0; i < 1600 && !live.winner; i++) live.step();
   expect(
     live.actions.some((action) => action.card === "elixir-collector"),
   ).toBe(true);

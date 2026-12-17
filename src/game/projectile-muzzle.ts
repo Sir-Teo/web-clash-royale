@@ -1,3 +1,7 @@
+import { CURRENT_RULES, DEFENSE_RULES } from "./match-pacing";
+import defense from "./apk-defense-settings.json" with { type: "json" };
+import squad from "./apk-musketeers-settings.json" with { type: "json" };
+import mobileFurnace from "./apk-furnace-settings.json" with { type: "json" };
 import { combatTraits } from "./combat";
 import type { Entity, Point } from "./engine";
 import source from "./projectile-muzzle-data.json" with { type: "json" };
@@ -7,6 +11,11 @@ export interface MuzzleFields {
   y: number;
   constantHeight?: number;
 }
+const muzzles: Record<string, MuzzleFields> = {
+  ...source.muzzles,
+  [squad.combat.source]: squad.muzzle,
+  [mobileFurnace.combat.source]: mobileFurnace.muzzle,
+};
 /** Native integer normalization after projecting browser XY to source units. */
 export function launchPoint(
   actor: Point & { z: number; owner: number },
@@ -34,15 +43,18 @@ export function launchPoint(
 export function hasProjectileMuzzle(
   card: Entity["card"],
   king?: boolean,
+  version?: number,
 ): boolean {
-  return combatTraits({ card, king }).source in source.muzzles;
+  return combatTraits({ card, king }, version).source in muzzles;
+}
+function muzzleFields(body: Entity, sourceName: string | undefined, version: number) {
+  return body.card === "mortar" && version >= DEFENSE_RULES
+    ? defense.mortarMuzzle : muzzles[sourceName ?? combatTraits(body, version).source];
 }
 /** Z is a source offset; callers add their existing rendered body height. */
-export function projectileMuzzle(body: Entity, target: Point) {
+export function projectileMuzzle(body: Entity, target: Point, sourceName?: string, version = CURRENT_RULES) {
   if (!body.nativeProjectileMuzzle) return;
-  const fields = (source.muzzles as Record<string, MuzzleFields>)[
-    combatTraits(body).source
-  ];
+  const fields = muzzleFields(body, sourceName, version);
   if (!fields) return;
   return launchPoint(
     { x: body.x, y: body.y, z: 0, owner: source.ownerForTeam[body.team] },
@@ -57,10 +69,8 @@ export function muzzleHeight(bodyHeight: number, fields: MuzzleFields): number {
     ? fields.constantHeight / source.sourceUnitsPerTile
     : bodyHeight + fields.z / source.sourceUnitsPerTile;
 }
-export function projectileMuzzleHeight(body: Entity, bodyHeight: number) {
+export function projectileMuzzleHeight(body: Entity, bodyHeight: number, sourceName?: string, version = CURRENT_RULES) {
   if (!body.nativeProjectileMuzzle) return;
-  const fields = (source.muzzles as Record<string, MuzzleFields>)[
-    combatTraits(body).source
-  ];
+  const fields = muzzleFields(body, sourceName, version);
   return fields ? muzzleHeight(bodyHeight, fields) : undefined;
 }

@@ -1,13 +1,14 @@
+import { advanceDeploy, decayDamage } from "../game/building-clock";
+import { advancePosition } from "../game/movement-step";
 import type { BattleSnapshot, ServerMessage } from "./protocol";
 import {
-  cloneAreaFast,
-  cloneEntityFast,
+  cloneAreas,
+  cloneEntities,
   clonePlayerFast,
-  cloneProjectileFast,
+  cloneProjectiles,
 } from "../game/replay-checkpoint";
 
-const SIM_STEP = 1 / 30;
-const ELIXIR_STEP = SIM_STEP / 2.8;
+import { COMBAT_STEP as SIM_STEP, MAX_ELIXIR, matchTimeline } from "../game/match-pacing";
 type State = Extract<ServerMessage, { type: "state" }>;
 type Events = BattleSnapshot["events"];
 type Entities = BattleSnapshot["entities"];
@@ -43,7 +44,6 @@ type PlayerDeltas = {
 
 export interface PeerStateDelta {
   r?: string[];
-  dm?: 1;
   ew?: CompactWindow<Events[number]>;
   aw?: CompactWindow<NonNullable<BattleSnapshot["audioEvents"]>[number]>;
   lw?: CompactWindow<
@@ -141,6 +141,7 @@ const NORMALIZED_ENTITY_KEYS: Record<string, 1> = Object.assign(
     lane: 1,
     active: 1,
     lifetime: 1,
+    decayStep: 1,
     spawnIndex: 1,
     spawnTimer: 1,
     activation: 1,
@@ -162,6 +163,9 @@ const NORMALIZED_ENTITY_KEYS: Record<string, 1> = Object.assign(
     dashAttraction: 1,
     dashCooldown: 1,
     targetScoreBias: 1,
+    barrelGoblin: 1,
+    squadSlot: 1,
+    melee: 1,
   },
 );
 
@@ -297,6 +301,7 @@ function normalizeEntity(e: EntityItem): EntityItem | undefined {
     chargeDistance: e.chargeDistance,
     active: e.active,
     lifetime: e.lifetime,
+    decayStep: e.decayStep,
     spawnIndex: e.spawnIndex,
     spawnTimer: e.spawnTimer,
     burrow: e.burrow,
@@ -317,24 +322,31 @@ function normalizeEntity(e: EntityItem): EntityItem | undefined {
     dashAttraction: e.dashAttraction,
     dashCooldown: e.dashCooldown,
     targetScoreBias: e.targetScoreBias,
+    barrelGoblin: e.barrelGoblin,
+    squadSlot: e.squadSlot,
+    melee: e.melee,
   };
 }
 
-function stepElixir(
-  elixir: number,
-  prevTick: number,
-  nextTick: number,
-  pacing: BattleSnapshot["pacing"],
-  doubleMode: boolean,
-) {
-  let out = elixir;
-  for (let t = prevTick + 1; t <= nextTick; t++) {
-    const now = t * SIM_STEP;
-    const mult =
-      !pacing && now >= 240 ? 3 : doubleMode || now >= 120 ? 2 : 1;
-    out = Math.min(10, out + ELIXIR_STEP * mult);
+// Mode and visibility travel in the baseline. An opponent's hidden balance
+// remains zero, so it needs neither prediction nor a correction on every packet.
+function predictElixir(player: Players["blue"], prevTick: number, next: BattleSnapshot) {
+  if (player.masked || next.winner || next.tick <= prevTick) return undefined;
+  const timeline = matchTimeline(next.mode);
+  if (!Number.isSafeInteger(prevTick) || prevTick < 0 || next.tick > timeline.endTick)
+    return undefined;
+  let balance = player.elixir;
+  for (let tick = prevTick; tick < next.tick && balance < MAX_ELIXIR; ) {
+    const phase = timeline.phaseAt(tick);
+    const until = Math.min(next.tick, phase.until);
+    // Keep the same floating-point addition order as the authoritative engine.
+    while (tick < until) {
+      balance += phase.gain;
+      if (balance >= MAX_ELIXIR) return MAX_ELIXIR;
+      tick++;
+    }
   }
-  return out;
+  return Math.min(MAX_ELIXIR, balance);
 }
 
 function isSortedById<T extends { id: number }>(items: readonly T[]): boolean {
@@ -425,88 +437,12 @@ const moveScratch = {
   air: false,
   card: "knight" as EntityItem["card"],
   speed: 0,
-  rage: undefined as EntityItem["rage"],
-  slow: undefined as EntityItem["slow"],
   move: 0,
   chargeDistance: undefined as number | undefined,
 };
 const targetPointScratch = { x: 0, y: 0 };
-const homingTargetScratch = {
-  x: 0,
-  y: 0,
-  air: false,
-  card: "knight" as EntityItem["card"],
-  speed: 0,
-  rage: undefined as EntityItem["rage"],
-  slow: undefined as EntityItem["slow"],
-  move: 0,
-  chargeDistance: undefined as number | undefined,
-};
+const homingTargetScratch = { ...moveScratch };
 const homingGoalScratch = { x: 0, y: 0 };
-
-function advanceMovement(
-  e: typeof moveScratch,
-  target: { x: number; y: number },
-) {
-  let x = target.x,
-    y = target.y;
-  const oldX = e.x,
-    oldY = e.y;
-  if (
-    !e.air &&
-    e.card !== "hog-rider" &&
-    ((oldY < 14.8 && y > 16) ||
-      (oldY > 17.2 && y < 16) ||
-      (oldY >= 14.8 && oldY <= 17.2))
-  ) {
-    x = oldX < 9 ? 4 : 14;
-    y = y < oldY ? (oldY > 17.2 ? 17.15 : 14.6) : oldY < 14.8 ? 14.85 : 17.4;
-  }
-  const dx = x - oldX,
-    dy = y - oldY;
-  const d =
-    dx === 0
-      ? dy < 0
-        ? -dy
-        : dy
-      : dy === 0
-        ? dx < 0
-          ? -dx
-          : dx
-        : Math.hypot(dx, dy);
-  if (d < 0.001) return;
-  let speed = e.speed;
-  const card = e.card;
-  if (
-    card === "prince" ||
-    card === "dark-prince" ||
-    card === "battle-ram"
-  ) {
-    const range = card === "battle-ram" ? 3 : 2.5;
-    if (e.chargeDistance !== undefined) {
-      if (e.chargeDistance >= range) speed *= 2;
-    } else if (e.move > (card === "prince" ? 2.3 : range)) {
-      speed *= card === "prince" ? 1.8 : 2;
-    }
-  }
-  const step = speed * SIM_STEP;
-  const move = d < step ? d : step;
-  const nx = oldX + (dx / d) * move;
-  const ny = oldY + (dy / d) * move;
-  e.x = nx < 0.5 ? 0.5 : nx > 17.5 ? 17.5 : nx;
-  e.y = ny < 0.6 ? 0.6 : ny > 31.4 ? 31.4 : ny;
-  e.move += SIM_STEP;
-  if (e.chargeDistance !== undefined) {
-    const range =
-      card === "battle-ram"
-        ? 3
-        : card === "prince" || card === "dark-prince"
-          ? 2.5
-          : Infinity;
-    const distance = e.chargeDistance + Math.hypot(e.x - oldX, e.y - oldY);
-    e.chargeDistance = Math.abs(distance - range) < 1e-8 ? range : distance;
-  }
-}
 
 function predInRange(
   ex: number,
@@ -651,11 +587,11 @@ function computeEntityPrediction(
       }
       if (stun > 0) stun = nextStun;
       if (deploy > 0) {
-        deploy -= SIM_STEP;
+        deploy = advanceDeploy(prev, deploy);
         continue;
       }
       if (prev.kind === "building" && prev.lifetime && hp > 0) {
-        hp -= (prev.maxHp / prev.lifetime) * SIM_STEP;
+        hp -= decayDamage(prev, hp);
         if (hp <= 0) {
           hp = 0;
           continue;
@@ -691,7 +627,7 @@ function computeEntityPrediction(
         moveScratch.chargeDistance = chargeDistance;
         targetPointScratch.x = tx;
         targetPointScratch.y = ty;
-        advanceMovement(moveScratch, targetPointScratch);
+        advancePosition(moveScratch, targetPointScratch);
         cx = moveScratch.x;
         cy = moveScratch.y;
         move = moveScratch.move;
@@ -1012,7 +948,7 @@ function computeProjectilePrediction(
               homingGoal!.radius,
             )
           ) {
-            advanceMovement(homingTargetScratch, homingGoalScratch);
+            advancePosition(homingTargetScratch, homingGoalScratch);
           }
           ctx = homingTargetScratch.x;
           cty = homingTargetScratch.y;
@@ -1480,6 +1416,10 @@ function diffModernEntity(
       (patch ??= {}).spawnBurst = next.spawnBurst;
   }
 
+  if (prev.melee !== next.melee) {
+    if (next.melee) (patch ??= {}).melee = true;
+    else (removed ??= []).push("melee");
+  }
   if (prev.pendingAttack !== undefined || next.pendingAttack !== undefined) {
     if (next.pendingAttack === undefined)
       (removed ??= []).push("pendingAttack");
@@ -1561,9 +1501,12 @@ function diffModernEntity(
     prev.nativeLane !== next.nativeLane ||
     prev.nativeDistantMirrored !== next.nativeDistantMirrored ||
     prev.targetScoreBias !== next.targetScoreBias ||
+    prev.barrelGoblin !== next.barrelGoblin ||
+    prev.squadSlot !== next.squadSlot ||
     prev.king !== next.king ||
     prev.lane !== next.lane ||
     prev.lifetime !== next.lifetime ||
+    prev.decayStep !== next.decayStep ||
     prev.clone !== next.clone ||
     prev.deployVisualDelay !== next.deployVisualDelay
   ) {
@@ -1977,20 +1920,9 @@ function unpackPlayerSide(
 }
 
 function cloneSnapshotBaseline(state: BattleSnapshot): BattleSnapshot {
-  const entLen = state.entities.length;
-  const entities = new Array<EntityItem>(entLen);
-  for (let i = 0; i < entLen; i++)
-    entities[i] = cloneEntityFast(state.entities[i]);
-  const projLen = state.projectiles.length;
-  const projectiles = new Array<ProjectileItem>(projLen);
-  for (let i = 0; i < projLen; i++)
-    projectiles[i] = cloneProjectileFast(state.projectiles[i]);
-  let areas: Areas | undefined;
-  if (state.areas !== undefined) {
-    const areaLen = state.areas.length;
-    areas = new Array<AreaItem>(areaLen);
-    for (let i = 0; i < areaLen; i++) areas[i] = cloneAreaFast(state.areas[i]);
-  }
+  const entities = cloneEntities(state.entities);
+  const projectiles = cloneProjectiles(state.projectiles);
+  const areas = state.areas && cloneAreas(state.areas);
   const out: BattleSnapshot = {
     ...state,
     entities,
@@ -2130,67 +2062,15 @@ export function packPeerState(
     (removedTop ??= []).push("areas");
   }
 
-  let predBlueElixir: number | undefined;
-  let predRedElixir: number | undefined;
-  if (tickDelta > 0 && !srcState.winner) {
-    const b1 = stepElixir(
-      prevState.players.blue.elixir,
-      prevState.tick,
-      srcState.tick,
-      srcState.pacing,
-      false,
-    );
-    const r1 = stepElixir(
-      prevState.players.red.elixir,
-      prevState.tick,
-      srcState.tick,
-      srcState.pacing,
-      false,
-    );
-    const m1 =
-      (Object.is(b1, srcState.players.blue.elixir) ? 1 : 0) +
-      (Object.is(r1, srcState.players.red.elixir) ? 1 : 0);
-    if (m1 < 2 && srcState.tick * SIM_STEP < 120) {
-      const b2 = stepElixir(
-        prevState.players.blue.elixir,
-        prevState.tick,
-        srcState.tick,
-        srcState.pacing,
-        true,
-      );
-      const r2 = stepElixir(
-        prevState.players.red.elixir,
-        prevState.tick,
-        srcState.tick,
-        srcState.pacing,
-        true,
-      );
-      const m2 =
-        (Object.is(b2, srcState.players.blue.elixir) ? 1 : 0) +
-        (Object.is(r2, srcState.players.red.elixir) ? 1 : 0);
-      if (m2 > m1) {
-        delta.dm = 1;
-        predBlueElixir = b2;
-        predRedElixir = r2;
-      } else {
-        predBlueElixir = b1;
-        predRedElixir = r1;
-      }
-    } else {
-      predBlueElixir = b1;
-      predRedElixir = r1;
-    }
-  }
-
   const bluePatch = packPlayerSide(
     prevState.players.blue,
     srcState.players.blue,
-    predBlueElixir,
+    predictElixir(prevState.players.blue, prevState.tick, srcState),
   );
   const redPatch = packPlayerSide(
     prevState.players.red,
     srcState.players.red,
-    predRedElixir,
+    predictElixir(prevState.players.red, prevState.tick, srcState),
   );
   if (bluePatch || redPatch) {
     const pl: PlayerDeltas = {};
@@ -2310,30 +2190,11 @@ export function unpackPeerState(
     nextState.areas = unpackAreas(delta.a, prevState.areas, tickDelta);
   }
 
-  const doubleMode = delta.dm === 1;
-  const predBlueElixir =
-    tickDelta > 0 && !nextState.winner
-      ? stepElixir(
-          prevState.players.blue.elixir,
-          prevState.tick,
-          nextState.tick,
-          nextState.pacing,
-          doubleMode,
-        )
-      : undefined;
-  const predRedElixir =
-    tickDelta > 0 && !nextState.winner
-      ? stepElixir(
-          prevState.players.red.elixir,
-          prevState.tick,
-          nextState.tick,
-          nextState.pacing,
-          doubleMode,
-        )
-      : undefined;
   nextState.players = {
-    blue: unpackPlayerSide(prevState.players.blue, delta.pl?.b, predBlueElixir),
-    red: unpackPlayerSide(prevState.players.red, delta.pl?.r, predRedElixir),
+    blue: unpackPlayerSide(prevState.players.blue, delta.pl?.b,
+      predictElixir(prevState.players.blue, prevState.tick, nextState)),
+    red: unpackPlayerSide(prevState.players.red, delta.pl?.r,
+      predictElixir(prevState.players.red, prevState.tick, nextState)),
   };
 
   return { ...message, state: nextState };

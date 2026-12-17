@@ -349,7 +349,7 @@ it("defends a legal opening through the ordinary AI timer and reconstructs its r
     "freeze",
     "balloon",
   ];
-  const b = new Battle({ seed: 73, deck, enemyDeck, ai: true });
+  const b = new Battle({ seed: 17, deck, enemyDeck, ai: true });
   expect(b.players.red.hand).toContain("miner");
   expect(
     b.play("blue", b.players.blue.hand.indexOf("hog-rider"), 14.5, 18).ok,
@@ -366,7 +366,7 @@ it("defends a legal opening through the ordinary AI timer and reconstructs its r
   }
   const defense = b.actions.find((a) => a.team === "red")!;
   expect(defense).toMatchObject({ card: "miner", x: 14.5, y: 8.9 });
-  expect(defense.tick).toBe(134);
+  expect(defense.tick).toBe(125);
   expect(hit).toBe(true);
   const replay = b.exportReplay(),
     rebuilt = new Battle({ replay });

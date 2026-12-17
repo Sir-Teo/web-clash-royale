@@ -1,3 +1,4 @@
+import { archivedBattle } from "./helpers/archived-battle";
 import { expect, it, vi } from "vitest";
 import { Battle, type Entity, type Projectile } from "../src/game/engine";
 import { CARD_MAP, type CardId } from "../src/game/cards";
@@ -5,8 +6,9 @@ import { graveyardPlan } from "../src/game/graveyard-targeting";
 import { SOLO_OPPONENTS } from "../src/game/opponents";
 import { perspective, snapshot } from "../src/network/perspective";
 
-function setup(elixir = 7, seed = 12) {
-  const b = new Battle({ seed, ai: false });
+function setup(elixir = 7, seed = 12, archived = false) {
+  const options = { seed, ai: false };
+  const b = archived ? archivedBattle(71, options) : new Battle(options);
   b.players.red.hand = ["graveyard", "knight", "golem", "three-musketeers"];
   b.players.red.elixir = elixir;
   return b;
@@ -257,7 +259,7 @@ it("permits a known Rocket finisher while saving for Graveyard", () => {
 });
 
 it("funds the cheaper hut before another pressure spell", () => {
-  const b = setup(6);
+  const b = setup(6, 12, true);
   b.players.red.hand[1] = "furnace";
   think(b);
   expect(b.actions[0].card).toBe("furnace");

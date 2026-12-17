@@ -64,32 +64,32 @@ describe("native Barbarians card", () => {
     );
   });
 
-  it("spends five elixir to place four level-normalized melee fighters", () => {
+  it("spends five elixir to place five level-normalized melee fighters", () => {
     const battle = new Battle({ seed, ai: false, deck, enemyDeck: deck });
     const card = CARD_MAP.barbarians;
     expect(card).toMatchObject({
       kind: "troop",
       cost: 5,
-      count: 4,
-      hp: 757,
-      damage: 202,
+      count: 5,
+      hp: 716,
+      damage: 192,
       speed: 1,
       range: 0.7,
-      interval: 1.5,
+      interval: 1.4,
     });
     expect(combatTraits({ card: "barbarians" })).toMatchObject({
       source: "Barbarian",
-      windup: 0.5,
+      windup: 0.4,
       sight: expect.any(Number),
     });
-    expect(deploymentPositions("barbarians", { x: 4, y: 22 })).toEqual([
+    expect(deploymentPositions("barbarians", { x: 4, y: 22 }, "blue", undefined, 22)).toEqual([
       { x: 3.501, y: 22.499 },
       { x: 3.501, y: 21.501 },
       { x: 4.499, y: 21.501 },
       { x: 4.499, y: 22.499 },
     ]);
     expect(
-      deploymentPositions("barbarians", { x: 4, y: 10 }, "red")[0],
+      deploymentPositions("barbarians", { x: 4, y: 10 }, "red", undefined, 22)[0],
     ).toEqual({
       x: 3.501,
       y: 9.501,
@@ -99,18 +99,18 @@ describe("native Barbarians card", () => {
       p.hand[0] = "barbarians";
       const y = team === "blue" ? 22 : 10;
       expect(battle.play(team, 0, 4, y).ok).toBe(true);
-      expect(p.elixir).toBe(0);
+      expect(p.elixir).toBe(1);
       expect(
         battle.entities.filter(
           (e) => e.team === team && e.card === "barbarians",
         ),
-      ).toHaveLength(4);
+      ).toHaveLength(5);
       expect(battle.actions.at(-1)?.card).toBe("barbarians");
       expect(p.queue.at(-1)).toBe("barbarians");
     }
   });
 
-  it("replays all four original unit positions and rotates the guest view", () => {
+  it("replays all five original unit positions and rotates the guest view", () => {
     const battle = new Battle({ seed, ai: false, deck });
     expect(
       battle.play("blue", battle.players.blue.hand.indexOf("barbarians"), 4, 22)
@@ -128,7 +128,7 @@ describe("native Barbarians card", () => {
       perspective(snapshot(battle), "red").entities.filter(
         (e) => e.card === "barbarians" && e.team === "red",
       ),
-    ).toHaveLength(4);
+    ).toHaveLength(5);
   });
 
   it("accepts Barbarians through the direct browser peer path", () => {
@@ -160,6 +160,6 @@ describe("native Barbarians card", () => {
       peer.battle!.entities.filter(
         (e) => e.card === "barbarians" && e.team === "blue",
       ),
-    ).toHaveLength(4);
+    ).toHaveLength(5);
   });
 });

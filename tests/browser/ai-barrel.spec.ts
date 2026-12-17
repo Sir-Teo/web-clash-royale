@@ -99,7 +99,7 @@ for (const scenario of [
       expect(hit.barrelHits[0]).toMatchObject({
         x: target.x,
         y: target.y,
-        value: 135,
+        value: 125,
       });
       const defenders = hit.barrelChildren.filter((e: any) => e.hp > 0);
       expect(defenders.length).toBeGreaterThan(0);
@@ -109,7 +109,7 @@ for (const scenario of [
       const damaged = [...hit.enemyCrowns, ...hit.enemyBuildings].find(
         (e: any) => e.id === target.id,
       );
-      expect(target.hp - damaged.hp).toBeGreaterThanOrEqual(135);
+      expect(target.hp - damaged.hp).toBeGreaterThanOrEqual(125);
       expect(hit.actions[0]).toEqual(placed.actions[0]);
       expect(
         hit.actions.filter(

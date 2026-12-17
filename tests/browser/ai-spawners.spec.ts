@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { expectedBuildings, expectedEffects } from "./native-assets";
+import { archivedBuildings, expectedBuildings, expectedEffects } from "./native-assets";
 
 for (const scenario of [
   "furnace",
@@ -22,7 +22,7 @@ for (const scenario of [
       { timeout: 60000 },
     );
     await expect(page.locator("#status")).toContainText(
-      `${expectedBuildings} buildings loaded`,
+      `${scenario === "furnace" || scenario === "blast" ? archivedBuildings : expectedBuildings} buildings loaded`,
     );
     const output = page.locator("#destruction");
     const state = async () =>
@@ -38,25 +38,32 @@ for (const scenario of [
     await second();
     expect((await state()).actions).toEqual([]);
     await second();
-    if (scenario === "saving") {
+    if (scenario === "goblin") {
+      // There is no enemy to activate this hut in the quiet fixture.
+      expect((await state()).actions).toEqual([]);
+      expect((await state()).buildings).toEqual([]);
+    } else if (scenario === "saving") {
       expect((await state()).actions).toEqual([]);
       for (let i = 0; i < 10 && !(await state()).actions.length; i++)
         await second();
       const funded = await state();
       expect(funded.actions).toHaveLength(1);
       expect(funded.actions[0].card).toBe("barbarian-hut");
-      expect(funded.actions[0].tick / 30).toBeGreaterThanOrEqual(8.4);
+      expect(funded.actions[0].tick / 30).toBeGreaterThanOrEqual(5.6);
       expect(funded.elixir).toBeGreaterThanOrEqual(2);
-    } else if (scenario === "pressure" || scenario === "late") {
+    } else if (scenario === "pressure") {
+      const result = await state();
+      expect(result.actions).toHaveLength(1);
+      expect(result.actions[0].card).toBe("barbarian-hut");
+      expect(result.buildings[0]).toMatchObject({ card: "barbarian-hut", native: true });
+    } else if (scenario === "late") {
       const result = await state();
       expect(result.actions).toHaveLength(1);
       expect(result.actions[0].card).toBe("knight");
       expect(result.buildings).toEqual([]);
     } else {
       const card =
-        scenario === "goblin"
-          ? "goblin-hut"
-          : scenario === "barbarian"
+        scenario === "barbarian"
             ? "barbarian-hut"
             : "furnace";
       const result = await state();
@@ -73,12 +80,10 @@ for (const scenario of [
       await second();
       const active = await state();
       const child =
-        scenario === "goblin"
-          ? "spear-goblins"
-          : scenario === "barbarian"
+        scenario === "barbarian"
             ? "barbarians"
             : "fire-spirits";
-      expect(active.defenders).toHaveLength(scenario === "goblin" ? 1 : 2);
+      expect(active.defenders).toHaveLength(scenario === "barbarian" ? 3 : 2);
       for (const entity of active.defenders)
         expect(entity).toMatchObject({ card: child, native: true });
       expect(active.buildings[0].hp).toBeGreaterThan(

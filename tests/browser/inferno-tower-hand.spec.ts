@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { CARDS, STARTER_DECK } from "../../src/game/cards";
-import { expectedBuildings } from "./native-assets";
+import { waitForMatchArt } from "./native-assets";
 
 const deck = ["inferno-tower", ...STARTER_DECK.filter((id) => id !== "arrows")];
 
@@ -17,13 +17,12 @@ test("Inferno Tower is playable from the hand on desktop and phone", async ({ pa
   const state = () => page.evaluate(() => (window as any).__arena?.state);
   await expect.poll(async () => (await state())?.loadedCards, { timeout: 60000 })
     .toBe(CARDS.length);
-  await expect.poll(async () => (await state())?.loadedBuildings, { timeout: 60000 })
-    .toBe(expectedBuildings);
+  await waitForMatchArt(page);
   await page.locator('#deck-preview [data-card-info="inferno-tower"]').click();
   await expect(page.locator(".detail-art.native-card-ready text"))
     .toHaveText(["5", "Inferno Tower", "Level 11"]);
-  await expect(page.locator('[data-card-stat="Stage 1 damage"] b')).toHaveText("51");
-  await expect(page.locator('[data-card-stat="Stage 3 damage"] b')).toHaveText("1,024");
+  await expect(page.locator('[data-card-stat="Stage 1 damage"] b')).toHaveText("43");
+  await expect(page.locator('[data-card-stat="Stage 3 damage"] b')).toHaveText("847");
   await expect(page.locator('[data-card-stat="Stage 3 after"] b')).toHaveText("4 s");
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.evaluate(() => { Math.random = () => 0; });

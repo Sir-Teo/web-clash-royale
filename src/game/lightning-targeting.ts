@@ -1,3 +1,4 @@
+import { CURRENT_RULES } from "./match-pacing";
 import { projectileCrownDamage } from "./crown-damage";
 import { aiBodyValue } from "./ai-body-value";
 import { CARD_MAP } from "./cards";
@@ -27,6 +28,7 @@ export function lightningSpellTarget(
   cost = CARD_MAP.lightning.cost,
   kingDeadline = Infinity,
   finisher?: MatchFinisher,
+  rulesVersion = CURRENT_RULES,
 ): SpellTarget | undefined {
   const enemies = entities.filter(
     (e) => e.hp > 0 && e.team !== team && !hiddenSpellTarget(e),
@@ -115,7 +117,7 @@ export function lightningSpellTarget(
         const removal = hp > 0 && hp <= damage ? 0.35 : 0;
         const defense = (team === "red" ? e.y < 15 : e.y > 17) ? 1.2 : 1;
         value +=
-          aiBodyValue(e) *
+          aiBodyValue(e, rulesVersion) *
           Math.min(
             1,
             Math.min(damage, hp) / (e.maxHp + (e.maxShield ?? 0)) + removal,

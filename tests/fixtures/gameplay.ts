@@ -1,7 +1,9 @@
+import { stageCard } from "./hand";
 import * as T from "three";
 import { Arena } from "../../src/render/arena";
 import type { AnimatedSprite } from "../../src/render/sprites";
 import { Battle, STEP } from "../../src/game/engine";
+import { matchTimeline } from "../../src/game/match-pacing";
 import type { Team } from "../../src/game/engine";
 import { CARD_MAP, STARTER_DECK, type CardId } from "../../src/game/cards";
 import { PLAYABLE_CARD_IDS } from "../../src/game/playable-cards";
@@ -31,8 +33,7 @@ const status = document.querySelector<HTMLElement>("#status")!;
 
 function cast(team: Team, card: CardId, x: number, y: number) {
   battle.players[team].elixir = 10;
-  battle.players[team].hand[0] = card;
-  const result = battle.play(team, 0, x, y);
+  const result = battle.play(team, stageCard(battle, team, card), x, y);
   if (!result.ok) throw new Error(`${team} ${card}: ${result.reason}`);
   played.add(card);
 }
@@ -41,7 +42,7 @@ function card(id: CardId) {
   battle = new Battle({ seed: 12, ai: false });
   selectedCard = id;
   auto = false;
-  arena.setBattle(battle);
+  arena.setBattle(battle, "roster");
   for (const team of ["blue", "red"] as const) {
     const blue = team === "blue";
     cast(team, "knight", 9, blue ? 21 : 11);
@@ -56,7 +57,7 @@ function card(id: CardId) {
       id,
       9,
       CARD_MAP[id].kind === "spell"
-        ? ["clone", "rage", "heal", "mirror", "log"].includes(id)
+        ? ["clone", "rage", "mirror", "log"].includes(id)
           ? blue
             ? 21
             : 11
@@ -67,6 +68,23 @@ function card(id: CardId) {
           ? 22
           : 10,
     );
+  }
+  draw(0);
+}
+
+function squadScene(close: boolean) {
+  battle = new Battle({ seed: 12, ai: false });
+  selectedCard = "three-musketeers";
+  auto = false;
+  arena.setBattle(battle, "roster");
+  cast("blue", selectedCard, 9, 22);
+  cast("red", selectedCard, 9, 10);
+  for (const e of battle.entities) {
+    if (e.kind === "tower") e.cooldown = 100;
+    if (e.squadSlot === undefined) continue;
+    e.x = 4 + 5 * e.squadSlot;
+    e.y = 21 + (e.team === "blue" ? 1 : -1) * (close ? 0.8 : 2.6);
+    e.speed = e.deploy = e.cooldown = 0;
   }
   draw(0);
 }
@@ -82,7 +100,7 @@ function match(index: number) {
   selectedCard = null;
   auto = true;
   cursor = 0;
-  arena.setBattle(battle);
+  arena.setBattle(battle, "roster");
   draw(0);
 }
 
@@ -178,7 +196,7 @@ function advance(ticks: number) {
   }
 }
 
-arena.setBattle(battle);
+arena.setBattle(battle, "roster");
 function idle() {
   if (arena.needsFrame) draw(0);
   requestAnimationFrame(idle);
@@ -191,11 +209,20 @@ Object.defineProperty(window, "__gameplay", {
     match,
     advance,
     redraw: () => draw(0),
+    squadScene,
+    get squadClips() {
+      return battle.entities.filter(e => e.squadSlot !== undefined)
+        .map(e => visuals.get(e.id)?.sprite?.cachedClip?.source);
+    },
+    get impacts() { return arena.impactSpriteState; },
+    get shots() { return arena.projectileState; },
     get state() {
       return {
         ready: !arena.needsFrame,
         frames,
         time: battle.time,
+        tick: battle.tick,
+        endTick: matchTimeline(battle.mode, battle.pacing, battle.rulesVersion).endTick,
         winner: battle.winner,
         reason: battle.reason,
         actions: battle.actions.length,

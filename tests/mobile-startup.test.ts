@@ -16,5 +16,7 @@ it("keeps simulation and card statistics out of the mobile peer client graph", a
   expect(modules).not.toContain("src/network/peer-match.ts");
   expect(modules).not.toContain("src/game/engine.ts");
   expect(modules).not.toContain("src/game/cards.ts");
+  expect(modules).toContain("src/game/movement-step.ts");
+  expect(modules).not.toContain("src/game/apk-charge-settings.json");
   expect(modules.some((name) => name.endsWith("-data.json"))).toBe(false);
 });

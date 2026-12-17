@@ -7,8 +7,8 @@ const clamp = (value: number, low: number, high: number) =>
 
 /** One-based hit step, counting the release frame. Rules 43 shots start later.
  * Rolling/returning attacks use first swept contact, not endpoint arrival. */
-export function attackHitSteps(attacker: Entity, target: Entity): number {
-  const flight = attackFlight(attacker, target);
+export function attackHitSteps(attacker: Entity, target: Entity, rulesVersion?: number): number {
+  const flight = attackFlight(attacker, target, rulesVersion);
   if (!flight) return 1;
   const delay = attacker.nativeProjectileStep ? 1 : 0;
   const total = Math.max(1, Math.ceil((flight.duration - 1e-8) / COMBAT_STEP));

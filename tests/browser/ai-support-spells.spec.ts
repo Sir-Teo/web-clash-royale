@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { expectedEffects } from "./native-assets";
-import { CARD_MAP } from "../../src/game/cards";
+import { cardsForRules } from "../../src/game/cards";
 
 for (const card of ["heal", "clone"] as const)
   test(`AI ${card} supports its own push through the ordinary decision timer`, async ({
@@ -43,7 +43,7 @@ for (const card of ["heal", "clone"] as const)
           after.actions[0].x - friend.x,
           after.actions[0].y - friend.y,
         ),
-      ).toBeLessThan(CARD_MAP[card].radius! + friend.radius);
+      ).toBeLessThan(cardsForRules(70)[card].radius! + friend.radius);
     expect(after.areas).toEqual(
       expect.arrayContaining([expect.objectContaining({ card, team: "red" })]),
     );

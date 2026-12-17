@@ -267,7 +267,7 @@ for (const [lane, x] of [
     for (let i = 0; i < 3 && !(await state()).guardHits.length; i++)
       await step();
     const hit = await state();
-    expect(hit.guardHits[0].value).toBe(720);
+    expect(hit.guardHits[0].value).toBe(CARD_MAP["mini-pekka"].damage);
     expect(hit.targets[0].hp).toBeLessThan(hit.targets[0].maxHp);
     expect(hit.hogHits).toEqual([]);
     expect(hit.towers.every((t: any) => t.hp === t.maxHp)).toBe(true);

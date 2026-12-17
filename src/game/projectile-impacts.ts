@@ -1,8 +1,8 @@
-import { projectileCrownDamage } from "./crown-damage";
-import { COMBAT_STEP, SPELL_CROWN_TOWER_DAMAGE_FRACTION } from "./combat";
+import { projectileCrownDamage, splashDamage } from "./crown-damage";
+import { COMBAT_STEP } from "./combat";
 import type { Entity, Point, Projectile } from "./engine";
-import bowler from "./bowler-data.json" with { type: "json" };
-import executioner from "./executioner-data.json" with { type: "json" };
+import { specialAttacks } from "./special-attacks";
+import { touchesSegment } from "./projectile-contact";
 import log from "./log-data.json" with { type: "json" };
 
 export interface DamagePacket {
@@ -11,28 +11,10 @@ export interface DamagePacket {
   phase: number;
   born: number;
   order: number;
+  bypassHidden?: boolean;
 }
 export const impactSteps = (time: number) =>
   Math.max(1, Math.ceil((time - 1e-8) / COMBAT_STEP));
-
-const clamp01 = (n: number) => (n < 0 ? 0 : n > 1 ? 1 : n);
-
-function touchXY(
-  fx: number,
-  fy: number,
-  tx: number,
-  ty: number,
-  bx: number,
-  by: number,
-  maxDist: number,
-) {
-  const dx = tx - fx;
-  const dy = ty - fy;
-  const segment = dx * dx + dy * dy;
-  const t =
-    segment > 0 ? clamp01(((bx - fx) * dx + (by - fy) * dy) / segment) : 0;
-  return Math.hypot(bx - (fx + dx * t), by - (fy + dy * t)) <= maxDist;
-}
 
 function isRollingStyle(style: string) {
   return style === "log" || style === "bowler" || style === "executioner";
@@ -41,7 +23,6 @@ function isRollingStyle(style: string) {
 function isNonDamageStyle(style: string) {
   return (
     style === "miner-travel" ||
-    style === "rage-bottle" ||
     style === "goblin-barrel"
   );
 }
@@ -190,6 +171,19 @@ function collectOneProjectile(
       }
     }
     const axe = style === "executioner";
+    // Only an axe with a return leg left can strike the same body twice.
+    if (struck && (!axe || returning)) return;
+    const hitRadius = specialAttacks()[axe ? "executioner" : "bowler"].radius + target.radius;
+    if (!path && style !== "log") {
+      // Reject stationary misses before walking every tick. Pad the whole
+      // segment for accumulated rounding, then use exact contacts below.
+      const dx = destX - px, dy = destY - py;
+      if (struck || !touchesSegment(px, py, dx, dy, dx * dx + dy * dy, target.x, target.y, hitRadius + 1e-8)) {
+        if (!axe || returning) return;
+        const rx = p.x - destX, ry = p.y - destY;
+        if (!touchesSegment(destX, destY, rx, ry, rx * rx + ry * ry, target.x, target.y, hitRadius + 1e-8)) return;
+      }
+    }
     const totalDist =
       Math.hypot(px - destX, py - destY) +
       (axe && !returning ? Math.hypot(destX - p.x, destY - p.y) : 0);
@@ -239,9 +233,6 @@ function collectOneProjectile(
       return;
     }
 
-    const hitRadius =
-      (axe ? executioner.projectile.radius : bowler.projectile.radius) +
-      target.radius;
     const logHalfWidth = log.collisionHalfWidth + target.radius;
     const logRadius = log.collisionRadius;
     const targetRadius = target.radius;
@@ -256,13 +247,13 @@ function collectOneProjectile(
       const travel = gap < stepSpeed ? gap : stepSpeed;
       const nx = gap > 0 ? px + (ddx / gap) * travel : px;
       const ny = gap > 0 ? py + (ddy / gap) * travel : py;
-      const hit =
-        style === "log"
+      const dx = nx - px, dy = ny - py;
+      const hit = !struck && (style === "log"
           ? Math.abs(bx - p.x) < logHalfWidth &&
             by >= (py < ny ? py : ny) - logRadius - targetRadius &&
             by <= (py > ny ? py : ny) + logRadius + targetRadius
-          : touchXY(px, py, nx, ny, bx, by, hitRadius);
-      if (!struck && hit) {
+          : touchesSegment(px, py, dx, dy, dx * dx + dy * dy, bx, by, hitRadius));
+      if (hit) {
         out.push({
           step: step + delay + offset,
           damage:
@@ -278,7 +269,7 @@ function collectOneProjectile(
           born: 0,
           order,
         });
-        if (style === "log") return;
+        if (!axe || returning) return;
         struck = true;
       }
       px = nx;
@@ -305,15 +296,8 @@ function collectOneProjectile(
     return;
   out.push({
     step: arrival + delay + offset,
-    damage:
-      p.splash > 0 && p.source === 0
-        ? projectileCrownDamage(
-            style,
-            target,
-            p.damage,
-            p.towerDamageFraction ?? SPELL_CROWN_TOWER_DAMAGE_FRACTION,
-          )
-        : p.damage,
+    ...(style === "rage-bottle" ? { bypassHidden: true } : {}),
+    damage: p.splash > 0 ? splashDamage(p, target) : p.damage,
     phase: 1,
     born: 0,
     order,

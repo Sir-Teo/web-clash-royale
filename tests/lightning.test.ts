@@ -1,3 +1,4 @@
+import { stageCard } from "./fixtures/hand";
 import { sendPeerCommand } from "./helpers/peer-command";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -92,9 +93,9 @@ describe("native Lightning spell", () => {
     tesla.deploy = 0;
     tesla.lifetime = undefined;
     expect(tesla.burrow?.phase).toBe("hidden");
-    match.players.red.hand[0] = "giant";
+    const giantSlot = stageCard(match, "red", "giant");
     match.players.red.elixir = 10;
-    expect(match.play("red", 0, 8, 10).ok).toBe(true);
+    expect(match.play("red", giantSlot, 8, 10).ok).toBe(true);
     const giant = match.entities.find(
       (e) => e.card === "giant" && e.team === "red",
     )!;
@@ -102,9 +103,9 @@ describe("native Lightning spell", () => {
     giant.active = false;
     giant.x = 4;
     giant.y = 6;
-    match.players.red.hand[0] = "minions";
+    const minionsSlot = stageCard(match, "red", "minions");
     match.players.red.elixir = 10;
-    expect(match.play("red", 0, 8, 10).ok).toBe(true);
+    expect(match.play("red", minionsSlot, 8, 10).ok).toBe(true);
     const minions = match.entities.filter(
       (e) => e.card === "minions" && e.team === "red",
     );

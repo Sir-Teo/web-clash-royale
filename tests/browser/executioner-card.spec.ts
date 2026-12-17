@@ -34,7 +34,7 @@ test("Executioner axe hits ground and air on its outbound and return paths", asy
   for (let i = 0; i < 20 && (await data()).shots.length; i++) await advance();
   expect((await data()).shots).toHaveLength(0);
   expect((await data()).hits).toBe(4);
-  expect((await data()).enemies.filter((e: any) => e.x === 4).map((e: any) => e.hp)).toEqual([9678, 9678]);
+  expect((await data()).enemies.filter((e: any) => e.x === 4).map((e: any) => e.hp)).toEqual([9642, 9642]);
   expect((await data()).enemies.filter((e: any) => e.x === 14).every((e: any) => e.hp === 10000)).toBe(true);
   await page.screenshot({ path: info.outputPath("executioner-after-return.png"), fullPage: true });
   expect(errors).toEqual([]);

@@ -1,4 +1,4 @@
-import { combatTraits } from "./combat";
+import { specialAttacks } from "./special-attacks";
 import type { Entity, Point } from "./engine";
 import source from "./projectile-range-data.json" with { type: "json" };
 export interface RangeFields {
@@ -52,18 +52,16 @@ export function initializeRangeGoal(
   };
 }
 export function hasProjectileRange(card: Entity["card"]): boolean {
-  return combatTraits({ card }).source in source.ranges;
+  return card === "bowler" || card === "executioner";
 }
 export function projectileRangeEnd(
   body: Entity,
   aim: Point,
   muzzle: Point,
+  version?: number,
 ): Point | undefined {
-  if (!body.nativeProjectileRange) return;
-  const fields = (source.ranges as Record<string, RangeFields>)[
-    combatTraits(body).source
-  ];
-  if (!fields) return;
+  if (!body.nativeProjectileRange || (body.card !== "bowler" && body.card !== "executioner")) return;
+  const fields = specialAttacks(version)[body.card].fields;
   const scale = source.sourceUnitsPerTile;
   const point = ({ x, y }: Point) => ({
     x: Math.round(x * scale),

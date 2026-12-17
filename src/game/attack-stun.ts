@@ -1,5 +1,6 @@
 import { attackRadius, attackReach, minimumAttackDistance } from "./attack-range";
-import { CARD_MAP } from "./cards";
+import { CURRENT_RULES } from "./match-pacing";
+import { cardsForRules, CARD_MAP } from "./cards";
 import { chargeRange } from "./charge";
 import type { Entity } from "./engine";
 import { pendingAttackInRange } from "./pending-range";
@@ -20,10 +21,10 @@ export function canPauseAttack(body: Entity) {
 
 /** Re-score legal targets at recovery, without borrowing the old attack's
  * extended projectile reach for a different target. */
-export function resumeAttackTarget(body: Entity, candidates: readonly Entity[]) {
-  const card = body.card === "tower" ? undefined : CARD_MAP[body.card];
+export function resumeAttackTarget(body: Entity, candidates: readonly Entity[], version = CURRENT_RULES) {
+  const card = body.card === "tower" ? undefined : cardsForRules(version)[body.card];
   const sight = acquisitionSight(body);
-  const profile = body.nativePrimaryGeometry ? primaryViewerProfile(body) : undefined;
+  const profile = body.nativePrimaryGeometry ? primaryViewerProfile(body, version) : undefined;
   const ownRadius = attackRadius(body);
   let best: Entity | undefined;
   let bestScore = Infinity;

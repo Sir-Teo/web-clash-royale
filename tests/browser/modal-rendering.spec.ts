@@ -44,6 +44,8 @@ async function open(page: Page) {
     null,
     { timeout: 90000 },
   );
+  // Exercise the live WebGL preview, not the static stadium artwork.
+  await page.getByRole("button", { name: "Show battlefield" }).click();
   await page.locator("#deck-preview [data-card-info]").first().click();
   await expect(page.locator(".detail-art.native-card-ready")).toBeVisible({
     timeout: 30000,

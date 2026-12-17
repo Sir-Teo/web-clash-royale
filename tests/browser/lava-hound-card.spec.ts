@@ -17,8 +17,9 @@ test("Lava Hound fires native coal and releases six flying Pups on desktop and p
   };
   await expect.poll(async () => (await data()).alive).toBe(true);
   for (let i = 0; i < 18 && (await data()).coals.length === 0; i++) await step();
-  expect((await data()).coals).toContainEqual({ style: "lava-hound", damage: 54, air: true });
-  expect((await data()).height).toBeGreaterThan(4.8);
+  expect((await data()).coals).toContainEqual({ style: "lava-hound", damage: 71, air: true });
+  // The four-tile flight height has a ±0.12 tile hover animation.
+  expect(Math.abs((await data()).height - 4)).toBeLessThanOrEqual(0.121);
   expect((await data()).ground.shadowHeight).toBeCloseTo(0.22);
   expect((await data()).ground.ringHeight).toBeCloseTo(0.23);
   await page.screenshot({ path: info.outputPath("lava-hound-coal.png"), fullPage: true });

@@ -1,9 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import {
-  expectedAnimations,
-  expectedCards,
-  expectedEffects,
-} from "./native-assets";
+import { expectedCards, expectedEffects } from "./native-assets";
 
 test.use({ serviceWorkers: "block" });
 test.describe.configure({ timeout: 150000 });
@@ -55,7 +51,7 @@ async function result(page: Page, victory = false) {
       async () => {
         const s = await state(page);
         return [
-          s.loadedAnimations,
+          s.matchArt?.missingAnimations.length,
           s.loadedCards,
           s.loadedEffects,
           s.loadedEndings,
@@ -64,7 +60,7 @@ async function result(page: Page, victory = false) {
       },
       { timeout: 90000 },
     )
-    .toEqual([expectedAnimations, expectedCards, expectedEffects, 5, false]);
+    .toEqual([0, expectedCards, expectedEffects, 5, false]);
   if (victory)
     await page.evaluate(async () => {
       const path = "/src/game/battle-core.ts";

@@ -1,0 +1,27 @@
+{
+  "version": "17.456.261206",
+  "fingerprintSha256": "d932955e24f2f9693abddc7864c2a4ebe5b932c47b0335982f11b95ad76b1e69",
+  "inputs": {
+    "sc/chr_three_musketeers.sc": "669b9f01ece7cba660f928acde073d7506fae3c7acb3d5c8ef878e2df52f0d42",
+    "sc/chr_three_musketeers_0.sctx": "e0e2492cab05908eb4766e786d98f0c6240c392cfe496857279ad5907ad928f0",
+    "image/chr/three_musketeers.sctx": "51b6f1dd83e9505021278ee4637fe9c02976f3e005754f4c0e925202be77f0bb"
+  },
+  "portraitSha256": "0241f53cf28636418679242effb538311d397926178c99ce5ea1a4bc7c450df6",
+  "sprite": {
+    "id": "three-musketeers",
+    "source": "chr_three_musketeers",
+    "metadataSha256": "669b9f01ece7cba660f928acde073d7506fae3c7acb3d5c8ef878e2df52f0d42",
+    "dataSha256": "a788ceecf06ab4d2ca8be561577b94908b5894c2d3a3018a5fbb01d900baee65",
+    "textures": [
+      {
+        "file": "three-musketeers-0.webp",
+        "sha256": "3120eb09c1855bf5e8118aff9e589f05b1808f339798a3bd438b2d57ca7d3f23",
+        "originalSha256": "e0e2492cab05908eb4766e786d98f0c6240c392cfe496857279ad5907ad928f0"
+      }
+    ],
+    "shapes": 2139,
+    "clips": 218,
+    "frames": 5762,
+    "uniqueFrames": 3796
+  }
+}
