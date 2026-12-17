@@ -12,7 +12,7 @@ function setup(inward: boolean, team: Team = "red") {
   for (const e of battle.entities) e.active = false;
   const enemy = team === "red" ? "blue" : "red";
   const king = battle.entities.find((e) => e.team === enemy && e.king)!;
-  king.hp = 300;
+  king.hp = 250;
   const spawn = (card: CardId, side: Team, point: Point, hp: number) => {
     (
       battle as unknown as {
@@ -70,7 +70,7 @@ describe("proposed Lightning follows current pulls", () => {
           s.king,
           projection.packets.get(s.king.id) ?? [],
         );
-        expect(deadline).toBe(inward ? 29 : 15);
+        expect(deadline).toBe(inward ? 30 : 15);
         const forecast = towerDamageForecast(
           s.king,
           s.battle.projectiles,
@@ -108,7 +108,7 @@ describe("proposed Lightning follows current pulls", () => {
           inward
             ? [
                 { id: s.giant.id, step: 15 },
-                { id: s.king.id, step: 29 },
+                { id: s.king.id, step: 30 },
               ]
             : [{ id: s.king.id, step: 15 }],
         );
@@ -127,7 +127,7 @@ describe("proposed Lightning follows current pulls", () => {
     const before = JSON.stringify(s.battle);
     const center = plan.project(s.king);
     const offset = plan.project(left);
-    expect(kingDeathStep(s.king, center.packets.get(s.king.id)!)).toBe(29);
+    expect(kingDeathStep(s.king, center.packets.get(s.king.id)!)).toBe(30);
     expect(kingDeathStep(s.king, offset.packets.get(s.king.id)!)).toBe(15);
     expect(plan.project(s.king)).toBe(center);
     expect(plan.project(left)).toBe(offset);
@@ -159,7 +159,7 @@ describe("proposed Lightning follows current pulls", () => {
         (hit) => hit.area === 2 && hit.entity.team === s.enemy,
       ),
     ).toBe(true);
-    expect(kingDeathStep(s.king, result.packets.get(s.king.id)!)).toBe(29);
+    expect(kingDeathStep(s.king, result.packets.get(s.king.id)!)).toBe(30);
   });
 
   it("replaces a supplied area's original slot without adding duplicate pulses", () => {
@@ -176,7 +176,7 @@ describe("proposed Lightning follows current pulls", () => {
     const result = plan.project(s.king);
     expect(result.strikes.map((hit) => hit.area)).toEqual([1, 1]);
     expect(result.packets.get(s.king.id)).toHaveLength(1);
-    expect(kingDeathStep(s.king, result.packets.get(s.king.id)!)).toBe(29);
+    expect(kingDeathStep(s.king, result.packets.get(s.king.id)!)).toBe(30);
   });
 
   it("keeps the moving offensive baseline in an irrelevant Lightning counterfactual", () => {
@@ -188,13 +188,13 @@ describe("proposed Lightning follows current pulls", () => {
       s.battle.areas,
       s.battle.entities,
     );
-    expect(kingDeathStep(s.king, forecast.baseline)).toBe(29);
+    expect(kingDeathStep(s.king, forecast.baseline)).toBe(30);
     expect(
       kingDeathStep(
         s.king,
         forecast.withSpell("lightning", s.team, { x: 1, y: 16 }),
       ),
-    ).toBe(29);
+    ).toBe(30);
   });
 
   it.each([false, true])(
@@ -211,7 +211,7 @@ describe("proposed Lightning follows current pulls", () => {
           s.battle.entities,
         ),
       ).toBe(inward ? CARD_MAP.lightning.damage : 0);
-      s.step(inward ? 29 : 15);
+      s.step(inward ? 30 : 15);
       expect(s.giant.hp === 0).toBe(inward);
       expect(s.battle.winner).toBe(s.team);
     },
@@ -260,7 +260,7 @@ describe("proposed Lightning follows current pulls", () => {
       (e) =>
         e.team === "red" && !e.king && e.kind === "tower" && e.lane === "left",
     )!;
-    tower.hp = 300;
+    tower.hp = 250;
     s.battle.areas[0].x = tower.x;
     s.battle.areas[0].y = tower.y;
     const giant = s.spawn("giant", "red", { x: tower.x, y: 11.2 }, 400);
@@ -275,7 +275,7 @@ describe("proposed Lightning follows current pulls", () => {
       s.battle.projectiles,
       s.battle.areas,
     );
-    expect(kingDeathStep(tower, followup(point).get(tower.id)!)).toBe(43);
+    expect(kingDeathStep(tower, followup(point).get(tower.id)!)).toBe(45);
     expect(
       kingDeathStep(
         tower,
@@ -283,8 +283,8 @@ describe("proposed Lightning follows current pulls", () => {
       ),
     ).toBe(Infinity);
     s.cast("log", point);
-    s.step(42);
-    expect(tower.hp).toBe(300);
+    s.step(44);
+    expect(tower.hp).toBe(250);
     expect(giant.hp).toBe(0);
     s.step(1);
     expect(tower.hp).toBe(0);

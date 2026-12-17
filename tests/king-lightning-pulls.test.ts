@@ -218,13 +218,13 @@ describe("King Lightning targets follow current pulls", () => {
       const battle = new Battle({ seed: 12, ai: true });
       for (const e of battle.entities) e.active = false;
       const king = battle.entities.find((e) => e.team === "red" && e.king)!;
-      Object.assign(king, { hp: 600, active: true, cooldown: 3 });
+      Object.assign(king, { hp: 350, active: true, cooldown: 3 });
       if (race)
         battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 50;
       for (const [card, side, x, hp, deploy, active] of [
         ["knight", "red", 8, 900, 0, false],
         ["knight", "red", 10, 800, 0, false],
-        ["giant", "red", 13.25 + (inward ? 0.3 : -0.3), 400, 0, false],
+        ["giant", "red", 13.25 + (inward ? 0.3 : -0.3), 250, 0, false],
         ["lumberjack", "blue", 9, 200, 2.3, true],
       ] as const) {
         (
@@ -244,7 +244,7 @@ describe("King Lightning targets follow current pulls", () => {
         : ["freeze", "pekka", "pekka", "pekka"];
       battle.players.red.queue = ["pekka", "pekka", "pekka", "pekka"];
       battle.players.red.elixir = race ? 6 : 4;
-      for (let i = 0; i < 90 && !battle.winner; i++) {
+      for (let i = 0; i < 91 && !battle.winner; i++) {
         if (battle.tick === 46 || battle.tick === 73) {
           const card = battle.tick === 46 ? "lightning" : "tornado";
           battle.players.blue.hand[0] = card;
@@ -266,7 +266,7 @@ describe("King Lightning targets follow current pulls", () => {
           .map((a) => ({ card: a.card, tick: a.tick })),
       ).toEqual(inward ? [] : [{ card: "freeze", tick: 74 }]);
       expect(king.hp).toBeCloseTo(
-        inward ? 600 - 256 : 600 - 552,
+        inward ? 350 - 256 : 350 - 265,
       );
       expect(battle.winner).toBeNull();
     },

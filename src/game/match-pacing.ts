@@ -13,7 +13,8 @@ export const RAGE_RULES = 78;
 export const DEFENSE_RULES = 79;
 export const DIRECT_RULES = 80;
 export const GRAVEYARD_RULES = 81;
-export const CURRENT_RULES = GRAVEYARD_RULES;
+export const STRIKE_RULES = 82;
+export const CURRENT_RULES = STRIKE_RULES;
 export const APK_CARD_RULES = 69;
 /** Build a dense lookup once. Versions between changes share the same object. */
 export function indexRules<T>(initial: T, changes: Partial<Record<number, T>>): readonly T[] {

@@ -190,7 +190,7 @@ describe("King defense changes Lightning priority", () => {
         (e) => !(e.team === "red" && e.kind === "tower" && !e.king),
       );
       s.battle.players.blue.crowns = 2;
-      Object.assign(s.king, { active: true, cooldown: 3 });
+      Object.assign(s.king, { hp: 260, active: true, cooldown: 3 });
       Object.assign(s.attacker, {
         pendingAttack: undefined,
         cooldown: 0,
@@ -212,7 +212,7 @@ describe("King defense changes Lightning priority", () => {
         });
       }
       s.battle.players.red.hand = [card, "pekka", "pekka", "pekka"];
-      for (let i = 0; i < 90 && !s.battle.winner; i++) {
+      for (let i = 0; i < 91 && !s.battle.winner; i++) {
         if (s.battle.tick === 46) {
           s.battle.players.blue.hand[0] = "lightning";
           s.battle.players.blue.elixir = 10;
@@ -227,7 +227,7 @@ describe("King defense changes Lightning priority", () => {
           tick: a.tick,
         })),
       ).toEqual([{ card: "lightning", team: "blue", tick: 46 }]);
-      expect(s.king.hp).toBe(300 - s.attacker.damage);
+      expect(s.king.hp).toBe(260 - s.attacker.damage);
       expect(s.giant.hp).toBe(0);
       expect(s.battle.winner).toBeNull();
       expect(s.battle.players.red.hand).toContain(card);

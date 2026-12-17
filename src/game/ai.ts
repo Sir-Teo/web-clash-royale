@@ -50,7 +50,7 @@ export function thinkAI(battle: Battle) {
   const affordable: HandEntry[] = [];
   const rulesVersion = battle.rulesVersion;
   const cards = cardsForRules(rulesVersion);
-  let hasDamageOrPoison = false;
+  let hasDamagingSpell = false;
   let hasFreezeOrTornado = false;
   let hasSpell = false;
   let hasNonCollectorBuilding = false;
@@ -79,8 +79,8 @@ export function thinkAI(battle: Battle) {
       affordable.push(entry);
       if (c.kind === "spell") {
         hasSpell = true;
-        if (isDamageSpell(played) || played === "poison" || (played === "rage" && c.damage > 0))
-          hasDamageOrPoison = true;
+        if (isDamageSpell(played) || played === "poison" || ((played === "rage" || played === "freeze") && c.damage > 0))
+          hasDamagingSpell = true;
         if (played === "freeze" || played === "tornado")
           hasFreezeOrTornado = true;
         if (played === "goblin-barrel") hasBarrel = true;
@@ -100,11 +100,11 @@ export function thinkAI(battle: Battle) {
   const entities = battle.entities;
   const projectiles = battle.projectiles;
   const areas = battle.areas;
-  const kingDeadline = hasDamageOrPoison
+  const kingDeadline = hasDamagingSpell
     ? launchedKingDeadline("red", entities, projectiles, areas)
     : Infinity;
   const finisher =
-    (hasDamageOrPoison || hasFreezeOrTornado) &&
+    (hasDamagingSpell || hasFreezeOrTornado) &&
     (battle.time >= REGULATION_SECONDS ||
       battle.remaining <= MATCH_DAMAGE_HORIZON ||
       hasFriendlyLightning("red", areas))

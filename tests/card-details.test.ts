@@ -343,7 +343,7 @@ describe("current card detail stats", () => {
       Linger: "Up to 1 s",
     });
   });
-  it("shows Freeze's area duration and hidden-building effect instead of zero damage", () => {
+  it("shows Freeze damage, duration and hidden-building effect", () => {
     const battle = cast("freeze");
     expect(rows("freeze")).toMatchObject({
       Effect: "Freeze",
@@ -351,7 +351,7 @@ describe("current card detail stats", () => {
       Radius: `${battle.areas[0].radius} tiles`,
       "Hidden Tesla": "Affected",
     });
-    expect(rows("freeze")).not.toHaveProperty("Damage");
+    expect(rows("freeze")).toMatchObject({ Damage: "148", "Crown Tower damage": "38" });
   });
   it("shows Rage's friendly boost and its capped lingering time", () => {
     const battle = cast("rage");

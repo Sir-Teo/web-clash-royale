@@ -275,7 +275,7 @@ describe("Tornado changes friendly Lightning finishers", () => {
       const b = new Battle({ seed: 12, ai: true });
       for (const e of b.entities) e.active = false;
       const king = b.entities.find((e) => e.team === "blue" && e.king)!;
-      king.hp = 300;
+      king.hp = 250;
       if (preserve)
         for (const [card, x, y] of [
           ["wizard", 12.2, 27.5],
@@ -319,7 +319,7 @@ describe("Tornado changes friendly Lightning finishers", () => {
         ["tornado", 74],
       ]);
       expect(b.winner).toBe("red");
-      expect(b.tick).toBe(89);
+      expect(b.tick).toBe(91);
     },
   );
 });

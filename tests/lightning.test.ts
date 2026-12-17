@@ -53,7 +53,7 @@ describe("native Lightning spell", () => {
       rarity: "Epic",
       kind: "spell",
       radius: 3.5,
-      damage: Math.round((650 * 689) / 325),
+      damage: 1057,
     });
     const cards = JSON.parse(
       readFileSync("public/assets/ui/cards/cards.json", "utf8"),
@@ -129,10 +129,10 @@ describe("native Lightning spell", () => {
     expect(giant.stun).toBeGreaterThan(0);
     expect(tower.hp).toBe(hp);
     expect(match.areas[0].struck).toEqual([giant.id]);
-    for (let i = 0; i < 14; i++) match.step();
-    expect(tower.hp).toBeCloseTo(hp - Math.ceil(CARD_MAP.lightning.damage * 40 / 100));
+    for (let i = 0; i < 15; i++) match.step();
+    expect(tower.hp).toBeCloseTo(hp - 265);
     expect(giant.hp).toBe(giant.maxHp - CARD_MAP.lightning.damage);
-    for (let i = 0; i < 14; i++) match.step();
+    for (let i = 0; i < 15; i++) match.step();
     expect(minions.some((e) => e.hp === 0)).toBe(true);
     expect(tesla.hp).toBe(tesla.maxHp);
     expect(
@@ -168,7 +168,8 @@ describe("native Lightning spell", () => {
       team: "red",
       x: 14,
       y: 26,
-      hitAt: lightning.strikeInterval * 2,
+      hitAt: 1,
+      nativeStrikes: true,
     });
     const replica = battle();
     applySnapshot(replica, host, "red");
@@ -179,7 +180,8 @@ describe("native Lightning spell", () => {
       card: "lightning",
       x: 4,
       y: 6,
-      hitAt: lightning.strikeInterval * 2,
+      hitAt: 1,
+      nativeStrikes: true,
     });
   });
 

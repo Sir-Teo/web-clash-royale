@@ -1,5 +1,4 @@
 import { CURRENT_RULES } from "./match-pacing";
-import { projectileCrownDamage } from "./crown-damage";
 import { aiBodyValue } from "./ai-body-value";
 import { CARD_MAP } from "./cards";
 import { COMBAT_STEP } from "./combat";
@@ -10,7 +9,7 @@ import {
   towerDamageForecast,
 } from "./king-damage";
 import type { MatchFinisher } from "./match-finisher";
-import lightning from "./lightning-data.json" with { type: "json" };
+import { lightningRules } from "./strike-spells";
 import { createMovingLightningPlan } from "./windup-health";
 import { createSpellDamageReservation } from "./spell-reservations";
 import {
@@ -30,6 +29,7 @@ export function lightningSpellTarget(
   finisher?: MatchFinisher,
   rulesVersion = CURRENT_RULES,
 ): SpellTarget | undefined {
+  const lightning = lightningRules(rulesVersion);
   const enemies = entities.filter(
     (e) => e.hp > 0 && e.team !== team && !hiddenSpellTarget(e),
   );
@@ -44,6 +44,7 @@ export function lightningSpellTarget(
     undefined,
     projectiles,
     areas,
+    rulesVersion,
   );
   const reservedDamage = createSpellDamageReservation(
     team,
@@ -74,7 +75,7 @@ export function lightningSpellTarget(
         kingStep = proposed;
       }
     }
-    for (const { entity: e } of projection.strikes) {
+    for (const { entity: e, damage: packet } of projection.strikes) {
       // A live friendly cloud already covers this body. Keep it in the
       // selection order, but do not count its damage as new value again.
       if (
@@ -89,12 +90,6 @@ export function lightningSpellTarget(
           ))
       )
         continue;
-      const packet = projectileCrownDamage(
-        "lightning",
-        e,
-        CARD_MAP.lightning.damage,
-        lightning.crownTowerDamageFraction,
-      );
       const shield = e.shield ?? 0;
       if (e.kind === "tower") {
         const { baseline, proposed } = deaths.get(e.id)!;

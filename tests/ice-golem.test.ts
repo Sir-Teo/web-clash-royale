@@ -143,19 +143,23 @@ describe("archived Ice Golem", () => {
       "archers",
       "cannon",
     ];
-    const battle = new Battle({ seed: 37, ai: false, deck, enemyDeck: deck });
+    const live = new Battle({ seed: 37, ai: false, deck, enemyDeck: deck });
     const remaining = (world: Battle) =>
       world.areas.find((area) => area.card === "ice-golem")?.remaining;
-    expect(battle.play("red", battle.players.red.hand.indexOf("ice-golem"), 4, 12).ok).toBe(true);
-    while (battle.tick < 85) battle.step();
-    expect(battle.play("blue", battle.players.blue.hand.indexOf("lightning"), 4, 12).ok).toBe(true);
+    expect(live.play("red", live.players.red.hand.indexOf("ice-golem"), 4, 12).ok).toBe(true);
+    while (live.tick < 85) live.step();
+    expect(live.play("blue", live.players.blue.hand.indexOf("lightning"), 4, 12).ok).toBe(true);
+    while (live.tick < 100) live.step();
+    // Current Lightning leaves the Golem alive. The recorded rules-81 cast was lethal.
+    expect(live.entities.some(e => e.card === "ice-golem" && e.hp > 0)).toBe(true);
+    const record = { ...live.exportReplay(), version: 81 };
+    const battle = new Battle({ replay: record });
     while (battle.tick < 99) battle.step();
     expect(remaining(battle)).toBeUndefined();
     battle.step();
     expect(battle.entities.some((e) => e.card === "ice-golem")).toBe(false);
     expect(remaining(battle)).toBe(1);
 
-    const record = battle.exportReplay();
     const current = new Battle({ replay: record });
     const earlier = new Battle({ replay: { ...record, version: 57 } });
     for (let tick = 0; tick < record.duration; tick++) {

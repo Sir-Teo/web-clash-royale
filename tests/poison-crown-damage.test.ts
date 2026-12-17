@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import { Battle, STEP, type Replay, type Team } from "../src/game/engine";
 import type { CardId } from "../src/game/cards";
 import { poisonTickDamage } from "../src/game/poison-damage";
-import { poisonDamagePackets } from "../src/game/status-health";
+import { areaDamagePackets } from "../src/game/status-health";
 import { towerDamageForecast } from "../src/game/king-damage";
 import { createMatchFinisher } from "../src/game/match-finisher";
 import { areaSpellTarget } from "../src/game/area-spell-targeting";
@@ -80,7 +80,7 @@ for (const version of [45, 46] as const)
         expect(planned.map((p) => p.step)).toEqual([30, 60, 90, 120, 150, 180, 210, 240]);
         expect(planned.every((p) => Math.abs(p.damage - amount) < 1e-8)).toBe(true);
         expect(b.play(team, 0, tower.x, tower.y).ok).toBe(true);
-        expect(poisonDamagePackets(tower, b.areas)).toEqual(planned);
+        expect(areaDamagePackets(tower, b.areas)).toEqual(planned);
         const hp = tower.hp;
         for (let step = 1; step <= 270; step++) {
           b.step();
@@ -110,7 +110,7 @@ for (const team of ["blue", "red"] as const)
         const b = match(version), tower = prepare(b, team, king);
         tower.hp = 49;
         tower.poison = { remaining: 1, elapsed: 1 - STEP };
-        const packets = poisonDamagePackets(tower, []);
+        const packets = areaDamagePackets(tower, []);
         expect(packets[0].step).toBe(1);
         expect(packets[0].damage).toBeCloseTo(version === 46 ? 49 : 48.4, 12);
         const survival = createWindupHealth([], b.entities).survival(

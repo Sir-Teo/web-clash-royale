@@ -417,7 +417,7 @@ describe("known attacker health before a King attack", () => {
     expect(s.battle.play("red", 0, s.attacker.x, s.attacker.y).ok).toBe(true);
     expect(s.project()).not.toHaveProperty("releaseStep");
     expect(s.project()).not.toHaveProperty("cancelledStep");
-    s.step(120);
+    s.step(60);
     expect(s.attacker.pendingAttack?.remaining).toBe(0.2);
     expect(s.project().releaseStep).toBe(51);
     s.step(45);

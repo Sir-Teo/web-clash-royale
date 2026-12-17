@@ -1,6 +1,6 @@
 import { withPendingRage } from "./rage";
 import bottle from "./apk-rage-settings.json" with { type: "json" };
-import { CURRENT_RULES, RAGE_RULES } from "./match-pacing";
+import { CURRENT_RULES, RAGE_RULES, STRIKE_RULES } from "./match-pacing";
 import { CARD_MAP, cardsForRules } from "./cards";
 import { canPauseAttack } from "./attack-stun";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
@@ -145,10 +145,12 @@ export function createKingDefense(
   for (let i = 0; i < areas.length; i++) {
     const a = areas[i];
     if (a.remaining <= 0) continue;
+    const hazard = a.card === "poison" || a.card === "lightning" ||
+      (a.card === "freeze" && a.nativeStrikes && !a.struck);
     if (a.team !== team) {
       if (a.card === "lightning") tracksLightning = true;
-      if (a.card === "poison" || a.card === "lightning") hasEnemyHazard = true;
-    } else if (a.card === "poison" || a.card === "lightning") {
+      if (hazard) hasEnemyHazard = true;
+    } else if (hazard) {
       hasFriendlyHazard = true;
     }
   }
@@ -362,6 +364,7 @@ export function createKingDefense(
               duration: freezeDuration,
               remaining: freezeDuration,
               ...(version >= 63 ? { freezeOnCast: true as const } : {}),
+              ...(version >= STRIKE_RULES ? { nativeStrikes: true as const } : {}),
             },
           ]
         : areas;

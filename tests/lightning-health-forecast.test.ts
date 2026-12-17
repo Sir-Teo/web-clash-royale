@@ -68,7 +68,7 @@ describe("Lightning known-health forecasts", () => {
     expect(packets.has(giant.id)).toBe(false);
     expect(
       [wizard, witch, musketeer].map((e) => packets.get(e.id)?.[0].step),
-    ).toEqual([15, 29, 43]);
+    ).toEqual([15, 30, 45]);
     expect(
       pendingSpellDamage(
         musketeer,
@@ -78,7 +78,7 @@ describe("Lightning known-health forecasts", () => {
         battle.entities,
       ),
     ).toBe(CARD_MAP.lightning.damage);
-    step(43);
+    step(45);
     expect(area.struck).toEqual([wizard.id, witch.id, musketeer.id]);
   });
 
@@ -93,9 +93,9 @@ describe("Lightning known-health forecasts", () => {
     const packets = forecast();
     expect(
       [wizard, witch, giant].map((e) => packets.get(e.id)?.[0].step),
-    ).toEqual([15, 29, 43]);
+    ).toEqual([15, 30, 45]);
     expect(packets.has(musketeer.id)).toBe(false);
-    step(43);
+    step(45);
     expect(area.struck).toEqual([wizard.id, witch.id, giant.id]);
   });
 
@@ -109,7 +109,7 @@ describe("Lightning known-health forecasts", () => {
     shoot(giant, 0.5);
     expect(forecast().get(giant.id)?.[0].step).toBe(15);
     expect(forecast().has(musketeer.id)).toBe(false);
-    step(43);
+    step(45);
     expect(area.struck).toEqual([giant.id, wizard.id, witch.id]);
   });
 
@@ -122,8 +122,8 @@ describe("Lightning known-health forecasts", () => {
     const area = cast(giant);
     shoot(wizard, 0.7);
     expect(forecast().has(wizard.id)).toBe(false);
-    expect(forecast().get(musketeer.id)?.[0].step).toBe(43);
-    step(43);
+    expect(forecast().get(musketeer.id)?.[0].step).toBe(45);
+    step(45);
     expect(area.struck).toEqual([giant.id, witch.id, musketeer.id]);
   });
 
@@ -135,7 +135,7 @@ describe("Lightning known-health forecasts", () => {
     const area = cast(prince);
     shoot(prince, 0.1);
     expect(forecast().get(prince.id)?.[0].step).toBe(15);
-    step(29);
+    step(30);
     expect(area.struck).toEqual([prince.id, wizard.id]);
   });
 
@@ -146,7 +146,7 @@ describe("Lightning known-health forecasts", () => {
     wizard.heal = { remaining: 1, elapsed: 0.4 };
     const area = cast(wizard);
     expect(forecast().get(wizard.id)?.[0].step).toBe(15);
-    step(29);
+    step(30);
     expect(area.struck).toEqual([wizard.id, witch.id]);
   });
 
@@ -157,7 +157,7 @@ describe("Lightning known-health forecasts", () => {
     wizard.heal = { remaining: 1, elapsed: 0 };
     const area = cast(wizard);
     expect(forecast().get(witch.id)?.[0].step).toBe(15);
-    step(29);
+    step(30);
     expect(area.struck).toEqual([witch.id, wizard.id]);
   });
 
@@ -168,7 +168,7 @@ describe("Lightning known-health forecasts", () => {
     wizard.poison = { remaining: 1, elapsed: 0.9 };
     const area = cast(wizard);
     expect(forecast().get(witch.id)?.[0].step).toBe(15);
-    step(29);
+    step(30);
     expect(area.struck).toEqual([witch.id, wizard.id]);
   });
 
@@ -178,7 +178,7 @@ describe("Lightning known-health forecasts", () => {
       wizard = spawn("wizard", 295);
     const area = cast(cannon);
     expect(forecast().get(wizard.id)?.[0].step).toBe(15);
-    step(29);
+    step(30);
     expect(area.struck).toEqual([wizard.id, cannon.id]);
   });
 
@@ -192,9 +192,9 @@ describe("Lightning known-health forecasts", () => {
       second = cast(a);
     const packets = forecast();
     expect([a, b, c, d].map((e) => packets.get(e.id)?.[0].step)).toEqual([
-      15, 15, 29, 29,
+      15, 15, 30, 30,
     ]);
-    step(29);
+    step(30);
     expect(first.struck).toEqual([a.id, c.id]);
     expect(second.struck).toEqual([b.id, d.id]);
   });
@@ -212,7 +212,7 @@ describe("Lightning known-health forecasts", () => {
         .get(a.id)
         ?.map((p) => p.step),
     ).toEqual([15, 15]);
-    step(29);
+    step(30);
     expect(first.struck).toEqual([a.id, b.id]);
     expect(second.struck).toEqual([a.id, c.id]);
   });
@@ -226,16 +226,16 @@ describe("Lightning known-health forecasts", () => {
     const area = cast(a);
     step(15);
     shoot(b, 0.1);
-    expect(forecast().get(c.id)?.[0].step).toBe(14);
-    expect(forecast().get(d.id)?.[0].step).toBe(28);
-    step(28);
+    expect(forecast().get(c.id)?.[0].step).toBe(15);
+    expect(forecast().get(d.id)?.[0].step).toBe(30);
+    step(30);
     expect(area.struck).toEqual([a.id, c.id, d.id]);
   });
 
   it("recognizes a King finisher after launched shots remove the three blockers", () => {
     const { battle, spawn, shoot, step } = setup();
     const king = battle.entities.find((e) => e.team === "blue" && e.king)!;
-    king.hp = 400;
+    king.hp = 250;
     for (let i = 0; i < 3; i++) shoot(spawn("giant", 900, king.x, king.y), 0.1);
     const race = createKingSpellRace(
       "lightning",
@@ -262,7 +262,7 @@ describe("Lightning known-health forecasts", () => {
     const area = cast(wizard);
     shoot(wizard, 1 / 30);
     expect(forecast().has(wizard.id)).toBe(false);
-    step(29);
+    step(30);
     expect(area.struck).toEqual([witch.id]);
   });
 
@@ -275,7 +275,7 @@ describe("Lightning known-health forecasts", () => {
     wizard.heal = { remaining: 1, elapsed: 0.4 };
     const area = cast(wizard);
     expect(forecast().get(witch.id)?.[0].step).toBe(15);
-    step(29);
+    step(30);
     expect(area.struck).toEqual([witch.id, wizard.id]);
   });
 
@@ -285,7 +285,7 @@ describe("Lightning known-health forecasts", () => {
       witch = spawn("witch", 250);
     wizard.heal = { remaining: 0.05, elapsed: 0.1 };
     const area = cast(wizard);
-    Object.assign(area, { remaining: 1, hitAt: 0.92, struck: [999] });
+    Object.assign(area, { remaining: 1, hitAt: 1, struck: [999] });
     battle.areas.push({
       id: 901,
       card: "heal",
@@ -297,8 +297,8 @@ describe("Lightning known-health forecasts", () => {
       remaining: 3.05,
       hitAt: 0,
     });
-    expect(forecast().get(wizard.id)?.[0].step).toBe(14);
-    step(28);
+    expect(forecast().get(wizard.id)?.[0].step).toBe(15);
+    step(30);
     expect(area.struck).toEqual([999, wizard.id, witch.id]);
   });
 
@@ -308,7 +308,7 @@ describe("Lightning known-health forecasts", () => {
       witch = spawn("witch", 250);
     wizard.poison = { remaining: 0.05, elapsed: 0.8 };
     const area = cast(wizard);
-    Object.assign(area, { remaining: 1, hitAt: 0.92, struck: [999] });
+    Object.assign(area, { remaining: 1, hitAt: 1, struck: [999] });
     battle.areas.push({
       id: 901,
       card: "poison",
@@ -320,8 +320,8 @@ describe("Lightning known-health forecasts", () => {
       remaining: 8,
       hitAt: 0,
     });
-    expect(forecast().get(witch.id)?.[0].step).toBe(14);
-    step(28);
+    expect(forecast().get(witch.id)?.[0].step).toBe(15);
+    step(30);
     expect(area.struck).toEqual([999, witch.id, wizard.id]);
   });
 
@@ -332,14 +332,14 @@ describe("Lightning known-health forecasts", () => {
     cannon.deploy = 1;
     const area = cast(cannon);
     expect(forecast().get(cannon.id)?.[0].step).toBe(15);
-    step(29);
+    step(30);
     expect(area.struck).toEqual([cannon.id, wizard.id]);
   });
 
   it("recomputes an existing King's pulse for a proposed overlapping cast", () => {
     const { battle, spawn, cast, step } = setup();
     const king = battle.entities.find((e) => e.team === "blue" && e.king)!;
-    king.hp = 400;
+    king.hp = 250;
     spawn("giant", 900, king.x, king.y);
     spawn("giant", 600, king.x, king.y);
     cast(king);
@@ -351,10 +351,10 @@ describe("Lightning known-health forecasts", () => {
       battle.areas,
       battle.entities,
     );
-    expect(race.baseline).toBe(43);
-    expect(race.stepAt(king)).toBe(29);
+    expect(race.baseline).toBe(45);
+    expect(race.stepAt(king)).toBe(30);
     cast(king);
-    step(29);
+    step(30);
     expect(battle.winner).toBe("red");
   });
 
@@ -376,7 +376,7 @@ describe("Lightning known-health forecasts", () => {
     cast(king);
     step(24);
     expect(battle.winner).toBe("blue");
-    expect(king.hp).toBeCloseTo(1500 - 2 * 552);
+    expect(king.hp).toBeCloseTo(1500 - 2 * 265);
   });
 
   it("retains incoming enemy Lightning when replacing friendly cast forecasts", () => {
@@ -384,7 +384,7 @@ describe("Lightning known-health forecasts", () => {
     battle.tick = 6000;
     const king = battle.entities.find((e) => e.team === "blue" && e.king)!;
     const own = battle.entities.find((e) => e.team === "red" && e.king)!;
-    king.hp = 400;
+    king.hp = 250;
     own.hp = 100;
     spawn("giant", 900, king.x, king.y);
     spawn("giant", 600, king.x, king.y);
@@ -400,13 +400,13 @@ describe("Lightning known-health forecasts", () => {
     cast(king);
     step(15);
     expect(battle.winner).toBe("blue");
-    expect(king.hp).toBe(400);
+    expect(king.hp).toBe(250);
   });
 
   it("can accelerate an existing King strike from outside the new cast's circle", () => {
     const { battle, spawn, cast, step } = setup();
     const king = battle.entities.find((e) => e.team === "blue" && e.king)!;
-    king.hp = 400;
+    king.hp = 250;
     battle.entities = battle.entities.filter(
       (e) => !(e.team === "blue" && e.kind === "tower" && !e.king),
     );
@@ -423,12 +423,12 @@ describe("Lightning known-health forecasts", () => {
       battle.areas,
       battle.entities,
     );
-    expect(race.baseline).toBe(43);
-    expect(race.stepAt(point)).toBe(29);
+    expect(race.baseline).toBe(45);
+    expect(race.stepAt(point)).toBe(30);
     battle.players.red.hand[0] = "lightning";
     battle.players.red.elixir = 10;
     expect(battle.play("red", 0, point.x, point.y).ok).toBe(true);
-    step(29);
+    step(30);
     expect(battle.winner).toBe("red");
   });
 

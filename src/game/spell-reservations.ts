@@ -1,5 +1,5 @@
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
-import { poisonDamagePackets } from "./king-damage";
+import { areaDamagePackets } from "./status-health";
 import { currentLightningDamage } from "./windup-health";
 import {
   damagePacketOrder,
@@ -43,6 +43,7 @@ export function createSpellDamageReservation(
     }
   }
   let friendlyAreas: AreaEffect[] | undefined;
+  let hasFreeze = false;
   let hasFriendlyPoisonArea = false;
   let hasLightningArea = false;
   for (let i = 0; i < areas.length; i++) {
@@ -51,10 +52,11 @@ export function createSpellDamageReservation(
     if (a.team === team) {
       if (!friendlyAreas) friendlyAreas = [];
       friendlyAreas.push(a);
+      if (a.card === "freeze" && a.nativeStrikes && !a.struck && a.remaining > 0) hasFreeze = true;
       if (a.card === "poison" && a.remaining > 0) hasFriendlyPoisonArea = true;
     }
   }
-  if (!shots && !hasFriendlyPoisonArea && !hasLightningArea) {
+  if (!shots && !hasFreeze && !hasFriendlyPoisonArea && !hasLightningArea) {
     let hasPoisonedEnemy = false;
     for (let i = 0; i < entities.length; i++) {
       const e = entities[i];
@@ -74,6 +76,7 @@ export function createSpellDamageReservation(
   const strikes = hasLightningArea
     ? currentLightningDamage(entities, areas, projectiles)
     : undefined;
+  const pendingFreezes = hasFreeze ? friendlyAreas!.filter(a => a.card === "freeze") : [];
   const cache = new Map<Entity, number>();
   return (entity: Entity): number => {
     if (
@@ -104,16 +107,16 @@ export function createSpellDamageReservation(
     const projPackets = shots
       ? projectileDamagePackets(entity, shots, entities, path)
       : undefined;
-    const poisPackets =
-      entity.poison || (entity.kind !== "troop" && hasFriendlyPoisonArea)
-        ? poisonDamagePackets(
+    const areaPackets =
+      hasFreeze || entity.poison || (entity.kind !== "troop" && hasFriendlyPoisonArea)
+        ? areaDamagePackets(
             entity,
-            entity.kind === "troop" ? [] : (friendlyAreas ?? []),
+            entity.kind === "troop" ? (hasFreeze ? pendingFreezes : []) : (friendlyAreas ?? []),
           )
         : undefined;
     const strikePackets = strikes?.get(entity.id);
     const n1 = projPackets ? projPackets.length : 0;
-    const n2 = poisPackets ? poisPackets.length : 0;
+    const n2 = areaPackets ? areaPackets.length : 0;
     const n3 = strikePackets ? strikePackets.length : 0;
     const total = n1 + n2 + n3;
     if (total === 0) {
@@ -124,17 +127,17 @@ export function createSpellDamageReservation(
     let reserved = 0;
     if (shield <= 0) {
       if (n1) for (let i = 0; i < n1; i++) reserved += projPackets![i].damage;
-      if (n2) for (let i = 0; i < n2; i++) reserved += poisPackets![i].damage;
+      if (n2) for (let i = 0; i < n2; i++) reserved += areaPackets![i].damage;
       if (n3) for (let i = 0; i < n3; i++) reserved += strikePackets![i].damage;
     } else {
       const packets =
         (n1 > 0 ? 1 : 0) + (n2 > 0 ? 1 : 0) + (n3 > 0 ? 1 : 0) === 1
-          ? (n1 ? projPackets! : n2 ? poisPackets! : strikePackets!)
+          ? (n1 ? projPackets! : n2 ? areaPackets! : strikePackets!)
               .slice()
               .sort(damagePacketOrder)
           : [
               ...(projPackets ?? []),
-              ...(poisPackets ?? []),
+              ...(areaPackets ?? []),
               ...(strikePackets ?? []),
             ].sort(damagePacketOrder);
       for (let i = 0; i < packets.length; i++) {

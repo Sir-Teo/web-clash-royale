@@ -14,6 +14,7 @@ import heal from "./heal-data.json" with { type: "json" };
 export { directSpellFlight } from "./direct-spells";
 import guards from "./guards-data.json" with { type: "json" };
 import darkPrince from "./dark-prince-data.json" with { type: "json" };
+import strike from "./apk-strike-settings.json" with { type: "json" };
 import freeze from "./freeze-data.json" with { type: "json" };
 import rage from "./rage-data.json" with { type: "json" };
 import lumberjack from "./lumberjack-data.json" with { type: "json" };
@@ -22,7 +23,7 @@ import type { AreaEffect, Entity } from "./engine";
 
 import apk from "./apk-card-settings.json" with { type: "json" };
 import production from "./apk-production-settings.json" with { type: "json" };
-import { indexRules, APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, DEFENSE_RULES, CURRENT_RULES, COMBAT_STEP } from "./match-pacing";
+import { indexRules, APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, DEFENSE_RULES, STRIKE_RULES, CURRENT_RULES, COMBAT_STEP } from "./match-pacing";
 export { COMBAT_STEP };
 export const LEVEL_DURATION_RULES = 66;
 
@@ -30,6 +31,7 @@ export function leveledAreaDuration(
   card: "freeze" | "rage" | "lumberjack",
   rulesVersion = CURRENT_RULES,
 ) {
+  if (card === "freeze" && rulesVersion >= STRIKE_RULES) return strike.freeze.duration;
   if (card !== "freeze" && rulesVersion >= RAGE_RULES) return bottle.durations[card];
   const rules = card === "freeze" ? freeze : card === "rage" ? rage : lumberjack.deathBottle;
   // The normalized roster is level 11; Epic starts at 6 and Legendary at 9.

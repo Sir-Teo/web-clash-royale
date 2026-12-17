@@ -151,7 +151,7 @@ describe("spells that redirect active Lightning", () => {
       b.actions.filter((a) => a.team === "red").map((a) => a.card),
     ).toEqual(["lightning", "zap"]);
     expect(b.winner).toBe("red");
-    expect(b.time).toBe(3.9);
+    expect(b.tick).toBe(119);
   });
 
   it("keeps a reserved blocker as an aim point for an indirect King win", () => {

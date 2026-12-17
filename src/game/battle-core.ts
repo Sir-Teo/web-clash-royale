@@ -26,7 +26,7 @@ import type { CardId } from "./cards";
 import { clonePosition, cloneShield, deployedBody, deploymentRadius, mortarMinimum, deploymentPositions, deploymentTime, deploymentVisualDelay, goblinGangCharacter } from "./deployment";
 import { deploymentYBounds } from "./placement-bounds";
 import { sparkyLoadRate } from "./sparky-preload";
-import { freezeTargetWasHit } from "./freeze";
+import { freezeDamage, freezeTargetWasHit } from "./freeze";
 import { hasPendingRange, pendingAttackInRange } from "./pending-range";
 import { targetLossMode, type TargetLossMode } from "./target-loss";
 import { hasProjectileMuzzle, projectileMuzzleHeight } from "./projectile-muzzle";
@@ -44,6 +44,7 @@ import {
   RAGE_RULES,
   DEFENSE_RULES,
   GRAVEYARD_RULES,
+  STRIKE_RULES,
   CURRENT_RULES,
   MAX_ELIXIR,
   canAfford,
@@ -53,6 +54,7 @@ import {
   validMatchPacing,
   type MatchPacing,
 } from "./match-pacing";
+import { lightningDamage, lightningRules } from "./strike-spells";
 import { selectLightningTarget } from "./lightning-strikes";
 import { tornadoPull } from "./tornado-pull";
 import {
@@ -75,7 +77,6 @@ import poison from "./poison-data.json" with { type: "json" };
 import heal from "./heal-data.json" with { type: "json" };
 import rage from "./rage-data.json" with { type: "json" };
 import { appendDirectShots, deploymentShock } from "./direct-spells";
-import lightning from "./lightning-data.json" with { type: "json" };
 import log from "./log-data.json" with { type: "json" };
 import tornado from "./tornado-data.json" with { type: "json" };
 import goblinBarrel from "./goblin-barrel-data.json" with { type: "json" };
@@ -314,6 +315,8 @@ export interface AreaEffect extends Point {
   damageAt?: number;
   struck?: number[];
   freezeOnCast?: true;
+  /** Lightning and Freeze from rules 82 use the package damage and clock. */
+  nativeStrikes?: true;
   /** Ice Golem fields before rules 76 retain their original slow and expiry. */
   slowDuration?: number;
   rageAffectsStructures?: true;
@@ -1347,7 +1350,7 @@ export class Battle {
               : id === "rage"
                 ? rage
                 : id === "lightning"
-                  ? lightning
+                  ? lightningRules(this.rulesVersion)
                   : id === "tornado"
                     ? tornado
                     : id === "graveyard"
@@ -1365,6 +1368,8 @@ export class Battle {
           radius: rules.radius,
           duration,
           remaining: duration,
+          ...((id === "freeze" || id === "lightning") && this.rulesVersion >= STRIKE_RULES
+            ? { nativeStrikes: true } : {}),
           ...(id === "freeze" && this.rulesVersion >= 63
             ? { freezeOnCast: true }
             : {}),
@@ -1372,7 +1377,7 @@ export class Battle {
             ? { rageAffectsStructures: true }
             : {}),
           ...(id === "lightning"
-            ? { hitAt: lightning.strikeInterval, struck: [] }
+            ? { hitAt: lightningRules(this.rulesVersion).strikeInterval, struck: [] }
             : id === "tornado"
               ? { hitAt: 0, damageAt: tornado.damageInterval }
               : id === "graveyard"
@@ -2503,9 +2508,11 @@ export class Battle {
         continue;
       }
       if (area.card === "lightning") {
-        if (age + 1e-8 >= (area.hitAt ?? lightning.strikeInterval)) {
-          area.hitAt =
-            (area.hitAt ?? lightning.strikeInterval) + lightning.strikeInterval;
+        const lightning = lightningRules(area.nativeStrikes ? STRIKE_RULES : STRIKE_RULES - 1);
+        const due = area.hitAt ?? lightning.strikeInterval;
+        const elapsed = area.nativeStrikes ? area.duration - area.remaining : age;
+        if (elapsed + 1e-8 >= due) {
+          area.hitAt = due + lightning.strikeInterval;
           const struck = (area.struck ??= []);
           const target = selectLightningTarget(
             area.team,
@@ -2516,12 +2523,7 @@ export class Battle {
           );
           if (target) {
             struck.push(target.id);
-            const damage = projectileCrownDamage(
-              "lightning",
-              target,
-              this.cards.lightning.damage,
-              lightning.crownTowerDamageFraction,
-            );
+            const damage = lightningDamage(target, area.nativeStrikes);
             this.hurt(target, damage);
             if (target.hp > 0 && !target.dash) {
               target.stun = Math.max(target.stun, lightning.stunDuration);
@@ -2597,8 +2599,10 @@ export class Battle {
               entity.team !== area.team &&
               !entity.dash &&
               distLt(entity.x, entity.y, area.x, area.y, area.radius + entity.radius)
-            )
+            ) {
               area.struck.push(entity.id);
+              if (area.nativeStrikes) this.hurt(entity, freezeDamage(entity), false, true);
+            }
           }
         }
         for (const id of area.struck) {

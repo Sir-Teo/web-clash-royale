@@ -40,7 +40,8 @@ function setup(ai = false) {
     radius: 3.5,
     duration: 1.5,
     remaining: 1.5,
-    hitAt: 0.46,
+    hitAt: 0.5,
+    nativeStrikes: true,
     struck: [],
     ...extra,
   });
@@ -99,7 +100,7 @@ describe("coordinated spell reservations", () => {
     const { battle, princess, cloud, reserve } = setup();
     princess.hp = 100;
     battle.areas.push(cloud(princess));
-    expect(reserve(princess)).toBe(552);
+    expect(reserve(princess)).toBe(265);
     expect(
       damageSpellTarget("fireball", "red", battle.entities, [], battle.areas),
     ).toBeUndefined();
@@ -251,8 +252,8 @@ describe("coordinated spell reservations", () => {
       battle.projectiles,
       battle.areas,
     );
-    expect(reserve(princess)).toBe(552);
-    expect(reserve(princess)).toBe(552);
+    expect(reserve(princess)).toBe(265);
+    expect(reserve(princess)).toBe(265);
     expect(JSON.stringify(battle)).toBe(before);
   });
 

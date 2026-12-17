@@ -8,6 +8,7 @@ import troops from "./apk-troop-settings.json" with { type: "json" };
 import squad from "./apk-musketeers-settings.json" with { type: "json" };
 import mobileFurnace from "./apk-furnace-settings.json" with { type: "json" };
 import spirit from "./apk-spirit-settings.json" with { type: "json" };
+import strike from "./apk-strike-settings.json" with { type: "json" };
 import freeze from "./freeze-data.json" with { type: "json" };
 import poison from "./poison-data.json" with { type: "json" };
 import heal from "./heal-data.json" with { type: "json" };
@@ -61,7 +62,7 @@ import golem from "./golem-data.json" with { type: "json" };
 import lavaHound from "./lava-hound-data.json" with { type: "json" };
 import apk from "./apk-card-settings.json" with { type: "json" };
 import production from "./apk-production-settings.json" with { type: "json" };
-import { indexRules, APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, DEFENSE_RULES, DIRECT_RULES, GRAVEYARD_RULES, CURRENT_RULES } from "./match-pacing";
+import { indexRules, APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, DEFENSE_RULES, DIRECT_RULES, GRAVEYARD_RULES, STRIKE_RULES, CURRENT_RULES } from "./match-pacing";
 import archivedStats from "./archived-card-stats.json" with { type: "json" };
 import archivedVitals from "./archived-card-vitals.json" with { type: "json" };
 import archivedSplash from "./archived-card-splash.json" with { type: "json" };
@@ -1217,7 +1218,12 @@ const rules79Map = withBodies(rules78Map, {
     description: "Lobs bombs at ground enemies. When destroyed, drops a timed bomb that hits air and ground targets." },
 });
 const rules80Map = withBodies(rules79Map, direct.cards);
-export const CARD_MAP = withBodies(rules80Map, { graveyard: { radius: scheduled.radius } });
+const rules81Map = withBodies(rules80Map, { graveyard: { radius: scheduled.radius } });
+export const CARD_MAP = withBodies(rules81Map, {
+  ...strike.cards,
+  freeze: { ...strike.cards.freeze,
+    description: "Damages and freezes enemies caught in the area, including buildings and hidden Teslas." },
+});
 // Preserve collection order and exclude units that can only be summoned.
 export const CARDS = archivedCards.map(card => CARD_MAP[card.id]);
 // Rules 6 changed prices and body counts before the later stat migrations.
@@ -1241,7 +1247,8 @@ const rosters = indexRules<Record<CardId, Card>>(originalRoster, {
   [RAGE_RULES]: rules78Map,
   [DEFENSE_RULES]: rules79Map,
   [DIRECT_RULES]: rules80Map,
-  [GRAVEYARD_RULES]: CARD_MAP,
+  [GRAVEYARD_RULES]: rules81Map,
+  [STRIKE_RULES]: CARD_MAP,
 });
 export function cardsForRules(version: number): Record<CardId, Card> {
   return rosters[version] ?? CARD_MAP;

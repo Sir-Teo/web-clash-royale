@@ -1,4 +1,4 @@
-import { CURRENT_RULES, SPIRIT_RULES, RAGE_RULES } from "./match-pacing";
+import { CURRENT_RULES, SPIRIT_RULES, RAGE_RULES, STRIKE_RULES } from "./match-pacing";
 import { aiBodyValue as bodyValue } from "./ai-body-value";
 import bottle from "./apk-rage-settings.json" with { type: "json" };
 import { CARD_MAP, cardsForRules, type CardId } from "./cards";
@@ -6,7 +6,7 @@ import { poisonTickDamage } from "./poison-damage";
 import type { AreaEffect, Entity, Projectile, Team } from "./engine";
 import poison from "./poison-data.json" with { type: "json" };
 import { supportSpellTarget } from "./support-spell-targeting";
-import { freezeTargetWasHit } from "./freeze";
+import { freezeDamage, freezeTargetWasHit } from "./freeze";
 import { tornadoSpellTarget } from "./tornado-targeting";
 import {
   createKingDefense,
@@ -86,7 +86,8 @@ export function areaSpellTarget(
     return supportSpellTarget(card, team, entities, areas, projectiles, cost, rulesVersion);
   if (card !== "rage" && card !== "freeze" && card !== "poison") return;
   const burst = card === "rage" && rulesVersion >= RAGE_RULES;
-  const damaging = card === "poison" || burst;
+  const frost = card === "freeze" && rulesVersion >= STRIKE_RULES;
+  const damaging = card === "poison" || burst || frost;
   const reservedDamage =
     damaging
       ? createSpellDamageReservation(team, entities, projectiles, areas)
@@ -202,6 +203,14 @@ export function areaSpellTarget(
   } else if (card === "freeze") {
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
+      if (frost && e.kind === "tower") {
+        const hp = e.hp - reservedDamage!(e);
+        const lethal = hp > 0 && hp <= freezeDamage(e);
+        if (lethal || (e.king && !e.active)) {
+          pushTarget(e, 0, e.king && !e.active && !lethal ? rules.cost + 8 : 0, lethal);
+          continue;
+        }
+      }
       const urgentKingAttacker = kingThreats ? kingThreats.has(e.id) : false;
       if (
         e.deploy > 0 ||
@@ -368,7 +377,7 @@ export function areaSpellTarget(
               ? 10_000
               : 40) -
           cost -
-          (burst ? bottle.deploy : poison.duration) * 0.1 +
+          (burst ? bottle.deploy : frost ? 0 : poison.duration) * 0.1 +
           (king && race ? Math.min(100, value) : value) -
           penalty
         : protectsKing

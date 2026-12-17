@@ -1,3 +1,4 @@
+import { freezeDamage } from "./freeze";
 import { advanceDeploy, decayDamage } from "./building-clock";
 import { advanceAreaClock } from "./area-clock";
 import { spiritHealing, spiritPulseDue } from "./spirit-healing";
@@ -28,7 +29,8 @@ import {
 import heal from "./heal-data.json" with { type: "json" };
 import poison from "./poison-data.json" with { type: "json" };
 import tornado from "./tornado-data.json" with { type: "json" };
-import lightningData from "./lightning-data.json" with { type: "json" };
+import { CURRENT_RULES } from "./match-pacing";
+import { lightningRules } from "./strike-spells";
 
 /** Same area/status/projectile ordering for health traces and final windup
  * survival. Raw packets let Lightning rank all potential targets together. */
@@ -100,9 +102,12 @@ function healthProjection(
         for (const hit of strikes) {
           if (hit.step !== step || hit.order !== areaIndex || hp <= 0) continue;
           hurt(hit.damage);
-          if (hp > 0 && !attacker.dash && !hidden) beforeStun = lightningData.stunDuration;
+          if (hp > 0 && !attacker.dash && !hidden) beforeStun = lightningRules(CURRENT_RULES).stunDuration;
         }
       }
+      if (step === 1 && inside && area.card === "freeze" && area.nativeStrikes &&
+          !area.struck && area.team !== attacker.team && !attacker.dash)
+        record(step, freezeDamage(attacker), -1, areaIndex, false, true);
       if (area.card === "heal" && area.struck) {
         if (spiritPulseDue(area, age) && hp > 0 && area.struck.includes(attacker.id)) {
           if (collect) events.push({ step, damage: spiritHealing.amount, healing: true,
@@ -437,6 +442,7 @@ export function createMovingLightningPlan(
   area?: AreaEffect,
   projectiles: readonly Projectile[] = [],
   areas: readonly AreaEffect[] = [],
+  version = CURRENT_RULES,
 ) {
   const context = areas.some((a) => a.card === "tornado" && a.remaining > 0)
     ? createWindupHealth(projectiles, entities)
@@ -448,5 +454,6 @@ export function createMovingLightningPlan(
     projectiles,
     areas,
     context ? (clouds) => context.projectLightning(clouds) : undefined,
+    version,
   );
 }

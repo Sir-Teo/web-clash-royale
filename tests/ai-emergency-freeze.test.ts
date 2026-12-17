@@ -67,7 +67,7 @@ describe("AI emergency Freeze defense", () => {
       battle.players.red.elixir = 6;
       think(battle);
       expect(battle.actions.at(-1)?.card).toBe("freeze");
-      for (let i = 0; i < 120 && !battle.winner; i++) battle.step();
+      for (let i = 0; i < (card === "balloon" ? 60 : 120) && !battle.winner; i++) battle.step();
       expect(king.hp).toBe(card === "balloon" ? 400 : 100);
       if (card === "balloon") {
         expect(battle.projectiles.some(p => p.style === "bomb")).toBe(true);

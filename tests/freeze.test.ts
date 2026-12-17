@@ -127,7 +127,7 @@ describe("native Freeze card", () => {
         x: 9,
         y: 10,
         radius: 3,
-        remaining: 5.5,
+        remaining: 3.5,
       }),
     ]);
     for (let i = 0; i < 60; i++) battle.step();
@@ -145,7 +145,7 @@ describe("native Freeze card", () => {
     battle.step();
     expect(late.stun).toBe(0);
     while (battle.areas.length) battle.step();
-    expect(battle.time).toBeCloseTo(5.5);
+    expect(battle.time).toBeCloseTo(3.5);
     battle.step();
     expect(enemy.stun).toBe(0);
     expect(late.stun).toBe(0);
@@ -159,9 +159,10 @@ describe("native Freeze card", () => {
     expect(copy.stun).toBe(0);
     advance(match, 255);
     expect(match.play("red", match.players.red.hand.indexOf("goblins"), 5, 11).ok).toBe(true);
-    advance(match, 289);
+    advance(match, 274);
 
     expect(knight.stun).toBeGreaterThan(0);
+    advance(match, 289);
     const late = match.entities.find((e) => e.card === "goblins")!;
     expect(late.deploy).toBeLessThanOrEqual(0);
     expect(late.stun).toBe(0);
@@ -196,9 +197,9 @@ describe("native Freeze card", () => {
     const baseDuration = new Battle({ replay: { ...match.exportReplay(), version: 65, duration: 340 } });
     advance(baseDuration, 295);
     expect(baseDuration.entities.find((e) => e.id === knight.id)?.stun).toBe(0);
-    advance(match, 338);
+    advance(match, 278);
     expect(knight.stun).toBeGreaterThan(0);
-    advance(match, 340);
+    advance(match, 280);
     expect(knight.stun).toBe(0);
   });
 
@@ -222,7 +223,7 @@ describe("native Freeze card", () => {
       x: 14,
       y: 10,
     });
-    expect(guest.areas?.[0].remaining).toBeCloseTo(3.5);
+    expect(guest.areas?.[0].remaining).toBeCloseTo(1.5);
     const guestBattle = new Battle({ seed: 99, ai: false });
     applySnapshot(guestBattle, host, "red");
     expect(guestBattle.areas).toEqual(guest.areas);

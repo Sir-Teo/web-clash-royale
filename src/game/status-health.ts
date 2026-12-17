@@ -1,3 +1,4 @@
+import { freezeDamage } from "./freeze";
 import { advanceDeploy, decayDamage } from "./building-clock";
 import { spiritHealing } from "./spirit-healing";
 import { poisonTickDamage } from "./poison-damage";
@@ -26,13 +27,13 @@ export function healthPackets(
   horizon: number,
 ): HealthPacket[] {
   const projPackets = projectileDamagePackets(target, projectiles, entities);
-  const poisPackets = poisonDamagePackets(target, areas);
+  const areaPackets = areaDamagePackets(target, areas);
   const packets: HealthPacket[] =
-    poisPackets.length === 0
+    areaPackets.length === 0
       ? projPackets
       : projPackets.length === 0
-        ? poisPackets
-        : [...projPackets, ...poisPackets];
+        ? areaPackets
+        : [...projPackets, ...areaPackets];
 
   const last = Math.ceil((horizon - 1e-8) / COMBAT_STEP);
   let clouds: { remaining: number; duration: number; hitAt: number }[] | null =
@@ -133,12 +134,13 @@ export function healthPackets(
   return packets;
 }
 
-export function poisonDamagePackets(
+export function areaDamagePackets(
   target: Entity,
   areas: readonly AreaEffect[],
 ): HealthPacket[] {
   let clouds: { remaining: number; duration: number; hitAt: number }[] | null =
     null;
+  const packets: HealthPacket[] = [];
   let horizon = target.poison ? target.poison.remaining : 0;
   if (areas.length > 0) {
     const tx = target.x;
@@ -146,6 +148,12 @@ export function poisonDamagePackets(
     const tr = target.radius;
     for (let i = 0; i < areas.length; i++) {
       const a = areas[i];
+      if (a.card === "freeze" && a.nativeStrikes && !a.struck && !target.dash &&
+          a.team !== target.team && a.remaining > 0 && Math.hypot(a.x - tx, a.y - ty) < a.radius + tr) {
+        packets.push({ step: 1, damage: freezeDamage(target), phase: -1,
+          born: 0, order: i, bypassHidden: true });
+        continue;
+      }
       if (
         a.card === "poison" &&
         a.team !== target.team &&
@@ -162,7 +170,7 @@ export function poisonDamagePackets(
       }
     }
   }
-  if (clouds === null && !target.poison) return [];
+  if (clouds === null && !target.poison) return packets;
   let hasStatus = target.poison !== undefined;
   let statusRemaining = target.poison ? target.poison.remaining : 0;
   let statusElapsed = target.poison ? target.poison.elapsed : 0;
@@ -172,7 +180,6 @@ export function poisonDamagePackets(
   const retained = !!target.nativeRetainedPoison;
   const banditDash = !!target.nativeBanditDash;
   const hiddenPhase = target.burrow?.phase === "hidden";
-  const packets: HealthPacket[] = [];
   for (let step = 1; step <= maxStep; step++) {
     if (clouds !== null) {
       for (let i = 0; i < clouds.length; i++) {

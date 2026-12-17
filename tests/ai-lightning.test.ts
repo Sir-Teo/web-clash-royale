@@ -67,7 +67,7 @@ const step = (b: Battle, ticks = 60) => {
 describe("AI Lightning targeting", () => {
   it("finishes a weak Princess without waiting for a troop threat", () => {
     const { battle, princess } = setup();
-    princess.hp = 400;
+    princess.hp = 250;
     think(battle);
     expect(battle.actions.at(-1)?.card).toBe("lightning");
     step(battle);
@@ -120,8 +120,8 @@ describe("AI Lightning targeting", () => {
     const plan = lightningStrikes("red", a, battle.entities);
     expect(plan.map((s) => [s.entity.id, s.step])).toEqual([
       [b.id, 15],
-      [a.id, 29],
-      [c.id, 43],
+      [a.id, 30],
+      [c.id, 45],
     ]);
     expect(selectLightningTarget("red", a, 3.5, battle.entities, [b.id])).toBe(
       a,
@@ -171,7 +171,7 @@ describe("AI Lightning targeting", () => {
 
   it("uses actual Mirror cost to prefer a normal same-step Lightning", () => {
     const { battle, princess } = setup();
-    princess.hp = 400;
+    princess.hp = 250;
     battle.players.red.hand = ["mirror", "lightning", "pekka", "pekka"];
     battle.players.red.lastPlayed = "lightning";
     battle.players.red.elixir = 7;
@@ -181,7 +181,7 @@ describe("AI Lightning targeting", () => {
 
   it("uses the first pulse to finish sudden death before slower missiles", () => {
     const { battle, princess } = setup(6000);
-    princess.hp = 400;
+    princess.hp = 250;
     battle.players.red.hand = ["rocket", "lightning", "pekka", "pekka"];
     think(battle);
     expect(battle.actions.at(-1)?.card).toBe("lightning");
@@ -211,7 +211,7 @@ describe("AI Lightning targeting", () => {
       battle.areas[0],
     );
     const predicted = plan.find((s) => s.entity.id === ownKing.id)!.step;
-    expect(predicted).toBe(14);
+    expect(predicted).toBe(15);
     expect(
       launchedKingDeadline(
         "red",
@@ -239,7 +239,7 @@ describe("AI Lightning targeting", () => {
       battle.areas,
       battle.entities,
     );
-    expect(race.stepAt(king)).toBe(29);
+    expect(race.stepAt(king)).toBe(30);
     expect(giant.hp).toBeGreaterThan(king.hp);
   });
 

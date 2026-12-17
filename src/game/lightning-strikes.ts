@@ -1,19 +1,20 @@
-import { projectileCrownDamage } from "./crown-damage";
+import { lightningDamage, lightningRules } from "./strike-spells";
 import { COMBAT_STEP } from "./combat";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
-import lightning from "./lightning-data.json" with { type: "json" };
-import { CARD_MAP } from "./cards";
+import { CURRENT_RULES, STRIKE_RULES } from "./match-pacing";
 import { damagePacketOrder, type DamagePacket } from "./projectile-impacts";
 import { healthPackets, type HealthPacket } from "./status-health";
 
+const lightning = lightningRules(CURRENT_RULES);
+const archived = lightningRules(STRIKE_RULES - 1);
 const eligible = (e: Entity, team: Team, struck: readonly number[]) =>
   e.hp > 0 &&
   e.team !== team &&
   !(e.deploy <= 0 && e.burrow?.phase === "hidden") &&
   !struck.includes(e.id);
 const order = (a: Entity, b: Entity) => b.hp - a.hp || a.id - b.id;
-const contains = (point: Point, e: Entity, radius: number) => {
-  const reach = radius + e.radius;
+const contains = (point: Point, e: Point, radius: number, bodyRadius: number) => {
+  const reach = radius + bodyRadius;
   const dx = e.x - point.x;
   if (dx >= reach || dx <= -reach) return false;
   const dy = e.y - point.y;
@@ -42,7 +43,7 @@ export function selectLightningTarget(
       (e.deploy <= 0 && e.burrow?.phase === "hidden") ||
       (best && (e.hp < best.hp || (e.hp === best.hp && e.id > best.id))) ||
       struck.includes(e.id) ||
-      !contains(point, e, radius)
+      !contains(point, e, radius, e.radius)
     )
       continue;
     best = e;
@@ -51,15 +52,17 @@ export function selectLightningTarget(
 }
 
 export function lightningStrikeSteps(area: AreaEffect) {
-  let remaining = area.remaining;
-  let next = area.hitAt ?? lightning.strikeInterval;
+  // Current strikes fire on the tick reaching the deadline, including
+  // expiration. Older matches sample the clock at the start of each tick.
+  const interval = area.nativeStrikes ? lightning.strikeInterval : archived.strikeInterval;
+  const age = area.duration - area.remaining;
+  const last = Math.ceil((area.remaining - 1e-8) / COMBAT_STEP);
   const steps: number[] = [];
-  for (let step = 1; remaining > 1e-8; step++) {
-    if (area.duration - remaining + 1e-8 >= next) {
-      steps.push(step);
-      next += lightning.strikeInterval;
-    }
-    remaining = Math.max(0, remaining - COMBAT_STEP);
+  for (let at = area.hitAt ?? interval; at <= area.duration + 1e-8; at += interval) {
+    const due = Math.ceil((at - age - 1e-8) / COMBAT_STEP) + (area.nativeStrikes ? 0 : 1);
+    const step = Math.max(due, (steps.at(-1) ?? 0) + 1);
+    if (step > last) break;
+    steps.push(step);
   }
   return steps;
 }
@@ -76,13 +79,6 @@ interface Projection {
   strikes: ProjectedStrike[];
   packets: Map<number, DamagePacket[]>;
 }
-const damageFor = (e: Entity) =>
-  projectileCrownDamage(
-    "lightning",
-    e,
-    CARD_MAP.lightning.damage,
-    lightning.crownTowerDamageFraction,
-  );
 const hidden = (e: Entity) => e.deploy <= 0 && e.burrow?.phase === "hidden";
 function apply(body: Entity, packet: HealthPacket) {
   if (body.hp <= 0) return;
@@ -111,10 +107,9 @@ function healthContext(
   projectiles: readonly Projectile[],
   areas: readonly AreaEffect[],
 ) {
-  const horizon = Math.max(
-    lightning.duration,
-    ...areas.filter((a) => a.card === "lightning").map((a) => a.remaining),
-  );
+  let horizon = lightning.duration;
+  for (const area of areas)
+    if (area.card === "lightning" && area.remaining > horizon) horizon = area.remaining;
   const cache = new Map<Entity, HealthPacket[]>();
   return (body: Entity) => {
     let events = cache.get(body);
@@ -147,12 +142,15 @@ function projectAreas(
       live.push({ area, index });
   }
   if (!live.length) return result;
-  const slots = live
-    .flatMap(({ area, index }) =>
-      lightningStrikeSteps(area).map((step) => ({ step, index, area })),
-    )
-    .filter((slot) => slot.step <= throughStep)
-    .sort((a, b) => a.step - b.step || a.index - b.index);
+  const slots: { area: AreaEffect; index: number; step: number }[] = [];
+  for (const { area, index } of live) {
+    for (const step of lightningStrikeSteps(area)) {
+      if (step > throughStep) break;
+      slots.push({ area, index, step });
+    }
+  }
+  if (!slots.length) return result;
+  if (live.length > 1) slots.sort((a, b) => a.step - b.step || a.index - b.index);
   const states = entities
     .filter((e) =>
       slots.some(
@@ -160,8 +158,9 @@ function projectAreas(
           eligible(e, area.team, area.struck ?? []) &&
           contains(
             area,
-            positionAt ? { ...e, ...positionAt(e, step, index) } : e,
+            positionAt ? positionAt(e, step, index) : e,
             area.radius,
+            e.radius,
           ),
       ),
     )
@@ -203,7 +202,7 @@ function projectAreas(
     if (!target) continue;
     history.push(target.id);
     const state = byId.get(target.id)!;
-    const damage = target.dash || hidden(target) ? 0 : damageFor(target);
+    const damage = target.dash || hidden(target) ? 0 : lightningDamage(target, slot.area.nativeStrikes);
     append(result, {
       entity: state.entity,
       step: slot.step,
@@ -245,17 +244,20 @@ export function createLightningPlan(
   projectiles: readonly Projectile[] = [],
   areas: readonly AreaEffect[] = [],
   projectHealth?: (clouds: readonly AreaEffect[]) => Projection,
+  version = CURRENT_RULES,
 ) {
+  const rules = lightningRules(version);
   const template: AreaEffect = area ?? {
     id: -1,
     card: "lightning",
     team,
     x: 0,
     y: 0,
-    radius: lightning.radius,
-    duration: lightning.duration,
-    remaining: lightning.duration,
-    hitAt: lightning.strikeInterval,
+    radius: rules.radius,
+    duration: rules.duration,
+    remaining: rules.duration,
+    ...(version >= STRIKE_RULES ? { nativeStrikes: true as const } : {}),
+    hitAt: rules.strikeInterval,
     struck: [],
   };
   const current = areas.filter(
@@ -263,24 +265,43 @@ export function createLightningPlan(
   );
   let index = area ? current.findIndex((a) => a.id === area.id) : -1;
   if (index < 0) index = current.length;
-  const ordered = entities
+  const ordered = projectHealth ? [] : entities
     .filter((e) => eligible(e, team, template.struck ?? []))
     .sort(order);
+  const single = current.length === 0 || (current.length === 1 && index === 0);
+  const steps = !projectHealth && single ? lightningStrikeSteps(template) : undefined;
   const eventsFor = healthContext(entities, projectiles, areas);
   const enemyIds = projectHealth
     ? new Set(entities.filter((e) => e.team !== team).map((e) => e.id))
     : undefined;
   const cache = new Map<string, Projection>();
   const project = (point: Point, radius = template.radius): Projection => {
-    const members = ordered.filter((e) => contains(point, e, radius));
-    const key = projectHealth
-      ? `${point.x},${point.y},${radius}`
-      : members.map((e) => e.id).join(",");
+    // A static plan depends only on the ordered contacts. Moving plans
+    // use exact aim coordinates, so there is no need to enumerate them.
+    let key = "";
+    const members: Entity[] = [];
+    if (projectHealth) key = `${point.x},${point.y},${radius}`;
+    else for (const e of ordered) {
+      if (!contains(point, e, radius, e.radius)) continue;
+      key += "," + e.id;
+      members.push(e);
+    }
     const known = cache.get(key);
     if (known) return known;
+    if (steps && members.every((e) => eventsFor(e).length === 0)) {
+      const result: Projection = { strikes: [], packets: new Map() };
+      for (let i = 0; i < steps.length && i < members.length; i++) {
+        const entity = members[i];
+        append(result, {
+          entity, step: steps[i], hp: entity.hp, shield: entity.shield ?? 0,
+          area: index,
+          damage: entity.dash ? 0 : lightningDamage(entity, template.nativeStrikes),
+        });
+      }
+      cache.set(key, result);
+      return result;
+    }
     const proposed = { ...template, x: point.x, y: point.y, radius };
-    const combined = [...current];
-    combined[index] = proposed;
     let result: Projection;
     let selectedIndex = index;
     if (projectHealth) {
@@ -293,23 +314,11 @@ export function createLightningPlan(
         strikes: full.strikes,
         packets: new Map([...full.packets].filter(([id]) => enemyIds!.has(id))),
       };
-    } else if (
-      combined.length === 1 &&
-      members.every((e) => eventsFor(e).length === 0)
-    ) {
-      result = { strikes: [], packets: new Map() };
-      const steps = lightningStrikeSteps(proposed);
-      members.slice(0, steps.length).forEach((entity, i) =>
-        append(result, {
-          entity,
-          step: steps[i],
-          hp: entity.hp,
-          shield: entity.shield ?? 0,
-          area: index,
-          damage: entity.dash ? 0 : damageFor(entity),
-        }),
-      );
-    } else result = projectAreas(entities, combined, eventsFor);
+    } else {
+      const combined = current.slice();
+      combined[index] = proposed;
+      result = projectAreas(entities, combined, eventsFor);
+    }
     const selection = {
       ...result,
       strikes: result.strikes.filter((hit) => hit.area === selectedIndex),

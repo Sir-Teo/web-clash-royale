@@ -8,9 +8,10 @@ import {
   projectileDamagePackets,
   type DamagePacket,
 } from "./projectile-impacts";
-import { poisonDamagePackets } from "./status-health";
+import { areaDamagePackets } from "./status-health";
 import poison from "./poison-data.json" with { type: "json" };
-import { CURRENT_RULES } from "./match-pacing";
+import { leveledAreaDuration } from "./combat";
+import { CURRENT_RULES, STRIKE_RULES } from "./match-pacing";
 import tornado from "./tornado-data.json" with { type: "json" };
 
 const FOLLOWUPS = new Set<CardId>([
@@ -20,6 +21,7 @@ const FOLLOWUPS = new Set<CardId>([
   "rocket",
   "poison",
   "rage",
+  "freeze",
   "log",
   "tornado",
 ]);
@@ -53,7 +55,7 @@ export function createLightningFollowup(
     card === "tornado" ? createWindupHealth(projectiles, entities) : undefined;
   const moving =
     !!pull || areas.some((a) => a.card === "tornado" && a.remaining > 0);
-  const launches = card !== "poison" && !pull;
+  const launches = card !== "poison" && card !== "freeze" && !pull;
   const radius = rules.radius ?? 0;
   return (point: Point) => {
     // Pulls can change contacts between waves, so reuse only identical aims.
@@ -78,19 +80,15 @@ export function createLightningFollowup(
       appendDirectShots(shots, -3, rules, team, point, version);
       proposedShots = shots;
     }
+    const duration = card === "freeze" ? leveledAreaDuration("freeze", version) : poison.duration;
     const proposedAreas: readonly AreaEffect[] =
-      card === "poison"
+      card === "poison" || card === "freeze"
         ? [
             ...areas,
             {
-              id: -1,
-              card: "poison",
-              team,
-              x: point.x,
-              y: point.y,
-              radius: poison.radius,
-              duration: poison.duration,
-              remaining: poison.duration,
+              id: -1, card, team, x: point.x, y: point.y, radius, duration, remaining: duration,
+              ...(card === "freeze" && version >= 63 ? { freezeOnCast: true as const } : {}),
+              ...(card === "freeze" && version >= STRIKE_RULES ? { nativeStrikes: true as const } : {}),
             },
           ]
         : pull
@@ -117,7 +115,7 @@ export function createLightningFollowup(
     for (const tower of towers)
       result.set(tower.id, [
         ...projectileDamagePackets(tower, proposedShots, entities),
-        ...poisonDamagePackets(tower, proposedAreas),
+        ...areaDamagePackets(tower, proposedAreas),
         ...(strikes.get(tower.id) ?? []),
       ]);
     cache.set(key, result);
@@ -144,7 +142,7 @@ function createLogLightningFollowup(
       entity,
       baseline: [
         ...projectileDamagePackets(entity, projectiles, entities),
-        ...poisonDamagePackets(entity, areas),
+        ...areaDamagePackets(entity, areas),
       ],
     }));
   const blockers = enemies.filter(
@@ -189,7 +187,7 @@ function createLogLightningFollowup(
       for (const { entity } of towers)
         result.set(entity.id, [
           ...projectileDamagePackets(entity, shots, entities),
-          ...poisonDamagePackets(entity, areas),
+          ...areaDamagePackets(entity, areas),
           ...(strikes.get(entity.id) ?? []),
         ]);
       cache.set(key, result);

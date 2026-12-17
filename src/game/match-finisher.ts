@@ -1,6 +1,6 @@
 import { CURRENT_RULES } from "./match-pacing";
-import { projectileCrownDamage } from "./crown-damage";
-import { CARD_MAP, type CardId } from "./cards";
+import { lightningDamage } from "./strike-spells";
+import type { CardId } from "./cards";
 import { COMBAT_STEP } from "./combat";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
 import { towerDamageForecast, towerDamageState } from "./king-damage";
@@ -8,7 +8,6 @@ import type { DamagePacket } from "./projectile-impacts";
 import poison from "./poison-data.json" with { type: "json" };
 import { currentLightningDamage } from "./windup-health";
 import { lightningStrikeSteps } from "./lightning-strikes";
-import lightning from "./lightning-data.json" with { type: "json" };
 import {
   createLightningFollowup,
   hasFriendlyLightning,
@@ -160,15 +159,7 @@ export function createMatchFinisher(
               !lightningStrikeSteps(a).length
             )
               return damage;
-            return (
-              damage +
-              projectileCrownDamage(
-                "lightning",
-                t.entity,
-                CARD_MAP.lightning.damage,
-                lightning.crownTowerDamageFraction,
-              )
-            );
+            return damage + lightningDamage(t.entity, a.nativeStrikes);
           },
           t.forecast.withoutLightning.reduce(
             (damage, p) => damage + p.damage,

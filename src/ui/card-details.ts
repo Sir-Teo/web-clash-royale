@@ -6,7 +6,7 @@ import { minerCrownDamage, projectileCrownDamage } from "../game/crown-damage";
 import { poisonTickDamage } from "../game/poison-damage";
 import { collectorProfile, summonProfile, summonCycle } from "../game/summon-clock";
 import { deathBombFor, deathEffects } from "../game/death-effects";
-import { CURRENT_RULES, SQUAD_RULES, RAGE_RULES, DIRECT_RULES } from "../game/match-pacing";
+import { CURRENT_RULES, SQUAD_RULES, RAGE_RULES, DIRECT_RULES, STRIKE_RULES } from "../game/match-pacing";
 import { CARD_MAP, cardsForRules, type CardId } from "../game/cards";
 import {
   cardShieldHitpoints,
@@ -22,7 +22,8 @@ import mirror from "../game/mirror-data.json" with { type: "json" };
 import clone from "../game/clone-data.json" with { type: "json" };
 import { graveyardRules } from "../game/graveyard";
 import log from "../game/log-data.json" with { type: "json" };
-import lightning from "../game/lightning-data.json" with { type: "json" };
+import { lightningDamage, lightningRules } from "../game/strike-spells";
+import { freezeDamage } from "../game/freeze";
 import tornado from "../game/tornado-data.json" with { type: "json" };
 import heal from "../game/heal-data.json" with { type: "json" };
 import { chargeRange, chargedAttackDamage, ramBreakup } from "../game/charge";
@@ -273,16 +274,18 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
       ],
       note: "Pulls troops toward the center. Buildings and Crown Towers are unaffected.",
     };
-  if (id === "lightning")
+  if (id === "lightning") {
+    const lightning = lightningRules(version);
     return {
       stats: [
         stat("Damage per strike", c.damage, "swords"),
         stat(
           "Crown Tower damage",
-          crownDamage(id, lightning.crownTowerDamageFraction),
+          lightningDamage({ kind: "tower", nativeProjectileCrownDamage: version >= 44 ? true : undefined }, version >= STRIKE_RULES),
           "swords",
         ),
-        stat("Maximum targets", 3, "users"),
+        stat("Maximum targets", Math.floor(lightning.duration / lightning.strikeInterval), "users"),
+        stat("Strike interval", seconds(lightning.strikeInterval), "timer"),
         stat("Stun", seconds(lightning.stunDuration), "timer"),
         radius,
         targets,
@@ -290,6 +293,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
       ],
       note: "Strikes the highest-health eligible enemies in the area.",
     };
+  }
   if (id === "log")
     return {
       stats: [
@@ -310,13 +314,19 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
     return {
       stats: [
         stat("Effect", "Freeze", "timer"),
+        ...(version >= STRIKE_RULES ? [
+          stat("Damage", c.damage, "swords"),
+          stat("Crown Tower damage", freezeDamage({ kind: "tower" }), "swords"),
+        ] : []),
         stat("Duration", seconds(leveledAreaDuration(id, version)), "timer"),
         radius,
         targets,
         stat("Hidden Tesla", "Affected", "crosshair"),
         cost,
       ],
-      note: "Also freezes enemy buildings and Crown Towers.",
+      note: version >= STRIKE_RULES
+        ? "Deals damage once. Enemies entering after the cast are unaffected."
+        : "Also freezes enemy buildings and Crown Towers.",
     };
   if (id === "rage") {
     const rage = rageForRules(version);

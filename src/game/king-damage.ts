@@ -1,4 +1,5 @@
-import { CURRENT_RULES } from "./match-pacing";
+import { freezeDamage } from "./freeze";
+import { STRIKE_RULES, CURRENT_RULES } from "./match-pacing";
 import { cardsForRules, type CardId } from "./cards";
 import { directHit, directSpellDuration, directWaves, waveGap } from "./direct-spells";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
@@ -14,8 +15,7 @@ import {
   createMovingLightningPlan,
 } from "./windup-health";
 import { logSpellContains, logSpellProjectile } from "./log-flight";
-import { poisonDamagePackets } from "./status-health";
-export { poisonDamagePackets } from "./status-health";
+import { areaDamagePackets } from "./status-health";
 import {
   createLightningFollowup,
   hasFriendlyLightning,
@@ -82,33 +82,33 @@ export function launchedKingDeadline(
   }
   if (!king) return Infinity;
   let hasEnemyLightning = false;
-  let hasEnemyPoison = !!king.poison;
+  let hasEnemyArea = !!king.poison;
   for (let i = 0; i < areas.length; i++) {
     const a = areas[i];
     if (a.team !== team && a.remaining > 0) {
       if (a.card === "lightning") hasEnemyLightning = true;
-      else if (a.card === "poison") hasEnemyPoison = true;
+      else if (a.card === "poison" || (a.card === "freeze" && a.nativeStrikes && !a.struck)) hasEnemyArea = true;
     }
   }
-  if (projectiles.length === 0 && !hasEnemyLightning && !hasEnemyPoison)
+  if (projectiles.length === 0 && !hasEnemyLightning && !hasEnemyArea)
     return Infinity;
   const shots = projectileDamagePackets(king, projectiles, entities);
-  const currentPoison = hasEnemyPoison ? poisonDamagePackets(king, areas) : [];
+  const currentArea = hasEnemyArea ? areaDamagePackets(king, areas) : [];
   const currentLightning = hasEnemyLightning
     ? (currentLightningDamage(entities, areas, projectiles).get(king.id) ?? [])
     : [];
   if (
     shots.length === 0 &&
-    currentPoison.length === 0 &&
+    currentArea.length === 0 &&
     currentLightning.length === 0
   )
     return Infinity;
   const baseline =
-    currentPoison.length === 0 && currentLightning.length === 0
+    currentArea.length === 0 && currentLightning.length === 0
       ? shots
       : shots.length === 0 && currentLightning.length === 0
-        ? currentPoison
-        : [...shots, ...currentPoison, ...currentLightning];
+        ? currentArea
+        : [...shots, ...currentArea, ...currentLightning];
   return kingDeathStep(king, baseline);
 }
 
@@ -123,13 +123,13 @@ export function towerDamageForecast(
   version = CURRENT_RULES,
 ) {
   const shots = projectileDamagePackets(target, projectiles, entities);
-  const currentPoison = poisonDamagePackets(target, areas);
+  const currentArea = areaDamagePackets(target, areas);
   const currentLightning = entities
     ? ((
         lightningPackets ?? currentLightningDamage(entities, areas, projectiles)
       ).get(target.id) ?? [])
     : [];
-  const withoutLightning = [...shots, ...currentPoison];
+  const withoutLightning = [...shots, ...currentArea];
   const baseline = [...withoutLightning, ...currentLightning];
   const cache = new Map<string, DamagePacket[]>();
   const lightningCache = new Map<readonly DamagePacket[], DamagePacket[]>();
@@ -190,6 +190,7 @@ export function towerDamageForecast(
           undefined,
           projectiles,
           areas,
+          version,
         );
         const hits =
           lightningPlan.project(point).packets.get(target.id) ?? empty;
@@ -207,6 +208,15 @@ export function towerDamageForecast(
         radius + target.radius
       )
         return baseline;
+      if (card === "freeze") {
+        if (version < STRIKE_RULES) return baseline;
+        let result = cache.get(card);
+        if (!result) {
+          result = [...baseline, { step: 1, damage: freezeDamage(target), phase: -1, born: 0, order: areas.length }];
+          cache.set(card, result);
+        }
+        return result;
+      }
       const step =
         card === "poison"
           ? 0
@@ -216,7 +226,7 @@ export function towerDamageForecast(
       if (known !== undefined) return known;
       const packets =
         card === "poison"
-          ? poisonDamagePackets(target, [
+          ? areaDamagePackets(target, [
               ...areas,
               {
                 id: -1,
@@ -229,7 +239,7 @@ export function towerDamageForecast(
                 duration: poison.duration,
               },
             ])
-          : [...currentPoison];
+          : [...currentArea];
       if (card !== "poison") {
         const damage = directHit(rules, target, version);
         const waves = directWaves(card, version);
