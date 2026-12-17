@@ -1468,7 +1468,7 @@ function updateAbilities() {
       };
       abilityBar.append(button);
     }
-    button.disabled = paused || unit.deploy > 0 || unit.stun > 0 || (unit.abilityReady ?? 0) > battle.time ||
+    button.disabled = paused || !battle.abilityActor("blue", id) ||
       battle.players.blue.elixir < abilities[id].cost;
   }
   for (const button of abilityBar.querySelectorAll<HTMLButtonElement>("button"))

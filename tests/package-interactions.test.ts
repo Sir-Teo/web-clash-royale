@@ -1,0 +1,97 @@
+import { it, expect } from "vitest";
+import { Battle } from "../src/game/engine";
+import { abilities, type Champion } from "../src/game/champions";
+import interaction from "../src/game/apk-interactions.json";
+import { stageCard } from "./fixtures/hand";
+function step(b: Battle, n: number) {
+  for (let i = 0; i < n; i++) b.step();
+}
+function deployed(id: Champion | "knight") {
+  const b = new Battle({ ai: false, seed: 42 });
+  b.players.blue.elixir = 10;
+  expect(b.play("blue", stageCard(b, "blue", id), 3.5, 21.5).ok).toBe(true);
+  step(b, 60);
+  b.players.blue.elixir = 10;
+  return { b, unit: b.entities.find((e) => e.card === id)! };
+}
+it.each(Object.keys(abilities) as Champion[])(
+  "allows %s during Freeze but not ordinary stun, charging exactly once",
+  (id) => {
+    const { b, unit } = deployed(id);
+    const caster =
+      id === "goblinstein"
+        ? b.entities.find((e) => e.id === unit.partnerId)!
+        : unit;
+    caster.stun = 0.3;
+    expect(b.activateAbility("blue", id).ok).toBe(false);
+    caster.stun = 0;
+    b.players.red.elixir = 10;
+    expect(
+      b.play("red", stageCard(b, "red", "freeze"), caster.x, caster.y).ok,
+    ).toBe(true);
+    b.step();
+    expect(caster.stun).toBeGreaterThan(0);
+    expect(b.activateAbility("blue", id).ok).toBe(true);
+    expect(b.activateAbility("blue", id).ok).toBe(false);
+    expect(b.players.blue.elixir).toBe(10 - interaction.casts[id].cost);
+    const delay = interaction.casts[id].trigger;
+    if (delay) {
+      expect(unit.triggerTick).toBe(b.tick + Math.ceil((delay * 30) / 1000));
+      step(b, Math.ceil((delay * 30) / 1000));
+      expect(unit.triggerTick).toBeUndefined();
+    }
+  },
+);
+it("changes only ground movement under Earthquake", () => {
+  const normal = deployed("knight"),
+    slowed = deployed("knight");
+  const { b, unit } = slowed;
+  b.play("red", stageCard(b, "red", "earthquake"), unit.x, unit.y);
+  const y = unit.y;
+  step(normal.b, 15);
+  step(b, 15);
+  expect(unit.slow).toBeUndefined();
+  expect(y - unit.y).toBeCloseTo((y - normal.unit.y) / 2, 5);
+});
+it("delays Boss Bandit's warp and moves six tiles back", () => {
+  const { b, unit } = deployed("boss-bandit");
+  unit.x = 6.5; // Avoid the Princess tower collision boundary.
+  const y = unit.y;
+  b.activateAbility("blue", "boss-bandit");
+  step(b, 26);
+  expect(unit.y).toBeCloseTo(y);
+  b.step();
+  expect(unit.y).toBeCloseTo(y + 6);
+});
+it("reflects a projectile passing the Monk toward a different target", () => {
+  const { b, unit } = deployed("monk");
+  b.activateAbility("blue", "monk");
+  step(b, 21);
+  const y = unit.y;
+  b.projectiles.push({
+    id: 999,
+    team: "red",
+    style: "fireball",
+    x: unit.x,
+    y: y - 2,
+    tx: unit.x,
+    ty: y + 2,
+    target: null,
+    damage: 400,
+    remaining: 0.4,
+    duration: 0.4,
+    splash: 2,
+    air: true,
+    stun: 0,
+    source: 0,
+    speed: 10,
+    flight: { x: unit.x, y: y - 2 },
+  });
+  step(b, 2);
+  expect(b.projectiles[0]).toMatchObject({
+    team: "blue",
+    reflected: true,
+    ty: y - 2,
+  });
+  expect(unit.y).toBeCloseTo(y);
+});

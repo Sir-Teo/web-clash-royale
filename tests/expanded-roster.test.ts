@@ -18,7 +18,8 @@ it.each(EXTRA_CARDS)("plays %s against a Giant in a live battle", (id) => {
   expect(b.play("red", stageCard(b, "red", "giant"), 4, 13).ok).toBe(true);
   expect(b.play("blue", stageCard(b, "blue", id), 4, 19).ok).toBe(true);
   expect(b.players.blue.elixir).toBe(10 - c.cost);
-  if (c.kind === "spell") expect(b.areas[0].card).toBe(id);
+  if (id === "giant-snowball") expect(b.projectiles[0].style).toBe(id);
+  else if (c.kind === "spell") expect(b.areas[0].card).toBe(id);
   else
     expect(
       b.entities.filter((e) => e.team === "blue" && e.kind !== "tower"),

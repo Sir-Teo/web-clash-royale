@@ -1,4 +1,5 @@
-import { abilities, abilityCharges, isChampion } from "./champions";
+import interaction from "./apk-interactions.json" with { type: "json" };
+import { abilities, abilityCharges, isChampion, type Champion } from "./champions";
 import { durations, isExtraSpell, pulses, type ExtraSpell } from "./extra-spells";
 import { TroopSeparation } from "./troop-separation";
 import { TeamSpatialIndex } from "./team-spatial-index";
@@ -59,6 +60,7 @@ import {
   HIT_RESPONSE_RULES,
   PROJECTILE_HEIGHT_RULES,
   CURRENT_RULES,
+  INTERACTION_RULES,
   isMode,
   MAX_ELIXIR,
   canAfford,
@@ -151,6 +153,13 @@ export interface Entity extends Point {
   invisibleUntil?: number;
   protectedUntil?: number;
   abilityUses?: number;
+  freezeTick?: number;
+  quakeUntil?: number;
+  castUntil?: number;
+  triggerTick?: number;
+  partnerId?: number;
+  warpTick?: number;
+  guardianTick?: number;
   abilityReady?: number;
   souls?: number;
   linkUntil?: number;
@@ -300,6 +309,7 @@ export interface Entity extends Point {
   };
 }
 export interface Projectile extends Point {
+  reflected?: true;
   mirrorBoost?: true;
   id: number;
   team: Team;
@@ -1262,42 +1272,79 @@ export class Battle {
       ? Math.max(0, draw.readyAt - this.tick)
       : 0;
   }
+  private doctorFor(actor: Entity) {
+    return this.entities.find(e => e.card === "goblinstein-doctor" &&
+      e.team === actor.team && e.hp > 0 &&
+      (this.rulesVersion < INTERACTION_RULES || (actor.partnerId === e.id && e.deploy <= 0)));
+  }
+
+  abilityActor(team: Team, card: Champion) {
+    return this.entities.find(e => {
+      if (e.team !== team || e.card !== card || e.hp <= 0 || e.clone || e.deploy > 0 ||
+          (e.abilityUses ?? 0) >= abilityCharges(card) || (e.abilityReady ?? 0) > this.time) return false;
+      const caster = card === "goblinstein" && this.rulesVersion >= INTERACTION_RULES ? this.doctorFor(e) : e;
+      return caster && (caster.stun <= 0 || (caster.freezeTick === this.tick && caster.stun <= STEP + 1e-8));
+    });
+  }
+
   activateAbility(team: Team, card: CardId): PlayResult {
     const unavailable = { ok: false, reason: "Ability unavailable." };
     if (this.winner || !isChampion(card)) return unavailable;
-    const actor = this.entities.find(e => e.team === team && e.card === card && e.hp > 0 &&
-      !e.clone && e.deploy <= 0 && e.stun <= 0 && (e.abilityUses ?? 0) < abilityCharges(card) &&
-      (e.abilityReady ?? 0) <= this.time);
-    if (!actor) return unavailable;
+    const actor = this.abilityActor(team, card);
+    if (!actor || (card === "goblinstein" && !this.doctorFor(actor))) return unavailable;
     const { cost } = abilities[card];
     if (!canAfford(this.players[team].elixir, cost))
       return { ok: false, reason: `You need ${cost} elixir.`, unaffordable: true };
-    const enemies = this.entities.filter(v => v.team !== team && v.hp > 0 && !this.isHidden(v));
-    const doctor = this.entities.find(e => e.team === team && e.card === "goblinstein-doctor" && e.hp > 0);
-    if (card === "goblinstein" && !doctor) return unavailable;
     this.players[team].elixir -= cost;
     actor.abilityUses = (actor.abilityUses ?? 0) + 1;
     actor.abilityReady = this.time + 3;
     this.actions.push({ team, card, tick: this.tick, x: clamp(actor.x, 0.5, 17.5), y: clamp(actor.y, 0.7, 31.3), ability: true });
     this.emit("spell", team, actor.x, actor.y, card, cost);
+    const timing = interaction.casts[card];
+    if (this.rulesVersion >= INTERACTION_RULES && timing.cast > 0) {
+      // Trigger and recovery clocks both start at payment. Use integral simulation ticks.
+      const caster = card === "goblinstein" ? this.doctorFor(actor)! : actor;
+      caster.castUntil = this.tick + Math.ceil(timing.cast / (STEP * 1000));
+      this.cancelAttack(caster);
+      actor.triggerTick = this.tick + Math.ceil(timing.trigger / (STEP * 1000));
+    } else this.resolveAbility(actor, card);
+    return { ok: true, reason: "" };
+  }
+
+  private resolveAbility(actor: Entity, card: Champion) {
+    const team = actor.team;
+    const live = this.rulesVersion >= INTERACTION_RULES;
+    const enemies = this.entities.filter(v => v.team !== team && v.hp > 0 && !this.isHidden(v));
     const forward = team === "blue" ? -1 : 1;
     switch (card) {
       case "archer-queen":
         actor.invisibleUntil = this.time + 3.5;
         actor.cooldown = 0;
         break;
-      case "monk": actor.protectedUntil = this.time + 4; break;
+      case "monk": actor.protectedUntil = this.time + interaction.protection / 1000; break;
       case "boss-bandit":
         actor.invisibleUntil = this.time + 1;
-        this.displace(actor, { x: actor.x, y: actor.y + forward }, 4);
+        if (live) actor.warpTick = this.tick + Math.ceil(interaction.warp / (STEP * 1000));
+        else this.displace(actor, { x: actor.x, y: actor.y + forward }, 4);
         break;
       case "mighty-miner":
-        this.extraBlast(actor, 332, 3, 1, true);
+        if (live) {
+          this.projectiles.push({
+            id: this.nextId++, team, x: actor.x, y: actor.y, tx: actor.x, ty: actor.y,
+            target: null, damage: 332, remaining: 1, duration: 1, splash: 3, air: true,
+            style: "giant-skeleton-bomb", stun: 0, source: actor.id, knockback: 1.8,
+            flight: { x: actor.x, y: actor.y }, elapsed: 0, fromHeight: 0.2, toHeight: 0.2, arc: 0,
+          });
+        } else this.extraBlast(actor, 332, 3, 1, true);
         actor.x = 18 - actor.x;
         this.cancelAttack(actor);
         actor.combo = 0;
         break;
       case "little-prince":
+        if (live) {
+          actor.guardianTick = this.tick + Math.ceil(interaction.guardianDelay / (STEP * 1000));
+          break;
+        }
         this.spawnChild(actor, "champion-guard", actor.x, clamp(actor.y + forward * 2, 0.8, 31.2), true, 0.5);
         for (const v of enemies) if (!v.air && dist(v, actor) <= 3) {
           this.hurt(v, 320);
@@ -1306,10 +1353,13 @@ export class Battle {
         break;
       case "skeleton-king": {
         const count = Math.min(16, 6 + (actor.souls ?? 0));
+        const spawn = { spawnRandomState: areaRandomSeed(this.seed, actor.id) };
         for (let i = 0; i < count; i++) {
           const angle = i * Math.PI * 2 / count;
-          this.spawnChild(actor, "skeletons", clamp(actor.x + Math.cos(angle) * 2, 0.6, 17.4),
-            clamp(actor.y + Math.sin(angle) * 2, 0.8, 31.2), true, 0.5 + i * 0.2);
+          const radius = live ? 2.5 + areaRandom(spawn, this.seed) : 2;
+          this.spawnChild(actor, "skeletons", clamp(actor.x + Math.cos(angle) * radius, 0.6, 17.4),
+            clamp(actor.y + Math.sin(angle) * radius, 0.8, 31.2), true,
+            live ? (interaction.skeletonDelay + i * interaction.skeletonInterval) / 1000 : 0.5 + i * 0.2);
         }
         break;
       }
@@ -1326,6 +1376,7 @@ export class Battle {
         break;
       }
       case "goblinstein":
+        if (!this.doctorFor(actor)) break;
         actor.linkUntil = this.time + 3.5;
         actor.linkAt = this.time;
         break;
@@ -1336,7 +1387,26 @@ export class Battle {
         }
         break;
     }
-    return { ok: true, reason: "" };
+  }
+
+  private resolveCasts() {
+    for (const actor of this.entities) {
+      if (actor.hp <= 0 || actor.clone) continue;
+      if (actor.triggerTick === this.tick && isChampion(actor.card)) {
+        actor.triggerTick = undefined;
+        this.resolveAbility(actor, actor.card);
+      }
+      if (actor.warpTick === this.tick) {
+        actor.warpTick = undefined;
+        this.displace(actor, {x: actor.x, y: actor.y + (actor.team === "blue" ? -1 : 1)}, -interaction.warpY / 1000);
+      }
+      if (actor.guardianTick === this.tick) {
+        actor.guardianTick = undefined;
+        this.spawnChild(actor, "champion-guard", actor.x,
+          clamp(actor.y + (actor.team === "blue" ? -2 : 2), 0.8, 31.2), true, 0.3);
+        this.extraBlast(actor, 320, interaction.guardRadius / 1000, interaction.guardPush / 1000);
+      }
+    }
   }
 
   play(
@@ -1386,7 +1456,21 @@ export class Battle {
     if (id !== "heal" || c.kind === "spell") this.emitAudio("cast", team, id);
     if (c.kind === "spell") {
       if (isExtraSpell(id)) {
-        const duration = durations[id];
+        if (this.rulesVersion >= INTERACTION_RULES && id === "giant-snowball") {
+          const origin = {x: 9, y: team === "blue" ? 30 : 2};
+          const speed = interaction.snowballSpeed / 60;
+          const duration = Math.max(STEP, dist(origin, {x, y}) / speed);
+          this.projectiles.push({
+            ...origin, id: this.nextId++, team, tx:x, ty:y, target:null, source:0,
+            speed, duration, remaining:duration, elapsed:0, flight:{...origin},
+            damage:mirrorAmount(c.damage,boosted), towerDamage:mirrorAmount(45,boosted),
+            splash:c.radius!, air:true, style:id, stun:0, slow:3, knockback:1.8,
+            fromHeight:2.4, toHeight:0.25, arc:4,
+          });
+          return {ok:true,reason:""};
+        }
+        const duration = this.rulesVersion >= INTERACTION_RULES && id === "royal-delivery"
+          ? interaction.delivery / 1000 : durations[id];
         this.areas.push({ id: this.nextId++, team, card: id, x, y, duration, remaining: duration,
           radius: c.radius!, ...(boosted && { mirrorBoost: true as const }) });
         return { ok: true, reason: "" };
@@ -1525,9 +1609,10 @@ export class Battle {
       );
       const deploy = deploymentTime(id, this.rulesVersion);
       const stagger = positions.length > 1 && this.rulesVersion >= 18;
+      let monster: Entity | undefined;
       for (let index = 0; index < positions.length; index++) {
         const point = positions[index];
-        this.spawn(
+        const deployed = this.spawn(
           id === "goblin-gang"
             ? goblinGangCharacter(index, this.rulesVersion)
             : id === "rascals" && index > 0 ? "rascal-girl"
@@ -1546,6 +1631,10 @@ export class Battle {
             squadSlot: unitId === "three-musketeers" ? index : undefined,
           },
         );
+        if (id === "goblinstein" && this.rulesVersion >= INTERACTION_RULES) {
+          if (!index) monster = deployed;
+          else if (monster) monster.partnerId = deployed.id;
+        }
       }
     }
     return { ok: true, reason: "" };
@@ -2142,6 +2231,7 @@ export class Battle {
     const snapshotBeforeAreas = this.rulesVersion >= 57;
     const entityCount = snapshotBeforeAreas ? this.entities.length : undefined;
     const projectileCount = snapshotBeforeAreas ? this.projectiles.length : undefined;
+    if (this.rulesVersion >= INTERACTION_RULES) this.resolveCasts();
     this.beginStepIndex();
     try {
       if (this.areas.length || this.stepHasBuffed) this.updateAreas();
@@ -2213,7 +2303,8 @@ export class Battle {
   private extraSpellTick(area: AreaEffect, id: ExtraSpell) {
     const age = area.duration - area.remaining;
     const index = area.spawnIndex ?? 0;
-    const at = pulses[id][index];
+    const at = this.rulesVersion >= INTERACTION_RULES && index === 0 &&
+      id === "royal-delivery" ? area.duration : pulses[id][index];
     if (at === undefined || age + 1e-8 < at) return;
     area.spawnIndex = index + 1;
     const card = this.cards[id];
@@ -2253,7 +2344,10 @@ export class Battle {
         e.stun = Math.max(e.stun, 2);
         this.interruptAttackForStun(e);
       }
-      if (id === "earthquake" && e.kind === "troop") this.chill(e, 1);
+      if (id === "earthquake" && e.kind === "troop") {
+        if (this.rulesVersion >= INTERACTION_RULES) e.quakeUntil = this.time + 1;
+        else this.chill(e, 1);
+      }
       if (id === "giant-snowball") {
         this.chill(e, 3);
         if (e.kind === "troop") this.knockback(e, point, 1.8);
@@ -2519,8 +2613,10 @@ export class Battle {
         }
         for (const id of area.struck) {
           const entity = this.findEntity(id);
-          if (entity && entity.hp > 0)
+          if (entity && entity.hp > 0) {
+            if (this.rulesVersion >= INTERACTION_RULES) entity.freezeTick = this.tick;
             entity.stun = Math.max(entity.stun, STEP * 2);
+          }
         }
         continue;
       }
@@ -3879,11 +3975,16 @@ export class Battle {
           this.cancelAttack(e);
         continue;
       }
+      if ((e.castUntil ?? 0) > this.tick ||
+          (rulesVersion >= INTERACTION_RULES && (e.protectedUntil ?? 0) > this.time)) {
+        resetMovement(e);
+        continue;
+      }
       if (e.card === "royal-ghost" && (e.specialAt ?? 0) <= this.time && !e.pendingAttack)
         e.invisibleUntil = 1e6;
       if (e.linkUntil && e.linkUntil > this.time && e.linkAt! <= this.time) {
         e.linkAt! += 0.5;
-        const doctor = entities.find(v => v.card === "goblinstein-doctor" && v.team === e.team && v.hp > 0);
+        const doctor = this.doctorFor(e);
         if (doctor) {
           const dx = e.x - doctor.x, dy = e.y - doctor.y;
           for (const v of entities) {
@@ -4834,6 +4935,29 @@ export class Battle {
     this.projectileAudio(p);
   }
 
+  private tryDeflect(p: Projectile, point: Point) {
+    if (p.reflected || p.decorative || !p.speed || p.style === "rage-bottle" ||
+        p.style === "miner-travel" || p.style === "log-launch") return false;
+    const monk = this.entities.find(e => e.team !== p.team && e.card === "monk" &&
+      e.hp > 0 && (e.protectedUntil ?? 0) > this.time &&
+      distLe(e.x, e.y, point.x, point.y, interaction.monkRadius / 1000));
+    if (!monk) return false;
+    const source = this.findEntity(p.source);
+    // Return the flight, preserving splash, spell tower damage and on-hit behavior.
+    p.tx = source?.x ?? p.x;
+    p.ty = source?.y ?? p.y;
+    p.x = point.x;
+    p.y = point.y;
+    p.team = monk.team;
+    p.target = source?.id ?? null;
+    if (p.source !== 0) p.source = monk.id;
+    p.homing = !!source;
+    p.reflected = true;
+    p.elapsed = 0;
+    p.duration = p.remaining = Math.max(STEP, dist(point, {x:p.tx, y:p.ty}) / p.speed);
+    return true;
+  }
+
   private updateProjectiles(projectileLimit = this.projectiles.length) {
     if (projectileLimit === 0) return;
     const projectiles = this.projectiles;
@@ -4885,6 +5009,8 @@ export class Battle {
           flight.y = p.y + (p.ty - p.y) * progress;
         }
       }
+      if (this.rulesVersion >= INTERACTION_RULES && flight &&
+          (!isSpecial || style === "goblin-barrel") && this.tryDeflect(p, flight)) continue;
       if (isSpecial) {
         if (style === "miner-travel") {
           if (p.remaining <= 1e-8) {
@@ -5027,7 +5153,7 @@ export class Battle {
       hasExpired = true;
       const ptx = p.tx,
         pty = p.ty;
-      if (target && (target.protectedUntil ?? 0) > this.time) {
+      if (this.rulesVersion < INTERACTION_RULES && target && (target.protectedUntil ?? 0) > this.time) {
         const attacker = this.findEntity(p.source);
         if (attacker && attacker.team !== target.team) this.hurt(attacker, p.damage);
         continue;
@@ -5159,6 +5285,7 @@ export class Battle {
   }
   private moveToward(e: Entity, target: Entity) {
     let multiplier = e.snaredUntil && e.snaredUntil > this.time ? 0.3 : 1;
+    if ((e.quakeUntil ?? 0) > this.time) multiplier *= 1 + interaction.earthquake / 100;
     if ((e.goblinCurseUntil ?? 0) > this.time) multiplier *= 0.85;
     if (e.card === "archer-queen" && (e.invisibleUntil ?? 0) > this.time) multiplier *= 0.75;
     advanceMovement(e, target, this.rulesVersion, undefined, multiplier);

@@ -1,0 +1,70 @@
+{
+  "casts": {
+    "archer-queen": {
+      "cast": 933,
+      "trigger": 200,
+      "cost": 1,
+      "charges": 1
+    },
+    "barbarian-king": {
+      "cast": 1200,
+      "trigger": 300,
+      "cost": 3,
+      "charges": 1
+    },
+    "boss-bandit": {
+      "cast": 933,
+      "trigger": 200,
+      "cost": 1,
+      "charges": 2
+    },
+    "goblinstein": {
+      "cast": 933,
+      "trigger": 50,
+      "cost": 2,
+      "charges": 1
+    },
+    "golden-knight": {
+      "cast": 0,
+      "trigger": 0,
+      "cost": 1,
+      "charges": 1
+    },
+    "little-prince": {
+      "cast": 944,
+      "trigger": 50,
+      "cost": 3,
+      "charges": 1
+    },
+    "mighty-miner": {
+      "cast": 933,
+      "trigger": 500,
+      "cost": 1,
+      "charges": 1
+    },
+    "monk": {
+      "cast": 700,
+      "trigger": 700,
+      "cost": 1,
+      "charges": 1
+    },
+    "skeleton-king": {
+      "cast": 933,
+      "trigger": 500,
+      "cost": 2,
+      "charges": 1
+    }
+  },
+  "warp": 700,
+  "warpY": -6000,
+  "guardianDelay": 800,
+  "guardRadius": 2500,
+  "guardPush": 2500,
+  "monkRadius": 1500,
+  "protection": 4000,
+  "earthquake": -50,
+  "snowballSpeed": 800,
+  "delivery": 2050,
+  "skeletonDelay": 250,
+  "skeletonInterval": 400
+}
