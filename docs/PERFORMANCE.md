@@ -40,6 +40,10 @@ This document summarizes the performance architecture across simulation, AI, net
 
 ## Verified benchmarks
 
+### Target selection
+
+Commit `6182508a` removes both dense tie buffers and the sort. Ambiguous near-ties use roster order to preserve the original scoring semantics. In alternating Node 24.24.0 runs on 126 entities, 300 forced retarget ticks took 5.484 ms before and 5.283 ms after (121 pairs following 30 warm-ups). The median paired change was −3.72%. The unchanged collision-only control varied from 1.758 to 1.801 ms (+2.60%). Across nine pairs of 17 full matches the paired median difference was −0.05%. Checksums matched in all scenarios. These timings support a narrower improvement in target selection, with no measurable full-match speedup.
+
 ### Rules 90 simulation buffers
 
 Display-only battles allocate no typed-array storage for targeting, collision or entity lookup. Commit `51bbc08a` allocated 15,560 bytes up front. A simulation creates its position arrays on its first tick, column arrays on the first dense query and collision masks for groups of 20 or more. Capacity grows with the match.
