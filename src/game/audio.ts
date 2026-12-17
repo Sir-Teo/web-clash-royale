@@ -79,10 +79,13 @@ export class GameAudio {
         this.resuming = undefined;
       });
   }
-  private loadEffect(context: AudioContext, name: string) {
+  private loadEffect(context: AudioContext, name: string, preload = false) {
     let pending = this.loads.get(name);
     if (!pending) {
-      pending = fetch(`${import.meta.env.BASE_URL}assets/audio/${name}.ogg`)
+      const url = `${import.meta.env.BASE_URL}assets/audio/${name}.ogg`;
+      // Let the three small in-flight clips finish across navigation. WebKit
+      // reports interrupted fetches as access errors before pagehide fires.
+      pending = (preload ? fetch(url, { keepalive: true }) : fetch(url))
         .then((response) => {
           if (!response.ok)
             throw new Error(`Sound effect ${name}: HTTP ${response.status}`);
@@ -123,8 +126,14 @@ export class GameAudio {
         this.warmQueue.delete(name);
         if (name === "dummy_01" || this.buffers.has(name)) continue;
         try {
-          await this.loadEffect(context, name);
+          await this.loadEffect(context, name, true);
         } catch (error) {
+          // Fetches can fail before pagehide runs. Stop speculative work
+          // when the network disconnects or a navigation cancels a request.
+          if (
+            error instanceof TypeError ||
+            (error instanceof DOMException && error.name === "AbortError")
+          ) break;
           console.warn(`Cannot preload sound effect ${name}`, error);
         }
       }

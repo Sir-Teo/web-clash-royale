@@ -4580,7 +4580,7 @@ function showHelp(
 
 const livingActorIds = new Set<number>();
 function preloadBattleEffects() {
-  if (!audio.enabled) return;
+  if (!audio.enabled || frameSuspended || document.hidden) return;
   const cards = new Set([
     ...battle.players.blue.hand,
     ...battle.players.red.hand,
@@ -5268,6 +5268,7 @@ document.addEventListener("keydown", (e) => {
 });
 function suspendFrameLoop() {
   frameSuspended = true;
+  audio.preloadEffects([]);
   replayScrubPointer = null;
   deathAudio.reset();
   combatAudio.skip(battle.audioEvents);
@@ -5286,7 +5287,9 @@ function suspendFrameLoop() {
 function resumeFrameLoop() {
   syncIdleProfile();
   if (document.hidden) return;
+  const resumeAudio = frameSuspended && screen !== "lobby" && !battle.winner;
   frameSuspended = false;
+  if (resumeAudio) preloadBattleEffects();
   arena.requestFrame();
 }
 function wakeFrame() {

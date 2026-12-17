@@ -203,6 +203,23 @@ describe("battle cue audio", () => {
     expect(fetchSound).not.toHaveBeenCalled();
     expect(instances).toEqual([]);
   });
+  it.each([new TypeError("Disconnected"), new DOMException("Leaving", "AbortError")])(
+    "stops speculative requests on %s and can warm a later match",
+    async (error) => {
+      const audio = new GameAudio();
+      audio.unlock();
+      fetchSound.mockRejectedValue(error);
+      audio.preloadEffects(["a", "b", "c", "d", "e", "f"]);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(fetchSound).toHaveBeenCalledTimes(3);
+
+      fetchSound.mockReset();
+      audio.preloadEffects(["a"]);
+      audio.play("a");
+      await vi.waitFor(() => expect(sources).toHaveLength(1));
+      expect(fetchSound).toHaveBeenCalledOnce();
+    },
+  );
   it("shares queued downloads with playback and cancels unstarted preload work", async () => {
     const respond: (() => void)[] = [];
     fetchSound.mockImplementation(() =>
