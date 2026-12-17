@@ -1,0 +1,339 @@
+import data from "./apk-collection.json" with { type: "json" };
+import { CARDS, CARD_MAP, type CardId } from "./cards";
+import { isPlayableCard } from "./playable-cards";
+import {
+  arenas,
+  arenaAt,
+  chestName,
+  creditGold,
+  type Chest,
+} from "./progression";
+import type { Profile } from "./profile";
+
+export const milestones = data.rewards;
+export type Milestone = (typeof milestones)[number];
+type Counts = Record<string, number>;
+type Rarity = keyof typeof data.upgrades;
+type BaseId = keyof typeof data.unlock;
+const rarities = Object.keys(data.upgrades);
+export interface Inventory {
+  gems: number;
+  prestige: number;
+  bank: number;
+  copies: Counts;
+  levels: Counts;
+  wild: Counts;
+  shards: Counts;
+  wins: Counts;
+  tower: Counts;
+  claimed: number[];
+}
+export function emptyInventory(): Inventory {
+  return {
+    gems: data.gems,
+    prestige: 0,
+    bank: 0,
+    copies: {},
+    levels: {},
+    wild: {},
+    shards: {},
+    wins: {},
+    tower: {},
+    claimed: [],
+  };
+}
+const amount = (n: unknown): n is number =>
+  typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+function counts(value: unknown, valid: (key: string, n: number) => boolean) {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.entries(value).every(([id, n]) => amount(n) && valid(id, n))
+  );
+}
+export function validInventory(value: unknown): value is Inventory {
+  if (!value || typeof value !== "object") return false;
+  const bag = value as Inventory;
+  return (
+    amount(bag.gems) &&
+    amount(bag.prestige) &&
+    amount(bag.bank) &&
+    counts(bag.copies, isPlayableCard) &&
+    counts(bag.shards, isPlayableCard) &&
+    counts(
+      bag.levels,
+      (id, n) =>
+        isPlayableCard(id) &&
+        n <= data.upgrades[CARD_MAP[id].rarity].steps.length,
+    ) &&
+    counts(
+      bag.wins,
+      (id, n) => isPlayableCard(id) && n <= data.tasks[id as BaseId][0],
+    ) &&
+    counts(bag.wild, (id) => rarities.includes(id)) &&
+    counts(bag.tower, (id) => id === "Princess") &&
+    Array.isArray(bag.claimed) &&
+    new Set(bag.claimed).size === bag.claimed.length &&
+    bag.claimed.every((t) => milestones.some((m) => m.at === t))
+  );
+}
+export function inventory(p: Profile) {
+  return (p.inventory ??= emptyInventory());
+}
+export function rewardGold(p: Profile, n: number) {
+  const added = creditGold(p, n);
+  if (n > added) inventory(p).bank += n - added;
+  return added;
+}
+export function takeBank(p: Profile) {
+  const bag = inventory(p);
+  const paid = creditGold(p, bag.bank);
+  bag.bank -= paid;
+  return paid;
+}
+export function masteryWins(p: Profile, deck: readonly CardId[]) {
+  const bag = inventory(p);
+  for (const id of new Set(deck)) {
+    if (!isPlayableCard(id)) continue;
+    const [goal, gold] = data.tasks[id as BaseId];
+    const next = (bag.wins[id] ?? 0) + 1;
+    if (next > goal) continue;
+    bag.wins[id] = next;
+    if (next === goal) bag.bank += gold;
+  }
+}
+export function upgradeInfo(bag: Inventory, id: CardId) {
+  const rarity = CARD_MAP[id].rarity;
+  const steps = data.upgrades[rarity],
+    index = bag.levels[id] ?? 0;
+  const [required = 0, cost = 0, prestige = 0, gemRate = 0] =
+    steps.steps[index] ?? [];
+  const owned = bag.copies[id] ?? 0;
+  const wild = Math.min(bag.wild[rarity] ?? 0, Math.max(0, required - owned));
+  const missing = Math.max(0, required - owned - wild);
+  const gems = Math.ceil((missing * gemRate) / 100000);
+  return {
+    rarity,
+    level: steps.first + index,
+    required,
+    cost,
+    prestige,
+    owned,
+    wild,
+    missing,
+    gems,
+  };
+}
+export function upgrade(p: Profile, id: CardId, level: number, gems: number) {
+  if (!isPlayableCard(id)) return false;
+  const bag = inventory(p),
+    u = upgradeInfo(bag, id);
+  if (
+    !u.required ||
+    level !== u.level ||
+    u.gems !== gems ||
+    bag.gems < gems ||
+    p.gold < u.cost
+  )
+    return false;
+  p.gold -= u.cost;
+  bag.gems -= gems;
+  bag.copies[id] = Math.max(0, u.owned - u.required);
+  if (u.wild) bag.wild[u.rarity] -= u.wild;
+  bag.levels[id] = (bag.levels[id] ?? 0) + 1;
+  bag.prestige += u.prestige;
+  return true;
+}
+
+// Local drops use independent streams. Reopening a slot or switching tabs cannot reroll it.
+function roller(seed: number) {
+  let n = seed >>> 0;
+  return (limit: number) => {
+    n = (Math.imul(1664525, n) + 1013904223) >>> 0;
+    return Math.floor((n / 4294967296) * limit);
+  };
+}
+function increment(counts: Counts, id: string, n: number) {
+  counts[id] = (counts[id] ?? 0) + n;
+}
+function randomCard(
+  arena: number,
+  rarity: string,
+  roll: ReturnType<typeof roller>,
+) {
+  const same = CARDS.filter((c) => c.rarity === rarity);
+  const unlocked = same.filter((c) => data.unlock[c.id as BaseId] <= arena);
+  const pool = unlocked.length ? unlocked : same;
+  return pool[roll(pool.length)];
+}
+type Drop = keyof typeof data.drops;
+function chestContents(
+  p: Profile,
+  key: Drop,
+  arena: number,
+  seed: number,
+  includeGold: boolean,
+) {
+  const bag = inventory(p),
+    drop = data.drops[key],
+    roll = roller(seed);
+  const count =
+    key === "ChampionChest"
+      ? 1
+      : Math.floor(
+          drop.count * (drop.fixed ? 1 : arenas[arena - 1].multiplier / 100),
+        );
+  const stacks = Math.min(count, Math.max(1, drop.stacks));
+  const items: Counts = {};
+  if (includeGold && drop.gold) {
+    const gold = count * drop.gold + roll(count * (drop.high - drop.gold) + 1);
+    rewardGold(p, gold);
+    items.gold = gold;
+  }
+  let left = count;
+  for (let i = 0; i < stacks; i++) {
+    const size = Math.ceil(left / (stacks - i));
+    let rarity = "Common";
+    if (key === "ChampionChest") rarity = "Champion";
+    else
+      for (const [j, chance] of drop.chances.entries()) {
+        if (chance && roll(chance) < size) {
+          rarity = ["Champion", "Legendary", "Epic", "Rare"][j];
+          break;
+        }
+      }
+    const c = randomCard(arena, rarity, roll);
+    increment(bag.copies, c.id, size);
+    increment(items, c.name, size);
+    left -= size;
+  }
+  return Object.entries(items).map(([name, n]) => n + " × " + name);
+}
+export function victoryCards(p: Profile, chest: Chest) {
+  if (typeof chest === "string") return [];
+  const { arena, index, roll } = chest,
+    name = chestName(chest);
+  if (name === "tower") {
+    const a = arenas[arena - 1],
+      n = a.supportMin + (roll % (a.supportMax - a.supportMin + 1));
+    increment(inventory(p).tower, "Princess", n);
+    return [n + " × Tower Princess"];
+  }
+  return chestContents(
+    p,
+    name === "wooden"
+      ? "FreeNoUnlock"
+      : name === "silver"
+        ? "SilverNoUnlock"
+        : "Star",
+    arena,
+    roll ^ Math.imul(index + 1, 2654435761),
+    false,
+  );
+}
+
+function lucky(p: Profile, r: Milestone, arena: number) {
+  const bag = inventory(p),
+    box = data.rolls[r.key as keyof typeof data.rolls],
+    roll = roller(Math.imul(r.at, 2654435761));
+  let i = 0;
+  for (let spin = 0; spin < box.spins; spin++)
+    if (roll(100) < box.chances[i]) i++;
+  const tier = box.tiers[i];
+  if (tier === "EVO_Shard_5Star") {
+    const id = data.shardPool[roll(data.shardPool.length)];
+    increment(bag.shards, id, 6);
+    return "6 × " + CARD_MAP[id as CardId].name + " shards";
+  }
+  const choices: Record<string, Counts> = data.amounts[tier as Rarity];
+  while (!choices[arena] && arena > 0) arena--;
+  const options = Object.entries(choices[arena]).filter(
+    ([id]) =>
+      id === "Gold" || rarities.includes(id.replace(/^(Card|Wildcard)/, "")),
+  );
+  const [kind, n] = options[roll(options.length)];
+  if (kind === "Gold") {
+    rewardGold(p, n);
+    return n + " gold";
+  }
+  if (kind.startsWith("Wildcard")) {
+    const rarity = kind.slice(8);
+    increment(bag.wild, rarity, n);
+    return n + " × " + rarity + " Wild Card";
+  }
+  const card = randomCard(arena, kind.slice(4), roll);
+  increment(bag.copies, card.id, n);
+  return n + " × " + card.name;
+}
+
+export function milestoneLabel(r: Milestone, key = r.key) {
+  switch (r.kind) {
+    case "card":
+      return r.amount + " × " + CARD_MAP[key as CardId].name;
+    case "shards":
+      return r.amount + " × " + CARD_MAP[key as CardId].name + " shards";
+    case "wild":
+      return r.amount + " × " + key + " Wild Card";
+    case "emote":
+      return key + " emote";
+    case "gems":
+      return r.amount + " gems";
+    case "box":
+      return key === "EVO_Shard_5Star"
+        ? "Evolution shard chest"
+        : "Lucky chest";
+    default:
+      return (
+        key
+          .split("_")[0]
+          .replace(/([a-z])([A-Z])/g, "$1 $2")
+          .replace(/ Chest$/, "") + " chest"
+      );
+  }
+}
+export function claimMilestone(p: Profile, at: number, choice: string) {
+  const r = milestones.find((m) => m.at === at);
+  if (
+    !r ||
+    at > Math.max(p.best, p.trophies) ||
+    p.inventory?.claimed.includes(at) ||
+    (choice !== r.key && (!r.alt || choice !== r.alt))
+  )
+    return null;
+  const bag = inventory(p),
+    arena = arenaAt(at).number;
+  let receipt = milestoneLabel(r, choice);
+  switch (r.kind) {
+    case "card":
+      increment(bag.copies, choice, r.amount);
+      break;
+    case "shards":
+      increment(bag.shards, choice, r.amount);
+      break;
+    case "wild":
+      increment(bag.wild, choice, r.amount);
+      break;
+    case "gems":
+      bag.gems += r.amount;
+      break;
+    case "chest":
+      receipt = chestContents(
+        p,
+        choice as Drop,
+        arena,
+        Math.imul(at, 2654435761),
+        true,
+      ).join(", ");
+      break;
+    case "box":
+      receipt = lucky(p, r, arena);
+      break;
+    case "emote":
+      break; // The milestone ID is the permanent entitlement.
+    default:
+      return null;
+  }
+  bag.claimed.push(at);
+  return receipt;
+}

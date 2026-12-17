@@ -1,0 +1,3030 @@
+{
+  "amounts": {
+    "Champion": {
+      "0": {
+        "Gold": 16000
+      },
+      "1": {
+        "CardCommon": 300,
+        "CardRare": 60
+      },
+      "2": {
+        "CardCommon": 450,
+        "CardRare": 90,
+        "WildcardCommon": 150,
+        "WildcardRare": 30
+      },
+      "3": {
+        "CardCommon": 600,
+        "CardRare": 120,
+        "WildcardCommon": 200,
+        "WildcardRare": 40
+      },
+      "4": {
+        "CardCommon": 750,
+        "CardRare": 150,
+        "WildcardCommon": 250,
+        "WildcardRare": 50
+      },
+      "5": {
+        "CardCommon": 900,
+        "CardRare": 180,
+        "WildcardCommon": 300,
+        "WildcardRare": 60
+      },
+      "6": {
+        "CardCommon": 1200,
+        "CardEpic": 30,
+        "CardRare": 240,
+        "WildcardCommon": 400,
+        "WildcardEpic": 10,
+        "WildcardRare": 80
+      },
+      "7": {
+        "CardCommon": 1500,
+        "CardEpic": 38,
+        "CardRare": 300,
+        "WildcardCommon": 500,
+        "WildcardEpic": 13,
+        "WildcardRare": 100
+      },
+      "8": {
+        "CardCommon": 1950,
+        "CardEpic": 48,
+        "CardRare": 390,
+        "WildcardCommon": 650,
+        "WildcardEpic": 16,
+        "WildcardRare": 130
+      },
+      "9": {
+        "CardCommon": 2400,
+        "CardEpic": 60,
+        "CardRare": 480,
+        "WildcardCommon": 800,
+        "WildcardEpic": 20,
+        "WildcardRare": 160
+      },
+      "11": {
+        "CardCommon": 3000,
+        "CardEpic": 75,
+        "CardLegendary": 8,
+        "CardRare": 600,
+        "WildcardCommon": 1000,
+        "WildcardEpic": 25,
+        "WildcardLegendary": 3,
+        "WildcardRare": 200
+      },
+      "13": {
+        "CardCommon": 3600,
+        "CardEpic": 90,
+        "CardLegendary": 10,
+        "CardRare": 720,
+        "WildcardCommon": 1200,
+        "WildcardEpic": 30,
+        "WildcardLegendary": 4,
+        "WildcardRare": 300
+      },
+      "16": {
+        "CardChampion": 8,
+        "CardCommon": 4200,
+        "CardEpic": 105,
+        "CardLegendary": 11,
+        "CardRare": 840,
+        "WildcardChampion": 3,
+        "WildcardCommon": 1500,
+        "WildcardEpic": 50,
+        "WildcardLegendary": 6,
+        "WildcardRare": 400
+      },
+      "19": {
+        "CardChampion": 10,
+        "CardCommon": 4800,
+        "CardEpic": 120,
+        "CardLegendary": 13,
+        "CardRare": 960,
+        "WildcardChampion": 5,
+        "WildcardCommon": 2500,
+        "WildcardEpic": 70,
+        "WildcardLegendary": 9,
+        "WildcardRare": 550
+      },
+      "22": {
+        "CardChampion": 11,
+        "CardCommon": 5400,
+        "CardEpic": 135,
+        "CardLegendary": 14,
+        "CardRare": 1080,
+        "WildcardChampion": 8,
+        "WildcardCommon": 3500,
+        "WildcardEpic": 100,
+        "WildcardLegendary": 12,
+        "WildcardRare": 750
+      },
+      "25": {
+        "CardChampion": 12,
+        "CardCommon": 6000,
+        "CardEpic": 150,
+        "CardLegendary": 16,
+        "CardRare": 1200,
+        "WildcardChampion": 11,
+        "WildcardCommon": 5500,
+        "WildcardEpic": 130,
+        "WildcardLegendary": 14,
+        "WildcardRare": 1000
+      },
+      "28": {
+        "CardChampion": 15,
+        "CardCommon": 7500,
+        "CardEpic": 180,
+        "CardLegendary": 20,
+        "CardRare": 1400,
+        "WildcardChampion": 15,
+        "WildcardCommon": 7500,
+        "WildcardEpic": 180,
+        "WildcardLegendary": 20,
+        "WildcardRare": 1400
+      }
+    },
+    "Common": {
+      "0": {
+        "Gold": 50
+      },
+      "1": {
+        "CardCommon": 2,
+        "CardRare": 1,
+        "Gold": 50
+      },
+      "2": {
+        "CardCommon": 2,
+        "CardRare": 1,
+        "Gold": 75
+      },
+      "3": {
+        "CardCommon": 3,
+        "CardRare": 1,
+        "Gold": 100
+      },
+      "4": {
+        "CardCommon": 4,
+        "CardRare": 1,
+        "Gold": 125
+      },
+      "5": {
+        "CardCommon": 5,
+        "CardRare": 1,
+        "Gold": 150
+      },
+      "6": {
+        "CardCommon": 6,
+        "CardRare": 1,
+        "Gold": 200
+      },
+      "7": {
+        "CardCommon": 8,
+        "CardRare": 2,
+        "Gold": 250
+      },
+      "8": {
+        "CardCommon": 10,
+        "CardRare": 2,
+        "Gold": 325
+      },
+      "9": {
+        "CardCommon": 13,
+        "CardRare": 3,
+        "Gold": 400
+      },
+      "11": {
+        "CardCommon": 16,
+        "CardRare": 3,
+        "Gold": 500
+      },
+      "13": {
+        "CardCommon": 19,
+        "CardRare": 4,
+        "Gold": 600
+      },
+      "16": {
+        "CardCommon": 22,
+        "CardRare": 4,
+        "Gold": 700
+      },
+      "19": {
+        "CardCommon": 25,
+        "CardRare": 5,
+        "Gold": 800
+      },
+      "22": {
+        "CardCommon": 28,
+        "CardRare": 6,
+        "Gold": 900
+      },
+      "25": {
+        "CardCommon": 31,
+        "CardRare": 6,
+        "Gold": 1000
+      },
+      "28": {
+        "CardCommon": 34,
+        "CardRare": 7,
+        "Gold": 1100
+      }
+    },
+    "Epic": {
+      "0": {
+        "Gold": 800
+      },
+      "1": {
+        "CardCommon": 25,
+        "CardRare": 5,
+        "Gold": 800
+      },
+      "2": {
+        "CardCommon": 38,
+        "CardRare": 8,
+        "Gold": 1200
+      },
+      "3": {
+        "CardCommon": 50,
+        "CardRare": 10,
+        "Gold": 1600
+      },
+      "4": {
+        "CardCommon": 63,
+        "CardRare": 13,
+        "Gold": 2000
+      },
+      "5": {
+        "CardCommon": 75,
+        "CardRare": 15,
+        "Gold": 2400
+      },
+      "6": {
+        "CardCommon": 100,
+        "CardEpic": 2,
+        "CardRare": 20,
+        "Gold": 3200
+      },
+      "7": {
+        "CardCommon": 125,
+        "CardEpic": 3,
+        "CardRare": 25,
+        "Gold": 4000
+      },
+      "8": {
+        "CardCommon": 163,
+        "CardEpic": 4,
+        "CardRare": 33,
+        "Gold": 5200
+      },
+      "9": {
+        "CardCommon": 200,
+        "CardEpic": 5,
+        "CardRare": 40,
+        "Gold": 6400
+      },
+      "11": {
+        "CardCommon": 250,
+        "CardEpic": 6,
+        "CardLegendary": 1,
+        "CardRare": 50,
+        "Gold": 8000
+      },
+      "13": {
+        "CardCommon": 300,
+        "CardEpic": 8,
+        "CardLegendary": 1,
+        "CardRare": 60,
+        "Gold": 9600
+      },
+      "16": {
+        "CardChampion": 1,
+        "CardCommon": 350,
+        "CardEpic": 9,
+        "CardLegendary": 1,
+        "CardRare": 70,
+        "Gold": 11200
+      },
+      "19": {
+        "CardChampion": 1,
+        "CardCommon": 400,
+        "CardEpic": 10,
+        "CardLegendary": 1,
+        "CardRare": 80,
+        "Gold": 12800
+      },
+      "22": {
+        "CardChampion": 1,
+        "CardCommon": 450,
+        "CardEpic": 11,
+        "CardLegendary": 1,
+        "CardRare": 90,
+        "Gold": 14400
+      },
+      "25": {
+        "CardChampion": 1,
+        "CardCommon": 500,
+        "CardEpic": 13,
+        "CardLegendary": 1,
+        "CardRare": 100,
+        "Gold": 16000
+      },
+      "28": {
+        "CardChampion": 1,
+        "CardCommon": 550,
+        "CardEpic": 14,
+        "CardLegendary": 2,
+        "CardRare": 110,
+        "Gold": 17600
+      }
+    },
+    "Legendary": {
+      "0": {
+        "Gold": 3200
+      },
+      "1": {
+        "CardCommon": 100,
+        "CardRare": 20
+      },
+      "2": {
+        "CardCommon": 150,
+        "CardRare": 30,
+        "WildcardCommon": 50,
+        "WildcardRare": 10
+      },
+      "3": {
+        "CardCommon": 200,
+        "CardRare": 40,
+        "WildcardCommon": 67,
+        "WildcardRare": 13
+      },
+      "4": {
+        "CardCommon": 250,
+        "CardRare": 50,
+        "WildcardCommon": 83,
+        "WildcardRare": 17
+      },
+      "5": {
+        "CardCommon": 300,
+        "CardRare": 60,
+        "WildcardCommon": 100,
+        "WildcardRare": 20
+      },
+      "6": {
+        "CardCommon": 400,
+        "CardEpic": 10,
+        "CardRare": 80,
+        "WildcardCommon": 135,
+        "WildcardEpic": 3,
+        "WildcardRare": 27
+      },
+      "7": {
+        "CardCommon": 500,
+        "CardEpic": 13,
+        "CardRare": 100,
+        "WildcardCommon": 165,
+        "WildcardEpic": 4,
+        "WildcardRare": 33
+      },
+      "8": {
+        "CardCommon": 650,
+        "CardEpic": 16,
+        "CardRare": 130,
+        "WildcardCommon": 215,
+        "WildcardEpic": 5,
+        "WildcardRare": 43
+      },
+      "9": {
+        "CardCommon": 800,
+        "CardEpic": 20,
+        "CardRare": 160,
+        "WildcardCommon": 265,
+        "WildcardEpic": 7,
+        "WildcardRare": 53
+      },
+      "11": {
+        "CardCommon": 1000,
+        "CardEpic": 25,
+        "CardLegendary": 3,
+        "CardRare": 200,
+        "WildcardCommon": 335,
+        "WildcardEpic": 8,
+        "WildcardLegendary": 1,
+        "WildcardRare": 67
+      },
+      "13": {
+        "CardCommon": 1200,
+        "CardEpic": 30,
+        "CardLegendary": 3,
+        "CardRare": 240,
+        "WildcardCommon": 400,
+        "WildcardEpic": 10,
+        "WildcardLegendary": 1,
+        "WildcardRare": 80
+      },
+      "16": {
+        "CardChampion": 3,
+        "CardCommon": 1400,
+        "CardEpic": 35,
+        "CardLegendary": 4,
+        "CardRare": 280,
+        "WildcardChampion": 1,
+        "WildcardCommon": 465,
+        "WildcardEpic": 12,
+        "WildcardLegendary": 1,
+        "WildcardRare": 93
+      },
+      "19": {
+        "CardChampion": 3,
+        "CardCommon": 1600,
+        "CardEpic": 40,
+        "CardLegendary": 4,
+        "CardRare": 320,
+        "WildcardChampion": 1,
+        "WildcardCommon": 535,
+        "WildcardEpic": 13,
+        "WildcardLegendary": 1,
+        "WildcardRare": 107
+      },
+      "22": {
+        "CardChampion": 4,
+        "CardCommon": 1800,
+        "CardEpic": 45,
+        "CardLegendary": 5,
+        "CardRare": 360,
+        "WildcardChampion": 1,
+        "WildcardCommon": 600,
+        "WildcardEpic": 15,
+        "WildcardLegendary": 2,
+        "WildcardRare": 120
+      },
+      "25": {
+        "CardChampion": 4,
+        "CardCommon": 2000,
+        "CardEpic": 50,
+        "CardLegendary": 5,
+        "CardRare": 400,
+        "WildcardChampion": 1,
+        "WildcardCommon": 665,
+        "WildcardEpic": 17,
+        "WildcardLegendary": 2,
+        "WildcardRare": 133
+      },
+      "28": {
+        "CardChampion": 4,
+        "CardCommon": 2200,
+        "CardEpic": 55,
+        "CardLegendary": 6,
+        "CardRare": 440,
+        "WildcardChampion": 1,
+        "WildcardCommon": 735,
+        "WildcardEpic": 18,
+        "WildcardLegendary": 2,
+        "WildcardRare": 147
+      }
+    },
+    "Rare": {
+      "0": {
+        "Gold": 200
+      },
+      "1": {
+        "CardCommon": 6,
+        "CardRare": 2,
+        "Gold": 200
+      },
+      "2": {
+        "CardCommon": 9,
+        "CardRare": 2,
+        "Gold": 300
+      },
+      "3": {
+        "CardCommon": 12,
+        "CardRare": 2,
+        "Gold": 400
+      },
+      "4": {
+        "CardCommon": 16,
+        "CardRare": 3,
+        "Gold": 500
+      },
+      "5": {
+        "CardCommon": 19,
+        "CardRare": 4,
+        "Gold": 600
+      },
+      "6": {
+        "CardCommon": 25,
+        "CardEpic": 1,
+        "CardRare": 5,
+        "Gold": 800
+      },
+      "7": {
+        "CardCommon": 31,
+        "CardEpic": 1,
+        "CardRare": 6,
+        "Gold": 1000
+      },
+      "8": {
+        "CardCommon": 40,
+        "CardEpic": 1,
+        "CardRare": 8,
+        "Gold": 1300
+      },
+      "9": {
+        "CardCommon": 50,
+        "CardEpic": 1,
+        "CardRare": 10,
+        "Gold": 1600
+      },
+      "11": {
+        "CardCommon": 62,
+        "CardEpic": 2,
+        "CardRare": 12,
+        "Gold": 2000
+      },
+      "13": {
+        "CardCommon": 75,
+        "CardEpic": 2,
+        "CardRare": 15,
+        "Gold": 2400
+      },
+      "16": {
+        "CardCommon": 88,
+        "CardEpic": 2,
+        "CardRare": 18,
+        "Gold": 2800
+      },
+      "19": {
+        "CardCommon": 100,
+        "CardEpic": 3,
+        "CardRare": 20,
+        "Gold": 3200
+      },
+      "22": {
+        "CardCommon": 112,
+        "CardEpic": 3,
+        "CardRare": 23,
+        "Gold": 3600
+      },
+      "25": {
+        "CardCommon": 125,
+        "CardEpic": 3,
+        "CardRare": 25,
+        "Gold": 4000
+      },
+      "28": {
+        "CardCommon": 138,
+        "CardEpic": 3,
+        "CardRare": 28,
+        "Gold": 4400
+      }
+    }
+  },
+  "drops": {
+    "ChampionChest": {
+      "chances": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "count": 0,
+      "fixed": true,
+      "gold": 0,
+      "high": 0,
+      "stacks": 0
+    },
+    "FreeNoUnlock": {
+      "chances": [
+        12000,
+        7500,
+        375,
+        7
+      ],
+      "count": 3,
+      "fixed": false,
+      "gold": 7,
+      "high": 8,
+      "stacks": 3
+    },
+    "Giant": {
+      "chances": [
+        4000,
+        2400,
+        90,
+        6
+      ],
+      "count": 65,
+      "fixed": false,
+      "gold": 20,
+      "high": 20,
+      "stacks": 5
+    },
+    "Gold": {
+      "chances": [
+        2600,
+        1300,
+        65,
+        6
+      ],
+      "count": 14,
+      "fixed": false,
+      "gold": 15,
+      "high": 20,
+      "stacks": 4
+    },
+    "Legendary_Arena14": {
+      "chances": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "count": 1,
+      "fixed": true,
+      "gold": 0,
+      "high": 0,
+      "stacks": 1
+    },
+    "Legendary_Arena_Electric": {
+      "chances": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "count": 1,
+      "fixed": true,
+      "gold": 0,
+      "high": 0,
+      "stacks": 1
+    },
+    "Magic": {
+      "chances": [
+        1400,
+        700,
+        35,
+        6
+      ],
+      "count": 42,
+      "fixed": false,
+      "gold": 20,
+      "high": 20,
+      "stacks": 8
+    },
+    "Shop_Large_Legendary_Arena_T": {
+      "chances": [
+        0,
+        400,
+        15,
+        5
+      ],
+      "count": 350,
+      "fixed": true,
+      "gold": 36,
+      "high": 36,
+      "stacks": 8
+    },
+    "Shop_Small_1_Arena13": {
+      "chances": [
+        2000,
+        1000,
+        50,
+        6
+      ],
+      "count": 235,
+      "fixed": true,
+      "gold": 15,
+      "high": 15,
+      "stacks": 4
+    },
+    "Shop_Small_1_Arena_L": {
+      "chances": [
+        2000,
+        1000,
+        50,
+        6
+      ],
+      "count": 190,
+      "fixed": true,
+      "gold": 15,
+      "high": 15,
+      "stacks": 4
+    },
+    "Shop_Small_1_Arena_L10": {
+      "chances": [
+        2000,
+        1000,
+        50,
+        6
+      ],
+      "count": 310,
+      "fixed": true,
+      "gold": 15,
+      "high": 15,
+      "stacks": 4
+    },
+    "Shop_Small_1_Arena_L5": {
+      "chances": [
+        2000,
+        1000,
+        50,
+        6
+      ],
+      "count": 285,
+      "fixed": true,
+      "gold": 15,
+      "high": 15,
+      "stacks": 4
+    },
+    "Shop_Small_1_Arena_L9": {
+      "chances": [
+        2000,
+        1000,
+        50,
+        6
+      ],
+      "count": 305,
+      "fixed": true,
+      "gold": 15,
+      "high": 15,
+      "stacks": 4
+    },
+    "SilverNoUnlock": {
+      "chances": [
+        15000,
+        10000,
+        500,
+        9
+      ],
+      "count": 4,
+      "fixed": false,
+      "gold": 21,
+      "high": 24,
+      "stacks": 3
+    },
+    "Star": {
+      "chances": [
+        2000,
+        1000,
+        50,
+        6
+      ],
+      "count": 32,
+      "fixed": false,
+      "gold": 15,
+      "high": 15,
+      "stacks": 5
+    },
+    "Super": {
+      "chances": [
+        1400,
+        700,
+        35,
+        6
+      ],
+      "count": 90,
+      "fixed": false,
+      "gold": 15,
+      "high": 15,
+      "stacks": 8
+    },
+    "SuperLightning": {
+      "chances": [
+        2000,
+        1000,
+        50,
+        6
+      ],
+      "count": 90,
+      "fixed": false,
+      "gold": 15,
+      "high": 15,
+      "stacks": 8
+    }
+  },
+  "gems": 100,
+  "rewards": [
+    {
+      "alt": "spear-goblins",
+      "amount": 20,
+      "at": 50,
+      "key": "goblins",
+      "kind": "card"
+    },
+    {
+      "alt": "goblin-hut",
+      "amount": 6,
+      "at": 125,
+      "key": "goblin-cage",
+      "kind": "card"
+    },
+    {
+      "alt": "minions",
+      "amount": 20,
+      "at": 175,
+      "key": "knight",
+      "kind": "card"
+    },
+    {
+      "alt": "mini-pekka",
+      "amount": 8,
+      "at": 225,
+      "key": "musketeer",
+      "kind": "card"
+    },
+    {
+      "alt": "arrows",
+      "amount": 40,
+      "at": 275,
+      "key": "archers",
+      "kind": "card"
+    },
+    {
+      "alt": "bomber",
+      "amount": 50,
+      "at": 325,
+      "key": "skeletons",
+      "kind": "card"
+    },
+    {
+      "alt": "valkyrie",
+      "amount": 10,
+      "at": 425,
+      "key": "tombstone",
+      "kind": "card"
+    },
+    {
+      "alt": "minions",
+      "amount": 100,
+      "at": 525,
+      "key": "archers",
+      "kind": "card"
+    },
+    {
+      "alt": "fireball",
+      "amount": 10,
+      "at": 575,
+      "key": "giant",
+      "kind": "card"
+    },
+    {
+      "alt": "cannon",
+      "amount": 100,
+      "at": 625,
+      "key": "barbarians",
+      "kind": "card"
+    },
+    {
+      "alt": "mega-minion",
+      "amount": 25,
+      "at": 750,
+      "key": "battle-ram",
+      "kind": "card"
+    },
+    {
+      "alt": "arrows",
+      "amount": 120,
+      "at": 800,
+      "key": "knight",
+      "kind": "card"
+    },
+    {
+      "alt": "goblin-hut",
+      "amount": 40,
+      "at": 900,
+      "key": "goblin-cage",
+      "kind": "card"
+    },
+    {
+      "alt": "bomber",
+      "amount": 150,
+      "at": 950,
+      "key": "skeletons",
+      "kind": "card"
+    },
+    {
+      "alt": "inferno-tower",
+      "amount": 40,
+      "at": 1025,
+      "key": "bomb-tower",
+      "kind": "card"
+    },
+    {
+      "alt": "",
+      "amount": 45,
+      "at": 1125,
+      "key": "wizard",
+      "kind": "card"
+    },
+    {
+      "alt": "",
+      "amount": 200,
+      "at": 1175,
+      "key": "skeleton-dragons",
+      "kind": "card"
+    },
+    {
+      "alt": "electro-spirit",
+      "amount": 300,
+      "at": 1225,
+      "key": "fire-spirits",
+      "kind": "card"
+    },
+    {
+      "alt": "bats",
+      "amount": 300,
+      "at": 1325,
+      "key": "zap",
+      "kind": "card"
+    },
+    {
+      "alt": "",
+      "amount": 50,
+      "at": 1425,
+      "key": "rocket",
+      "kind": "card"
+    },
+    {
+      "alt": "cannon",
+      "amount": 300,
+      "at": 1475,
+      "key": "mortar",
+      "kind": "card"
+    },
+    {
+      "alt": "flying-machine",
+      "amount": 50,
+      "at": 1525,
+      "key": "hog-rider",
+      "kind": "card"
+    },
+    {
+      "alt": "baby-dragon",
+      "amount": 3,
+      "at": 1625,
+      "key": "pekka",
+      "kind": "card"
+    },
+    {
+      "alt": "witch",
+      "amount": 3,
+      "at": 1750,
+      "key": "skeleton-army",
+      "kind": "card"
+    },
+    {
+      "alt": "baby-dragon",
+      "amount": 3,
+      "at": 1800,
+      "key": "pekka",
+      "kind": "card"
+    },
+    {
+      "alt": "guards",
+      "amount": 5,
+      "at": 1850,
+      "key": "goblin-barrel",
+      "kind": "card"
+    },
+    {
+      "alt": "witch",
+      "amount": 3,
+      "at": 1950,
+      "key": "skeleton-army",
+      "kind": "card"
+    },
+    {
+      "alt": "royal-recruits",
+      "amount": 300,
+      "at": 2025,
+      "key": "royal-giant",
+      "kind": "card"
+    },
+    {
+      "alt": "",
+      "amount": 10,
+      "at": 2100,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "alt": "royal-hogs",
+      "amount": 60,
+      "at": 2150,
+      "key": "three-musketeers",
+      "kind": "card"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 2200,
+      "key": "Happy Knight",
+      "kind": "emote"
+    },
+    {
+      "alt": "",
+      "amount": 3,
+      "at": 2250,
+      "key": "archers",
+      "kind": "shards"
+    },
+    {
+      "alt": "giant-snowball",
+      "amount": 300,
+      "at": 2325,
+      "key": "ice-spirit",
+      "kind": "card"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 2400,
+      "key": "Giant",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 150,
+      "at": 2450,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "alt": "lightning",
+      "amount": 6,
+      "at": 2550,
+      "key": "freeze",
+      "kind": "card"
+    },
+    {
+      "alt": "",
+      "amount": 50,
+      "at": 2625,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 2700,
+      "key": "Gold",
+      "kind": "chest"
+    },
+    {
+      "alt": "barbarian-hut",
+      "amount": 70,
+      "at": 2750,
+      "key": "dart-goblin",
+      "kind": "card"
+    },
+    {
+      "alt": "poison",
+      "amount": 8,
+      "at": 2850,
+      "key": "goblin-giant",
+      "kind": "card"
+    },
+    {
+      "alt": "",
+      "amount": 150,
+      "at": 2900,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "alt": "",
+      "amount": 3,
+      "at": 2950,
+      "key": "archers",
+      "kind": "shards"
+    },
+    {
+      "alt": "minion-horde",
+      "amount": 400,
+      "at": 3025,
+      "key": "elite-barbarians",
+      "kind": "card"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 3100,
+      "key": "Shop_Small_1_Arena_L",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 10,
+      "at": 3150,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "alt": "hunter",
+      "amount": 12,
+      "at": 3250,
+      "key": "golem",
+      "kind": "card"
+    },
+    {
+      "alt": "",
+      "amount": 2,
+      "at": 3350,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "alt": "",
+      "amount": 150,
+      "at": 3425,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 3500,
+      "key": "Legendary_Arena_Electric",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 3550,
+      "key": "Giant",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 3650,
+      "key": "Legendary_Arena_Electric",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 3750,
+      "key": "Legendary_Arena_Electric",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 50,
+      "at": 3825,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "alt": "electro-dragon",
+      "amount": 15,
+      "at": 3950,
+      "key": "wall-breakers",
+      "kind": "card"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 4000,
+      "key": "Clap",
+      "kind": "emote"
+    },
+    {
+      "alt": "",
+      "amount": 150,
+      "at": 4050,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 4150,
+      "key": "Shop_Large_Legendary_Arena_T",
+      "kind": "chest"
+    },
+    {
+      "alt": "rascals",
+      "amount": 600,
+      "at": 4225,
+      "key": "firecracker",
+      "kind": "card"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 4300,
+      "key": "Shop_Small_1_Arena13",
+      "kind": "chest"
+    },
+    {
+      "alt": "electro-giant",
+      "amount": 20,
+      "at": 4400,
+      "key": "bowler",
+      "kind": "card"
+    },
+    {
+      "alt": "",
+      "amount": 5,
+      "at": 4500,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 4550,
+      "key": "Giant",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 100,
+      "at": 4625,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 4700,
+      "key": "Firecracker Kisses",
+      "kind": "emote"
+    },
+    {
+      "alt": "executioner",
+      "amount": 20,
+      "at": 4800,
+      "key": "goblin-drill",
+      "kind": "card"
+    },
+    {
+      "alt": "",
+      "amount": 150,
+      "at": 4850,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 4900,
+      "key": "Legendary_Arena14",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 4950,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "alt": "goblin-curse",
+      "amount": 20,
+      "at": 5025,
+      "key": "rage",
+      "kind": "card"
+    },
+    {
+      "alt": "",
+      "amount": 25,
+      "at": 5150,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "alt": "mirror",
+      "amount": 20,
+      "at": 5225,
+      "key": "clone",
+      "kind": "card"
+    },
+    {
+      "alt": "",
+      "amount": 150,
+      "at": 5375,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 5450,
+      "key": "SuperLightning",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 800,
+      "at": 5525,
+      "key": "royal-delivery",
+      "kind": "card"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 5675,
+      "key": "ChampionChest",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 5750,
+      "key": "Giant",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 5900,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "alt": "",
+      "amount": 3,
+      "at": 5975,
+      "key": "barbarians",
+      "kind": "shards"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 6050,
+      "key": "Giant",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 6100,
+      "key": "ChampionChest",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 200,
+      "at": 6150,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "alt": "",
+      "amount": 25,
+      "at": 6300,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 6375,
+      "key": "Magic",
+      "kind": "chest"
+    },
+    {
+      "alt": "mother-witch",
+      "amount": 4,
+      "at": 6450,
+      "key": "night-witch",
+      "kind": "card"
+    },
+    {
+      "alt": "",
+      "amount": 5,
+      "at": 6525,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 6675,
+      "key": "ChampionChest",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 200,
+      "at": 6750,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "alt": "elixir-golem",
+      "amount": 300,
+      "at": 6900,
+      "key": "elixir-collector",
+      "kind": "card"
+    },
+    {
+      "alt": "",
+      "amount": 3,
+      "at": 6975,
+      "key": "barbarians",
+      "kind": "shards"
+    },
+    {
+      "alt": "",
+      "amount": 200,
+      "at": 7050,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 7100,
+      "key": "ChampionChest",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 7150,
+      "key": "Giant",
+      "kind": "chest"
+    },
+    {
+      "alt": "void",
+      "amount": 40,
+      "at": 7300,
+      "key": "tornado",
+      "kind": "card"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 7375,
+      "key": "Shop_Small_1_Arena_L5",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 200,
+      "at": 7450,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 7525,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 7600,
+      "key": "Giant",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 7750,
+      "key": "Champion",
+      "kind": "wild"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 7825,
+      "key": "Giant",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 7975,
+      "key": "SuperLightning",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 8050,
+      "key": "Giant",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 8175,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "alt": "",
+      "amount": 200,
+      "at": 8250,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "alt": "",
+      "amount": 10,
+      "at": 8325,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 8475,
+      "key": "Magic",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 8550,
+      "key": "Giant",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 8675,
+      "key": "Champion",
+      "kind": "wild"
+    },
+    {
+      "alt": "",
+      "amount": 200,
+      "at": 8750,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 8825,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 8975,
+      "key": "SuperLightning",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 9050,
+      "key": "Giant",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 9175,
+      "key": "Shop_Small_1_Arena_L9",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 200,
+      "at": 9250,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 9400,
+      "key": "Giant",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 9475,
+      "key": "Magic",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 9550,
+      "key": "Giant",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 9675,
+      "key": "Shop_Small_1_Arena_L10",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 9750,
+      "key": "Giant",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 300,
+      "at": 9900,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 9950,
+      "key": "Super",
+      "kind": "chest"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 10050,
+      "key": "Basic_Lucky_Chest",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 10175,
+      "key": "Non_Max_Level_Lucky_Chest_1Star",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 200,
+      "at": 10250,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 10325,
+      "key": "Basic_Lucky_Chest",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 10475,
+      "key": "Non_Max_Level_Lucky_Chest_3Star",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 10525,
+      "key": "Basic_Lucky_Chest",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 10675,
+      "key": "Non_Max_Level_Lucky_Chest_1Star",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 200,
+      "at": 10750,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 10900,
+      "key": "Basic_Lucky_Chest",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 10975,
+      "key": "Non_Max_Level_Lucky_Chest_3Star",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 11025,
+      "key": "Basic_Lucky_Chest",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 11175,
+      "key": "Non_Max_Level_Lucky_Chest_1Star",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 200,
+      "at": 11250,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 11325,
+      "key": "Basic_Lucky_Chest",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 11475,
+      "key": "Non_Max_Level_Lucky_Chest_3Star",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 11525,
+      "key": "Basic_Lucky_Chest",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 11675,
+      "key": "Max_Level_Lucky_Chest_1Star",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 11750,
+      "key": "Basic_Lucky_Chest",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 200,
+      "at": 11900,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 11975,
+      "key": "Max_Level_Lucky_Chest_5Star",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 12025,
+      "key": "Basic_Lucky_Chest",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 200,
+      "at": 12175,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "alt": "",
+      "amount": 200,
+      "at": 12250,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "alt": "",
+      "amount": 35,
+      "at": 12325,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 12475,
+      "key": "Max_Level_Lucky_Chest_3Star",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 12525,
+      "key": "Basic_Lucky_Chest",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 200,
+      "at": 12675,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "alt": "",
+      "amount": 200,
+      "at": 12750,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "alt": "",
+      "amount": 35,
+      "at": 12825,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 12900,
+      "key": "Basic_Lucky_Chest",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 12975,
+      "key": "EVO_Shard_5Star",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 13025,
+      "key": "Basic_Lucky_Chest",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 200,
+      "at": 13175,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "alt": "",
+      "amount": 200,
+      "at": 13250,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "alt": "",
+      "amount": 35,
+      "at": 13325,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 13475,
+      "key": "Max_Level_Lucky_Chest_3Star",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 13525,
+      "key": "Basic_Lucky_Chest",
+      "kind": "box"
+    },
+    {
+      "alt": "",
+      "amount": 200,
+      "at": 13675,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "alt": "",
+      "amount": 200,
+      "at": 13750,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "alt": "",
+      "amount": 35,
+      "at": 13825,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "alt": "",
+      "amount": 1,
+      "at": 13975,
+      "key": "Max_Level_Lucky_Chest_5Star",
+      "kind": "box"
+    }
+  ],
+  "rolls": {
+    "Basic_Lucky_Chest": {
+      "chances": [
+        32,
+        30,
+        45,
+        0
+      ],
+      "spins": 3,
+      "tiers": [
+        "Common",
+        "Rare",
+        "Epic",
+        "Legendary"
+      ]
+    },
+    "EVO_Shard_5Star": {
+      "chances": [
+        0
+      ],
+      "spins": 1,
+      "tiers": [
+        "EVO_Shard_5Star"
+      ]
+    },
+    "Max_Level_Lucky_Chest_1Star": {
+      "chances": [
+        25,
+        24,
+        26,
+        65,
+        0
+      ],
+      "spins": 4,
+      "tiers": [
+        "Common",
+        "Rare",
+        "Epic",
+        "Legendary",
+        "Champion"
+      ]
+    },
+    "Max_Level_Lucky_Chest_3Star": {
+      "chances": [
+        20,
+        2,
+        0
+      ],
+      "spins": 4,
+      "tiers": [
+        "Epic",
+        "Legendary",
+        "Champion"
+      ]
+    },
+    "Max_Level_Lucky_Chest_5Star": {
+      "chances": [
+        0
+      ],
+      "spins": 1,
+      "tiers": [
+        "Champion"
+      ]
+    },
+    "Non_Max_Level_Lucky_Chest_1Star": {
+      "chances": [
+        25,
+        24,
+        26,
+        65,
+        0
+      ],
+      "spins": 4,
+      "tiers": [
+        "Common",
+        "Rare",
+        "Epic",
+        "Legendary",
+        "Champion"
+      ]
+    },
+    "Non_Max_Level_Lucky_Chest_3Star": {
+      "chances": [
+        20,
+        2,
+        0
+      ],
+      "spins": 4,
+      "tiers": [
+        "Epic",
+        "Legendary",
+        "Champion"
+      ]
+    }
+  },
+  "shardPool": [
+    "cannon",
+    "mortar",
+    "tesla",
+    "furnace",
+    "goblin-cage",
+    "goblin-drill",
+    "knight",
+    "archers",
+    "pekka",
+    "witch",
+    "barbarians",
+    "skeletons",
+    "valkyrie",
+    "skeleton-army",
+    "bomber",
+    "musketeer",
+    "baby-dragon",
+    "wizard",
+    "royal-giant",
+    "ice-spirit",
+    "lumberjack",
+    "battle-ram",
+    "inferno-dragon",
+    "dart-goblin",
+    "hunter",
+    "executioner",
+    "royal-recruits",
+    "bats",
+    "royal-ghost",
+    "mega-knight",
+    "skeleton-barrel",
+    "wall-breakers",
+    "royal-hogs",
+    "goblin-giant",
+    "electro-dragon",
+    "firecracker",
+    "goblin-barrel",
+    "zap",
+    "giant-snowball",
+    "minion-horde",
+    "princess",
+    "elite-barbarians",
+    "electro-giant",
+    "giant",
+    "mirror",
+    "archer-queen"
+  ],
+  "tasks": {
+    "archer-queen": [
+      3,
+      1000
+    ],
+    "archers": [
+      3,
+      1000
+    ],
+    "arrows": [
+      3,
+      1000
+    ],
+    "baby-dragon": [
+      3,
+      1000
+    ],
+    "balloon": [
+      3,
+      1000
+    ],
+    "bandit": [
+      3,
+      1000
+    ],
+    "barbarian-barrel": [
+      3,
+      1000
+    ],
+    "barbarian-hut": [
+      3,
+      1000
+    ],
+    "barbarian-king": [
+      3,
+      1000
+    ],
+    "barbarians": [
+      3,
+      1000
+    ],
+    "bats": [
+      3,
+      1000
+    ],
+    "battle-healer": [
+      3,
+      1000
+    ],
+    "battle-ram": [
+      3,
+      1000
+    ],
+    "berserker": [
+      3,
+      1000
+    ],
+    "bomb-tower": [
+      3,
+      1000
+    ],
+    "bomber": [
+      3,
+      1000
+    ],
+    "boss-bandit": [
+      3,
+      1000
+    ],
+    "bowler": [
+      3,
+      1000
+    ],
+    "cannon": [
+      3,
+      1000
+    ],
+    "cannon-cart": [
+      3,
+      1000
+    ],
+    "clone": [
+      3,
+      1000
+    ],
+    "dark-prince": [
+      3,
+      1000
+    ],
+    "dart-goblin": [
+      3,
+      1000
+    ],
+    "earthquake": [
+      3,
+      1000
+    ],
+    "electro-dragon": [
+      3,
+      1000
+    ],
+    "electro-giant": [
+      3,
+      1000
+    ],
+    "electro-spirit": [
+      3,
+      1000
+    ],
+    "electro-wizard": [
+      3,
+      1000
+    ],
+    "elite-barbarians": [
+      3,
+      1000
+    ],
+    "elixir-collector": [
+      3,
+      1000
+    ],
+    "elixir-golem": [
+      3,
+      1000
+    ],
+    "executioner": [
+      3,
+      1000
+    ],
+    "fire-spirits": [
+      3,
+      1000
+    ],
+    "fireball": [
+      3,
+      1000
+    ],
+    "firecracker": [
+      3,
+      1000
+    ],
+    "fisherman": [
+      3,
+      1000
+    ],
+    "flying-machine": [
+      3,
+      1000
+    ],
+    "freeze": [
+      3,
+      1000
+    ],
+    "furnace": [
+      3,
+      1000
+    ],
+    "giant": [
+      3,
+      1000
+    ],
+    "giant-skeleton": [
+      3,
+      1000
+    ],
+    "giant-snowball": [
+      3,
+      1000
+    ],
+    "goblin-barrel": [
+      3,
+      1000
+    ],
+    "goblin-cage": [
+      3,
+      1000
+    ],
+    "goblin-curse": [
+      3,
+      1000
+    ],
+    "goblin-demolisher": [
+      3,
+      1000
+    ],
+    "goblin-drill": [
+      3,
+      1000
+    ],
+    "goblin-gang": [
+      3,
+      1000
+    ],
+    "goblin-giant": [
+      3,
+      1000
+    ],
+    "goblin-hut": [
+      3,
+      1000
+    ],
+    "goblin-machine": [
+      3,
+      1000
+    ],
+    "goblins": [
+      3,
+      1000
+    ],
+    "goblinstein": [
+      3,
+      1000
+    ],
+    "golden-knight": [
+      3,
+      1000
+    ],
+    "golem": [
+      3,
+      1000
+    ],
+    "graveyard": [
+      3,
+      1000
+    ],
+    "guards": [
+      3,
+      1000
+    ],
+    "heal": [
+      3,
+      1000
+    ],
+    "hog-rider": [
+      3,
+      1000
+    ],
+    "hunter": [
+      3,
+      1000
+    ],
+    "ice-golem": [
+      3,
+      1000
+    ],
+    "ice-spirit": [
+      3,
+      1000
+    ],
+    "ice-wizard": [
+      3,
+      1000
+    ],
+    "inferno-dragon": [
+      3,
+      1000
+    ],
+    "inferno-tower": [
+      3,
+      1000
+    ],
+    "knight": [
+      3,
+      1000
+    ],
+    "lava-hound": [
+      3,
+      1000
+    ],
+    "lightning": [
+      3,
+      1000
+    ],
+    "little-prince": [
+      3,
+      1000
+    ],
+    "log": [
+      3,
+      1000
+    ],
+    "lumberjack": [
+      3,
+      1000
+    ],
+    "magic-archer": [
+      3,
+      1000
+    ],
+    "mega-knight": [
+      3,
+      1000
+    ],
+    "mega-minion": [
+      3,
+      1000
+    ],
+    "mighty-miner": [
+      3,
+      1000
+    ],
+    "miner": [
+      3,
+      1000
+    ],
+    "mini-pekka": [
+      3,
+      1000
+    ],
+    "minion-giant": [
+      3,
+      1000
+    ],
+    "minion-horde": [
+      3,
+      1000
+    ],
+    "minions": [
+      3,
+      1000
+    ],
+    "mirror": [
+      3,
+      1000
+    ],
+    "monk": [
+      3,
+      1000
+    ],
+    "mortar": [
+      3,
+      1000
+    ],
+    "mother-witch": [
+      3,
+      1000
+    ],
+    "musketeer": [
+      3,
+      1000
+    ],
+    "night-witch": [
+      3,
+      1000
+    ],
+    "pekka": [
+      3,
+      1000
+    ],
+    "phoenix": [
+      3,
+      1000
+    ],
+    "poison": [
+      3,
+      1000
+    ],
+    "prince": [
+      3,
+      1000
+    ],
+    "princess": [
+      3,
+      1000
+    ],
+    "rage": [
+      3,
+      1000
+    ],
+    "ram-rider": [
+      3,
+      1000
+    ],
+    "rascals": [
+      3,
+      1000
+    ],
+    "rocket": [
+      3,
+      1000
+    ],
+    "ronin": [
+      3,
+      1000
+    ],
+    "royal-delivery": [
+      3,
+      1000
+    ],
+    "royal-ghost": [
+      3,
+      1000
+    ],
+    "royal-giant": [
+      3,
+      1000
+    ],
+    "royal-hogs": [
+      3,
+      1000
+    ],
+    "royal-recruits": [
+      3,
+      1000
+    ],
+    "rune-giant": [
+      3,
+      1000
+    ],
+    "skeleton-army": [
+      3,
+      1000
+    ],
+    "skeleton-barrel": [
+      3,
+      1000
+    ],
+    "skeleton-dragons": [
+      3,
+      1000
+    ],
+    "skeleton-king": [
+      3,
+      1000
+    ],
+    "skeletons": [
+      3,
+      1000
+    ],
+    "sparky": [
+      3,
+      1000
+    ],
+    "spear-goblins": [
+      3,
+      1000
+    ],
+    "spirit-empress": [
+      3,
+      1000
+    ],
+    "suspicious-bush": [
+      3,
+      1000
+    ],
+    "tesla": [
+      3,
+      1000
+    ],
+    "three-musketeers": [
+      3,
+      1000
+    ],
+    "tombstone": [
+      3,
+      1000
+    ],
+    "tornado": [
+      3,
+      1000
+    ],
+    "valkyrie": [
+      3,
+      1000
+    ],
+    "vines": [
+      3,
+      1000
+    ],
+    "void": [
+      3,
+      1000
+    ],
+    "wall-breakers": [
+      3,
+      1000
+    ],
+    "witch": [
+      3,
+      1000
+    ],
+    "wizard": [
+      3,
+      1000
+    ],
+    "x-bow": [
+      3,
+      1000
+    ],
+    "zap": [
+      3,
+      1000
+    ],
+    "zappies": [
+      3,
+      1000
+    ]
+  },
+  "unlock": {
+    "archer-queen": 17,
+    "archers": 1,
+    "arrows": 1,
+    "baby-dragon": 6,
+    "balloon": 7,
+    "bandit": 13,
+    "barbarian-barrel": 9,
+    "barbarian-hut": 9,
+    "barbarian-king": 17,
+    "barbarians": 3,
+    "bats": 5,
+    "battle-healer": 8,
+    "battle-ram": 3,
+    "berserker": 9,
+    "bomb-tower": 4,
+    "bomber": 2,
+    "boss-bandit": 17,
+    "bowler": 13,
+    "cannon": 3,
+    "cannon-cart": 15,
+    "clone": 15,
+    "dark-prince": 7,
+    "dart-goblin": 9,
+    "earthquake": 12,
+    "electro-dragon": 12,
+    "electro-giant": 13,
+    "electro-spirit": 4,
+    "electro-wizard": 11,
+    "elite-barbarians": 10,
+    "elixir-collector": 15,
+    "elixir-golem": 14,
+    "executioner": 14,
+    "fire-spirits": 4,
+    "fireball": 1,
+    "firecracker": 12,
+    "fisherman": 15,
+    "flying-machine": 5,
+    "freeze": 8,
+    "furnace": 10,
+    "giant": 1,
+    "giant-skeleton": 8,
+    "giant-snowball": 8,
+    "goblin-barrel": 6,
+    "goblin-cage": 1,
+    "goblin-curse": 14,
+    "goblin-demolisher": 12,
+    "goblin-drill": 14,
+    "goblin-gang": 9,
+    "goblin-giant": 9,
+    "goblin-hut": 1,
+    "goblin-machine": 15,
+    "goblins": 1,
+    "goblinstein": 18,
+    "golden-knight": 16,
+    "golem": 10,
+    "graveyard": 12,
+    "guards": 6,
+    "heal": 13,
+    "hog-rider": 5,
+    "hunter": 10,
+    "ice-golem": 8,
+    "ice-spirit": 8,
+    "ice-wizard": 12,
+    "inferno-dragon": 11,
+    "inferno-tower": 4,
+    "knight": 1,
+    "lava-hound": 13,
+    "lightning": 8,
+    "little-prince": 18,
+    "log": 11,
+    "lumberjack": 14,
+    "magic-archer": 13,
+    "mega-knight": 11,
+    "mega-minion": 3,
+    "mighty-miner": 17,
+    "miner": 11,
+    "mini-pekka": 1,
+    "minion-giant": 5,
+    "minion-horde": 10,
+    "minions": 1,
+    "mirror": 15,
+    "monk": 18,
+    "mortar": 5,
+    "mother-witch": 15,
+    "musketeer": 1,
+    "night-witch": 14,
+    "pekka": 6,
+    "phoenix": 12,
+    "poison": 9,
+    "prince": 7,
+    "princess": 11,
+    "rage": 14,
+    "ram-rider": 11,
+    "rascals": 13,
+    "rocket": 5,
+    "ronin": 14,
+    "royal-delivery": 14,
+    "royal-ghost": 12,
+    "royal-giant": 7,
+    "royal-hogs": 7,
+    "royal-recruits": 7,
+    "rune-giant": 9,
+    "skeleton-army": 6,
+    "skeleton-barrel": 9,
+    "skeleton-dragons": 4,
+    "skeleton-king": 16,
+    "skeletons": 2,
+    "sparky": 11,
+    "spear-goblins": 1,
+    "spirit-empress": 15,
+    "suspicious-bush": 13,
+    "tesla": 10,
+    "three-musketeers": 7,
+    "tombstone": 2,
+    "tornado": 15,
+    "valkyrie": 2,
+    "vines": 8,
+    "void": 15,
+    "wall-breakers": 12,
+    "witch": 6,
+    "wizard": 4,
+    "x-bow": 10,
+    "zap": 5,
+    "zappies": 10
+  },
+  "upgrades": {
+    "Champion": {
+      "first": 11,
+      "steps": [
+        [
+          2,
+          25000,
+          800,
+          40000000
+        ],
+        [
+          5,
+          40000,
+          1600,
+          40000000
+        ],
+        [
+          8,
+          60000,
+          2000,
+          40000000
+        ],
+        [
+          11,
+          90000,
+          0,
+          40000000
+        ],
+        [
+          15,
+          120000,
+          0,
+          40000000
+        ]
+      ]
+    },
+    "Common": {
+      "first": 1,
+      "steps": [
+        [
+          2,
+          5,
+          4,
+          5000000
+        ],
+        [
+          4,
+          20,
+          5,
+          2500000
+        ],
+        [
+          10,
+          50,
+          6,
+          1000000
+        ],
+        [
+          20,
+          150,
+          10,
+          500000
+        ],
+        [
+          50,
+          400,
+          25,
+          200000
+        ],
+        [
+          100,
+          1000,
+          50,
+          100000
+        ],
+        [
+          200,
+          2000,
+          100,
+          50000
+        ],
+        [
+          400,
+          4000,
+          200,
+          32500
+        ],
+        [
+          800,
+          8000,
+          400,
+          36250
+        ],
+        [
+          1000,
+          15000,
+          600,
+          36000
+        ],
+        [
+          1500,
+          25000,
+          800,
+          36000
+        ],
+        [
+          2500,
+          40000,
+          1600,
+          36000
+        ],
+        [
+          3500,
+          60000,
+          2000,
+          35715
+        ],
+        [
+          5500,
+          90000,
+          0,
+          36364
+        ],
+        [
+          7500,
+          120000,
+          0,
+          36000
+        ]
+      ]
+    },
+    "Epic": {
+      "first": 6,
+      "steps": [
+        [
+          2,
+          400,
+          25,
+          5000000
+        ],
+        [
+          4,
+          2000,
+          100,
+          3250000
+        ],
+        [
+          10,
+          4000,
+          200,
+          2100000
+        ],
+        [
+          20,
+          8000,
+          400,
+          2100000
+        ],
+        [
+          30,
+          15000,
+          600,
+          2100000
+        ],
+        [
+          50,
+          25000,
+          800,
+          2200000
+        ],
+        [
+          70,
+          40000,
+          1600,
+          2142858
+        ],
+        [
+          100,
+          60000,
+          2000,
+          2100000
+        ],
+        [
+          130,
+          90000,
+          0,
+          1923077
+        ],
+        [
+          180,
+          120000,
+          0,
+          2166667
+        ]
+      ]
+    },
+    "Legendary": {
+      "first": 9,
+      "steps": [
+        [
+          2,
+          5000,
+          250,
+          21000000
+        ],
+        [
+          4,
+          15000,
+          600,
+          21000000
+        ],
+        [
+          6,
+          25000,
+          800,
+          21666667
+        ],
+        [
+          9,
+          40000,
+          1600,
+          21111112
+        ],
+        [
+          12,
+          60000,
+          2000,
+          20833334
+        ],
+        [
+          14,
+          90000,
+          0,
+          20714286
+        ],
+        [
+          20,
+          120000,
+          0,
+          21000000
+        ]
+      ]
+    },
+    "Rare": {
+      "first": 3,
+      "steps": [
+        [
+          2,
+          50,
+          6,
+          5000000
+        ],
+        [
+          4,
+          150,
+          10,
+          2500000
+        ],
+        [
+          10,
+          400,
+          25,
+          1000000
+        ],
+        [
+          20,
+          1000,
+          50,
+          500000
+        ],
+        [
+          50,
+          2000,
+          100,
+          260000
+        ],
+        [
+          100,
+          4000,
+          200,
+          210000
+        ],
+        [
+          200,
+          8000,
+          400,
+          210000
+        ],
+        [
+          300,
+          15000,
+          600,
+          210000
+        ],
+        [
+          400,
+          25000,
+          800,
+          210000
+        ],
+        [
+          550,
+          40000,
+          1600,
+          218182
+        ],
+        [
+          750,
+          60000,
+          2000,
+          213334
+        ],
+        [
+          1000,
+          90000,
+          0,
+          210000
+        ],
+        [
+          1400,
+          120000,
+          0,
+          214286
+        ]
+      ]
+    }
+  }
+}

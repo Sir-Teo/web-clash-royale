@@ -1,8 +1,17 @@
 import {
+  type Inventory,
+  validInventory,
+  masteryWins,
+  rewardGold,
+  victoryCards,
+  takeBank,
+  claimMilestone,
+  upgrade,
+} from "./collection";
+import {
   arenaAt,
   chestGold,
   chestName,
-  creditGold,
   cycleLength,
   ladderResult,
   startingGold,
@@ -39,6 +48,7 @@ export interface RecordEntry {
   date: string;
 }
 export interface Profile {
+  inventory?: Inventory;
   version: 1;
   name: string;
   trophies: number;
@@ -65,6 +75,7 @@ export const CHEST_SLOTS = settings.maxChestCount;
 export const HISTORY_LIMIT = 10;
 const base = (): Profile => ({
   version: 1,
+  inventory: undefined,
   name: "Sir Teo",
   trophies: 0,
   best: 0,
@@ -329,6 +340,10 @@ function decodeProfile(value: unknown, recover = false): Profile | null {
       p.chestCursor = saved.chestCursor;
     else if (!recover) return null;
   }
+  if (saved.inventory !== undefined) {
+    if (validInventory(saved.inventory)) p.inventory = saved.inventory;
+    else if (!recover) return null;
+  }
   const chests = savedList(saved.chests, CHEST_SLOTS, validChest, recover);
   if (!chests) return null;
   const history = savedList(
@@ -428,7 +443,8 @@ export function recordBattle(
     : { trophies: 0, gold: 0 };
   const trophies = result.trophies;
   const earnedArena = arenaAt(p.trophies);
-  const gold = creditGold(p, result.gold);
+  const gold = rewardGold(p, result.gold);
+  if (win && ranked) masteryWins(p, b.deck);
   p.trophies += trophies;
   p.best = Math.max(p.best, p.trophies, p.trophies - trophies);
   p.battles++;
@@ -549,8 +565,36 @@ export function openChest(p: Profile, index: number) {
   const slot = p.chests[index];
   if (!slot) return null;
   const type = chestName(slot);
-  const gold = creditGold(p, chestGold(slot));
+  const gold = rewardGold(p, chestGold(slot));
+  const cards = victoryCards(p, slot);
   p.chests.splice(index, 1);
   saveProfile(p);
-  return { type, gold };
+  return { type, gold, ...(cards.length ? { cards } : {}) };
+}
+
+export type InventoryAction =
+  | { type: "claim"; at: number; choice: string }
+  | { type: "bank" }
+  | { type: "upgrade"; id: CardId; level: number; gems: number };
+
+/** Re-read before spending and only publish a successful durable transaction. */
+export function updateInventory(p: Profile, action: InventoryAction) {
+  refreshProgress(p);
+  const next = {
+    ...p,
+    inventory: p.inventory ? structuredClone(p.inventory) : undefined,
+  };
+  let receipt: string | null = null;
+  if (action.type === "bank") {
+    const gold = takeBank(next);
+    if (gold) receipt = gold.toLocaleString("en-US") + " gold collected";
+  } else if (action.type === "claim")
+    receipt = claimMilestone(next, action.at, action.choice);
+  else if (upgrade(next, action.id, action.level, action.gems))
+    receipt = "Upgraded to level " + (action.level + 1);
+  if (!receipt) return null;
+  saveProfile(next);
+  if (!storageAvailable) return null;
+  Object.assign(p, next);
+  return receipt;
 }

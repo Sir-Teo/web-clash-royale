@@ -1,0 +1,114 @@
+"""Read the pinned reward paths, inventory upgrade tables and chest distributions."""
+import ast
+import csv
+import io
+import json
+import lzma
+import re
+from lib.apk import ROOT, require, run
+
+
+def extract(pack):
+    def text(path):
+        data = pack.read("csv_logic/" + path)
+        return lzma.decompress(data[:9] + bytes(4) + data[9:], format=lzma.FORMAT_ALONE,
+                               memlimit=64 << 20).decode("utf-8-sig")
+
+    def rows(name):
+        reader = csv.DictReader(io.StringIO(text(name + ".csv")))
+        next(reader)
+        return list(reader)
+
+    def sections(name, names):
+        return {k: {key: ast.literal_eval(value.strip()) for key, value in
+                    re.findall(r"^ *(\w+)=(.+)$", body, re.M) if key in
+                    ("Rarities", "UpgradeProbabilities", "SpinCount", "ArenaData")}
+                for k, body in re.findall(r"^\[(\w+)\](.*?)(?=^\[|\Z)", text(name + ".toml"), re.M | re.S) if k in names}
+
+    mapping = json.loads((ROOT / "reference/client/apk-card-manifest.json").read_text())["rows"]
+    mapping.update(json.loads((ROOT / "src/game/apk-extra-roster.json").read_text())["mapping"])
+    ids = {v: k for k, v in mapping.items()}
+    arenas = {x["Name"]: int(x["Arena"]) for x in rows("arenas")
+              if x["Name"] and x["Name"] == x["ChestArena"] and x["Arena"]}
+    unlock = {ids[x["Name"]]: max(1, arenas[x["UnlockArena"]])
+              for group in ("characters", "buildings", "other")
+              for x in rows("spells_" + group + "_base") if x["Name"] in ids}
+    require(len(unlock) == 124, "Unexpected unlock mapping")
+    upgrades = {}
+    for row in rows("rarities"):
+        if row["Name"]:
+            rarity = row["Name"]
+            if rarity == "Experimental":
+                break
+            upgrades[rarity] = dict(first=1 + int(row["RelativeLevel"]), steps=[])
+        if int(row["UpgradeCost"] or 0):
+            upgrades[rarity]["steps"].append([int(row[k]) for k in
+                                               ("UpgradeMaterialCount", "UpgradeCost", "UpgradePrestige", "GemCostPerCard100000th")])
+    chests = {x["Name"]: x for x in rows("treasure_chests") if x["Name"]}
+    drops = {}
+
+    def chest(name):
+        item = chests[name]
+        base = item["BaseChest"] or name
+        source = chests[base]
+        drops[base] = dict(count=int(source["RandomSpells"] or 0), stacks=int(source["DifferentSpells"] or 1),
+                           fixed=bool(source["UseFixedSpellCount"]), gold=int(source["MinGoldPerCard"] or 0),
+                           high=int(source["MaxGoldPerCard"] or 0),
+                           chances=[int(source[r+"Chance"] or 0) for r in ("Champion","Legendary","Epic","Rare")])
+        return base
+    for name in ("Star", "SilverNoUnlock", "FreeNoUnlock"):
+        chest(name)
+    emotes = {(r["IndexHi"], r["IndexLo"]): r["HumanReadableName"] for r in rows("emotes")}
+    rewards = []
+    for row in rows("trophy_road"):
+        if row["Resource"] == "Gold":
+            continue
+        alt = ""
+        if row["Spell"]:
+            kind, key = ("shards" if row["EvoShard"] else "card"), ids[row["Spell"]]
+            if row["SpellAlt"]:
+                alt = ids[row["SpellAlt"]]
+        elif row["Chest"]:
+            kind, key = "chest", chest(row["Chest"])
+        elif row["Resource"] == "Diamonds":
+            kind, key = "gems", ""
+        elif row["Consumable"]:
+            kind, key = "wild", row["Consumable"][8:]
+        elif row["MysteryBox"]:
+            kind, key = "box", row["MysteryBox"]
+        else:
+            kind, key = "emote", emotes[row["EmoteIDHigh"], row["EmoteIDLow"]]
+        rewards.append(dict(at=int(row["Trophies"]), amount=int(row["Amount"]), kind=kind, key=key, alt=alt))
+    require(len(rewards) == 161, "Unexpected Trophy Road")
+    boxes = sections("mystery_box", {r["key"] for r in rewards if r["kind"]=="box"})
+    tiers = sections("mystery_box_rarities", {t for x in boxes.values() for t in x["Rarities"]})
+    rolls = {}
+    for name in {r["key"] for r in rewards if r["kind"]=="box"}:
+        item = boxes[name]
+        rolls[name] = dict(spins=item["SpinCount"], chances=item["UpgradeProbabilities"],
+                           tiers=[tiers[r].get("ArenaData", r) for r in item["Rarities"]])
+    amounts = {}
+    for row in rows("mystery_box_arenas"):
+        if row["Rarity"]:
+            rarity = row["Rarity"]
+        if rarity in ("Common","Rare","Epic","Legendary","Champion") and row["Arena"] in arenas:
+            amounts.setdefault(rarity, {})[arenas[row["Arena"]]] = {
+                key: int(value) for key, value in row.items() if value and
+                (key=="Gold" or key.startswith(("Card","Wildcard"))) and value.isdigit() and int(value)}
+    pool = []
+    for row in rows("item_pools"):
+        if row["PoolName"]:
+            group = row["PoolName"]
+        if group == "EVO_Shards_5Star" and row["CardEvoShards"] in ids:
+            pool.append(ids[row["CardEvoShards"]])
+    gems = next(int(x["NumberValue"]) for x in rows("globals") if x["Name"]=="STARTING_DIAMONDS")
+    tasks = {ids[x["CardName"]]: [int(x["Objective1"]), int(x["RewardAmount1"])]
+             for x in rows("card_masteries") if x["TaskType"] == "WinMatches" and x["IsTaskActive"] == "TRUE"
+             and x["CardName"] in ids and x["RewardType1"] == "Gold"}
+    data = dict(gems=gems, tasks=tasks, unlock=unlock, rewards=rewards, upgrades=upgrades, drops=drops,
+                rolls=rolls, amounts=amounts, shardPool=pool)
+    return {"src/game/apk-collection.json": json.dumps(data, sort_keys=True, ensure_ascii=False, indent=2)+"\n"}
+
+
+if __name__ == "__main__":
+    run(extract, __doc__)
