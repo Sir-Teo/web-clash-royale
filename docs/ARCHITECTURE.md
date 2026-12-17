@@ -50,4 +50,5 @@ Browser Arena is a static TypeScript + Three.js + Vite application with zero bac
 - **Initial load**: `main`, `game`, `render`, and tree-shaken `three`.
 - **Lazy on demand**: `ai` (loaded when starting solo/practice play), `peer-client` (loaded via `src/network/session.ts` only when initiating/accepting a friend invite), `card-details` (loaded when opening card stats), and `peer-host-worker` (loaded inside the host Web Worker).
 - **Build-time data compaction**: `scripts/lib/pack-data.ts` compacts static combat, audio, destruction, filter-timeline, charge-marker, screen-shake, and placement-bounds JSONs at build time with lazy first-use hydration, leaving source JSONs untouched on disk.
+- **Packed artwork** — Vite converts the current scenery and fallback card PNGs to lossless WebP in the production output. The original PNGs stay in the development tree. The build rewrites the output layout, card paths, sizes and hashes before generating the offline cache.
 - **Offline PWA**: `scripts/build-sw.mjs` hashes and deduplicates all runtime assets into a content-addressed service worker manifest, excluding archive-only files.

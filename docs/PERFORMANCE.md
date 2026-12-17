@@ -23,7 +23,7 @@ This document summarizes the performance architecture across simulation, AI, net
 
 - **Indexed interleaved sprite geometry** (`src/render/sprites.ts`): Compiles each unique animation frame into one 12-float interleaved vertex buffer plus one index buffer allocated from 64-KiB `ArrayBuffer` slabs (49.2% fewer stored vertices, 45.0% fewer bytes across the 50,025 frames measured in rules 72, 100% Float32 golden-hash exact). Skips zero-initialized `z = 0` and zero `scAdd` stores, uses a 2D `boundingSphere` fast path for single-layer frames, and bounds inactive cache residency to 8 MiB via an O(N) LRU trimmer with a bulk whole-asset eviction fast path.
 - **Two-stage priority asset loading** (`src/render/arena.ts`, `buildings.ts`, `sprites.ts`):
-  - **Stage 1** loads arena floor, shelf-packed scenery billboard atlas, King/Princess towers, Tower Princess sprite, and health bars first so the lobby drops to native 16-draw-call rendering immediately (~7.8 MB initial lobby transfer instead of 65+ MB).
+  - **Stage 1** loads arena floor, shelf-packed scenery billboard atlas, King/Princess towers, Tower Princess sprite, and health bars first so the lobby drops to native 16-draw-call rendering immediately. See the production artwork measurements below for the current image sizes.
   - The scenery atlas tries narrower shelves at full resolution and extrudes each tile's edges on a reusable tile-sized canvas. On desktop Chromium, the RGBA atlas went from 30.9 MiB (7678 × 1056) to 18.9 MiB (810 × 6118), and the combined source area of the 76 canvas self-copies went from 616 to 32 megapixels. The 1024 px phone atlas limit is unchanged.
   - **Stage 2** loads effects and the current [match artwork](#match-artwork-loading). Concurrent jobs are limited to four character families and three buildings on mobile or twelve families and six buildings on desktop. Overlapping requests for a family share a single job.
   - Fallback 3D models (`src/render/models.ts`) use vertex-color batching (`batchSceneryColors`), dropping early fallback draw calls from 101 to 11.
@@ -39,6 +39,13 @@ This document summarizes the performance architecture across simulation, AI, net
 - `scripts/lib/pack-data.ts` compacts and lazily hydrates large static JSON tables (`destruction-data.json`, `combat-audio-data.json`, `death-audio-data.json`, `combat-data.json`, `placement-bounds-data.json`, `charge-marker-data.json`, `screen-shake-data.json`, and all 8 filter timelines) so cold lobby startup parses none of them eagerly.
 
 ## Verified benchmarks
+
+### Rules 91 artwork and startup
+
+- The production build packs 74 fallback portraits, the arena floor, 19 decoration textures and nine fallback scenery textures. Those 103 files shrank from 19,783,781 to 11,993,754 bytes including their color profiles. The build checks every visible source pixel and all alpha values. Chromium rounds some partially transparent colors differently during decoding. For a fixed opening camera the largest channel differences were 3/255 on desktop and 5/255 on mobile.
+- The same starter deck requested 37 card and scenery files totaling 11,129,262 bytes before packing and 5,500,404 afterward. These are file sizes for that subset with the service worker blocked. They exclude other resources and the separate offline installation. Opening the deck builder after native artwork was ready previously requested another 63 fallback files totaling 8,253,099 bytes. It now requests zero. Initial deck cards retain immediate fallback art.
+- Two indexed triangles replace path triangulation for each fallback wing. The Three.js chunk dropped from 518,884 to 494,581 bytes (131.85 to 124.60 kB gzip). The build uses the original size threshold.
+- The build now emits 793 canonical URLs and 21 aliases. Worker restarts use those tables directly. Installation still checks older cache entries by content and can recover a valid legacy alias even if its canonical file is stale. The worker script shrank from 49,224 to 47,894 bytes with the same application assets.
 
 ### Deployment layouts
 

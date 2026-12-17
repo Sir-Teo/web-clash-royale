@@ -16,7 +16,7 @@ Rules 86 tests in `tests/clone.test.ts` check both split directions, bridge and 
 
 Rules 85 tests in `tests/log.test.ts` check the shortened rolling path in both directions, the exact side boundary, moving contacts, historical card details and Crown Tower packets. `tests/windup-health.test.ts` compares a Giant’s predicted attack with its actual release or cancellation under rules 84 and 85. Use the same source revision for the preview and browser tests because the latter create versioned practice matches locally.
 
-`npm run check` runs Vitest, type-checks the browser suite and builds the production app. `tests/browser/lazy-features.spec.ts` exercises delayed and failed opponent and card inspection downloads. The offline check starts the match worker and verifies both features without network access.
+`npm run check` runs Vitest, type-checks the browser suite and builds the production app. It also compares the dimensions, alpha and visible colors of every packed image with the source and verifies the card manifest hashes. `tests/browser/lazy-features.spec.ts` exercises delayed and failed opponent and card inspection downloads. The offline check starts the match worker and verifies both features without network access.
 
 Rules 84 tests in `tests/apk-tornado.test.ts` follow 21 pull positions, separate shield hits, a troop leaving the area and 23-point Crown hits. They compare tower predictions after every step, check both teams against rules 83 and run the regular AI at 23, 46 and 47 King HP. Browser tests cover the real hand, both replay inspectors, delayed spell reservations, Lightning follow-ups and the legal Wizard opening.
 
@@ -46,7 +46,7 @@ Rules 74 checks in `tests/apk-troop.test.ts` cover all 17 imported bodies, the t
 
 | Command | Scope |
 | --- | --- |
-| `npm run check` | Complete release gate: full isolated Vitest suite (`npm test`), TypeScript strict check (`tsc --noEmit`), Vite production build, and offline service-worker manifest (`scripts/build-sw.mjs`). |
+| `npm run check` | Complete release gate: full isolated Vitest suite (`npm test`), TypeScript strict check (`tsc --noEmit`), Vite production build, offline service-worker manifest and packed artwork validation. |
 | `ARENA_REPLAY_SWEEP=1 npx playwright test tests/browser/replay-seeking.spec.ts` | Seek and resume every supported rules version in both perspectives, ten recordings per battle log. Versions 1–4 use old fixtures, 5 reuses the version 4 commands and later versions generate legal plays. The default run checks the first five and last two versions. |
 | `npm run assets:apk-battle -- "/path/to/package.xapk" --check` | Verify the 22 settings files and their manifests against a local 17.456.261206 package. |
 | `npm run assets:apk-sprites -- "/path/to/package.xapk" --check` | Verify the converted Heal Spirit, Furnace and Three Musketeers artwork and source hashes using the [art importer](ASSETS.md#heal-spirit-in-rules-71). |

@@ -37,6 +37,10 @@ The engine uses full-bar times directly. It rounds each card draw up to the next
 
 These tables describe settings. They do not establish the native shuffle algorithm, draw scheduling, exact tie resolution or whether voice playback is throttled per side. The browser uses its seeded shuffle, independent hand slots, existing tower-health comparison and one voice timer per side.
 
+## Deployment timing in rules 91
+
+The [card importer](../scripts/import-apk-battle.py) reads `SummonDeployDelay` for eleven squads. Goblins use 200 ms and the other ten groups use 100 ms. The browser applies these intervals to the appearance of each body, starting with the last formation slot for Goblin Gang as in the archived trace. The package field alone does not establish a change to combat readiness. Other groups and earlier recordings retain their existing schedules.
+
 ## Card settings for rules 69
 
 The portrait index supplies the 74 stable IDs and their spell row names. The importer reads the three base spell tables and the character and spell overrides. It applies costs and primary plus secondary counts to 73 existing cards. Rules 69 and 70 retain the Heal area spell. Rules 71 follow the replacement troop row.
