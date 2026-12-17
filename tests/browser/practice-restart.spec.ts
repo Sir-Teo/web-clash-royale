@@ -1,9 +1,8 @@
+import { deployPracticeTroop } from "./practice-play";
 import { test, expect } from "@playwright/test";
 import {
-  CARD_MAP,
   PRESETS,
   STARTER_DECK,
-  type CardId,
 } from "../../src/game/cards";
 import { SOLO_OPPONENTS } from "../../src/game/opponents";
 import { expectedCards } from "./native-assets";
@@ -78,16 +77,7 @@ test("restarting practice keeps its decks and pace without saving abandoned atte
   await expect
     .poll(async () => (await state()).intro.blocking, { timeout: 15000 })
     .toBe(false);
-  const beforePlay = await state();
-  const slot = beforePlay.hand.findIndex(
-    (id: CardId) =>
-      CARD_MAP[id].kind === "troop" && CARD_MAP[id].cost <= beforePlay.elixir,
-  );
-  expect(slot).toBeGreaterThanOrEqual(0);
-  await page.mouse.move(0, 0);
-  await page.keyboard.press(String(slot + 1));
-  await page.keyboard.press("Enter");
-  await expect.poll(async () => (await state()).actions).toBeGreaterThan(0);
+  await deployPracticeTroop(page);
   await page.getByRole("button", { name: "Pause battle", exact: true }).click();
   const restart = page.getByRole("button", {
     name: "Restart practice",

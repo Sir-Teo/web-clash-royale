@@ -1,6 +1,6 @@
+import { deployPracticeTroop } from "./practice-play";
 import { test, expect } from "@playwright/test";
 import {
-  CARD_MAP,
   PRESETS,
   STARTER_DECK,
   type CardId,
@@ -81,16 +81,7 @@ test("changing a paused practice discards its attempt and retains the temporary 
   await expect
     .poll(async () => (await state()).intro.blocking, { timeout: 30000 })
     .toBe(false);
-  const opening = await state();
-  const slot = opening.hand.findIndex(
-    (id: CardId) =>
-      CARD_MAP[id].kind === "troop" && CARD_MAP[id].cost <= opening.elixir,
-  );
-  expect(slot).toBeGreaterThanOrEqual(0);
-  await page.mouse.move(0, 0);
-  await page.keyboard.press(String(slot + 1));
-  await page.keyboard.press("Enter");
-  await expect.poll(async () => (await state()).actions).toBeGreaterThan(0);
+  await deployPracticeTroop(page);
   await page.getByRole("button", { name: "Pause battle", exact: true }).click();
   await page.locator("#practice-opening").selectOption("fresh");
   const change = page.getByRole("button", {

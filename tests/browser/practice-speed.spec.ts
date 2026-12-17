@@ -1,11 +1,10 @@
+import { deployPracticeTroop } from "./practice-play";
 import { test, expect, type Page } from "@playwright/test";
 import { build } from "esbuild";
 import { pathToFileURL } from "node:url";
 import {
-  CARD_MAP,
   PRESETS,
   STARTER_DECK,
-  type CardId,
 } from "../../src/game/cards";
 import type { Profile } from "../../src/game/profile";
 import { expectedCards } from "./native-assets";
@@ -50,21 +49,6 @@ const state = (page: Page) =>
   page.evaluate(() => (window as any).__arena.state);
 const saved = (page: Page) =>
   page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key);
-async function deploy(page: Page) {
-  const current = await state(page);
-  const slot = current.hand.findIndex(
-    (id: CardId) =>
-      CARD_MAP[id].kind === "troop" && CARD_MAP[id].cost <= current.elixir,
-  );
-  expect(slot).toBeGreaterThanOrEqual(0);
-  await page.mouse.move(0, 0);
-  await page.keyboard.press(String(slot + 1));
-  await page.keyboard.press("Enter");
-  await expect
-    .poll(async () => (await state(page)).actions)
-    .toBeGreaterThan(current.actions);
-}
-
 test("practice speed follows pauses, inspection and retries while recorded match time and other modes retain their rates", async ({
   page,
 }, info) => {
@@ -134,7 +118,7 @@ test("practice speed follows pauses, inspection and retries while recorded match
   await expect
     .poll(async () => (await state(page)).time)
     .toBeGreaterThan(frozen + 0.25);
-  await deploy(page);
+  await deployPracticeTroop(page);
   await page.getByRole("button", { name: "Pause battle", exact: true }).click();
   await speed.selectOption("2");
   expect((await state(page)).music.rate).toBe(2);
@@ -147,7 +131,7 @@ test("practice speed follows pauses, inspection and retries while recorded match
   await expect
     .poll(async () => (await state(page)).intro.blocking, { timeout: 15000 })
     .toBe(false);
-  await deploy(page);
+  await deployPracticeTroop(page);
   await page.getByRole("button", { name: "Pause battle", exact: true }).click();
   const completed = await state(page);
   await page.getByRole("button", { name: "Leave battle", exact: true }).click();
