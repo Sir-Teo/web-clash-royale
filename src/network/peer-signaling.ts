@@ -1,3 +1,4 @@
+import { isPeerMode } from "../game/match-pacing";
 import type { Mode } from "../game/engine";
 export interface PeerSignal {
   version: 1;
@@ -31,7 +32,7 @@ export function decodeSignal(input: string): PeerSignal {
       s.version !== 1 ||
       !["offer", "answer"].includes(s.type) ||
       !/^[a-f0-9]{24}$/.test(s.id) ||
-      !["classic", "double"].includes(s.mode) ||
+      !isPeerMode(s.mode) ||
       typeof s.sdp !== "string" ||
       s.sdp.length > 16000 ||
       !s.sdp.startsWith("v=0\r\n") ||

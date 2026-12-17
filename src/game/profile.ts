@@ -1,6 +1,6 @@
 import { isPlayableCard, validDeck } from "./playable-cards";
 import { CARDS, STARTER_DECK } from "./cards";
-import { matchTimeline, CURRENT_RULES, validMatchPacing } from "./match-pacing";
+import { matchTimeline, CURRENT_RULES, isMode, validMatchPacing } from "./match-pacing";
 import type { CardId } from "./cards";
 import type { Battle, Mode, Replay } from "./engine";
 export interface RecordEntry {
@@ -110,7 +110,6 @@ export function validRecordEntry(value: unknown): value is RecordEntry {
     Number.isFinite(r.id) &&
     typeof r.date === "string" &&
     Number.isFinite(Date.parse(r.date)) &&
-    ["classic", "double", "training"].includes(r.mode) &&
     (r.playerName === undefined ||
       (typeof r.playerName === "string" &&
         r.playerName.length > 0 &&
@@ -134,6 +133,7 @@ export function validRecordEntry(value: unknown): value is RecordEntry {
     r.replay.version >= 1 &&
     r.replay.version <= CURRENT_RULES &&
     Number.isSafeInteger(r.replay.seed) &&
+    isMode(r.mode, r.replay.version) &&
     r.replay.mode === r.mode &&
     validMatchPacing(r.replay.pacing, r.replay.mode, r.replay.version) &&
     Number.isInteger(r.replay.duration) &&

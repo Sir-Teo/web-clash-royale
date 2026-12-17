@@ -37,7 +37,10 @@ const frameAt = (time: number, start: number) =>
   Math.floor((time - start) * 30 + 1e-6);
 
 const EMPTY_OVERRIDES: Record<string, string> = {};
-const X3_OVERRIDES: Record<string, string> = { TID_X2_ELIXIR: "X3 Elixir" };
+const RATE_OVERRIDES: Record<number, Record<string, string>> = {
+  3: { TID_X2_ELIXIR: "X3 Elixir" },
+  5: { TID_X2_ELIXIR: "X5 Elixir" },
+};
 const ANNOUNCEMENT_PATH = `${import.meta.env.BASE_URL}assets/ui`;
 
 export function battleClock(b: BattleTiming) {
@@ -80,14 +83,15 @@ export function announcementAt(b: BattleTiming): Announcement | null {
   const frame = frameAt(b.time, lastMinute);
   const timeline = matchTimeline(b.mode, b.pacing, b.rulesVersion);
   const tick = lastMinute * TICKS_PER_SECOND;
-  const alreadyDouble = timeline.phaseAt(tick).multiplier === timeline.phaseAt(tick - 1).multiplier;
-  return frame < (alreadyDouble ? 71 : 148)
+  const rate = timeline.phaseAt(tick).multiplier;
+  const unchanged = rate === timeline.phaseAt(tick - 1).multiplier;
+  return frame < (unchanged ? 71 : 148)
     ? {
-        name: alreadyDouble
+        name: unchanged
           ? "print_60secondsLeft_overtime"
           : "print_60secondsLeft",
         frame,
-        overrides: overtime && !alreadyDouble ? X3_OVERRIDES : EMPTY_OVERRIDES,
+        overrides: unchanged ? EMPTY_OVERRIDES : RATE_OVERRIDES[rate] ?? EMPTY_OVERRIDES,
       }
     : null;
 }

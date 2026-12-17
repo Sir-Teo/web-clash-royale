@@ -53,10 +53,12 @@ function deploy(battle, team, offset, saveForOpening) {
 const scenarios = [
   { name: "ranked Classic", mode: "classic", pacing: "standard" },
   { name: "practice Classic", mode: "classic" },
-  { name: "Double Elixir", mode: "double" },
+  ...["double", "triple", "ramp", "seven"].flatMap((mode) => [
+    { name: mode, mode },
+    { name: "friendly " + mode, mode, ai: false },
+  ]),
   { name: "Training", mode: "training", opponents: [SOLO_OPPONENTS[0]] },
   { name: "friendly Classic", mode: "classic", pacing: "friendly", ai: false },
-  { name: "friendly Double Elixir", mode: "double", ai: false },
   // A constant stream of affordable plays can starve seven-to-nine cost
   // troops. Also play each pairing from a full bar with its heaviest opener.
   { name: "full-bar opening", mode: "double", ai: false, saveForOpening: true },

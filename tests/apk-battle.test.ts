@@ -42,15 +42,18 @@ describe("17.456.261206 battle tables", () => {
     expect([EMOTE_COOLDOWN, EMOTE_SOUND_COOLDOWN_MS]).toEqual([2, 3000]);
   });
 
-  it.each(["classic", "double", "training"] as const)(
+  it.each([
+    ["classic", 6], ["training", 6], ["double", 0],
+    ["triple", 0], ["ramp", 3], ["seven", 0],
+  ] as const)(
     "deals two legal, reproducible %s openers",
-    (mode) => {
+    (mode, opening) => {
       const deck = [...cheap.slice(0, 6), "mirror", "elixir-collector"];
       for (let seed = 1; seed <= 80; seed++) {
         const b = new Battle({ seed, mode, ai: false, deck, enemyDeck: deck });
-        expect(b.rulesVersion).toBe(89);
+        expect(b.rulesVersion).toBe(90);
         for (const p of Object.values(b.players)) {
-          expect(p.elixir).toBe(mode === "double" ? 0 : 6);
+          expect(p.elixir).toBe(opening);
           expect(p.hand).toHaveLength(4);
           expect(p.queue).toEqual(
             expect.arrayContaining(["mirror", "elixir-collector"]),
@@ -72,6 +75,13 @@ describe("17.456.261206 battle tables", () => {
     ["classic", 7200, 9.3, 3],
     ["double", 0, 14, 2],
     ["double", 7200, 14, 2],
+    ["triple", 0, 9.3, 3],
+    ["seven", 0, 4, 7],
+    ["ramp", 0, 28, 1],
+    ["ramp", 1800, 14, 2],
+    ["ramp", 3600, 9.3, 3],
+    ["ramp", 5400, 7, 4],
+    ["ramp", 7200, 5.6, 5],
   ] as const)(
     "fills a %s bar at tick %i in %ds",
     (mode, tick, seconds, multiplier) => {
@@ -118,6 +128,13 @@ describe("17.456.261206 battle tables", () => {
     ["classic", 7200, 11],
     ["double", 0, 15],
     ["double", 7200, 15],
+    ["triple", 0, 11],
+    ["seven", 0, 2],
+    ["ramp", 1799, 30],
+    ["ramp", 1800, 15],
+    ["ramp", 3600, 11],
+    ["ramp", 5400, 8],
+    ["ramp", 7200, 6],
   ] as const)(
     "locks only the %s slot played at tick %i for %i ticks",
     (mode, tick, ticks) => {
@@ -133,6 +150,28 @@ describe("17.456.261206 battle tables", () => {
       expect(snapshot(b)).toEqual(before);
       b.step();
       expect(b.play("blue", 0, 4, 22).ok).toBe(true);
+    },
+  );
+
+  it.each(["triple", "ramp", "seven"] as const)(
+    "announces only real rate changes in %s and rejects pre-90 imports",
+    (mode) => {
+      const battle = match(mode);
+      expect(() => new Battle({ replay: { ...battle.exportReplay(), version: 89 } }))
+        .toThrow(/mode/);
+      for (const tick of [3600, 7200]) {
+        battle.tick = tick;
+        const cue = announcementAt(battle);
+        if (mode === "ramp") {
+          expect(cue?.overrides.TID_X2_ELIXIR).toBe(tick === 3600 ? "X3 Elixir" : "X5 Elixir");
+        } else {
+          expect(cue?.name).toBe("print_60secondsLeft_overtime");
+          expect(cue?.overrides).toEqual({});
+        }
+      }
+      battle.tick = 5400;
+      expect(battleClock(battle)).toEqual({ overtime: true, remaining: 120 });
+      expect(announcementAt(battle)?.overrides.TID_60S).toBe("+120s");
     },
   );
 

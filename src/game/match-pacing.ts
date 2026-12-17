@@ -21,11 +21,30 @@ export const CLONE_RULES = 86;
 export const WIZARD_RULES = 87;
 export const MIRROR_RULES = 88;
 export const CROWN_RULES = 89;
-export const CURRENT_RULES = CROWN_RULES;
+export const EXTRA_ELIXIR_RULES = 90;
+export const CURRENT_RULES = EXTRA_ELIXIR_RULES;
 export const APK_CARD_RULES = 69;
 export const TICKS_PER_SECOND = 30;
 export const COMBAT_STEP = 1 / TICKS_PER_SECOND;
-export type Mode = "classic" | "training" | "double";
+const firstRules = {
+  training: 1,
+  classic: 1,
+  double: 1,
+  triple: EXTRA_ELIXIR_RULES,
+  ramp: EXTRA_ELIXIR_RULES,
+  seven: EXTRA_ELIXIR_RULES,
+};
+export type Mode = keyof typeof firstRules;
+export const MODES = Object.keys(firstRules) as Mode[];
+
+export function isMode(value: unknown, version: number = CURRENT_RULES): value is Mode {
+  return typeof value === "string" && Object.hasOwn(firstRules, value) &&
+    version >= firstRules[value as Mode];
+}
+
+export function isPeerMode(value: unknown): value is Exclude<Mode, "training"> {
+  return value !== "training" && isMode(value);
+}
 export type MatchPacing = "standard" | "friendly";
 export const REGULATION_SECONDS = apk.timelines.Default.regulation;
 export const MAX_ELIXIR = apk.maxElixir;
@@ -34,7 +53,7 @@ export const canAfford = (balance: number, cost: number) =>
   balance + ELIXIR_EPSILON >= cost;
 
 interface Phase {
-  name: "normal" | "double" | "overtime" | "triple";
+  name: "normal" | "double" | "overtime" | "triple" | "seven";
   multiplier: number;
   gain: number;
   perSecond: number;
@@ -78,13 +97,10 @@ function packageTimeline(source: typeof apk.timelines.Default) {
       const until = overtime ? end : Math.min(end, source.regulation);
       const gain = (MAX_ELIXIR * 1000 * COMBAT_STEP) / row.fullBarMs;
       phases.push({
-        name: overtime
-          ? row.multiplier === 3
-            ? "triple"
-            : "overtime"
-          : row.multiplier === 2
-            ? "double"
-            : "normal",
+        name: row.multiplier === 3 ? "triple"
+          : overtime ? "overtime"
+          : row.multiplier === 7 ? "seven"
+          : row.multiplier === 2 ? "double" : "normal",
         until: until * TICKS_PER_SECOND,
         multiplier: row.multiplier,
         // The displayed 3× label is rounded. The full bar takes exactly 9300 ms.
@@ -99,7 +115,14 @@ function packageTimeline(source: typeof apk.timelines.Default) {
 }
 
 const normal = packageTimeline(apk.timelines.Default);
-const double = packageTimeline(apk.timelines.DoubleElixir);
+const schedules = {
+  classic: normal,
+  training: normal,
+  double: packageTimeline(apk.timelines.DoubleElixir),
+  triple: packageTimeline(apk.timelines.TripleElixir),
+  ramp: packageTimeline(apk.timelines.RampUp),
+  seven: packageTimeline(apk.timelines["7xElixir"]),
+} satisfies Record<Mode, typeof normal>;
 
 // Replays through 67 use the old global settings, 5 elixir and end-of-step accrual.
 function historical(
@@ -147,7 +170,7 @@ export function matchTimeline(
   pacing?: MatchPacing,
   version = CURRENT_RULES,
 ) {
-  if (version >= 68) return mode === "double" ? double : normal;
+  if (version >= 68) return schedules[mode];
   const old = history[version === 67 ? 1 : 0];
   return pacing ? old[pacing] : mode === "double" ? old.double : old.normal;
 }

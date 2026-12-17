@@ -51,6 +51,7 @@ import {
   STRIKE_RULES,
   POISON_RULES,
   CURRENT_RULES,
+  isMode,
   MAX_ELIXIR,
   canAfford,
   matchTimeline,
@@ -1081,6 +1082,8 @@ export class Battle {
     this.seed = r?.seed ?? options.seed ?? Date.now() % 2147483647;
     this.randomState = this.seed || 1;
     this.mode = r?.mode ?? options.mode ?? "classic";
+    if (!isMode(this.mode, this.rulesVersion))
+      throw new Error("Invalid battle mode for this rules version.");
     const pacing = r ? r.pacing : options.pacing;
     if (!validMatchPacing(pacing, this.mode, this.rulesVersion))
       throw new Error("Archived match pacing requires Classic mode and rules 59 or later.");

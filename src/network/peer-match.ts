@@ -1,3 +1,4 @@
+import { isPeerMode } from "../game/match-pacing";
 import { validPeerPlayer, type PeerPlayer } from "./peer-player";
 import { HAND_SIZE, isPlayableCard } from "../game/playable-cards";
 import { Battle, other, STEP } from "../game/battle-core";
@@ -35,7 +36,7 @@ export class PeerMatch {
     private emit: (team: Team, message: ServerMessage) => void,
     private stateWritable: (team: Team) => boolean = () => true,
   ) {
-    if (!validPeerPlayer(host) || !["classic", "double"].includes(mode))
+    if (!validPeerPlayer(host) || !isPeerMode(mode))
       throw new Error("Invalid match settings");
     this.players = { blue: structuredClone(host) };
     this.room = {

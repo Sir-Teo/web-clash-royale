@@ -13,7 +13,7 @@ import type { RecordEntry } from "../src/game/profile";
 import { snapshot } from "../src/network/perspective";
 import { exportReplayFile, importReplayFile } from "../src/game/replay-file";
 
-const paces = ["training", "classic", "double"] as const;
+const paces = ["training", "classic", "double", "triple", "ramp", "seven"] as const;
 
 beforeEach(() => {
   const values = new Map<string, string>();
@@ -63,7 +63,7 @@ describe("practice against a recorded deck", () => {
       });
       for (let i = 0; i < 18 / STEP; i++) b.step();
       expect(b.mode).toBe(mode);
-      expect(b.multiplier).toBe(mode === "double" ? 2 : 1);
+      expect(b.multiplier).toBe({ training: 1, classic: 1, double: 2, triple: 3, ramp: 1, seven: 7 }[mode]);
       expect(b.seed).toBe(7103);
       expect(b.deck).toEqual(PRESETS[2].deck);
       expect(b.enemyDeck).toEqual(expected);
@@ -154,6 +154,10 @@ describe("practice against a recorded deck", () => {
         opponentType: "ai",
         replay: { mode, deck: p.deck, enemyDeck: STARTER_DECK },
       });
+      if (["triple", "ramp", "seven"].includes(mode)) {
+        const entry = p.history[0];
+        expect(validRecordEntry({ ...entry, replay: { ...entry.replay, version: 89 } })).toBe(false);
+      }
       expect(p.history[0].matchId).toBeUndefined();
       expect(p.history[0].replay.perspective).toBeUndefined();
       expect(p.history[1]).toEqual(source);
@@ -165,7 +169,7 @@ describe("practice against a recorded deck", () => {
     },
   );
 
-  it.each(["classic", "double"] as const)(
+  it.each(["classic", "double", "triple", "ramp", "seven"] as const)(
     "keeps normal %s AI rewards and practice metadata separate",
     (mode) => {
       const p = loadProfile(),

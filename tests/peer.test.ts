@@ -18,11 +18,11 @@ import {
   peerChunks,
 } from "../src/network/peer-signaling";
 const player = { name: "King", deck: STARTER_DECK };
-function match() {
+function match(mode: Battle["mode"] = "classic") {
   const events: { team: Team; message: ServerMessage }[] = [];
   const game = new PeerMatch(
     "1234567890abcdef12345678",
-    "classic",
+    mode,
     player,
     42,
     (team, message) => events.push({ team, message: structuredClone(message) }),
@@ -218,7 +218,7 @@ describe("manual peer signaling and bounded data packets", () => {
     for (const full of [message(161, 320), message(1, 2, "room:2")])
       expect(packPeerState(full, cursor)).toEqual({ kind: "event", message: full });
   });
-  it.each(["classic", "double"] as const)("predicts %s elixir across the final rate change", (mode) => {
+  it.each(["classic", "double", "triple", "ramp", "seven"] as const)("predicts %s elixir across the final rate change", (mode) => {
     const b = new Battle({ mode, seed: 42, ai: false });
     b.tick = 7199;
     const read = () => ({
@@ -262,7 +262,7 @@ describe("manual peer signaling and bounded data packets", () => {
     }
   });
   it("reconstructs exact entities, projectiles, players and audio windows across a live match with stateDeltas", () => {
-    for (const mode of ["classic", "double"] as const) {
+    for (const mode of ["classic", "double", "triple", "ramp", "seven"] as const) {
       const battle = new Battle({ seed: 7251, ai: true, mode });
       let cursor: ReturnType<typeof battleEventCursor>;
       let baseline:
@@ -318,7 +318,16 @@ describe("manual peer signaling and bounded data packets", () => {
     mode: "classic",
     sdp: "v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n",
   } as const;
+  it.each(["triple", "ramp", "seven"] as const)("starts a %s invite with the advertised rules", (mode) => {
+    const decoded = decodeSignal(encodeSignal({ ...offer, mode }));
+    const { game, start } = match(decoded.mode);
+    start();
+    expect(game.battle?.mode).toBe(mode);
+    expect(game.battle?.multiplier).toBe({ triple: 3, ramp: 1, seven: 7 }[mode]);
+  });
   it("accepts an invite link or token and rejects truncated or incompatible signals", () => {
+    expect(() => decodeSignal(encodeSignal({ ...offer, mode: "training" }))).toThrow();
+    expect(() => match("training")).toThrow();
     const token = encodeSignal(offer);
     expect(decodeSignal(token)).toEqual(offer);
     expect(decodeSignal(`https://example.test/#battle=${token}`)).toEqual(
