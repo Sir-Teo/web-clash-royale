@@ -106,3 +106,23 @@ it.each([3, 9.9, 10])("caps a destroyed Collector at ten from %s", amount => {
   expect(player.elixir).toBe(Math.min(10, amount + 1));
   expect(battle.audioEvents.filter(e => e.phase === "collect")).toHaveLength(1);
 });
+
+it.each(["blue", "red"] as const)("matches %s Witch inspector spacing to two complete waves", team => {
+  const { battle, children, step } = scene("witch", team);
+  const stats = Object.fromEntries(cardDetails("witch").stats.map(row => [row.label, row.value]));
+  const births: number[] = [];
+  let lastId = 0;
+  while (battle.tick < 360 && births.length < 8) {
+    step(1);
+    for (const unit of children()) {
+      if (unit.id <= lastId) continue;
+      lastId = unit.id;
+      births.push(battle.tick);
+    }
+  }
+  expect(births).toHaveLength(8);
+  expect(births.slice(0, 4)).toEqual(Array(4).fill(births[0]));
+  expect(births.slice(4)).toEqual(Array(4).fill(births[0] + 7 / STEP));
+  expect(stats).toMatchObject({ Spawns: "4 Skeletons", "Troop spacing": "0 s", "Wave interval": "7 s" });
+  expect(cardDetails("witch", 69).stats.find(row => row.label === "Troop spacing")?.value).toBe("0.3 s");
+});

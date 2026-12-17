@@ -139,7 +139,7 @@ test("lobby dialogs retain the arena while navigation, resize and page restorati
     .fill("Witch");
   await page.locator('[data-collection="witch"]').click();
   await expect(page.locator('[data-card-stat="Troop spacing"] b')).toHaveText(
-    "0.3 s",
+    "0 s",
   );
   await page
     .locator('[data-card-stat="Troop spacing"]')
