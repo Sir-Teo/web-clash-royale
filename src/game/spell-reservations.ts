@@ -4,6 +4,7 @@ import { currentLightningDamage } from "./windup-health";
 import {
   damagePacketOrder,
   impactSteps,
+  launchDelaySteps,
   projectileDamagePackets,
 } from "./projectile-impacts";
 import { createSpellPullPaths } from "./spell-pull-paths";
@@ -35,7 +36,7 @@ export function createSpellDamageReservation(
       const log = p.style === "log-launch" ? logForShot(p) : undefined;
       const steps =
         impactSteps(flight) +
-        (p.delay && p.delay > 1e-8 ? impactSteps(p.delay) : 0) +
+        launchDelaySteps(p) +
         (log ? impactSteps(log.rollingRange / log.rollingSpeed) : 0) +
         3;
       if (steps > horizon) horizon = steps;

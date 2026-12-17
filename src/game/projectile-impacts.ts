@@ -16,6 +16,10 @@ export interface DamagePacket {
 export const impactSteps = (time: number) =>
   Math.max(1, Math.ceil((time - 1e-8) / COMBAT_STEP));
 
+// Delayed volleys spend the entire final delay tick waiting to launch.
+export const launchDelaySteps = (p: Projectile) =>
+  p.delay && p.delay > 1e-8 ? impactSteps(p.delay) : 0;
+
 function isRollingStyle(style: string) {
   return style === "log" || style === "bowler" || style === "executioner";
 }
@@ -61,7 +65,7 @@ function collectOneProjectile(
   // Fast reject non-rolling single-target projectiles aimed at another entity.
   if (!rolling && !logLaunch && p.splash <= 0 && p.target !== target.id) return;
 
-  const delay = p.delay && p.delay > 1e-8 ? impactSteps(p.delay) : 0;
+  const delay = launchDelaySteps(p);
   let locked: Entity | undefined;
   if (p.target === target.id) {
     locked = target;

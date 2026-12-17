@@ -24,7 +24,7 @@ function context(b: Battle) {
     rulesVersion: b.rulesVersion,
     remaining: b.remaining,
     elixir: b.players.red.elixir,
-    elixirRate: b.multiplier / 2.8,
+    mode: b.mode, pacing: b.pacing, tick: b.tick,
     entities: b.entities,
     projectiles: b.projectiles,
     areas: b.areas,
@@ -273,7 +273,7 @@ it("keeps the moving squad out of a delayed Rocket on the way to the bridge", ()
 });
 
 it("avoids a known Rocket footprint across the entire deployment formation", () => {
-  const b = setup("three-musketeers");
+  const b = setup("three-musketeers", 10);
   const rocket: Projectile = {
     id: 100,
     team: "blue",
@@ -296,7 +296,7 @@ it("avoids a known Rocket footprint across the entire deployment formation", () 
 });
 
 it("distinguishes ground-only incoming damage from a Lava Hound hazard", () => {
-  const b = setup("lava-hound");
+  const b = setup("lava-hound", 10);
   b.projectiles.push({
     id: 100,
     team: "blue",
@@ -322,7 +322,7 @@ it("distinguishes ground-only incoming damage from a Lava Hound hazard", () => {
 it.each(["poison", "freeze", "lightning", "tornado"] as const)(
   "rejects deployment sites covered by active enemy %s",
   (card) => {
-    const b = setup();
+    const b = setup("golem", 10);
     b.areas.push({
       id: 100,
       team: "blue",
@@ -401,3 +401,38 @@ it.each(["Musketeer Marshal", "Lava Captain", "Golem Warden"])(
     }
   },
 );
+
+it("saves through double elixir when the only legal site clears before funding", () => {
+  const b = setup("golem", 6);
+  b.tick = 119 * 30;
+  const zone = {
+    id: 101, team: "blue" as const, card: "poison" as const,
+    x: 3.5, y: 9, radius: 3.5, remaining: 184 / 30, duration: 8,
+  };
+  b.areas.push(zone);
+  const site = { ...context(b), legal: (_: CardId, p: { x: number; y: number }) =>
+    p.x === zone.x && p.y === zone.y };
+  expect(armyPlan(site)).toBeUndefined();
+  zone.remaining = 183 / 30;
+  expect(armyPlan(site)?.point).toEqual({ x: 3.5, y: 9 });
+  for (let i = 0; i < 182; i++) b.step();
+  expect(b.players.red.elixir).toBeLessThan(10);
+  expect(b.areas).toHaveLength(1);
+  b.step();
+  expect(b.players.red.elixir).toBeCloseTo(10);
+  expect(b.areas).toHaveLength(0);
+});
+
+it("counts a delayed volley independently from its flight when saving", () => {
+  const b = setup("golem", 9.5);
+  const shot: Projectile = {
+    id: 201, team: "blue", x: 9, y: 25, tx: 9, ty: 9, target: null,
+    damage: 100, delay: 0.01, remaining: 41 / 30, duration: 2,
+    splash: 100, air: true, style: "arrows", stun: 0, source: 0,
+  };
+  b.projectiles.push(shot);
+  // The reserve arrives in 42 ticks. The first arrow expires on that tick.
+  expect(armyPlan(context(b))).toBeDefined();
+  shot.delay = 0.04;
+  expect(armyPlan(context(b))).toBeUndefined();
+});

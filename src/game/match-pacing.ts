@@ -81,6 +81,23 @@ function timeline(
     endTick: end * TICKS_PER_SECOND,
     hpTiebreaker,
     legacy,
+    /** Passive regeneration only. A phase boundary can fall inside the wait.
+     * Historic matches credited the phase at the end of each step. */
+    ticksToAfford(tick: number, balance: number, cost: number): number {
+      if (canAfford(balance, cost)) return 0;
+      if (cost > MAX_ELIXIR) return Infinity;
+      const first = legacy ? tick + 1 : tick;
+      let waited = 0;
+      for (const phase of phases) {
+        const span = phase.until - first - waited;
+        if (span <= 0) continue;
+        const ticks = Math.ceil((cost - balance - ELIXIR_EPSILON) / phase.gain);
+        if (ticks <= span) return waited + ticks;
+        balance += span * phase.gain;
+        waited += span;
+      }
+      return Infinity;
+    },
     phaseAt(tick: number): Readonly<Phase> {
       for (let i = 0; i < last; i++)
         if (tick < phases[i].until) return phases[i];

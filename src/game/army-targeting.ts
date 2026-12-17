@@ -1,6 +1,7 @@
 import { armyCost, type PressureContext, type CrownPlan } from "./pressure-plan";
 import { advanceMovement } from "./movement";
-import { COMBAT_STEP, ELIXIR_EPSILON, MAX_ELIXIR } from "./match-pacing";
+import { COMBAT_STEP, MAX_ELIXIR, matchTimeline, type Mode, type MatchPacing } from "./match-pacing";
+import { impactSteps, launchDelaySteps } from "./projectile-impacts";
 import type { AreaEffect, Entity, Point, Projectile } from "./engine";
 import { cardsForRules, type CardId } from "./cards";
 import {
@@ -19,7 +20,9 @@ export const isArmyCard = (card: CardId) =>
 interface ArmyContext extends PressureContext {
   rulesVersion: number;
   elixir: number;
-  elixirRate: number;
+  mode: Mode;
+  pacing?: MatchPacing;
+  tick: number;
 }
 export type ArmyPlan = CrownPlan;
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -108,17 +111,31 @@ export function armyPlan(context: ArmyContext): ArmyPlan | undefined {
       choices.push(card);
   }
   if (choices.length > 1) choices.sort((a, b) => a.cost! - b.cost!);
+  const timeline = matchTimeline(context.mode, context.pacing, rulesVersion);
   const isRed = team === "red";
   for (let ci = 0; ci < choices.length; ci++) {
     const choice = choices[ci];
     const requiredElixir = armyCost(choice.cost!);
-    const missing = Math.max(0, requiredElixir - context.elixir - ELIXIR_EPSILON);
-    const saving = missing > 0 ? missing / context.elixirRate : 0;
+    const wait = timeline.ticksToAfford(context.tick, context.elixir, requiredElixir);
+    const saving = wait * COMBAT_STEP;
     const unit = deployedBody(choice.played, rulesVersion);
     const stats = roster[unit];
     const radius = deploymentRadius(unit, rulesVersion);
     const deploySec = deploymentTime(choice.played, rulesVersion);
     const fixedOverhead = deploySec + stats.interval + 3;
+    if (saving + fixedOverhead > context.remaining) continue;
+    // Hazards expiring before payment cannot hit a newly deployed formation.
+    // Classify each once for the whole push, including every lane and member.
+    const shots = projectiles.length ? projectiles.filter(p =>
+      p.team !== team && !p.decorative && p.remaining > 0 && p.splash > 0 &&
+      (p.air || !stats.air) && (p.damage > 0 || p.stun > 0) &&
+      (!wait || p.homing || p.style === "executioner" || p.style === "log-launch" ||
+        impactSteps(p.remaining) + launchDelaySteps(p) > wait)
+    ) : projectiles;
+    const fields = areas.length ? areas.filter(area =>
+      area.team !== team && area.remaining > saving + 1e-8 &&
+      !freezeCastComplete(area) && isArmyAreaHazard(area.card, !!stats.air)
+    ) : areas;
     const body = {
       range: stats.range,
       radius,
@@ -162,42 +179,23 @@ export function armyPlan(context: ArmyContext): ArmyPlan | undefined {
           let hazardous = false;
           for (let pi = 0; pi < positions.length && !hazardous; pi++) {
             const pos = positions[pi];
-            for (let j = 0; j < projectiles.length; j++) {
-              const p = projectiles[j];
-              if (
-                p.team !== team &&
-                !p.decorative &&
-                p.remaining > 0 &&
-                p.splash > 0 &&
-                (p.air || !stats.air) &&
-                (p.damage > 0 || p.stun > 0)
-              ) {
-                if (exposedToShot(pos, p, radius, saving + deploySec, unit,
-                    !!stats.air, stats.speed, crown, reach)) {
-                  hazardous = true;
-                  break;
-                }
+            for (let j = 0; j < shots.length; j++) {
+              if (exposedToShot(pos, shots[j], radius, saving + deploySec, unit,
+                  !!stats.air, stats.speed, crown, reach)) {
+                hazardous = true;
+                break;
               }
             }
             if (hazardous) break;
-            for (let j = 0; j < areas.length; j++) {
-              const area = areas[j];
-              if (
-                area.team !== team &&
-                area.remaining > 0 &&
-                !freezeCastComplete(area) &&
-                isArmyAreaHazard(area.card, !!stats.air)
-              ) {
-                const dx = pos.x - area.x;
-                const dy = pos.y - area.y;
-                const lim = area.radius + radius;
-                if (
-                  dx * dx + dy * dy <= lim * lim * (1 + 1e-12) &&
-                  Math.hypot(dx, dy) <= lim
-                ) {
-                  hazardous = true;
-                  break;
-                }
+            for (let j = 0; j < fields.length; j++) {
+              const area = fields[j];
+              const dx = pos.x - area.x;
+              const dy = pos.y - area.y;
+              const lim = area.radius + radius;
+              if (dx * dx + dy * dy <= lim * lim * (1 + 1e-12) &&
+                  Math.hypot(dx, dy) <= lim) {
+                hazardous = true;
+                break;
               }
             }
           }

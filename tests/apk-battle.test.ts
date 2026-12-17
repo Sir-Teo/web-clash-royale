@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Battle, STEP, type Mode } from "../src/game/engine";
 import { EMOTE_COOLDOWN, EMOTE_SOUND_COOLDOWN_MS } from "../src/game/emotes";
+import { canAfford, matchTimeline } from "../src/game/match-pacing";
 import { CHEST_SLOTS } from "../src/game/profile";
 import { announcementAt, battleClock } from "../src/ui/announcements";
 import { snapshot } from "../src/network/perspective";
@@ -231,4 +232,22 @@ describe("17.456.261206 battle tables", () => {
       expect(timeline.display("blue").drawTicksLeft("blue", 1)).toBe(0);
     }
   });
+});
+
+it.each([
+  ["classic", 119], ["classic", 239], ["ramp", 59], ["ramp", 119],
+  ["ramp", 179], ["ramp", 239], ["triple", 0], ["seven", 0],
+] as const)("forecasts passive elixir funding against live %s steps at %i seconds", (mode, start) => {
+  const b = match(mode);
+  b.tick = start * 30;
+  const timeline = matchTimeline(mode);
+  const p = b.players.red;
+  p.elixir = 6;
+  const wait = timeline.ticksToAfford(b.tick, p.elixir, 10);
+  expect(timeline.ticksToAfford(b.tick, p.elixir, 6)).toBe(0);
+  expect(timeline.ticksToAfford(b.tick, p.elixir, 11)).toBe(Infinity);
+  for (let i = 1; i < wait; i++) b.step();
+  expect(canAfford(p.elixir, 10)).toBe(false);
+  b.step();
+  expect(canAfford(p.elixir, 10)).toBe(true);
 });

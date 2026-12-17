@@ -312,7 +312,7 @@ export function thinkAI(battle: Battle) {
     const field = {
       rulesVersion, team: "red" as const, cards: hand, remaining, overtime,
       entities, projectiles, areas, legal: legalCard, elixir: p.elixir,
-      elixirRate: battle.elixirRate,
+      mode: battle.mode, pacing: battle.pacing, tick: battle.tick,
     };
     // Equal reserves keep the earlier planner. Skip an entire placement
     // search when even its cheapest possible result cannot win.
