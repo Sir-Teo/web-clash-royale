@@ -24,6 +24,10 @@ test("native X-Bow deploys, aims, and fires from desktop and phone", async ({ pa
   await page.locator('#deck-preview [data-card-info="x-bow"]').click();
   await expect(page.locator(".detail-art.native-card-ready text"))
     .toHaveText(["6", "X-Bow", "Level 11"]);
+  await expect(page.locator('[data-card-stat="Deploy time"] b')).toHaveText("3.5 s");
+  await expect(page.locator('[data-card-stat="Attack windup"] b')).toHaveText("0.4 s");
+  await expect(page.locator('[data-card-stat="Projectile speed"] b')).toHaveText("26.67 tiles/s");
+  await page.screenshot({ path: info.outputPath("x-bow-timing.png"), fullPage: true });
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.evaluate(() => { Math.random = () => 0; });
   await page.locator("#battle-button").click();

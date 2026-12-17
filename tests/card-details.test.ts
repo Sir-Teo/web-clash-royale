@@ -33,6 +33,26 @@ describe("current card detail stats", () => {
     expect(rows("miner", 74)["Crown Tower damage"]).toBe("78");
   });
 
+  it("shows setup, windup and flight separately for current and recorded defenses", () => {
+    expect(rows("mortar")).toMatchObject({
+      "Deploy time": "3.5 s", "Attack windup": "1 s", "Projectile speed": "5 tiles/s",
+    });
+    expect(rows("x-bow")).toMatchObject({
+      "Deploy time": "3.5 s", "Attack windup": "0.4 s", "Projectile speed": "26.67 tiles/s",
+    });
+    expect(rows("x-bow", 78)).toMatchObject({
+      "Deploy time": "4 s", "Attack windup": "0.3 s", "Projectile speed": "23.33 tiles/s",
+    });
+    expect(rows("cannon")).toMatchObject({ "Attack windup": "0.9 s", "Projectile speed": "16.67 tiles/s" });
+    expect(rows("bomb-tower")).toMatchObject({ "Attack windup": "0.5 s", "Projectile speed": "8.33 tiles/s" });
+    expect(rows("tesla")).toMatchObject({ "Deploy time": "1 s", "Attack windup": "0.4 s" });
+    expect(rows("tesla", 78)["Attack windup"]).toBe("0.7 s");
+    expect(rows("tesla")).not.toHaveProperty("Projectile speed");
+    expect(rows("inferno-tower")["Deploy time"]).toBe("1 s");
+    expect(rows("inferno-tower")).not.toHaveProperty("Attack windup");
+    expect(rows("inferno-tower")).not.toHaveProperty("Projectile speed");
+  });
+
   it("gives every supported card unique useful rows and its actual cost", () => {
     for (const c of CARDS) {
       const stats = cardDetails(c.id).stats;

@@ -457,6 +457,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
   const wave = summonProfile(id, version);
   const summoned = wave && cards[wave.child as CardId];
   const deathBomb = deathBombFor(id, version);
+  const defense = c.kind === "building" ? combatTraits({ card: id }, version) : undefined;
   const isSquad = id === "three-musketeers" && version >= SQUAD_RULES;
   const note = [
     isSquad ? "Each Musketeer chooses a melee attack against nearby ground targets. Air targets always take ranged damage." : "",
@@ -562,7 +563,13 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
       ...(id === "mortar" ? [
         stat("Minimum range", tiles(mortarMinimum(version)), "scan"),
       ] : []),
-      ...(id === "mortar" || id === "x-bow" || id === "princess" ? [
+      ...(defense?.windup ? [
+        stat("Attack windup", seconds(Math.min(c.interval, defense.windup)), "timer"),
+      ] : []),
+      ...(defense?.projectile ? [
+        stat("Projectile speed", speed(defense.projectile.speed), "timer"),
+      ] : []),
+      ...(defense || id === "princess" ? [
         stat("Deploy time", seconds(deploymentTime(id, version)), "timer"),
       ] : []),
       targets,
