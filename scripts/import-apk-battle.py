@@ -348,7 +348,7 @@ def extract_bodies(mapping, rows, table):
     mass, deploy, clips, heights = {}, {}, {}, {}
     # The verification manifest stays out of the game bundle. Check the
     # fully resolved roster, including cards that still share archived data.
-    checks = dict(hitpoints={}, ranges={}, hitSpeedMs={}, gravity={}, flightHeights={}, collisionRadii={}, speeds={}, sights={}, windupMs={}, projectileSpeeds={},
+    checks = dict(projectileArt={}, projectileShadows={}, hitpoints={}, ranges={}, hitSpeedMs={}, gravity={}, flightHeights={}, collisionRadii={}, speeds={}, sights={}, windupMs={}, projectileSpeeds={},
                   nonHoming=[], ignoresKnockback=[], flying=[], buildingsOnly=[], attacksAir=[], jumpers=[])
 
     def record(key, raw, unit):
@@ -375,6 +375,9 @@ def extract_bodies(mapping, rows, table):
         if "Projectile" in body:
             shot = (squad_projectile(table, raw, body) if key == "three-musketeers"
                     else fields(raw, "PROJECTILE." + body["Projectile"]))
+            checks["projectileArt"][key] = shot["ExportName"]
+            if shot.get("ShadowExportName"):
+                checks["projectileShadows"][key] = shot["ShadowExportName"]
             if "ConstantHeight" in shot:
                 heights[key] = int(shot["ConstantHeight"])
             checks["gravity"][key] = int(shot.get("Gravity", 0))

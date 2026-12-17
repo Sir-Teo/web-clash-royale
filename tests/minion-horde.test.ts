@@ -9,6 +9,7 @@ import type { ServerMessage } from "../src/network/protocol";
 import { CARD_MAP, type CardId } from "../src/game/cards";
 import { combatTraits } from "../src/game/combat";
 import { deploymentPositions } from "../src/game/deployment";
+import { projectileArt as exportsByCard } from "../reference/client/apk-body-manifest.json";
 import { projectileArt } from "../src/render/projectiles";
 import { snapshot, perspective } from "../src/network/perspective";
 import { encodeDeckCode, decodeDeckCode } from "../src/game/deck-code";
@@ -42,6 +43,9 @@ const step = (b: Battle, count: number) => {
   for (let i = 0; i < count; i++) b.step();
 };
 describe("Minion Horde", () => {
+  it.each(["minions", "minion-horde"] as const)("uses the package projectile for %s", style => {
+    expect(projectileArt({ style, team: "blue" })).toBe(exportsByCard[style]);
+  });
   it("pins the six-body five-elixir Common card and shares normalized Minion stats and native profiles", () => {
     const reconstruction = JSON.parse(
       readFileSync("reference/client/minion-horde-reconstruction.json", "utf8"),
@@ -161,7 +165,7 @@ describe("Minion Horde", () => {
       expect(spits.length).toBeGreaterThan(0);
       expect(
         spits.every(
-          (p) => projectileArt(p) === "Tower_projectile1" && p.homing,
+          (p) => projectileArt(p) === exportsByCard.minions && p.homing,
         ),
       ).toBe(true);
       step(b, 25);

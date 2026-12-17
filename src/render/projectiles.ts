@@ -20,6 +20,7 @@ let cachedCamQy = NaN;
 let cachedCamQz = NaN;
 let cachedCamQw = NaN;
 const ARROW_STYLES = new Set(["arrow", "arrows", "archers", "x-bow"]);
+const SMALL_CANNON_STYLES = new Set(["musketeer", "three-musketeers", "mega-minion", "minions", "minion-horde"]);
 const BOMB_STYLES = new Set(["bomber", "balloon"]);
 const CANNON_STYLES = new Set(["cannon", "cannonball", "royal-giant"]);
 const SHADOW_SPRITES = new Set([
@@ -71,7 +72,7 @@ export function executionerFlightPoint(p: Projectile, seconds: number) {
   return new T.Vector3(p.x + ux * offset - 9,
     p.fromHeight ?? 3, p.y + uy * offset - 16);
 }
-export function projectileArt(p: Projectile) {
+export function projectileArt(p: Pick<Projectile, "style" | "team">) {
   const style = p.style;
   if (ARROW_STYLES.has(style))
     return p.team === "blue"
@@ -91,7 +92,7 @@ export function projectileArt(p: Projectile) {
   if (BOMB_STYLES.has(style)) return "projectile_bomb";
   if (CANNON_STYLES.has(style))
     return "projectile_cannonball_large";
-  if (style === "musketeer" || style === "three-musketeers" || style === "mega-minion")
+  if (SMALL_CANNON_STYLES.has(style))
     return "projectile_cannonball_small";
   if (style === "fireball") return "fireball_projectile1";
   if (style === "rocket") return "projectile_rocket";
@@ -108,7 +109,7 @@ export function projectileArt(p: Projectile) {
   if (style === "baby-dragon") return "dragon_projectile";
   if (style === "wizard") return "fireball_small";
   if (style === "lava-hound" || style === "lava-pup") return "particle_coal1";
-  if (style === "witch" || style === "minions" || style === "minion-horde") return "Tower_projectile1";
+  if (style === "witch") return "Tower_projectile1";
   return null;
 }
 export function makeProjectile(
@@ -303,7 +304,7 @@ export function updateProjectile(
     } else if (name === "fireball_small" || name === "Tower_projectile1") {
       library.animate(sprite, p.elapsed ?? progress * p.duration, true);
       sprite.mesh.rotateZ(angle);
-      sprite.mesh.scale.setScalar(p.style === "minions" || p.style === "minion-horde" ? 0.22 : 0.45);
+      sprite.mesh.scale.setScalar(0.45);
     } else if (
       name === "ice_wizard_projectile" ||
       name === "projectile_icespirit" ||
