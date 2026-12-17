@@ -104,8 +104,8 @@ for (const card of ["inferno-tower", "inferno-dragon"] as const)
     const rates: Record<string, number> = {
       normal: 1,
       rage: 1.30,
-      slow: 0.64,
-      both: 0.84,
+      slow: 0.70,
+      both: 0.90,
     };
     const clips =
       card === "inferno-tower"

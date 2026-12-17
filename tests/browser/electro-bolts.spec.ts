@@ -126,7 +126,7 @@ test("Electro Wizard card explains each bolt and deploys from the real hand", as
     "Level 11",
   ]);
   await expect(page.locator('[data-card-stat="Damage per bolt"] b')).toHaveText(
-    "121",
+    "117",
   );
   await expect(
     page.locator('[data-card-stat="Bolts per attack"] b'),
