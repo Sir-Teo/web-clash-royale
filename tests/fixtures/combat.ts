@@ -740,11 +740,11 @@ function setup() {
     const king = battle.entities.find((e) => e.team === "red" && e.king)!;
     const enemyKing = battle.entities.find((e) => e.team === "blue" && e.king)!;
     king.hp = 100;
-    enemyKing.hp = scenario === "ai-launched-poison" ? 40 : 48;
+    enemyKing.hp = scenario === "ai-launched-poison" ? 20 : 48;
     cast("rocket", "blue", king.x, king.y);
     const incoming = battle.projectiles.at(-1)!;
     // Start with a physically consistent shot already partway along its path.
-    const remaining = scenario === "ai-launched-poison" ? 4 : 2.8;
+    const remaining = scenario === "ai-launched-poison" ? 3.85 : 2.8;
     incoming.elapsed = incoming.duration - remaining;
     incoming.remaining = remaining;
     incoming.flight = {

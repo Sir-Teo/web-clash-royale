@@ -91,7 +91,7 @@ describe("already launched Crown Tower damage", () => {
   );
 
   it.each([1, 2])(
-    "reserves one Poison clock across %s overlapping clouds",
+    "reserves an independent Poison clock for each of %s clouds",
     (count) => {
       const { battle, predict, actual } = setup();
       battle.players.blue.elixir = 10;
@@ -103,11 +103,11 @@ describe("already launched Crown Tower damage", () => {
         areas: battle.areas,
         entities: battle.entities,
       });
-      expect(predict()).toBe(90);
+      expect(predict()).toBe(count === 1 ? 157 : 97);
       expect({ areas: battle.areas, entities: battle.entities }).toEqual(
         before,
       );
-      expect(actual()).toBe(90);
+      expect(actual()).toBe(count === 1 ? 157 : 97);
     },
   );
 

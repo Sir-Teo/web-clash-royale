@@ -1,3 +1,4 @@
+import { poisonPulse, poisonRules, poisonSlowRemaining } from "./poison-clock";
 import { advanceBanditRecovery, banditOrdinaryCommitted } from "./bandit-recovery";
 import { attackReach, minimumAttackDistance } from "./attack-range";
 import { attackClockDelta, attackClockRate } from "./attack-clock";
@@ -44,6 +45,7 @@ export interface WindupFrame {
   position: Point;
   areaPositions: readonly Point[];
   boost: number;
+  poisonSlow?: number;
   slow: number;
   stun: number;
 }
@@ -89,6 +91,7 @@ export function projectAreaFrames(
   let boost = body.rage?.remaining ?? 0,
     slow = body.slow?.remaining ?? 0,
     stun = body.stun;
+  let poisonSlow = poisonSlowRemaining(body);
   const canPull = body.kind === "troop" && !(body.deploy <= 0 && body.burrow?.phase === "hidden");
   // A stationary forecast has one position per area for the entire windup.
   // Keep all slots for damage forecasts, but tick only relevant control clocks.
@@ -106,7 +109,11 @@ export function projectAreaFrames(
     for (const cloud of clouds) {
       if (!fixed) areaPositions.push(position);
       if (cloud.remaining <= 0) continue;
-      if (cloud.card === "ice-golem") {
+      if (cloud.stackingPoison && cloud.team !== body.team) {
+        if (poisonPulse(cloud, cloud.duration - cloud.remaining) &&
+            distance(position, cloud) < cloud.radius + body.radius)
+          poisonSlow = poisonRules.buffDuration;
+      } else if (cloud.card === "ice-golem") {
         if (fixed || controlHits(body, position, cloud))
           slow = Math.max(slow, fieldSlowDuration(cloud));
       } else if (cloud.card === "freeze") {
@@ -129,7 +136,11 @@ export function projectAreaFrames(
     boost = Math.max(0, boost - COMBAT_STEP);
     slow = Math.max(0, slow - COMBAT_STEP);
     stun = Math.max(0, stun - COMBAT_STEP);
-    const frame = { position, areaPositions, boost, slow, stun };
+    const frame: WindupFrame = { position, areaPositions, boost, slow, stun };
+    if (poisonSlow > 0) {
+      poisonSlow = Math.max(0, poisonSlow - COMBAT_STEP);
+      frame.poisonSlow = poisonSlow;
+    }
     if (advance) frame.position = position = advance(frame);
     frames.push(frame);
   }

@@ -1,3 +1,4 @@
+import { poisonTickDamage } from "./poison-damage";
 import { CURRENT_RULES } from "./match-pacing";
 import { attackReach, minimumAttackDistance } from "./attack-range";
 import { aiBodyValue } from "./ai-body-value";
@@ -56,14 +57,14 @@ function incomingBodyDamage(
       at: p.remaining + (p.delay ?? 0),
       damage: p.damage,
     }));
-  if (entity.poison) {
-    const next = poison.damageInterval - entity.poison.elapsed;
+  for (let status = entity.poison; status; status = status.next) {
+    const next = poison.damageInterval - status.elapsed;
     for (
       let at = next;
-      at < horizon && at <= entity.poison.remaining + 1e-8;
+      at < horizon && at <= status.remaining + 1e-8;
       at += poison.damageInterval
     )
-      incoming.push({ id: -1, at, damage: CARD_MAP.poison.damage });
+      incoming.push({ id: -1, at, damage: poisonTickDamage(entity, status.source !== undefined) });
   }
   // Status ticks resolve before projectiles at the same time in the engine.
   incoming.sort((a, b) => a.at - b.at || a.id - b.id);
@@ -135,11 +136,11 @@ function cloneValue(
   if (
     entity.clone ||
     entity.dash ||
-    entity.stun > clone.buffDuration ||
-    (entity.poison &&
-      entity.poison.remaining + entity.poison.elapsed >= poison.damageInterval)
+    entity.stun > clone.buffDuration
   )
     return 0;
+  for (let p = entity.poison; p; p = p.next)
+    if (p.remaining + p.elapsed + 1e-8 >= poison.damageInterval) return 0;
   const engaged = enemies.some(
     (enemy) =>
       !hiddenSpellTarget(enemy) &&

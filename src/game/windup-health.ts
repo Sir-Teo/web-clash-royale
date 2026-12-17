@@ -27,7 +27,8 @@ import {
   projectLightningDamage,
 } from "./lightning-strikes";
 import heal from "./heal-data.json" with { type: "json" };
-import poison from "./poison-data.json" with { type: "json" };
+import { advancePoison, applyPoison, poisonPulse } from "./poison-clock";
+import { clonePoison } from "./replay-checkpoint";
 import tornado from "./tornado-data.json" with { type: "json" };
 import { CURRENT_RULES } from "./match-pacing";
 import { lightningRules } from "./strike-spells";
@@ -54,7 +55,7 @@ function healthProjection(
   let hp = attacker.hp,
     shield = attacker.shield ?? 0;
   let healing = attacker.heal ? { ...attacker.heal } : undefined;
-  let poisoned = attacker.poison ? { ...attacker.poison } : undefined;
+  const carrier = { poison: clonePoison(attacker.poison) };
   let cursor = 0,
     deploy = attacker.deploy;
   const events: HealthPacket[] = [];
@@ -114,32 +115,18 @@ function healthProjection(
             phase: -0.5, born: 0, order: areaIndex });
           hp = Math.min(attacker.maxHp, hp + spiritHealing.amount);
         }
-      } else if (
-        (area.card === "poison" || area.card === "heal") &&
-        age + 1e-8 >= (area.hitAt ?? 0)
-      ) {
-        area.hitAt =
-          (area.hitAt ?? 0) +
-          (area.card === "poison"
-            ? poison.areaHitInterval
-            : heal.areaHitInterval);
+      } else if (area.card === "poison") {
+        if (poisonPulse(area, age) && inside && !hidden && area.team !== attacker.team)
+          applyPoison(carrier, area);
+      } else if (area.card === "heal" && age + 1e-8 >= (area.hitAt ?? 0)) {
+        area.hitAt = (area.hitAt ?? 0) + heal.areaHitInterval;
         if (
           inside &&
-          area.card === "heal" &&
           area.team === attacker.team &&
           attacker.kind === "troop"
         ) {
           healing ??= { remaining: 0, elapsed: 0 };
           healing.remaining = heal.buffDuration;
-        }
-        if (
-          inside &&
-          !hidden &&
-          area.card === "poison" &&
-          area.team !== attacker.team
-        ) {
-          poisoned ??= { remaining: 0, elapsed: 0 };
-          poisoned.remaining = poison.buffDuration;
         }
       }
       if (
@@ -176,22 +163,12 @@ function healthProjection(
       }
       if (healing.remaining < 1e-8 || hp <= 0) healing = undefined;
     }
-    if (poisoned && hp > 0) {
-      poisoned.remaining = Math.max(0, poisoned.remaining - COMBAT_STEP);
-      poisoned.elapsed += COMBAT_STEP;
-      if (poisoned.elapsed + 1e-8 >= poison.damageInterval) {
-        poisoned.elapsed -= poison.damageInterval;
-        record(
-          step,
-          poisonTickDamage(attacker),
-          0,
-          -1,
-          false,
-          !!attacker.nativeRetainedPoison,
-          !!attacker.nativeBanditDash,
-        );
-      }
-      if (poisoned.remaining < 1e-8) poisoned = undefined;
+    if (carrier.poison && hp > 0) {
+      const stacked = carrier.poison.source !== undefined;
+      const hits = advancePoison(carrier);
+      for (let i = 0; i < hits && hp > 0; i++)
+        record(step, poisonTickDamage(attacker, stacked), 0, -1, false,
+          !!attacker.nativeRetainedPoison, !!attacker.nativeBanditDash);
     }
     if (deploy > 0) deploy = advanceDeploy(attacker, deploy);
     else if (attacker.lifetime)

@@ -1,5 +1,5 @@
 import { freezeDamage } from "./freeze";
-import { STRIKE_RULES, CURRENT_RULES } from "./match-pacing";
+import { STRIKE_RULES, CURRENT_RULES, POISON_RULES } from "./match-pacing";
 import { cardsForRules, type CardId } from "./cards";
 import { directHit, directSpellDuration, directWaves, waveGap } from "./direct-spells";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
@@ -9,7 +9,7 @@ import {
   impactSteps,
   type DamagePacket,
 } from "./projectile-impacts";
-import poison from "./poison-data.json" with { type: "json" };
+import { poisonForRules } from "./poison-clock";
 import {
   currentLightningDamage,
   createMovingLightningPlan,
@@ -122,6 +122,7 @@ export function towerDamageForecast(
   lightningPackets?: ReadonlyMap<number, readonly DamagePacket[]>,
   version = CURRENT_RULES,
 ) {
+  const poison = poisonForRules(version);
   const shots = projectileDamagePackets(target, projectiles, entities);
   const currentArea = areaDamagePackets(target, areas);
   const currentLightning = entities
@@ -231,6 +232,7 @@ export function towerDamageForecast(
               {
                 id: -1,
                 card: "poison",
+                ...(version >= POISON_RULES ? { stackingPoison: true as const } : {}),
                 team,
                 x: point.x,
                 y: point.y,

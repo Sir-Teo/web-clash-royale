@@ -66,7 +66,7 @@ export function createSpellApproachPaths(
   }
   for (let i = 0; i < areas.length; i++) {
     const a = areas[i];
-    if (a.remaining > 0 && !controls.has(a.card)) return;
+    if (a.remaining > 0 && !controls.has(a.card) && !a.stackingPoison) return;
   }
   // Another troop's current death can create bodies, damage or a Rage/slow
   // effect. These side effects are outside the approach path's status clocks.
@@ -201,7 +201,7 @@ export function createSpellApproachPaths(
       }
       mover.rage = frame.boost > 1e-8 ? { remaining: frame.boost } : undefined;
       mover.slow = frame.slow > 1e-8 ? { remaining: frame.slow } : undefined;
-      advanceMovement(mover, destination);
+      advanceMovement(mover, destination, undefined, (frame.poisonSlow ?? 0) > 1e-8);
       return { x: mover.x, y: mover.y };
     });
     const data = { frames, positions: frames.map((frame) => frame.position) };

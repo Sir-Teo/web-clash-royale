@@ -174,7 +174,7 @@ describe("coordinated spell reservations", () => {
       remaining: 8,
     });
     expect(reserve(knight)).toBe(0);
-    knight.poison = { remaining: 0.5, elapsed: 0.9 };
+    knight.poison = { source: 900, remaining: 0.5, elapsed: 0.9 };
     expect(reserve(knight)).toBe(CARD_MAP.poison.damage);
   });
 

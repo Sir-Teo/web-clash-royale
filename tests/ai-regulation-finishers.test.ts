@@ -175,13 +175,13 @@ describe("AI regulation finishers", () => {
     battle.players.red.hand = ["rocket", "poison", "pekka", "pekka"];
     expect(forecast(battle).outcomeAt("poison", princess)).toEqual({
       winner: "red",
-      step: 30,
+      step: 37,
     });
     think(battle);
     expect(battle.actions.at(-1)?.card).toBe("poison");
-    step(battle, 30);
+    step(battle, 37);
     expect(battle.winner).toBe("red");
     expect(battle.reason).toBe("Sudden death");
-    expect(battle.time).toBe(180.5);
+    expect(battle.time).toBeCloseTo(180 + 22 / 30);
   });
 });

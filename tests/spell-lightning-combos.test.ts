@@ -207,7 +207,7 @@ describe("spells that redirect active Lightning", () => {
     battle.players.red.elixir = 4;
     think(battle);
     expect(battle.actions.at(-1)?.card).toBe("poison");
-    step(battle, 90);
+    step(battle, 157);
     expect(princess.hp).toBe(0);
     expect(battle.winner).toBeNull();
   });

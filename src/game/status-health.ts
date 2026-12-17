@@ -1,6 +1,7 @@
 import { freezeDamage } from "./freeze";
 import { advanceDeploy, decayDamage } from "./building-clock";
 import { spiritHealing } from "./spirit-healing";
+import { poisonRules, type PoisonStatus } from "./poison-clock";
 import { poisonTickDamage } from "./poison-damage";
 import { COMBAT_STEP, HEAL_PER_TICK } from "./combat";
 import type { AreaEffect, Entity, Projectile } from "./engine";
@@ -134,6 +135,36 @@ export function healthPackets(
   return packets;
 }
 
+const ticks = (seconds: number) => Math.ceil((seconds - 1e-8) / COMBAT_STEP);
+const poisonPeriod = ticks(poisonRules.damageInterval);
+const poisonTail = ticks(poisonRules.buffDuration);
+
+// Fixed contacts refresh faster than they expire. Only the first contact,
+// last refresh and existing timer matter, even for an eight-second cloud.
+function stackPackets(
+  target: Entity,
+  packets: HealthPacket[],
+  status?: PoisonStatus,
+  first = 0,
+  last = 0,
+) {
+  const left = status ? ticks(status.remaining) : 0;
+  if (status && first > left) {
+    stackPackets(target, packets, status);
+    status = undefined;
+  }
+  const until = last ? last + poisonTail - 1 : left;
+  const due = status ? ticks(poisonRules.damageInterval - status.elapsed) : first + poisonPeriod - 1;
+  for (let step = Math.max(1, due); step <= until; step += poisonPeriod) {
+    const packet: HealthPacket = {
+      step, damage: poisonTickDamage(target, true), phase: 0, born: 0, order: -1,
+    };
+    if (target.nativeRetainedPoison) packet.bypassHidden = true;
+    if (target.nativeBanditDash) packet.bypassDash = true;
+    packets.push(packet);
+  }
+}
+
 export function areaDamagePackets(
   target: Entity,
   areas: readonly AreaEffect[],
@@ -141,7 +172,11 @@ export function areaDamagePackets(
   let clouds: { remaining: number; duration: number; hitAt: number }[] | null =
     null;
   const packets: HealthPacket[] = [];
-  let horizon = target.poison ? target.poison.remaining : 0;
+  const stacked = target.poison?.source !== undefined;
+  let horizon = target.poison && !stacked ? target.poison.remaining : 0;
+  // Most targets have one active source. Allocate scratch space only on overlap.
+  let refreshed: PoisonStatus | undefined;
+  let others: PoisonStatus[] | undefined;
   if (areas.length > 0) {
     const tx = target.x;
     const ty = target.y;
@@ -160,6 +195,28 @@ export function areaDamagePackets(
         a.remaining > 0 &&
         Math.hypot(a.x - tx, a.y - ty) < a.radius + tr
       ) {
+        if (a.stackingPoison) {
+          const age = a.duration - a.remaining;
+          const due = a.hitAt ?? poisonRules.areaHitInterval;
+          const first = Math.max(1, ticks(due - age));
+          let last = ticks(a.remaining);
+          if (target.burrow?.phase === "hidden") {
+            // A deploying Tesla can receive the status before burrowing.
+            if (target.deploy <= 0) continue;
+            const end = age + Math.min(last, ticks(target.deploy)) * COMBAT_STEP;
+            const pulses = Math.floor((end - due + 1e-8) / poisonRules.areaHitInterval);
+            last = ticks(due + pulses * poisonRules.areaHitInterval - age);
+          }
+          if (first > last) continue;
+          let status = target.poison;
+          while (status && status.source !== a.id) status = status.next;
+          if (status) {
+            if (!refreshed) refreshed = status;
+            else (others ??= []).push(status);
+          }
+          stackPackets(target, packets, status, first, last);
+          continue;
+        }
         (clouds ??= []).push({
           remaining: a.remaining,
           duration: a.duration,
@@ -170,13 +227,18 @@ export function areaDamagePackets(
       }
     }
   }
-  if (clouds === null && !target.poison) return packets;
+  if (stacked) {
+    for (let p = target.poison; p; p = p.next)
+      if (p !== refreshed && !others?.includes(p)) stackPackets(target, packets, p);
+  }
+  if (packets.length > 1) packets.sort(damagePacketOrder);
+  if (clouds === null && (!target.poison || stacked)) return packets;
   let hasStatus = target.poison !== undefined;
   let statusRemaining = target.poison ? target.poison.remaining : 0;
   let statusElapsed = target.poison ? target.poison.elapsed : 0;
   let deploy = target.deploy;
   const maxStep = Math.ceil((horizon + COMBAT_STEP) / COMBAT_STEP);
-  const tickDmg = poisonTickDamage(target);
+  const tickDmg = poisonTickDamage(target, false);
   const retained = !!target.nativeRetainedPoison;
   const banditDash = !!target.nativeBanditDash;
   const hiddenPhase = target.burrow?.phase === "hidden";

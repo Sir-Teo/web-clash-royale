@@ -175,13 +175,17 @@ describe("stable spell approach paths", () => {
     expect(s.paths(120)!(s.body)).toBeUndefined();
   });
 
-  it("keeps released spells and damaging/target-changing areas outside this model", () => {
+  it("rejects a released shot but tracks Poison slowing an unobstructed approach", () => {
     const s = setup("balloon");
     s.cast("zap", s.caster);
     expect(s.paths()).toBeUndefined();
     s.battle.projectiles = [];
     s.cast("poison", s.caster);
-    expect(s.paths()).toBeUndefined();
+    const path = s.paths(100)!(s.body)!;
+    for (const point of path) {
+      s.battle.step();
+      expect(s.body.y).toBeCloseTo(point.y, 10);
+    }
   });
   it.each(["hog-rider", "balloon"] as const)(
     "leads the approach on the ordinary AI timer (%s)",

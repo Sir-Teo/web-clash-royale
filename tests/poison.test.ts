@@ -81,7 +81,7 @@ describe("native Poison card", () => {
     for (let i = 0; i < 20; i++) match.step();
     expect(enemy.hp).toBe(hp);
     enemy.x = 15;
-    for (let i = 0; i < 10; i++) match.step();
+    for (let i = 0; i < 17; i++) match.step();
     expect(enemy.hp).toBe(hp - CARD_MAP.poison.damage);
     for (let i = 0; i < 31; i++) match.step();
     expect(enemy.poison).toBeUndefined();
@@ -109,8 +109,10 @@ describe("native Poison card", () => {
     expect(tesla.burrow?.phase).toBe("hidden");
     const hp = tower.hp;
     expect(match.play("blue", 0, 4, 6).ok).toBe(true);
-    for (let i = 0; i < 30; i++) match.step();
-    expect(tower.hp).toBeCloseTo(hp - 49);
+    for (let i = 0; i < 36; i++) match.step();
+    expect(tower.hp).toBe(hp);
+    match.step();
+    expect(tower.hp).toBe(hp - 20);
     expect(tesla.hp).toBe(tesla.maxHp);
     expect(tesla.poison).toBeUndefined();
     const host = snapshot(match);
@@ -130,7 +132,7 @@ describe("native Poison card", () => {
       hitAt: match.areas[0].hitAt,
     });
     expect(replay.entities.find((entity) => entity.kind === "tower" && entity.team === "red" && entity.lane === "left")?.hp).toBeCloseTo(tower.hp);
-    expect(match.time).toBeCloseTo(30 * STEP);
+    expect(match.time).toBeCloseTo(37 * STEP);
   });
 
   it("accepts Poison through the browser peer host and shares its area with both players", () => {

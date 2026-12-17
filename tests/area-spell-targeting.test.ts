@@ -200,11 +200,11 @@ describe("AI persistent area spell targets", () => {
   it("projects Poison's tower damage, including a lethal King, and prefers a faster direct finisher", () => {
     const b = new Battle({ seed: 2, ai: false });
     const target = b.entities.find((e) => e.team === "blue" && !e.king)!;
-    target.hp = 300;
+    target.hp = 160;
     expect(areaSpellTarget("poison", "red", [target])?.lethalTower).toBe(
       target.id,
     );
-    target.hp = 400;
+    target.hp = 161;
     expect(areaSpellTarget("poison", "red", [target])).toBeUndefined();
     const king = b.entities.find((e) => e.team === "blue" && e.king)!;
     king.hp = 100;

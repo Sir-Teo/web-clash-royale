@@ -180,6 +180,8 @@ for (const [version, id, name, cost, portrait] of [
   [82, "lightning", "Lightning", 6, "portrait-lightning.webp"],
   [81, "freeze", "Freeze", 4, "portrait-freeze.webp"],
   [82, "freeze", "Freeze", 4, "portrait-freeze.webp"],
+  [82, "poison", "Poison", 4, "portrait-poison.webp"],
+  [83, "poison", "Poison", 4, "portrait-poison.webp"],
   [79, "tesla", "Tesla", 4, "portrait-tesla.webp"],
   [73, "three-musketeers", "Three Musketeers", 9, "portrait-three-musketeers-rework.webp"],
 ] as const) {
@@ -202,7 +204,13 @@ for (const [version, id, name, cost, portrait] of [
     await expect(page.locator(".detail-art.native-card-ready text"))
       .toHaveText([String(cost), name, "Level 11"]);
     await expect(page.locator(`.detail-art image[href$="${portrait}"]`)).toHaveCount(1);
-    if (id === "lightning") {
+    if (id === "poison") {
+      await expect(page.locator('[data-card-stat="Damage per second"] b')).toHaveText(version === 82 ? "121" : "92");
+      await expect(page.locator('[data-card-stat="Crown Tower / second"] b')).toHaveText(version === 82 ? "49" : "20");
+      const slow = page.locator('[data-card-stat="Movement slow"] b');
+      if (version === 83) await expect(slow).toHaveText("15%");
+      else await expect(slow).toHaveCount(0);
+    } else if (id === "lightning") {
       await expect(page.locator('[data-card-stat="Damage per strike"] b')).toHaveText(version === 81 ? "1,378" : "1,057");
       await expect(page.locator('[data-card-stat="Crown Tower damage"] b')).toHaveText(version === 81 ? "552" : "265");
       await expect(page.locator('[data-card-stat="Strike interval"] b')).toHaveText(version === 81 ? "0.46 s" : "0.5 s");
@@ -293,7 +301,7 @@ for (const [version, id, name, cost, portrait] of [
       await expect(page.locator('[data-card-stat="Lifetime"]')).toHaveCount(version === 71 ? 1 : 0);
       await expect(page.locator('[data-card-stat="Spawns"] b')).toHaveText(version === 71 ? "2 Fire Spirits" : "1 Fire Spirit");
     }
-    if (["freeze", "lightning", "graveyard", "arrows", "electro-wizard", "mortar", "bomb-tower", "x-bow"].includes(id))
+    if (["poison", "freeze", "lightning", "graveyard", "arrows", "electro-wizard", "mortar", "bomb-tower", "x-bow"].includes(id))
       await page.screenshot({ path: info.outputPath(`${id}-rules-${version}.png`), animations: "disabled" });
   });
 }

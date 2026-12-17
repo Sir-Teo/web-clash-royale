@@ -19,7 +19,9 @@ test("native Poison damages both sides, animates on phones and clears after expi
   await expect.poll(async () => (await areas()).length).toBe(2);
   expect((await areas()).map((area: { team: string }) => area.team)).toEqual(["blue", "red"]);
   await page.locator("#second").click();
-  await expect.poll(async () => (await entities()).every((entity: { hp: number }, i: number) => entity.hp < starting[i].hp)).toBe(true);
+  expect((await entities()).map((e: { hp: number }) => e.hp)).toEqual(starting.map((e: { hp: number }) => e.hp));
+  for (let i = 0; i < 7; i++) await page.locator("#tick").click();
+  await expect.poll(async () => (await entities()).every((entity: { hp: number }, i: number) => entity.hp === starting[i].hp - 92)).toBe(true);
   await expect.poll(async () => (await filter()).length).toBe(2);
   await expect.poll(async () => (await structures()).length).toBe(2);
   expect((await structures()).map((actor: { parts: number }) => actor.parts)).toEqual([1, 1]);
@@ -37,7 +39,7 @@ test("native Poison damages both sides, animates on phones and clears after expi
   await expect.poll(async () => (await filter()).length).toBe(0);
   await expect.poll(async () => (await structures()).length).toBe(0);
   await page.locator("#poison-towers").click();
-  await page.locator("#step").click();
+  for (let i = 0; i < 3; i++) await page.locator("#step").click();
   await expect.poll(async () => (await structures()).length).toBe(2);
   expect((await structures()).every((actor: { parts: number }) => actor.parts >= 3)).toBe(true);
   await page.screenshot({ path: info.outputPath("native-poison-towers.png"), fullPage: true });

@@ -1,3 +1,4 @@
+import { poisonRules, poisonSlowRemaining } from "./poison-clock";
 import { distantTarget } from "./distant-targets";
 import { attackRadius, attackReach } from "./attack-range";
 import { comparePrimaryTargets } from "./primary-score";
@@ -93,22 +94,24 @@ export function meleeInterceptTarget(
   const rage = rageForRules(version);
   const rageUntil = Math.max(0, (threat.rage?.remaining ?? 0) - wait);
   const slowUntil = Math.max(0, (threat.slow?.remaining ?? 0) - wait);
+  const poisonedUntil = Math.max(0, poisonSlowRemaining(threat) - wait);
   const distanceCharge = threat.card === "battle-ram" &&
     threat.chargeDistance !== undefined;
   const chargeAt = threat.card === "battle-ram" && !distanceCharge
     ? Math.max(0, battleRam.range - threat.move) : Infinity;
   // Integrate only changes in the current movement modifiers, bounded by the
   // deployment horizon. No entities or simulation clocks are advanced.
-  const boundaries = [...new Set([0, moving, rageUntil, slowUntil, chargeAt]
+  const boundaries = [...new Set([0, moving, rageUntil, slowUntil, poisonedUntil, chargeAt]
     .filter((time) => time >= 0 && time <= moving))].sort((a, b) => a - b);
   let travel = 0;
   for (let i = 1; i < boundaries.length; i++) {
     const start = boundaries[i - 1], end = boundaries[i];
     const middle = (start + end) / 2;
+    const poisonFactor = middle < poisonedUntil ? poisonRules.speedMultiplier : 1;
     if (distanceCharge) {
       const speed = threat.speed *
         (middle < rageUntil ? rage.speedMultiplier : 1) *
-        (middle < slowUntil ? iceWizard.speedMultiplier : 1);
+        (middle < slowUntil ? iceWizard.speedMultiplier : 1) * poisonFactor;
       const remaining = Math.max(0,
         battleRam.range - threat.chargeDistance! - travel);
       const walking = Math.min(end - start, remaining / speed);
@@ -118,7 +121,7 @@ export function meleeInterceptTarget(
       travel += threat.speed * (end - start) *
         (middle < rageUntil ? rage.speedMultiplier : 1) *
         (middle < slowUntil ? iceWizard.speedMultiplier : 1) *
-        (middle > chargeAt ? battleRam.multiplier : 1);
+        (middle > chargeAt ? battleRam.multiplier : 1) * poisonFactor;
     }
   }
   const gap = distance(threat, target);

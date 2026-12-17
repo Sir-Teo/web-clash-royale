@@ -6,14 +6,14 @@ import { minerCrownDamage, projectileCrownDamage } from "../game/crown-damage";
 import { poisonTickDamage } from "../game/poison-damage";
 import { collectorProfile, summonProfile, summonCycle } from "../game/summon-clock";
 import { deathBombFor, deathEffects } from "../game/death-effects";
-import { CURRENT_RULES, SQUAD_RULES, RAGE_RULES, DIRECT_RULES, STRIKE_RULES } from "../game/match-pacing";
+import { CURRENT_RULES, SQUAD_RULES, RAGE_RULES, DIRECT_RULES, STRIKE_RULES, POISON_RULES } from "../game/match-pacing";
 import { CARD_MAP, cardsForRules, type CardId } from "../game/cards";
 import {
   cardShieldHitpoints,
   HEAL_PER_TICK,
   leveledAreaDuration,
 } from "../game/combat";
-import poison from "../game/poison-data.json" with { type: "json" };
+import { poisonForRules, poisonRules } from "../game/poison-clock";
 import { rageForRules } from "../game/rage";
 import bottle from "../game/apk-rage-settings.json" with { type: "json" };
 import { directHit, directShot, directWaves, directKnockback, waveGap } from "../game/direct-spells";
@@ -353,23 +353,28 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
     };
   }
   if (id === "poison") {
+    const poison = poisonForRules(version);
+    const stacked = version >= POISON_RULES;
     const dps = c.damage / poison.damageInterval;
     return {
       stats: [
         stat("Damage per second", dps, "swords"),
         stat(
           "Crown Tower / second",
-          poisonTickDamage({ kind: "tower", nativeBuffCrownDamage: true }) /
+          poisonTickDamage({ kind: "tower", nativeBuffCrownDamage: version >= 46 ? true : undefined }, stacked) /
             poison.damageInterval,
           "swords",
         ),
+        ...(stacked ? [stat("Movement slow", Math.round((1 - poisonRules.speedMultiplier) * 100) + "%", "timer")] : []),
         stat("Duration", seconds(poison.duration), "timer"),
         stat("Linger", `Up to ${seconds(poison.buffDuration)}`, "timer"),
         radius,
         targets,
         cost,
       ],
-      note: "Damage lingers briefly after leaving the cloud. Buried Tesla blocks new Poison applications.",
+      note: stacked
+        ? "Each cast deals damage independently. Buried Teslas block new Poison applications."
+        : "Damage lingers briefly after leaving the cloud. Buried Tesla blocks new Poison applications.",
     };
   }
   if (c.kind === "spell") {

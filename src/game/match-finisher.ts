@@ -5,7 +5,7 @@ import { COMBAT_STEP } from "./combat";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
 import { towerDamageForecast, towerDamageState } from "./king-damage";
 import type { DamagePacket } from "./projectile-impacts";
-import poison from "./poison-data.json" with { type: "json" };
+import { poisonRules as poison } from "./poison-clock";
 import { currentLightningDamage } from "./windup-health";
 import { lightningStrikeSteps } from "./lightning-strikes";
 import {

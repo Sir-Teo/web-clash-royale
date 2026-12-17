@@ -238,8 +238,9 @@ test("spell details describe their actual damage, allegiance and timed effects",
     [
       "poison",
       {
-        "Damage per second": "121",
-        "Crown Tower / second": "49",
+        "Damage per second": "92",
+        "Movement slow": "15%",
+        "Crown Tower / second": "20",
         Duration: "8 s",
         Linger: "Up to 1 s",
       },

@@ -22,6 +22,15 @@ export interface ReplayMutableState {
   replayIndex: number;
 }
 
+// Most contacts have a single clock. Only overlapping casts need a tail.
+export function clonePoison(status: Entity["poison"]): Entity["poison"] {
+  if (!status) return;
+  const copy = { ...status };
+  let tail = copy;
+  for (let p = status.next; p; p = p.next) tail = tail.next = { ...p };
+  return copy;
+}
+
 export function cloneEntityFast(e: Entity): Entity {
   // Spread uses V8 CloneObjectIC so cloned entities retain fast-property maps
   // instead of transitioning into slow dictionary mode.
@@ -38,11 +47,7 @@ export function cloneEntityFast(e: Entity): Entity {
   if (out.slow !== undefined) out.slow = { remaining: out.slow.remaining };
   if (out.heal !== undefined)
     out.heal = { remaining: out.heal.remaining, elapsed: out.heal.elapsed };
-  if (out.poison !== undefined)
-    out.poison = {
-      remaining: out.poison.remaining,
-      elapsed: out.poison.elapsed,
-    };
+  if (out.poison !== undefined) out.poison = clonePoison(out.poison);
   if (out.inferno !== undefined) out.inferno = { ...out.inferno };
   if (out.banditRecovery !== undefined)
     out.banditRecovery = { ...out.banditRecovery };

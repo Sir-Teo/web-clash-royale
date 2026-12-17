@@ -1,3 +1,4 @@
+import { poisonRules } from "./poison-clock";
 import type { Entity } from "./engine";
 import { COMBAT_STEP } from "./combat";
 import { rageForRules } from "./rage";
@@ -11,6 +12,7 @@ export function advanceAnimationClock(entity: Entity, matchTime: number, version
     entity.kind !== "troop" ||
     (!entity.rage &&
       !entity.slow &&
+      entity.poison?.source === undefined &&
       !stopped &&
       entity.animationTime === undefined)
   )
@@ -22,7 +24,8 @@ export function advanceAnimationClock(entity: Entity, matchTime: number, version
       : stopped
         ? 0
         : (entity.rage ? rageForRules(version).speedMultiplier : 1) *
-          (entity.slow ? iceWizard.speedMultiplier : 1);
+          (entity.slow ? iceWizard.speedMultiplier : 1) *
+          (entity.move > 0 && entity.poison?.source !== undefined ? poisonRules.speedMultiplier : 1);
   entity.animationTime =
     (entity.animationTime ?? matchTime - COMBAT_STEP) + COMBAT_STEP * rate;
 }

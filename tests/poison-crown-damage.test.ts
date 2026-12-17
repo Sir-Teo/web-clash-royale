@@ -63,8 +63,8 @@ it("binds Poison's runtime percentage to the executed buff evidence and archived
   expect(poison.crownTowerDamagePercent).toBe(-60);
   expect(poison.damageInterval).toBe(1);
   expect(manifest.nativeHelper).toBe("0x1d7e36..0x1d7eb4");
-  expect(poisonTickDamage({ kind: "tower", nativeBuffCrownDamage: true })).toBe(49);
-  expect(poisonTickDamage({ kind: "tower" })).toBeCloseTo(48.4, 12);
+  expect(poisonTickDamage({ kind: "tower", nativeBuffCrownDamage: true }, false)).toBe(49);
+  expect(poisonTickDamage({ kind: "tower" }, false)).toBeCloseTo(48.4, 12);
 });
 
 for (const version of [45, 46] as const)
@@ -74,7 +74,7 @@ for (const version of [45, 46] as const)
         const b = match(version), tower = prepare(b, team, king);
         const amount = version === 46 ? 49 : 48.4;
         expect(tower.nativeBuffCrownDamage).toBe(version === 46 ? true : undefined);
-        const planned = towerDamageForecast(tower, [], [], b.entities)
+        const planned = towerDamageForecast(tower, [], [], b.entities, undefined, version)
           .withSpell("poison", team, tower);
         expect(planned).toHaveLength(8);
         expect(planned.map((p) => p.step)).toEqual([30, 60, 90, 120, 150, 180, 210, 240]);
@@ -97,11 +97,11 @@ for (const team of ["blue", "red"] as const)
       for (const version of [45, 46] as const) {
         const b = match(version), tower = prepare(b, team, king);
         tower.hp = 392;
-        const finisher = createMatchFinisher(team, b.entities, [], [], { blue: 0, red: 0 }, 60, true);
+        const finisher = createMatchFinisher(team, b.entities, [], [], { blue: 0, red: 0 }, 60, true, true, version);
         expect(finisher.outcomeAt("poison", tower)?.winner).toBe(version === 46 ? team : undefined);
-        expect(areaSpellTarget("poison", team, b.entities)?.lethalTower).toBe(version === 46 ? tower.id : undefined);
+        expect(areaSpellTarget("poison", team, b.entities, [], [], 4, Infinity, undefined, undefined, version)?.lethalTower).toBe(version === 46 ? tower.id : undefined);
         tower.hp = 393;
-        expect(areaSpellTarget("poison", team, b.entities)?.lethalTower).toBeUndefined();
+        expect(areaSpellTarget("poison", team, b.entities, [], [], 4, Infinity, undefined, undefined, version)?.lethalTower).toBeUndefined();
       }
     });
 
@@ -159,7 +159,7 @@ it("retains host buff arithmetic in guest views and clears it on an older host s
   expect(perspective(saved, "red").entities.every((e) => e.nativeBuffCrownDamage)).toBe(true);
   const guest = match(45);
   applySnapshot(guest, saved, "red");
-  const damage = () => poisonTickDamage(guest.entities.find((e) => e.team === "blue" && e.king)!);
+  const damage = () => poisonTickDamage(guest.entities.find((e) => e.team === "blue" && e.king)!, false);
   expect(damage()).toBe(49);
   applySnapshot(guest, snapshot(match(45)), "red");
   expect(guest.entities.every((e) => !e.nativeBuffCrownDamage)).toBe(true);
@@ -167,8 +167,8 @@ it("retains host buff arithmetic in guest views and clears it on an older host s
   expect(snapshot(host)).toEqual(saved);
 });
 
-it("shows current Poison damage without changing its full damage or timing", () => {
-  const stats = Object.fromEntries(cardDetails("poison").stats.map((r) => [r.label, r.value]));
+it("shows archived Poison damage on a rules-46 replay", () => {
+  const stats = Object.fromEntries(cardDetails("poison", 46).stats.map((r) => [r.label, r.value]));
   expect(stats).toMatchObject({ "Damage per second": "121", "Crown Tower / second": "49", Duration: "8 s" });
 });
 

@@ -9,9 +9,9 @@ import {
   type DamagePacket,
 } from "./projectile-impacts";
 import { areaDamagePackets } from "./status-health";
-import poison from "./poison-data.json" with { type: "json" };
+import { poisonForRules } from "./poison-clock";
 import { leveledAreaDuration } from "./combat";
-import { CURRENT_RULES, STRIKE_RULES } from "./match-pacing";
+import { CURRENT_RULES, STRIKE_RULES, POISON_RULES } from "./match-pacing";
 import tornado from "./tornado-data.json" with { type: "json" };
 
 const FOLLOWUPS = new Set<CardId>([
@@ -80,13 +80,14 @@ export function createLightningFollowup(
       appendDirectShots(shots, -3, rules, team, point, version);
       proposedShots = shots;
     }
-    const duration = card === "freeze" ? leveledAreaDuration("freeze", version) : poison.duration;
+    const duration = card === "freeze" ? leveledAreaDuration("freeze", version) : poisonForRules(version).duration;
     const proposedAreas: readonly AreaEffect[] =
       card === "poison" || card === "freeze"
         ? [
             ...areas,
             {
               id: -1, card, team, x: point.x, y: point.y, radius, duration, remaining: duration,
+              ...(card === "poison" && version >= POISON_RULES ? { stackingPoison: true as const } : {}),
               ...(card === "freeze" && version >= 63 ? { freezeOnCast: true as const } : {}),
               ...(card === "freeze" && version >= STRIKE_RULES ? { nativeStrikes: true as const } : {}),
             },

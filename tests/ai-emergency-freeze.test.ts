@@ -250,14 +250,16 @@ describe("AI emergency Freeze defense", () => {
 
   it("keeps a Poison finisher that actually beats a slowed fatal windup", () => {
     const { battle, king, attacker } = setup();
-    attacker.pendingAttack!.remaining = 1;
-    attacker.slow = { remaining: 2 };
+    attacker.pendingAttack!.remaining = 1.8;
+    attacker.slow = { remaining: 3 };
     battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 40;
     battle.players.red.hand = ["poison", "freeze", "pekka", "pekka"];
     think(battle);
     expect(battle.actions.at(-1)?.card).toBe("poison");
     for (let i = 0; i < 120 && !battle.winner; i++) battle.step();
-    expect(king.hp).toBe(100);
+    // The longer race lets the King kill the attacker and take the bottle hit.
+    expect(attacker.hp).toBe(0);
+    expect(king.hp).toBe(100 - 46);
     expect(battle.winner).toBe("red");
   });
 

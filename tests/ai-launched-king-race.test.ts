@@ -105,8 +105,8 @@ describe("AI finishers against launched King damage", () => {
 
   it("takes an earlier Poison tick instead of cheaper Arrows that lose to an incoming Rocket", () => {
     const control = setup();
-    control.enemyKing.hp = 40;
-    control.battle.projectiles.push(control.incoming(1.5));
+    control.enemyKing.hp = 20;
+    control.battle.projectiles.push(control.incoming(1.4));
     expect(
       control.battle.play("red", 0, control.enemyKing.x, control.enemyKing.y)
         .ok,
@@ -114,9 +114,9 @@ describe("AI finishers against launched King damage", () => {
     finish(control.battle);
     expect(control.battle.winner).toBe("blue");
     const { battle, king, incoming } = setup();
-    battle.entities.find((e) => e.king && e.team === "blue")!.hp = 40;
+    battle.entities.find((e) => e.king && e.team === "blue")!.hp = 20;
     battle.players.red.hand = ["arrows", "poison", "pekka", "pekka"];
-    battle.projectiles.push(incoming(1.5));
+    battle.projectiles.push(incoming(1.4));
     think(battle);
     expect(battle.actions.at(-1)?.card).toBe("poison");
     finish(battle);
@@ -168,10 +168,10 @@ describe("AI finishers against launched King damage", () => {
   it("sums incoming packets that are harmless individually", () => {
     const { battle, king, incoming } = setup();
     king.hp = 150;
-    battle.entities.find((e) => e.king && e.team === "blue")!.hp = 40;
+    battle.entities.find((e) => e.king && e.team === "blue")!.hp = 20;
     battle.players.red.hand = ["arrows", "poison", "pekka", "pekka"];
     battle.projectiles.push(incoming(1.3, 200), {
-      ...incoming(1.5, 200),
+      ...incoming(1.4, 200),
       id: 901,
     });
     think(battle);
@@ -183,9 +183,9 @@ describe("AI finishers against launched King damage", () => {
 
   it("prefers a same-step draw to a cheaper spell that arrives after defeat", () => {
     const { battle, incoming } = setup();
-    battle.entities.find((e) => e.king && e.team === "blue")!.hp = 40;
+    battle.entities.find((e) => e.king && e.team === "blue")!.hp = 20;
     battle.players.red.hand = ["arrows", "poison", "pekka", "pekka"];
-    battle.projectiles.push(incoming(1));
+    battle.projectiles.push(incoming(37 / 30));
     think(battle);
     expect(battle.actions.at(-1)?.card).toBe("poison");
     finish(battle);

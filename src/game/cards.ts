@@ -10,6 +10,7 @@ import mobileFurnace from "./apk-furnace-settings.json" with { type: "json" };
 import spirit from "./apk-spirit-settings.json" with { type: "json" };
 import strike from "./apk-strike-settings.json" with { type: "json" };
 import freeze from "./freeze-data.json" with { type: "json" };
+import cloud from "./apk-cloud-settings.json" with { type: "json" };
 import poison from "./poison-data.json" with { type: "json" };
 import heal from "./heal-data.json" with { type: "json" };
 import rage from "./rage-data.json" with { type: "json" };
@@ -62,7 +63,7 @@ import golem from "./golem-data.json" with { type: "json" };
 import lavaHound from "./lava-hound-data.json" with { type: "json" };
 import apk from "./apk-card-settings.json" with { type: "json" };
 import production from "./apk-production-settings.json" with { type: "json" };
-import { indexRules, APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, DEFENSE_RULES, DIRECT_RULES, GRAVEYARD_RULES, STRIKE_RULES, CURRENT_RULES } from "./match-pacing";
+import { indexRules, APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, DEFENSE_RULES, DIRECT_RULES, GRAVEYARD_RULES, STRIKE_RULES, POISON_RULES, CURRENT_RULES } from "./match-pacing";
 import archivedStats from "./archived-card-stats.json" with { type: "json" };
 import archivedVitals from "./archived-card-vitals.json" with { type: "json" };
 import archivedSplash from "./archived-card-splash.json" with { type: "json" };
@@ -1219,10 +1220,14 @@ const rules79Map = withBodies(rules78Map, {
 });
 const rules80Map = withBodies(rules79Map, direct.cards);
 const rules81Map = withBodies(rules80Map, { graveyard: { radius: scheduled.radius } });
-export const CARD_MAP = withBodies(rules81Map, {
+const rules82Map = withBodies(rules81Map, {
   ...strike.cards,
   freeze: { ...strike.cards.freeze,
     description: "Damages and freezes enemies caught in the area, including buildings and hidden Teslas." },
+});
+export const CARD_MAP = withBodies(rules82Map, {
+  poison: { ...cloud.cards.poison,
+    description: "Slows enemy movement and damages troops and buildings. Poison lingers briefly after enemies leave." },
 });
 // Preserve collection order and exclude units that can only be summoned.
 export const CARDS = archivedCards.map(card => CARD_MAP[card.id]);
@@ -1248,7 +1253,8 @@ const rosters = indexRules<Record<CardId, Card>>(originalRoster, {
   [DEFENSE_RULES]: rules79Map,
   [DIRECT_RULES]: rules80Map,
   [GRAVEYARD_RULES]: rules81Map,
-  [STRIKE_RULES]: CARD_MAP,
+  [STRIKE_RULES]: rules82Map,
+  [POISON_RULES]: CARD_MAP,
 });
 export function cardsForRules(version: number): Record<CardId, Card> {
   return rosters[version] ?? CARD_MAP;

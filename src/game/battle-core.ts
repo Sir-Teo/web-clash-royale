@@ -19,7 +19,7 @@ import { chargeRange, chargedAttackDamage, ramBreakup, resetMovement } from "./c
 import { advanceMovement } from "./movement";
 import { deal, cycle } from "./hand";
 import { isPlayableCard, validDeck } from "./playable-cards";
-import { captureReplayState } from "./replay-checkpoint";
+import { captureReplayState, clonePoison } from "./replay-checkpoint";
 import { cardsForRules, CARD_MAP, LEGACY_CARD_SPLASH, STARTER_DECK } from "./cards";
 import { replayEntity } from "./replay-entities";
 import type { CardId } from "./cards";
@@ -45,6 +45,7 @@ import {
   DEFENSE_RULES,
   GRAVEYARD_RULES,
   STRIKE_RULES,
+  POISON_RULES,
   CURRENT_RULES,
   MAX_ELIXIR,
   canAfford,
@@ -73,7 +74,7 @@ import deathSettings from "./apk-death-settings.json" with { type: "json" };
 import flyingHeights from "./flight-heights.json" with { type: "json" };
 import collisionRadii from "./archived-collision-radii.json" with { type: "json" };
 import freeze from "./freeze-data.json" with { type: "json" };
-import poison from "./poison-data.json" with { type: "json" };
+import { advancePoison, applyPoison, poisonForRules, poisonPulse, type PoisonStatus } from "./poison-clock";
 import heal from "./heal-data.json" with { type: "json" };
 import rage from "./rage-data.json" with { type: "json" };
 import { appendDirectShots, deploymentShock } from "./direct-spells";
@@ -173,7 +174,7 @@ export interface Entity extends Point {
   deployVisualDelay?: number;
   stun: number;
   clone?: boolean;
-  poison?: { remaining: number; elapsed: number };
+  poison?: PoisonStatus;
   heal?: { remaining: number; elapsed: number };
   rage?: { remaining: number };
   /** Optional deterministic loop clock after a movement buff or stun; presentation only. */
@@ -317,6 +318,8 @@ export interface AreaEffect extends Point {
   freezeOnCast?: true;
   /** Lightning and Freeze from rules 82 use the package damage and clock. */
   nativeStrikes?: true;
+  /** Rules 83 retain independent Poison clocks per source. */
+  stackingPoison?: true;
   /** Ice Golem fields before rules 76 retain their original slow and expiry. */
   slowDuration?: number;
   rageAffectsStructures?: true;
@@ -798,9 +801,7 @@ function cloneModernUnitEntity(
     heal: entity.heal
       ? { remaining: entity.heal.remaining, elapsed: entity.heal.elapsed }
       : undefined,
-    poison: entity.poison
-      ? { remaining: entity.poison.remaining, elapsed: entity.poison.elapsed }
-      : undefined,
+    poison: clonePoison(entity.poison),
     inferno: undefined,
     banditRecovery: undefined,
     dash: undefined,
@@ -1344,7 +1345,7 @@ export class Battle {
           id === "freeze"
             ? freeze
             : id === "poison"
-              ? poison
+              ? poisonForRules(this.rulesVersion)
               : id === "heal"
                 ? heal
               : id === "rage"
@@ -1370,6 +1371,7 @@ export class Battle {
           remaining: duration,
           ...((id === "freeze" || id === "lightning") && this.rulesVersion >= STRIKE_RULES
             ? { nativeStrikes: true } : {}),
+          ...(id === "poison" && this.rulesVersion >= POISON_RULES ? { stackingPoison: true } : {}),
           ...(id === "freeze" && this.rulesVersion >= 63
             ? { freezeOnCast: true }
             : {}),
@@ -2623,15 +2625,11 @@ export class Battle {
         continue;
       }
       const periodic = area.card === "poison" || area.card === "heal" || area.card === "rage";
-      const areaHit = periodic && age + 1e-8 >= (area.hitAt ?? 0);
-      if (areaHit)
-        area.hitAt =
-          (area.hitAt ?? 0) +
-          (area.card === "poison"
-            ? poison.areaHitInterval
-            : area.card === "heal"
-              ? heal.areaHitInterval
-            : this.#rage.areaHitInterval);
+      const areaHit = area.card === "poison"
+        ? poisonPulse(area, age)
+        : periodic && age + 1e-8 >= (area.hitAt ?? 0);
+      if (areaHit && area.card !== "poison")
+        area.hitAt = (area.hitAt ?? 0) + (area.card === "heal" ? heal.areaHitInterval : this.#rage.areaHitInterval);
       if (!periodic || areaHit) {
         const sameTeam = area.card === "rage" || area.card === "heal";
         const targets = this.stepActive
@@ -2655,10 +2653,7 @@ export class Battle {
           if (periodic) this.stepHasBuffed = true;
           if (area.card === "freeze" && !entity.dash)
             entity.stun = Math.max(entity.stun, STEP * 2);
-          else if (area.card === "poison")
-            entity.poison ??= { remaining: 0, elapsed: 0 };
-          if (area.card === "poison" && entity.poison)
-            entity.poison.remaining = poison.buffDuration;
+          else if (area.card === "poison") applyPoison(entity, area);
           if (area.card === "heal") {
             entity.heal ??= { remaining: 0, elapsed: 0 };
             entity.heal.remaining = heal.buffDuration;
@@ -2706,14 +2701,11 @@ export class Battle {
       }
       const status = entity.poison;
       if (!status || entity.hp <= 0) continue;
-      status.remaining = Math.max(0, status.remaining - STEP);
-      status.elapsed += STEP;
-      if (status.elapsed + 1e-8 >= poison.damageInterval) {
-        status.elapsed -= poison.damageInterval;
-        const damage = poisonTickDamage(entity);
+      const hits = advancePoison(entity);
+      if (!hits) continue;
+      const damage = poisonTickDamage(entity, status.source !== undefined);
+      for (let i = 0; i < hits && entity.hp > 0; i++)
         this.hurt(entity, damage, false, !!entity.nativeRetainedPoison, !!entity.nativeBanditDash);
-      }
-      if (status.remaining < 1e-8) entity.poison = undefined;
     }
   }
   private resolveKingLosses() {

@@ -1441,7 +1441,9 @@ function diffModernEntity(
     else if (
       prev.poison === undefined ||
       !Object.is(prev.poison.remaining, next.poison.remaining) ||
-      !Object.is(prev.poison.elapsed, next.poison.elapsed)
+      !Object.is(prev.poison.elapsed, next.poison.elapsed) ||
+      prev.poison.source !== next.poison.source ||
+      prev.poison.next !== next.poison.next
     )
       (patch ??= {}).poison = next.poison;
   }

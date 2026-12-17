@@ -1,10 +1,10 @@
-import { CURRENT_RULES, SPIRIT_RULES, RAGE_RULES, STRIKE_RULES } from "./match-pacing";
+import { CURRENT_RULES, SPIRIT_RULES, RAGE_RULES, STRIKE_RULES, POISON_RULES } from "./match-pacing";
 import { aiBodyValue as bodyValue } from "./ai-body-value";
 import bottle from "./apk-rage-settings.json" with { type: "json" };
 import { CARD_MAP, cardsForRules, type CardId } from "./cards";
 import { poisonTickDamage } from "./poison-damage";
 import type { AreaEffect, Entity, Projectile, Team } from "./engine";
-import poison from "./poison-data.json" with { type: "json" };
+import { poisonForRules, poisonRules } from "./poison-clock";
 import { supportSpellTarget } from "./support-spell-targeting";
 import { freezeDamage, freezeTargetWasHit } from "./freeze";
 import { tornadoSpellTarget } from "./tornado-targeting";
@@ -86,6 +86,8 @@ export function areaSpellTarget(
     return supportSpellTarget(card, team, entities, areas, projectiles, cost, rulesVersion);
   if (card !== "rage" && card !== "freeze" && card !== "poison") return;
   const burst = card === "rage" && rulesVersion >= RAGE_RULES;
+  const poison = poisonForRules(rulesVersion);
+  const stacking = rulesVersion >= POISON_RULES;
   const frost = card === "freeze" && rulesVersion >= STRIKE_RULES;
   const damaging = card === "poison" || burst || frost;
   const reservedDamage =
@@ -234,7 +236,9 @@ export function areaSpellTarget(
   } else {
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
-      const alreadyCovered = covered(e, "poison", team, areas);
+      // Reserve every tower tick. Walking troops can leave, so avoid a
+      // second cast on the same group without a confirmed extra payoff.
+      const alreadyCovered = (!stacking || e.kind === "troop") && covered(e, "poison", team, areas);
       if (
         hiddenSpellTarget(e) ||
         (alreadyCovered &&
@@ -273,9 +277,9 @@ export function areaSpellTarget(
           ? poison.duration
           : fighting
             ? 4
-            : Math.min(3, (2 * radius) / Math.max(0.1, e.speed));
+            : Math.min(3, (2 * radius) / Math.max(0.1, e.speed * (stacking ? poisonRules.speedMultiplier : 1)));
       const ticks = Math.floor(dwell / poison.damageInterval);
-      const packet = poisonTickDamage(e);
+      const packet = poisonTickDamage(e, stacking);
       let damage = 0;
       for (let t = 0; t < ticks; t++) {
         const hit = shield > 0 ? Math.min(shield, packet) : packet;
@@ -320,11 +324,16 @@ export function areaSpellTarget(
   }
   let best: SpellTarget | undefined;
   const candidatePoints = spellCandidatePoints(targetEntities, radius);
+  // A group can separate before the first contact. For equally valuable
+  // Poison aims, leave the most room for the outermost target to move.
+  const centerPoison = card === "poison" && stacking;
+  let bestMargin = -Infinity;
   const tLen = targets.length;
   for (let pi = 0; pi < candidatePoints.length; pi++) {
     const point = candidatePoints[pi];
     const px = point.x;
     const py = point.y;
+    let margin = Infinity;
     let value = 0,
       penalty = 0,
       king = false,
@@ -335,7 +344,9 @@ export function areaSpellTarget(
       const t = targets[ti];
       const dx = px - t.x;
       const dy = py - t.y;
-      if (dx * dx + dy * dy >= t.radiusSq) continue;
+      const distanceSq = dx * dx + dy * dy;
+      if (distanceSq >= t.radiusSq) continue;
+      if (centerPoison) margin = Math.min(margin, t.radiusSq - distanceSq);
       if (t.entity.king && race) {
         const step = race.stepAt(point);
         if (step < race.baseline) {
@@ -366,7 +377,7 @@ export function areaSpellTarget(
     // support value. Bound the crowd bonus so that priority cannot invert.
     const match =
       damaging
-        ? finisher?.evaluate(card, point, cost, value)
+        ? finisher?.evaluate(card, point, cost, centerPoison ? 0 : value)
         : undefined;
     const score =
       match?.score ??
@@ -390,7 +401,9 @@ export function areaSpellTarget(
       (value < threshold || score <= 0)
     )
       continue;
-    if (!best || score > best.score + 1e-8)
+    if (!best || score > best.score + 1e-8 ||
+        (centerPoison && Math.abs(score - best.score) <= 1e-8 && margin > bestMargin)) {
+      bestMargin = margin;
       best = {
         ...point,
         score,
@@ -401,6 +414,7 @@ export function areaSpellTarget(
           ? { protectsKing: true, kingThreatStep: defense!.baseline }
           : {}),
       };
+    }
   }
   return best;
 }
