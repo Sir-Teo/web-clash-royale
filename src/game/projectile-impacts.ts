@@ -1,9 +1,9 @@
-import { projectileCrownDamage, splashDamage } from "./crown-damage";
+import { splashDamage } from "./crown-damage";
 import { COMBAT_STEP } from "./combat";
 import type { Entity, Point, Projectile } from "./engine";
 import { specialAttacks } from "./special-attacks";
 import { touchesSegment } from "./projectile-contact";
-import log from "./log-data.json" with { type: "json" };
+import { logForShot, logHit, rollingLog } from "./log-roll";
 
 export interface DamagePacket {
   step: number;
@@ -117,31 +117,13 @@ function collectOneProjectile(
   }
 
   if (logLaunch) {
-    const range = Math.min(
-      log.rollingRange,
-      p.team === "blue" ? p.ty - 0.6 : 31.4 - p.ty,
-    );
-    if (range <= 0) return;
-    const childDuration = range / log.rollingSpeed;
+    const child = rollingLog(p);
+    if (child.remaining <= 0) return;
     const childOffset = offset + delay + arrival;
     const beforeLen = out.length;
     collectOneProjectile(
       out,
-      {
-        ...p,
-        x: p.tx,
-        y: p.ty,
-        tx: p.tx,
-        ty: p.ty + (p.team === "blue" ? -range : range),
-        target: null,
-        remaining: childDuration,
-        duration: childDuration,
-        speed: log.rollingSpeed,
-        flight: { x: p.tx, y: p.ty },
-        style: "log",
-        delay: undefined,
-        rollHits: undefined,
-      },
+      child,
       order,
       childOffset,
       target,
@@ -190,6 +172,7 @@ function collectOneProjectile(
     const limit = impactSteps(totalDist / speed) + 3;
     const stepSpeed = speed * COMBAT_STEP;
 
+    const log = logForShot(p);
     // Native Logs stay in one column.
     if (style === "log" && px === destX) {
       if (struck) return;
@@ -215,12 +198,7 @@ function collectOneProjectile(
         ) {
           out.push({
             step: step + delay + offset,
-            damage: projectileCrownDamage(
-              "log",
-              target,
-              p.damage,
-              log.crownTowerDamageFraction,
-            ),
+            damage: logHit(target, p.damage, p.towerDamage),
             phase: 1,
             born: 0,
             order,
@@ -258,12 +236,7 @@ function collectOneProjectile(
           step: step + delay + offset,
           damage:
             style === "log"
-              ? projectileCrownDamage(
-                  "log",
-                  target,
-                  p.damage,
-                  log.crownTowerDamageFraction,
-                )
+              ? logHit(target, p.damage, p.towerDamage)
               : p.damage,
           phase: 1,
           born: 0,

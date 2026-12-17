@@ -1,10 +1,13 @@
+import { logSpellProjectile, rollingLog } from "../src/game/log-roll";
+import { cardDetails } from "../src/ui/card-details";
+import { projectileDamagePackets } from "../src/game/projectile-impacts";
 import { sendPeerCommand } from "./helpers/peer-command";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as T from "three";
 import { Battle, STEP } from "../src/game/engine";
-import { CARD_MAP, STARTER_DECK } from "../src/game/cards";
+import { CARD_MAP, STARTER_DECK, cardsForRules } from "../src/game/cards";
 import rules from "../src/game/log-data.json";
 import effects from "../src/render/destruction-data.json";
 import audio from "../src/game/combat-audio-data.json";
@@ -103,6 +106,46 @@ describe("native Log spell", () => {
     art.destroy();
   });
 
+  it.each([
+    [84, 509, 204, 11.1, 1],
+    [85, 268, 35, 10.1, 0.7],
+  ])("keeps rules %i flight, tower hits and inspection in sync", (version, damage, tower, range, push) => {
+    const shot = logSpellProjectile("red", { x: 4, y: 6 }, version);
+    const roll = rollingLog(shot);
+    expect(roll.ty).toBeCloseTo(9 + range);
+    expect(roll.knockback).toBe(push);
+    expect(roll.damage).toBe(damage);
+    const target = battle().entities.find(e => e.team === "blue" && !e.king)!;
+    Object.assign(target, { x: 4, y: 12 });
+    for (const p of [shot, roll])
+      expect(projectileDamagePackets(target, [p])[0].damage).toBe(tower);
+    const stats = Object.fromEntries(cardDetails("log", version).stats.map(s => [s.label, s.value]));
+    expect(stats).toMatchObject({
+      "Damage": String(damage),
+      "Crown Tower damage": String(tower),
+      "Rolling range": range + " tiles",
+      "Knockback": push === 1 ? "1 tile" : "0.7 tiles",
+    });
+  });
+
+  it.each(["red", "blue"] as const)("cuts the last tile from %s rolls in rules 85", team => {
+    const match = battle();
+    const target = match.entities.find(e => e.team !== team && !e.king)!;
+    const point = { x: 4, y: team === "red" ? 6 : 26 };
+    const distance = 3 + 10.1 + 1.95 + target.radius + 0.1;
+    Object.assign(target, { x: 4, y: point.y + (team === "red" ? distance : -distance) });
+    const forecast = (v: number) => projectileDamagePackets(target, [logSpellProjectile(team, point, v)]);
+    expect(forecast(84)).toHaveLength(1);
+    expect(forecast(85)).toHaveLength(0);
+    const health = target.hp;
+    match.players[team].hand[0] = "log";
+    match.players[team].elixir = 10;
+    expect(match.play(team, 0, point.x, point.y).ok).toBe(true);
+    for (let i = 0; i < 130; i++) match.step();
+    expect(target.hp).toBe(health);
+    expect(match.projectiles).toHaveLength(0);
+  });
+
   it("pins both projectile stages, portrait, sounds and authored effects", () => {
     const manifest = JSON.parse(
       readFileSync("reference/client/log-manifest.json", "utf8"),
@@ -124,11 +167,12 @@ describe("native Log spell", () => {
       hitsGround: true,
       hitsAir: false,
     });
+    expect(cardsForRules(84).log.damage).toBe(509);
     expect(CARD_MAP.log).toMatchObject({
       kind: "spell",
       rarity: "Legendary",
       cost: 2,
-      damage: Math.round((240 * 689) / 325),
+      damage: 268,
     });
     const cards = JSON.parse(
       readFileSync("public/assets/ui/cards/cards.json", "utf8"),
@@ -183,8 +227,8 @@ describe("native Log spell", () => {
     expect(match.projectiles[0]).toMatchObject({
       style: "log",
       speed: rules.rollingSpeed,
-      knockback: 1,
-      towerDamageFraction: 0.4,
+      knockback: 0.7,
+      towerDamage: 35,
     });
     expect(knight.hp).toBe(knight.maxHp);
     for (let i = 0; i < 110; i++) match.step();
@@ -192,7 +236,7 @@ describe("native Log spell", () => {
     expect(knight.hp).toBe(knight.maxHp - CARD_MAP.log.damage);
     expect(knight.y).toBeLessThan(12);
     expect(minion.hp).toBe(minion.maxHp);
-    expect(tower.hp).toBeCloseTo(towerHp - Math.ceil(CARD_MAP.log.damage * 40 / 100));
+    expect(tower.hp).toBeCloseTo(towerHp - 35);
     expect(match.events.some((event) => event.effect === "log-die")).toBe(true);
   });
 
@@ -249,7 +293,7 @@ describe("native Log spell", () => {
     for (let i = 0; i < 120; i++) match.step();
     expect(knight.hp).toBe(knight.maxHp);
     expect(tesla.hp).toBe(tesla.maxHp);
-    expect(blueTower.hp).toBeCloseTo(hp - Math.ceil(CARD_MAP.log.damage * 40 / 100));
+    expect(blueTower.hp).toBeCloseTo(hp - 35);
   });
 
   it("accepts a Log cast through direct browser peer commands", () => {

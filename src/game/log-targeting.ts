@@ -1,7 +1,7 @@
-import { CURRENT_RULES } from "./match-pacing";
-import { projectileCrownDamage } from "./crown-damage";
+import { CURRENT_RULES, LOG_RULES } from "./match-pacing";
+import { logForRules, logHit, logTowerDamage, rollingRange } from "./log-roll";
 import { aiBodyValue } from "./ai-body-value";
-import { CARD_MAP } from "./cards";
+import { CARD_MAP, cardsForRules } from "./cards";
 import type { AreaEffect, Entity, Projectile, Team } from "./engine";
 import { createKingSpellRace, kingRacePriority } from "./king-damage";
 import {
@@ -13,7 +13,6 @@ import { impactSteps, projectileDamagePackets } from "./projectile-impacts";
 import { createSpellPullPaths } from "./spell-pull-paths";
 import { createSpellDamageReservation } from "./spell-reservations";
 import { hiddenSpellTarget, type SpellTarget } from "./spell-targeting";
-import log from "./log-data.json" with { type: "json" };
 
 /** Value the rolling corridor against fixed bodies or their known pull paths. */
 export function logSpellTarget(
@@ -45,6 +44,7 @@ export function logSpellTarget(
     king && !finisher
       ? createKingSpellRace("log", team, king, projectiles, areas, entities, rulesVersion)
       : undefined;
+  const log = logForRules(rulesVersion);
   const launchStep = impactSteps(log.launchMinimumDistance / log.launchSpeed);
   const horizon =
     launchStep + impactSteps(log.rollingRange / log.rollingSpeed) + 3;
@@ -57,7 +57,8 @@ export function logSpellTarget(
     areas,
     paths,
   );
-  const logDamage = CARD_MAP.log.damage;
+  const logDamage = cardsForRules(rulesVersion).log.damage;
+  const towerDamage = rulesVersion >= LOG_RULES ? logTowerDamage : undefined;
   const targets: {
     entity: Entity;
     path: readonly { x: number; y: number }[] | undefined;
@@ -89,12 +90,7 @@ export function logSpellTarget(
     )
       continue;
     const shield = Math.max(0, (entity.shield ?? 0) - reserved);
-    const packet = projectileCrownDamage(
-      "log",
-      entity,
-      logDamage,
-      log.crownTowerDamageFraction,
-    );
+    const packet = logHit(entity, logDamage, towerDamage);
     const damage = shield > 0 ? Math.min(shield, packet) : packet;
     const lethal = hp > 1e-6 && hp <= damage + 1e-6;
     const value =
@@ -128,11 +124,11 @@ export function logSpellTarget(
   let candidateList: { x: number; y: number }[];
   if (!hasPaths) {
     // logCandidatePoints already deduplicates to 3-decimal precision.
-    candidateList = logCandidatePoints(team, bodies);
+    candidateList = logCandidatePoints(team, bodies, rulesVersion);
   } else {
     const candidates = new Map<string, { x: number; y: number }>();
     const addCandidates = (positions: readonly Entity[], future = false) => {
-      for (const point of logCandidatePoints(team, positions)) {
+      for (const point of logCandidatePoints(team, positions, rulesVersion)) {
         const precision = future ? 1 : 3;
         const key = `${future ? "future:" : ""}${point.x.toFixed(precision)},${point.y.toFixed(precision)}`;
         if (!candidates.has(key)) candidates.set(key, point);
@@ -159,15 +155,12 @@ export function logSpellTarget(
     const px = point.x;
     const py = point.y;
     const landing = py + direction * log.launchMinimumDistance;
-    const range = Math.min(
-      log.rollingRange,
-      isBlue ? landing - 0.6 : 31.4 - landing,
-    );
+    const range = rollingRange(team, landing, log.rollingRange);
     const end = landing + direction * range;
     const minY = landing < end ? landing : end;
     const maxY = landing > end ? landing : end;
     const validCorridor = range > 0;
-    const proposed = hasPaths ? logSpellProjectile(team, point) : undefined;
+    const proposed = hasPaths ? logSpellProjectile(team, point, rulesVersion) : undefined;
     let value = 0,
       penalty = 0,
       kingStep = Infinity;

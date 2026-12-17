@@ -6,11 +6,12 @@ import { createSpellPullPaths } from "../src/game/spell-pull-paths";
 import { logSpellProjectile } from "../src/game/log-flight";
 import { projectileDamagePackets } from "../src/game/projectile-impacts";
 import { perspective, snapshot } from "../src/network/perspective";
-import log from "../src/game/log-data.json";
+import log from "../src/game/apk-log-settings.json";
+import { CURRENT_RULES } from "../src/game/match-pacing";
 
-function scene(team: Team = "red", version = 56) {
+function scene(team: Team = "red", version = CURRENT_RULES) {
   const b =
-    version === 56
+    version === CURRENT_RULES
       ? new Battle({ seed: 12, ai: false })
       : new Battle({
           replay: {
@@ -18,7 +19,7 @@ function scene(team: Team = "red", version = 56) {
             version,
           },
         });
-  if (version !== 56)
+  if (version !== CURRENT_RULES)
     Object.assign(b, { replayActions: null, replayDuration: undefined });
   b.entities.forEach((e) => (e.active = false));
   const bodies = [19, 20, 21].map((y) => {
@@ -29,7 +30,7 @@ function scene(team: Team = "red", version = 56) {
       team === "red" ? y : 32 - y,
     );
     const body = b.entities.at(-1)!;
-    Object.assign(body, { hp: 500, deploy: 0, active: false });
+    Object.assign(body, { hp: version === CURRENT_RULES ? 350 : 500, deploy: 0, active: false });
     return body;
   });
   const cast = (card: CardId, x: number, y: number, side = team) => {
@@ -99,7 +100,7 @@ describe("Log follows known Tornado pulls", () => {
       expect(old.bodies.map((e) => e.hp)).toEqual(
         control.bodies.map((e) => e.hp),
       );
-      expect(old.bodies.map((e) => e.hp)).toEqual([332, 332, 332]);
+      expect(old.bodies.map((e) => e.hp)).toEqual([182, 182, 182]);
     });
 
     it(`predicts actual first contacts before the Log can knock a target back (${team})`, () => {
@@ -135,9 +136,9 @@ describe("Log follows known Tornado pulls", () => {
     it(`keeps stationary and friendly-pull-only planning unchanged (${team})`, () => {
       const s = scene(team);
       const original = s.aim();
-      expect(s.aim(55)).toEqual(original);
+      expect(s.aim(55)).toMatchObject({ x: original!.x, y: original!.y });
       s.pull(10, team === "red" ? "blue" : "red");
-      expect(s.aim()).toEqual(s.aim(55));
+      expect(s.aim()).toEqual(original);
     });
   }
 
@@ -175,7 +176,7 @@ describe("Log follows known Tornado pulls", () => {
     s.b.players.red.hand = ["mirror", "pekka", "pekka", "pekka"];
     s.b.players.red.lastPlayed = "log";
     s.b.players.red.elixir = 3;
-    const point = s.aim(56, 3)!;
+    const point = s.aim(CURRENT_RULES, 3)!;
     think(s.b);
     expect(s.b.actions.at(-1)).toMatchObject({
       card: "mirror",
@@ -188,7 +189,7 @@ describe("Log follows known Tornado pulls", () => {
   });
 
   it("retains rules-55 AI placement while current AI clears the pull", () => {
-    for (const version of [55, 56]) {
+    for (const version of [55, CURRENT_RULES]) {
       const s = scene("red", version);
       s.pull();
       s.b.players.red.hand = ["log", "pekka", "pekka", "pekka"];
@@ -202,7 +203,7 @@ describe("Log follows known Tornado pulls", () => {
       });
       s.roll();
       expect(s.bodies.map((e) => e.hp)).toEqual(
-        version === 56 ? [0, 0, 0] : [218, 218, 218],
+        version === CURRENT_RULES ? [0, 0, 0] : [218, 218, 218],
       );
     }
   });
@@ -233,14 +234,14 @@ describe("Log follows known Tornado pulls", () => {
     (hits) => {
       const s = scene();
       s.pull();
-      const point = s.aim(hits ? 56 : 55)!;
+      const point = s.aim(hits ? CURRENT_RULES : 55)!;
       s.cast("log", point.x, point.y);
       expect(!!s.aim()).toBe(!hits);
     },
   );
 
   it("keeps the same decision RNG draw count as the historical policy", () => {
-    const boards = [scene("red", 55), scene("red", 56)];
+    const boards = [scene("red", 55), scene("red", CURRENT_RULES)];
     for (const s of boards) {
       s.pull();
       s.b.players.red.hand = ["log", "pekka", "pekka", "pekka"];

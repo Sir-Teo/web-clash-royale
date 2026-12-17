@@ -16,6 +16,7 @@ import heal from "./heal-data.json" with { type: "json" };
 import rage from "./rage-data.json" with { type: "json" };
 import rocket from "./rocket-data.json" with { type: "json" };
 import lightning from "./lightning-data.json" with { type: "json" };
+import roll from "./apk-log-settings.json" with { type: "json" };
 import log from "./log-data.json" with { type: "json" };
 import tornado from "./tornado-data.json" with { type: "json" };
 import goblinBarrel from "./goblin-barrel-data.json" with { type: "json" };
@@ -63,7 +64,7 @@ import golem from "./golem-data.json" with { type: "json" };
 import lavaHound from "./lava-hound-data.json" with { type: "json" };
 import apk from "./apk-card-settings.json" with { type: "json" };
 import production from "./apk-production-settings.json" with { type: "json" };
-import { indexRules, APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, DEFENSE_RULES, DIRECT_RULES, GRAVEYARD_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES, CURRENT_RULES } from "./match-pacing";
+import { indexRules, APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, DEFENSE_RULES, DIRECT_RULES, GRAVEYARD_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES, LOG_RULES, CURRENT_RULES } from "./match-pacing";
 import archivedStats from "./archived-card-stats.json" with { type: "json" };
 import archivedVitals from "./archived-card-vitals.json" with { type: "json" };
 import archivedSplash from "./archived-card-splash.json" with { type: "json" };
@@ -1229,9 +1230,12 @@ const rules83Map = withBodies(rules82Map, {
   poison: { ...cloud.cards.poison,
     description: "Slows enemy movement and damages troops and buildings. Poison lingers briefly after enemies leave." },
 });
-export const CARD_MAP = withBodies(rules83Map, {
+const rules84Map = withBodies(rules83Map, {
   tornado: { ...cloud.cards.tornado,
     description: "Pulls enemy troops toward the center and damages troops and buildings." },
+});
+export const CARD_MAP = withBodies(rules84Map, {
+  log: { damage: roll.damage, radius: roll.collisionRadius },
 });
 // Preserve collection order and exclude units that can only be summoned.
 export const CARDS = archivedCards.map(card => CARD_MAP[card.id]);
@@ -1259,7 +1263,8 @@ const rosters = indexRules<Record<CardId, Card>>(originalRoster, {
   [GRAVEYARD_RULES]: rules81Map,
   [STRIKE_RULES]: rules82Map,
   [POISON_RULES]: rules83Map,
-  [TORNADO_RULES]: CARD_MAP,
+  [TORNADO_RULES]: rules84Map,
+  [LOG_RULES]: CARD_MAP,
 });
 export function cardsForRules(version: number): Record<CardId, Card> {
   return rosters[version] ?? CARD_MAP;

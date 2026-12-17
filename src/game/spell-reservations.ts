@@ -8,7 +8,7 @@ import {
 } from "./projectile-impacts";
 import { createSpellPullPaths } from "./spell-pull-paths";
 import { createSpellApproachPaths } from "./spell-approach-paths";
-import log from "./log-data.json" with { type: "json" };
+import { logForShot } from "./log-roll";
 
 const ZERO_RESERVATION = () => 0;
 
@@ -32,12 +32,11 @@ export function createSpellDamageReservation(
         p.speed && p.flight
           ? Math.hypot(p.tx - p.flight.x, p.ty - p.flight.y) / p.speed
           : p.remaining;
+      const log = p.style === "log-launch" ? logForShot(p) : undefined;
       const steps =
         impactSteps(flight) +
         (p.delay && p.delay > 1e-8 ? impactSteps(p.delay) : 0) +
-        (p.style === "log-launch"
-          ? impactSteps(log.rollingRange / log.rollingSpeed)
-          : 0) +
+        (log ? impactSteps(log.rollingRange / log.rollingSpeed) : 0) +
         3;
       if (steps > horizon) horizon = steps;
     }

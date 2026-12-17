@@ -7,7 +7,7 @@ import { createKingSpellRace } from "../src/game/king-damage";
 import { createMatchFinisher } from "../src/game/match-finisher";
 import { projectileDamagePackets } from "../src/game/projectile-impacts";
 import { perspective, snapshot } from "../src/network/perspective";
-import log from "../src/game/log-data.json";
+import log from "../src/game/apk-log-settings.json";
 
 function setup(team: Team = "red", ai = false) {
   const battle = new Battle({ seed: 12, ai });
@@ -86,7 +86,7 @@ describe("AI Log corridor targeting", () => {
     expect(group.every((e) => logSpellContains("red", point, e))).toBe(true);
     think(battle);
     step(battle, 20);
-    expect(group.every((e) => e.hp === 0)).toBe(true);
+    expect(group.map(e => e.hp)).toEqual(group.map(e => e.maxHp - 268));
   });
 
   it("does not value a broad circular group outside the narrow rolling lane", () => {
@@ -113,7 +113,7 @@ describe("AI Log corridor targeting", () => {
 
   it("finishes a distant Princess from a legal launch on its own side", () => {
     const { battle, princess, target } = setup();
-    princess.hp = 100;
+    princess.hp = 35;
     const point = target()!;
     expect(point.y).toBeLessThanOrEqual(14.5);
     expect(battle.canPlace("red", "log", point.x, point.y).ok).toBe(true);
@@ -125,7 +125,7 @@ describe("AI Log corridor targeting", () => {
 
   it("finishes the King at the forecast first rolling contact", () => {
     const { battle, king, target } = setup();
-    king.hp = 100;
+    king.hp = 35;
     const point = target()!;
     expect(point.lethalTower).toBe(king.id);
     const race = createKingSpellRace(
@@ -146,7 +146,7 @@ describe("AI Log corridor targeting", () => {
 
   it("keeps an affordable Freeze ahead of a Log arriving after a fatal King swing", () => {
     const { battle, king, spawn } = setup();
-    king.hp = 100;
+    king.hp = 35;
     const own = battle.entities.find((e) => e.team === "red" && e.king)!;
     Object.assign(own, { hp: 100, active: true, cooldown: 100 });
     const attacker = spawn("lumberjack", own.x, own.y + 2);
@@ -170,7 +170,7 @@ describe("AI Log corridor targeting", () => {
   it("uses the same contact packets in the overtime ending forecast", () => {
     const { battle, princess, target } = setup();
     battle.tick = 6000;
-    princess.hp = 100;
+    princess.hp = 35;
     const point = target()!;
     const context = createMatchFinisher(
       "red",
@@ -190,7 +190,7 @@ describe("AI Log corridor targeting", () => {
 
   it("spends the ordinary cost instead of Mirror's surcharge for the same finisher", () => {
     const { battle, princess } = setup();
-    princess.hp = 100;
+    princess.hp = 35;
     battle.players.red.hand = ["mirror", "log", "pekka", "pekka"];
     battle.players.red.lastPlayed = "log";
     battle.players.red.elixir = 3;
@@ -201,7 +201,7 @@ describe("AI Log corridor targeting", () => {
 
   it("can aim a mirrored Log using its actual cost", () => {
     const { battle, princess } = setup();
-    princess.hp = 100;
+    princess.hp = 35;
     battle.players.red.hand[0] = "mirror";
     battle.players.red.lastPlayed = "log";
     battle.players.red.elixir = 3;

@@ -45,7 +45,7 @@ export function createLightningFollowup(
   version = CURRENT_RULES,
 ) {
   if (card === "log")
-    return createLogLightningFollowup(team, entities, projectiles, areas);
+    return createLogLightningFollowup(team, entities, projectiles, areas, version);
   const rules = cardsForRules(version)[card];
   const towers = entities.filter(
     (e) => e.team !== team && e.kind === "tower" && e.hp > 0,
@@ -117,6 +117,7 @@ function createLogLightningFollowup(
   entities: readonly Entity[],
   projectiles: readonly Projectile[],
   areas: readonly AreaEffect[],
+  version: number,
 ) {
   const clouds = areas.filter(
     (a) => a.card === "lightning" && a.team === team && a.remaining > 0,
@@ -146,7 +147,7 @@ function createLogLightningFollowup(
   const cache = new Map<string, Map<number, readonly DamagePacket[]>>();
   let baselineStrikes: ReturnType<typeof currentLightningDamage> | undefined;
   const hitsAt = (entity: Entity, point: Point) => {
-    if (!logSpellContains(team, point, entity)) return [];
+    if (!logSpellContains(team, point, entity, version)) return [];
     let positions = contacts.get(entity);
     if (!positions) {
       positions = new Map();
@@ -156,7 +157,7 @@ function createLogLightningFollowup(
     if (!hits) {
       hits = projectileDamagePackets(
         entity,
-        [logSpellProjectile(team, point)],
+        [logSpellProjectile(team, point, version)],
         entities,
       ).map((hit) => ({ ...hit, order: projectiles.length }));
       positions.set(point.y, hits);
@@ -168,7 +169,7 @@ function createLogLightningFollowup(
       const key = `moving:${point.x},${point.y}`;
       const known = cache.get(key);
       if (known) return known;
-      const shots = [...projectiles, logSpellProjectile(team, point)];
+      const shots = [...projectiles, logSpellProjectile(team, point, version)];
       const strikes = currentLightningDamage(entities, areas, shots);
       const result = new Map<number, readonly DamagePacket[]>();
       for (const { entity } of towers)
@@ -191,7 +192,7 @@ function createLogLightningFollowup(
     const strikes = early.length
       ? currentLightningDamage(entities, areas, [
           ...projectiles,
-          logSpellProjectile(team, point),
+          logSpellProjectile(team, point, version),
         ])
       : (baselineStrikes ??= currentLightningDamage(
           entities,

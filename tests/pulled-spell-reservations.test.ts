@@ -104,7 +104,7 @@ describe("spell reservations follow current pulls", () => {
           s.step(1);
         control.step(ticks);
         expect(s.battle.projectiles).toHaveLength(0);
-        expect(s.body.hp).toBe(inward ? 0 : control.body.hp);
+        expect(s.body.hp).toBe(inward ? 64 : control.body.hp);
         expect(control.body.hp).toBeGreaterThan(0);
       },
     );
@@ -132,7 +132,7 @@ describe("spell reservations follow current pulls", () => {
     s.step(60);
     expect(s.body.hp).toBeGreaterThan(0);
     s.step(40);
-    expect(s.body.hp).toBe(0);
+    expect(s.body.hp).toBe(64);
   });
 
   it("caches repeated body queries without changing clocks, positions or RNG", () => {

@@ -7,7 +7,7 @@ import { poisonTickDamage } from "../game/poison-damage";
 import { collectorProfile, summonProfile, summonCycle } from "../game/summon-clock";
 import { deathBombFor, deathEffects } from "../game/death-effects";
 import { CURRENT_RULES, SQUAD_RULES, RAGE_RULES, DIRECT_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES } from "../game/match-pacing";
-import { CARD_MAP, cardsForRules, type CardId } from "../game/cards";
+import { cardsForRules, type CardId } from "../game/cards";
 import {
   cardShieldHitpoints,
   HEAL_PER_TICK,
@@ -21,7 +21,7 @@ import direct from "../game/apk-direct-settings.json" with { type: "json" };
 import mirror from "../game/mirror-data.json" with { type: "json" };
 import clone from "../game/clone-data.json" with { type: "json" };
 import { graveyardRules } from "../game/graveyard";
-import log from "../game/log-data.json" with { type: "json" };
+import { logForRules, logTowerDamage } from "../game/log-roll";
 import { lightningDamage, lightningRules } from "../game/strike-spells";
 import { freezeDamage } from "../game/freeze";
 import { tornadoForRules, tornadoRules } from "../game/tornado-clock";
@@ -35,13 +35,6 @@ import nightWitch from "../game/night-witch-data.json" with { type: "json" };
 import { infernoDamage, infernoProfile } from "../game/inferno";
 import electroWizard from "../game/electro-wizard-data.json" with { type: "json" };
 
-const crownDamage = (id: CardId, fraction: number) =>
-  projectileCrownDamage(
-    id,
-    { kind: "tower", nativeProjectileCrownDamage: true, nativeAreaCrownDamage: true },
-    CARD_MAP[id].damage,
-    fraction,
-  );
 const buildingSpawns = {
   "goblin-hut": { name: "Spear Goblin", deploy: 1 },
   tombstone: { name: "Skeleton", deploy: 1 },
@@ -308,13 +301,20 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
       note: "Strikes the highest-health eligible enemies in the area.",
     };
   }
-  if (id === "log")
+  if (id === "log") {
+    const log = logForRules(version);
+    const towerDamage = "towerPercent" in log ? logTowerDamage : projectileCrownDamage(
+      "log",
+      { kind: "tower", nativeProjectileCrownDamage: true },
+      c.damage,
+      log.crownTowerDamageFraction,
+    );
     return {
       stats: [
         stat("Damage", c.damage, "swords"),
         stat(
           "Crown Tower damage",
-          crownDamage(id, log.crownTowerDamageFraction),
+          towerDamage,
           "swords",
         ),
         stat("Rolling range", tiles(log.rollingRange), "scan"),
@@ -324,6 +324,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
       ],
       note: "Rolls through ground enemies and knocks eligible troops backward.",
     };
+  }
   if (id === "freeze")
     return {
       stats: [

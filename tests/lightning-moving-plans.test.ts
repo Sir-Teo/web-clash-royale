@@ -263,7 +263,7 @@ describe("proposed Lightning follows current pulls", () => {
     tower.hp = 250;
     s.battle.areas[0].x = tower.x;
     s.battle.areas[0].y = tower.y;
-    const giant = s.spawn("giant", "red", { x: tower.x, y: 11.2 }, 400);
+    const giant = s.spawn("giant", "red", { x: tower.x, y: 11.2 }, 350);
     s.spawn("knight", "red", { x: tower.x - 0.5, y: 8 }, 900);
     s.spawn("knight", "red", { x: tower.x + 0.5, y: 8 }, 800);
     s.cast("lightning", tower);

@@ -26,7 +26,8 @@ describe("already launched Crown Tower damage", () => {
   it.each([0, 20])(
     "projects a real Log's launch/rolling contact after %s steps",
     (elapsed) => {
-      const { battle, predict, actual } = setup();
+      const { battle, king, predict, actual } = setup();
+      king.hp = 35;
       battle.players.blue.hand[0] = "log";
       battle.players.blue.elixir = 10;
       expect(battle.play("blue", 0, 9, 18).ok).toBe(true);
@@ -38,7 +39,8 @@ describe("already launched Crown Tower damage", () => {
   );
 
   it("ignores a rolling Log whose lane misses the King", () => {
-    const { battle, predict, actual } = setup();
+    const { battle, king, predict, actual } = setup();
+    king.hp = 35;
     battle.players.blue.hand[0] = "log";
     battle.players.blue.elixir = 10;
     expect(battle.play("blue", 0, 4, 18).ok).toBe(true);

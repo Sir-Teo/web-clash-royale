@@ -1,3 +1,4 @@
+import { logSpellProjectile } from "../src/game/log-roll";
 import { describe, expect, it } from "vitest";
 import {
   Battle, STEP,
@@ -329,6 +330,29 @@ describe("known attacker health before a King attack", () => {
     expect(
       projectileDamagePackets(original, [initial], undefined, path)[0].step,
     ).toBe(actual);
+  });
+
+  it.each([84, 85])("matches heavy troop interruption under rules %i", version => {
+    const s = setup("giant");
+    Object.assign(s.attacker, { hp: 2000, y: s.king.y + 2.5, speed: 0, cooldown: 10 });
+    s.attacker.pendingAttack!.remaining = 0.8;
+    const y = s.attacker.y;
+    s.battle.projectiles.push(logSpellProjectile("red", { x: 9, y: y - 3 }, version, 999));
+    const decision = s.forecast().baseline;
+    s.step(16);
+    expect(s.attacker.hp).toBe(2000 - (version === 85 ? 268 : 509));
+    expect(s.attacker.y).toBeCloseTo(y + (version === 85 ? 0.7 : 0));
+    if (version === 85) {
+      expect(s.attacker.pendingAttack).toBeUndefined();
+      expect(decision).toBe(Infinity);
+      s.step(10);
+      expect(s.king.hp).toBe(100);
+    } else {
+      expect(s.attacker.pendingAttack).toBeDefined();
+      expect(decision).toBe(24);
+      s.step(8);
+      expect(s.king.hp).toBe(0);
+    }
   });
 
   it("retains Log's launch phase before testing a moving body against the roll", () => {

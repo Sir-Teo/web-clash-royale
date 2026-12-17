@@ -78,7 +78,7 @@ import { advancePoison, applyPoison, poisonForRules, poisonPulse, type PoisonSta
 import heal from "./heal-data.json" with { type: "json" };
 import rage from "./rage-data.json" with { type: "json" };
 import { appendDirectShots, deploymentShock } from "./direct-spells";
-import log from "./log-data.json" with { type: "json" };
+import { logForShot, logHit, logSpellProjectile, pushesAllTroops, rollingLog } from "./log-roll";
 import { pullDue, tornadoClocks, tornadoDamage, tornadoForRules, tornadoHitDue } from "./tornado-clock";
 import goblinBarrel from "./goblin-barrel-data.json" with { type: "json" };
 import { graveyardRules, graveyardX, graveyardY } from "./graveyard";
@@ -1305,31 +1305,7 @@ export class Battle {
         return { ok: true, reason: "" };
       }
       if (id === "log") {
-        const ty = y + (team === "blue" ? -1 : 1) * log.launchMinimumDistance;
-        const duration = log.launchMinimumDistance / log.launchSpeed;
-        this.projectiles.push({
-          id: this.nextId++,
-          team,
-          x,
-          y,
-          tx: x,
-          ty,
-          target: null,
-          damage: c.damage,
-          remaining: duration,
-          duration,
-          splash: 0,
-          air: false,
-          style: "log-launch",
-          stun: 0,
-          source: 0,
-          flight: { x, y },
-          speed: log.launchSpeed,
-          elapsed: 0,
-          fromHeight: 2.1,
-          toHeight: 0.35,
-          arc: 1.2,
-        });
+        this.projectiles.push(logSpellProjectile(team, { x, y }, this.rulesVersion, this.nextId++));
         return { ok: true, reason: "" };
       }
       if (
@@ -4960,38 +4936,7 @@ export class Battle {
         }
         if (style === "log-launch") {
           if (p.remaining <= 1e-8) {
-            const range = Math.min(
-              log.rollingRange,
-              p.team === "blue" ? p.ty - 0.6 : 31.4 - p.ty,
-            );
-            const ty = p.ty + (p.team === "blue" ? -range : range);
-            const duration = range / log.rollingSpeed;
-            this.projectiles.push({
-              id: this.nextId++,
-              team: p.team,
-              x: p.tx,
-              y: p.ty,
-              tx: p.tx,
-              ty,
-              target: null,
-              damage: p.damage,
-              remaining: duration,
-              duration,
-              splash: 0,
-              air: false,
-              style: "log",
-              stun: 0,
-              source: 0,
-              flight: { x: p.tx, y: p.ty },
-              speed: log.rollingSpeed,
-              elapsed: 0,
-              fromHeight: 0.45,
-              toHeight: 0.45,
-              arc: 0,
-              knockback: log.knockback,
-              towerDamageFraction: log.crownTowerDamageFraction,
-              rollHits: [],
-            });
+            this.projectiles.push(rollingLog(p, this.nextId++));
             this.emitAudio("launch", p.team, "log");
             p.remaining = 0;
             hasExpired = true;
@@ -4999,6 +4944,7 @@ export class Battle {
           continue;
         }
         if (style === "log") {
+          const log = logForShot(p);
           if (
             Math.floor((p.elapsed ?? 0) * 2) >
             Math.floor(((p.elapsed ?? 0) - STEP) * 2)
@@ -5027,12 +4973,7 @@ export class Battle {
             )
               continue;
             p.rollHits!.push(e.id);
-            this.hurt(
-              e,
-              projectileCrownDamage(
-                "log", e, p.damage, log.crownTowerDamageFraction,
-              ),
-            );
+            this.hurt(e, logHit(e, p.damage, p.towerDamage));
             this.emit("hit", p.team, e.x, e.y, "log", p.damage);
             this.emitAudio("impact", p.team, "log");
             if (e.hp > 0 && e.kind === "troop") {
@@ -5040,6 +4981,7 @@ export class Battle {
                 e,
                 { x: e.x, y: e.y + (p.team === "blue" ? 1 : -1) },
                 log.knockback,
+                pushesAllTroops(p),
               );
             }
           }
@@ -5231,8 +5173,8 @@ export class Battle {
       this.projectiles.length = activeProjectiles;
     }
   }
-  private knockback(e: Entity, origin: Point, distance: number) {
-    if (e.kind !== "troop" || combatTraits(e, this.rulesVersion).ignoresKnockback) return;
+  private knockback(e: Entity, origin: Point, distance: number, pushAll = false) {
+    if (e.kind !== "troop" || (!pushAll && combatTraits(e, this.rulesVersion).ignoresKnockback)) return;
     this.displace(e, origin, distance);
     this.cancelAttack(e);
     resetMovement(e);

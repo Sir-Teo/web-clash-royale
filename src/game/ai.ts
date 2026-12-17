@@ -21,7 +21,8 @@ import { createKingDefense } from "./king-defense";
 import { launchedKingDeadline } from "./king-damage";
 import { createMatchFinisher, MATCH_DAMAGE_HORIZON } from "./match-finisher";
 import { tornadoTowerTotal } from "./tornado-clock";
-import { PRODUCTION_RULES, REGULATION_SECONDS, canAfford, TORNADO_RULES } from "./match-pacing";
+import { freezeDamage } from "./freeze";
+import { LOG_RULES, PRODUCTION_RULES, REGULATION_SECONDS, canAfford, TORNADO_RULES } from "./match-pacing";
 import { hasFriendlyLightning } from "./lightning-followup";
 import { cardsForRules, type Card, type CardId } from "./cards";
 import type { Battle, Point } from "./battle-core";
@@ -53,7 +54,7 @@ export function thinkAI(battle: Battle) {
   const cards = cardsForRules(rulesVersion);
   let hasDamagingSpell = false;
   let hasFreezeOrTornado = false;
-  let hasTornadoDamage = false;
+  let controlDamage = 0;
   let hasSpell = false;
   let hasNonCollectorBuilding = false;
   let hasCollector = false;
@@ -81,8 +82,11 @@ export function thinkAI(battle: Battle) {
       affordable.push(entry);
       if (c.kind === "spell") {
         hasSpell = true;
-        if (played === "tornado" && rulesVersion >= TORNADO_RULES) hasTornadoDamage = true;
-        if (hasTornadoDamage || isDamageSpell(played) || played === "poison" ||
+        if (played === "tornado" && rulesVersion >= TORNADO_RULES)
+          controlDamage = Math.max(controlDamage, tornadoTowerTotal);
+        if (played === "freeze" && rulesVersion >= LOG_RULES)
+          controlDamage = Math.max(controlDamage, freezeDamage({ kind: "tower" }));
+        if (controlDamage || isDamageSpell(played) || played === "poison" ||
             ((played === "rage" || played === "freeze") && c.damage > 0))
           hasDamagingSpell = true;
         if (played === "freeze" || played === "tornado")
@@ -107,13 +111,15 @@ export function thinkAI(battle: Battle) {
   const kingDeadline = hasDamagingSpell
     ? launchedKingDeadline("red", entities, projectiles, areas)
     : Infinity;
-  const tornadoFinish = hasTornadoDamage &&
-    entities.some(e => e.king && e.team === "blue" && e.hp > 0 && e.hp <= tornadoTowerTotal);
+  // A cheap rolling hit can be lethal but arrive after an enemy swing.
+  // Compare actual ending ticks when a control spell can finish first.
+  const controlFinish = controlDamage > 0 &&
+    entities.some(e => e.king && e.team === "blue" && e.hp > 0 && e.hp <= controlDamage);
   const finisher =
     (hasDamagingSpell || hasFreezeOrTornado) &&
     (battle.time >= REGULATION_SECONDS ||
       battle.remaining <= MATCH_DAMAGE_HORIZON ||
-      tornadoFinish || hasFriendlyLightning("red", areas))
+      controlFinish || hasFriendlyLightning("red", areas))
       ? createMatchFinisher(
           "red",
           entities,

@@ -1,3 +1,4 @@
+import { pushesAllTroops } from "./log-roll";
 import { freezeDamage } from "./freeze";
 import { advanceDeploy, decayDamage } from "./building-clock";
 import { advanceAreaClock } from "./area-clock";
@@ -183,7 +184,7 @@ function healthProjection(
         shot.style === "log-launch" ||
         shot.style === "bowler" ||
         (shot.splash > 0 && !!shot.knockback);
-      if (push && attacker.kind === "troop" && !combatTraits(attacker).ignoresKnockback)
+      if (push && attacker.kind === "troop" && (pushesAllTroops(shot) || !combatTraits(attacker).ignoresKnockback))
         interrupt = true;
       if (shot.splash > 0 && shot.stun) afterStun = Math.max(afterStun, shot.stun);
       if (shot.splash > 0 && shot.slow) slow = Math.max(slow, shot.slow);

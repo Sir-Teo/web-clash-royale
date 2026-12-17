@@ -166,10 +166,10 @@ export function towerDamageForecast(
         return forecast(point).get(target.id) ?? baseline;
       }
       if (card === "log") {
-        if (!logSpellContains(team, point, target)) return baseline;
+        if (!logSpellContains(team, point, target, version)) return baseline;
         const hits = projectileDamagePackets(
           target,
-          [logSpellProjectile(team, point)],
+          [logSpellProjectile(team, point, version)],
           entities,
         );
         if (!hits.length) return baseline;

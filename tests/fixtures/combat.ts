@@ -639,7 +639,7 @@ function setup() {
     battle.players.red.queue = ["pekka", "pekka", "pekka", "pekka"];
   } else if (scenario.startsWith("ai-log-")) {
     if (scenario === "ai-log-king") {
-      battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 100;
+      battle.entities.find((e) => e.team === "blue" && e.king)!.hp = 35;
       battle.players.red.hand = ["mirror", "log", "pekka", "pekka"];
       battle.players.red.lastPlayed = "log";
       battle.players.red.elixir = 3;
