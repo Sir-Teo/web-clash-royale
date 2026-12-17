@@ -258,6 +258,12 @@ The [wizard manifest](../reference/client/apk-wizard-manifest.json) links the tw
 
 The browser resolves the cast effect at the end of deployment. A copy does not repeat that cast. Ice Wizard deals 84 damage in a three-tile radius and zero damage to Crown Towers. Both the burst and the projectile apply a 2.5-second slow. Ice Golem uses the same slow buff with its own duration. Movement and production run at 70% while chilled. The discrete attack clock advances 35 ms per 50 ms, or 45 ms under Rage. Rules 86 and earlier retain their recorded timings.
 
+## Mirror in rules 88
+
+The [Mirror manifest](../reference/client/apk-mirror-manifest.json) verifies the one-elixir surcharge, opening-hand exclusion, one-level offset and Common power curve in the supplied package. A level 11 Mirror repeats a card at level 12. The multiplier changes from 256% to 281%.
+
+For each integer level 11 hit or health value, the browser recovers the Common base with `ceil(value × 100 / 256)` and applies `floor(base × 281 / 100)`. This preserves rounding for each wave of Arrows and each bolt of Electro Wizard. Percentage reductions to Crown damage follow the upgrade. Copied spawners pass the level to their children. Clone uses the level of its own cast and retains one hitpoint. Rules 87 and earlier keep the original card’s level.
+
 ## Replacement audio
 
 The optional importer rebuilds Ogg Vorbis streams from the three local sound banks. It preserves the encoded audio packets. The browser selects samples by event seed and uses its own gain, timing and voice limits. It plays the Furnace deployment, attack, impact, summon and death cues and the Heal Spirit deployment voice. The squad uses one deployment cue and three variants each for launch and melee. Death cues reuse the single Musketeer profile. Movement loops and unused dummy streams stay out of the bundle.
