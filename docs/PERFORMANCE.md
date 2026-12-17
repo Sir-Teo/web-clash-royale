@@ -38,6 +38,14 @@ This document summarizes the performance architecture across simulation, AI, net
 
 ## Verified benchmarks
 
+### Rules 81 portrait loading and replay endings
+
+The card library preloads the current 74 portraits through the shared four-image decode queue. The three superseded portraits total 109,618 compressed bytes. The offline cache retains them for old recordings, and rendering a historical hand requests the corresponding portrait on demand.
+
+Each portrait view inherits the same frozen shape table and owns one override for slot `-1`. Creating all 77 views took a median 0.0065 ms with sharing versus 0.954 ms with a spread and reduced own shape keys from 6,853 to 77. This isolated Node 24.24.0 measurement used 25 alternating batches of 100 complete sets and checked every shape lookup for equality. It measures table creation only.
+
+A replay held on its last tick can sleep while the score artwork downloads. One desktop seek previously advanced from 9 to 119 arena renders over 3.67 seconds. With the renderer suspended, the counter settled at 11 and stayed there while the artwork replaced the text. The browser tests check that rewinding wakes the renderer and that a naturally played ending still advances.
+
 ### Rules 80 arrow rendering and spell targeting
 
 Flight and impact now share one set of offsets per wave and team. This removes repeated array and point allocation, square roots and trigonometry. The renderer replaces any remaining projectile placeholders when the corresponding artwork loads, even during a pause.
