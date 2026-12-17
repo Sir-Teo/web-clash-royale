@@ -1,0 +1,35 @@
+{
+  "cards": {
+    "electro-wizard": {
+      "hp": 714,
+      "damage": 117,
+      "interval": 1.8,
+      "speed": 1.5,
+      "range": 5.0
+    },
+    "ice-wizard": {
+      "splash": 1.5,
+      "hp": 688,
+      "damage": 89,
+      "interval": 1.7,
+      "speed": 1.0,
+      "range": 5.5
+    }
+  },
+  "combat": {
+    "electro-wizard": {
+      "windup": 0.6
+    },
+    "ice-wizard": {
+      "windup": 0.5,
+      "projectileSpeed": 11.666666666666666
+    }
+  },
+  "spawn": {
+    "damage": 84,
+    "towerDamage": 0,
+    "radius": 3.0
+  },
+  "slowDuration": 2.5,
+  "slowMultiplier": 0.7
+}

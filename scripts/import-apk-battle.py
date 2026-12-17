@@ -111,6 +111,7 @@ def extract(pack):
     emit("cloud", extract_clouds(mapping, rows, table))
     emit("log", extract_log(mapping, rows, table))
     emit("clone", extract_clone(mapping, rows, table))
+    emit("wizard", extract_wizards(mapping, rows, table))
     # Keep movement prediction independent of combat and card data on mobile.
     emit("movement", extract_movement(table))
     return output
@@ -334,6 +335,45 @@ def death_bomb(raw, body, scale):
             f"Check bomb: {body['Name']}")
     return dict(explosion(raw, bomb["DeathAreaEffect"], scale), delay=int(bomb["DeployTime"]) / 1000,
                 air=bomb["AttacksAir"] == "true")
+
+
+def extract_wizards(mapping, rows, table):
+    _, scale = tournament_scale(rows)
+    spells = table("csv_logic/spells_characters.toml")
+    cards, combat = {}, {}
+    for key in ("electro-wizard", "ice-wizard"):
+        name = mapping[key]
+        spell = fields(spells, name)
+        require(ast.literal_eval(spell["SummonCharactersList"]) == [name] and
+                spell["SummonCharactersDelayList"] == "[50]", f"Check deployment: {key}")
+        raw = table("csv_logic/characters/" + key.replace("-", "_") + ".toml")
+        body = fields(raw, "CHARACTER." + name)
+        require(body["DeployTime"] == "1000" and body["CollisionRadius"] == "500" and
+                body["SightRange"] == "5500" and body["AttacksAir"] == body["AttacksGround"] == "true",
+                f"Check target geometry: {key}")
+        cards[key], combat[key] = basic_attack(raw, body, scale)
+        if key == "electro-wizard":
+            require(body["MultipleTargets"] == "2" and body["AllTargetsHit"] == "true" and
+                    body["BuffOnDamage"] == "ZapFreeze" and body["BuffOnDamageTime"] == "500",
+                    "Check Electro Wizard bolts")
+            continue
+        area = fields(raw, "AEO." + spell["AreaEffectObject"])
+        shot = fields(raw, "PROJECTILE." + body["Projectile"])
+        damage = fields(raw, "DAMAGE_TYPE." + area["Damage"])
+        require(area["Filter"] == "CommonAreaDamageFilter" and area["LifeDuration"] == "1" and
+                area["Rarity"] == "Common" and area["BuffTime"] == shot["BuffTime"] and
+                shot["TargetBuff"] == "IceWizardSlowDown", "Check Ice Wizard cold")
+        cold = fields(raw, "BUFF." + area["Buff"])
+        slow = fields(raw, "BUFF." + shot["TargetBuff"])
+        for buff in (cold, slow):
+            require(buff["HitSpeedMultiplier"] == buff["SpawnSpeedMultiplier"] ==
+                    buff["SpeedMultiplier"] == slow["SpeedMultiplier"] and
+                    buff["AudioPitchModifier"] == "75", "Check shared slow modifiers")
+        spawn = dict(damage=int(damage["BaseDamage"]) * scale // 100,
+                     towerDamage=int(damage["TowerDamage"]) * scale // 100,
+                     radius=int(area["Radius"]) / 1000)
+    return dict(cards=cards, combat=combat, spawn=spawn, slowDuration=int(area["BuffTime"]) / 1000,
+                slowMultiplier=(100 + int(slow["SpeedMultiplier"])) / 100)
 
 
 def extract_clone(mapping, rows, table):
