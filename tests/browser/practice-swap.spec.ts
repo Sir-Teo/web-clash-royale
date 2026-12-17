@@ -71,38 +71,38 @@ test("swaps saved and curated sources with retained pace and focus, clearing res
   test.setTimeout(120000);
   const before = await saved(page);
   await own(page).selectOption("0");
-  await enemy(page).selectOption("19");
+  await enemy(page).selectOption(String(SOLO_OPPONENTS.length + 2));
   await pace(page).selectOption("double");
   await swap(page).focus();
   if (info.project.name === "desktop") await swap(page).press("Enter");
   else await swap(page).tap();
   await expect(swap(page)).toBeFocused();
   await expect(own(page)).toHaveValue("2");
-  await expect(enemy(page)).toHaveValue("17");
+  await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length));
   expect(await cards(page, "yours")).toEqual(initial.decks[2]);
   expect(await cards(page, "opponent")).toEqual(initial.decks[0]);
   await swap(page).click();
   await expect(own(page)).toHaveValue("0");
-  await expect(enemy(page)).toHaveValue("19");
+  await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 2));
   await own(page).selectOption("curated:7");
   await page
     .getByRole("searchbox", { name: "Find a matchup", exact: true })
     .fill("battle deck 3");
-  await expect(enemy(page)).toHaveValue("19");
+  await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 2));
   await swap(page).click();
   await expect(swap(page)).toBeFocused();
   await expect(own(page)).toHaveValue("2");
   await expect(enemy(page)).toHaveValue("7");
   await expect(page.locator("#practice-search")).toHaveValue("");
   await expect(page.locator("#practice-search-count")).toHaveText(
-    "20 of 20 opponents",
+    "32 of 32 opponents",
   );
   expect(await cards(page, "yours")).toEqual(initial.decks[2]);
   expect(await cards(page, "opponent")).toEqual(SOLO_OPPONENTS[7].deck);
   await expect(pace(page)).toHaveValue("double");
   await swap(page).click();
   await expect(own(page)).toHaveValue("curated:7");
-  await expect(enemy(page)).toHaveValue("19");
+  await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 2));
   await expect(pace(page)).toHaveValue("double");
   const bounds = (await swap(page).boundingBox())!;
   expect(bounds.height).toBeGreaterThanOrEqual(44);
@@ -122,7 +122,7 @@ test("swaps saved and curated sources with retained pace and focus, clearing res
   await page.getByRole("button", { name: "Clear search", exact: true }).click();
   await expect(swap(page)).toBeEnabled();
   await expect(own(page)).toHaveValue("curated:7");
-  await expect(enemy(page)).toHaveValue("19");
+  await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 2));
   expect(await saved(page)).toEqual(before);
 
   await page.setViewportSize({ width: 320, height: 300 });
@@ -176,7 +176,7 @@ test("plays the swapped roles and retains their identities when changing the nex
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await own(page).selectOption("curated:7");
-  await enemy(page).selectOption("19");
+  await enemy(page).selectOption(String(SOLO_OPPONENTS.length + 2));
   await pace(page).selectOption("double");
   await swap(page).click();
   await page

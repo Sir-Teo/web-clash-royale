@@ -76,7 +76,7 @@ test("previews all curated player decks with stable opponent choices and read-on
   await expect(
     own(page).locator('optgroup[label="Curated decks"] option'),
   ).toHaveCount(SOLO_OPPONENTS.length);
-  await enemy(page).selectOption("19");
+  await enemy(page).selectOption(String(SOLO_OPPONENTS.length + 2));
   await pace(page).selectOption("double");
   await own(page).selectOption("1");
   await own(page).evaluate((element) =>
@@ -119,7 +119,7 @@ test("previews all curated player decks with stable opponent choices and read-on
     await expect(
       page.locator('[data-practice-side="yours"] .match-deck-heading p'),
     ).toHaveText(opponent.style);
-    await expect(enemy(page)).toHaveValue("19");
+    await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 2));
     await expect(pace(page)).toHaveValue("double");
     expect(await dialog.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(
       true,
@@ -139,7 +139,7 @@ test("previews all curated player decks with stable opponent choices and read-on
       "Back to practice setup",
     );
     await expect(own(page)).toHaveValue("curated:16");
-    await expect(enemy(page)).toHaveValue("19");
+    await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 2));
     await expect(pace(page)).toHaveValue("double");
   }
   await enemy(page).selectOption("8");
@@ -149,7 +149,7 @@ test("previews all curated player decks with stable opponent choices and read-on
     SOLO_OPPONENTS[8].deck,
     "Back to practice setup",
   );
-  await enemy(page).selectOption("19");
+  await enemy(page).selectOption(String(SOLO_OPPONENTS.length + 2));
   const card = page.locator('[data-practice-card="yours-0"]');
   if (info.project.name === "desktop") await card.click();
   else await card.tap();
@@ -158,7 +158,7 @@ test("previews all curated player decks with stable opponent choices and read-on
     .click();
   await expect(card).toBeFocused();
   await expect(own(page)).toHaveValue("curated:16");
-  await expect(enemy(page)).toHaveValue("19");
+  await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 2));
   expect(await saved(page)).toEqual(before);
   await own(page).scrollIntoViewIfNeeded();
   await page.screenshot({
@@ -175,7 +175,7 @@ test("pilots a temporary curated deck through inspection, restart, rematch and m
   page.on("pageerror", (e) => errors.push(e.message));
   const chosen = SOLO_OPPONENTS[7];
   await own(page).selectOption("curated:7");
-  await enemy(page).selectOption("19");
+  await enemy(page).selectOption(String(SOLO_OPPONENTS.length + 2));
   await pace(page).selectOption("double");
   await page
     .getByRole("button", { name: "Start practice", exact: true })
@@ -224,7 +224,7 @@ test("pilots a temporary curated deck through inspection, restart, rematch and m
     .getByRole("button", { name: "Change practice matchup", exact: true })
     .click();
   await expect(own(page)).toHaveValue("curated:7");
-  await expect(enemy(page)).toHaveValue("19");
+  await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 2));
   await expect(pace(page)).toHaveValue("double");
   await expect(page.locator("#practice-record")).toContainText(
     "0 wins · 2 losses · 0 draws",

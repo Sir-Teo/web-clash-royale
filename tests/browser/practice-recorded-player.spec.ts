@@ -1,3 +1,4 @@
+import { SOLO_OPPONENTS } from "../../src/game/opponents";
 import { waitForBattle } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import { type CardId, PRESETS, STARTER_DECK } from "../../src/game/cards";
@@ -140,7 +141,7 @@ for (const source of ["local", "shared"] as const) {
       await tryOwn.press("Enter");
     } else await tryOwn.tap();
     await expect(own(page)).toHaveValue("previous");
-    await expect(enemy(page)).toHaveValue("19");
+    await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 2));
     await expect(
       own(page).locator(`optgroup[label="${category}"] option`),
     ).toHaveCount(1);
@@ -181,7 +182,7 @@ for (const source of ["local", "shared"] as const) {
       .getByRole("button", { name: "Change practice matchup", exact: true })
       .click({ timeout: 20000 });
     await expect(own(page)).toHaveValue("previous");
-    await expect(enemy(page)).toHaveValue("19");
+    await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 2));
     await expect(
       own(page).locator(`optgroup[label="${category}"] option`),
     ).toHaveCount(1);

@@ -63,7 +63,7 @@ test("inspects both captured practice decks while paused and retains the chosen 
     .selectOption("curated:7");
   await page
     .getByRole("combobox", { name: "Practice opponent", exact: true })
-    .selectOption("19");
+    .selectOption(String(SOLO_OPPONENTS.length + 2));
   await page
     .getByRole("button", { name: "Start practice", exact: true })
     .click();

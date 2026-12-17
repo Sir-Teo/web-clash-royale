@@ -1,3 +1,4 @@
+import { SOLO_OPPONENTS } from "../../src/game/opponents";
 import { waitForBattle } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import { PRESETS, STARTER_DECK } from "../../src/game/cards";
@@ -89,7 +90,7 @@ for (const source of ["picker", "recorded"] as const)
         .selectOption("0");
       await page
         .getByRole("combobox", { name: "Practice opponent", exact: true })
-        .selectOption("19");
+        .selectOption(String(SOLO_OPPONENTS.length + 2));
       await page
         .getByRole("combobox", { name: "Practice pace", exact: true })
         .selectOption("double");
@@ -147,7 +148,7 @@ for (const source of ["picker", "recorded"] as const)
     if (source === "picker")
       await expect(
         page.getByRole("combobox", { name: "Practice opponent", exact: true }),
-      ).toHaveValue("19");
+      ).toHaveValue(String(SOLO_OPPONENTS.length + 2));
     const expectedEnemy =
       source === "picker" ? initial.decks[2] : initial.decks[1];
     expect(

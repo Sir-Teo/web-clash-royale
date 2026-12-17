@@ -1,3 +1,4 @@
+import { SOLO_OPPONENTS } from "../../src/game/opponents";
 import { test, expect } from "@playwright/test";
 import { PRESETS, STARTER_DECK, type CardId } from "../../src/game/cards";
 import type { Profile, RecordEntry } from "../../src/game/profile";
@@ -110,7 +111,7 @@ test("practice results follow both deck compositions and pace, then include a ne
   });
   const summary = page.locator("#practice-record");
   await own.selectOption("0");
-  await opponent.selectOption("19");
+  await opponent.selectOption(String(SOLO_OPPONENTS.length + 2));
   await pace.selectOption("double");
   await expect(summary).toContainText("1 win · 1 loss · 1 draw");
   await expect(summary.locator("small")).toHaveText(
@@ -137,7 +138,7 @@ test("practice results follow both deck compositions and pace, then include a ne
   await own.selectOption("1");
   await expect(summary).toContainText("1 win · 0 losses · 0 draws");
   await own.selectOption("0");
-  await opponent.selectOption("18");
+  await opponent.selectOption(String(SOLO_OPPONENTS.length + 1));
   await expect(summary).toContainText("1 win · 0 losses · 0 draws");
   const search = page.getByRole("searchbox", { name: "Find a matchup" });
   await search.fill("no matching opponent");
@@ -145,7 +146,7 @@ test("practice results follow both deck compositions and pace, then include a ne
   await page.getByRole("button", { name: "Clear search", exact: true }).click();
   await expect(search).toBeFocused();
   await expect(summary).toBeVisible();
-  await opponent.selectOption("19");
+  await opponent.selectOption(String(SOLO_OPPONENTS.length + 2));
   await expect(summary).toContainText("1 win · 1 loss · 1 draw");
   const original = await summary.elementHandle();
   const card = page.locator('[data-practice-card="opponent-0"]');
@@ -182,7 +183,7 @@ test("practice results follow both deck compositions and pace, then include a ne
     .getByRole("button", { name: "Change practice matchup", exact: true })
     .click();
   await expect(own).toHaveValue("0");
-  await expect(opponent).toHaveValue("19");
+  await expect(opponent).toHaveValue(String(SOLO_OPPONENTS.length + 2));
   await expect(pace).toHaveValue("double");
   await expect(summary).toContainText("1 win · 2 losses · 1 draw");
   const after = await page.evaluate(

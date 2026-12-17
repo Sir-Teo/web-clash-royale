@@ -767,12 +767,12 @@ test("practices against a saved opponent deck through inspection, restart and re
     choose(page).locator('optgroup[label="Your saved decks"] option'),
   ).toHaveCount(3);
   await chooseDeck(page).selectOption("0");
-  await choose(page).selectOption("19");
+  await choose(page).selectOption(String(SOLO_OPPONENTS.length + 2));
   await page
     .getByRole("combobox", { name: "Practice pace", exact: true })
     .selectOption("double");
   await search.fill("battle deck 3");
-  await expect(choose(page)).toHaveValue("19");
+  await expect(choose(page)).toHaveValue(String(SOLO_OPPONENTS.length + 2));
   await expect(page.locator("#practice-search-count")).toHaveText(
     "1 of 32 opponents",
   );
@@ -790,7 +790,7 @@ test("practices against a saved opponent deck through inspection, restart and re
   await expect(card).toBeFocused();
   await expect(search).toHaveValue("battle deck 3");
   await expect(chooseDeck(page)).toHaveValue("0");
-  await expect(choose(page)).toHaveValue("19");
+  await expect(choose(page)).toHaveValue(String(SOLO_OPPONENTS.length + 2));
   expect(await saved(page)).toEqual(before);
   await page.screenshot({
     path: info.outputPath("saved-practice-opponent.png"),

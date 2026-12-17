@@ -1,3 +1,4 @@
+import { SOLO_OPPONENTS } from "../../src/game/opponents";
 import { test, expect, type Page } from "@playwright/test";
 import { type CardId, PRESETS, STARTER_DECK } from "../../src/game/cards";
 import type { Mode } from "../../src/game/engine";
@@ -110,7 +111,7 @@ test("reviews the newest matching red recording and returns to the same setup th
     .getByRole("button", { name: "Choose a practice opponent", exact: true })
     .click();
   await own(page).selectOption("0");
-  await enemy(page).selectOption("19");
+  await enemy(page).selectOption(String(SOLO_OPPONENTS.length + 2));
   await pace(page).selectOption("classic");
   await page.locator("#practice-search").fill("saved");
   await expect(review(page)).toBeVisible();
@@ -168,7 +169,7 @@ test("reviews the newest matching red recording and returns to the same setup th
   );
   await expect(review(page)).toBeFocused();
   await expect(own(page)).toHaveValue("0");
-  await expect(enemy(page)).toHaveValue("19");
+  await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 2));
   await expect(pace(page)).toHaveValue("classic");
   await expect(page.locator("#practice-search")).toHaveValue("saved");
   expect(
@@ -230,7 +231,7 @@ test("reviews a newly completed unlisted practice and retains its temporary deck
   await page
     .getByRole("button", { name: "Change practice matchup", exact: true })
     .click({ timeout: 20000 });
-  await expect(enemy(page)).toHaveValue("20");
+  await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 3));
   await expect(review(page)).toBeVisible();
   const afterBattle = await saved(page);
   await review(page).click();
@@ -243,14 +244,14 @@ test("reviews a newly completed unlisted practice and retains its temporary deck
     .getByRole("button", { name: "Back to practice", exact: true })
     .click();
   await expect(own(page)).toHaveValue("2");
-  await expect(enemy(page)).toHaveValue("20");
+  await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 3));
   await expect(pace(page)).toHaveValue("training");
   await expect(
     enemy(page).locator('optgroup[label="Previous practice"] option'),
   ).toHaveCount(1);
   await page.getByRole("button", { name: "Swap decks", exact: true }).click();
   await expect(own(page)).toHaveValue("previous");
-  await expect(enemy(page)).toHaveValue("19");
+  await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 2));
   expect(
     await page
       .locator('[data-practice-side="yours"] [data-practice-card]')

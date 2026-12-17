@@ -1,3 +1,4 @@
+import { SOLO_OPPONENTS } from "../../src/game/opponents";
 import { waitForBattle } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import { type CardId, PRESETS, STARTER_DECK } from "../../src/game/cards";
@@ -129,7 +130,7 @@ for (const source of ["code", "recorded"] as const) {
           cards.map((c) => (c as HTMLElement).dataset.nativeCard),
         );
     expect(await preview("opponent")).toEqual(custom);
-    await expect(enemy(page)).toHaveValue("20");
+    await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 3));
     await expect(own(page)).toHaveValue("2");
     await expect(pace(page)).toHaveValue("double");
     await expect(
@@ -142,9 +143,9 @@ for (const source of ["code", "recorded"] as const) {
       own(page).locator('optgroup[label="Previous practice"] option'),
     ).toHaveCount(1);
     await page.locator("#practice-search").fill("previous practice");
-    await expect(enemy(page)).toHaveValue("20");
+    await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 3));
     await expect(page.locator("#practice-search-count")).toHaveText(
-      "1 of 21 opponents",
+      "1 of 33 opponents",
     );
     const card = page.locator('[data-practice-card="opponent-0"]');
     await card.click();
@@ -152,7 +153,7 @@ for (const source of ["code", "recorded"] as const) {
       .getByRole("button", { name: "Back to practice decks", exact: true })
       .click();
     await expect(card).toBeFocused();
-    await expect(enemy(page)).toHaveValue("20");
+    await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 3));
     await page
       .getByRole("button", { name: "Clear search", exact: true })
       .click();
@@ -164,7 +165,7 @@ for (const source of ["code", "recorded"] as const) {
     const beforeSwap = await saved(page);
     await page.getByRole("button", { name: "Swap decks", exact: true }).click();
     await expect(own(page)).toHaveValue("previous");
-    await expect(enemy(page)).toHaveValue("19");
+    await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 2));
     expect(await preview("yours")).toEqual(custom);
     expect(await preview("opponent")).toEqual(initial.deck);
     expect(await saved(page)).toEqual(beforeSwap);
@@ -178,11 +179,11 @@ for (const source of ["code", "recorded"] as const) {
     expect((await state(page)).enemyDeck).toEqual(initial.deck);
     await finishAndChange(page);
     await expect(own(page)).toHaveValue("previous");
-    await expect(enemy(page)).toHaveValue("19");
+    await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 2));
     expect(await preview("yours")).toEqual(custom);
     await page.getByRole("button", { name: "Swap decks", exact: true }).click();
     await expect(own(page)).toHaveValue("2");
-    await expect(enemy(page)).toHaveValue("20");
+    await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 3));
     expect(await preview("opponent")).toEqual(custom);
     await expect(page.locator("#practice-record")).toContainText(
       "0 wins · 1 loss · 0 draws",

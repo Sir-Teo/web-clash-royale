@@ -90,7 +90,7 @@ test("pilots a shared-code deck without adoption and retains its source through 
     await trial(page).press("Enter");
   } else await trial(page).tap();
   await expect(own(page)).toHaveValue("previous");
-  await expect(enemy(page)).toHaveValue("19");
+  await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 2));
   await expect(pace(page)).toHaveValue("double");
   await expect(
     own(page).locator('optgroup[label="Shared deck"] option'),
@@ -205,7 +205,7 @@ test("cancelled shared-code setup restores the original preview, destination, pa
     (window as any).__codeTrialButton = e;
   });
   await trial(page).click();
-  await expect(enemy(page)).toHaveValue("18");
+  await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 1));
   await own(page).selectOption("curated:7");
   await pace(page).selectOption("training");
   await page
