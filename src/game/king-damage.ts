@@ -136,22 +136,23 @@ export function towerDamageForecast(
   const cache = new Map<string, DamagePacket[]>();
   const lightningCache = new Map<readonly DamagePacket[], DamagePacket[]>();
   const empty: readonly DamagePacket[] = [];
-  let lightningPlan: ReturnType<typeof createMovingLightningPlan> | undefined;
+  const lightningPlans: ReturnType<typeof createMovingLightningPlan>[] = [];
   const followups = new Map<
-    CardId,
+    string,
     ReturnType<typeof createLightningFollowup>
   >();
   return {
     baseline,
     withoutLightning,
-    withSpell(card: CardId, team: Team, point: Point): readonly DamagePacket[] {
+    withSpell(card: CardId, team: Team, point: Point, boosted = false): readonly DamagePacket[] {
+      const keyCard = boosted ? "mirror-" + card : card;
       if (team === target.team) return baseline;
       if (
         entities &&
         isLightningFollowup(card) &&
         hasFriendlyLightning(team, areas)
       ) {
-        let forecast = followups.get(card);
+        let forecast = followups.get(keyCard);
         if (!forecast) {
           forecast = createLightningFollowup(
             card,
@@ -159,9 +160,9 @@ export function towerDamageForecast(
             entities,
             projectiles,
             areas,
-            version,
+            version, boosted,
           );
-          followups.set(card, forecast);
+          followups.set(keyCard, forecast);
         }
         return forecast(point).get(target.id) ?? baseline;
       }
@@ -169,11 +170,11 @@ export function towerDamageForecast(
         if (!logSpellContains(team, point, target, version)) return baseline;
         const hits = projectileDamagePackets(
           target,
-          [logSpellProjectile(team, point, version)],
+          [logSpellProjectile(team, point, version, -1, boosted)],
           entities,
         );
         if (!hits.length) return baseline;
-        const key = `log:${hits[0].step}`;
+        const key = `${keyCard}:${hits[0].step}`;
         let result = cache.get(key);
         if (!result) {
           result = [
@@ -186,13 +187,14 @@ export function towerDamageForecast(
       }
       if (card === "lightning") {
         if (!entities) return baseline;
-        lightningPlan ??= createMovingLightningPlan(
+        const lightningPlan = lightningPlans[boosted ? 1 : 0] ??= createMovingLightningPlan(
           team,
           entities,
           undefined,
           projectiles,
           areas,
           version,
+          boosted,
         );
         const hits =
           lightningPlan.project(point).packets.get(target.id) ?? empty;
@@ -212,20 +214,20 @@ export function towerDamageForecast(
         return baseline;
       if (card === "tornado") {
         if (version < TORNADO_RULES) return baseline;
-        let result = cache.get(card);
+        let result = cache.get(keyCard);
         if (!result) {
-          const hits = areaDamagePackets(target, [...areas, proposedTornado(team, point, version)]);
+          const hits = areaDamagePackets(target, [...areas, proposedTornado(team, point, version, boosted)]);
           result = [...shots, ...currentLightning, ...hits];
-          cache.set(card, result);
+          cache.set(keyCard, result);
         }
         return result;
       }
       if (card === "freeze") {
         if (version < STRIKE_RULES) return baseline;
-        let result = cache.get(card);
+        let result = cache.get(keyCard);
         if (!result) {
-          result = [...baseline, { step: 1, damage: freezeDamage(target), phase: -1, born: 0, order: areas.length }];
-          cache.set(card, result);
+          result = [...baseline, { step: 1, damage: freezeDamage(target, boosted), phase: -1, born: 0, order: areas.length }];
+          cache.set(keyCard, result);
         }
         return result;
       }
@@ -233,7 +235,7 @@ export function towerDamageForecast(
         card === "poison"
           ? 0
           : impactSteps(directSpellDuration(card, team, point, version));
-      const key = `${card}:${step}`;
+      const key = `${keyCard}:${step}`;
       const known = cache.get(key);
       if (known !== undefined) return known;
       const packets =
@@ -243,6 +245,7 @@ export function towerDamageForecast(
               {
                 id: -1,
                 card: "poison",
+                ...(boosted && { mirrorBoost: true as const }),
                 ...(version >= POISON_RULES ? { stackingPoison: true as const } : {}),
                 team,
                 x: point.x,
@@ -254,7 +257,7 @@ export function towerDamageForecast(
             ])
           : [...currentArea];
       if (card !== "poison") {
-        const damage = directHit(rules, target, version);
+        const damage = directHit(rules, target, version, boosted);
         const waves = directWaves(card, version);
         const gap = waves > 1 ? impactSteps(waveGap(version)) : 0;
         for (let wave = 0; wave < waves; wave++) {
@@ -276,6 +279,7 @@ export function createKingSpellRace(
   areas: readonly AreaEffect[],
   entities?: readonly Entity[],
   version = CURRENT_RULES,
+  boosted = false,
 ) {
   const forecast = towerDamageForecast(target, projectiles, areas, entities, undefined, version);
   const cache = new Map<readonly DamagePacket[], number>();
@@ -289,7 +293,7 @@ export function createKingSpellRace(
   };
   return {
     baseline: death(forecast.baseline),
-    stepAt: (point: Point) => death(forecast.withSpell(card, team, point)),
+    stepAt: (point: Point) => death(forecast.withSpell(card, team, point, boosted)),
   };
 }
 

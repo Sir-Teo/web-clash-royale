@@ -29,6 +29,7 @@ test("Mirror shows its changing cost and repeats a troop on desktop and phone", 
     "Mirror",
     "Level 11",
   ]);
+  await expect(page.locator('[data-card-stat="Copied card level"] b')).toHaveText("12");
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.evaluate((seed) => {
     Math.random = () => (seed - 1) / 2147483646;

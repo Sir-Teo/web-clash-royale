@@ -348,6 +348,7 @@ export function createKingDefense(
   const evaluate = (
     card: "freeze" | "tornado",
     point: Point,
+    boosted = false,
   ): KingDefenseResult => {
     const health = h;
     const clouds =
@@ -363,11 +364,12 @@ export function createKingDefense(
               radius: CARD_MAP.freeze.radius!,
               duration: freezeDuration,
               remaining: freezeDuration,
+              ...(boosted && { mirrorBoost: true as const }),
               ...(version >= 63 ? { freezeOnCast: true as const } : {}),
               ...(version >= STRIKE_RULES ? { nativeStrikes: true as const } : {}),
             },
           ]
-        : areas;
+        : [...areas, proposedTornado(team, point, version, boosted)];
     const pending = attempts.map((a) =>
       a.channel
         ? infernoKingPackets(
@@ -376,7 +378,7 @@ export function createKingDefense(
             clouds,
             a.order,
             health,
-            card === "tornado" ? point : undefined,
+            undefined,
             version,
           )
         : pendingKingPackets(
@@ -386,7 +388,7 @@ export function createKingDefense(
               a.attacker,
               a.target,
               clouds,
-              card === "tornado" ? point : undefined,
+              undefined,
               health,
               entities,
               version,
@@ -403,13 +405,10 @@ export function createKingDefense(
     // Pulls may move a death bottle without changing any attack step.
     const known = lumberjacks && card === "tornado" ? undefined : cache.get(key);
     if (known) return known;
-    const projectionAreas = card === "tornado"
-      ? [...areas, proposedTornado(team, point, version)]
-      : clouds;
     const deathStep = deathWith(
       pending.flat(),
-      projectionAreas,
-      card === "tornado" ? projectionAreas.length - 1 : undefined,
+      clouds,
+      card === "tornado" ? clouds.length - 1 : undefined,
     );
     const result = {
       baseline,

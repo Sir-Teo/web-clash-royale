@@ -1,5 +1,6 @@
+import { mirrorAmount } from "./mirror";
 import { CURRENT_RULES, LOG_RULES } from "./match-pacing";
-import { logForRules, logHit, logTowerDamage, rollingRange } from "./log-roll";
+import { logForRules, logHit, logTowerDamage, reflectedLogTowerDamage, rollingRange } from "./log-roll";
 import { aiBodyValue } from "./ai-body-value";
 import { CARD_MAP, cardsForRules } from "./cards";
 import type { AreaEffect, Entity, Projectile, Team } from "./engine";
@@ -24,6 +25,7 @@ export function logSpellTarget(
   kingDeadline = Infinity,
   finisher?: MatchFinisher,
   rulesVersion = CURRENT_RULES,
+  boosted = false,
 ): SpellTarget | undefined {
   const enemies: Entity[] = [];
   let king: Entity | undefined;
@@ -42,7 +44,7 @@ export function logSpellTarget(
   }
   const race =
     king && !finisher
-      ? createKingSpellRace("log", team, king, projectiles, areas, entities, rulesVersion)
+      ? createKingSpellRace("log", team, king, projectiles, areas, entities, rulesVersion, boosted)
       : undefined;
   const log = logForRules(rulesVersion);
   const launchStep = impactSteps(log.launchMinimumDistance / log.launchSpeed);
@@ -57,8 +59,8 @@ export function logSpellTarget(
     areas,
     paths,
   );
-  const logDamage = cardsForRules(rulesVersion).log.damage;
-  const towerDamage = rulesVersion >= LOG_RULES ? logTowerDamage : undefined;
+  const logDamage = mirrorAmount(cardsForRules(rulesVersion).log.damage, boosted);
+  const towerDamage = boosted ? reflectedLogTowerDamage : rulesVersion >= LOG_RULES ? logTowerDamage : undefined;
   const targets: {
     entity: Entity;
     path: readonly { x: number; y: number }[] | undefined;
@@ -160,7 +162,7 @@ export function logSpellTarget(
     const minY = landing < end ? landing : end;
     const maxY = landing > end ? landing : end;
     const validCorridor = range > 0;
-    const proposed = hasPaths ? logSpellProjectile(team, point, rulesVersion) : undefined;
+    const proposed = hasPaths ? logSpellProjectile(team, point, rulesVersion, -1, boosted) : undefined;
     let value = 0,
       penalty = 0,
       kingStep = Infinity;
@@ -203,7 +205,7 @@ export function logSpellTarget(
       )
         lethalTower = target.entity;
     }
-    const match = finisher?.evaluate("log", point, cost, value);
+    const match = finisher?.evaluate("log", point, cost, value, boosted);
     const score =
       match?.score ??
       (lethalTower

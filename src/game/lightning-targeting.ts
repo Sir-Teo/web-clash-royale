@@ -28,6 +28,7 @@ export function lightningSpellTarget(
   kingDeadline = Infinity,
   finisher?: MatchFinisher,
   rulesVersion = CURRENT_RULES,
+  boosted = false,
 ): SpellTarget | undefined {
   const lightning = lightningRules(rulesVersion);
   const enemies = entities.filter(
@@ -45,6 +46,7 @@ export function lightningSpellTarget(
     projectiles,
     areas,
     rulesVersion,
+    boosted,
   );
   const reservedDamage = createSpellDamageReservation(
     team,

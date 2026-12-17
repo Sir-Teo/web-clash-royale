@@ -1,3 +1,4 @@
+import { mirrorAmount, mirrorBoost } from "./mirror";
 import { spiritHealing } from "./spirit-healing";
 import { areaSpellTarget, isAreaSpell } from "./area-spell-targeting";
 import {
@@ -20,7 +21,7 @@ import { finishesKingBefore } from "./king-spell-race";
 import { createKingDefense } from "./king-defense";
 import { launchedKingDeadline } from "./king-damage";
 import { createMatchFinisher, MATCH_DAMAGE_HORIZON } from "./match-finisher";
-import { tornadoTowerTotal } from "./tornado-clock";
+import { tornadoCrownDamage } from "./tornado-clock";
 import { freezeDamage } from "./freeze";
 import { LOG_RULES, PRODUCTION_RULES, REGULATION_SECONDS, canAfford, TORNADO_RULES } from "./match-pacing";
 import { hasFriendlyLightning } from "./lightning-followup";
@@ -83,9 +84,9 @@ export function thinkAI(battle: Battle) {
       if (c.kind === "spell") {
         hasSpell = true;
         if (played === "tornado" && rulesVersion >= TORNADO_RULES)
-          controlDamage = Math.max(controlDamage, tornadoTowerTotal);
+          controlDamage = Math.max(controlDamage, tornadoCrownDamage(mirrorBoost(id, rulesVersion)));
         if (played === "freeze" && rulesVersion >= LOG_RULES)
-          controlDamage = Math.max(controlDamage, freezeDamage({ kind: "tower" }));
+          controlDamage = Math.max(controlDamage, freezeDamage({ kind: "tower" }, mirrorBoost(id, rulesVersion)));
         if (controlDamage || isDamageSpell(played) || played === "poison" ||
             ((played === "rage" || played === "freeze") && c.damage > 0))
           hasDamagingSpell = true;
@@ -151,6 +152,7 @@ export function thinkAI(battle: Battle) {
     for (let i = 0; i < affLen; i++) {
       const a = affordable[i];
       if (a.c.kind !== "spell") continue;
+      const boosted = mirrorBoost(a.id, rulesVersion);
       const target = isDamageSpell(a.played)
         ? damageSpellTarget(
             a.played,
@@ -162,6 +164,7 @@ export function thinkAI(battle: Battle) {
             kingDeadline,
             finisher,
             rulesVersion,
+            boosted,
           )
         : areaSpellTarget(
             a.played,
@@ -174,6 +177,7 @@ export function thinkAI(battle: Battle) {
             finisher,
             kingDefense,
             rulesVersion,
+            boosted,
           );
       spellTargets[a.slot] = target;
       if (target) {
@@ -431,6 +435,7 @@ export function thinkAI(battle: Battle) {
       if (a.played !== "goblin-barrel") continue;
       const target = barrelTarget({
         rulesVersion,
+        boosted: mirrorBoost(a.id, rulesVersion),
         team: "red",
         elixir: p.elixir,
         cost: a.cost!,
@@ -494,7 +499,7 @@ export function thinkAI(battle: Battle) {
         for (let k = 0; k < threats.length; k++)
           if (dist(threats[k], threat) < r) nearby++;
         score += nearby > 2 ? 6 : -5;
-        if (threat.hp < a.c.damage) score += 2;
+        if (threat.hp < mirrorAmount(a.c.damage, mirrorBoost(a.id, rulesVersion))) score += 2;
       } else score -= 7;
     } else if (escort && a.played === "heal") score = 3 + jitter * 0.1;
     else if (buildingLures?.[a.slot])

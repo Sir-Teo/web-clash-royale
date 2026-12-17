@@ -1,3 +1,4 @@
+import { mirrorAmount } from "./mirror";
 import type { Entity } from "./engine";
 import { CHARGE_RULES, CURRENT_RULES } from "./match-pacing";
 import melee from "./apk-charge-settings.json" with { type: "json" };
@@ -16,14 +17,14 @@ const oldRam = { count: battleRam.deathSpawnCount, deploy: battleRam.deathSpawnD
   radius: battleRam.deathSpawnRadius / 2 };
 export const ramBreakup = (version = CURRENT_RULES) => version >= CHARGE_RULES ? melee.ram : oldRam;
 
-export function chargedAttackDamage(e: Charger & Pick<Entity, "damage">, version = CURRENT_RULES): number {
+export function chargedAttackDamage(e: Charger & Pick<Entity, "damage" | "mirrorBoost">, version = CURRENT_RULES): number {
   const card = e.card;
   if (card !== "prince" && card !== "dark-prince" && card !== "battle-ram") return e.damage;
   const ready = e.chargeDistance === undefined
     ? e.move >= timerLimit(card)
     : e.chargeDistance >= chargeRange(card, version);
   if (!ready) return e.damage;
-  if (version >= CHARGE_RULES) return melee.chargeDamage[card];
+  if (version >= CHARGE_RULES) return mirrorAmount(melee.chargeDamage[card], e.mirrorBoost);
   return card === "prince" ? e.damage * 2 : card === "dark-prince" ? oldDarkPrinceDamage : oldRamDamage;
 }
 

@@ -39,7 +39,7 @@ function unit(b: Battle, card: CardId, x: number, y: number) {
   (b as any).spawn(card, "blue", x, y);
   return b.entities.at(-1)!;
 }
-function hit(b: Battle, target: Entity) {
+function hit(b: Battle, target: Entity, damage = CARD_MAP.skeletons.damage) {
   const hp = target.hp;
   for (
     let i = 0;
@@ -53,9 +53,9 @@ function hit(b: Battle, target: Entity) {
   ).toMatchObject({
     x: target.x,
     y: target.y,
-    value: CARD_MAP.skeletons.damage,
+    value: damage,
   });
-  expect(hp - target.hp).toBeGreaterThanOrEqual(CARD_MAP.skeletons.damage);
+  expect(hp - target.hp).toBeGreaterThanOrEqual(damage);
 }
 
 it("saves for Graveyard, casts at the edge and produces Skeletons that actually hit a Crown", () => {
@@ -142,7 +142,7 @@ it("reserves actual Mirror cost and permits the remaining King as its real spell
   think(b);
   expect(b.actions[0]).toMatchObject({ card: "mirror", x: 9, y: 29 });
   expect(b.players.red.elixir).toBe(2);
-  hit(b, target);
+  hit(b, target, 89);
 });
 
 it("honors the shared elixir tolerance at the funding boundary", () => {

@@ -105,6 +105,7 @@ export function damageSpellTarget(
   kingDeadline = Infinity,
   finisher?: MatchFinisher,
   rulesVersion = CURRENT_RULES,
+  boosted = false,
 ): SpellTarget | undefined {
   if (card === "log")
     return logSpellTarget(
@@ -116,6 +117,7 @@ export function damageSpellTarget(
       kingDeadline,
       finisher,
       rulesVersion,
+      boosted,
     );
   if (card === "lightning")
     return lightningSpellTarget(
@@ -127,6 +129,7 @@ export function damageSpellTarget(
       kingDeadline,
       finisher,
       rulesVersion,
+      boosted,
     );
   if (!isDamageSpell(card)) return;
   const rules = cardsForRules(rulesVersion)[card],
@@ -166,6 +169,7 @@ export function damageSpellTarget(
           areas,
           entities,
           rulesVersion,
+          boosted,
         )
       : undefined;
   const waves = directWaves(card, rulesVersion);
@@ -242,7 +246,7 @@ export function damageSpellTarget(
         survival = health.survival(e, motionPath.frames(e)!, areas);
       }
     }
-    const packet = directHit(rules, e, rulesVersion);
+    const packet = directHit(rules, e, rulesVersion, boosted);
     const damage = waveDamage(packet, shield, waves);
     const r = radius + e.radius;
     targetEntities.push(e);
@@ -423,7 +427,7 @@ export function damageSpellTarget(
     }
     // Near a match deadline, the forecast exclusively sets lethal priority. A
     // queued earlier victory must not fall back to the regulation kill score.
-    const match = finisher?.evaluate(card, point, cost, value);
+    const match = finisher?.evaluate(card, point, cost, value, boosted);
     const score =
       match?.score ??
       (lethalTower?.king && race

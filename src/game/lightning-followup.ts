@@ -43,9 +43,10 @@ export function createLightningFollowup(
   projectiles: readonly Projectile[],
   areas: readonly AreaEffect[],
   version = CURRENT_RULES,
+  boosted = false,
 ) {
   if (card === "log")
-    return createLogLightningFollowup(team, entities, projectiles, areas, version);
+    return createLogLightningFollowup(team, entities, projectiles, areas, version, boosted);
   const rules = cardsForRules(version)[card];
   const towers = entities.filter(
     (e) => e.team !== team && e.kind === "tower" && e.hp > 0,
@@ -77,7 +78,7 @@ export function createLightningFollowup(
     let proposedShots = projectiles;
     if (launches) {
       const shots = projectiles.slice();
-      appendDirectShots(shots, -3, rules, team, point, version);
+      appendDirectShots(shots, -3, rules, team, point, version, boosted);
       proposedShots = shots;
     }
     const duration = card === "freeze" ? leveledAreaDuration("freeze", version) : poisonForRules(version).duration;
@@ -87,13 +88,14 @@ export function createLightningFollowup(
             ...areas,
             {
               id: -1, card, team, x: point.x, y: point.y, radius, duration, remaining: duration,
+              ...(boosted && { mirrorBoost: true as const }),
               ...(card === "poison" && version >= POISON_RULES ? { stackingPoison: true as const } : {}),
               ...(card === "freeze" && version >= 63 ? { freezeOnCast: true as const } : {}),
               ...(card === "freeze" && version >= STRIKE_RULES ? { nativeStrikes: true as const } : {}),
             },
           ]
         : pull
-          ? [...areas, proposedTornado(team, point, version)]
+          ? [...areas, proposedTornado(team, point, version, boosted)]
           : areas;
     const strikes = pull
       ? pull.lightning(proposedAreas, 60, areas.length)
@@ -118,6 +120,7 @@ function createLogLightningFollowup(
   projectiles: readonly Projectile[],
   areas: readonly AreaEffect[],
   version: number,
+  boosted: boolean,
 ) {
   const clouds = areas.filter(
     (a) => a.card === "lightning" && a.team === team && a.remaining > 0,
@@ -157,7 +160,7 @@ function createLogLightningFollowup(
     if (!hits) {
       hits = projectileDamagePackets(
         entity,
-        [logSpellProjectile(team, point, version)],
+        [logSpellProjectile(team, point, version, -1, boosted)],
         entities,
       ).map((hit) => ({ ...hit, order: projectiles.length }));
       positions.set(point.y, hits);
@@ -169,7 +172,7 @@ function createLogLightningFollowup(
       const key = `moving:${point.x},${point.y}`;
       const known = cache.get(key);
       if (known) return known;
-      const shots = [...projectiles, logSpellProjectile(team, point, version)];
+      const shots = [...projectiles, logSpellProjectile(team, point, version, -1, boosted)];
       const strikes = currentLightningDamage(entities, areas, shots);
       const result = new Map<number, readonly DamagePacket[]>();
       for (const { entity } of towers)
@@ -192,7 +195,7 @@ function createLogLightningFollowup(
     const strikes = early.length
       ? currentLightningDamage(entities, areas, [
           ...projectiles,
-          logSpellProjectile(team, point, version),
+          logSpellProjectile(team, point, version, -1, boosted),
         ])
       : (baselineStrikes ??= currentLightningDamage(
           entities,

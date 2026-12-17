@@ -1,3 +1,4 @@
+import { mirrorAmount } from "./mirror";
 import { CURRENT_RULES, TORNADO_RULES } from "./match-pacing";
 import { CARD_MAP, cardsForRules } from "./cards";
 import { aiBodyValue } from "./ai-body-value";
@@ -30,10 +31,11 @@ export function tornadoSpellTarget(
   kingDefense?: KingDefense,
   finisher?: MatchFinisher,
   rulesVersion = CURRENT_RULES,
+  boosted = false,
 ): SpellTarget | undefined {
   const native = rulesVersion >= TORNADO_RULES;
   const tornado = tornadoForRules(rulesVersion);
-  const perHit = cardsForRules(rulesVersion).tornado.damage;
+  const perHit = mirrorAmount(cardsForRules(rulesVersion).tornado.damage, boosted);
   const hits = native
     ? tornadoHits
     : Math.floor(tornado.duration / tornado.damageInterval);
@@ -45,7 +47,7 @@ export function tornadoSpellTarget(
       !e.dash &&
       !hiddenSpellTarget(e),
   );
-  const canFinish = finisher?.canFinishWithTornado();
+  const canFinish = finisher?.canFinishWithTornado(boosted);
   if (!enemies.length && !canFinish) return;
   const towers = entities.filter(
     (e) => e.hp > 0 && e.team === team && e.kind === "tower",
@@ -173,7 +175,7 @@ export function tornadoSpellTarget(
   }
   let best: SpellTarget | undefined;
   for (const point of points.values()) {
-    const rescue = defense.evaluate("tornado", point);
+    const rescue = defense.evaluate("tornado", point, boosted);
     // A second pull must preserve a rescue the current areas already provide.
     if (rescue.worsens) continue;
     if (
@@ -181,7 +183,7 @@ export function tornadoSpellTarget(
       !rescue.improves &&
       finisher!.baseline?.winner === team
     ) {
-      const ending = finisher!.outcomeAt("tornado", point);
+      const ending = finisher!.outcomeAt("tornado", point, boosted);
       if (ending?.winner !== team || ending.step > finisher!.baseline.step)
         continue;
     }
@@ -219,7 +221,7 @@ export function tornadoSpellTarget(
     }
     const protectsKing = rescue.improves;
     const match = assessFinish
-      ? finisher!.evaluate("tornado", point, cost, value)
+      ? finisher!.evaluate("tornado", point, cost, value, boosted)
       : undefined;
     const score =
       match?.score ??

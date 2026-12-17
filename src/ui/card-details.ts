@@ -7,7 +7,7 @@ import { minerCrownDamage, projectileCrownDamage } from "../game/crown-damage";
 import { poisonTickDamage } from "../game/poison-damage";
 import { collectorProfile, summonProfile, summonCycle } from "../game/summon-clock";
 import { deathBombFor, deathEffects } from "../game/death-effects";
-import { CURRENT_RULES, SQUAD_RULES, RAGE_RULES, DIRECT_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES, WIZARD_RULES } from "../game/match-pacing";
+import { CURRENT_RULES, SQUAD_RULES, RAGE_RULES, DIRECT_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES, WIZARD_RULES, MIRROR_RULES } from "../game/match-pacing";
 import { cardsForRules, type CardId } from "../game/cards";
 import {
   cardShieldHitpoints,
@@ -19,7 +19,7 @@ import { rageForRules } from "../game/rage";
 import bottle from "../game/apk-rage-settings.json" with { type: "json" };
 import { directHit, directShot, directWaves, directKnockback, waveGap } from "../game/direct-spells";
 import direct from "../game/apk-direct-settings.json" with { type: "json" };
-import mirror from "../game/mirror-data.json" with { type: "json" };
+import mirror from "../game/apk-mirror-settings.json" with { type: "json" };
 import { graveyardRules } from "../game/graveyard";
 import { logForRules, logTowerDamage } from "../game/log-roll";
 import { lightningDamage, lightningRules } from "../game/strike-spells";
@@ -181,6 +181,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
       stats: [
         stat("Elixir", `Previous card + ${mirror.surcharge}`, "droplet"),
         stat("Effect", "Repeat previous card", "users"),
+        ...(version >= MIRROR_RULES ? [stat("Copied card level", mirror.level, "users")] : []),
       ],
       note: "Starts in the queue. Copies the last card you played, including its targeting and deployment rules.",
     };

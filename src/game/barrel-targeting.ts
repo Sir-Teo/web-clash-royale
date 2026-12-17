@@ -1,3 +1,4 @@
+import { mirrorAmount } from "./mirror";
 import { canAfford, CURRENT_RULES } from "./match-pacing";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
 import { cardsForRules } from "./cards";
@@ -14,6 +15,7 @@ import barrel from "./goblin-barrel-data.json" with { type: "json" };
 
 interface BarrelContext {
   rulesVersion?: number;
+  boosted?: boolean;
   team: Team;
   elixir: number;
   cost: number;
@@ -52,6 +54,8 @@ export function barrelTarget(context: BarrelContext): BarrelTarget | undefined {
   const cards = cardsForRules(version);
   const goblin = cards.goblins,
     radius = deploymentRadius("goblins");
+  const hit = mirrorAmount(goblin.damage, context.boosted);
+  const hp = mirrorAmount(goblin.hp, context.boosted);
   const origin = { x: 9, y: team === "red" ? 2 : 30 };
   const choices: (BarrelTarget & {
     health: number;
@@ -121,7 +125,7 @@ export function barrelTarget(context: BarrelContext): BarrelTarget | undefined {
       (target.king &&
         !target.active &&
         princesses.length &&
-        health > goblin.damage)
+        health > hit)
     )
       continue;
     // The airborne barrel has no troop bodies to hit until the landing.
@@ -173,14 +177,14 @@ export function barrelTarget(context: BarrelContext): BarrelTarget | undefined {
         exposure += (enemy.damage / enemy.interval) * (splash ? covered : 1);
       }
     }
-    const survivors = health <= goblin.damage ? 1 : 2;
-    const budget = (barrel.spawnCount - survivors + 1) * goblin.hp;
+    const survivors = health <= hit ? 1 : 2;
+    const budget = (barrel.spawnCount - survivors + 1) * hp;
     if (exposure * (barrelDeployTime(version) + goblin.interval) >= budget)
       continue;
     const score =
-      target.kind === "tower" && health <= goblin.damage
+      target.kind === "tower" && health <= hit
         ? 7
-        : target.kind === "tower" && health <= goblin.damage * 2
+        : target.kind === "tower" && health <= hit * 2
           ? 5
           : target.card === "elixir-collector"
             ? 4.5

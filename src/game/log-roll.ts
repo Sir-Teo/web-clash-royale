@@ -1,3 +1,4 @@
+import { mirrorAmount } from "./mirror";
 import apk from "./apk-log-settings.json" with { type: "json" };
 import archived from "./log-data.json" with { type: "json" };
 import { cardsForRules } from "./cards";
@@ -6,6 +7,7 @@ import type { Entity, Point, Projectile, Team } from "./engine";
 import { CURRENT_RULES, LOG_RULES } from "./match-pacing";
 
 export const logTowerDamage = nativeCrownAmount(apk.damage, apk.towerPercent);
+export const reflectedLogTowerDamage = nativeCrownAmount(mirrorAmount(apk.damage, true), apk.towerPercent);
 export const logForRules = (version: number) =>
   version >= LOG_RULES ? apk : archived;
 
@@ -57,9 +59,11 @@ export function logSpellProjectile(
   point: Point,
   version = CURRENT_RULES,
   id = -1,
+  boosted = false,
 ): Projectile {
   const log = logForRules(version);
   const duration = log.launchMinimumDistance / log.launchSpeed;
+  const damage = mirrorAmount(cardsForRules(version).log.damage, boosted);
   return {
     id,
     team,
@@ -68,8 +72,8 @@ export function logSpellProjectile(
     tx: point.x,
     ty: point.y + (team === "blue" ? -1 : 1) * log.launchMinimumDistance,
     target: null,
-    damage: cardsForRules(version).log.damage,
-    ...(version >= LOG_RULES && { towerDamage: logTowerDamage }),
+    damage,
+    ...(version >= LOG_RULES && { towerDamage: boosted ? reflectedLogTowerDamage : logTowerDamage }),
     remaining: duration,
     duration,
     splash: 0,

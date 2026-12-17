@@ -19,7 +19,8 @@ export const TORNADO_RULES = 84;
 export const LOG_RULES = 85;
 export const CLONE_RULES = 86;
 export const WIZARD_RULES = 87;
-export const CURRENT_RULES = WIZARD_RULES;
+export const MIRROR_RULES = 88;
+export const CURRENT_RULES = MIRROR_RULES;
 export const APK_CARD_RULES = 69;
 /** Build a dense lookup once. Versions between changes share the same object. */
 export function indexRules<T>(initial: T, changes: Partial<Record<number, T>>): readonly T[] {

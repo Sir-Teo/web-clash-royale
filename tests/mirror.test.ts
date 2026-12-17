@@ -2,6 +2,7 @@ import { sendPeerCommand } from "./helpers/peer-command";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { mirrorAmount } from "../src/game/mirror";
 import { Battle, STEP } from "../src/game/engine";
 import { CARD_MAP, STARTER_DECK } from "../src/game/cards";
 import rules from "../src/game/mirror-data.json";
@@ -104,9 +105,15 @@ describe("native Mirror card", () => {
     while (replay.tick < battle.tick) replay.step();
     expect(replay.actions).toEqual(battle.actions);
     expect(replay.players.blue.lastPlayed).toBe("skeletons");
-    expect(replay.entities.filter((e) => e.card === "skeletons")).toHaveLength(
-      6,
-    );
+    for (const view of [battle, guest, replay]) {
+      const bodies = view.entities.filter(e => e.card === "skeletons");
+      expect(bodies).toHaveLength(6);
+      expect(bodies.filter(e => e.mirrorBoost)).toHaveLength(3);
+      for (const body of bodies) {
+        expect(body.maxHp).toBe(mirrorAmount(CARD_MAP.skeletons.hp, body.mirrorBoost));
+        expect(body.damage).toBe(mirrorAmount(CARD_MAP.skeletons.damage, body.mirrorBoost));
+      }
+    }
   });
 
   it("accepts Mirror through a direct peer command", () => {

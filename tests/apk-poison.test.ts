@@ -102,13 +102,17 @@ it("restores both independent timers after seeking across a real Mirror cast", (
   }
   const at = b.tick + 21;
   while (b.tick < at + 270) b.step();
-  expect(king.hp).toBe(hp - 16 * 20);
+  expect(king.hp).toBe(hp - 8 * (20 + 22));
+  const old = new Battle({ replay: { ...b.exportReplay(), version: 87 } });
+  while (old.tick < b.tick) old.step();
+  expect(old.entities.find(e => e.id === king.id)?.hp).toBe(hp - 16 * 20);
   const replay = new Battle({ replay: b.exportReplay() });
   while (replay.tick < at) replay.step();
   const restore = replay.captureReplayCheckpoint();
   const victim = () => replay.entities.find(e => e.id === king.id)!;
   const clocks = structuredClone(victim().poison);
-  expect(clocks?.next).toBeDefined();
+  expect(clocks?.mirrorBoost).toBeUndefined();
+  expect(clocks?.next?.mirrorBoost).toBe(true);
   expect(perspective(snapshot(replay), "red").entities.find(e => e.id === king.id)?.poison).toEqual(clocks);
   for (let i = 0; i < 2; i++) {
     while (replay.tick < b.tick) replay.step();

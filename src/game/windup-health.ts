@@ -1,3 +1,4 @@
+import { mirrorAmount } from "./mirror";
 import { pushesAllTroops } from "./log-roll";
 import { freezeDamage } from "./freeze";
 import { advanceDeploy, decayDamage } from "./building-clock";
@@ -56,6 +57,7 @@ function healthProjection(
     shield = attacker.shield ?? 0;
   let healing = attacker.heal ? { ...attacker.heal } : undefined;
   const carrier = { poison: clonePoison(attacker.poison) };
+  let poisonLevels: boolean[] | undefined;
   let cursor = 0,
     deploy = attacker.deploy;
   const events: HealthPacket[] = [];
@@ -108,12 +110,12 @@ function healthProjection(
       }
       if (step === 1 && inside && area.card === "freeze" && area.nativeStrikes &&
           !area.struck && area.team !== attacker.team && !attacker.dash)
-        record(step, freezeDamage(attacker), -1, areaIndex, false, true);
+        record(step, freezeDamage(attacker, area.mirrorBoost), -1, areaIndex, false, true);
       if (area.card === "heal" && area.struck) {
         if (spiritPulseDue(area, age) && hp > 0 && area.struck.includes(attacker.id)) {
-          if (collect) events.push({ step, damage: spiritHealing.amount, healing: true,
+          if (collect) events.push({ step, damage: mirrorAmount(spiritHealing.amount, area.mirrorBoost), healing: true,
             phase: -0.5, born: 0, order: areaIndex });
-          hp = Math.min(attacker.maxHp, hp + spiritHealing.amount);
+          hp = Math.min(attacker.maxHp, hp + mirrorAmount(spiritHealing.amount, area.mirrorBoost));
         }
       } else if (area.card === "poison") {
         if (poisonPulse(area, age) && inside && !hidden && area.team !== attacker.team)
@@ -154,9 +156,9 @@ function healthProjection(
     }
     if (carrier.poison && hp > 0) {
       const stacked = carrier.poison.source !== undefined;
-      const hits = advancePoison(carrier);
+      const hits = advancePoison(carrier, poisonLevels ??= []);
       for (let i = 0; i < hits && hp > 0; i++)
-        record(step, poisonTickDamage(attacker, stacked), 0, -1, false,
+        record(step, poisonTickDamage(attacker, stacked, poisonLevels[i]), 0, -1, false,
           !!attacker.nativeRetainedPoison, !!attacker.nativeBanditDash);
     }
     if (deploy > 0) deploy = advanceDeploy(attacker, deploy);
@@ -409,6 +411,7 @@ export function createMovingLightningPlan(
   projectiles: readonly Projectile[] = [],
   areas: readonly AreaEffect[] = [],
   version = CURRENT_RULES,
+  boosted = false,
 ) {
   const context = areas.some((a) => a.card === "tornado" && a.remaining > 0)
     ? createWindupHealth(projectiles, entities)
@@ -421,5 +424,6 @@ export function createMovingLightningPlan(
     areas,
     context ? (clouds) => context.projectLightning(clouds) : undefined,
     version,
+    boosted,
   );
 }

@@ -65,7 +65,7 @@ function incomingBodyDamage(
       at < horizon && at <= status.remaining + 1e-8;
       at += poison.damageInterval
     )
-      incoming.push({ id: -1, at, damage: poisonTickDamage(entity, status.source !== undefined) });
+      incoming.push({ id: -1, at, damage: poisonTickDamage(entity, status.source !== undefined, status.mirrorBoost) });
   }
   // Status ticks resolve before projectiles at the same time in the engine.
   incoming.sort((a, b) => a.at - b.at || a.id - b.id);

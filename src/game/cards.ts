@@ -24,7 +24,7 @@ import goblinBarrel from "./goblin-barrel-data.json" with { type: "json" };
 import scheduled from "./apk-graveyard-settings.json" with { type: "json" };
 import graveyard from "./graveyard-data.json" with { type: "json" };
 import clone from "./clone-data.json" with { type: "json" };
-import mirror from "./mirror-data.json" with { type: "json" };
+import mirror from "./apk-mirror-settings.json" with { type: "json" };
 import swarms from "./swarm-cards-data.json" with { type: "json" };
 import goblinGang from "./goblin-gang-data.json" with { type: "json" };
 import barbarians from "./barbarians-data.json" with { type: "json" };

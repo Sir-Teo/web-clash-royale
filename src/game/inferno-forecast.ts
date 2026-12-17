@@ -1,3 +1,4 @@
+import { mirrorAmount } from "./mirror";
 import { CURRENT_RULES } from "./match-pacing";
 import { attackReach } from "./attack-range";
 import { COMBAT_STEP } from "./combat";
@@ -82,7 +83,7 @@ export function infernoKingPackets(
       clock.hitTimer += attacker.interval;
       packets.push({
         step: index + 1,
-        damage: infernoDamage(card, clock.stage, version),
+        damage: mirrorAmount(infernoDamage(card, clock.stage, version), attacker.mirrorBoost),
         phase: 0.75,
         born: 0,
         order,

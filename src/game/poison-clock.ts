@@ -7,6 +7,7 @@ export interface PoisonStatus {
   remaining: number;
   elapsed: number;
   source?: number;
+  mirrorBoost?: true;
   next?: PoisonStatus;
 }
 
@@ -43,13 +44,14 @@ export function applyPoison(body: Carrier, area: AreaEffect) {
   }
   const status: PoisonStatus = { remaining, elapsed: 0 };
   if (source !== undefined) status.source = source;
+  if (area.mirrorBoost) status.mirrorBoost = true;
   if (last) last.next = status;
   else body.poison = status;
 }
 
-// Each cast refreshes only its own contact. Return a packet count so two
-// simultaneous ticks can break a shield and then damage the body.
-export function advancePoison(body: Carrier) {
+// Retain packet order across expiry. A shield can break on a normal hit
+// just before a boosted one reaches the body. Reuse the caller's scratch.
+export function advancePoison(body: Carrier, levels: boolean[]) {
   let hits = 0;
   let previous: PoisonStatus | undefined;
   for (let p = body.poison; p; p = p.next) {
@@ -58,7 +60,7 @@ export function advancePoison(body: Carrier) {
     const interval = p.source !== undefined ? poisonRules.damageInterval : archived.damageInterval;
     if (p.elapsed + 1e-8 >= interval) {
       p.elapsed -= interval;
-      hits++;
+      levels[hits++] = !!p.mirrorBoost;
     }
     if (p.remaining < 1e-8) {
       if (!previous) body.poison = p.next;

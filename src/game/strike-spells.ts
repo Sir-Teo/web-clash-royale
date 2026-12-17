@@ -1,3 +1,4 @@
+import { mirrorAmount } from "./mirror";
 import { nativeCrownAmount, projectileCrownDamage } from "./crown-damage";
 import type { Entity } from "./engine";
 import strike from "./apk-strike-settings.json" with { type: "json" };
@@ -12,7 +13,11 @@ const lightning = {
   towerDamage: nativeCrownAmount(strike.cards.lightning.damage, strike.lightning.towerPercent),
 };
 export const lightningRules = (version: number) => version >= STRIKE_RULES ? lightning : archived;
-export function lightningDamage(target: Pick<Entity, "kind" | "nativeProjectileCrownDamage">, native: boolean | undefined) {
+export function lightningDamage(target: Pick<Entity, "kind" | "nativeProjectileCrownDamage">, native: boolean | undefined, boosted = false) {
+  if (boosted) {
+    const damage = mirrorAmount(lightning.damage, true);
+    return target.kind === "tower" ? nativeCrownAmount(damage, lightning.towerPercent) : damage;
+  }
   if (native) return target.kind === "tower" ? lightning.towerDamage : lightning.damage;
   return projectileCrownDamage("lightning", target, cardsForRules(STRIKE_RULES - 1).lightning.damage, archived.crownTowerDamageFraction);
 }

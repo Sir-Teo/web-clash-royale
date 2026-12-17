@@ -148,6 +148,7 @@ function stackPackets(
   status?: PoisonStatus,
   first = 0,
   last = 0,
+  boosted = status?.mirrorBoost,
 ) {
   const left = status ? ticks(status.remaining) : 0;
   if (status && first > left) {
@@ -158,7 +159,7 @@ function stackPackets(
   const due = status ? ticks(poisonRules.damageInterval - status.elapsed) : first + poisonPeriod - 1;
   for (let step = Math.max(1, due); step <= until; step += poisonPeriod) {
     const packet: HealthPacket = {
-      step, damage: poisonTickDamage(target, true), phase: 0, born: 0, order: -1,
+      step, damage: poisonTickDamage(target, true, boosted), phase: 0, born: 0, order: -1,
     };
     if (target.nativeRetainedPoison) packet.bypassHidden = true;
     if (target.nativeBanditDash) packet.bypassDash = true;
@@ -195,7 +196,7 @@ export function areaDamagePackets(
       }
       if (a.card === "freeze" && a.nativeStrikes && !a.struck && !target.dash &&
           a.team !== target.team && a.remaining > 0 && Math.hypot(a.x - tx, a.y - ty) < a.radius + tr) {
-        packets.push({ step: 1, damage: freezeDamage(target), phase: -1,
+        packets.push({ step: 1, damage: freezeDamage(target, a.mirrorBoost), phase: -1,
           born: 0, order: i, bypassHidden: true });
         continue;
       }
@@ -224,7 +225,7 @@ export function areaDamagePackets(
             if (!refreshed) refreshed = status;
             else (others ??= []).push(status);
           }
-          stackPackets(target, packets, status, first, last);
+          stackPackets(target, packets, status, first, last, a.mirrorBoost);
           continue;
         }
         (clouds ??= []).push({

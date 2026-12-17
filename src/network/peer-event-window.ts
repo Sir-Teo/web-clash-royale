@@ -163,6 +163,7 @@ const NORMALIZED_ENTITY_KEYS: Record<string, 1> = Object.assign(
     dashAttraction: 1,
     dashCooldown: 1,
     targetScoreBias: 1,
+    mirrorBoost: 1,
     barrelGoblin: 1,
     squadSlot: 1,
     melee: 1,
@@ -322,6 +323,7 @@ function normalizeEntity(e: EntityItem): EntityItem | undefined {
     dashAttraction: e.dashAttraction,
     dashCooldown: e.dashCooldown,
     targetScoreBias: e.targetScoreBias,
+    mirrorBoost: e.mirrorBoost,
     barrelGoblin: e.barrelGoblin,
     squadSlot: e.squadSlot,
     melee: e.melee,
@@ -1443,6 +1445,7 @@ function diffModernEntity(
       !Object.is(prev.poison.remaining, next.poison.remaining) ||
       !Object.is(prev.poison.elapsed, next.poison.elapsed) ||
       prev.poison.source !== next.poison.source ||
+      prev.poison.mirrorBoost !== next.poison.mirrorBoost ||
       prev.poison.next !== next.poison.next
     )
       (patch ??= {}).poison = next.poison;
@@ -1503,6 +1506,7 @@ function diffModernEntity(
     prev.nativeLane !== next.nativeLane ||
     prev.nativeDistantMirrored !== next.nativeDistantMirrored ||
     prev.targetScoreBias !== next.targetScoreBias ||
+    prev.mirrorBoost !== next.mirrorBoost ||
     prev.barrelGoblin !== next.barrelGoblin ||
     prev.squadSlot !== next.squadSlot ||
     prev.king !== next.king ||

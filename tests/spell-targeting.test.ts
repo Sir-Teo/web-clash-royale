@@ -257,8 +257,8 @@ describe("AI damaging spell targets", () => {
     expect(b.actions.at(-1)?.card).toBe("zap");
     expect(b.players.red.elixir).toBe(8);
   });
-  it("holds a marginal mirrored Fireball, then spends its real cost on a useful target", () => {
-    const b = new Battle({ ai: false });
+  it.each([87, 88] as const)("spends the Mirror surcharge only for a useful Fireball under rules %i", version => {
+    const b = new Battle({ replay: { ...new Battle({ ai: false }).exportReplay(), version } });
     const target = unit(50, "musketeer", 4, 18);
     b.entities.push(target);
     b.players.red.hand = ["mirror", "pekka", "pekka", "pekka"];
@@ -266,10 +266,13 @@ describe("AI damaging spell targets", () => {
     b.players.red.elixir = 5;
     expect(damageSpellTarget("fireball", "red", b.entities)).toBeDefined();
     think(b);
-    expect(b.actions).toHaveLength(0);
-    expect(b.players.red.elixir).toBe(5);
-    target.hp = CARD_MAP.fireball.damage;
-    think(b);
+    if (version === 87) {
+      expect(b.actions).toHaveLength(0);
+      expect(b.players.red.elixir).toBe(5);
+      target.hp = CARD_MAP.fireball.damage;
+      think(b);
+    }
+    expect(b.projectiles.at(-1)?.damage).toBe(version === 87 ? 688 : 755);
     expect(b.actions.at(-1)).toMatchObject({
       card: "mirror",
       team: "red",

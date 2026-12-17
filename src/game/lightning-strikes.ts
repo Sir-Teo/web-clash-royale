@@ -202,7 +202,7 @@ function projectAreas(
     if (!target) continue;
     history.push(target.id);
     const state = byId.get(target.id)!;
-    const damage = target.dash || hidden(target) ? 0 : lightningDamage(target, slot.area.nativeStrikes);
+    const damage = target.dash || hidden(target) ? 0 : lightningDamage(target, slot.area.nativeStrikes, slot.area.mirrorBoost);
     append(result, {
       entity: state.entity,
       step: slot.step,
@@ -245,6 +245,7 @@ export function createLightningPlan(
   areas: readonly AreaEffect[] = [],
   projectHealth?: (clouds: readonly AreaEffect[]) => Projection,
   version = CURRENT_RULES,
+  boosted = false,
 ) {
   const rules = lightningRules(version);
   const template: AreaEffect = area ?? {
@@ -257,6 +258,7 @@ export function createLightningPlan(
     duration: rules.duration,
     remaining: rules.duration,
     ...(version >= STRIKE_RULES ? { nativeStrikes: true as const } : {}),
+    ...(boosted && { mirrorBoost: true as const }),
     hitAt: rules.strikeInterval,
     struck: [],
   };
@@ -295,7 +297,7 @@ export function createLightningPlan(
         append(result, {
           entity, step: steps[i], hp: entity.hp, shield: entity.shield ?? 0,
           area: index,
-          damage: entity.dash ? 0 : lightningDamage(entity, template.nativeStrikes),
+          damage: entity.dash ? 0 : lightningDamage(entity, template.nativeStrikes, template.mirrorBoost),
         });
       }
       cache.set(key, result);

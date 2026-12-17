@@ -1,3 +1,4 @@
+import { mirrorAmount } from "./mirror";
 import wizards from "./apk-wizard-settings.json" with { type: "json" };
 import defense from "./apk-defense-settings.json" with { type: "json" };
 import { attackRadius } from "./attack-range";
@@ -102,7 +103,7 @@ export function beginSquadAttack(e: Entity, target: Entity) {
   const reach = squad.melee.range + attackRadius(e) + target.radius;
   const dx = target.x - e.x, dy = target.y - e.y;
   e.melee = !target.air && dx * dx + dy * dy <= reach * reach ? true : undefined;
-  return e.melee ? squad.melee.damage : e.damage;
+  return e.melee ? mirrorAmount(squad.melee.damage, e.mirrorBoost) : e.damage;
 }
 
 const squadTraits = squad.members.map(member => ({ ...squad.combat, windup: member.windup }));

@@ -1,3 +1,4 @@
+import { mirrorAmount } from "./mirror";
 import cloud from "./apk-cloud-settings.json" with { type: "json" };
 import archived from "./tornado-data.json" with { type: "json" };
 import type { AreaEffect, Entity, Point, Team } from "./battle-core";
@@ -14,6 +15,8 @@ export const tornadoHits = 1 + Math.floor(
   (tornadoRules.duration - tornadoRules.areaHitInterval) / tornadoRules.damageInterval,
 );
 export const tornadoTowerTotal = tornadoHits * tornadoRules.towerDamage;
+export const tornadoCrownDamage = (boosted: boolean) =>
+  boosted ? tornadoHits * mirrorAmount(tornadoRules.towerDamage, true) : tornadoTowerTotal;
 
 export const tornadoForRules = (version = CURRENT_RULES) =>
   version >= TORNADO_RULES ? tornadoRules : archived;
@@ -24,11 +27,12 @@ export function tornadoClocks(version: number) {
     : { hitAt: 0, damageAt: archived.damageInterval };
 }
 
-export function proposedTornado(team: Team, point: Point, version = CURRENT_RULES): AreaEffect {
+export function proposedTornado(team: Team, point: Point, version = CURRENT_RULES, boosted = false): AreaEffect {
   const { radius, duration } = tornadoForRules(version);
   return {
     id: -1, team, card: "tornado", x: point.x, y: point.y, radius,
     duration, remaining: duration, ...tornadoClocks(version),
+    ...(boosted && { mirrorBoost: true as const }),
   };
 }
 
@@ -51,5 +55,5 @@ export function tornadoHitDue(area: AreaEffect, age: number) {
 
 export function tornadoDamage(target: Pick<Entity, "kind">, area: AreaEffect) {
   if (!area.nativeTornado) return cardsForRules(TORNADO_RULES - 1).tornado.damage;
-  return target.kind === "tower" ? tornadoRules.towerDamage : tornadoRules.damage;
+  return mirrorAmount(target.kind === "tower" ? tornadoRules.towerDamage : tornadoRules.damage, area.mirrorBoost);
 }

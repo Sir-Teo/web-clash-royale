@@ -1,4 +1,4 @@
-import { tornadoTowerTotal } from "./tornado-clock";
+import { tornadoCrownDamage } from "./tornado-clock";
 import { CURRENT_RULES, TORNADO_RULES } from "./match-pacing";
 import { lightningDamage } from "./strike-spells";
 import type { CardId } from "./cards";
@@ -40,7 +40,7 @@ export function createMatchFinisher(
   const clock = Math.max(1, Math.ceil((remaining - 1e-8) / COMBAT_STEP));
   const reordersLightning = hasFriendlyLightning(team, areas);
   const followups = new Map<
-    CardId,
+    string,
     ReturnType<typeof createLightningFollowup>
   >();
   let nextId = 0;
@@ -143,9 +143,9 @@ export function createMatchFinisher(
   // Ignore shields and pulse ordering for a cheap damage upper bound. If
   // even that cannot fell a tower, moving blockers cannot end a match before
   // a distant clock. A nearby clock can also turn on nonlethal damage.
-  const tornadoDamage = version >= TORNADO_RULES ? tornadoTowerTotal : 0;
-  const canFinishWithTornado = () =>
-    (reordersLightning || tornadoDamage > 0) &&
+  const canFinishWithTornado = (boosted = false) => {
+    const tornadoDamage = version >= TORNADO_RULES ? tornadoCrownDamage(boosted) : 0;
+    return (reordersLightning || tornadoDamage > 0) &&
     (clock <= horizon ||
       towers.some((t) => {
         if (t.entity.team === team) return false;
@@ -161,7 +161,7 @@ export function createMatchFinisher(
               !lightningStrikeSteps(a).length
             )
               return damage;
-            return damage + lightningDamage(t.entity, a.nativeStrikes);
+            return damage + lightningDamage(t.entity, a.nativeStrikes, a.mirrorBoost);
           },
           t.forecast.withoutLightning.reduce(
             (damage, p) => damage + p.damage,
@@ -170,9 +170,11 @@ export function createMatchFinisher(
         );
         return possible + tornadoDamage + 1e-8 >= t.entity.hp;
       }));
-  const outcomeAt = (card: CardId, point: Point) => {
+  };
+  const outcomeAt = (card: CardId, point: Point, boosted = false) => {
+    const keyCard = boosted ? "mirror-" + card : card;
     if (reordersLightning && isLightningFollowup(card)) {
-      let forecast = followups.get(card);
+      let forecast = followups.get(keyCard);
       if (!forecast) {
         forecast = createLightningFollowup(
           card,
@@ -180,9 +182,9 @@ export function createMatchFinisher(
           entities,
           projectiles,
           areas,
-          version,
+          version, boosted,
         );
-        followups.set(card, forecast);
+        followups.set(keyCard, forecast);
       }
       const packets = forecast(point);
       return ending(
@@ -192,7 +194,7 @@ export function createMatchFinisher(
       );
     }
     return ending(
-      towers.map((t) => t.state(t.forecast.withSpell(card, team, point))),
+      towers.map((t) => t.state(t.forecast.withSpell(card, team, point, boosted))),
     );
   };
   const assess = (
@@ -255,8 +257,8 @@ export function createMatchFinisher(
       }
       return assess(result, cost, value);
     },
-    evaluate(card: CardId, point: Point, cost: number, value: number) {
-      return assess(outcomeAt(card, point), cost, value);
+    evaluate(card: CardId, point: Point, cost: number, value: number, boosted = false) {
+      return assess(outcomeAt(card, point, boosted), cost, value);
     },
   };
 }

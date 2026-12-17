@@ -40,7 +40,7 @@ function context(b: Battle) {
       b.canPlace("red", "goblin-barrel", p.x, p.y).ok,
   };
 }
-function hit(b: Battle, target: Entity) {
+function hit(b: Battle, target: Entity, damage = CARD_MAP.goblins.damage) {
   const hp = target.hp;
   for (
     let i = 0;
@@ -54,9 +54,9 @@ function hit(b: Battle, target: Entity) {
     expect(event).toMatchObject({
       x: target.x,
       y: target.y,
-      value: CARD_MAP.goblins.damage,
+      value: damage,
     });
-  expect(hp - target.hp).toBeGreaterThanOrEqual(CARD_MAP.goblins.damage);
+  expect(hp - target.hp).toBeGreaterThanOrEqual(damage);
   if (target.hp > 0)
     for (const body of b.entities.filter(
       (e) => e.team === "red" && e.card === "goblins",
@@ -281,7 +281,7 @@ it("keeps the reserve tolerance, actual Mirror cost and enough match time", () =
   think(b);
   expect(b.actions[0].card).toBe("mirror");
   expect(b.players.red.elixir).toBe(2);
-  hit(b, crown(b));
+  hit(b, crown(b), 137);
 });
 
 it("returns to a real air defense when a push approaches", () => {

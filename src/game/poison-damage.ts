@@ -1,3 +1,4 @@
+import { mirrorAmount } from "./mirror";
 import { cardsForRules } from "./cards";
 import { POISON_RULES } from "./match-pacing";
 import { poisonRules } from "./poison-clock";
@@ -9,8 +10,9 @@ import poison from "./poison-data.json" with { type: "json" };
 export function poisonTickDamage(
   target: Pick<Entity, "kind" | "nativeBuffCrownDamage">,
   stacking: boolean,
+  boosted = false,
 ) {
-  if (stacking) return target.kind === "tower" ? poisonRules.towerDamage : poisonRules.damage;
+  if (stacking) return mirrorAmount(target.kind === "tower" ? poisonRules.towerDamage : poisonRules.damage, boosted);
   const damage = cardsForRules(POISON_RULES - 1).poison.damage;
   if (target.kind !== "tower") return damage;
   return target.nativeBuffCrownDamage

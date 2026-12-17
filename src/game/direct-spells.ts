@@ -1,3 +1,4 @@
+import { mirrorAmount } from "./mirror";
 import apk from "./apk-direct-settings.json" with { type: "json" };
 import bottle from "./apk-rage-settings.json" with { type: "json" };
 import rocket from "./rocket-data.json" with { type: "json" };
@@ -25,8 +26,20 @@ const shots: Partial<Record<CardId, DirectShot>> = {
   arrows: resolve(apk.shots.arrows),
   zap: apk.shots.zap,
 };
-export const directShot = (id: CardId, version = CURRENT_RULES) =>
-  version >= DIRECT_RULES ? shots[id] : undefined;
+function reflected(shot: typeof apk.shots.fireball) {
+  return resolve({ ...shot, damage: mirrorAmount(shot.damage, true) });
+}
+const reflectedShots: typeof shots = {
+  rage: { damage: mirrorAmount(bottle.cards.rage.damage, true),
+    towerDamage: mirrorAmount(bottle.towerDamage, true), knockback: 0, speed: 0 },
+  fireball: reflected(apk.shots.fireball),
+  rocket: reflected(apk.shots.rocket),
+  arrows: reflected(apk.shots.arrows),
+  zap: { ...apk.shots.zap, damage: mirrorAmount(apk.shots.zap.damage, true),
+    towerDamage: mirrorAmount(apk.shots.zap.towerDamage, true) },
+};
+export const directShot = (id: CardId, version = CURRENT_RULES, boosted = false) =>
+  version >= DIRECT_RULES ? (boosted ? reflectedShots : shots)[id] : undefined;
 export const directWaves = (id: CardId, version = CURRENT_RULES) =>
   id !== "arrows"
     ? 1
@@ -55,8 +68,9 @@ export function directHit(
   card: Card,
   target: Parameters<typeof projectileCrownDamage>[1],
   version = CURRENT_RULES,
+  boosted = false,
 ) {
-  const shot = directShot(card.id, version);
+  const shot = directShot(card.id, version, boosted);
   if (shot) return target.kind === "tower" ? shot.towerDamage : shot.damage;
   return projectileCrownDamage(
     card.id,
@@ -111,6 +125,7 @@ export function appendDirectShots(
   team: Team,
   point: Point,
   version: number,
+  boosted = false,
 ) {
   const id = card.id;
   const { origin, speed, duration } = directSpellFlight(
@@ -119,7 +134,7 @@ export function appendDirectShots(
     point,
     version,
   );
-  const shot = directShot(id, version);
+  const shot = directShot(id, version, boosted);
   const waves = directWaves(id, version);
   const damage = shot?.damage ?? card.damage / waves;
   const zap = id === "zap";
