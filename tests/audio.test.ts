@@ -238,6 +238,56 @@ describe("battle cue audio", () => {
     await vi.waitFor(() => expect(sources).toHaveLength(1));
     expect(fetchSound).toHaveBeenCalledTimes(3);
   });
+  it("bounds speculative decodes, including cache hits, and serves omitted effects on demand", async () => {
+    vi.stubGlobal("AudioContext", class extends FakeAudioContext {
+      override decodeAudioData = vi.fn(async () => ({ length: 524288, numberOfChannels: 2 }));
+    });
+    const audio = new GameAudio();
+    audio.unlock();
+    const opening = ["one", "two", "three", "four"];
+    const plan = ["dummy_01", "one", ...opening, "five", "six", "seven", "eight"];
+    audio.preloadEffects(plan);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    // Four 4 MiB clips fit. Two other requests may already be in flight.
+    const requests = fetchSound.mock.calls.length;
+    expect(requests).toBeGreaterThanOrEqual(4);
+    expect(requests).toBeLessThanOrEqual(6);
+    audio.preloadEffects(plan);
+    for (const file of opening) audio.play(file);
+    expect(sources).toHaveLength(4);
+    expect(fetchSound).toHaveBeenCalledTimes(requests);
+    audio.play("eight");
+    await vi.waitFor(() => expect(sources).toHaveLength(5));
+    expect(fetchSound).toHaveBeenCalledTimes(requests + 1);
+  });
+  it("keeps the replacement warmup running when all three previous downloads fail", async () => {
+    const cancel: (() => void)[] = [];
+    fetchSound.mockImplementation(() => new Promise((_, reject) =>
+      cancel.push(() => reject(new TypeError("Canceled"))),
+    ));
+    const audio = new GameAudio();
+    audio.unlock();
+    audio.preloadEffects(["a", "b", "c", "d"]);
+    expect(cancel).toHaveLength(3);
+    fetchSound.mockReset();
+    audio.preloadEffects(["new"]);
+    cancel.forEach(reject => reject());
+    await new Promise(resolve => setTimeout(resolve, 0));
+    audio.play("new");
+    expect(sources).toHaveLength(1);
+    expect(fetchSound).toHaveBeenCalledOnce();
+  });
+  it("discards late speculative results when sound is muted", async () => {
+    const audio = new GameAudio();
+    audio.unlock();
+    audio.preloadEffects(["late"]);
+    audio.setEnabled(false);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    audio.setEnabled(true);
+    audio.play("late");
+    expect(fetchSound).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(sources).toHaveLength(1));
+  });
   it("limits native sound groups and applies their pitch multiplier at replay speed", async () => {
     const audio = new GameAudio();
     audio.unlock();

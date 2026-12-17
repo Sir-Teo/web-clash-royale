@@ -39,7 +39,7 @@ export class GameAudio {
   private buffers = new Map<string, AudioBuffer>();
   private loads = new Map<string, Promise<AudioBuffer>>();
   private silence?: AudioBuffer;
-  private warmQueue = new Set<string>();
+  private warmQueue?: { files: Iterator<string, undefined>; remaining: number };
   private warming = 0;
   private decodedBytes = 0;
   private last = new Map<string, number>();
@@ -92,42 +92,51 @@ export class GameAudio {
           return response.arrayBuffer();
         })
         .then((bytes) => context.decodeAudioData(bytes))
-        .then((buffer) => {
-          const size = bufferBytes(buffer);
-          if (size <= EFFECT_BUFFER_BUDGET) {
-            for (const [key, old] of this.buffers) {
-              if (this.decodedBytes + size <= EFFECT_BUFFER_BUDGET) break;
-              this.buffers.delete(key);
-              this.decodedBytes -= bufferBytes(old);
-            }
-            this.buffers.set(name, buffer);
-            this.decodedBytes += size;
-          }
-          return buffer;
-        })
         .finally(() => this.loads.delete(name));
       this.loads.set(name, pending);
     }
     return pending;
   }
+  private remember(name: string, buffer: AudioBuffer) {
+    if (!this.buffers.delete(name)) {
+      const size = bufferBytes(buffer);
+      if (size > EFFECT_BUFFER_BUDGET) return;
+      for (const [key, old] of this.buffers) {
+        if (this.decodedBytes + size <= EFFECT_BUFFER_BUDGET) break;
+        this.buffers.delete(key);
+        this.decodedBytes -= bufferBytes(old);
+      }
+      this.decodedBytes += size;
+    }
+    this.buffers.set(name, buffer);
+  }
   preloadEffects(files: Iterable<string>) {
     const context = this.context;
     if (!this.enabled || !context) return;
-    this.warmQueue = new Set(files);
-    for (let i = this.warming; i < 3 && this.warmQueue.size; i++)
+    const unique = new Set(files);
+    unique.delete("dummy_01");
+    this.warmQueue = unique.size
+      ? { files: unique.values(), remaining: EFFECT_BUFFER_BUDGET }
+      : undefined;
+    for (let i = this.warming; i < Math.min(3, unique.size); i++)
       void this.warmEffects(context);
   }
   private async warmEffects(context: AudioContext) {
     this.warming++;
     try {
-      while (this.enabled) {
-        const name = this.warmQueue.values().next().value;
+      while (this.warmQueue && this.warmQueue.remaining > 0) {
+        const queue = this.warmQueue;
+        const name = queue.files.next().value;
         if (name === undefined) break;
-        this.warmQueue.delete(name);
-        if (name === "dummy_01" || this.buffers.has(name)) continue;
         try {
-          await this.loadEffect(context, name, true);
+          const buffer = this.buffers.get(name) ?? await this.loadEffect(context, name, true);
+          if (queue !== this.warmQueue) continue;
+          // Count hits too. A repeated warmup must not evict the opening hand
+          // by spending another full cache on lower-priority effects.
+          queue.remaining -= bufferBytes(buffer);
+          if (queue.remaining >= 0) this.remember(name, buffer);
         } catch (error) {
+          if (queue !== this.warmQueue) continue;
           // Fetches can fail before pagehide runs. Stop speculative work
           // when the network disconnects or a navigation cancels a request.
           if (
@@ -138,7 +147,7 @@ export class GameAudio {
         }
       }
     } finally {
-      this.warming--;
+      if (--this.warming === 0) this.warmQueue = undefined;
     }
   }
   play(name: string, volume = 0.45, options: SoundOptions = {}) {
@@ -212,10 +221,13 @@ export class GameAudio {
       }
       const cached = this.buffers.get(name);
       if (cached) {
-        this.buffers.delete(name);
-        this.buffers.set(name, cached);
+        this.remember(name, cached);
         start(cached);
-      } else void this.loadEffect(context, name).then(start, failed);
+      } else void this.loadEffect(context, name).then((buffer) => {
+        if (!this.active.has(voice)) return;
+        this.remember(name, buffer);
+        start(buffer);
+      }, failed);
     };
     if (resuming) {
       void resuming.then((ok) => {
@@ -281,7 +293,7 @@ export class GameAudio {
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
     if (!enabled) {
-      this.warmQueue.clear();
+      this.warmQueue = undefined;
       this.stopEffects();
     }
   }
