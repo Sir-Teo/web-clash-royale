@@ -1,12 +1,7 @@
 import { advanceDeploy, decayDamage } from "../game/building-clock";
 import { advancePosition } from "../game/movement-step";
 import type { BattleSnapshot, ServerMessage } from "./protocol";
-import {
-  cloneAreas,
-  cloneEntities,
-  clonePlayerFast,
-  cloneProjectiles,
-} from "../game/replay-checkpoint";
+import { clonePlayerFast } from "../game/replay-checkpoint";
 
 import { COMBAT_STEP as SIM_STEP, MAX_ELIXIR, matchTimeline } from "../game/match-pacing";
 type State = Extract<ServerMessage, { type: "state" }>;
@@ -1925,42 +1920,23 @@ function unpackPlayerSide(
   return rec as unknown as Players["blue"];
 }
 
-function cloneSnapshotBaseline(state: BattleSnapshot): BattleSnapshot {
-  const entities = cloneEntities(state.entities);
-  const projectiles = cloneProjectiles(state.projectiles);
-  const areas = state.areas && cloneAreas(state.areas);
-  const out: BattleSnapshot = {
-    ...state,
-    entities,
-    projectiles,
-    events: state.events.slice(),
-    players: {
-      blue: clonePlayerFast(state.players.blue),
-      red: clonePlayerFast(state.players.red),
-    },
-  };
-  if (areas !== undefined) out.areas = areas;
-  if (state.audioEvents !== undefined)
-    out.audioEvents = state.audioEvents.slice();
-  if (state.lifecycleAudioEvents !== undefined)
-    out.lifecycleAudioEvents = state.lifecycleAudioEvents.slice();
-  return out;
-}
-
-export function battleEventCursor(
+/** A worker postMessage has already detached these objects from the live
+ * simulation. Retain the guest's private copy only after a successful send. */
+export function workerEventCursor(
   { matchId, state }: State,
   includeStateDeltas = false,
 ): EventCursor | undefined {
   if (!matchId) return undefined;
-  const lastEvent = state.events.at(-1)?.id;
-  if (!includeStateDeltas) {
-    return lastEvent !== undefined ? { matchId, id: lastEvent } : undefined;
-  }
-  return {
-    matchId,
-    id: lastEvent,
-    state: cloneSnapshotBaseline(state),
-  };
+  const id = state.events.at(-1)?.id;
+  if (includeStateDeltas) return { matchId, id, state };
+  return id !== undefined ? { matchId, id } : undefined;
+}
+
+/** Direct simulation callers pass borrowed arrays that mutate on the next tick. */
+export function battleEventCursor(message: State, includeStateDeltas = false) {
+  const cursor = workerEventCursor(message, includeStateDeltas);
+  if (cursor?.state) cursor.state = structuredClone(cursor.state);
+  return cursor;
 }
 
 export function packPeerState(

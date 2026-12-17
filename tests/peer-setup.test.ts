@@ -222,7 +222,8 @@ it("does not encode discarded snapshots while the channel is backpressured", asy
         type: "state",
         matchId: `${id}:1`,
         countdownMs: 0,
-        state: snapshot(battle),
+        // The host worker sends a detached snapshot over postMessage.
+        state: structuredClone(snapshot(battle)),
         ...(final ? { replay: battle.exportReplay() } : {}),
       },
     },
@@ -244,6 +245,7 @@ it("does not encode discarded snapshots while the channel is backpressured", asy
   channel.bufferedAmount = 0;
   send();
   expect(pack).toHaveBeenCalledTimes(2);
+  expect(pack.mock.calls[1][1]?.state).toBe(pack.mock.calls[0][0].state);
   const next = channel.send.mock.calls.map(([part]: [string]) =>
     assembler.receive(part),
   ).at(-1) as peerWindows.PeerStatePacket;

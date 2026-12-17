@@ -8,6 +8,7 @@ import type { ServerMessage } from "../src/network/protocol";
 import { perspective, snapshot } from "../src/network/perspective";
 import {
   battleEventCursor,
+  workerEventCursor,
   packPeerState,
   unpackPeerState,
 } from "../src/network/peer-event-window";
@@ -287,7 +288,8 @@ describe("manual peer signaling and bounded data packets", () => {
           state: structuredClone(perspective(snapshot(battle), "red")),
         };
         const packed = packPeerState(expected, cursor, true);
-        cursor = battleEventCursor(expected, true);
+        cursor = workerEventCursor(expected, true);
+        expect(cursor?.state).toBe(expected.state);
         // Simulate real JSON wire transport through peerChunks + PeerAssembler.
         const fullChunks = peerChunks(
           { kind: "event", message: expected },

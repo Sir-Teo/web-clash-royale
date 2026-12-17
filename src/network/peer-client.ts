@@ -12,7 +12,7 @@ import {
 } from "./peer-signaling";
 import { validPeerPlayer, type PeerPlayer } from "./peer-player";
 import {
-  battleEventCursor,
+  workerEventCursor,
   packPeerState,
   unpackPeerState,
   type EventBaseline,
@@ -189,7 +189,7 @@ export class PeerRoomClient {
               packPeerState(message, this.sentEvents, this.peerStateDeltas),
             )
           )
-            this.sentEvents = battleEventCursor(message, this.peerStateDeltas);
+            this.sentEvents = workerEventCursor(message, this.peerStateDeltas);
         } else this.wire({ kind: "event", message });
         if (message.type === "state") this.post({ type: "consumed", team });
       };
