@@ -55,6 +55,8 @@ A Node 24.24.0 comparison used ten recordings per mode, evenly spaced by action 
 | Ramp Up | 22,728 | 11,502 |
 | 7× Elixir | 22,728 | 12,668 |
 
+The refactor saves memory. In an alternating Node 24.24.0 comparison using the scenarios in `scripts/profile-engine.mjs`, median time for 17 full games was 256.69 ms before and 256.31 ms after (nine pairs). The 126-entity stress test forces every entity to retarget on every tick. Its median rose from 5.431 to 5.630 ms per 300 ticks (121 pairs). Collision-only time was 1.798 and 1.817 ms respectively. State hashes matched throughout.
+
 ### Rules 89 combat tables
 
 The [shared lookup](../src/game/rules-table.ts) keeps one live table plus a list of replaced entries. Opening a historical version rolls back just the newer edits. Subsequent lookups reuse the same object across versions with identical values. The live game never builds those intermediate tables.
