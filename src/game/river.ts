@@ -26,3 +26,12 @@ export function needsBridge(
     (y > SOUTH_BANK && targetY < 16) ||
     (y >= NORTH_BANK && y <= SOUTH_BANK)) && !canJumpRiver(body.card, version);
 }
+
+// Opposing riders that cleared each other in flight would otherwise turn
+// around on landing and repeat the crossing indefinitely.
+export function passedRider(e: Entity, other: Entity, version: number) {
+  if (version < RIVER_JUMP_RULES || (e.card !== "prince" && e.card !== "dark-prince")) return false;
+  const y = other.jumpGoal?.y ?? other.y;
+  return (e.team === "blue" ? e.y <= NORTH_BANK && y >= SOUTH_BANK
+    : e.y >= SOUTH_BANK && y <= NORTH_BANK) && canJumpRiver(other.card, version);
+}

@@ -51,6 +51,7 @@ export function cloneEntityFast(e: Entity): Entity {
   if (out.inferno !== undefined) out.inferno = { ...out.inferno };
   if (out.banditRecovery !== undefined)
     out.banditRecovery = { ...out.banditRecovery };
+  if (out.jumpGoal) out.jumpGoal = { ...out.jumpGoal };
   if (out.dash !== undefined) {
     const d = { ...out.dash };
     if (d.goal !== undefined) d.goal = { x: d.goal.x, y: d.goal.y };

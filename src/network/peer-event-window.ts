@@ -132,6 +132,7 @@ const NORMALIZED_ENTITY_KEYS: Record<string, 1> = Object.assign(
     nativeSparkyPreload: 1,
     move: 1,
     chargeDistance: 1,
+    jumpGoal: 1,
     king: 1,
     lane: 1,
     active: 1,
@@ -295,6 +296,7 @@ function normalizeEntity(e: EntityItem): EntityItem | undefined {
     nativeSparkyPreload: e.nativeSparkyPreload,
     move: e.move,
     chargeDistance: e.chargeDistance,
+    jumpGoal: e.jumpGoal,
     active: e.active,
     lifetime: e.lifetime,
     decayStep: e.decayStep,
@@ -425,7 +427,12 @@ const moveScratch = {
   speed: 0,
   move: 0,
   chargeDistance: undefined as number | undefined,
+  jumpGoal: undefined as EntityItem["jumpGoal"],
 };
+function canonicalJump(e: EntityItem, mirrored: boolean) {
+  const goal = e.jumpGoal;
+  return goal && mirrored ? { x: 18 - goal.x, y: 32 - goal.y } : goal;
+}
 const targetPointScratch = { x: 0, y: 0 };
 const homingTargetScratch = { ...moveScratch };
 const homingGoalScratch = { x: 0, y: 0 };
@@ -551,6 +558,7 @@ function computeEntityPrediction(
     const target = canWalk
       ? lookupSortedOrLinear(prevEntities, prevSorted, prev.target!)
       : undefined;
+    moveScratch.jumpGoal = canWalk ? canonicalJump(prev, mirrored) : undefined;
     let cx = mirrored ? 18 - x : x;
     let cy = mirrored ? 32 - y : y;
     const tx = target ? (mirrored ? 18 - target.x : target.x) : 0;
@@ -603,7 +611,7 @@ function computeEntityPrediction(
         paChanged = true;
         if (paRemaining > 1e-8) continue;
       }
-      if (target && !predInRange(cx, cy, prev, tx, ty, target.radius)) {
+      if (moveScratch.jumpGoal || (target && !predInRange(cx, cy, prev, tx, ty, target.radius))) {
         moveScratch.x = cx;
         moveScratch.y = cy;
         moveScratch.air = prev.air;
@@ -901,6 +909,7 @@ function computeProjectilePrediction(
             homingTargetScratch.speed = homingPrevTarget.speed;
             homingTargetScratch.move = homingPrevTarget.move;
             homingTargetScratch.chargeDistance = homingPrevTarget.chargeDistance;
+            homingTargetScratch.jumpGoal = canonicalJump(homingPrevTarget, mirrored);
             homingGoalScratch.x = mirrored
               ? 18 - homingGoal.x
               : homingGoal.x;
@@ -925,7 +934,7 @@ function computeProjectilePrediction(
           cty = hty;
         } else {
           if (
-            !predInRange(
+            homingTargetScratch.jumpGoal || !predInRange(
               homingTargetScratch.x,
               homingTargetScratch.y,
               homingPrevTarget!,
@@ -1321,6 +1330,10 @@ function diffModernEntity(
     }
   }
 
+  if (prev.jumpGoal !== next.jumpGoal) {
+    if (next.jumpGoal === undefined) (removed ??= []).push("jumpGoal");
+    else if (!sameJsonValue(prev.jumpGoal, next.jumpGoal)) (patch ??= {}).jumpGoal = next.jumpGoal;
+  }
   if (!Object.is(prev.target, next.target)) (patch ??= {}).target = next.target;
   if (!Object.is(prev.active, next.active)) (patch ??= {}).active = next.active;
   if (!Object.is(prev.spawnTimer, next.spawnTimer))

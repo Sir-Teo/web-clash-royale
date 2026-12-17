@@ -298,6 +298,7 @@ export function perspective(s: BattleSnapshot, team: Team): BattleSnapshot {
       if (pa.recovery) nextPa.recovery = { ...pa.recovery };
       rotated.pendingAttack = nextPa;
     }
+    if (e.jumpGoal) rotated.jumpGoal = rotatePoint(e.jumpGoal);
     if (e.dash?.goal)
       rotated.dash = { ...e.dash, goal: rotatePoint(e.dash.goal) };
     if (e.banditRecovery) rotated.banditRecovery = { ...e.banditRecovery };

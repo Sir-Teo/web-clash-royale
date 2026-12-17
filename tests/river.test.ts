@@ -11,7 +11,7 @@ import { cloneParentY, clonePosition, deploymentTime } from "../src/game/deploym
 import { rageForRules } from "../src/game/rage";
 import { stageCard } from "./fixtures/hand";
 import { archivedBattle } from "./helpers/archived-battle";
-import { snapshot } from "../src/network/perspective";
+import { perspective, snapshot } from "../src/network/perspective";
 import {
   battleEventCursor, packPeerState, unpackPeerState, type EventBaseline,
   type EventCursor, type PeerStatePacket,
@@ -103,6 +103,53 @@ describe("packaged river jump", () => {
       const intercept = leads[i - 1]!;
       expect(intercept.x).toBeCloseTo(unit.x, 9);
       expect(intercept.y).toBeCloseTo(unit.y, 9);
+    }
+  });
+
+  it("finishes opposing jumps before attacking and reconstructs both peer views and the replay", () => {
+    const battle = new Battle({
+      seed: 1, ai: false,
+      deck: ["prince", "knight", "archers", "giant", "goblins", "musketeer", "arrows", "fireball"],
+      enemyDeck: ["knight", "archers", "giant", "goblins", "musketeer", "arrows", "dark-prince", "fireball"],
+    });
+    expect(battle.play("blue", 3, 7, 20.5).ok).toBe(true);
+    expect(battle.play("red", 0, 11, 11.5).ok).toBe(true);
+    const riders = battle.entities.filter(e => e.kind === "troop");
+    const airborne = new Set<number>();
+    const jumps = [0, 0];
+    const guests = (["blue", "red"] as const).map(team => ({
+      team, cursor: undefined as EventCursor | undefined, baseline: undefined as EventBaseline | undefined,
+    }));
+    const frames: Entity[][] = [];
+    for (let tick = 1; tick <= 240; tick++) {
+      battle.step();
+      for (const [index, rider] of riders.entries()) {
+        if (rider.jumpGoal) {
+          expect(rider.pendingAttack).toBeUndefined();
+          if (!airborne.has(rider.id)) jumps[index]++;
+          airborne.add(rider.id);
+        } else airborne.delete(rider.id);
+      }
+      if (tick % 3) continue;
+      const state = snapshot(battle);
+      frames.push(structuredClone(state.entities));
+      for (const guest of guests) {
+        const msg = { type: "state" as const, matchId: "duel", countdownMs: 0, state: perspective(state, guest.team) };
+        const wire: PeerStatePacket = JSON.parse(JSON.stringify(packPeerState(msg, guest.cursor, true)));
+        if (guest.cursor) expect(wire.delta).toBeDefined();
+        const received = wire.delta ? unpackPeerState(wire.message, wire.eventWindow, guest.baseline, wire) : wire.message;
+        expect(received.state.entities).toEqual(msg.state.entities);
+        guest.cursor = battleEventCursor(msg, true);
+        guest.baseline = { matchId: msg.matchId, events: received.state.events, state: received.state };
+      }
+    }
+    expect(jumps).toEqual([1, 1]);
+    expect(riders[0].y).toBeLessThan(14);
+    expect(riders[1].y).toBeGreaterThan(18);
+    const replay = new Battle({ replay: battle.exportReplay() });
+    for (const entities of frames) {
+      for (let i = 0; i < 3; i++) replay.step();
+      expect(replay.entities).toEqual(entities);
     }
   });
 

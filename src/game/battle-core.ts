@@ -27,7 +27,7 @@ import { cardsForRules, CARD_MAP, STARTER_DECK } from "./cards";
 import { replayEntity } from "./replay-entities";
 import type { CardId } from "./cards";
 import { cloneForRules, cloneParentY, clonePosition, cloneShield, deployedBody, deploymentRadius, mortarMinimum, deploymentPositions, deploymentTime, deploymentVisualDelay, goblinGangCharacter } from "./deployment";
-import { BRIDGE_HALF_WIDTH, bridgeCenter, canJumpRiver, NORTH_BANK, SOUTH_BANK } from "./river";
+import { BRIDGE_HALF_WIDTH, bridgeCenter, canJumpRiver, NORTH_BANK, passedRider, SOUTH_BANK } from "./river";
 import { displacedY, deploymentYBounds } from "./placement-bounds";
 import { sparkyLoadRate } from "./sparky-preload";
 import { freezeDamage, freezeTargetWasHit } from "./freeze";
@@ -250,6 +250,8 @@ export interface Entity extends Point {
   move: number;
   /** Rules 17: own movement in tiles, excluding forced displacement. */
   chargeDistance?: number;
+  /** Fixed takeoff heading until the rider reaches the opposite bank. */
+  jumpGoal?: Point;
   king?: boolean;
   active: boolean;
   activation?: number;
@@ -838,6 +840,7 @@ function cloneModernUnitEntity(
     nativeSparkyPreload: entity.nativeSparkyPreload,
     move: 0,
     chargeDistance: entity.chargeDistance !== undefined ? 0 : undefined,
+    jumpGoal: entity.jumpGoal,
     active: entity.active,
     lifetime: entity.lifetime,
     decayStep: entity.decayStep,
@@ -2637,6 +2640,7 @@ export class Battle {
     if (
       current &&
       current.kind === "troop" &&
+      !(meta?.isCharger && passedRider(e, current, this.rulesVersion)) &&
       distLe(e.x, e.y, current.x, current.y, sight + current.radius)
     )
       return current;
@@ -2723,6 +2727,7 @@ export class Battle {
             const ent = candidates[i];
             if (
               ent.hp <= 0 ||
+              (meta?.isCharger && passedRider(e, ent, this.rulesVersion)) ||
               (hasBurrow && ent.deploy <= 0 && ent.burrow?.phase === "hidden") ||
               (isMortar &&
                 distLt(
@@ -2931,6 +2936,7 @@ export class Battle {
           )
             continue;
         }
+        if (meta?.isCharger && passedRider(e, candidates[colSlot[k]], this.rulesVersion)) continue;
         if (sc < bestScore) {
           ambiguous = bestScore - sc <= SCORE_EPSILON;
           bestIdx = colSlot[k];
@@ -2981,6 +2987,7 @@ export class Battle {
         candidate.hp <= 0 ||
         (candidate.deploy <= 0 && candidate.burrow?.phase === "hidden") ||
         candidate.team === e.team ||
+        (meta?.isCharger && passedRider(e, candidate, this.rulesVersion)) ||
         (candidate.air && !hitsAir) ||
         (buildingsOnly && candidate.kind === "troop") ||
         (isMortar &&
@@ -3595,6 +3602,12 @@ export class Battle {
           (this.audioAttacks.size > 0 && this.audioAttacks.has(e.id))
         )
           this.cancelAttack(e);
+        continue;
+      }
+      // A rider must reach the bank before retargeting or starting a hit.
+      if (e.jumpGoal) {
+        advanceMovement(e, e.jumpGoal, rulesVersion);
+        this.syncStepPosition(e, entityIdx);
         continue;
       }
       if (summoner) {
@@ -4683,6 +4696,7 @@ export class Battle {
       if (e.hp <= 0) continue;
       if (e.kind === "troop") {
         if (e.deploy > 0) continue;
+        if (e.jumpGoal) continue;
         const isDashingBandit = hasBandit && e.card === "bandit" && !!e.dash;
         if (!e.air && !isDashingBandit) units[unitCount++] = e;
         // Rams need a clear path to their building even when a defender

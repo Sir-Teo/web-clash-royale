@@ -1,9 +1,9 @@
 import type { Entity, Point } from "./engine";
 import { COMBAT_STEP, CHARGE_RULES, CURRENT_RULES, RIVER_JUMP_RULES } from "./match-pacing";
-import { bridgeCenter, needsBridge, NORTH_BANK, overWater, riverJump, SOUTH_BANK } from "./river";
+import { bridgeCenter, canJumpRiver, needsBridge, NORTH_BANK, overWater, riverJump, SOUTH_BANK } from "./river";
 import motion from "./apk-movement-settings.json" with { type: "json" };
 
-export type MovingBody = Pick<Entity, "x" | "y" | "air" | "card" | "speed" | "move" | "chargeDistance">;
+export type MovingBody = Pick<Entity, "x" | "y" | "air" | "card" | "speed" | "move" | "chargeDistance" | "jumpGoal">;
 type Charger = Pick<MovingBody, "card" | "move" | "chargeDistance">;
 const archived = {
   prince: { range: 2.5, multiplier: 2 },
@@ -37,8 +37,9 @@ export function isCharging(e: Charger, version = CURRENT_RULES): boolean {
 
 /** Pure movement math for the simulation, AI and unmodified peer predictions. */
 export function advancePosition(e: MovingBody, target: Point, speed = e.speed, version = CURRENT_RULES) {
-  let x = target.x,
-    y = target.y;
+  const goal = e.jumpGoal ?? target;
+  let x = goal.x,
+    y = goal.y;
   const oldX = e.x,
     oldY = e.y;
   const bridge = needsBridge(e, y, version);
@@ -76,6 +77,16 @@ export function advancePosition(e: MovingBody, target: Point, speed = e.speed, v
   const ny = d === 0 ? oldY : oldY + (dy / d) * move;
   e.x = nx < 0.5 ? 0.5 : nx > 17.5 ? 17.5 : nx;
   e.y = ny < 0.6 ? 0.6 : ny > 31.4 ? 31.4 : ny;
+  if (e.jumpGoal) {
+    if (e.y <= NORTH_BANK || e.y >= SOUTH_BANK) e.jumpGoal = undefined;
+  } else if (!e.air && version >= RIVER_JUMP_RULES && overWater(e.x, e.y) &&
+             canJumpRiver(e.card, version)) {
+    // Project beyond the bank so the final step keeps its full speed.
+    // Limit lateral travel when chasing another rider across the river.
+    const bank = dy < 0 ? NORTH_BANK - 0.25 : SOUTH_BANK + 0.25;
+    const slope = Math.max(-1, Math.min(1, dx / Math.max(0.001, Math.abs(dy))));
+    e.jumpGoal = { x: e.x + slope * Math.abs(bank - e.y), y: bank };
+  }
   e.move += COMBAT_STEP;
   if (e.chargeDistance !== undefined) {
     const range = charge?.range ?? Infinity;
