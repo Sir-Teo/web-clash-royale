@@ -56,15 +56,7 @@ describe.each(
         const target = (point.tick * trace.stepMs) / 1000 / step;
         if (Math.abs(target - Math.round(target)) > 1e-8) continue;
         while (tick < Math.round(target)) {
-          advanceInfernoClock(
-            sample.card as InfernoCard,
-            lock,
-            step,
-            raged,
-            slowed,
-            23,
-          );
-          if (lock.hitTimer <= 1e-8) lock.hitTimer += 0.4;
+          advanceInfernoClock(lock, step, step * nativeAttackRate(raged, slowed, 23), 0.4, 23);
           tick++;
         }
         expect(lock.elapsed * 1000).toBeCloseTo(point.elapsedMs, 7);
@@ -82,7 +74,7 @@ it.each(trace.boundaries)(
       hitTimer: 1,
       stage: 0 as 0 | 1 | 2,
     };
-    advanceInfernoClock(point.card as InfernoCard, lock, 0, false, false);
+    advanceInfernoClock(lock, 0, 0, 0.4);
     expect(lock.stage).toBe(point.stage);
   },
 );

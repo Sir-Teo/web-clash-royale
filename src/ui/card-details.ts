@@ -36,7 +36,7 @@ import tombstone from "../game/tombstone-data.json" with { type: "json" };
 import furnace from "../game/furnace-data.json" with { type: "json" };
 import barbarianHut from "../game/barbarian-hut-data.json" with { type: "json" };
 import nightWitch from "../game/night-witch-data.json" with { type: "json" };
-import { infernoDamage, infernoProfile } from "../game/inferno";
+import { infernoDamage, INFERNO_STAGE_SECONDS } from "../game/inferno";
 import electroWizard from "../game/electro-wizard-data.json" with { type: "json" };
 
 const buildingSpawns = {
@@ -444,7 +444,6 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
   const charge = chargeRange(id, version);
   const dash = id === "bandit" ? dashProfile(version) : undefined;
   const inferno = id === "inferno-tower" || id === "inferno-dragon" ? id : undefined;
-  const beam = inferno && infernoProfile(inferno);
   const effects = deathEffects(version);
   const spawn = id === "golem"
     ? { ...effects.golem, name: "Golemite",
@@ -538,9 +537,9 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
         stat("Deploy Crown Tower damage", direct.spawn.towerDamage, "swords"),
       ] : []),
       ...(id === "electro-wizard" ? [stat("Bolts per attack", electroWizard.targets, "crosshair")] : []),
-      ...(beam ? [
-        stat("Stage 2 after", seconds(beam.stageDurations[0]), "timer"),
-        stat("Stage 3 after", seconds(beam.stageDurations[0] + beam.stageDurations[1]), "timer"),
+      ...(inferno ? [
+        stat("Stage 2 after", seconds(INFERNO_STAGE_SECONDS), "timer"),
+        stat("Stage 3 after", seconds(2 * INFERNO_STAGE_SECONDS), "timer"),
       ] : []),
       ...(Number.isFinite(charge)
         ? [

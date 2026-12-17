@@ -27,6 +27,7 @@ describe("rules 77 projectile and lock attacks", () => {
   it("pins all four bodies and preserves unrelated card identity", () => {
     expect(createHash("sha256").update(readFileSync("src/game/apk-special-settings.json")).digest("hex"))
       .toBe(manifest.settingsSha256);
+    expect(apk.infernoStageSeconds).toBe(2);
     expect(Object.keys(manifest.tables)).toHaveLength(6);
     expect(cardsForRules(77).balloon).toBe(cardsForRules(76).balloon);
     expect(cardsForRules(77).executioner.interval).toBe(2.4);

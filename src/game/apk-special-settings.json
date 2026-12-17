@@ -77,6 +77,7 @@
     120,
     422
   ],
+  "infernoStageSeconds": 2.0,
   "axeVisualTime": 1.5,
   "boulderRadius": 1.8,
   "boulderPushback": 1.0,

@@ -214,15 +214,6 @@ export function createKingDefense(
       }
       if (!target) continue;
       const h = getHealth();
-      const projection = projectTornadoWindup(
-        attacker,
-        target,
-        areas,
-        undefined,
-        h,
-        entities,
-        version,
-      );
       const order = projectiles.length + index;
       if (attempts === EMPTY_ATTEMPTS) attempts = [];
       attempts.push({
@@ -240,7 +231,11 @@ export function createKingDefense(
               undefined,
               version,
             )
-          : pendingKingPackets(attacker, king, projection, order, entities, target, version),
+          : pendingKingPackets(
+              attacker, king,
+              projectTornadoWindup(attacker, target, areas, undefined, h, entities, version),
+              order, entities, target, version,
+            ),
       });
     }
   }

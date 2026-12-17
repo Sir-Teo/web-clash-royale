@@ -851,7 +851,9 @@ def extract_special(mapping, rows, table):
     stats["combat"]["inferno-dragon"] = {"windup": 0, "sight": int(dragon["SightRange"]) / 1000,
                                          "ignoresKnockback": dragon.get("IgnorePushback") == "true"}
     sparky = bodies["sparky"]
-    return dict(stats, ranges=ranges, infernoStages=stages, axeVisualTime=visual / 1000,
+    # The two stages of both beams use the same delay (also checked in extract_defenses).
+    return dict(stats, ranges=ranges, infernoStages=stages,
+                infernoStageSeconds=int(dragon["VariableDamageTime1"]) / 1000, axeVisualTime=visual / 1000,
                 boulderRadius=boulder_radius, boulderPushback=pushback,
                 sparky={"load": int(sparky["LoadTime"]) / 1000, "recoil": int(sparky["AttackPushBack"]) / 1000},
                 radii={k: int(b["CollisionRadius"]) / 1000 for k, b in bodies.items()})

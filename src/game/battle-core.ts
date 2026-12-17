@@ -95,7 +95,7 @@ import scheduled from "./apk-graveyard-settings.json" with { type: "json" };
 import mirror from "./apk-mirror-settings.json" with { type: "json" };
 import { mirrorAmount, mirrorBoost } from "./mirror";
 import iceWizard from "./ice-wizard-data.json" with { type: "json" };
-import { advanceInfernoClock, infernoDamage, infernoProfile } from "./inferno";
+import { advanceInfernoClock, infernoDamage } from "./inferno";
 import { attackClockRate, nativeAttackRate } from "./attack-clock";
 import { barrelTargetScoreBias, comparePrimaryScores, primaryTargetScore, SCORE_EPSILON } from "./primary-score";
 import { primaryCandidateVisibleWithScore, primaryViewerProfile } from "./primary-geometry";
@@ -988,7 +988,6 @@ export class Battle {
   private stepHasSummoner = false;
   private stepHasBandit = false;
   private stepHasSparky = false;
-  private stepHasInferno = false;
   private stepHasTroops = false;
   private stepHasDeaths = false;
   private readonly blueIndex = new TeamSpatialIndex();
@@ -1506,7 +1505,6 @@ export class Battle {
     if ((cf & CF_SUMMONER) !== 0) this.stepHasSummoner = true;
     if ((cf & CF_BANDIT) !== 0) this.stepHasBandit = true;
     if ((cf & CF_SPARKY) !== 0) this.stepHasSparky = true;
-    if ((cf & CF_INFERNO) !== 0) this.stepHasInferno = true;
     if (entity.kind === "troop") this.stepHasTroops = true;
     if (entity.hp <= 0) this.stepHasDeaths = true;
     const flags =
@@ -1738,7 +1736,6 @@ export class Battle {
     this.stepHasSummoner = (stepFlags & CF_SUMMONER) !== 0;
     this.stepHasBandit = (stepFlags & CF_BANDIT) !== 0;
     this.stepHasSparky = (stepFlags & CF_SPARKY) !== 0;
-    this.stepHasInferno = (stepFlags & CF_INFERNO) !== 0;
     this.stepHasTroops = (stepFlags & STEP_HAS_TROOPS) !== 0;
     this.stepHasDeaths = hasDeaths;
     this.blueIndex.maxRadius = blueMaxR;
@@ -3401,7 +3398,6 @@ export class Battle {
     const hasSummoner = this.stepHasSummoner;
     const hasBandit = this.stepHasBandit;
     const hasSparky = this.stepHasSparky;
-    const hasInferno = this.stepHasInferno;
     const now = this.time;
     const entities = this.entities;
     const entityMeta = this.entityMeta;
@@ -3462,6 +3458,7 @@ export class Battle {
         }
       }
       const meta = entityMeta[entityIdx];
+      const isInferno = meta && (meta.flags & CF_INFERNO) !== 0;
       const isBandit = hasBandit && e.card === "bandit";
       const isSparky = hasSparky && e.card === "sparky";
       const raged = !!e.rage;
@@ -3475,9 +3472,7 @@ export class Battle {
       const hitSpeed =
         !raged && !slowed
           ? 1
-          : !e.nativeAttackClock && rulesVersion >= 23 &&
-              hasInferno &&
-              (e.card === "inferno-tower" || e.card === "inferno-dragon")
+          : isInferno && !e.nativeAttackClock && rulesVersion >= 23
             ? nativeAttackRate(raged, slowed, rulesVersion)
             : attackClockRate(e, raged, slowed, rulesVersion);
       const nextStun = e.stun > 0 ? Math.max(0, e.stun - STEP) : e.stun;
@@ -3580,11 +3575,8 @@ export class Battle {
         continue;
       if (isSparky)
         preloadTarget = this.stepSparkyPreload(e, meta, cooldownBefore, hitSpeed);
-      if (
-        hasInferno &&
-        (e.card === "inferno-dragon" || e.card === "inferno-tower")
-      ) {
-        this.updateInferno(e, hitSpeed);
+      if (isInferno) {
+        this.updateInferno(e, meta, hitSpeed);
         continue;
       }
       if (
@@ -3932,9 +3924,9 @@ export class Battle {
       this.spawnChild(e, profile.child as CardId, x, y, true, deploy);
     }
   }
-  private updateInferno(e: Entity, hitSpeed: number) {
+  private updateInferno(e: Entity, meta: CardHotMeta, hitSpeed: number) {
     const card = e.card === "inferno-tower" ? "inferno-tower" : "inferno-dragon";
-    const target = this.acquireTarget(e);
+    const target = this.acquireTarget(e, meta);
     if (!target || !this.inRange(e, target)) {
       this.cancelAttack(e);
       if (target) this.moveToward(e, target);
@@ -3953,17 +3945,7 @@ export class Battle {
     }
     const lock = e.inferno;
     resetMovement(e);
-    if (this.rulesVersion >= 23) {
-      advanceInfernoClock(card, lock, STEP, !!e.rage, !!e.slow, this.rulesVersion);
-    } else {
-      const source = infernoProfile(card);
-      lock.elapsed += STEP;
-      lock.stage = lock.elapsed >= source.stageDurations[0] + source.stageDurations[1]
-        ? 2 : lock.elapsed >= source.stageDurations[0] ? 1 : 0;
-      lock.hitTimer -= STEP * hitSpeed;
-    }
-    if (lock.hitTimer > 1e-8) return;
-    lock.hitTimer += e.interval;
+    if (!advanceInfernoClock(lock, STEP, STEP * hitSpeed, e.interval, this.rulesVersion)) return;
     e.attack = e.interval;
     const damage = mirrorAmount(infernoDamage(card, lock.stage, this.rulesVersion), e.mirrorBoost);
     this.hurt(target, damage);

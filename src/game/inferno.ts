@@ -3,11 +3,10 @@ import { CURRENT_RULES, DEFENSE_RULES, SPECIAL_RULES } from "./match-pacing";
 import special from "./apk-special-settings.json" with { type: "json" };
 import tower from "./inferno-tower-data.json" with { type: "json" };
 import dragon from "./inferno-dragon-data.json" with { type: "json" };
-import { nativeAttackRate } from "./attack-clock";
 
 export type InfernoCard = "inferno-tower" | "inferno-dragon";
-export const infernoProfile = (card: InfernoCard) =>
-  card === "inferno-tower" ? tower : dragon;
+// Both packaged beams and archived recordings use equal stage lengths.
+export const INFERNO_STAGE_SECONDS = special.infernoStageSeconds;
 
 export interface InfernoClock {
   elapsed: number;
@@ -15,27 +14,23 @@ export interface InfernoClock {
   stage: 0 | 1 | 2;
 }
 
-/** Eligible active lock only: targeting, initial load and interruptions remain
- * the caller's responsibility. The caller gates earlier recordings. */
+/** Advance an uninterrupted lock. Combat and prediction supply their exact
+ * attack delta so legacy floating-point multiplication order is preserved. */
 export function advanceInfernoClock(
-  card: InfernoCard,
   lock: InfernoClock,
   step: number,
-  raged: boolean,
-  slowed: boolean,
+  attackDelta: number,
+  interval: number,
   version = CURRENT_RULES,
-) {
-  const delta = step * nativeAttackRate(raged, slowed, version);
-  lock.elapsed += delta;
-  const source = infernoProfile(card);
-  const elapsed = lock.elapsed + 1e-8;
-  lock.stage =
-    elapsed >= source.stageDurations[0] + source.stageDurations[1]
-      ? 2
-      : elapsed >= source.stageDurations[0]
-        ? 1
-        : 0;
-  lock.hitTimer -= delta;
+): boolean {
+  // Before rules 23, speed effects changed pulse frequency only.
+  lock.elapsed += version >= 23 ? attackDelta : step;
+  const elapsed = version >= 23 ? lock.elapsed + 1e-8 : lock.elapsed;
+  lock.stage = elapsed >= 2 * INFERNO_STAGE_SECONDS ? 2 : elapsed >= INFERNO_STAGE_SECONDS ? 1 : 0;
+  lock.hitTimer -= attackDelta;
+  if (lock.hitTimer > 1e-8) return false;
+  lock.hitTimer += interval;
+  return true;
 }
 
 // Scale once per ruleset. The three native stages round independently.
