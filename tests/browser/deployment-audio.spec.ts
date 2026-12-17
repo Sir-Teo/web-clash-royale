@@ -32,8 +32,13 @@ test("card pickup, low elixir and illegal terrain use separate sounds without pa
       await page.touchscreen.tap(point.x, point.y);
     else await page.mouse.click(point.x, point.y);
   };
-  const actions = () => page.evaluate(() => (window as any).__arena.state.actions);
-  const before = await actions();
+  // The opponent can play while audio is being decoded on slower devices.
+  const player = () => page.evaluate(() => {
+    const { hand, lastPlayed, elixir } = (window as any).__arena.state;
+    return { hand, lastPlayed, elixir };
+  });
+  const before = await player();
+  expect(before.lastPlayed).toBeNull();
   await page.locator('#hand [data-native-card="three-musketeers"]').click();
   await expect.poll(cues).toEqual([grab]);
   await tap(22);
@@ -42,7 +47,10 @@ test("card pickup, low elixir and illegal terrain use separate sounds without pa
   await expect.poll(cues).toEqual([grab, denied, grab]);
   await tap(7);
   await expect.poll(cues).toEqual([grab, denied, grab, invalid]);
-  expect(await actions()).toBe(before);
+  const after = await player();
+  expect(after.hand).toEqual(before.hand);
+  expect(after.lastPlayed).toBeNull();
+  expect(after.elixir).toBeGreaterThanOrEqual(before.elixir);
 });
 
 for (const perspective of ["blue", "red"] as const)
