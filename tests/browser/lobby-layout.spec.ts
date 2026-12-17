@@ -348,7 +348,10 @@ test("the stadium, rewards and live preview share the phone lobby", async ({
   await activate(page, ".arena-preview", touch);
   await expect(preview).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#arena-canvas")).toHaveCSS("opacity", "1");
+  // The live field stays still under the suite's reduced-motion preference.
+  await expect.poll(async () => (await state(page))?.frameLoopRunning).toBe(false);
   const frames = (await state(page))!.renderedFrames;
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await expect
     .poll(async () => (await state(page))?.renderedFrames)
     .toBeGreaterThan(frames);

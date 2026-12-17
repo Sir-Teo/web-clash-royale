@@ -78,6 +78,11 @@ async function quiet(page: Page) {
 
 async function close(page: Page, held: any) {
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
+  if (await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+    // Closing the dialog must still respect a request for a static lobby.
+    expect((await quiet(page)).animationTime).toBe(held.animationTime);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+  }
   await expect
     .poll(async () => (await state(page)).renderedFrames)
     .toBeGreaterThan(held.renderedFrames);

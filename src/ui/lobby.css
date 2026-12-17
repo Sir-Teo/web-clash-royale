@@ -292,6 +292,12 @@ body:not(.in-battle) {
   .chest-tray :is(button, h3) {
     scroll-margin-bottom: calc(var(--lobby-nav-height) + 8px);
   }
+  #about-button {
+    min-height: 44px;
+    padding-inline: 8px;
+    font-size: 11px;
+    color: #b1d6ff;
+  }
   .app-footer {
     margin: 16px auto 0;
     max-width: 1280px;
@@ -597,7 +603,13 @@ body:not(.in-battle) {
     color: #ffe977;
     background: #102e61;
   }
+  .deck-tabs {
+    flex-wrap: wrap;
+  }
   .deck-tabs button {
+    flex: none;
+    width: 44px;
+    height: 44px;
     background: #103264;
     border: 1px solid #4e84b7;
     font: 14px var(--display);
@@ -638,11 +650,6 @@ body:not(.in-battle) {
   body:not(.in-battle) {
     .deck-tabs {
       margin: 12px 0 16px;
-      flex-wrap: wrap;
-    }
-    .deck-tabs button {
-      width: 36px;
-      height: 36px;
     }
     .deck-actions {
       grid-template-columns: repeat(2, minmax(0, 1fr));
