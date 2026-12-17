@@ -209,8 +209,10 @@ test("the compact card trial fits all replacement slots and restores its origina
       await picker.screenshot({
         path: info.outputPath(`card-trial-${label}.png`),
         animations: "disabled",
-        style:
-          ".modal-backdrop { background: #101d2d !important; backdrop-filter: none !important; }",
+        style: `
+          .modal-backdrop { background: #101d2d !important; backdrop-filter: none !important; }
+          .modal { transform: translateZ(0); }
+        `,
       }),
     )
       .ensureAlpha()
