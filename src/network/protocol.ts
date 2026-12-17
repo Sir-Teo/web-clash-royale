@@ -55,7 +55,7 @@ export type ClientMessage = (
   | { type: "loadout"; name: string; deck: CardId[] }
   | { type: "ready"; ready: boolean }
   | { type: "rematch"; ready: boolean; matchId: string }
-  | { type: "play"; seq: number; card: CardId; x: number; y: number }
+  | { type: "play"; ability?: true; seq: number; card: CardId; x: number; y: number }
   | { type: "leave" | "surrender" }
   | { type: "emote"; kind?: EmoteKind }
   | { type: "quick-chat"; phrase: QuickChatKind }

@@ -128,8 +128,8 @@ class LazyPeerSession {
   send(message: ClientMessage) {
     return this.client ? this.client.send(message) : false;
   }
-  play(card: CardId, x: number, y: number) {
-    return this.client ? this.client.play(card, x, y) : false;
+  play(card: CardId, x: number, y: number, ability?: true) {
+    return this.client ? this.client.play(card, x, y, ability) : false;
   }
   leave() {
     this.client?.leave();

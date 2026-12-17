@@ -41,7 +41,7 @@ export function importReplayFile(text: string): SharedReplay {
   return validateReplayFile(saved);
 }
 
-const actionKeys = ["tick", "team", "card", "x", "y"];
+const actionKeys = ["tick", "team", "card", "x", "y", "ability"];
 
 function validateReplayFile(saved: unknown): SharedReplay {
   if (
@@ -139,7 +139,8 @@ export function exportReplayFile(
     ...(r.pacing !== undefined ? { pacing: r.pacing } : {}),
     deck: [...r.deck],
     enemyDeck: [...r.enemyDeck],
-    actions: Array.from(r.actions, ({ tick, team, card, x, y }) => ({
+    actions: Array.from(r.actions, ({ tick, team, card, x, y, ability }) => ({
+      ...(ability && { ability }),
       tick,
       team,
       card,

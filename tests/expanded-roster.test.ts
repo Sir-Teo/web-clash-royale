@@ -78,3 +78,24 @@ it("Earthquake hits a building harder and leaves flying troops alone", () => {
   expect(cannon.maxHp - cannon.hp).toBe(286);
   expect(dragon.hp).toBe(dragon.maxHp);
 });
+
+it.each(["archer-queen", "monk", "little-prince", "skeleton-king", "goblinstein", "golden-knight",
+  "mighty-miner", "boss-bandit", "barbarian-king"] as const)("replays the %s ability without cycling the hand", id => {
+  const deck = [id, ...STARTER_DECK.slice(1)];
+  const b = new Battle({ deck, ai: false, seed: 4 });
+  for (let i = 0; i < 600 && (!b.players.blue.hand.includes(id) || b.players.blue.elixir < 10); i++) {
+    if (!b.players.blue.hand.includes(id) && b.players.blue.elixir >= 4) b.play("blue", 0, 6, 21);
+    b.step();
+  }
+  expect(b.play("blue", b.players.blue.hand.indexOf(id), 4, 24).ok).toBe(true);
+  for (let i = 0; i < 60; i++) b.step();
+  const hand = [...b.players.blue.hand];
+  expect(b.activateAbility("blue", id).ok).toBe(true);
+  expect(b.activateAbility("blue", id).ok).toBe(false);
+  expect(b.players.blue.hand).toEqual(hand);
+  for (let i = 0; i < 90; i++) b.step();
+  const replay = new Battle({ replay: b.exportReplay() });
+  while (replay.tick < b.tick) replay.step();
+  expect(replay.actions).toEqual(b.actions);
+  expect(replay.entities).toEqual(b.entities);
+});

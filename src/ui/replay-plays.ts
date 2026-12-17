@@ -16,7 +16,7 @@ export function buildReplayPlays(replay: Replay): ReplayPlay[] {
   for (const action of replay.actions) {
     const seconds = Math.floor(action.tick * STEP);
     const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-    const play = `${action.team === player ? "Player" : "Opponent"}: ${cards[action.card].name}`;
+    const play = `${action.team === player ? "Player" : "Opponent"}: ${cards[action.card].name}${action.ability ? " ability" : ""}`;
     const last = groups.at(-1);
     if (last?.tick === action.tick) last.label += ` · ${play}`;
     else

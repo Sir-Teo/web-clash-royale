@@ -1,3 +1,4 @@
+import { abilities, abilityCharges, isChampion } from "./champions";
 import { durations, isExtraSpell, pulses, type ExtraSpell } from "./extra-spells";
 import { TroopSeparation } from "./troop-separation";
 import { TeamSpatialIndex } from "./team-spatial-index";
@@ -142,6 +143,13 @@ export interface Entity extends Point {
   combo?: number;
   comboTarget?: number;
   snaredUntil?: number;
+  invisibleUntil?: number;
+  protectedUntil?: number;
+  abilityUses?: number;
+  abilityReady?: number;
+  souls?: number;
+  linkUntil?: number;
+  linkAt?: number;
   mirrorBoost?: true;
   id: number;
   team: Team;
@@ -370,6 +378,7 @@ export interface BattleEvent extends Point {
   arrowVolley?: { projectileId: number; staggered: boolean };
 }
 export interface Action extends Point {
+  ability?: true;
   tick: number;
   team: Team;
   card: CardId;
@@ -1248,6 +1257,83 @@ export class Battle {
       ? Math.max(0, draw.readyAt - this.tick)
       : 0;
   }
+  activateAbility(team: Team, card: CardId): PlayResult {
+    const unavailable = { ok: false, reason: "Ability unavailable." };
+    if (this.winner || !isChampion(card)) return unavailable;
+    const actor = this.entities.find(e => e.team === team && e.card === card && e.hp > 0 &&
+      !e.clone && e.deploy <= 0 && e.stun <= 0 && (e.abilityUses ?? 0) < abilityCharges(card) &&
+      (e.abilityReady ?? 0) <= this.time);
+    if (!actor) return unavailable;
+    const { cost } = abilities[card];
+    if (!canAfford(this.players[team].elixir, cost))
+      return { ok: false, reason: `You need ${cost} elixir.`, unaffordable: true };
+    const enemies = this.entities.filter(v => v.team !== team && v.hp > 0 && !this.isHidden(v));
+    const doctor = this.entities.find(e => e.team === team && e.card === "goblinstein-doctor" && e.hp > 0);
+    if (card === "goblinstein" && !doctor) return unavailable;
+    this.players[team].elixir -= cost;
+    actor.abilityUses = (actor.abilityUses ?? 0) + 1;
+    actor.abilityReady = this.time + 3;
+    this.actions.push({ team, card, tick: this.tick, x: actor.x, y: actor.y, ability: true });
+    this.emit("spell", team, actor.x, actor.y, card, cost);
+    const forward = team === "blue" ? -1 : 1;
+    switch (card) {
+      case "archer-queen":
+        actor.invisibleUntil = this.time + 3.5;
+        actor.cooldown = 0;
+        break;
+      case "monk": actor.protectedUntil = this.time + 4; break;
+      case "boss-bandit":
+        actor.invisibleUntil = this.time + 1;
+        this.displace(actor, { x: actor.x, y: actor.y + forward }, 4);
+        break;
+      case "mighty-miner":
+        this.extraBlast(actor, 332, 3, 1, true);
+        actor.x = 18 - actor.x;
+        this.cancelAttack(actor);
+        actor.combo = 0;
+        break;
+      case "little-prince":
+        this.spawnChild(actor, "champion-guard", actor.x, clamp(actor.y + forward * 2, 0.8, 31.2), true, 0.5);
+        for (const v of enemies) if (!v.air && dist(v, actor) <= 3) {
+          this.hurt(v, 320);
+          this.knockback(v, actor, 2);
+        }
+        break;
+      case "skeleton-king": {
+        const count = Math.min(16, 6 + (actor.souls ?? 0));
+        for (let i = 0; i < count; i++) {
+          const angle = i * Math.PI * 2 / count;
+          this.spawnChild(actor, "skeletons", clamp(actor.x + Math.cos(angle) * 2, 0.6, 17.4),
+            clamp(actor.y + Math.sin(angle) * 2, 0.8, 31.2), true, 0.5 + i * 0.2);
+        }
+        break;
+      }
+      case "golden-knight": {
+        const targets = enemies.filter(v => !v.air);
+        for (let i = 0; i < 10; i++) {
+          targets.sort((a, b) => dist(actor, a) - dist(actor, b) || a.id - b.id);
+          const v = targets.shift();
+          if (!v || dist(actor, v) > 5 + v.radius) break;
+          this.displace(actor, v, -Math.max(0, dist(actor, v) - v.radius - actor.radius));
+          this.hurt(v, 335);
+          if (v.kind !== "troop") break;
+        }
+        break;
+      }
+      case "goblinstein":
+        actor.linkUntil = this.time + 3.5;
+        actor.linkAt = this.time;
+        break;
+      case "barbarian-king":
+        for (const v of enemies) if (v.kind === "troop" && dist(v, actor) <= 5.5) {
+          this.displace(v, actor, -Math.max(0, dist(v, actor) - 1));
+          this.hurt(v, 435);
+        }
+        break;
+    }
+    return { ok: true, reason: "" };
+  }
+
   play(
     team: Team,
     slot: number,
@@ -1493,6 +1579,7 @@ export class Battle {
       unit.damage = mirrorAmount(c.damage, true);
       if (meta.decayStep !== undefined) unit.decayStep = (hp / c.lifetime!) * STEP;
     }
+    if (id === "royal-ghost" || id === "suspicious-bush") unit.invisibleUntil = 1e6;
     if (id === "goblin-drill") unit.spawnTimer = 1;
     if (squadSlot !== undefined) unit.squadSlot = squadSlot;
     const entity = this.rulesVersion < 64 ? replayEntity(unit, this.rulesVersion, c.count) : unit;
@@ -1955,6 +2042,10 @@ export class Battle {
       this.replayActions[this.replayIndex].tick === this.tick
     ) {
       const action = this.replayActions[this.replayIndex++];
+      if (action.ability) {
+        this.activateAbility(action.team, action.card);
+        continue;
+      }
       this.play(
         action.team,
         this.players[action.team].hand.indexOf(action.card),
@@ -2023,6 +2114,10 @@ export class Battle {
     if (this.ai) {
       this.aiTimer -= STEP;
       if (this.aiTimer <= 0) {
+        if (this.runThink) for (const actor of this.entities) {
+          if (actor.team === "red" && isChampion(actor.card) && actor.target !== null &&
+              this.activateAbility("red", actor.card).ok) break;
+        }
         this.runThink?.(this);
         this.aiTimer =
           (this.mode === "training" ? 2.5 : 1.1) + this.random() * 1.3;
@@ -2723,7 +2818,7 @@ export class Battle {
     this.projectiles = this.projectiles.filter((p) => p.remaining > 0);
   }
   private validTarget(e: Entity, target: Entity) {
-    if (target.hp <= 0 || target.team === e.team) return false;
+    if (target.hp <= 0 || target.team === e.team || (target.invisibleUntil ?? 0) > this.time) return false;
     if ((!this.stepActive || this.stepHasBurrow) && this.isHidden(target))
       return false;
     if (e.card === "tower") return true;
@@ -2763,7 +2858,7 @@ export class Battle {
       const currentRaw = this.findEntity(e.target);
       if (
         currentRaw &&
-        currentRaw.hp > 0 &&
+        currentRaw.hp > 0 && (currentRaw.invisibleUntil ?? 0) <= this.time &&
         currentRaw.team !== e.team &&
         ((this.stepActive && !this.stepHasBurrow) || !this.isHidden(currentRaw)) &&
         (e.card === "tower" ||
@@ -2878,7 +2973,7 @@ export class Battle {
               continue;
             const ent = candidates[i];
             if (
-              ent.hp <= 0 ||
+              ent.hp <= 0 || (ent.invisibleUntil ?? 0) > this.time ||
               (meta?.isCharger && passedRider(e, ent, this.rulesVersion)) ||
               (hasBurrow && ent.deploy <= 0 && ent.burrow?.phase === "hidden") ||
               (isMortar &&
@@ -3089,6 +3184,7 @@ export class Battle {
           )
             continue;
         }
+        if ((candidates[colSlot[k]].invisibleUntil ?? 0) > this.time) continue;
         if (meta?.isCharger && passedRider(e, candidates[colSlot[k]], this.rulesVersion)) continue;
         if (sc < bestScore) {
           ambiguous = bestScore - sc <= SCORE_EPSILON;
@@ -3137,7 +3233,7 @@ export class Battle {
     for (let i = 0; i < candidates.length; i++) {
       const candidate = candidates[i];
       if (
-        candidate.hp <= 0 ||
+        candidate.hp <= 0 || (candidate.invisibleUntil ?? 0) > this.time ||
         (candidate.deploy <= 0 && candidate.burrow?.phase === "hidden") ||
         candidate.team === e.team ||
         (meta?.isCharger && passedRider(e, candidate, this.rulesVersion)) ||
@@ -3685,7 +3781,8 @@ export class Battle {
           ? 1
           : isInferno && !e.nativeAttackClock && rulesVersion >= 23
             ? nativeAttackRate(raged, slowed, rulesVersion)
-            : attackClockRate(e, raged, slowed, rulesVersion);
+            : attackClockRate(e, raged, slowed, rulesVersion) *
+              (e.card === "archer-queen" && (e.invisibleUntil ?? 0) > this.time ? 3.8 : 1);
       const nextStun = e.stun > 0 ? Math.max(0, e.stun - STEP) : e.stun;
       const paused = nextStun > 0 && canPauseAttack(e);
       e.age += STEP;
@@ -3768,6 +3865,21 @@ export class Battle {
         )
           this.cancelAttack(e);
         continue;
+      }
+      if (e.card === "royal-ghost" && e.attack <= 0 && !e.pendingAttack)
+        e.invisibleUntil = 1e6;
+      if (e.linkUntil && e.linkUntil > this.time && e.linkAt! <= this.time) {
+        e.linkAt! += 0.5;
+        const doctor = entities.find(v => v.card === "goblinstein-doctor" && v.team === e.team && v.hp > 0);
+        if (doctor) {
+          const dx = e.x - doctor.x, dy = e.y - doctor.y;
+          for (const v of entities) {
+            if (v.team === e.team || v.hp <= 0) continue;
+            const t = clamp(((v.x - doctor.x) * dx + (v.y - doctor.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+            if (distLe(v.x, v.y, doctor.x + t * dx, doctor.y + t * dy, v.radius + 0.5))
+              this.hurt(v, v.kind === "tower" ? 23 : 94);
+          }
+        }
       }
       if (e.card === "goblin-giant" || e.card === "ram-rider" || e.card === "goblin-machine")
         this.passengerAttack(e);
@@ -4355,6 +4467,7 @@ export class Battle {
       else this.releaseProjectileAttack(e, undefined, aim, damage);
       return;
     }
+    if (e.card === "royal-ghost") e.invisibleUntil = this.time;
     if (e.card === "hunter" || e.card === "magic-archer" || e.card === "firecracker") {
       if (e.card === "hunter") this.fanAttack(e, target, damage, 10, 6.5, 0.3);
       if (e.card === "magic-archer") this.fanAttack(e, target, damage, 1, 11, 0.25);
@@ -4853,6 +4966,11 @@ export class Battle {
       hasExpired = true;
       const ptx = p.tx,
         pty = p.ty;
+      if (target && (target.protectedUntil ?? 0) > this.time) {
+        const attacker = this.findEntity(p.source);
+        if (attacker && attacker.team !== target.team) this.hurt(attacker, p.damage);
+        continue;
+      }
       if (p.splash > 0) {
         // A death-triggered spawn begins after this impact. Do not include
         // newborn troops in the same damage packet that killed their parent.
@@ -5142,6 +5260,7 @@ export class Battle {
 
   private hurt(e: Entity, amount: number, decay = false, bypassHidden = false, bypassDash = false) {
     if (e.hp <= 0 || (!decay && ((!bypassHidden && this.isHidden(e)) || (!bypassDash && e.dash)))) return;
+    if (!decay && (e.protectedUntil ?? 0) > this.time) amount = Math.ceil(amount * 0.35);
     if (e.shield && !decay) {
       e.shield = Math.max(0, e.shield - amount);
       if (e.shield === 0) {
@@ -5173,6 +5292,8 @@ export class Battle {
     this.markStepEntityDead(e);
     if (e.cursedHogUntil && e.cursedHogUntil >= this.time)
       this.spawn("voodoo-hog", e.team === "blue" ? "red" : "blue", e.x, e.y, true, 0.5, { onDeath: true });
+    if (e.kind === "troop") for (const king of this.entities)
+      if (king.card === "skeleton-king" && king.hp > 0) king.souls = Math.min(10, (king.souls ?? 0) + 1);
     this.extraDeath(e);
     if (e.goblinCurseUntil && e.goblinCurseUntil >= this.time)
       this.spawn("goblins", e.team === "blue" ? "red" : "blue", e.x, e.y, true, 0.5, { onDeath: true });

@@ -43,6 +43,16 @@ export class PracticeRewind {
     };
   }
 
+  activate(card: CardId) {
+    const before = this.capture();
+    const result = this.battle.activateAbility("blue", card);
+    if (result.ok) {
+      this.plays.push({ ...before, card });
+      if (this.plays.length > 5) this.plays.shift();
+    }
+    return result;
+  }
+
   play(slot: number, x: number, y: number) {
     const card = this.battle.players.blue.hand[slot];
     const before = this.capture();

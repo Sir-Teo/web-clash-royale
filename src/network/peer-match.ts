@@ -263,7 +263,8 @@ export class PeerMatch {
         isPlayableCard(m.card) &&
         Number.isFinite(m.x) &&
         Number.isFinite(m.y)
-          ? b.play(team, b.players[team].hand.indexOf(m.card), m.x, m.y)
+          ? m.ability === true ? b.activateAbility(team, m.card)
+            : b.play(team, b.players[team].hand.indexOf(m.card), m.x, m.y)
           : {
               ok: false,
               reason: this.room.paused

@@ -584,10 +584,11 @@ export class PeerRoomClient {
     }
     return this.wire({ kind: "command", message });
   }
-  play(card: CardId, x: number, y: number) {
+  play(card: CardId, x: number, y: number, ability?: true) {
     if (!this.canPlay) return false;
     const sent = this.send({
       type: "play",
+      ...(ability && { ability }),
       seq: ++this.seq,
       card,
       x: this.team === "red" ? 18 - x : x,

@@ -4090,3 +4090,28 @@ body.in-replay {
   color: #ffe7eb;
   background: #5c1e32ed;
 }
+
+.battle-tray { position: relative; }
+#champion-abilities {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 8px;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: 85%;
+}
+#champion-abilities button {
+  min-height: 42px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 2px solid #ffe695;
+  background: linear-gradient(#a441cc, #5b278b);
+  box-shadow: 0 3px 0 #351654;
+  color: white;
+  font: 11px "Supercell Magic", sans-serif;
+  text-shadow: 0 2px 1px #361453;
+}
+#champion-abilities button:disabled { filter: grayscale(1); opacity: .75; }

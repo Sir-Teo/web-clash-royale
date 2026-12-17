@@ -1,3 +1,6 @@
+import { isChampion } from "./champions";
+import { EXTRA_CARDS } from "./extra-card-ids";
+import { ROSTER_RULES } from "./match-pacing";
 import settings from "./apk-battle-settings.json" with { type: "json" };
 import { exceedsUtf8Bytes } from "./utf8-size";
 import { isPlayableCard, validDeck } from "./playable-cards";
@@ -168,6 +171,7 @@ export function validRecordEntry(value: unknown): value is RecordEntry {
     r.replay.duration <= matchTimeline(r.replay.mode, r.replay.pacing, r.replay.version).endTick &&
     validDeck(r.replay.deck) &&
     validDeck(r.replay.enemyDeck) &&
+    (r.replay.version >= ROSTER_RULES || ![...r.replay.deck, ...r.replay.enemyDeck].some(id => EXTRA_CARDS.some(c => c === id))) &&
     Array.isArray(r.replay.actions) &&
     r.replay.actions.length <= 2000 &&
     r.replay.actions.every(
@@ -179,6 +183,8 @@ export function validRecordEntry(value: unknown): value is RecordEntry {
         (index === 0 || a.tick >= actions[index - 1].tick) &&
         ["blue", "red"].includes(a.team) &&
         isPlayableCard(a.card) &&
+        (r.replay.version >= ROSTER_RULES || !EXTRA_CARDS.some(c => c === a.card)) &&
+        (a.ability === undefined || (a.ability === true && isChampion(a.card))) &&
         Number.isFinite(a.x) &&
         Number.isFinite(a.y),
     )
