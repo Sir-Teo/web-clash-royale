@@ -139,6 +139,7 @@ export interface Point {
 export interface Entity extends Point {
   cursedHogUntil?: number;
   goblinCurseUntil?: number;
+  groundedUntil?: number;
   specialAt?: number;
   specialTarget?: number;
   rushing?: boolean;
@@ -2221,16 +2222,16 @@ export class Battle {
     const point = { x: area.x, y };
     const targets = this.entities.filter(e => e.team !== area.team && e.hp > 0 &&
       (!e.air || card.hitsAir) && !e.dash && (!this.isHidden(e) || id === "earthquake") &&
-      (!barrel || !area.struck?.includes(e.id)) &&
+      !area.struck?.includes(e.id) &&
       distLe(e.x, e.y, area.x, y, area.radius + e.radius));
     if (id === "vines") {
       targets.sort((a, b) => b.hp - a.hp || a.id - b.id);
-      targets.splice(3);
+      targets.splice(1);
     }
     for (const e of targets) {
       const tower = e.kind === "tower";
       let damage = card.damage;
-      if (barrel) (area.struck ??= []).push(e.id);
+      if (barrel || id === "vines") (area.struck ??= []).push(e.id);
       if (id === "earthquake") damage = tower ? 48 : e.kind === "building" ? 286 : damage;
       if (id === "void") {
         const tier = targets.length === 1 ? 0 : targets.length <= 4 ? 1 : 2;
@@ -2245,6 +2246,10 @@ export class Battle {
       this.hurt(e, mirrorAmount(damage, area.mirrorBoost), false, id === "earthquake");
       if (e.hp <= 0) continue;
       if (id === "vines") {
+        if (e.air || e.groundedUntil !== undefined) {
+          e.air = false;
+          e.groundedUntil = this.time + 2;
+        }
         e.stun = Math.max(e.stun, 2);
         this.interruptAttackForStun(e);
       }
@@ -3715,6 +3720,10 @@ export class Battle {
     for (let entityIdx = 0; entityIdx < entityCount; entityIdx++) {
       const e = entities[entityIdx];
       if (e.hp <= 0) continue;
+      if (e.groundedUntil !== undefined && now + 1e-8 >= e.groundedUntil) {
+        e.air = true;
+        e.groundedUntil = undefined;
+      }
       // Fast path for sleeping King Towers and idle out-of-sight Princess Towers.
       if (
         e.kind === "tower" &&
@@ -5149,7 +5158,9 @@ export class Battle {
     this.stepPositionsDirty = true;
   }
   private moveToward(e: Entity, target: Entity) {
-    const multiplier = e.snaredUntil && e.snaredUntil > this.time ? 0.3 : 1;
+    let multiplier = e.snaredUntil && e.snaredUntil > this.time ? 0.3 : 1;
+    if ((e.goblinCurseUntil ?? 0) > this.time) multiplier *= 0.85;
+    if (e.card === "archer-queen" && (e.invisibleUntil ?? 0) > this.time) multiplier *= 0.75;
     advanceMovement(e, target, this.rulesVersion, undefined, multiplier);
   }
   private separate() {

@@ -239,3 +239,25 @@ it("Rune Giant enchants two allies for every third attack until it falls", () =>
   (b as any).hurt(giant, giant.hp);
   expect(allies.every((e) => e.runeSource === undefined)).toBe(true);
 });
+
+it("Vines grounds three different flying troops on successive pulses, then releases them", () => {
+  const b = new Battle({ ai: false, seed: 7 });
+  for (const [team, card] of [
+    ["red", "minion-horde"],
+    ["blue", "vines"],
+  ] as const) {
+    b.players[team].elixir = 10;
+    expect(b.play(team, stageCard(b, team, card), 4, 11).ok).toBe(true);
+  }
+  const units = b.entities.filter((e) => e.team === "red" && e.air);
+  expect(units).toHaveLength(6);
+  for (const unit of units) unit.speed = 0;
+  const grounded = () => units.filter((e) => !e.air);
+  for (let i = 1; i <= 104; i++) {
+    b.step();
+    if (i === 28) expect(grounded()).toHaveLength(1);
+    if (i === 36) expect(grounded()).toHaveLength(2);
+    if (i === 43) expect(grounded()).toHaveLength(3);
+  }
+  expect(grounded()).toHaveLength(0);
+});
