@@ -1167,6 +1167,7 @@ const redCrownsEl = $("#red-crowns");
 const opponentElixir = $("#opponent-elixir");
 const opponentAmount = $("#opponent-elixir strong");
 const handEl = $("#hand");
+const dragCardEl = $("#drag-card");
 const handCaptionEl = $("#hand-caption");
 const replayClockEl = $("#replay-clock");
 const replayFrameFeedbackEl = $("#replay-frame-feedback");
@@ -4750,7 +4751,8 @@ arena.renderer.domElement.addEventListener("blur", () => {
   refreshPlacement();
 });
 arena.host.addEventListener("pointermove", (e) => {
-  if (!e.isPrimary) return;
+  // The document listener projects drag coordinates, including over the arena.
+  if (!e.isPrimary || pointerDown) return;
   clearKeyboardAim();
   hover = arena.point(e.clientX, e.clientY);
   refreshPlacement();
@@ -4778,22 +4780,27 @@ document.addEventListener("pointermove", (e) => {
   ) {
     dragging = true;
     if (selected !== activeSlot) selectCard(activeSlot);
+    const slot = handSlotCache[activeSlot];
+    if (!slot || slot.id !== battle.players.blue.hand[activeSlot]) return cancelPointer();
+    const version = String(battle.rulesVersion);
+    if (dragCardEl.dataset.nativeCard !== slot.id || dragCardEl.dataset.cardVersion !== version) {
+      dragCardEl.innerHTML = cardPicture(slot.id, battle.rulesVersion, "");
+      dragCardEl.dataset.nativeCard = slot.id;
+      dragCardEl.dataset.cardVersion = version;
+      dragCardEl.dataset.cardVariant = "hand";
+      dragCardEl.classList.remove("native-card-ready");
+    }
+    // Mirror can repeat a different card without changing its own ID.
+    setAttribute(dragCardEl, "data-card-cost", String(slot.cost ?? "?"));
+    setAttribute(dragCardEl, "data-mirror-card", slot.mirror);
+    nativeCards.draw(dragCardEl);
   }
   if (!dragging) return;
-  const id = battle.players.blue.hand[activeSlot];
-  $("#drag-card").classList.remove("hidden");
-  if ($("#drag-card").dataset.nativeCard !== id) {
-    $("#drag-card").innerHTML = cardPicture(id, battle.rulesVersion, "");
-    $("#drag-card").dataset.nativeCard = id;
-    $("#drag-card").dataset.cardVariant = "hand";
-    $("#drag-card").classList.remove("native-card-ready");
-    nativeCards.draw($("#drag-card"));
-  }
-  $("#drag-card").style.transform =
-    `translate(${e.clientX}px,${e.clientY - 45}px) translate(-50%,-50%)`;
   hover = arena.point(e.clientX, e.clientY);
-  if (hover && hover.x >= 0 && hover.x <= 18 && hover.y >= 0 && hover.y <= 32)
-    $("#drag-card").classList.add("hidden");
+  const onBoard = !!hover && hover.x >= 0 && hover.x <= 18 && hover.y >= 0 && hover.y <= 32;
+  dragCardEl.classList.toggle("hidden", onBoard);
+  if (!onBoard) dragCardEl.style.transform =
+    `translate(${e.clientX}px,${e.clientY - 45}px) translate(-50%,-50%)`;
   refreshPlacement();
 });
 document.addEventListener("pointerup", (e) => {
@@ -4802,7 +4809,7 @@ document.addEventListener("pointerup", (e) => {
   pointerDown = false;
   activePointerId = null;
   dragging = false;
-  $("#drag-card").classList.add("hidden");
+  dragCardEl.classList.add("hidden");
   if (wasDragging) {
     const rect = arena.host.getBoundingClientRect();
     if (
@@ -4825,7 +4832,7 @@ function cancelPointer() {
   activePointerId = null;
   dragging = false;
   hover = null;
-  $("#drag-card").classList.add("hidden");
+  dragCardEl.classList.add("hidden");
   arena.showPlacement(null, null);
 }
 document.addEventListener("pointercancel", (e) => {
