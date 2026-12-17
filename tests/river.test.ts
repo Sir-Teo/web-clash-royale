@@ -79,13 +79,19 @@ describe("packaged river jump", () => {
     }
   });
 
-  it.each([93, 94] as const)("matches the open-water Hog lead and spell forecast under rules %i", version => {
+  it.each([[93, false], [94, false], [94, true]] as const)(
+    "matches Hog lead and spell forecasts in rules %i with mid-jump retargeting %s", (version, redirected) => {
     const { battle, unit } = cross("hog-rider", version);
     Object.assign(unit, { x: 7, y: 17, deploy: 0, target: undefined });
     const target = battle.entities.find(e => e.team === "red" && e.kind === "tower" && e.lane === "left")!;
     battle.entities = [target, unit];
     target.active = false;
     unit.target = target.id;
+    if (redirected) {
+      // Commit toward the old target, then expose a different destination.
+      advanceMovement(unit, { x: 10, y: 9 }, version);
+      expect(unit.jumpGoal!.x).toBeGreaterThan(unit.x);
+    }
     const lead = prepareMeleeIntercept("miner", "red", unit, battle.entities, () => true, [], version)!;
     const positions = createSpellApproachPaths(battle.entities, [], [], 62, version)!(unit)!;
     const guard = combatTraits({ card: "miner" }, version);
@@ -95,6 +101,7 @@ describe("packaged river jump", () => {
       return travel >= 0 ? lead(travel) : undefined;
     });
     expect(lead(54 * STEP - delay)).toEqual(leads[53]);
+    if (redirected) expect(positions[10].x).toBeGreaterThan(unit.x);
     for (let i = 1; i <= 62; i++) {
       battle.step();
       expect(positions[i - 1].x).toBeCloseTo(unit.x, 9);

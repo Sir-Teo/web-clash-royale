@@ -9,8 +9,8 @@ import { freezeTargetWasHit } from "./freeze";
 import { deploymentRadius, deploymentTime } from "./deployment";
 import type { AreaEffect, Entity, Point, Team } from "./engine";
 import { COMBAT_STEP, CURRENT_RULES, RIVER_JUMP_RULES } from "./match-pacing";
-import { bridgeCenter, needsBridge, NORTH_BANK, onBridge, overWater, riverJump, SOUTH_BANK } from "./river";
-import { chargeProfile } from "./movement-step";
+import { bridgeCenter, needsBridge, NORTH_BANK, onBridge, SOUTH_BANK } from "./river";
+import { advancePosition, chargeProfile, type MovingBody } from "./movement-step";
 import { rageForRules } from "./rage";
 
 const battleRam = chargeProfile("battle-ram")!;
@@ -65,7 +65,7 @@ export function prepareMeleeIntercept(
   for (const e of entities) {
     if (e.team !== team || e.hp <= 0 || e.kind === "troop" ||
         (e.deploy <= 0 && e.burrow?.phase === "hidden")) continue;
-    if (e.id === threat.target && distance(threat, e) <= attackReach(threat, e)) return;
+    if (!threat.jumpGoal && e.id === threat.target && distance(threat, e) <= attackReach(threat, e)) return;
     if (primaryCandidateVisible(threat, e)) {
       if (!target || (threat.nativePrimaryScore
         ? comparePrimaryTargets(threat, e, target)
@@ -77,7 +77,7 @@ export function prepareMeleeIntercept(
   target ??= threat.nativeDistantTargets ? distantTarget(threat, entities) : fallback;
   if (!target || target.hp <= 0) return;
   const gap = distance(threat, target);
-  if (gap <= attackReach(threat, target)) return;
+  if (!gap || (!threat.jumpGoal && gap <= attackReach(threat, target))) return;
   if (needsBridge(threat, target.y, version)) return;
   const deploy = deploymentTime(card);
   const windup = attackWindup(candidate.interval, traits);
@@ -106,36 +106,47 @@ export function prepareMeleeIntercept(
     (candidate.range + threat.radius + attackRadius({ radius, rangeRadiusFactor: threat.rangeRadiusFactor })) / 2,
   );
   const offsets = [0, -side, side];
-  // Miner probes many consecutive arrival ticks. Only a Hog whose straight
-  // route can leave a bridge needs the changing jump speed. Extend that
-  // distance trace once per tick and reuse it across all the probes.
-  const path = version >= RIVER_JUMP_RULES && threat.card === "hog-rider" &&
-    Math.min(threat.y, target.y) < SOUTH_BANK && Math.max(threat.y, target.y) > NORTH_BANK &&
-    !(onBridge(threat.x) && onBridge(target.x) && bridgeCenter(threat.x) === bridgeCenter(target.x))
-    ? [0] : undefined;
+  // Only off-bridge Hog routes need a changing heading or jump speed. Keep
+  // one scratch mover and extend its path as Miner probes later arrival ticks.
+  const crosses = version >= RIVER_JUMP_RULES && threat.card === "hog-rider" &&
+    (threat.jumpGoal || (Math.min(threat.y, target.y) < SOUTH_BANK &&
+      Math.max(threat.y, target.y) > NORTH_BANK &&
+      !(onBridge(threat.x) && onBridge(target.x) && bridgeCenter(threat.x) === bridgeCenter(target.x))));
+  const mover: MovingBody | undefined = crosses ? {
+    x: threat.x, y: threat.y, card: threat.card, speed: threat.speed,
+    air: false, move: threat.move, jumpGoal: threat.jumpGoal,
+  } : undefined;
+  const path = mover ? [mover.x, mover.y] : undefined;
+  const reach = attackReach(threat, target);
+  const place = (x: number, y: number) => {
+    for (const offset of offsets) {
+      const placement = { x: x - dy * offset, y: y + dx * offset };
+      if (legal(placement)) return placement;
+    }
+  };
 
   return (travelTime: number): Point | undefined => {
     const moving = travelTime + deploy + windup - wait;
     if (moving <= 0) return;
-    let travel = 0;
-    if (path) {
+    if (path && mover) {
       const frame = moving / COMBAT_STEP;
-      while (path.length <= Math.ceil(frame) && path[path.length - 1] < limit) {
-        const t = (path.length - 1) * COMBAT_STEP;
-        const last = path[path.length - 1];
-        const speed = overWater(threat.x + dx * last, threat.y + dy * last)
-          ? riverJump.speed : threat.speed;
-        const step = speed * COMBAT_STEP * (t < rageUntil ? rage.speedMultiplier : 1) *
+      while (path.length / 2 <= Math.ceil(frame)) {
+        if (!mover.jumpGoal && distance(mover, target) <= reach) break;
+        const t = (path.length / 2 - 1) * COMBAT_STEP;
+        const speed = threat.speed * (t < rageUntil ? rage.speedMultiplier : 1) *
           (t < slowUntil ? rage.slowMultiplier : 1) *
           (t < poisonedUntil ? poisonRules.speedMultiplier : 1);
-        path.push(Math.min(limit, last + step));
+        advancePosition(mover, target, speed, version);
+        path.push(mover.x, mover.y);
       }
-      const i = Math.floor(frame);
-      travel = i >= path.length - 1 ? path[path.length - 1]
-        : path[i] + (path[i + 1] - path[i]) * (frame - i);
+      const tick = Math.floor(frame), i = tick * 2;
+      if (i >= path.length - 2) return place(mover.x, mover.y);
+      return place(path[i] + (path[i + 2] - path[i]) * (frame - tick),
+        path[i + 1] + (path[i + 3] - path[i + 1]) * (frame - tick));
     }
+    let travel = 0;
     let start = 0;
-    for (let i = 0; !path && start < moving; i++) {
+    for (let i = 0; start < moving; i++) {
       const end = i < boundaries.length ? Math.min(moving, boundaries[i]) : moving;
       if (end === start) continue;
       const middle = (start + end) / 2;
@@ -159,10 +170,6 @@ export function prepareMeleeIntercept(
     }
     const advance = Math.min(travel, limit);
     if (advance <= 0) return;
-    const x = threat.x + dx * advance, y = threat.y + dy * advance;
-    for (const offset of offsets) {
-      const placement = { x: x - dy * offset, y: y + dx * offset };
-      if (legal(placement)) return placement;
-    }
+    return place(threat.x + dx * advance, threat.y + dy * advance);
   };
 }

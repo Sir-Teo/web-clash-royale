@@ -133,7 +133,7 @@ export function createSpellApproachPaths(
         !(e.deploy <= 0 && e.burrow?.phase === "hidden"),
     );
     const current = targets.find((e) => e.id === body.target);
-    if (current && inRange(body, current)) return;
+    if (!body.jumpGoal && current && inRange(body, current)) return;
     let target: Entity | undefined,
       edge = Infinity;
     for (const candidate of targets) {
@@ -147,7 +147,7 @@ export function createSpellApproachPaths(
       !target ||
       target.burrow ||
       (target.poison?.remaining ?? 0) > 0 ||
-      inRange(body, target)
+      (!body.jumpGoal && inRange(body, target))
     )
       return;
     const destination = target;
@@ -201,7 +201,7 @@ export function createSpellApproachPaths(
         mover.move = 0;
         return frame.position;
       }
-      if (inRange(mover, destination)) {
+      if (!mover.jumpGoal && inRange(mover, destination)) {
         mover.move = 0;
         return frame.position;
       }
