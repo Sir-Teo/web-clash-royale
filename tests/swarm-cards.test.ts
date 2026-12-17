@@ -83,6 +83,7 @@ describe("native Minion Horde and Three Musketeers cards", () => {
     expect(battle.play("blue", 1, 9, 22)).toMatchObject({
       ok: false,
       reason: "You need 9 elixir.",
+      unaffordable: true,
     });
     p.elixir = 10;
     expect(battle.play("blue", 1, 9, 22).ok).toBe(true);

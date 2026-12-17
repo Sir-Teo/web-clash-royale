@@ -8,6 +8,7 @@ import type {
   Entity,
   Mode,
   PlayerState,
+  PlayResult,
   Projectile,
   Replay,
   Team,
@@ -77,7 +78,7 @@ export type ServerMessage =
       matchId?: string;
       replay?: Replay;
     }
-  | { type: "ack"; seq: number; ok: boolean; reason: string; matchId?: string }
+  | ({ type: "ack"; seq: number; matchId?: string } & PlayResult)
   | { type: "error"; message: string; fatal?: boolean }
   | { type: "emote"; team: Team; kind: EmoteKind; matchId?: string }
   | { type: "quick-chat"; team: Team; phrase: QuickChatKind; matchId?: string };

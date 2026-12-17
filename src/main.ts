@@ -33,7 +33,7 @@ import { NativeAnnouncements, battleClock } from "./ui/announcements";
 import "./ui/rooms.css";
 import "./ui/lobby.css";
 import "./ui/ending.css";
-import { crownSound } from "./game/apk-audio";
+import { crownSound, handSounds } from "./game/apk-audio";
 import { NativeEnding } from "./ui/ending";
 import { NativeEmotes } from "./ui/emotes";
 import { isEmote } from "./game/emotes";
@@ -1528,7 +1528,7 @@ function selectCard(slot: number, keyboard = false) {
     beginKeyboardAim();
     arena.renderer.domElement.focus({ preventScroll: true });
   }
-  audio.play("button_click_02", 0.2);
+  if (selected >= 0) audio.play(handSounds.select, 0.2);
   if (selected < 0) {
     $("#hand-caption").textContent =
       "Select a card, then tap your side of the arena";
@@ -1592,6 +1592,9 @@ function refreshPlacement() {
     mirrorBoost(id, battle.rulesVersion),
   );
 }
+function playDropError(unaffordable = false) {
+  audio.play(unaffordable ? handSounds.unaffordable : handSounds.invalid, 0.2);
+}
 function deploy(point: Point) {
   if (
     !graphicsAvailable ||
@@ -1603,10 +1606,10 @@ function deploy(point: Point) {
   )
     return;
   const id = battle.players.blue.hand[selected];
-  const submitted = multiplayer
-    ? network.play(id, point.x, point.y)
-    : battle.play("blue", selected, point.x, point.y).ok;
-  if (submitted) {
+  const result = multiplayer
+    ? { ok: network.play(id, point.x, point.y), unaffordable: false }
+    : battle.play("blue", selected, point.x, point.y);
+  if (result.ok) {
     const fromKeyboard = keyboardAiming;
     clearKeyboardAim();
     if (multiplayer || fromKeyboard)
@@ -1622,7 +1625,7 @@ function deploy(point: Point) {
   } else {
     hover = point;
     refreshPlacement();
-    audio.play("bad_drop_03", 0.2);
+    playDropError(result.unaffordable);
   }
 }
 function togglePause() {
@@ -2674,7 +2677,10 @@ network.onMessage = (message) => {
       status.textContent === receipt.submitted;
     if (ownsStatus) status.textContent = receipt!.announcement;
     if (!message.ok) {
-      if (multiplayer && screen === "battle") updateBattleUI();
+      if (multiplayer && screen === "battle") {
+        if (receipt && !battle.winner) playDropError(message.unaffordable);
+        updateBattleUI();
+      }
       toast(receipt?.announcement ?? message.reason, !ownsStatus);
     }
   }
@@ -4615,7 +4621,8 @@ function showHelp(
 const livingActorIds = new Set<number>();
 function preloadBattleEffects() {
   if (!audio.enabled || frameSuspended || document.hidden) return;
-  audio.preloadEffects(matchAudioFiles(battle, multiplayer));
+  const mode = screen === "replay" ? "replay" : multiplayer ? "peer" : "match";
+  audio.preloadEffects(matchAudioFiles(battle, mode));
 }
 function updateCombatAudio() {
   if (!combatAudio.hasPending) return;

@@ -388,6 +388,12 @@ export interface PlayerState {
   /** Absolute simulation ticks. Other cards stay available during a draw. */
   draws?: ({ card: CardId; readyAt: number; durationTicks?: number } | null)[];
 }
+export interface PlayResult {
+  ok: boolean;
+  reason: string;
+  unaffordable?: true;
+}
+
 export interface EngineOptions {
   seed?: number;
   mode?: Mode;
@@ -1229,7 +1235,7 @@ export class Battle {
     slot: number,
     x: number,
     y: number,
-  ): { ok: boolean; reason: string } {
+  ): PlayResult {
     const p = this.players[team];
     const played = p.hand[slot];
     if (!played) return { ok: false, reason: "Select a card." };
@@ -1242,7 +1248,7 @@ export class Battle {
       return { ok: false, reason: "Play another card before Mirror." };
     const c = this.cards[id];
     if (!canAfford(p.elixir, cost))
-      return { ok: false, reason: `You need ${cost} elixir.` };
+      return { ok: false, unaffordable: true, reason: `You need ${cost} elixir.` };
     const allowed = this.canPlace(team, played, x, y);
     if (!allowed.ok) return allowed;
     let teamTroops = 0;

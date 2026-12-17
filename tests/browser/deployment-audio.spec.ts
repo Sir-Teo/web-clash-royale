@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { expectedEffects } from "./native-assets";
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -8,6 +9,41 @@ import {
   playedCombatAudio,
   replaySeekValue,
 } from "./audio-helpers";
+
+test("card pickup, low elixir and illegal terrain use separate sounds without paying", async ({ page }) => {
+  await observeCombatAudio(page);
+  await page.addInitScript(() => {
+    localStorage.setItem("browser-royale.profile.v1", JSON.stringify({
+      version: 1, sound: true, music: false, seenTutorial: true,
+      deck: ["three-musketeers", "knight", "archers", "giant", "goblins", "musketeer", "arrows", "fireball"],
+    }));
+  });
+  await page.goto("/");
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.locator("#battle-button").click();
+  await waitForOpening(page);
+  const grab = "/assets/audio/apk_grabcard_01.ogg";
+  const denied = "/assets/audio/apk_spell_not_ready_01.ogg";
+  const invalid = "/assets/audio/bad_drop_03.ogg";
+  const cues = async () => (await playedCombatAudio(page, [grab, denied, invalid])).map(e => e.path);
+  const tap = async (y: number) => {
+    const point = await page.evaluate(y => (window as any).__arena.project(9, y), y);
+    if (await page.evaluate(() => navigator.maxTouchPoints > 0))
+      await page.touchscreen.tap(point.x, point.y);
+    else await page.mouse.click(point.x, point.y);
+  };
+  const actions = () => page.evaluate(() => (window as any).__arena.state.actions);
+  const before = await actions();
+  await page.locator('#hand [data-native-card="three-musketeers"]').click();
+  await expect.poll(cues).toEqual([grab]);
+  await tap(22);
+  await expect.poll(cues).toEqual([grab, denied]);
+  await page.keyboard.press("1");
+  await expect.poll(cues).toEqual([grab, denied, grab]);
+  await tap(7);
+  await expect.poll(cues).toEqual([grab, denied, grab, invalid]);
+  expect(await actions()).toBe(before);
+});
 
 for (const perspective of ["blue", "red"] as const)
   test(`${perspective} replay deployment plays its native voice and delayed reload without replaying sought history`, async ({

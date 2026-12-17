@@ -157,6 +157,20 @@ describe("waiting peer loadouts", () => {
     }
     expect(game.battle?.exportReplay().deck).toEqual(host.deck);
   });
+  it("reports insufficient elixir only to the submitting peer", () => {
+    const { game, events } = match();
+    start(game);
+    for (let i = 0; i < 120; i++) game.advance(STEP);
+    const player = game.battle!.players.red;
+    player.elixir = 0;
+    events.length = 0;
+    send(game, "red", { type: "play", seq: 1, card: player.hand[0], x: 4, y: 10 });
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      team: "red", message: { type: "ack", seq: 1, ok: false, unaffordable: true },
+    });
+    expect(game.battle!.actions).toHaveLength(0);
+  });
   it("reconstructs actual plays from both updated decks exactly from their recording", () => {
     const { game } = match();
     send(game, "blue", command(next));

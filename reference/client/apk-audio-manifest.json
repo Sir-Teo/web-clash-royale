@@ -120,6 +120,20 @@
       "channels": 2,
       "sha256": "cfa57d712e4483699f269f82b4a4e248a6c1d92b96b346d1edca8d7c30cdffc7"
     },
+    "apk_grabcard_01": {
+      "bank": "ui_battle_general",
+      "sample": "grabcard_01",
+      "frames": 7314,
+      "channels": 1,
+      "sha256": "d561b240c186a80ee9cb1f800d5b56d41c087d75166251e68c96094363505f93"
+    },
+    "apk_spell_not_ready_01": {
+      "bank": "ui_battle_general",
+      "sample": "spell_not_ready_01",
+      "frames": 44305,
+      "channels": 1,
+      "sha256": "09b3b6e14f6df85fb72a4065af523831aa5011ae8149fce130a7bab79f617dcf"
+    },
     "apk_1st_crown_01": {
       "bank": "ui_battle_general",
       "sample": "1st_crown_01",

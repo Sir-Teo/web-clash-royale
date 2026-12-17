@@ -1,3 +1,4 @@
+import { handSounds } from "./apk-audio";
 import type { Battle } from "./battle-core";
 import { combatAudioFiles } from "./combat-audio";
 import { deathAudioFiles } from "./death-audio";
@@ -5,11 +6,10 @@ import { deployedBody } from "./deployment";
 import { summonedCards, visibleCards, visibleHands } from "./match-assets";
 
 /** GameAudio deduplicates files across profiles as it builds the warm queue. */
-export function* matchAudioFiles(battle: Battle, peer: boolean) {
+export function* matchAudioFiles(battle: Battle, mode: "match" | "peer" | "replay") {
   const version = battle.rulesVersion;
-  yield "button_click_02";
-  yield "bad_drop_03";
-  const scope = peer ? "peer" : "match";
+  if (mode !== "replay") yield* Object.values(handSounds);
+  const scope = mode === "peer" ? "peer" : "match";
   // The cast belongs to the card. The spawn belongs to the deployed body.
   for (const id of visibleHands(battle, scope)) {
     yield* combatAudioFiles(id, version, "cast");

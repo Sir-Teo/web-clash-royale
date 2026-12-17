@@ -316,6 +316,8 @@ npm run assets:apk-audio -- "/path/to/Clash Royale 17.456.261206.xapk" --check
 
 The three importers share version, fingerprint and input validation in `scripts/lib/apk.py`. The audio importer writes the selected streams, `src/game/apk-audio.json` and `reference/client/apk-audio-manifest.json`.
 
+The hand uses the general battle bank's `grabcard_01` when a card becomes selected and `spell_not_ready_01` for insufficient elixir. Other invalid drops keep the archived `bad_drop_03`. The browser chooses this mapping and gain. Peer denials use the host's decision even if a newer snapshot has changed the displayed balance.
+
 The general battle bank contains separate first, second and third crown clips. The browser selects by the new score, including when a King defeat awards multiple crowns. The first crown retains its older sample in recordings before rules 69. During the ending, the sound follows the score reveal frame. Seeking to the final still is silent. The score timing and mixing policy are browser choices.
 
 ## Runtime asset inventory

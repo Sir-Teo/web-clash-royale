@@ -18,15 +18,17 @@ describe("match sound planning", () => {
   it("prioritizes visible cast and spawn sounds ahead of combat", () => {
     const battle = snapshot(["fireball", "three-musketeers"]);
     battle.players.red.hand = ["furnace"];
-    const files = [...new Set(matchAudioFiles(battle, false))];
-    expect(files.slice(0, 2)).toEqual(["button_click_02", "bad_drop_03"]);
+    const files = [...new Set(matchAudioFiles(battle, "match"))];
+    const hand = ["apk_grabcard_01", "apk_spell_not_ready_01", "bad_drop_03"];
+    expect(files.slice(0, hand.length)).toEqual(hand);
+    expect([...new Set(matchAudioFiles(battle, "replay"))]).toEqual(files.slice(hand.length));
     const tower = files.indexOf([...combatAudioFiles("princess-tower")][0]);
     for (const file of [
       ...combatAudioFiles("fireball", CURRENT_RULES, "cast"),
       "apk_card_rare_three_musketeers_deploy",
       "apk_card_rare_furnace_deploy",
     ]) {
-      expect(files.indexOf(file)).toBeGreaterThan(1);
+      expect(files.indexOf(file)).toBeGreaterThanOrEqual(hand.length);
       expect(files.indexOf(file)).toBeLessThan(tower);
     }
   });
@@ -35,13 +37,13 @@ describe("match sound planning", () => {
     const battle = snapshot(["furnace"]);
     battle.players.blue.queue = ["heal"];
     battle.players.red.hand = ["three-musketeers"];
-    const files = new Set(matchAudioFiles(battle, true));
+    const files = new Set(matchAudioFiles(battle, "peer"));
     expect(files.has("apk_card_rare_furnace_deploy")).toBe(true);
     expect(files.has("apk_heal_spirit_deploy_vo_01_dl")).toBe(true);
     expect(files.has("apk_card_rare_three_musketeers_deploy")).toBe(false);
     battle.deck.fill("three-musketeers");
     battle.enemyDeck.fill("night-witch");
-    expect(new Set(matchAudioFiles(battle, true))).toEqual(files);
+    expect(new Set(matchAudioFiles(battle, "peer"))).toEqual(files);
   });
 
   it.each([
@@ -50,14 +52,14 @@ describe("match sound planning", () => {
     ["graveyard", "skeletons"], ["furnace", "fire-spirits"], ["battle-ram", "barbarians"],
     ["minion-horde", "minions"],
   ] as const)("includes %s's %s combat and death sounds", (parent, child) => {
-    const files = new Set(matchAudioFiles(snapshot([parent]), true));
+    const files = new Set(matchAudioFiles(snapshot([parent]), "peer"));
     const expected = [...combatAudioFiles(child), ...deathAudioFiles(child)];
     expect(expected.length).toBeGreaterThan(0);
     for (const file of expected) expect(files.has(file), file).toBe(true);
   });
 
   it("resolves the archived musketeer body using replay rules", () => {
-    const files = new Set(matchAudioFiles(snapshot(["three-musketeers"], 72), true));
+    const files = new Set(matchAudioFiles(snapshot(["three-musketeers"], 72), "peer"));
     expect(files.has("apk_card_rare_three_musketeers_deploy")).toBe(false);
     for (const file of combatAudioFiles("musketeer", 72)) expect(files.has(file)).toBe(true);
   });

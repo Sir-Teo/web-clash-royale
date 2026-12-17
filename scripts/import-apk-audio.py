@@ -42,6 +42,8 @@ BANKS = {
     },
     "ui_battle_general": {
         "rate-change": ["60_sec_warn_02_v2"],
+        "select": ["grabcard_01"],
+        "unaffordable": ["spell_not_ready_01"],
         "crown": ["1st_crown_01", "2nd_crown_01", "3rd_crown_01"],
     },
     "heal_spirit": {"spawn": ["heal_spirit_deploy_vo_01_dl"]},

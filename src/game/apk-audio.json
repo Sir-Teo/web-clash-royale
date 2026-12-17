@@ -38,6 +38,12 @@
     "rate-change": [
       "apk_60_sec_warn_02_v2"
     ],
+    "select": [
+      "apk_grabcard_01"
+    ],
+    "unaffordable": [
+      "apk_spell_not_ready_01"
+    ],
     "crown": [
       "apk_1st_crown_01",
       "apk_2nd_crown_01",
