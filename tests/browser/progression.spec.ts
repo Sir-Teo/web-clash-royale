@@ -202,7 +202,7 @@ test("Evolution selection survives reload and can be removed", async ({
   await page.goto("/");
   await page.locator("#open-road").click();
   await page.locator("#evolution-picker").click();
-  await expect(page.locator("[data-evolution]")).toHaveCount(3);
+  await expect(page.locator("[data-evolution]")).toHaveCount(8);
   await page.locator('[data-evolution="archers"]').click();
   await page.reload();
   await page.locator("#open-road").click();

@@ -161,6 +161,12 @@ export interface Entity extends Point {
   evolved?: true;
   fortifyAt?: number;
   frenzyUntil?: number;
+  evolutionGroup?: number;
+  duplicateAt?: number;
+  healingAt?: number;
+  healingLeft?: number;
+  healingAmount?: number;
+  healingLimit?: number;
   daggers?: number;
   reload?: number;
   cooking?: number;
@@ -383,6 +389,7 @@ export interface AreaEffect extends Point {
   /** Rules 83 retain independent Poison clocks per source. */
   stackingPoison?: true;
   nativeTornado?: true;
+  vortexOwner?: number;
   /** Ice Golem fields before rules 76 retain their original slow and expiry. */
   slowDuration?: number;
   rageAffectsStructures?: true;
@@ -1649,6 +1656,7 @@ export class Battle {
       );
       const deploy = deploymentTime(id, this.rulesVersion);
       const stagger = positions.length > 1 && this.rulesVersion >= 18;
+      const squadId = this.nextId;
       let monster: Entity | undefined;
       for (let index = 0; index < positions.length; index++) {
         const point = positions[index];
@@ -1673,6 +1681,13 @@ export class Battle {
         );
         if (evolved) {
           deployed.evolved = true;
+          if (id === "skeletons") deployed.evolutionGroup = squadId;
+          if (id === "wizard") deployed.shield = deployed.maxShield = evo.shield;
+          if (id === "bats") {
+            deployed.hp = deployed.maxHp = Math.floor(deployed.hp * evo.batHealth / 100);
+            deployed.healingLimit = Math.floor(deployed.hp * evo.batCap / 100);
+          }
+          if (id === "pekka") deployed.healingLimit = Math.floor(deployed.hp * evo.soulCap / 100);
           if (id === "archers") {
             deployed.range *= evo.range / 100;
             if (deployed.sightRange) deployed.sightRange *= evo.sight / 100;
@@ -2605,8 +2620,15 @@ export class Battle {
         continue;
       }
       if (area.card === "tornado") {
+        const vortex = area.vortexOwner !== undefined;
+        if (vortex) {
+          const owner = this.entities.find((unit) => unit.id === area.vortexOwner);
+          if (owner) { area.x = owner.x; area.y = owner.y; }
+        }
         const pull = pullDue(area, age);
+        const due = area.damageAt;
         const damage = tornadoHitDue(area, age);
+        if (damage && vortex) area.damageAt = due! + evo.windInterval / 1000;
         if (pull || damage) {
           const targets = this.stepActive
             ? area.team === "blue"
@@ -2625,7 +2647,8 @@ export class Battle {
               continue;
             if (pull && entity.kind === "troop") {
               if (entity.nativeBanditStartup) entity.dashAttraction = tornadoForRules(this.rulesVersion).buffDuration;
-              const position = tornadoPull(entity, area, !!area.nativeTornado);
+              const position = tornadoPull(entity, area, !!area.nativeTornado,
+                vortex ? evo.pull / 100 : undefined);
               if (position) {
                 entity.x = position.x;
                 entity.y = position.y;
@@ -2633,7 +2656,9 @@ export class Battle {
                 this.stepPositionsDirty = true;
               }
             }
-            if (damage) this.hurt(entity, tornadoDamage(entity, area));
+            if (damage) this.hurt(entity, vortex
+              ? entity.kind === "tower" ? evo.windTower : evo.windDamage
+              : tornadoDamage(entity, area));
           }
         }
         continue;
@@ -3850,6 +3875,26 @@ export class Battle {
     }
     return false;
   }
+  private tickEvolution(e: Entity) {
+    if (e.duplicateAt !== undefined && this.time + 1e-8 >= e.duplicateAt) {
+      e.duplicateAt = undefined;
+      let count = 0;
+      for (const other of this.entities)
+        if (other.hp > 0 && other.evolutionGroup === e.evolutionGroup) count++;
+      if (count < evo.groupLimit) {
+        const child = this.spawn("skeletons", e.team, e.x, e.y, true, 0);
+        child.evolved = true;
+        child.evolutionGroup = e.evolutionGroup;
+      }
+    }
+    if (e.healingAt !== undefined && this.time + 1e-8 >= e.healingAt) {
+      e.hp = Math.min(Math.max(e.maxHp, e.healingLimit!), e.hp + e.healingAmount!);
+      e.maxHp = Math.max(e.hp, e.maxHp);
+      e.healingLeft = (e.healingLeft ?? 1) - 1;
+      e.healingAt = e.healingLeft ? e.healingAt + evo.batInterval / 1000 : undefined;
+    }
+  }
+
   private updateCombat(
     entityCount = this.entities.length,
     projectileCount = this.projectiles.length,
@@ -3868,6 +3913,7 @@ export class Battle {
         e.air = true;
         e.groundedUntil = undefined;
       }
+      if (e.evolved) this.tickEvolution(e);
       if (e.towerTroop === "duchess") tickDaggers(e);
       if (this.towerTroop === "chef" && e.king && e.team === "blue") {
         const boosted = cook(e, entities, now);
@@ -4826,7 +4872,23 @@ export class Battle {
       const dealt = e.card === "miner" && target.kind === "tower"
         ? minerCrownDamage(damage, this.rulesVersion)
         : damage;
+      const before = target.hp + (target.shield ?? 0);
       this.hurt(target, dealt);
+      if (e.evolved && target.hp + (target.shield ?? 0) < before) {
+        if (e.card === "skeletons") e.duplicateAt = this.time + evo.duplicate / 1000;
+        if (e.card === "bats") {
+          e.healingAt ??= this.time + evo.batInterval / 1000;
+          e.healingAmount = evo.batHeal;
+          e.healingLeft = evo.batDuration / evo.batInterval;
+        }
+        if (e.card === "pekka" && target.kind === "troop" && target.hp <= 0) {
+          const health = target.maxHp + (target.maxShield ?? 0);
+          const tier = evo.soulThresholds.filter((threshold) => health >= threshold).length;
+          e.healingAt = this.time + evo.soulDelay / 1000;
+          e.healingLeft = 1;
+          e.healingAmount = evo.soulHealing[tier];
+        }
+      }
       if (target.card === "electro-giant") this.reflectHit(target, e);
       this.emit("hit", e.team, target.x, target.y, e.card, dealt,
         e.melee ? { effect: "hit:squad-melee" } :
@@ -4939,6 +5001,14 @@ export class Battle {
     });
   }
   private releaseAreaAttack(e: Entity, damage: number, splash: number) {
+    if (e.evolved && e.card === "valkyrie") {
+      const duration = evo.windDuration / 1000;
+      this.areas.push({
+        id: this.nextId++, team:e.team, card:"tornado", x:e.x, y:e.y,
+        radius:evo.windRadius / 1000, duration, remaining:duration,
+        vortexOwner:e.id, ...tornadoClocks(this.rulesVersion),
+      });
+    }
     const enemies = this.stepActive
       ? e.team === "blue"
         ? this.redEntities
@@ -5558,6 +5628,8 @@ export class Battle {
         this.emit("hit", e.team, e.x, e.y, e.card, 0, {
           effect: e.card === "guards" ? "shield:guards" : "shield:dark-prince",
         });
+        if (e.evolved && e.card === "wizard")
+          this.extraBlast(e, evo.burst, evo.burstRadius / 1000, evo.push / 1000, true);
         this.emitAudio("shield-lost", e.team, audioProfile(e), e.id,
           undefined, { x: e.x, y: e.y });
       }

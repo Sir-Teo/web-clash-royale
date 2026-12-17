@@ -54,5 +54,33 @@
   "distance": 4500,
   "duration": 5000,
   "movement": 130,
-  "attack": 130
+  "attack": 130,
+  "groupLimit": 8,
+  "duplicate": 50,
+  "batHealth": 150,
+  "batHeal": 38,
+  "batInterval": 500,
+  "batDuration": 1000,
+  "batCap": 200,
+  "shield": 176,
+  "burst": 281,
+  "push": 3000,
+  "burstRadius": 3000,
+  "pull": 300,
+  "windRadius": 5000,
+  "windDuration": 500,
+  "windDamage": 40,
+  "windTower": 10,
+  "windInterval": 400,
+  "soulDelay": 700,
+  "soulCap": 150,
+  "soulHealing": [
+    168,
+    320,
+    606
+  ],
+  "soulThresholds": [
+    990,
+    1990
+  ]
 }

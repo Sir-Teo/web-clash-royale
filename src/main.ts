@@ -1009,6 +1009,11 @@ function showRoad(receipt = "", offset = 0) {
 
 function showEvolutions() {
   const descriptions = {
+    skeletons: "Hits summon another Skeleton, up to eight in the same squad.",
+    bats: "Hits restore health up to twice their starting HP.",
+    wizard: "A fire shield explodes and pushes enemies back when broken.",
+    valkyrie: "Each swing pulls nearby enemies into a whirlwind.",
+    pekka: "Defeated troops restore health after a short delay, up to 150%.",
     knight: "Takes 60% less damage outside attack range.",
     archers: "Longer range. Power shots from 4.5 tiles deal 25% more damage.",
     barbarians: "Each hit boosts movement and attack speed by 30% for 5 seconds.",

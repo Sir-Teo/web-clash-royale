@@ -21,6 +21,7 @@ export function tornadoPull(
   body: Point & { speed: number },
   center: Point,
   native = true,
+  attraction?: number,
 ): Point | undefined {
   const dx = center.x - body.x,
     dy = center.y - body.y;
@@ -29,7 +30,7 @@ export function tornadoPull(
   const rules = native ? tornadoRules : tornado;
   const travel = Math.min(
     gap,
-    body.speed * rules.attractPercentage * rules.areaHitInterval,
+    body.speed * (attraction ?? rules.attractPercentage) * rules.areaHitInterval,
   );
   return {
     x: clamp(body.x + (dx / gap) * travel, 0.5, 17.5),

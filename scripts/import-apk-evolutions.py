@@ -27,10 +27,10 @@ def extract(pack):
             continue
         key = ids[row["Name"].split("_EV1")[0]]
         cycles[key] = int(row["DarkElixirCost"])
-        if key in ("archers", "barbarians", "knight"):
+        if key in ("archers", "barbarians", "knight", "skeletons", "bats", "wizard", "valkyrie", "pekka"):
             files["public/assets/ui/cards/portrait-evo-"+key+".webp"] = texture(
                 pack.read(row["HighresImage"]+".sctx"), 4)[0]
-    require(len(cycles) == 45 and len(files) == 3, "Evolution roster changed")
+    require(len(cycles) == 45 and len(files) == 8, "Evolution roster changed")
 
     def value(unit, field):
         source = text("characters/"+unit+"_ev1.toml")
@@ -42,6 +42,23 @@ def extract(pack):
                  power=value("archer","Damage"), distance=value("archer","SpecialAttackRangeForStats"),
                  duration=value("barbarian","BuffAfterHitsTime"),
                  movement=value("barbarian","SpeedMultiplier"), attack=value("barbarian","HitSpeedMultiplier"))
+    def common(unit, field):
+        return value(unit, field) * 256 // 100
+
+    pekka = text("characters/pekka_ev1.toml")
+    stats.update(groupLimit=value("skeleton","GroupMaxSize"), duplicate=value("skeleton","SpawnInterval"),
+                 batHealth=value("bat","Hitpoints"), batHeal=common("bat","BaseHealing"),
+                 batInterval=value("bat","HitFrequency"), batDuration=value("bat","BuffAfterHitsTime"),
+                 batCap=value("bat","MaxHealPercent"), shield=common("wizard","ShieldHitpoints"),
+                 burst=common("wizard","BaseDamage"), push=value("wizard","Pushback"),
+                 burstRadius=value("wizard","Radius"), pull=value("valkyrie","AttractPercentage"),
+                 windRadius=value("valkyrie","Radius"), windDuration=value("valkyrie","LifeDuration"),
+                 windDamage=common("valkyrie","BaseDamage"), windTower=common("valkyrie","TowerDamage"),
+                 windInterval=value("valkyrie","HitFrequency"), soulDelay=value("pekka","ConstantFlightDuration"),
+                 soulCap=value("pekka","MaxHealPercent"),
+                 soulHealing=[int(n)*256//100 for n in re.findall(r"BaseHealing=(\d+)", pekka)],
+                 soulThresholds=[int(n) for n in re.findall(r"victim_shield_hp, 0\) < (\d+)", pekka)])
+    require(len(stats["soulThresholds"]) == 2 and len(stats["soulHealing"]) == 3, "Soul tiers changed")
     files["src/game/apk-evolutions.json"] = json.dumps(stats, indent=2)+"\n"
     return files
 

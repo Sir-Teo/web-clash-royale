@@ -31,7 +31,16 @@ it.each(evolutions)(
       );
       const spawned = b.entities.slice(before);
       expect(spawned).toHaveLength(
-        evolution === "archers" ? 2 : evolution === "knight" ? 1 : 5,
+        {
+          archers: 2,
+          knight: 1,
+          barbarians: 5,
+          skeletons: 3,
+          bats: 5,
+          wizard: 1,
+          valkyrie: 1,
+          pekka: 1,
+        }[evolution],
       );
       expect(spawned.every((e) => !!e.evolved === (i === cycles))).toBe(true);
     }
@@ -78,4 +87,114 @@ it("rages each attacking Barbarian on hit", () => {
   barb.y = tower.y + 1.7;
   for (let i = 0; i < 100 && !barb.frenzyUntil; i++) b.step();
   expect(barb.frenzyUntil).toBeCloseTo(b.time + 5, 1);
+});
+
+it("delays duplication and caps a Skeleton group at eight", () => {
+  const { b, squad } = deploy("skeletons");
+  const tower = b.entities.find((e) => e.team === "red" && !e.king)!;
+  tower.hp = tower.maxHp = 100000;
+  for (let i = 0; i < 3; i++) {
+    for (const e of b.entities.filter((e) => e.evolved))
+      b["releaseAttack"](e, tower, 1);
+    b.step();
+    if (i === 0) expect(b.entities.filter((e) => e.evolved)).toHaveLength(3);
+    b.step();
+  }
+  expect(
+    b.entities.filter((e) => e.evolutionGroup === squad[0].id),
+  ).toHaveLength(8);
+});
+it("heals Bats in two pulses with a fixed overheal cap", () => {
+  const {
+    b,
+    squad: [bat],
+  } = deploy("bats");
+  const enemy = b.entities.find((e) => e.team === "red" && !e.king)!;
+  const start = bat.hp;
+  for (let i = 0; i < 3; i++) {
+    b["releaseAttack"](bat, enemy, 1);
+    for (let j = 0; j < 30; j++) b.step();
+    if (!i) expect(bat.hp).toBe(start + 2 * evo.batHeal);
+  }
+  expect(bat.hp).toBe(start * 2);
+});
+it("bursts a broken Wizard shield only once", () => {
+  const {
+    b,
+    squad: [wizard],
+  } = deploy("wizard");
+  const enemy = b.entities.find((e) => e.team === "red" && !e.king)!;
+  wizard.x = enemy.x;
+  wizard.y = enemy.y + 2;
+  const hp = enemy.hp;
+  b["hurt"](wizard, evo.shield);
+  expect(enemy.hp).toBe(hp - evo.burst);
+  b["hurt"](wizard, 10);
+  expect(enemy.hp).toBe(hp - evo.burst);
+});
+it("delivers a soul to P.E.K.K.A after 700ms", () => {
+  const {
+    b,
+    squad: [pekka],
+  } = deploy("pekka");
+  const hp = pekka.hp;
+  b.play("red", stageCard(b, "red", "knight"), 4, 10);
+  const knight = b.entities.find((e) => e.card === "knight")!;
+  b["releaseAttack"](pekka, knight, knight.hp);
+  for (let i = 0; i < 20; i++) b.step();
+  expect(pekka.hp).toBe(hp);
+  b.step();
+  expect(pekka.hp).toBe(hp + evo.soulHealing[1]);
+});
+it("centers a short whirlwind on Valkyrie and pulls distant enemies", () => {
+  const {
+    b,
+    squad: [valk],
+  } = deploy("valkyrie");
+  b.play("red", stageCard(b, "red", "knight"), 4, 10);
+  const knight = b.entities.find((e) => e.card === "knight")!;
+  knight.x = valk.x;
+  knight.y = valk.y - 4;
+  const y = knight.y;
+  b["releaseAttack"](valk, knight, 1);
+  expect(b.areas[0].vortexOwner).toBe(valk.id);
+  for (let i = 0; i < 5; i++) b.step();
+  expect(knight.y).toBeGreaterThan(y);
+  expect(knight.hp).toBeLessThan(knight.maxHp);
+  for (let i = 0; i < 12; i++) b.step();
+  expect(b.areas).toHaveLength(0);
+});
+
+it("recreates an evolved deployment through normal rotation and replay", () => {
+  const b = new Battle({
+    ai: false,
+    seed: 149,
+    evolution: "archers",
+    mode: "triple",
+    deck: [
+      "archers",
+      "skeletons",
+      "bats",
+      "goblins",
+      "ice-spirit",
+      "zap",
+      "fire-spirits",
+      "spear-goblins",
+    ],
+  });
+  for (
+    let i = 0;
+    i < 3000 && !b.winner && !b.entities.some((e) => e.evolved);
+    i++
+  ) {
+    const hand = b.players.blue.hand;
+    const slot = hand.includes("archers") ? hand.indexOf("archers") : 0;
+    b.play("blue", slot, 4, 22);
+    b.step();
+  }
+  expect(b.entities.filter((e) => e.evolved)).toHaveLength(2);
+  const replay = new Battle({ replay: b.exportReplay() });
+  while (replay.tick < b.tick && !replay.winner) replay.step();
+  expect(replay.players.blue).toEqual(b.players.blue);
+  expect(replay.entities).toEqual(b.entities);
 });
