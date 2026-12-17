@@ -107,6 +107,7 @@ def extract(pack):
     emit("defense", extract_defenses(mapping, rows, table))
     emit("direct", extract_direct(mapping, rows, table))
     emit("graveyard", extract_graveyard(mapping, rows, table))
+    emit("strike", extract_strike(mapping, rows, table))
     # Keep movement prediction independent of combat and card data on mobile.
     emit("movement", extract_movement(table))
     return output
@@ -330,6 +331,44 @@ def death_bomb(raw, body, scale):
             f"Check bomb: {body['Name']}")
     return dict(explosion(raw, bomb["DeathAreaEffect"], scale), delay=int(bomb["DeployTime"]) / 1000,
                 air=bomb["AttacksAir"] == "true")
+
+
+def extract_strike(mapping, rows, table):
+    _, scale = tournament_scale(rows)
+    spells = {r["Name"]: r for r in rows("csv_logic/spells_other_base.csv") if r["Name"]}
+
+    def load(key):
+        row = spells[mapping[key]]
+        name = row["AreaEffectObject"]
+        raw = table(f"csv_logic/characters/{name.lower()}.toml")
+        area = fields(raw, "AEO." + name)
+        require(row["OnlyEnemies"] == "true" and area["Rarity"] == "Common" and
+                (not row["Radius"] or row["Radius"] == area["Radius"]), f"Check {name} area")
+        return raw, area, dict(radius=int(area["Radius"]) / 1000, cost=int(row["ManaCost"]))
+
+    raw, area, lightning = load("lightning")
+    shot = fields(raw, "PROJECTILE." + area["Projectile"])
+    require(area["HitBiggestTargets"] == area["OneHitPerTarget"] == "true" and
+            area["MaximumTargets"] == "1" and area["Filter"] == "CommonAreaDamageFilter" and
+            shot["OnlyEnemies"] == "true" and shot["TargetBuff"] == "ZapFreeze" and
+            shot["Rarity"] == "Common", "Check Lightning selection")
+    interval = int(area["HitSpeed"])
+    duration = int(area["LifeDuration"])
+    require(interval == int(area["HitSpeedOffset"]) and interval >= 34 and duration % interval == 0,
+            "Check Lightning cadence")
+    lightning["damage"] = int(shot["Damage"]) * scale // 100
+    strikes = dict(interval=interval / 1000, duration=duration / 1000, stunDuration=int(shot["BuffTime"]) / 1000,
+                   towerPercent=int(shot["CrownTowerDamagePercent"]))
+
+    raw, area, freeze = load("freeze")
+    buff = fields(raw, "BUFF." + area["Buff"])
+    require(area["Filter"] == "aeo_enemy_affects_hidden" and area["LifeDuration"] == area["BuffTime"]
+            and buff["HitSpeedMultiplier"] == buff["SpawnSpeedMultiplier"] == buff["SpeedMultiplier"] == "-100",
+            "Check Freeze effects")
+    damage = fields(raw, "AEO." + area["Name"] + ".Damage")
+    freeze["damage"] = int(damage["BaseDamage"]) * scale // 100
+    frost = dict(duration=int(area["BuffTime"]) / 1000, towerDamage=int(damage["TowerDamage"]) * scale // 100)
+    return dict(cards=dict(lightning=lightning, freeze=freeze), lightning=strikes, freeze=frost)
 
 
 def extract_graveyard(mapping, rows, table):

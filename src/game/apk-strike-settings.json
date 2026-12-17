@@ -1,0 +1,24 @@
+{
+  "cards": {
+    "lightning": {
+      "radius": 3.5,
+      "cost": 6,
+      "damage": 1057
+    },
+    "freeze": {
+      "radius": 3.0,
+      "cost": 4,
+      "damage": 148
+    }
+  },
+  "lightning": {
+    "interval": 0.5,
+    "duration": 1.5,
+    "stunDuration": 0.5,
+    "towerPercent": -75
+  },
+  "freeze": {
+    "duration": 3.5,
+    "towerDamage": 38
+  }
+}
