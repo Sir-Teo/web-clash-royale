@@ -92,3 +92,53 @@ test("long arena names and a full wallet fit a narrow lobby", async ({
     "Spirit Square unlocks at 13,500",
   );
 });
+
+test("a Trophy Road choice funds a collection upgrade once across reloads", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => {
+    const key = "browser-royale.profile.v1";
+    if (!localStorage.getItem(key))
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          version: 1,
+          seenTutorial: true,
+          sound: false,
+          music: false,
+          gold: 100,
+          trophies: 60,
+          best: 60,
+        }),
+      );
+  });
+  await page.goto("/");
+  await page.locator("#open-road").click();
+  await expect(page.locator("[data-claim]")).toHaveCount(2);
+  await page.screenshot({ path: info.outputPath("road.png") });
+  await page.locator('[data-choice="goblins"]').click();
+  await expect(page.locator(".road-receipt")).toContainText("20 × Goblins");
+  await expect(page.locator("[data-claim]")).toHaveCount(0);
+  await page.locator("#open-inventory").click();
+  await expect(page.locator("[data-upgrade]")).toHaveCount(124);
+  await page.locator("#upgrade-search").fill("goblins");
+  await page.screenshot({ path: info.outputPath("upgrades.png") });
+  await page.locator('[data-buy="goblins"]').click();
+  await page.locator("#confirm-upgrade").click();
+  await expect(page.locator(".road-receipt")).toContainText("level 2");
+  await page.reload();
+  await expect(page.locator("#gold")).toHaveText("95");
+  await page.locator("#open-road").click();
+  await expect(page.locator("[data-claim]")).toHaveCount(0);
+  await page.locator("#open-inventory").click();
+  await expect(page.locator('[data-upgrade="goblins"]')).toContainText(
+    "18/4 copies",
+  );
+  await page.setViewportSize({ width: 320, height: 300 });
+  expect(
+    await page
+      .getByRole("dialog")
+      .evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
+});

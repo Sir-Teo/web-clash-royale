@@ -1,3 +1,5 @@
+import {emptyInventory,milestoneLabel,milestones,upgradeInfo} from "./game/collection";
+import {updateInventory,type InventoryAction} from "./game/profile";
 import {
   arenaAt,
   arenas,
@@ -889,28 +891,195 @@ function refreshSaveStatus() {
 window.addEventListener("arena-storage-change", refreshSaveStatus);
 const milestone = $(".next-arena");
 const wallet = $("#open-road");
-wallet.onclick = () => {
+wallet.onclick = () => showRoad();
+
+function spend(action: InventoryAction) {
+  const receipt = updateInventory(profile, action);
+  applyProfilePreferences();
+  refreshProfile();
+  if (receipt) audio.play("gold_chest_open_01");
+  return (
+    receipt ??
+    (storageAvailable
+      ? "Progress changed. Check the updated amounts."
+      : "Could not save. No purchase was made.")
+  );
+}
+
+function showRoad(receipt = "", offset = 0) {
   if (screen !== "lobby") return;
   const arena = arenaAt(profile.trophies);
   const next = arenas[arena.number];
   const peak = Math.max(profile.trophies, profile.best);
-  const upcoming = road.filter(r => r.trophies > peak).slice(0, 4);
-  const cursor = profile.chestCursor ?? ((profile.rankedWins ?? profile.wins) % cycleLength);
+  const bag = profile.inventory ?? emptyInventory();
+  const pending = milestones.filter(
+    (r) => r.at <= peak && !bag.claimed.includes(r.at),
+  );
+  const upcoming = [
+    ...milestones
+      .filter((r) => r.at > peak)
+      .map((r) => ({
+        at: r.at,
+        label:
+          milestoneLabel(r) + (r.alt ? " or " + milestoneLabel(r, r.alt) : ""),
+      })),
+    ...road
+      .filter((r) => r.trophies > peak)
+      .map((r) => ({ at: r.trophies, label: "+" + fmt(r.gold) + " gold" })),
+  ].sort((a, b) => a.at - b.at);
+  const cursor =
+    profile.chestCursor ?? (profile.rankedWins ?? profile.wins) % cycleLength;
   const nextChest = chestName({ index: cursor, arena: arena.number, roll: 0 });
-  modal("Trophy Road", `<section class="road-details">
+  modal(
+    "Trophy Road",
+    `<section class="road-details">
     <h3>Arena ${arena.number} · ${esc(arena.name)}</h3>
     <p>${fmt(profile.trophies)} trophies · Best ${fmt(peak)}</p>
     <progress aria-label="Arena progress" max="${arena.upper - arena.floor}" value="${Math.min(arena.upper, profile.trophies) - arena.floor}"></progress>
-    <p>${next ? `${esc(next.name)} unlocks at ${fmt(next.floor)} trophies.` : `Trophy limit · ${fmt(trophyCap)}`} Ranked losses cannot take you below ${fmt(arena.demotion)} trophies.</p>
-    <h3>${icon("coins")} ${fmt(profile.gold)} gold</h3>
-    <p>Gold milestones pay once when you reach a new best. Gold above ${fmt(goldCap)} is lost.</p>
-    <ul>${upcoming.map(r => `<li><span>${fmt(r.trophies)} trophies</span><b>+${fmt(r.gold)} gold</b></li>`).join("") || "<li>All gold milestones reached</li>"}</ul>
+    <p>${next ? `${esc(next.name)} unlocks at ${fmt(next.floor)} trophies.` : `Trophy limit · ${fmt(trophyCap)}`} Ranked losses stop at ${fmt(arena.demotion)} trophies.</p>
+    <div class="bag-balances"><b>${icon("coins")} ${fmt(profile.gold)} gold</b><b>${fmt(bag.gems)} gems</b></div>
+    ${receipt ? `<p class="road-receipt" role="status">${esc(receipt)}</p>` : ""}
+    ${bag.bank ? `<button class="primary-button" id="bank-claim" ${profile.gold >= goldCap ? "disabled" : ""}>Collect ${fmt(bag.bank)} banked gold</button><small>Includes mastery rewards and overflow. Wallet limit ${fmt(goldCap)}.</small>` : ""}
+    <button class="secondary-button" id="open-inventory">Card upgrades &amp; inventory</button>
+    ${
+      pending.length
+        ? `<h3>Ready to claim · ${pending.length}</h3>
+    ${pending
+      .slice(0, 4)
+      .map(
+        (
+          r,
+        ) => `<div class="reward-choice"><strong>${fmt(r.at)} trophies${r.alt ? " · Choose one" : ""}</strong>
+    ${(r.alt ? [r.key, r.alt] : [r.key]).map((key) => `<button class="secondary-button" data-claim="${r.at}" data-choice="${esc(key)}">${r.kind === "card" || r.kind === "shards" ? `<img alt="" src="${cardArt(key as CardId)}">` : ""}${esc(milestoneLabel(r, key))}</button>`).join("")}</div>`,
+      )
+      .join("")}`
+        : ""
+    }
     <h3>Next ranked win · ${nextChest} chest</h3>
-    <p>${profile.chests.length === CHEST_SLOTS ? "Open a chest to free a slot. Your next chest waits while all slots are full." : "Open victory chests in the lobby to collect gold."} Practice, training and friendly matches give no rewards.</p>
+    <p>${profile.chests.length === CHEST_SLOTS ? "Open a chest to free a slot. Your next chest waits while all slots are full." : "Open victory chests in the lobby for gold and cards."} Practice, training and friendly matches give no rewards.</p>
+    <h3>Upcoming rewards</h3>
+    <p>Gold is credited automatically. Return here to claim the other rewards.</p>
+    <ul>${
+      upcoming
+        .slice(offset, offset + 8)
+        .map(
+          (r) =>
+            `<li><span>${fmt(r.at)} trophies</span><b>${esc(r.label)}</b></li>`,
+        )
+        .join("") || "<li>All milestones reached</li>"
+    }</ul>
+    <div class="road-pages">${offset ? `<button class="secondary-button" id="road-prev">Earlier</button>` : ""}${offset + 8 < upcoming.length ? `<button class="secondary-button" id="road-next">Later</button>` : ""}</div>
     <button id="road-done" class="primary-button">Done</button>
-  </section>`, "road", false, wallet);
+  </section>`,
+    "road",
+    false,
+    wallet,
+  );
   $("#road-done").onclick = closeModal;
-};
+  $("#open-inventory").onclick = () => showInventory();
+  if (bag.bank)
+    $("#bank-claim").onclick = () => showRoad(spend({ type: "bank" }));
+  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-claim]"))
+    b.onclick = () =>
+      showRoad(
+        spend({
+          type: "claim",
+          at: Number(b.dataset.claim),
+          choice: b.dataset.choice!,
+        }),
+      );
+  for (const [id, step] of [
+    ["road-prev", -8],
+    ["road-next", 8],
+  ] as const) {
+    const b = document.getElementById(id);
+    if (b)
+      b.onclick = () => {
+        showRoad("", offset + step);
+        $(".road-details ul").scrollIntoView({ block: "center" });
+      };
+  }
+}
+
+function showInventory(receipt = "", selected?: CardId) {
+  const bag = profile.inventory ?? emptyInventory();
+  const owned = milestones.filter(
+    (r) => r.kind === "emote" && bag.claimed.includes(r.at),
+  );
+  const cards = CARDS.map((c) => ({ ...c, ...upgradeInfo(bag, c.id) })).sort(
+    (a, b) =>
+      Number(b.owned > 0) - Number(a.owned > 0) || a.name.localeCompare(b.name),
+  );
+  const list = (values: Record<string, number>, cards = false) =>
+    Object.entries(values)
+      .filter(([, n]) => n)
+      .map(
+        ([key, n]) =>
+          `${fmt(n)} × ${esc(cards ? CARD_MAP[key as CardId].name : key)}`,
+      )
+      .join(" · ");
+  modal(
+    "Card upgrades",
+    `<section class="road-details">
+ <div class="bag-balances"><b>${fmt(profile.gold)} gold</b><b>${fmt(bag.gems)} gems</b><b>${fmt(bag.prestige)} prestige</b></div>
+ <button class="secondary-button" id="inventory-back">Trophy Road</button>
+ ${receipt ? `<p role="status" class="road-receipt">${esc(receipt)}</p>` : ""}
+ <p>Collection levels are saved here. Arena battles use tournament level 11. Win three ranked matches with a card to bank 1,000 gold once.</p>
+ ${list(bag.wild) ? `<p>Wild cards · ${list(bag.wild)}</p>` : ""}
+ ${list(bag.shards) ? `<p>Evolution shards · ${list(bag.shards, true)}</p>` : ""}
+ ${bag.tower.Princess ? `<p>Tower Princess · ${fmt(bag.tower.Princess)} copies</p>` : ""}
+ ${owned.length ? `<p>Emotes · ${owned.map((r) => esc(r.key)).join(" · ")}</p>` : ""}
+ <input id="upgrade-search" class="name-input" type="search" aria-label="Search upgrades" placeholder="Search 124 cards" autocomplete="off">
+ <div class="upgrade-list">${cards
+   .map(
+     (c) => `<div class="upgrade-entry" data-upgrade="${c.id}">
+ <img src="${cardArt(c.id)}" alt="" loading="lazy">
+ <div><strong>${esc(c.name)} · Lv. ${c.level}</strong>
+ <small>${fmt(c.owned)}${c.required ? "/" + fmt(c.required) : ""} copies · ${bag.wins[c.id] ?? 0}/3 wins</small></div>
+ ${c.required ? `<button class="secondary-button" data-buy="${c.id}" ${profile.gold < c.cost || bag.gems < c.gems ? "disabled" : ""}>Upgrade · ${fmt(c.cost)} gold${c.wild ? " + " + fmt(c.wild) + " wild" : ""}${c.gems ? " + " + fmt(c.gems) + " gems" : ""}</button>` : "<b>Max level</b>"}
+ </div>`,
+   )
+   .join("")}</div></section>`,
+    "inventory",
+    false,
+    wallet,
+  );
+  $("#inventory-back").onclick = () => showRoad();
+  const search = $<HTMLInputElement>("#upgrade-search");
+  search.oninput = () => {
+    for (const el of document.querySelectorAll<HTMLElement>("[data-upgrade]"))
+      el.hidden = !CARD_MAP[el.dataset.upgrade as CardId].name
+        .toLowerCase()
+        .includes(search.value.trim().toLowerCase());
+  };
+  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-buy]")) {
+    const id = b.dataset.buy as CardId;
+    const u = upgradeInfo(bag, id);
+    b.onclick = () => {
+      modal(
+        "Upgrade " + esc(CARD_MAP[id].name) + "?",
+        `<section class="road-details">
+     <h3>Level ${u.level} → ${u.level + 1}</h3>
+     <p>${fmt(u.cost)} gold · ${fmt(Math.min(u.required, u.owned))} copies${u.wild ? " · " + u.wild + " " + u.rarity + " Wild Cards" : ""}</p>
+     ${u.gems ? `<p>Spend ${fmt(u.gems)} gems for the missing ${u.missing} copies.</p>` : ""}
+     <p>Earn ${fmt(u.prestige)} prestige. Battle level stays at 11.</p>
+     <button class="primary-button" id="confirm-upgrade">Confirm upgrade</button>
+     <button class="secondary-button" id="cancel-upgrade">Cancel</button></section>`,
+        "confirm-upgrade",
+        false,
+        wallet,
+      );
+      $("#cancel-upgrade").onclick = () => showInventory("", id);
+      $("#confirm-upgrade").onclick = () =>
+        showInventory(
+          spend({ type: "upgrade", id, level: u.level, gems: u.gems }),
+          id,
+        );
+    };
+  }
+  if (selected && !receipt)
+    $(`[data-upgrade="${selected}"]`).scrollIntoView({ block: "center" });
+}
 function refreshProfile() {
   refreshSaveStatus();
   const current = arenaAt(profile.trophies);
@@ -933,6 +1102,7 @@ function refreshProfile() {
     setText($(".road-line b"), String(current.number));
     setText($(".road-line b:last-child"), next ? String(next.number) : "★");
   }
+  wallet.classList.toggle("reward-ready",!!profile.inventory?.bank||milestones.some(r=>r.at<=Math.max(profile.trophies,profile.best)&&!profile.inventory?.claimed.includes(r.at)));
   wallet.setAttribute("aria-label", `Trophy Road, ${fmt(profile.gold)} gold`);
   $("#gold").textContent = fmt(profile.gold);
   $("#trophies").textContent = fmt(profile.trophies);
@@ -1093,7 +1263,7 @@ function claimChest(index: number) {
   audio.play("gold_chest_open_01");
   modal(
     "Victory tastes golden.",
-    `<div class="chest-reward"><div class="reward-art"><div class="reward-rays"></div><img class="reward-chest" src="${import.meta.env.BASE_URL}assets/chests/${chestArt(reward.type)}.png" alt=""/></div><div class="reward-copy"><h3>${reward.type} chest</h3><p>${profile.gold >= goldCap ? "Gold limit reached." : "Added to your wallet."}</p></div><div class="reward-items"><span>${icon("coins")}<b>+${reward.gold}</b><small>Gold</small></span><span>${icon("crown")}<b>Well played!</b><small>Reward claimed</small></span></div><button class="primary-button" id="claim-done">Collect rewards ${icon("check")}</button></div>`,
+    `<div class="chest-reward"><div class="reward-art"><div class="reward-rays"></div><img class="reward-chest" src="${import.meta.env.BASE_URL}assets/chests/${chestArt(reward.type)}.png" alt=""/></div><div class="reward-copy"><h3>${reward.type} chest</h3><p>${profile.gold >= goldCap ? "Gold overflow is banked." : "Added to your wallet."}</p></div><div class="reward-items"><span>${icon("coins")}<b>+${reward.gold}</b><small>Gold</small></span><span>${icon("crown")}<b>Well played!</b><small>Reward claimed</small></span></div>${reward.cards?`<p class="chest-cards">${esc(reward.cards.join(" · "))}</p>`:""}<button class="primary-button" id="claim-done">Collect rewards ${icon("check")}</button></div>`,
     "chest",
     false,
     returnTarget,
