@@ -13,6 +13,19 @@
   height: 100%;
   font-family: "Supercell Magic", sans-serif;
 }
+.battle-ending[data-stage="pending"] .native-ending-art {
+  display: grid;
+  place-items: center;
+  width: min(94%, 560px);
+  height: auto;
+  padding: 1rem;
+  border-radius: 14px;
+  background: #10223eed;
+  color: white;
+  font-size: clamp(14px, 3.5vw, 24px);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
 .native-ending-art svg {
   display: block;
   width: 100%;

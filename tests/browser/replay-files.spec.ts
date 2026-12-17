@@ -386,3 +386,41 @@ test("shared replay keeps long names, deck controls and keyboard focus usable af
   await expect(page.locator("#open-replay-file")).toBeFocused();
   expect(await saved(page)).toBe(before);
 });
+
+test("seeking before ending art loads preserves the score and upgrades it when ready", async ({
+  page,
+}) => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/assets/ui/ending/ending.json", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const ending = page.getByRole("img", {
+    name: /Match over\. Sender King: 3 crowns\. Other King: 0 crowns/,
+  });
+  try {
+    await open(page);
+    await page.locator("#replay-file").setInputFiles(file(envelope(true)));
+    await page
+      .getByRole("button", { name: "Watch shared replay", exact: true })
+      .click();
+    await page.getByRole("slider", { name: "Replay timeline" }).press("End");
+    await expect
+      .poll(() => page.evaluate(() => (window as any).__arena.state.winner))
+      .toBe("blue");
+    await expect(ending).toBeVisible();
+    await expect(ending).toContainText("Sender King");
+    await expect(ending.locator("svg")).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(ending.locator("svg")).toBeVisible({ timeout: 20000 });
+  await page
+    .getByRole("button", { name: "Restart replay", exact: true })
+    .click();
+  await expect(ending).toHaveCount(0);
+});

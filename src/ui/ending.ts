@@ -10,6 +10,7 @@ export class NativeEnding {
   readonly clock = new EndClock();
   private data: NativeData | null = null;
   private result: EndResult | null = null;
+  private label = "";
   private lastStage = "";
   private lastFrame = -1;
   private lastStill = false;
@@ -51,27 +52,41 @@ export class NativeEnding {
       ]);
       freezeNativeArtwork(data);
       this.data = data;
+      if (this.result) this.update(0);
     } catch (error) {
       console.warn("Native ending assets unavailable", error);
     }
   }
   start(result: EndResult, hold = false) {
     this.reset();
-    if (!this.data) return;
+    // A replay can seek straight to its last tick before the atlas loads.
+    // Ordinary matches can still go directly to the results dialog.
+    if (!this.data && !hold) return;
     this.result = result;
     this.clock.start(
       matchMedia("(prefers-reduced-motion: reduce)").matches,
       hold,
     );
+    this.label = `Match over. ${result.names.blue}: ${result.crowns.blue} crowns. ${result.names.red}: ${result.crowns.red} crowns.`;
+    if (!this.data) {
+      this.art.setAttribute("aria-label", this.label);
+      this.hidden = false;
+      this.host.classList.remove("hidden");
+      this.host.dataset.stage = "pending";
+      this.art.textContent = `${result.names.blue}  ${result.crowns.blue} – ${result.crowns.red}  ${result.names.red}`;
+      return;
+    }
     this.update(0);
   }
   reset() {
     this.clock.reset();
     this.result = null;
+    this.label = "";
     this.lastStage = "";
     this.lastFrame = -1;
     this.lastStill = false;
     this.art.replaceChildren();
+    this.art.removeAttribute("aria-label");
     this.host.classList.add("hidden");
     this.hidden = true;
     this.next.classList.add("hidden");
@@ -93,6 +108,7 @@ export class NativeEnding {
     }
     this.clock.advance(delta);
     const state = this.clock.state;
+    if (!this.data && state) return;
     if (!state || !this.data) {
       if (!this.hidden) {
         this.host.classList.add("hidden");
@@ -134,13 +150,10 @@ export class NativeEnding {
         path: ENDING_PATH,
         viewBox: "-360 -260 720 520",
         prefix: "ending",
+        ariaLabel: this.label,
         fit: true,
         bind: true,
       },
-    );
-    this.art.setAttribute(
-      "aria-label",
-      `Match over. ${this.result.names.blue}: ${this.result.crowns.blue} crowns. ${this.result.names.red}: ${this.result.crowns.red} crowns.`,
     );
     this.host.dataset.stage = state.stage;
     this.host.dataset.frame = String(state.frame);

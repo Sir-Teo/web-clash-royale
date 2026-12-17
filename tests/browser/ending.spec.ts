@@ -174,9 +174,21 @@ test("seeking a completed replay holds its final score, fits phones and clears o
       });
   }
   const held = await end.innerHTML();
+  // Allow a final resize repaint before measuring the held scoreboard.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  const frames = () =>
+    page.evaluate(() => (window as any).__arena.renderedFrames);
+  const heldFrames = await frames();
   await page.waitForTimeout(250);
   expect(await end.innerHTML()).toBe(held);
+  expect(await frames()).toBe(heldFrames);
   await seek.fill("0");
+  await expect.poll(frames).toBeGreaterThan(heldFrames);
   await expect(end).toBeHidden();
   expect((await state(page)).ending.active).toBe(false);
   await page.locator("#replay-exit").click();

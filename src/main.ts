@@ -1633,6 +1633,9 @@ function togglePause() {
   accumulator = 0;
   if (screen === "battle") {
     if (paused) {
+      // The HUD is normally throttled. Flush the final draw sweep now so
+      // a pending frame cannot advance a card after the pause dialog opens.
+      updateBattleUI();
       audio.stopMusic();
       showBattlePause();
     } else closeModal();
@@ -5382,6 +5385,10 @@ function frame(now: number) {
   const frozen =
     (paused && !multiplayer && screen !== "lobby" && !battle.winner) ||
     (screen === "lobby" && !!modalKey) ||
+    (screen === "replay" &&
+      !!battle.winner &&
+      endingBattle === battle &&
+      ending.clock.hold) ||
     (screen === "battle" && !!battle.winner && modalKey === "result");
   const frozenChanged =
     !renderedFrozen ||
