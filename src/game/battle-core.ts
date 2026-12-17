@@ -95,7 +95,7 @@ import { mirrorAmount, mirrorBoost } from "./mirror";
 import iceWizard from "./ice-wizard-data.json" with { type: "json" };
 import { advanceInfernoClock, infernoDamage, infernoProfile } from "./inferno";
 import { attackClockRate, nativeAttackRate } from "./attack-clock";
-import { barrelTargetScoreBias, comparePrimaryScores, primaryTargetScore } from "./primary-score";
+import { barrelTargetScoreBias, comparePrimaryScores, primaryTargetScore, SCORE_EPSILON } from "./primary-score";
 import { primaryCandidateVisibleWithScore, primaryViewerProfile } from "./primary-geometry";
 import electroWizard from "./electro-wizard-data.json" with { type: "json" };
 import miner from "./miner-data.json" with { type: "json" };
@@ -1012,8 +1012,6 @@ export class Battle {
   private redPrincess1: Entity | undefined;
   private redPrincessCount = 0;
   private lastAcquiredInRange = false;
-  private denseTieIdx = emptyInts;
-  private denseTieScore = emptyCoordinates;
   private entityTeamSlot = emptyInts;
   private sepUnits: Entity[] = [];
   private sepGround: Entity[] = [];
@@ -1763,8 +1761,6 @@ export class Battle {
   }
   private endStepIndex() {
     this.stepActive = false;
-    this.blueIndex.colBuilt = false;
-    this.redIndex.colBuilt = false;
     if (this.events.length > 160) trimHead(this.events, 160);
     if (this.audioEvents.length > 256) trimHead(this.audioEvents, 256);
     if (this.stepHasDeaths) {
@@ -2626,27 +2622,27 @@ export class Battle {
       if (this.stepPositionsDirty) this.refreshStepPositions();
       const isBlue = e.team === "blue";
       const candidates = isBlue ? this.redEntities : this.blueEntities;
+      const index = isBlue ? this.redIndex : this.blueIndex;
       const len = candidates.length;
       if (len >= 16) {
         target = this.acquireTargetDense(
-          e, meta, sight, isBlue, hitsAir, isMortar,
+          e, meta, sight, isBlue, hitsAir, isMortar, index, candidates,
         );
       } else if (len > 0) {
         const ex = e.x,
           ey = e.y;
-        const maxReach =
-          sight + (isBlue ? this.redIndex.maxRadius : this.blueIndex.maxRadius) + 2 + 1e-6;
-        const minX = isBlue ? this.redIndex.minX : this.blueIndex.minX;
-        const maxX = isBlue ? this.redIndex.maxX : this.blueIndex.maxX;
-        const minY = isBlue ? this.redIndex.minY : this.blueIndex.minY;
-        const maxY = isBlue ? this.redIndex.maxY : this.blueIndex.maxY;
+        const maxReach = sight + index.maxRadius + 2 + 1e-6;
+        const minX = index.minX;
+        const maxX = index.maxX;
+        const minY = index.minY;
+        const maxY = index.maxY;
         const minDx = ex < minX ? minX - ex : ex > maxX ? ex - maxX : 0;
         const minDy = ey < minY ? minY - ey : ey > maxY ? ey - maxY : 0;
         if (minDx * minDx + minDy * minDy <= maxReach * maxReach) {
-          const xs = isBlue ? this.redIndex.x : this.blueIndex.x;
-          const ys = isBlue ? this.redIndex.y : this.blueIndex.y;
-          const rs = isBlue ? this.redIndex.radius : this.blueIndex.radius;
-          const flags = isBlue ? this.redIndex.flags : this.blueIndex.flags;
+          const xs = index.x;
+          const ys = index.y;
+          const rs = index.radius;
+          const flags = index.flags;
           const hasBurrow = this.stepHasBurrow;
           const minimum = isMortar ? (e.minimumRange ?? 0) : 0;
           const zeroRadiusFactor = e.rangeRadiusFactor === 0;
@@ -2671,17 +2667,17 @@ export class Battle {
             if (dx2 >= nearbyDistance) continue;
             const dyU = dy * 1000;
             const nearbyScore = dx2 + dyU * dyU;
-            if (nearbyScore - nearbyDistance >= -1e-4) continue;
+            if (nearbyScore - nearbyDistance >= -SCORE_EPSILON) continue;
             const cr = rs[i];
             const reach = sight + cr + ((f & 2) !== 0 ? 2 : 0);
             const reachU = reach * 1000;
-            if (nearbyScore - reachU * reachU > 1e-4) continue;
+            if (nearbyScore - reachU * reachU > SCORE_EPSILON) continue;
             if (minimum > 0) {
               const inner = zeroRadiusFactor
                 ? minimum
                 : Math.abs(minimum + ownAttackRadius - cr);
               const innerU = inner * 1000;
-              if (nearbyScore - innerU * innerU < -1e-4) continue;
+              if (nearbyScore - innerU * innerU < -SCORE_EPSILON) continue;
             }
             const behind = isBlue ? dy : -dy;
             if (rear > 0 && behind > Math.max(0, reach - rear) + 1e-9) continue;
@@ -2711,37 +2707,14 @@ export class Battle {
           }
         }
       }
-      if (!target && e.kind === "troop") {
-        const destination = isBlue
-          ? this.redPrincessCount <= 2
-            ? distantTargetFromTowers(
-                e,
-                this.redKing,
-                this.redPrincess0,
-                this.redPrincess1,
-              )
-            : distantTarget(e, this.redTowers)
-          : this.bluePrincessCount <= 2
-            ? distantTargetFromTowers(
-                e,
-                this.blueKing,
-                this.bluePrincess0,
-                this.bluePrincess1,
-              )
-            : distantTarget(e, this.blueTowers);
-        if (destination && destination.hp > 0) target = destination;
-      }
+      if (!target && e.kind === "troop") target = this.destination(e);
     } else {
       target = this.acquireTargetFallback(
         e,
-        meta,
         sight,
         hitsAir,
         buildingsOnly,
         isMortar,
-        usePrimaryScore,
-        usePrimaryGeometry,
-        useDistantTargets,
       );
     }
     e.target = target?.id ?? null;
@@ -2754,12 +2727,12 @@ export class Battle {
     isBlue: boolean,
     hitsAir: boolean,
     isMortar: boolean,
+    index: TeamSpatialIndex,
+    candidates: Entity[],
   ): Entity | undefined {
     const ex = e.x,
       ey = e.y;
-    const index = isBlue ? this.redIndex : this.blueIndex;
-    const maxReach =
-      sight + index.maxRadius + 2 + 1e-6;
+    const maxReach = sight + index.maxRadius + 2 + 1e-6;
     const minX = index.minX;
     const maxX = index.maxX;
     const minY = index.minY;
@@ -2767,7 +2740,6 @@ export class Battle {
     const minDx = ex < minX ? minX - ex : ex > maxX ? ex - maxX : 0;
     const minDy = ey < minY ? minY - ey : ey > maxY ? ey - maxY : 0;
     if (minDx * minDx + minDy * minDy > maxReach * maxReach) return undefined;
-    const candidates = isBlue ? this.redEntities : this.blueEntities;
     if (!index.colBuilt) index.buildColumns(candidates.length);
     const occCount = index.colOccCount;
     if (occCount === 0) return undefined;
@@ -2778,7 +2750,6 @@ export class Battle {
     const colR = index.colR;
     const colFlags = index.colFlags;
     const colSlot = index.colSlot;
-    const len = candidates.length;
     const hasBurrow = this.stepHasBurrow;
     const minimum = isMortar ? (e.minimumRange ?? 0) : 0;
     const zeroRadiusFactor = e.rangeRadiusFactor === 0;
@@ -2815,13 +2786,10 @@ export class Battle {
     const minDySqU = minDyU * minDyU;
     const maxReachU = maxReach * 1000;
     const maxReachSqU = maxReachU * maxReachU;
-    const tieBand = len * 1e-4;
     let bestIdx = -1;
     let bestScore = Infinity;
-    let bestLimit = maxReachSqU + 1e-4;
-    let tieCount = 0;
-    let tieIdx = this.denseTieIdx;
-    let tieScore = this.denseTieScore;
+    let bestLimit = maxReachSqU + SCORE_EPSILON;
+    let ambiguous = false;
     for (;;) {
       let curCol: number;
       let curDx: number;
@@ -2891,19 +2859,19 @@ export class Battle {
           if (sc > sightSq) {
             const reach = sight + colR[k] + ((f & 2) !== 0 ? 2 : 0);
             const reachU = reach * 1000;
-            if (sc - reachU * reachU > 1e-4) continue;
+            if (sc - reachU * reachU > SCORE_EPSILON) continue;
           }
         } else {
           const cr = colR[k];
           const reach = sight + cr + ((f & 2) !== 0 ? 2 : 0);
           const reachU = reach * 1000;
-          if (sc - reachU * reachU > 1e-4) continue;
+          if (sc - reachU * reachU > SCORE_EPSILON) continue;
           if (minimum > 0) {
             const inner = zeroRadiusFactor
               ? minimum
               : Math.abs(minimum + ownAttackRadius - cr);
             const innerU = inner * 1000;
-            if (sc - innerU * innerU < -1e-4) continue;
+            if (sc - innerU * innerU < -SCORE_EPSILON) continue;
           }
           const behind = isBlue ? dy : -dy;
           if (rear > 0 && behind > Math.max(0, reach - rear) + 1e-9) continue;
@@ -2928,76 +2896,32 @@ export class Battle {
           )
             continue;
         }
-        const slot = colSlot[k];
-        if (bestIdx < 0 || sc < bestScore - tieBand) {
-          bestIdx = slot;
+        if (sc < bestScore) {
+          ambiguous = bestScore - sc <= SCORE_EPSILON;
+          bestIdx = colSlot[k];
           bestScore = sc;
-          bestLimit = sc + tieBand;
-          tieCount = 0;
-        } else {
-          if (tieCount === 0) {
-            if (!tieIdx.length) {
-              this.denseTieIdx = tieIdx = new Int32Array(8);
-              this.denseTieScore = tieScore = new Float64Array(8);
-            }
-            tieIdx[0] = bestIdx;
-            tieScore[0] = bestScore;
-            tieCount = 1;
-          }
-          if (tieCount >= tieIdx.length) {
-            const cap = tieIdx.length * 2;
-            const ni = new Int32Array(cap);
-            const ns = new Float64Array(cap);
-            ni.set(tieIdx);
-            ns.set(tieScore);
-            this.denseTieIdx = tieIdx = ni;
-            this.denseTieScore = tieScore = ns;
-          }
-          tieIdx[tieCount] = slot;
-          tieScore[tieCount] = sc;
-          tieCount++;
-          if (sc < bestScore) {
-            bestScore = sc;
-            bestLimit = sc + tieBand;
-          }
+          bestLimit = sc + SCORE_EPSILON;
+        } else if (sc - bestScore <= SCORE_EPSILON) {
+          ambiguous = true;
         }
       }
     }
-    if (tieCount === 0) return bestIdx >= 0 ? candidates[bestIdx] : undefined;
-    // Resolve exact ascending-index stable-sort tie-breaking over near-ties.
-    for (let a = 1; a < tieCount; a++) {
-      const kIdx = tieIdx[a];
-      const kScore = tieScore[a];
-      let b = a - 1;
-      while (b >= 0 && tieIdx[b] > kIdx) {
-        tieIdx[b + 1] = tieIdx[b];
-        tieScore[b + 1] = tieScore[b];
-        b--;
-      }
-      tieIdx[b + 1] = kIdx;
-      tieScore[b + 1] = kScore;
-    }
-    let winIdx = tieIdx[0];
-    let winScore = tieScore[0];
-    for (let t = 1; t < tieCount; t++) {
-      if (tieScore[t] - winScore < -1e-4) {
-        winIdx = tieIdx[t];
-        winScore = tieScore[t];
-      }
-    }
-    return candidates[winIdx];
+    // Near-equality is non-transitive. Only a contested minimum needs the
+    // original roster order, so avoid recording and sorting candidate ties.
+    if (ambiguous)
+      return this.acquireTargetFallback(e, sight, hitsAir, false, isMortar);
+    return bestIdx >= 0 ? candidates[bestIdx] : undefined;
   }
   private acquireTargetFallback(
     e: Entity,
-    meta: CardHotMeta | undefined,
     sight: number,
     hitsAir: boolean,
     buildingsOnly: boolean,
     isMortar: boolean,
-    usePrimaryScore: boolean,
-    usePrimaryGeometry: boolean,
-    useDistantTargets: boolean,
   ): Entity | undefined {
+    const usePrimaryScore = !!e.nativePrimaryScore;
+    const usePrimaryGeometry = !!e.nativePrimaryGeometry;
+    const useDistantTargets = !!e.nativeDistantTargets;
     const candidates = this.stepActive
       ? e.team === "blue"
         ? buildingsOnly
@@ -3007,224 +2931,85 @@ export class Battle {
           ? this.blueBuildings
           : this.blueEntities
       : this.entities;
-    const ex = e.x,
-      ey = e.y;
     let nearby: Entity | undefined;
     let nearbyDistance = Infinity;
     let structure: Entity | undefined;
     let structureDistance = Infinity;
-    if (usePrimaryScore && usePrimaryGeometry && useDistantTargets) {
-      const isBlue = e.team === "blue";
-      const hasBurrow = this.stepActive ? this.stepHasBurrow : true;
-      const hasScoreBias = this.stepActive ? this.stepHasScoreBias : true;
-      const minimum = isMortar ? (e.minimumRange ?? 0) : 0;
-      const zeroRadiusFactor = e.rangeRadiusFactor === 0;
-      const ownAttackRadius =
-        minimum > 0 && !zeroRadiusFactor
-          ? e.radius * (e.rangeRadiusFactor ?? 0.35)
-          : 0;
-      const rear = meta ? meta.rear : 0;
-      const side = meta ? meta.side : 0;
-      const maxReach =
-        sight +
-        (this.stepActive
-          ? isBlue
-            ? this.redIndex.maxRadius
-            : this.blueIndex.maxRadius
-          : 2) +
-        2 +
-        1e-6;
-      if (this.stepActive && !buildingsOnly) {
-        if (this.stepPositionsDirty) this.refreshStepPositions();
-        const xs = isBlue ? this.redIndex.x : this.blueIndex.x;
-        const ys = isBlue ? this.redIndex.y : this.blueIndex.y;
-        const rs = isBlue ? this.redIndex.radius : this.blueIndex.radius;
-        const flags = isBlue ? this.redIndex.flags : this.blueIndex.flags;
-        const len = candidates.length;
-        for (let i = 0; i < len; i++) {
-          const f = flags[i];
-          if (!hitsAir && (f & 1) !== 0) continue;
-          const dx = xs[i] - ex;
-          const dy = ys[i] - ey;
-          const dxU = dx * 1000;
-          const dyU = dy * 1000;
-          const candidate = candidates[i];
-          const raw = dxU * dxU + dyU * dyU - (candidate.targetScoreBias ?? 0);
-          const nearbyScore = raw > 0 ? raw : 0;
-          if (nearbyScore - nearbyDistance >= -1e-4) continue;
-          const cr = rs[i];
-          const reach = sight + cr + ((f & 2) !== 0 ? 2 : 0);
-          const reachU = reach * 1000;
-          if (nearbyScore - reachU * reachU > 1e-4) continue;
-          if (minimum > 0) {
-            const inner = zeroRadiusFactor
-              ? minimum
-              : Math.abs(minimum + ownAttackRadius - cr);
-            const innerU = inner * 1000;
-            if (nearbyScore - innerU * innerU < -1e-4) continue;
-          }
-          const behind = isBlue ? dy : -dy;
-          if (rear > 0 && behind > Math.max(0, reach - rear) + 1e-9) continue;
-          if (
-            side > 0 &&
-            (dx < 0 ? -dx : dx) > Math.max(0, reach - side) + 1e-9
-          )
-            continue;
-          if (
-            candidate.hp <= 0 ||
-            (hasBurrow && candidate.deploy <= 0 && candidate.burrow?.phase === "hidden") ||
-            (isMortar &&
-              distLt(
-                ex,
-                ey,
-                candidate.x,
-                candidate.y,
-                minimumAttackDistance(e, candidate, mortar.minimumRange),
-              ))
-          )
-            continue;
-          nearby = candidate;
-          nearbyDistance = nearbyScore;
-        }
-      } else {
-        const stepActive = this.stepActive;
-        for (let i = 0; i < candidates.length; i++) {
-          const candidate = candidates[i];
-          if (
-            candidate.hp <= 0 ||
-            (!stepActive &&
-              (candidate.team === e.team ||
-                (buildingsOnly && candidate.kind === "troop"))) ||
-            (!hitsAir && candidate.air) ||
-            (hasBurrow &&
-              candidate.deploy <= 0 &&
-              candidate.burrow?.phase === "hidden")
-          )
-            continue;
-          const cx = candidate.x;
-          const dx = cx - ex;
-          if (!hasScoreBias && (dx > maxReach || dx < -maxReach)) continue;
-          const cy = candidate.y;
-          const dy = cy - ey;
-          if (!hasScoreBias && (dy > maxReach || dy < -maxReach)) continue;
-          if (
-            isMortar &&
-            dist(e, candidate) <
-              minimumAttackDistance(e, candidate, mortar.minimumRange)
-          )
-            continue;
-          const dxU = (ex - cx) * 1000;
-          const dx2 = dxU * dxU;
-          if (!hasScoreBias && dx2 >= nearbyDistance) continue;
-          const dyU = (ey - cy) * 1000;
-          const raw = hasScoreBias
-            ? dx2 + dyU * dyU - (candidate.targetScoreBias ?? 0)
-            : dx2 + dyU * dyU;
-          const nearbyScore = raw > 0 ? raw : 0;
-          // Strictly smaller keeps the first entity on ties, matching stable sort.
-          if (nearbyScore - nearbyDistance >= -1e-4) continue;
-          const extra = candidate.kind === "tower" ? 2 : 0;
-          const reach = sight + candidate.radius + extra;
-          const reachSq = (reach * 1000) ** 2;
-          if (nearbyScore - reachSq > 1e-4) continue;
-          if (minimum > 0) {
-            const inner = zeroRadiusFactor
-              ? minimum
-              : Math.abs(minimum + ownAttackRadius - candidate.radius);
-            if (nearbyScore - (inner * 1000) ** 2 < -1e-4) continue;
-          }
-          const behind = isBlue ? dy : -dy;
-          if (rear > 0 && behind > Math.max(0, reach - rear) + 1e-9) continue;
-          if (
-            side > 0 &&
-            (dx < 0 ? -dx : dx) > Math.max(0, reach - side) + 1e-9
-          )
-            continue;
-          nearby = candidate;
-          nearbyDistance = nearbyScore;
-        }
+    // Older rules use distance for sight, ranking or distant structures.
+    const needsDistance = !usePrimaryScore || !usePrimaryGeometry || !useDistantTargets;
+    const ownAttackRadius = usePrimaryGeometry ? attackRadius(e) : 0;
+    const profile = usePrimaryGeometry ? primaryViewerProfile(e, this.rulesVersion) : undefined;
+    for (let i = 0; i < candidates.length; i++) {
+      const candidate = candidates[i];
+      if (
+        candidate.hp <= 0 ||
+        (candidate.deploy <= 0 && candidate.burrow?.phase === "hidden") ||
+        candidate.team === e.team ||
+        (candidate.air && !hitsAir) ||
+        (buildingsOnly && candidate.kind === "troop") ||
+        (isMortar &&
+          dist(e, candidate) <
+            minimumAttackDistance(e, candidate, mortar.minimumRange))
+      )
+        continue;
+      const distance = needsDistance ? dist(e, candidate) : 0;
+      const edgeDistance = distance - candidate.radius;
+      const nearbyScore = usePrimaryScore ? primaryTargetScore(e, candidate) : edgeDistance;
+      // Strictly smaller keeps the first entity on ties, matching stable sort.
+      if (
+        comparePrimaryScores(e, nearbyScore, nearbyDistance) < 0 &&
+        (usePrimaryGeometry
+          ? primaryCandidateVisibleWithScore(
+              e,
+              candidate,
+              sight,
+              profile,
+              nearbyScore,
+              ownAttackRadius,
+            )
+          : distance <= sight + candidate.radius)
+      ) {
+        nearby = candidate;
+        nearbyDistance = nearbyScore;
       }
-    } else {
-      const ownAttackRadius = usePrimaryGeometry ? attackRadius(e) : 0;
-      const profile = usePrimaryGeometry ? primaryViewerProfile(e, this.rulesVersion) : undefined;
-      for (let i = 0; i < candidates.length; i++) {
-        const candidate = candidates[i];
-        if (
-          candidate.hp <= 0 ||
-          (candidate.deploy <= 0 && candidate.burrow?.phase === "hidden") ||
-          candidate.team === e.team ||
-          (candidate.air && !hitsAir) ||
-          (buildingsOnly && candidate.kind === "troop") ||
-          (isMortar &&
-            dist(e, candidate) <
-              minimumAttackDistance(e, candidate, mortar.minimumRange))
-        )
-          continue;
-        const distance = dist(e, candidate);
-        const edgeDistance = distance - candidate.radius;
-        const nearbyScore = usePrimaryScore
-          ? primaryTargetScore(e, candidate)
-          : edgeDistance;
-        // Strictly smaller keeps the first entity on ties, matching stable sort.
-        if (
-          comparePrimaryScores(e, nearbyScore, nearbyDistance) < 0 &&
-          (usePrimaryGeometry
-            ? primaryCandidateVisibleWithScore(
-                e,
-                candidate,
-                sight,
-                profile,
-                usePrimaryScore
-                  ? nearbyScore
-                  : primaryTargetScore(e, candidate),
-                ownAttackRadius,
-              )
-            : distance <= sight + candidate.radius)
-        ) {
-          nearby = candidate;
-          nearbyDistance = nearbyScore;
-        }
-        if (
-          !useDistantTargets &&
-          e.kind === "troop" &&
-          candidate.kind !== "troop" &&
-          edgeDistance < structureDistance
-        ) {
-          structure = candidate;
-          structureDistance = edgeDistance;
-        }
+      if (
+        !useDistantTargets &&
+        e.kind === "troop" &&
+        candidate.kind !== "troop" &&
+        edgeDistance < structureDistance
+      ) {
+        structure = candidate;
+        structureDistance = edgeDistance;
       }
     }
-    let target = nearby;
-    if (!target) {
-      if (useDistantTargets && e.kind === "troop") {
-        if (this.stepActive) {
-          const destination =
-            e.team === "blue"
-              ? this.redPrincessCount <= 2
-                ? distantTargetFromTowers(
-                    e,
-                    this.redKing,
-                    this.redPrincess0,
-                    this.redPrincess1,
-                  )
-                : distantTarget(e, this.redTowers)
-              : this.bluePrincessCount <= 2
-                ? distantTargetFromTowers(
-                    e,
-                    this.blueKing,
-                    this.bluePrincess0,
-                    this.bluePrincess1,
-                  )
-                : distantTarget(e, this.blueTowers);
-          if (destination && destination.hp > 0) target = destination;
-        } else {
-          const destination = distantTarget(e, this.entities);
-          if (destination && destination.hp > 0) target = destination;
-        }
-      } else target = structure;
+    if (nearby) return nearby;
+    if (useDistantTargets && e.kind === "troop") return this.destination(e);
+    return structure;
+  }
+  private destination(e: Entity) {
+    if (!this.stepActive) {
+      const tower = distantTarget(e, this.entities);
+      return tower && tower.hp > 0 ? tower : undefined;
     }
-    return target;
+    const destination =
+      e.team === "blue"
+        ? this.redPrincessCount <= 2
+          ? distantTargetFromTowers(
+              e,
+              this.redKing,
+              this.redPrincess0,
+              this.redPrincess1,
+            )
+          : distantTarget(e, this.redTowers)
+        : this.bluePrincessCount <= 2
+          ? distantTargetFromTowers(
+              e,
+              this.blueKing,
+              this.bluePrincess0,
+              this.bluePrincess1,
+            )
+          : distantTarget(e, this.blueTowers);
+    return destination && destination.hp > 0 ? destination : undefined;
   }
   private cancelAttack(e: Entity) {
     this.cancelAudio(e);

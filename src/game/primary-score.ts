@@ -14,6 +14,8 @@ export function primaryTargetScore(actor: Actor, target: Target) {
   return Math.max(0, dx * dx + dy * dy - (target.targetScoreBias ?? 0));
 }
 
+export const SCORE_EPSILON = 1e-4;
+
 /** Below one native squared-distance unit, absorb coordinate translation's
  * floating-point noise so exact source-score ties retain collection order. */
 export function comparePrimaryScores(
@@ -22,7 +24,7 @@ export function comparePrimaryScores(
   right: number,
 ) {
   const difference = left - right;
-  return actor.nativePrimaryScore && Math.abs(difference) <= 1e-4
+  return actor.nativePrimaryScore && Math.abs(difference) <= SCORE_EPSILON
     ? 0
     : difference;
 }
