@@ -1,5 +1,6 @@
 import { CARD_MAP, type CardId } from "../../src/game/cards";
 import { test, expect } from "@playwright/test";
+import { waitForOpening } from "./battle-ready";
 import { waitForMatchArt } from "./native-assets";
 
 test("native deployment formations and invalid placement feedback work through the hand", async ({
@@ -30,16 +31,12 @@ test("native deployment formations and invalid placement feedback work through t
   await page.goto("/");
   await waitForMatchArt(page);
   await page.locator("#battle-button").click();
-  const group = page
-    .locator("#hand .game-card")
-    .filter({
-      has: page.locator(
-        'img[alt="Archers"],img[alt="Goblins"],img[alt="Spear Goblins"],img[alt="Skeletons"],img[alt="Skeleton Army"],img[alt="Minions"]',
-      ),
-    })
-    .first();
-  const slot = Number(await group.getAttribute("data-slot"));
-  const card = await page.evaluate(slot => (window as any).__arena.state.hand[slot], slot) as CardId;
+  await waitForOpening(page);
+  // Locate the dealt group by card ID even when native SVGs need no fallback image.
+  const hand = await page.evaluate(() => (window as any).__arena.state.hand as CardId[]);
+  const card = hand.find(id => CARD_MAP[id].count > 1)!;
+  expect(card).toBeDefined();
+  const group = page.locator(`#hand [data-native-card="${card}"]`);
   const expected = CARD_MAP[card].count;
   await group.click();
   const friendly = await page.evaluate(() =>

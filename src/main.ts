@@ -4796,11 +4796,17 @@ document.addEventListener("pointermove", (e) => {
     nativeCards.draw(dragCardEl);
   }
   if (!dragging) return;
-  hover = arena.point(e.clientX, e.clientY);
-  const onBoard = !!hover && hover.x >= 0 && hover.x <= 18 && hover.y >= 0 && hover.y <= 32;
+  const point = arena.point(e.clientX, e.clientY);
+  const onBoard = !!point && point.x >= 0 && point.x <= 18 && point.y >= 0 && point.y <= 32;
   dragCardEl.classList.toggle("hidden", onBoard);
-  if (!onBoard) dragCardEl.style.transform =
-    `translate(${e.clientX}px,${e.clientY - 45}px) translate(-50%,-50%)`;
+  if (!onBoard) {
+    dragCardEl.style.transform =
+      `translate(${e.clientX}px,${e.clientY - 45}px) translate(-50%,-50%)`;
+    // Clear the board preview once when returning to the hand. Further
+    // movement over the tray only moves the floating card.
+    if (!hover) return;
+  }
+  hover = onBoard ? point : null;
   refreshPlacement();
 });
 document.addEventListener("pointerup", (e) => {

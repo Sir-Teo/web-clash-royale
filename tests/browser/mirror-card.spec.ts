@@ -103,12 +103,19 @@ test("Mirror shows its changing cost and repeats a troop on desktop and phone", 
   await page.mouse.move(box.x + box.width / 2, page.viewportSize()!.height - 4);
   const floating = page.locator("#drag-card");
   await expect(floating).toBeVisible();
+  const feedback = page.locator(".placement-feedback");
+  await expect(feedback).toBeHidden();
   await expect(floating.locator(".native-card-art text")).toContainText("2");
   await expect(floating.locator(".mirror-reflection")).toHaveAttribute("href", /portrait-skeletons\.webp$/);
   await page.screenshot({ path: info.outputPath("mirror-drag.png") });
   const point = await page.evaluate(() => (window as any).__arena.project(5, 22));
   await page.mouse.move(point.x, point.y);
   await expect(floating).toBeHidden();
+  await expect(feedback).toContainText("Level 12");
+  await page.mouse.move(box.x + box.width / 2, page.viewportSize()!.height - 4);
+  await expect(floating).toBeVisible();
+  await expect(feedback).toBeHidden();
+  await page.mouse.move(point.x, point.y);
   await page.mouse.up();
   // The opponent can kill the originals while the selected card is captured.
   // Verify all three new level-12 bodies independently of both armies' totals.
