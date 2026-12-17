@@ -124,6 +124,33 @@ export class Arena {
   readonly scene = new T.Scene();
   readonly camera: T.OrthographicCamera;
   private root = new T.Group();
+  // A team rim keeps the additional APK portraits legible at battle scale.
+  // Share materials across copies, including swarms, split troops and replays.
+  private readonly portraitMaterials = new Map<string, T.MeshBasicMaterial>();
+  private portraitBody(e: Entity, portrait: string) {
+    let material = this.portraitMaterials.get(portrait);
+    if (!material) {
+      const map = new T.TextureLoader().load(
+        `${import.meta.env.BASE_URL}assets/ui/cards/portrait-${portrait}.webp`,
+      );
+      map.colorSpace = T.SRGBColorSpace;
+      map.repeat.set(0.94, 0.74);
+      map.offset.set(0.03, 0.13);
+      material = new T.MeshBasicMaterial({ map, toneMapped: false });
+      this.portraitMaterials.set(portrait, material);
+    }
+    const radius = e.kind === "building" ? 1.08 : Math.max(0.56, e.radius * 1.32);
+    const face = new T.Mesh(new T.CircleGeometry(radius, 32), material);
+    face.position.y = radius * 0.8;
+    const key = "rim-" + e.team;
+    let rim = this.portraitMaterials.get(key);
+    if (!rim) {
+      rim = new T.MeshBasicMaterial({ color: e.team === "blue" ? 0x39b7ff : 0xff4455, toneMapped: false });
+      this.portraitMaterials.set(key, rim);
+    }
+    face.add(new T.Mesh(new T.RingGeometry(radius * 0.99, radius + 0.095, 32), rim));
+    return face;
+  }
   private units = new Map<number, Visual>();
   private unitArr: (Visual | undefined)[] = [];
   private visualList: Visual[] = [];
@@ -1950,6 +1977,11 @@ export class Arena {
             }),
           );
           object.add(art);
+        } else if (e.kind !== "tower" && e.card !== "tower" && CARD_MAP[e.card].portrait &&
+            e.card !== "heal" && e.card !== "furnace" && e.card !== "three-musketeers") {
+          object = new T.Group();
+          art = this.portraitBody(e, CARD_MAP[e.card].portrait!);
+          object.add(art);
         } else if (e.kind === "tower") object = towerModel(e.team, !!e.king);
         else if (e.kind === "building")
           object = buildingModel(e.card as CardId, e.team);
@@ -2956,6 +2988,10 @@ export class Arena {
       const cq = this.camera.quaternion;
       if (q.x !== cq.x || q.y !== cq.y || q.z !== cq.z || q.w !== cq.w)
         q.copy(cq);
+      if (e.kind !== "tower") {
+        const pulse = e.attack > 0 ? Math.sin(e.attack / e.interval * Math.PI) * 0.13 : 0;
+        v.art.scale.setScalar((1 + pulse) * (e.deploy > 0 ? Math.max(0.2, 1 - e.deploy) : 1));
+      }
       v.art.renderOrder = 1;
     }
     if (v.nativeHealth) {
@@ -3106,6 +3142,11 @@ export class Arena {
     this.observer.disconnect();
     this.spriteBatcher.clear();
     this.groundBatcher.clear();
+    for (const material of this.portraitMaterials.values()) {
+      material.map?.dispose();
+      material.dispose();
+    }
+    this.portraitMaterials.clear();
     this.shadowGeometry.dispose();
     this.ringGeometry.dispose();
     this.shadowMaterial.dispose();

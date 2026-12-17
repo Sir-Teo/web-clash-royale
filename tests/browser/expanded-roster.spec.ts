@@ -1,0 +1,61 @@
+import { waitForOpening } from "./battle-ready";
+import { test, expect } from "@playwright/test";
+import { EXTRA_CARDS } from "../../src/game/extra-card-ids";
+
+test("additional APK cards have portraits and can enter practice", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.addInitScript(() => localStorage.setItem("browser-royale.profile.v1",
+    JSON.stringify({ version: 1, seenTutorial: true, sound: false, music: false })));
+  await page.goto("/");
+  await page.locator('[data-nav="cards"]').click();
+  await expect(page.locator("#collection-grid .native-card-ready")).toHaveCount(124, { timeout: 30000 });
+  for (const id of EXTRA_CARDS) {
+    const card = page.locator(`[data-collection="${id}"]`);
+    expect(await card.innerHTML()).toContain(`portrait-${id}.webp`);
+  }
+  await page.locator("#card-search").fill("Goblin");
+  await page.locator('[data-collection="goblin-cage"]').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath("collection.jpg") });
+  await page.locator('[data-collection="goblin-cage"]').click();
+  await page.locator("#try-card-practice").click();
+  await page.locator("[data-trial-slot]").first().click();
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.locator("#start-practice").click();
+  await expect(page.getByRole("button", {name: "Pause battle", exact: true})).toBeVisible();
+  await waitForOpening(page);
+  await page.locator('#hand [data-native-card="goblin-cage"]').click({timeout: 5000});
+  const point = await page.evaluate(() => (window as any).__arena.project(9, 22));
+  await page.mouse.click(point.x, point.y);
+  await page.waitForFunction(() => (window as any).__arena.state.units.some((u: any) => u.card === "goblin-cage"), null, {timeout: 5000});
+  await page.waitForFunction(() => (window as any).__arena.state.units.some((u: any) => u.card === "goblin-cage" && u.hp < 780));
+  await page.screenshot({ path: test.info().outputPath("practice.jpg") });
+  expect(errors).toEqual([]);
+});
+
+test("a Champion ability spends elixir without replacing a hand slot", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("browser-royale.profile.v1", JSON.stringify({
+    version: 1, seenTutorial: true, sound: false, music: false,
+    deck: ["monk", "archer-queen", "skeleton-king", "little-prince", "barbarian-king", "mighty-miner", "golden-knight", "boss-bandit"],
+  })));
+  await page.goto("/");
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.locator("#battle-button").click();
+  await waitForOpening(page);
+  const state = () => page.evaluate(() => (window as any).__arena.state);
+  const hand: string[] = (await state()).hand;
+  const slot = hand.findIndex(x => ["monk", "archer-queen", "skeleton-king", "little-prince", "mighty-miner"].includes(x));
+  expect(slot).toBeGreaterThanOrEqual(0);
+  await page.locator(`#hand [data-slot="${slot}"]`).click();
+  const point = await page.evaluate(() => (window as any).__arena.project(9, 22));
+  await page.mouse.click(point.x, point.y);
+  const activate = page.locator(`[data-ability="${hand[slot]}"]`);
+  await expect(activate).toBeEnabled({ timeout: 12000 });
+  await page.screenshot({ path: test.info().outputPath("ability.jpg") });
+  const before = await state();
+  await activate.click();
+  await expect(activate).toHaveCount(0);
+  const after = await state();
+  expect(after.hand).toEqual(before.hand);
+  expect(after.elixir).toBeLessThan(before.elixir);
+});
