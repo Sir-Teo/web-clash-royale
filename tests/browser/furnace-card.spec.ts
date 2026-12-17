@@ -1,6 +1,6 @@
 import { waitForOpening } from "./battle-ready";
 import { decodeAudioFiles, observeCombatAudio, playedCombatAudio } from "./audio-helpers";
-import sounds from "../../src/game/apk-audio.json" with { type: "json" };
+import audioManifest from "../../reference/client/apk-audio-manifest.json" with { type: "json" };
 import { test, expect } from "@playwright/test";
 import { CARDS, STARTER_DECK } from "../../src/game/cards";
 import { archivedBuildings, expectedEffects, waitForMatchArt } from "./native-assets";
@@ -83,8 +83,8 @@ test("Furnace can be selected and placed by touch or mouse", async ({ page }, in
 
 test("the imported sound bank samples decode in Web Audio", async ({ page }) => {
   await page.goto("/");
-  const files = Object.values(sounds).flatMap(bank => Object.values(bank).flat());
+  const files = Object.keys(audioManifest.samples);
   const decoded = await decodeAudioFiles(page, files.map(name => "/assets/audio/" + name + ".ogg"));
-  expect(decoded).toHaveLength(17);
+  expect(decoded).toHaveLength(files.length);
   for (const sample of decoded) expect(sample.duration).toBeGreaterThan(0.1);
 });

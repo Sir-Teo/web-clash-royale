@@ -25,13 +25,16 @@ test("a cold lobby fetches just the starter deck and towers, then expands for th
   ];
   expect(bodies()).toEqual(starter);
   expect(requests.filter(file => /^(animations|buildings)\//.test(file))).toHaveLength(16);
-  await page.evaluate(() => {
-    const random = Math.random;
-    Math.random = () => 42 / 2147483646;
-    try { document.querySelector<HTMLButtonElement>("#battle-button")!.click(); }
-    finally { Math.random = random; }
-  });
-  await expect.poll(() => page.evaluate(() => (window as any).__arena.state.seed)).toBe(43);
+  // Cold launches choose the seed after the opponent module finishes loading.
+  const random = await page.evaluateHandle(() => Math.random);
+  try {
+    await page.evaluate(() => { Math.random = () => 42 / 2147483646; });
+    await page.locator("#battle-button").click();
+    await expect.poll(() => page.evaluate(() => (window as any).__arena.state.seed)).toBe(43);
+  } finally {
+    await page.evaluate(original => { Math.random = original; }, random);
+    await random.dispose();
+  }
   await waitForMatchArt(page);
   await expect.poll(() => page.evaluate(() => (window as any).__arena.state.matchArt.coreReady)).toBe(true);
   expect(bodies()).toEqual([...starter, "animations/bats.json", "animations/electro-wizard.json",
