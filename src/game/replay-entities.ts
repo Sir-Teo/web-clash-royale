@@ -1,11 +1,4 @@
 import type { Entity } from "./battle-core";
-import {
-  ARCHIVED_CARD_MAP as CARD_MAP,
-  LEGACY_BALLOON_STATS,
-  LEGACY_BUILDING_STATS,
-  LEGACY_CARD_STATS,
-  LEGACY_CARD_VITALS,
-} from "./cards";
 import goblinHut from "./goblin-hut-data.json" with { type: "json" };
 import tombstone from "./tombstone-data.json" with { type: "json" };
 import furnace from "./furnace-data.json" with { type: "json" };
@@ -61,7 +54,7 @@ const initialDelay: Record<string, number> = {
 };
 
 /** Project a freshly constructed entity into a pre-64 recording, before registration. */
-export function replayEntity(source: Entity, version: number): Entity {
+export function replayEntity(source: Entity, version: number, count = 1): Entity {
   const fields: Partial<Record<keyof Entity, unknown>> = {};
   for (const name in source) {
     const key = name as keyof Entity;
@@ -79,41 +72,13 @@ export function replayEntity(source: Entity, version: number): Entity {
   }
   if (version < 21 && source.spawnIndex !== undefined)
     e.spawnTimer = initialDelay[id] ?? 4;
-  if (version < 7) {
-    const stats = LEGACY_CARD_STATS[id];
-    if (stats) {
-      e.range = stats.range;
-      e.speed = stats.speed;
-      e.interval = stats.interval;
-    }
-  }
-  if (version < 8) {
-    const stats = LEGACY_BUILDING_STATS[id];
-    if (stats) {
-      e.interval = stats.interval ?? e.interval;
-      e.lifetime = stats.lifetime ?? e.lifetime;
-    }
-  }
-  if (version < 9) {
-    const stats = LEGACY_CARD_VITALS[id];
-    if (!e.clone && stats?.hp !== undefined) e.hp = e.maxHp = stats.hp;
-    e.damage = stats?.damage ?? e.damage;
-  }
-  if (id === "balloon") {
-    if (version < 13) e.speed = LEGACY_CARD_STATS.balloon!.speed;
-    if (version < 10) {
-      e.damage = LEGACY_BALLOON_STATS.damage;
-      e.range = LEGACY_BALLOON_STATS.range;
-      e.interval = LEGACY_BALLOON_STATS.interval;
-    }
-  }
   if (version < 15) {
     e.radius =
       e.kind === "building"
         ? 0.8
         : e.hp > 3000
           ? 0.55
-          : CARD_MAP[id].count > 2
+          : count > 2
             ? 0.25
             : 0.37;
   }

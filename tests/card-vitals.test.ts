@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { csvRows } from "../scripts/lib/csv.mjs";
-import { ARCHIVED_CARD_MAP as CARD_MAP, LEGACY_CARD_VITALS } from "../src/game/cards";
+import { ARCHIVED_CARD_MAP as CARD_MAP, cardsForRules } from "../src/game/cards";
 import { Battle } from "../src/game/engine";
 import type { CardId } from "../src/game/cards";
 import type { Replay } from "../src/game/engine";
@@ -50,18 +50,30 @@ describe("source-normalized troop vitals", () => {
   });
 
   it("spawns version-9 values and retains version-8 health and damage in old replays", () => {
+    const legacy: Partial<Record<CardId, { hp?: number; damage?: number }>> = {
+      "mini-pekka": { hp: 1361 }, bomber: { hp: 332, damage: 222 },
+      "baby-dragon": { hp: 1152 }, prince: { hp: 1920 }, pekka: { hp: 3760 },
+      goblins: { damage: 120 }, "spear-goblins": { damage: 81 }, witch: { damage: 134 },
+      "goblin-gang": { damage: 120 },
+    };
     const base = new Battle({ seed: 97, ai: false });
     for (const version of [8, 9, 10, 11, 12, 13, 14, 15, 16] as const) {
       const battle = new Battle({
         replay: { ...base.exportReplay(), version } as Replay,
       });
+      expect(cardsForRules(version)["goblin-gang"].damage).toBe(
+        version >= 9 ? CARD_MAP["goblin-gang"].damage : legacy["goblin-gang"]!.damage,
+      );
       for (const id of ["mini-pekka", "bomber", "baby-dragon", "prince",
         "pekka", "goblins", "spear-goblins", "witch"] as CardId[]) {
         battle.players.blue.hand[0] = id;
         battle.players.blue.elixir = 10;
         expect(battle.play("blue", 0, 4, 22).ok, `${id} v${version}`).toBe(true);
         const unit = battle.entities.findLast((entity) => entity.card === id)!;
-        const stats = version >= 9 ? CARD_MAP[id] : LEGACY_CARD_VITALS[id]!;
+        const stats = version >= 9 ? CARD_MAP[id] : legacy[id]!;
+        expect(cardsForRules(version)[id]).toMatchObject({
+          hp: stats.hp ?? CARD_MAP[id].hp, damage: stats.damage ?? CARD_MAP[id].damage,
+        });
         expect(unit.hp).toBe(stats.hp ?? CARD_MAP[id].hp);
         expect(unit.maxHp).toBe(stats.hp ?? CARD_MAP[id].hp);
         expect(unit.damage).toBe(stats.damage ?? CARD_MAP[id].damage);

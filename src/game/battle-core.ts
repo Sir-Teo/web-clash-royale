@@ -1414,7 +1414,7 @@ export class Battle {
       if (meta.decayStep !== undefined) unit.decayStep = (hp / c.lifetime!) * STEP;
     }
     if (squadSlot !== undefined) unit.squadSlot = squadSlot;
-    this.addEntity(this.rulesVersion < 64 ? replayEntity(unit, this.rulesVersion) : unit);
+    this.addEntity(this.rulesVersion < 64 ? replayEntity(unit, this.rulesVersion, c.count) : unit);
     if (audio)
       this.emitAudio("spawn", team, id, entityId, undefined, { x, y });
   }

@@ -1065,47 +1065,8 @@ const originalCards: Card[] = [
     },
   ),
 ];
-type BasicStats = Pick<Card, "speed" | "range" | "interval">;
-const sourceStats = archivedStats as Record<string, BasicStats>;
-const sourceVitals = archivedVitals as Record<string, Partial<Pick<Card, "hp" | "damage">>>;
-const sourceSplash = archivedSplash as Record<string, number>;
-// Replay rules 1–6 retain the original curated stats. Rule 7 uses the
-// archive's movement, attack reach, and attack interval where directly mapped.
-export const LEGACY_CARD_STATS = Object.fromEntries(
-  originalCards.filter((card) => {
-    const source = sourceStats[card.id];
-    return source && (card.speed !== source.speed ||
-      card.range !== source.range || card.interval !== source.interval);
-  }).map(({ id, speed, range, interval }) => [id, { speed, range, interval }]),
-) as Partial<Record<CardId, BasicStats>>;
-// Version 8 corrects these two source-backed defenses. Older recordings
-// retain their original attack interval and Tesla lifetime.
-export const LEGACY_BUILDING_STATS: Partial<Record<CardId, Partial<Card>>> = {
-  cannon: { interval: 0.9 },
-  tesla: { interval: 1.2, lifetime: 30 },
-};
-// Earlier replays keep the curated values before the source-normalized
-// health and damage projection introduced in version 9.
-export const LEGACY_CARD_VITALS = Object.fromEntries(
-  originalCards.filter((card) => sourceVitals[card.id])
-    .map(({ id, hp, damage }) => [id, {
-      ...(sourceVitals[id].hp !== undefined ? { hp } : {}),
-      ...(sourceVitals[id].damage !== undefined ? { damage } : {}),
-    }]),
-) as Partial<Record<CardId, Partial<Pick<Card, "hp" | "damage">>>>;
-export const LEGACY_BALLOON_STATS = {
-  damage: 640,
-  range: 0.9,
-  interval: 2,
-} as const;
-const archivedCards: Card[] = originalCards.map((card) => ({
-  ...card,
-  ...sourceStats[card.id],
-  ...sourceVitals[card.id],
-  ...(sourceSplash[card.id] === undefined ? {} : { splash: sourceSplash[card.id] }),
-}));
-export const ARCHIVED_CARD_MAP = {
-  ...Object.fromEntries(archivedCards.map((c) => [c.id, c])),
+const earlyRoster = {
+  ...Object.fromEntries(originalCards.map((c) => [c.id, c])),
   // Spawned by Golem; never offered as a deck card.
   golemite: troop(
     "golemite",
@@ -1149,29 +1110,41 @@ const overrides: Partial<Record<CardId, Partial<Card>>> = {
   "goblin-gang": { ...apk.cards["goblin-gang"], radius: apk.radii["goblin-gang"] / 1000 },
   "skeleton-army": { ...apk.cards.skeletons, count: armyCount, cost: armyCost },
 };
-// The first rules used different prices, counts and splash radii. Apply
-// both migrations through the same table that powers the later releases.
-const earlyRoster = { ...ARCHIVED_CARD_MAP };
-for (const { id, splash } of originalCards) {
-  if (sourceSplash[id] !== undefined) earlyRoster[id] = { ...earlyRoster[id], splash };
-}
-const bomberAtSix = earlyRoster.bomber;
-earlyRoster.bomber = { ...bomberAtSix, cost: 2 };
-earlyRoster.goblins = { ...earlyRoster.goblins, count: 4, ...currentCopy.goblins };
-earlyRoster.skeletons = { ...earlyRoster.skeletons, count: 3, ...currentCopy.skeletons };
+// Keep each release's actual combat values in the roster selected by the
+// battle, so inspectors and forecasts see the same stats as deployed units.
+const { bomber, goblins, skeletons, cannon, tesla, balloon } = earlyRoster;
+earlyRoster.bomber = { ...bomber, cost: 2 };
+earlyRoster.goblins = { ...goblins, count: 4, ...currentCopy.goblins };
+earlyRoster.skeletons = { ...skeletons, count: 3, ...currentCopy.skeletons };
+earlyRoster.cannon = { ...cannon, interval: 0.9 };
+earlyRoster.tesla = { ...tesla, interval: 1.2, lifetime: 30 };
+earlyRoster.balloon = { ...balloon, damage: 640, range: 0.9, interval: 2 };
 const roster = rulesTable<CardId, Card>(earlyRoster);
-roster.set(6, "bomber", bomberAtSix);
-roster.set(6, "goblins", ARCHIVED_CARD_MAP.goblins);
-roster.set(6, "skeletons", ARCHIVED_CARD_MAP.skeletons);
-for (const id of Object.keys(sourceSplash) as CardId[]) roster.set(14, id, ARCHIVED_CARD_MAP[id]);
 export const CARD_MAP = roster.live;
 function replaceCard(version: number, card: Card) {
   roster.set(version, card.id, card);
 }
 
-for (const card of archivedCards) {
-  const stats = overrides[card.id], copy = currentCopy[card.id];
-  if (stats || copy) replaceCard(APK_CARD_RULES, { ...card, ...stats, ...copy });
+for (const card of [bomber, goblins, skeletons]) replaceCard(6, card);
+for (const id of Object.keys(archivedStats) as (keyof typeof archivedStats)[]) {
+  // Balloon adopted its bomb and movement stats separately in rules 10 and 13.
+  if (id === "balloon") continue;
+  const unit = CARD_MAP[id], stats = archivedStats[id];
+  if (unit.speed !== stats.speed || unit.range !== stats.range || unit.interval !== stats.interval)
+    replaceCard(7, { ...unit, ...stats });
+}
+replaceCard(8, cannon);
+replaceCard(8, tesla);
+updateBodies(9, archivedVitals);
+replaceCard(10, balloon);
+replaceCard(13, { ...balloon, ...archivedStats.balloon });
+for (const id of Object.keys(archivedSplash) as (keyof typeof archivedSplash)[])
+  replaceCard(14, { ...CARD_MAP[id], splash: archivedSplash[id] });
+
+export const ARCHIVED_CARD_MAP = { ...CARD_MAP };
+for (const { id } of originalCards) {
+  const stats = overrides[id], copy = currentCopy[id];
+  if (stats || copy) replaceCard(APK_CARD_RULES, { ...CARD_MAP[id], ...stats, ...copy });
 }
 const productionStats: Partial<Record<CardId, Partial<Card>>> = production.cards;
 const productionCopy: Partial<Record<CardId, string>> = {
@@ -1251,7 +1224,7 @@ updateBodies(WIZARD_RULES, {
     description: "Chills nearby enemies on arrival. His splash attacks slow movement, attacks and troop production." },
 });
 // Preserve collection order and exclude units that can only be summoned.
-export const CARDS = archivedCards.map(card => CARD_MAP[card.id]);
+export const CARDS = originalCards.map(card => CARD_MAP[card.id]);
 export const cardsForRules = roster.lookup();
 
 export const STARTER_DECK: CardId[] = [

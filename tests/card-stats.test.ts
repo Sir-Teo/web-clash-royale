@@ -2,7 +2,7 @@ import { CURRENT_RULES } from "../src/game/match-pacing";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { csvRows } from "../scripts/lib/csv.mjs";
-import { ARCHIVED_CARD_MAP, CARD_MAP, LEGACY_BUILDING_STATS, LEGACY_CARD_STATS } from "../src/game/cards";
+import { ARCHIVED_CARD_MAP, CARD_MAP, cardsForRules } from "../src/game/cards";
 import { Battle } from "../src/game/engine";
 import type { CardId, Card } from "../src/game/cards";
 import type { Replay } from "../src/game/engine";
@@ -39,7 +39,12 @@ describe("archived basic troop movement and attack stats", () => {
   });
 
   it("uses new stats in live matches while preserving the old combat values in v6 replays", () => {
-    const cards: CardId[] = ["knight", "archers", "giant", "goblins"];
+    const legacy = {
+      knight: { speed: 1, range: 0.75, interval: 1.2 },
+      archers: { speed: 1, range: 5, interval: 0.9 },
+      giant: { speed: 0.65, range: 0.8, interval: 1.5 },
+      goblins: { speed: 1.8, range: 0.55, interval: 1.1 },
+    };
     const original = new Battle({ seed: 43, ai: false });
     const previous = new Battle({ replay: {
       ...original.exportReplay(), version: 6,
@@ -47,12 +52,17 @@ describe("archived basic troop movement and attack stats", () => {
     expect(original.rulesVersion).toBe(CURRENT_RULES);
     expect(previous.rulesVersion).toBe(6);
     for (const battle of [original, previous]) {
-      for (const id of cards) {
+      for (const id of Object.keys(legacy) as (keyof typeof legacy)[]) {
         battle.players.blue.hand[0] = id;
         battle.players.blue.elixir = 10;
         expect(battle.play("blue", 0, 4, 22).ok, `${id} v${battle.rulesVersion}`).toBe(true);
         const unit = battle.entities.findLast((entity) => entity.card === id)!;
-        const stats = battle.rulesVersion >= 7 ? CARD_MAP[id] : LEGACY_CARD_STATS[id]!;
+        const stats = battle.rulesVersion >= 7 ? CARD_MAP[id] : legacy[id];
+        expect(cardsForRules(battle.rulesVersion)[id]).toMatchObject(stats);
+        expect(cardsForRules(7)[id]).toMatchObject({
+          speed: ARCHIVED_CARD_MAP[id].speed, range: ARCHIVED_CARD_MAP[id].range,
+          interval: ARCHIVED_CARD_MAP[id].interval,
+        });
         expect(unit, `${id} v${battle.rulesVersion}`).toMatchObject({
           speed: stats.speed, range: stats.range, interval: stats.interval,
         });
@@ -82,15 +92,18 @@ describe("archived basic troop movement and attack stats", () => {
       const battle = new Battle({
         replay: { ...base.exportReplay(), version } as Replay,
       });
-      for (const id of ["cannon", "tesla"] as CardId[]) {
+      for (const id of ["cannon", "tesla"] as const) {
         battle.players.blue.hand[0] = id;
         battle.players.blue.elixir = 10;
         expect(battle.play("blue", 0, id === "cannon" ? 4 : 7, 22).ok).toBe(true);
         const unit = battle.entities.find((entity) => entity.card === id)!;
-        const stats = version >= 8 ? ARCHIVED_CARD_MAP[id] : LEGACY_BUILDING_STATS[id]!;
+        const stats = version >= 8 ? ARCHIVED_CARD_MAP[id] : {
+          interval: id === "cannon" ? 0.9 : 1.2, lifetime: 30,
+        };
+        expect(cardsForRules(version)[id]).toMatchObject(stats);
         expect(unit.interval, `${id} v${version}`).toBe(stats.interval);
         expect(unit.lifetime, `${id} v${version}`).toBe(
-          stats.lifetime ?? ARCHIVED_CARD_MAP[id].lifetime,
+          stats.lifetime,
         );
       }
     }
