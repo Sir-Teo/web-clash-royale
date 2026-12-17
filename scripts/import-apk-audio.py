@@ -40,6 +40,7 @@ BANKS = {
         "summon": [FURNACE + "fire_spirit_spawn_01", FURNACE + "fire_spirit_spawn_02"],
         "death": ["npc_die_02"],
     },
+    "ui_battle_general": {"rate-change": ["60_sec_warn_02_v2"]},
     "heal_spirit": {"spawn": ["heal_spirit_deploy_vo_01_dl"]},
 }
 
@@ -47,7 +48,8 @@ BANKS = {
 def extract(pack):
     output, inputs, profiles, samples = {}, {}, {}, {}
     for bank, phases in BANKS.items():
-        path = f"soundbanks/card_rare_{bank}.bank"
+        filename = bank if bank == "ui_battle_general" else f"card_rare_{bank}"
+        path = f"soundbanks/{filename}.bank"
         raw = pack.read(path)
         inputs[path] = sha256(raw).hexdigest()
         soundbank = fsb5.FSB5(raw[raw.index(b"FSB5"):])

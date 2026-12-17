@@ -34,6 +34,11 @@
       "apk_npc_die_02"
     ]
   },
+  "ui-battle-general": {
+    "rate-change": [
+      "apk_60_sec_warn_02_v2"
+    ]
+  },
   "heal": {
     "spawn": [
       "apk_heal_spirit_deploy_vo_01_dl"

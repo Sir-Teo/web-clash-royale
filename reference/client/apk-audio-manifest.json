@@ -4,6 +4,7 @@
   "inputs": {
     "soundbanks/card_rare_three_musketeers.bank": "36e50b2fbc3fc0cf61b53b7a6cca041574852d8fa523bffb4d9eaa0511188b73",
     "soundbanks/card_rare_furnace.bank": "74cff855980ee8dda4806d51086c4ac5fd1fcba436039cc4e5968052d8377f68",
+    "soundbanks/ui_battle_general.bank": "45e3c1f7904e5acfdf99107f85f088f35691cbee5f9b3e865432284e3e58a84c",
     "soundbanks/card_rare_heal_spirit.bank": "13e25dcc53d4d7cab2780b4c6222d50cd8753ec30705160dc4fc21b07e198235"
   },
   "samples": {
@@ -111,6 +112,13 @@
       "frames": 61505,
       "channels": 1,
       "sha256": "7bbbe10854d59f091c98126ff14ac9c58c02d8f6e0b0cfdd5c96f853f70ff1ff"
+    },
+    "apk_60_sec_warn_02_v2": {
+      "bank": "ui_battle_general",
+      "sample": "60_sec_warn_02_v2",
+      "frames": 224940,
+      "channels": 2,
+      "sha256": "cfa57d712e4483699f269f82b4a4e248a6c1d92b96b346d1edca8d7c30cdffc7"
     },
     "apk_heal_spirit_deploy_vo_01_dl": {
       "bank": "heal_spirit",

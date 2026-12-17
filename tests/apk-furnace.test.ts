@@ -1,5 +1,6 @@
 import { combatAudioFiles, combatAudioPlan } from "../src/game/combat-audio";
 import { deathAudioFiles, deathAudioPlan } from "../src/game/death-audio";
+import packageAudio from "../src/game/apk-audio.json";
 import audio from "../reference/client/apk-audio-manifest.json";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -118,7 +119,7 @@ describe("17.456.261206 Furnace", () => {
 });
 
 it("uses the package bank for current audio and the hut mix only for old replays", () => {
-  const imported = [...combatAudioFiles("furnace"), ...deathAudioFiles("furnace"),
+  const imported = [...packageAudio["ui-battle-general"]["rate-change"], ...combatAudioFiles("furnace"), ...deathAudioFiles("furnace"),
     ...combatAudioFiles("heal"), ...combatAudioFiles("three-musketeers")].filter(file => file.startsWith("apk_"));
   expect(imported.sort()).toEqual(Object.keys(audio.samples).sort());
   for (const [file, sample] of Object.entries(audio.samples))

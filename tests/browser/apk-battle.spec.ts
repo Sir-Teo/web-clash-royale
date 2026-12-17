@@ -1,22 +1,23 @@
+import { observeCombatAudio, playedCombatAudio } from "./audio-helpers";
 import { CURRENT_RULES } from "../../src/game/match-pacing";
 import { expect, test, type Page } from "@playwright/test";
 import { STARTER_DECK } from "../../src/game/cards";
 
 test.use({ serviceWorkers: "block" });
 
-async function open(page: Page, history: unknown[] = []) {
-  await page.addInitScript((history) => {
+async function open(page: Page, history: unknown[] = [], sound = false) {
+  await page.addInitScript(({ history, sound }) => {
     localStorage.setItem(
       "browser-royale.profile.v1",
       JSON.stringify({
         version: 1,
         seenTutorial: true,
-        sound: false,
+        sound,
         music: false,
         history,
       }),
     );
-  }, history);
+  }, { history, sound });
   await page.goto("/");
   await page.waitForFunction(
     () => (window as any).__arena?.state.loadedElixir === 8,
@@ -71,6 +72,7 @@ for (const [mode, start, seconds, initialRate, overtime, finalRate] of [
       duration: 9000,
       actions: [],
     };
+    if (mode === "ramp") await observeCombatAudio(page);
     await open(page, [
       {
         id: 1,
@@ -80,13 +82,21 @@ for (const [mode, start, seconds, initialRate, overtime, finalRate] of [
         crowns: [0, 0],
         replay,
       },
-    ]);
+    ], mode === "ramp");
     await page.getByRole("button", { name: "Battle log", exact: true }).click();
     await page.locator('[data-replay="0"]').click();
     await page
       .getByRole("button", { name: "Pause replay", exact: true })
       .click();
     const seek = page.locator("#replay-seek");
+    const warnings = () => playedCombatAudio(page, ["/assets/audio/apk_60_sec_warn_02_v2.ogg"]);
+    if (mode === "ramp") {
+      await seek.fill("19.9");
+      await page.getByRole("button", { name: "Resume replay", exact: true }).click();
+      await expect.poll(warnings).toHaveLength(1);
+      await page.getByRole("button", { name: "Pause replay", exact: true }).click();
+      await expect(page.locator("#elixir-rate text")).toHaveText("x2");
+    }
     await seek.fill("60");
     await expect(page.locator("#match-clock")).toHaveText("2:00");
     await expect(page.locator("#phase-label")).toHaveText("SUDDEN DEATH");
@@ -98,6 +108,7 @@ for (const [mode, start, seconds, initialRate, overtime, finalRate] of [
     );
     await page.screenshot({ path: info.outputPath(`${mode}-overtime.png`) });
     await seek.fill("70");
+    if (mode === "ramp") expect(await warnings()).toHaveLength(1);
     await expect(page.locator("#elixir-rate text")).toHaveText("x" + overtime);
   });
 }

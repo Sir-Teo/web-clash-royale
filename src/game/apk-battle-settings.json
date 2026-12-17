@@ -61,6 +61,12 @@
           "multiplier": 5,
           "drawMs": 200
         }
+      ],
+      "warnings": [
+        60,
+        120,
+        180,
+        240
       ]
     },
     "DoubleElixir": {

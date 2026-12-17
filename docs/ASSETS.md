@@ -290,7 +290,9 @@ Replays through rules 88 retain the slower 6⅔-tile/s arrows. Rules 11–88 als
 
 ## Replacement audio
 
-The optional importer rebuilds Ogg Vorbis streams from the three local sound banks. It preserves the encoded audio packets. The browser selects samples by event seed and uses its own gain, timing and voice limits. It plays the Furnace deployment, attack, impact, summon and death cues and the Heal Spirit deployment voice. The squad uses one deployment cue and three variants each for launch and melee. Death cues reuse the single Musketeer profile. Movement loops and unused dummy streams stay out of the bundle.
+Ramp Up specifies four `PlaySound` events at 60, 120, 180 and 240 seconds. The browser maps the `ui_battle_general_60s_warn` event to the `60_sec_warn_02_v2` stream in `ui_battle_general.bank`. At 180 seconds this warning takes priority over the standard overtime jingle. This mix is a browser choice. Pausing, finishing and seeking stay silent.
+
+The optional importer rebuilds Ogg Vorbis streams from four local sound banks. It preserves the encoded audio packets. The browser selects samples by event seed and uses its own gain, timing and voice limits. It plays the Furnace deployment, attack, impact, summon and death cues and the Heal Spirit deployment voice. The squad uses one deployment cue and three variants each for launch and melee. Death cues reuse the single Musketeer profile. Movement loops and unused dummy streams stay out of the bundle.
 
 ```sh
 # Use a virtual environment with libogg, libvorbis and libvorbisenc available.

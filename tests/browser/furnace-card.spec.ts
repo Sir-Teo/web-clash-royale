@@ -85,6 +85,6 @@ test("the imported sound bank samples decode in Web Audio", async ({ page }) => 
   await page.goto("/");
   const files = Object.values(sounds).flatMap(bank => Object.values(bank).flat());
   const decoded = await decodeAudioFiles(page, files.map(name => "/assets/audio/" + name + ".ogg"));
-  expect(decoded).toHaveLength(16);
+  expect(decoded).toHaveLength(17);
   for (const sample of decoded) expect(sample.duration).toBeGreaterThan(0.1);
 });

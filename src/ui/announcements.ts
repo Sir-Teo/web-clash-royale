@@ -1,3 +1,5 @@
+import packageAudio from "../game/apk-audio.json" with { type: "json" };
+import settings from "../game/apk-battle-settings.json" with { type: "json" };
 import { preloadNativeImages } from "./native-assets";
 import {
   freezeNativeArtwork,
@@ -36,6 +38,7 @@ const phaseDeadline = (overtime: boolean, b: BattleTiming) =>
 const frameAt = (time: number, start: number) =>
   Math.floor((time - start) * 30 + 1e-6);
 
+const rampWarning = packageAudio["ui-battle-general"]["rate-change"][0];
 const EMPTY_OVERRIDES: Record<string, string> = {};
 const RATE_OVERRIDES: Record<number, Record<string, string>> = {
   3: { TID_X2_ELIXIR: "X3 Elixir" },
@@ -98,6 +101,12 @@ export function announcementAt(b: BattleTiming): Announcement | null {
 export function timingCue(before: number | null, b: BattleTiming) {
   if (before === null || b.winner || b.time <= before || b.time - before > 0.5)
     return null;
+  if (b.mode === "ramp") {
+    // A scheduled warning takes precedence over the generic overtime jingle.
+    const second = Math.floor(b.time);
+    if (before < second && settings.timelines.RampUp.warnings.includes(second))
+      return rampWarning;
+  }
   const { overtime, remaining } = battleClock(b);
   if (before < REGULATION_SECONDS && overtime) return "sound_extra_time_jingle";
   const number = Math.ceil(remaining - 1e-8);
@@ -128,6 +137,7 @@ export class NativeAnnouncements {
     return this.current ? { ...this.current } : null;
   }
   cue(name: string) {
+    if (name === rampWarning) return this.onCue(name, 0.35);
     const sound = this.data?.audio[name];
     if (sound) this.onCue(sound.file, sound.volume * 0.35);
   }

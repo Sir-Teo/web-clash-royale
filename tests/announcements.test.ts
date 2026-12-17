@@ -154,6 +154,15 @@ describe("native battle announcements", () => {
     expect(announcementAt(tied)?.name).toBe("print_extra_time");
   });
 
+  it.each([60, 120, 180, 240])("plays one Ramp Up warning crossing %i seconds", (time) => {
+    const b = { ...timing(time), mode: "ramp" as const };
+    expect(timingCue(time - 1 / 30, b)).toBe("apk_60_sec_warn_02_v2");
+    expect(timingCue(time, b)).toBeNull();
+    expect(timingCue(time + 1, b)).toBeNull();
+    expect(timingCue(null, b)).toBeNull();
+    expect(timingCue(time - 10, b)).toBeNull();
+    expect(timingCue(time - 1 / 30, { ...b, winner: "red" })).toBeNull();
+  });
   it("emits one voice at a crossed second, stays silent while paused and ignores seeks", () => {
     expect(timingCue(169.99, timing(170))).toBe("Countdown_10");
     expect(timingCue(170, timing(170))).toBeNull();

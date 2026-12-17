@@ -70,6 +70,18 @@ def extract(pack):
         timelines[name] = {"regulation": sections["Normal"], "overtime": sections["Overtime"],
                            "start": int(entries[0]["StartingElixir"]), "phases": phases}
 
+        warnings = []
+        for row in entries:
+            if row["EventTime"]:
+                require(row["EventType"] == "PlaySound" and row["EventStringParameter1"] ==
+                        "soundbanks/ui_battle_general/ui_battle_general_60s_warn",
+                        f"Unknown timeline event: {name}")
+                warnings.append(int(row["EventTime"]))
+        if warnings:
+            require(name == "RampUp", f"Unexpected warnings: {name}")
+            timelines[name]["warnings"] = warnings
+    require(timelines.get("RampUp", {}).get("warnings") == [60, 120, 180, 240],
+            "Check Ramp Up warning schedule")
     require(set(timelines) == set(MODES.values()), "Missing battle timeline")
     excluded = []
     # Read just the named spell sections and boolean flag. No TOML dependency.
