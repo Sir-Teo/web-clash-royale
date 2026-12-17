@@ -166,12 +166,13 @@ export function mat(
   color: T.ColorRepresentation,
   roughness = 0.78,
   metalness = 0,
+  side: T.Side = T.FrontSide,
 ) {
-  const key = `${color}-${roughness}-${metalness}`;
+  const key = `${color}-${roughness}-${metalness}-${side}`;
   if (!materials.has(key))
     materials.set(
       key,
-      new T.MeshStandardMaterial({ color, roughness, metalness }),
+      new T.MeshStandardMaterial({ color, roughness, metalness, side }),
     );
   return materials.get(key)!;
 }
@@ -310,6 +311,29 @@ export function batchGeometry(group: T.Group, exclude: T.Object3D[] = []) {
     group.add(m);
   }
 }
+// Each membrane is a fixed quad. Preserve the winding on both sides without
+// building a path or loading a general-purpose polygon triangulator.
+function wingGeometry(side: number) {
+  const geometry = new T.BufferGeometry();
+  const position = new T.BufferAttribute(new Float32Array(12), 3);
+  const uv = new T.BufferAttribute(new Float32Array(8), 2);
+  const normal = new T.BufferAttribute(new Float32Array(12), 3);
+  function vertex(i: number, x: number, y: number) {
+    position.setXYZ(i, x, y, 0);
+    uv.setXY(i, x, y);
+    normal.setZ(i, 1);
+  }
+  vertex(0, 0, 0);
+  vertex(side > 0 ? 1 : 3, side, 0.6);
+  vertex(2, side * 0.7, -0.35);
+  vertex(side > 0 ? 3 : 1, side * 0.25, -0.15);
+  geometry.setAttribute("position", position);
+  geometry.setAttribute("uv", uv);
+  geometry.setAttribute("normal", normal);
+  geometry.setIndex([1, 0, 3, 3, 2, 1]);
+  return geometry;
+}
+
 export function troopModel(id: CardId, team: Team): Model {
   const group = new T.Group(),
     legs: T.Group[] = [],
@@ -372,24 +396,11 @@ export function troopModel(id: CardId, team: Team): Model {
     sphere(group, 0, 1.05, 0.3, 0.36, c);
     sphere(group, 0, 0.98, 0.57, 0.25, dragon ? 0xb6d56d : c, 1.2, 0.7, 1.2);
     eyes(group, 1.18, 0.56, 0.17);
+    const membrane = mat(dragon ? 0xe9bd77 : 0x8fb9ea, 1, 0, T.DoubleSide);
     for (const s of [-1, 1]) {
       const wing = new T.Group();
       wing.position.set(s * 0.3, 0.9, -0.1);
-      const shape = new T.Shape();
-      shape.moveTo(0, 0);
-      shape.lineTo(s * 1, 0.6);
-      shape.lineTo(s * 0.7, -0.35);
-      shape.lineTo(s * 0.25, -0.15);
-      shape.closePath();
-      const m = new T.Mesh(
-        new T.ShapeGeometry(shape),
-        new T.MeshStandardMaterial({
-          color: dragon ? 0xe9bd77 : 0x8fb9ea,
-          side: T.DoubleSide,
-          roughness: 1,
-        }),
-      );
-      wing.add(m);
+      wing.add(new T.Mesh(wingGeometry(s), membrane));
       group.add(wing);
       wings.push(wing);
       limb(group, s * 0.23, 0.35, 0.1, 0.25, 0.08, c);

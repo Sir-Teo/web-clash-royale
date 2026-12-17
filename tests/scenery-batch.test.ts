@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import * as T from "three";
-import { batchSceneryColors } from "../src/render/models";
+import { batchSceneryColors, troopModel } from "../src/render/models";
 import { makeMaterial } from "../src/render/sprites";
 
 it("combines static colors and preserves positions, lighting and source materials", () => {
@@ -83,3 +83,26 @@ it("uses a single two-sided pass for native flat artwork and its clones", () => 
   expect(material.forceSinglePass).toBe(true);
   expect(material.clone().forceSinglePass).toBe(true);
 });
+
+it.each(["minions", "minion-horde", "baby-dragon"] as const)(
+  "keeps the original %s fallback wing triangles, normals and texture coordinates",
+  id => {
+    const { wings } = troopModel(id, "red");
+    expect(wings).toHaveLength(2);
+    const meshes = wings.map(wing => wing.children[0] as T.Mesh);
+    expect(meshes[0].material).toBe(meshes[1].material);
+    for (const [i, mesh] of meshes.entries()) {
+      const side = i === 0 ? -1 : 1;
+      const shape = new T.Shape();
+      shape.moveTo(0, 0);
+      shape.lineTo(side, 0.6);
+      shape.lineTo(side * 0.7, -0.35);
+      shape.lineTo(side * 0.25, -0.15);
+      shape.closePath();
+      const reference = new T.ShapeGeometry(shape);
+      expect(mesh.geometry.index!.array).toEqual(reference.index!.array);
+      for (const key of ["position", "normal", "uv"])
+        expect(mesh.geometry.attributes[key].array).toEqual(reference.attributes[key].array);
+    }
+  },
+);
