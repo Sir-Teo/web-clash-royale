@@ -74,7 +74,12 @@ export class NativeCards {
   );
   private handReduced = this.reducedMotion.matches;
   constructor(private invalidate = () => {}) {
-    this.reducedMotion.addEventListener?.("change", () => this.invalidate());
+    this.reducedMotion.addEventListener("change", (event) => {
+      this.handReduced = event.matches;
+      this.handFrameNeeded = true;
+      this.handFrameTime = null;
+      this.invalidate();
+    });
     void this.load();
   }
   get loaded() {
@@ -131,7 +136,7 @@ export class NativeCards {
       .forEach((e) =>
         this.draw(
           e,
-          !this.reducedMotion.matches && e.dataset.cardClip === "reveal"
+          !this.handReduced && e.dataset.cardClip === "reveal"
             ? Number(e.dataset.cardFrame)
             : null,
         ),
@@ -143,10 +148,6 @@ export class NativeCards {
     this.handFrameTime = null;
   }
   animateHand(root: ParentNode, time: number) {
-    if (this.handReduced !== this.reducedMotion.matches) {
-      this.handFrameNeeded = true;
-      this.handFrameTime = null;
-    }
     if (this.handFrameNeeded && time !== this.handFrameTime)
       this.updateHand(root, time);
   }
@@ -154,8 +155,7 @@ export class NativeCards {
     if (!this.data) return;
     this.handFrameNeeded = false;
     this.handFrameTime = time;
-    const reduced = this.reducedMotion.matches;
-    this.handReduced = reduced;
+    const reduced = this.handReduced;
     const clip = this.data.clips.reveal;
     const direct =
       root instanceof HTMLElement && root.id === "hand"

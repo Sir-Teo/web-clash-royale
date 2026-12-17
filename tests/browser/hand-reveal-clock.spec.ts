@@ -70,18 +70,24 @@ for (const reduced of [false, true])
     await page.clock.runFor(50);
     await check();
     expect(frames.at(-1)!.time).toBeGreaterThan(0);
-    motionReduced = !reduced;
-    await page.emulateMedia({
-      reducedMotion: motionReduced ? "reduce" : "no-preference",
-    });
-    await page.clock.runFor(16);
-    await check();
-    motionReduced = reduced;
-    await page.emulateMedia({
-      reducedMotion: reduced ? "reduce" : "no-preference",
-    });
-    await page.clock.runFor(16);
-    await check();
+    // WebKit can deliver the media change after emulateMedia resolves.
+    // Hold simulation time still until the browser dispatches that event.
+    for (motionReduced of [!reduced, reduced]) {
+      await page.evaluate(() => {
+        const media = matchMedia("(prefers-reduced-motion: reduce)");
+        media.addEventListener("change", (event) => {
+          document.documentElement.dataset.motionChanged = String(event.matches);
+        }, { once: true });
+      });
+      await page.emulateMedia({
+        reducedMotion: motionReduced ? "reduce" : "no-preference",
+      });
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-motion-changed", String(motionReduced),
+      );
+      await page.clock.runFor(16);
+      await check();
+    }
     // The package's one-second draw gate outlasts the reveal clip.
     await expect(card).toBeDisabled();
     await page.keyboard.press(String(slot + 1));

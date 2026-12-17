@@ -5352,10 +5352,6 @@ function wakeFrame() {
   }
   frameHandle = requestAnimationFrame(frame);
 }
-matchMedia("(prefers-reduced-motion: reduce)").addEventListener(
-  "change",
-  wakeFrame,
-);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) suspendFrameLoop();
   else resumeFrameLoop();
