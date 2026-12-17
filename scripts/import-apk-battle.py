@@ -112,6 +112,7 @@ def extract(pack):
     emit("log", extract_log(mapping, rows, table))
     emit("clone", extract_clone(mapping, rows, table))
     emit("wizard", extract_wizards(mapping, rows, table))
+    emit("mirror", extract_mirror(mapping, rows, table))
     # Keep movement prediction independent of combat and card data on mobile.
     emit("movement", extract_movement(table))
     return output
@@ -335,6 +336,22 @@ def death_bomb(raw, body, scale):
             f"Check bomb: {body['Name']}")
     return dict(explosion(raw, bomb["DeathAreaEffect"], scale), delay=int(bomb["DeployTime"]) / 1000,
                 air=bomb["AttacksAir"] == "true")
+
+
+def extract_mirror(mapping, rows, table):
+    name = mapping["mirror"]
+    spell = next(r for r in rows("csv_logic/spells_other_base.csv") if r["Name"] == name)
+    globals_ = {r["Name"]: r for r in rows("csv_logic/globals.csv") if r["Name"].startswith("MIRROR_")}
+    offset = int(globals_["MIRROR_LEVEL_OFFSET"]["NumberValue"])
+    flags = fields(table("csv_logic/spells_other.toml"), name)
+    require(spell["Mirror"] == "TRUE" and flags["OmitFromStartingHand"] == "true" and
+            globals_["MIRROR_CAP_TO_MAX_LEVEL"]["BooleanValue"] == "FALSE" and offset == 1,
+            "Check Mirror level, cap and opening hand")
+    index, power = tournament_scale(rows)
+    rarity = rows("csv_logic/rarities.csv")[index + offset - 1]
+    bonus = int(rarity["PowerLevelMultiplier"])
+    require(not rarity["Name"] and 100 < power < bonus, "Check Common upgrade curve")
+    return dict(surcharge=int(spell["ManaCost"]), level=index + offset + 1, powerPercent=bonus)
 
 
 def extract_wizards(mapping, rows, table):
