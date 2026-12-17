@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import manifest from "../reference/client/apk-body-manifest.json";
+import { commonPercent } from "../src/game/apk-card-settings.json";
 import body from "../src/game/apk-body-settings.json";
 import { combatTraits } from "../src/game/combat";
 import { CARD_MAP, cardsForRules } from "../src/game/cards";
@@ -9,7 +10,7 @@ import { advanceMovement } from "../src/game/movement";
 import { nativeSightRange } from "../src/game/sight-range";
 import { summonProfile } from "../src/game/summon-clock";
 import { APK_CARD_RULES, CURRENT_RULES, TICKS_PER_SECOND } from "../src/game/match-pacing";
-import { Battle, type Replay } from "../src/game/engine";
+import { Battle, entityVisualHeight, type Replay } from "../src/game/engine";
 import { perspective, snapshot } from "../src/network/perspective";
 import { cardDetails } from "../src/ui/card-details";
 import { stageCard } from "./fixtures/hand";
@@ -34,6 +35,14 @@ it("resolves each troop's targeting, attack clock and projectile from the packag
   for (const id of Object.keys(body.mass) as (keyof typeof body.mass)[]) {
     const card = CARD_MAP[id];
     const traits = combatTraits({ card: id });
+    expect(card.hp, id).toBe(Math.floor(manifest.hitpoints[id] * commonPercent / 100));
+    expect(card.range, id).toBe(manifest.ranges[id] / 1000);
+    // Executioner's interval includes the return trip of the axe.
+    if (id !== "executioner") expect(card.interval, id).toBe(manifest.hitSpeedMs[id] / 1000);
+    if (card.air) {
+      const heights: Partial<Record<typeof id, number>> = manifest.flightHeights;
+      expect(entityVisualHeight({ card: id, air: true }), id).toBe(heights[id]! / 1000);
+    }
     expect(traits.sight, id).toBe(manifest.sights[id] / 1000);
     expect(traits.windup, id).toBe(manifest.windupMs[id] / 1000);
     expect(traits.ignoresKnockback, id).toBe(manifest.ignoresKnockback.includes(id));
@@ -45,6 +54,8 @@ it("resolves each troop's targeting, attack clock and projectile from the packag
     const speed = speeds[id];
     if (speed === undefined) expect(traits.projectile, id).toBeNull();
     else {
+      const gravity: Partial<Record<typeof id, number>> = manifest.gravity;
+      expect(traits.projectile?.gravity, id).toBe(gravity[id]);
       expect(traits.projectile?.speed, id).toBe(speed / 60);
       expect(traits.projectile?.homing, id).toBe(!manifest.nonHoming.includes(id));
     }

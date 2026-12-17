@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import manifest from "../reference/client/apk-card-manifest.json";
+import spirit from "../src/game/apk-spirit-settings.json";
 import settings from "../src/game/apk-card-settings.json";
 import { Battle } from "../src/game/engine";
 import { CARD_MAP, CARDS, cardsForRules, type CardId } from "../src/game/cards";
@@ -52,6 +53,14 @@ describe("17.456.261206 card data", () => {
     expect(cardsForRules(69).heal).toMatchObject({ kind: "spell", cost: 3 });
     for (const [id, row] of Object.entries(settings.cards))
       expect(CARD_MAP[id as CardId], id).toMatchObject(row);
+  });
+
+  it.each(CARDS)("checks $id against its package rarity, price and count", card => {
+    const id = card.id as keyof typeof manifest.rarities;
+    expect(card.rarity).toBe(manifest.rarities[id]);
+    const row = id === "heal" ? spirit.card : settings.cards[id];
+    expect(card.cost).toBe(row.cost);
+    expect(card.count).toBe(row.count);
   });
 
   it.each([

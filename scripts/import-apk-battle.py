@@ -115,8 +115,8 @@ def extract(pack):
         sources.clear()
 
     emit("battle", settings, noDrawModes=modes, enabledHitRules=hit_rules)
-    cards, mapping = extract_cards(rows, table)
-    emit("card", cards, rows=mapping, replacements={"heal": "HealSpirit"})
+    cards, mapping, rarities = extract_cards(rows, table)
+    emit("card", cards, rows=mapping, rarities=rarities, replacements={"heal": "HealSpirit"})
     emit("production", extract_production(mapping, rows, table, cards["commonPercent"]))
     emit("spirit", extract_spirit(rows, table, cards["commonPercent"]))
     emit("furnace", extract_furnace(rows, table, cards["commonPercent"]))
@@ -348,11 +348,14 @@ def extract_bodies(mapping, rows, table):
     mass, deploy, clips = {}, {}, {}
     # The verification manifest stays out of the game bundle. Check the
     # fully resolved roster, including cards that still share archived data.
-    checks = dict(collisionRadii={}, speeds={}, sights={}, windupMs={}, projectileSpeeds={},
+    checks = dict(hitpoints={}, ranges={}, hitSpeedMs={}, gravity={}, flightHeights={}, collisionRadii={}, speeds={}, sights={}, windupMs={}, projectileSpeeds={},
                   nonHoming=[], ignoresKnockback=[], flying=[], buildingsOnly=[], attacksAir=[], jumpers=[])
 
     def record(key, raw, unit):
         body = fields(raw, "CHARACTER." + unit)
+        checks["hitpoints"][key] = int(body["Hitpoints"])
+        checks["ranges"][key] = int(body["Range"])
+        checks["hitSpeedMs"][key] = int(body["HitSpeed"])
         checks["speeds"][key] = int(body["Speed"])
         checks["sights"][key] = int(body["SightRange"])
         # Moving units default to a one-tile rear clip, including Balloon.
@@ -368,9 +371,11 @@ def extract_bodies(mapping, rows, table):
                 checks[group].append(key)
         if int(body.get("FlyingHeight", 0)) > 0:
             checks["flying"].append(key)
+            checks["flightHeights"][key] = int(body["FlyingHeight"])
         if "Projectile" in body:
             shot = (squad_projectile(table, raw, body) if key == "three-musketeers"
                     else fields(raw, "PROJECTILE." + body["Projectile"]))
+            checks["gravity"][key] = int(shot.get("Gravity", 0))
             checks["projectileSpeeds"][key] = int(shot["Speed"])
             if shot.get("Homing") != "true":
                 checks["nonHoming"].append(key)
@@ -1056,7 +1061,7 @@ def extract_cards(rows, table):
     require(spells[mapping["skeleton-army"]]["SummonCharacter"] == "Skeleton", "Check Army")
     return {"level": index + 1, "commonPercent": scale, "cards": cards, "combat": combat,
             "radii": radii, "barrel": barrel_data, "musketeers": list(zip(xs, ys)),
-            "summonDelayMs": stagger_ms}, mapping
+            "summonDelayMs": stagger_ms}, mapping, {key: spells[name]["Rarity"] for key, name in mapping.items()}
 
 
 def extract_production(mapping, rows, table, scale):
