@@ -48,9 +48,10 @@ hash.update(
   await readFile(new URL("./lib/service-worker.mjs", import.meta.url)),
 );
 const base = process.env.VITE_BASE_PATH || "/";
-const assets = [];
+const assets = Object.create(null);
+const aliases = Object.create(null);
 const contentHashes = new Map();
-const contentGroups = new Set();
+const contentGroups = new Map();
 let duplicateBytes = 0;
 for (let start = 0; start < files.length; start += 8) {
   const batch = await Promise.all(
@@ -71,13 +72,19 @@ for (let start = 0; start < files.length; start += 8) {
       throw new Error(`Offline cache hash collision for ${p}`);
     contentHashes.set(shortHash, fullHash);
     const contentGroup = `${shortHash}:${p.slice(p.lastIndexOf("."))}`;
-    if (contentGroups.has(contentGroup)) duplicateBytes += size;
-    else contentGroups.add(contentGroup);
-    assets.push([base + p.slice(5), shortHash]);
+    const path = base + p.slice(5);
+    const canonical = contentGroups.get(contentGroup);
+    if (canonical) {
+      duplicateBytes += size;
+      aliases[path] = canonical;
+    } else {
+      contentGroups.set(contentGroup, path);
+      assets[path] = shortHash;
+    }
   }
 }
 const version = hash.digest("hex").slice(0, 12);
-const source = serviceWorkerSource({ base, version, files: assets });
+const source = serviceWorkerSource({ base, version, files: assets, aliases });
 await writeFile("dist/sw.js", source);
 console.log(
   `Offline cache: ${files.length} URLs (${output.length - files.length} archive-only URLs excluded), ${contentGroups.size} unique files, ${(duplicateBytes / 1e6).toFixed(1)} MB of duplicate bytes omitted, version ${version}.`,

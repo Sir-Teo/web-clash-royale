@@ -30,12 +30,12 @@ test.beforeAll(async () => {
         serviceWorkerSource({
           base,
           version: `test-${version}`,
-          files: [
-            `${base}index.html`,
-            `${base}app-${version}.js`,
-            `${base}late-worker-${version}.js`,
-            `${base}updates.js`,
-          ],
+          files: {
+            [`${base}index.html`]: "",
+            [`${base}app-${version}.js`]: "",
+            [`${base}late-worker-${version}.js`]: "",
+            [`${base}updates.js`]: "",
+          },
         }),
       );
     } else if (path === base || path === `${base}index.html`) {

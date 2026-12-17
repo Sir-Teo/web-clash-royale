@@ -20,7 +20,7 @@ try {
     '<!doctype html><title>Offline test</title><script>navigator.serviceWorker.register("/sw.js")</script>',
   );
   await writeFile(join(dist, "unchanged.txt"), "still here");
-  await writeFile(join(dist, "alias.txt"), "still here");
+  await writeFile(join(dist, "alias.txt"), "old canonical content");
   await writeFile(join(dist, "duplicate.txt"), "still here");
   await writeFile(join(dist, "changed.txt"), "before");
   const build = () => {
@@ -79,6 +79,9 @@ try {
   assert.equal(duplicate, 1);
   assert.equal(changed, 1);
 
+  // The new canonical URL has stale bytes in the legacy cache. Only the
+  // alternate names prove that this version can install without a download.
+  await writeFile(join(dist, "alias.txt"), "still here");
   await writeFile(join(dist, "changed.txt"), "after");
   build();
   await page.evaluate(async () => {

@@ -1,29 +1,12 @@
-export function serviceWorkerSource({ base, version, files }) {
+export function serviceWorkerSource({ base, version, files, aliases = {} }) {
   const prefix = `browser-royale-${base}-`;
   return `const CACHE = ${JSON.stringify(prefix + version)};
 const PREFIX = ${JSON.stringify(prefix)};
 const FILES = ${JSON.stringify(files)};
-// Identical art can be present under several source names. Keep every URL
-// available offline while fetching and storing its bytes just once.
-const group = (path, hash) => hash ? hash + ':' + path.slice(path.lastIndexOf('.')) : path;
-const GROUPS = new Map();
-const LOOKUP = new Map();
-const UNIQUE = [];
-for (const entry of FILES) {
-  const [path, hash] = Array.isArray(entry) ? entry : [entry, null];
-  const id = group(path, hash);
-  let paths = GROUPS.get(id);
-  if (!paths) {
-    paths = [];
-    GROUPS.set(id, paths);
-    const key = path + (hash ? '?v=' + hash : '');
-    LOOKUP.set(path, key);
-    UNIQUE.push([path, hash]);
-  } else {
-    LOOKUP.set(path, LOOKUP.get(paths[0]));
-  }
-  paths.push(path);
-}
+// Deduplication runs once during the build, not on every worker restart.
+const ALIASES = ${JSON.stringify(aliases)};
+const keyFor = (path, hash) => hash ? path + '?v=' + hash : path;
+const group = (path, hash) => hash + ':' + path.slice(path.lastIndexOf('.'));
 
 async function matchesLegacy(response, hash) {
   const bytes = new Uint8Array(await crypto.subtle.digest(
@@ -44,17 +27,24 @@ async function precache() {
       const url = new URL(request.url);
       const hash = url.searchParams.get('v');
       if (hash) versioned.set(group(url.pathname, hash), request);
-      else if (!url.search) legacy.set(url.pathname, request);
+      else if (!url.search) {
+        // A legacy cache may contain only an alias or an outdated canonical file.
+        const path = ALIASES[url.pathname] ?? url.pathname;
+        if (!legacy.has(path)) legacy.set(path, []);
+        legacy.get(path).push(request);
+      }
     }
     return { versioned, legacy };
   }));
+  const paths = Object.keys(FILES);
   let cursor = 0;
   let failed = false;
   async function fill() {
-    while (!failed && cursor < UNIQUE.length) {
-      const [path, hash] = UNIQUE[cursor++];
-      const key = LOOKUP.get(path);
-      const id = group(path, hash);
+    while (!failed && cursor < paths.length) {
+      const path = paths[cursor++];
+      const hash = FILES[path];
+      const key = keyFor(path, hash);
+      const id = older.length && hash ? group(path, hash) : null;
       let saved;
       // Unhashed callers must fetch fresh bytes; path equality cannot prove content.
       for (let i = 0; hash && i < older.length; i++) {
@@ -63,9 +53,7 @@ async function precache() {
         const sameContent = index.versioned.get(id);
         if (sameContent) saved = await previous.match(sameContent);
         if (saved) break;
-        for (const alias of GROUPS.get(id)) {
-          const previousRequest = index.legacy.get(alias);
-          if (!previousRequest) continue;
+        for (const previousRequest of index.legacy.get(path) ?? []) {
           const candidate = await previous.match(previousRequest);
           if (candidate && await matchesLegacy(candidate, hash)) {
             saved = candidate;
@@ -122,9 +110,11 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;
   // The cached shell belongs to this worker's release, including late workers
   // and public JSON. Keep it until the user deliberately activates an update.
-  const path = event.request.mode === 'navigate' ? ${JSON.stringify(base + "index.html")} : url.pathname;
-  const key = LOOKUP.get(path);
-  if (!key) return;
+  const requested = event.request.mode === 'navigate' ? ${JSON.stringify(base + "index.html")} : url.pathname;
+  const path = ALIASES[requested] ?? requested;
+  const hash = FILES[path];
+  if (hash === undefined) return;
+  const key = keyFor(path, hash);
   event.respondWith(caches.open(CACHE).then(async (cache) => {
     const saved = await cache.match(key, { ignoreVary: true });
     if (saved) return saved;
