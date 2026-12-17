@@ -131,11 +131,16 @@ test("a Champion ability spends elixir without replacing a hand slot", async ({
       page.locator("#emote-button"),
       page.locator("#battle-sound-button"),
     ]) {
-      await expect(control).toBeInViewport({ ratio: 1 });
+      // WebKit rounds intersection ratios for fractional CSS widths. Check all four edges directly.
+      await expect(control).toBeVisible();
       expect(
         await control.evaluate((el) => {
           const r = el.getBoundingClientRect();
           return (
+            r.left >= 0 &&
+            r.top >= 0 &&
+            r.right <= innerWidth &&
+            r.bottom <= innerHeight &&
             r.width >= 44 &&
             r.height >= 44 &&
             el.contains(
