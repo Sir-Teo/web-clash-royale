@@ -1,0 +1,11 @@
+{
+  "damage": 268,
+  "towerPercent": -87,
+  "launchMinimumDistance": 3.0,
+  "launchSpeed": 6.0,
+  "rollingSpeed": 3.3333333333333335,
+  "rollingRange": 10.1,
+  "collisionRadius": 1.95,
+  "collisionHalfWidth": 0.6,
+  "knockback": 0.7
+}

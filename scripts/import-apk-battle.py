@@ -109,6 +109,7 @@ def extract(pack):
     emit("graveyard", extract_graveyard(mapping, rows, table))
     emit("strike", extract_strike(mapping, rows, table))
     emit("cloud", extract_clouds(mapping, rows, table))
+    emit("log", extract_log(mapping, rows, table))
     # Keep movement prediction independent of combat and card data on mobile.
     emit("movement", extract_movement(table))
     return output
@@ -332,6 +333,30 @@ def death_bomb(raw, body, scale):
             f"Check bomb: {body['Name']}")
     return dict(explosion(raw, bomb["DeathAreaEffect"], scale), delay=int(bomb["DeployTime"]) / 1000,
                 air=bomb["AttacksAir"] == "true")
+
+
+def extract_log(mapping, rows, table):
+    _, scale = tournament_scale(rows)
+    row = next(r for r in rows("csv_logic/spells_other_base.csv") if r["Name"] == mapping["log"])
+    name = row["Projectile"]
+    raw = table(f"csv_logic/characters/{name.lower()}.toml")
+    launch = fields(raw, "PROJECTILE." + name)
+    roll = fields(raw, "PROJECTILE." + launch["SpawnProjectile"])
+    require(row["OnlyEnemies"] == "true" and launch["SpawnChain"] == "1" and
+            all(p["Rarity"] == "Common" and p["OnlyEnemies"] == "true" and
+                p["AoeToGround"] == "true" and p.get("AoeToAir") != "true" for p in (launch, roll)),
+            "Check Log target filters or launch chain")
+    require(launch["Radius"] == roll["ProjectileRadius"] and
+            launch["RadiusY"] == roll["ProjectileRadiusY"] and roll["PushbackAll"] == "true" and
+            int(roll["ProjectileRange"]) >= int(roll["MinDistance"]), "Check Log collision and push")
+    return dict(damage=int(roll["Damage"]) * scale // 100,
+                towerPercent=int(roll["CrownTowerDamagePercent"]),
+                launchMinimumDistance=int(launch["MinDistance"]) / 1000,
+                launchSpeed=int(launch["Speed"]) / 60, rollingSpeed=int(roll["Speed"]) / 60,
+                rollingRange=int(roll["ProjectileRange"]) / 1000,
+                collisionRadius=int(roll["ProjectileRadius"]) / 1000,
+                collisionHalfWidth=int(roll["ProjectileRadiusY"]) / 1000,
+                knockback=int(roll["Pushback"]) / 1000)
 
 
 def enemy_areas(mapping, rows, table):
