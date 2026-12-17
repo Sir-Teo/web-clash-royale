@@ -336,7 +336,12 @@ def extract_bodies(mapping, rows, table):
         troops[mapping[key]] = next(row for row in rows(f"csv_logic/spells_{kind}_base.csv")
                                     if row["Name"] == mapping[key])
     spells = table("csv_logic/spells_characters.toml")
-    mass, deploy = {}, {}
+    globals_ = {r["Name"]: r for r in rows("csv_logic/globals.csv")}
+    crown = int(globals_["EXTRA_SIGHT_RANGE_TO_CROWN_TOWERS"]["NumberValue"])
+    # Both generations share a single fast path. A future change needs a rules gate.
+    require(crown == 2000 and globals_["EXTRA_SIGHT_RANGE_TO_BUILDING"]["NumberValue"] == "0" and
+            globals_["ADD_CHARACTER_RANGE_TO_RADIUS"]["BooleanValue"] == "TRUE", "Check sight geometry")
+    mass, deploy, clips = {}, {}, {}
     # The verification manifest stays out of the game bundle. Check the
     # fully resolved roster, including cards that still share archived data.
     checks = dict(collisionRadii={}, speeds={}, sights={}, windupMs={}, projectileSpeeds={},
@@ -346,6 +351,10 @@ def extract_bodies(mapping, rows, table):
         body = fields(raw, "CHARACTER." + unit)
         checks["speeds"][key] = int(body["Speed"])
         checks["sights"][key] = int(body["SightRange"])
+        # Moving units default to a one-tile rear clip, including Balloon.
+        rear, side = int(body.get("SightClip", 1000)), int(body.get("SightClipSide", 0))
+        if (rear, side) != (1000, 0):
+            clips[key] = dict(rear=rear / 1000, side=side / 1000)
         # Inferno Dragon's continuous beam preloads longer than its hit interval.
         checks["windupMs"][key] = max(0, int(body["HitSpeed"]) - int(body["LoadTime"]))
         require(body["AttacksGround"] == "true", f"Check ground targeting: {key}")
@@ -395,7 +404,7 @@ def extract_bodies(mapping, rows, table):
         elif key == "lava-hound":
             record("lava-pup", raw, "LavaPups")
     require(set(deploy) == {"golem", "princess"}, "Check exceptional troop deployment times")
-    return dict(mass=mass, deploy=deploy), checks
+    return dict(mass=mass, deploy=deploy, clips=clips, crownSightExtra=crown / 1000), checks
 
 
 def troop_bodies(mapping, rows, table, keys):
@@ -822,10 +831,7 @@ def extract_death(mapping, rows, table):
     flight = {k: {"source": body["Name"], "flyingHeight": int(body["FlyingHeight"]) / 1000,
                   "projectileStartZ": int(body["ProjectileStartZ"]) / 1000}
               for k, body in bodies.items() if "FlyingHeight" in body}
-    # The default rear clip is one tile (see the archived Balloon geometry probe).
-    sight = {k: {"rear": int(body.get("SightClip", 1000)) / 1000, "side": int(body["SightClipSide"]) / 1000}
-             for k, body in bodies.items() if "SightClipSide" in body}
-    return dict(stats, flight=flight, sight=sight, radii={k: int(b["CollisionRadius"]) / 1000 for k, b in bodies.items()},
+    return dict(stats, flight=flight, radii={k: int(b["CollisionRadius"]) / 1000 for k, b in bodies.items()},
                 bombs=bombs, splits=splits, blasts=blasts, freeze=int(freeze["BuffTime"]) / 1000,
                 ice=dict(damage=burst["damage"], radius=burst["radius"], duration=int(slow["LifeDuration"]) / 1000,
                          slow=int(slow["BuffTime"]) / 1000))

@@ -79,8 +79,6 @@ const output = Buffer.from(JSON.stringify({
   extraTargetScan: {
     sightClip: bolts.cases[0].resolvedSightClip / 1000,
     sightClipSide: bolts.owner.SightClipSide / 1000,
-    buildingSightExtra: nativeTypes.extraSightToBuilding / 1000,
-    crownSightExtra: nativeTypes.extraSightToCrownTowers / 1000,
   },
   hitsAir: unit.AttacksAir === "true",
   stun: Number(unit.BuffOnDamageTime) / 1000,

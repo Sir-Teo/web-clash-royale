@@ -19,6 +19,10 @@
       "fingerprint": "046db46a9df7c72cd895afb1ecc70cb3cd07569a",
       "decodedSha256": "8af08b25c8a667382356d717d62c241d7fa7ec21cf0abf1b4c8b846cd73fa46c"
     },
+    "csv_logic/globals.csv": {
+      "fingerprint": "b4fcc9c2b80707649347b5e913a37d8b7595f135",
+      "decodedSha256": "32ac0d150b8de6f95a9125838470990dfba280dd13ba085cf47d659da5c0e1cb"
+    },
     "csv_logic/characters/archer.toml": {
       "fingerprint": "d531c3d00fae6b64ef0a90d17a2b36e4c24e1404",
       "decodedSha256": "9b52cac5ac74edbe5e296a097e5c5eb0a7c5dd59f2f16264106aa2f51375acfd"
@@ -519,5 +523,5 @@
     "witch",
     "wizard"
   ],
-  "settingsSha256": "b1ecfcabc16e650143288a6af89599cdf1a381ec0dbd08352807bc0faeb14ece"
+  "settingsSha256": "4f32dff44f91d2178098d9f65f177b17adf7205f0deb432a0dceeb2ba58d1e94"
 }

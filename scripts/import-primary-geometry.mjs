@@ -9,6 +9,7 @@ const paths = [
   "src/game/combat-data.json",
   "reference/client/primary-geometry-native-trace.json",
   "reference/client/sight-target-types-native-trace.json",
+  "src/game/apk-body-settings.json",
 ];
 const bytes = await Promise.all(paths.map((path) => readFile(path)));
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
@@ -29,6 +30,7 @@ const globals = Object.fromEntries(
 );
 if (
   globals.ADD_CHARACTER_RANGE_TO_RADIUS.BooleanValue !== "TRUE" ||
+  types.extraSightToCrownTowers !== 2000 || types.extraSightToBuilding !== 0 ||
   types.extraSightToCrownTowers !==
     Number(globals.EXTRA_SIGHT_RANGE_TO_CROWN_TOWERS.NumberValue) ||
   types.extraSightToBuilding !==
@@ -41,13 +43,24 @@ const rows = Object.fromEntries(
   ),
 );
 const profiles = {};
-for (const binding of Object.values(JSON.parse(bytes[3]))) {
+// Save only historical differences. Current clips come from the supplied
+// package, including the same moving-unit defaults as the native trace.
+const current = JSON.parse(bytes[6]);
+const clips = {};
+for (const [id, binding] of Object.entries(JSON.parse(bytes[3]))) {
   const row = rows[binding.source];
   if (!row)
     throw new Error(`Missing primary geometry source ${binding.source}`);
   const rear = Number(row.Speed) === 0 ? 0 : Number(row.SightClip) || 1000;
   const side = Number(row.SightClipSide);
-  profiles[binding.source] = { rear: rear / 1000, side: side / 1000 };
+  const profile = { rear: rear / 1000, side: side / 1000 };
+  profiles[binding.source] = profile;
+  if (Number(row.Speed) === 0) {
+    if (side !== 0) throw new Error("Recheck stationary sight clipping");
+  } else {
+    const live = current.clips[id] ?? { rear: 1, side: 0 };
+    if (live.rear !== profile.rear || live.side !== profile.side) clips[id] = profile;
+  }
 }
 if (geometry.cases.length !== 8112 || geometry.controls.length !== 3692)
   throw new Error("Recheck native primary geometry coverage");
@@ -61,17 +74,7 @@ for (const sample of [...geometry.cases, ...geometry.controls]) {
     throw new Error("Source clip projection differs from native measurements");
 }
 const outputPath = "src/game/primary-geometry-data.json";
-const output = Buffer.from(
-  JSON.stringify(
-    {
-      buildingSightExtra: types.extraSightToBuilding / 1000,
-      crownSightExtra: types.extraSightToCrownTowers / 1000,
-      profiles,
-    },
-    null,
-    2,
-  ) + "\n",
-);
+const output = Buffer.from(JSON.stringify({ clips }, null, 2) + "\n");
 await writeFile(outputPath, output);
 await writeFile(
   "reference/client/primary-geometry-manifest.json",

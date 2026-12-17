@@ -1,5 +1,6 @@
 import type { Entity } from "./engine";
 import { attackReach, minimumAttackDistance } from "./attack-range";
+import { CROWN_SIGHT_EXTRA } from "./primary-geometry";
 import { acquisitionSight } from "./sight-range";
 import source from "./electro-wizard-data.json" with { type: "json" };
 
@@ -24,12 +25,7 @@ export function electroExtraTarget(
     const dx = candidate.x - attacker.x,
       dy = candidate.y - attacker.y;
     const squared = dx * dx + dy * dy;
-    const extra =
-      candidate.kind === "tower"
-        ? rules.crownSightExtra
-        : candidate.kind === "building"
-          ? rules.buildingSightExtra
-          : 0;
+    const extra = candidate.kind === "tower" ? CROWN_SIGHT_EXTRA : 0;
     const reach = sight + candidate.radius + extra;
     if (squared > reach * reach) continue;
     // Native team directions are converted into the browser's own-side frame.

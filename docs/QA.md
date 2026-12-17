@@ -2,6 +2,8 @@
 
 Browser Arena validates deterministic simulation rules, asset integrity, build-time data compaction, offline service-worker upgrades, and cross-browser UI/WebGL behavior through automated suites.
 
+The APK body tests compare all troop and child attack profiles against the package manifest. Card detail tests cover the two Goblin Gang attack types, all three Musketeer windups, and recorded troop and building versions. Primary geometry tests compare translated targeting cases and control samples. The archived Heal Spirit keeps its shorter pending attack reach in rules 71.
+
 Siege tests in `tests/ai-siege.test.ts` compare X-Bow and Mortar decisions one tick before and at the last possible launch, including repeat hits, Mirror and damage already in flight. `tests/browser/ai-siege.spec.ts` uses the normal AI timer and verifies that each final shot destroys the Princess at exactly 180 seconds. The package importer checks shared Cannon, Bomb Tower and X-Bow launch offsets alongside the versioned Mortar offset.
 
 Landing tests in `tests/landing-targeting.test.ts` compare both teams’ Miner and Goblin Barrel forecasts with the first hit on a tower or Collector. Regular and mirrored attacks must fit the last possible tick and fail the same placement with one tick less. The Miner tests cover a 43-HP King Tower finish, Rocket races and overlapping movement effects during interception.

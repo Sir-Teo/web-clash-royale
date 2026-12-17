@@ -56,5 +56,36 @@
   "deploy": {
     "golem": 3.0,
     "princess": 1.2
-  }
+  },
+  "clips": {
+    "balloon": {
+      "rear": 1.0,
+      "side": 2.0
+    },
+    "giant": {
+      "rear": 2.0,
+      "side": 2.0
+    },
+    "golem": {
+      "rear": 2.0,
+      "side": 1.9
+    },
+    "golemite": {
+      "rear": 2.0,
+      "side": 2.0
+    },
+    "hog-rider": {
+      "rear": 4.0,
+      "side": 4.0
+    },
+    "ice-golem": {
+      "rear": 2.0,
+      "side": 2.0
+    },
+    "royal-giant": {
+      "rear": 2.0,
+      "side": 2.0
+    }
+  },
+  "crownSightExtra": 2.0
 }

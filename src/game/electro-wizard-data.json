@@ -11,9 +11,7 @@
   "allTargetsHit": true,
   "extraTargetScan": {
     "sightClip": 1,
-    "sightClipSide": 0,
-    "buildingSightExtra": 0,
-    "crownSightExtra": 2
+    "sightClipSide": 0
   },
   "hitsAir": true,
   "stun": 0.5,

@@ -99,7 +99,7 @@ import iceWizard from "./ice-wizard-data.json" with { type: "json" };
 import { advanceInfernoClock, infernoDamage } from "./inferno";
 import { attackClockRate, nativeAttackRate } from "./attack-clock";
 import { barrelTargetScoreBias, comparePrimaryScores, primaryTargetScore, SCORE_EPSILON } from "./primary-score";
-import { primaryCandidateVisibleWithScore, primaryViewerProfile } from "./primary-geometry";
+import { CROWN_SIGHT_EXTRA, primaryCandidateVisibleWithScore, primaryViewerProfile } from "./primary-geometry";
 import electroWizard from "./electro-wizard-data.json" with { type: "json" };
 import miner from "./miner-data.json" with { type: "json" };
 import { specialAttacks } from "./special-attacks";
@@ -2631,7 +2631,7 @@ export class Battle {
       } else if (len > 0) {
         const ex = e.x,
           ey = e.y;
-        const maxReach = sight + index.maxRadius + 2 + 1e-6;
+        const maxReach = sight + index.maxRadius + CROWN_SIGHT_EXTRA + 1e-6;
         const minX = index.minX;
         const maxX = index.maxX;
         const minY = index.minY;
@@ -2669,7 +2669,7 @@ export class Battle {
             const nearbyScore = dx2 + dyU * dyU;
             if (nearbyScore - nearbyDistance >= -SCORE_EPSILON) continue;
             const cr = rs[i];
-            const reach = sight + cr + ((f & 2) !== 0 ? 2 : 0);
+            const reach = sight + cr + ((f & 2) !== 0 ? CROWN_SIGHT_EXTRA : 0);
             const reachU = reach * 1000;
             if (nearbyScore - reachU * reachU > SCORE_EPSILON) continue;
             if (minimum > 0) {
@@ -2711,6 +2711,7 @@ export class Battle {
     } else {
       target = this.acquireTargetFallback(
         e,
+        meta,
         sight,
         hitsAir,
         buildingsOnly,
@@ -2732,7 +2733,7 @@ export class Battle {
   ): Entity | undefined {
     const ex = e.x,
       ey = e.y;
-    const maxReach = sight + index.maxRadius + 2 + 1e-6;
+    const maxReach = sight + index.maxRadius + CROWN_SIGHT_EXTRA + 1e-6;
     const minX = index.minX;
     const maxX = index.maxX;
     const minY = index.minY;
@@ -2857,13 +2858,13 @@ export class Battle {
         if (sc > bestLimit) continue;
         if (simple) {
           if (sc > sightSq) {
-            const reach = sight + colR[k] + ((f & 2) !== 0 ? 2 : 0);
+            const reach = sight + colR[k] + ((f & 2) !== 0 ? CROWN_SIGHT_EXTRA : 0);
             const reachU = reach * 1000;
             if (sc - reachU * reachU > SCORE_EPSILON) continue;
           }
         } else {
           const cr = colR[k];
-          const reach = sight + cr + ((f & 2) !== 0 ? 2 : 0);
+          const reach = sight + cr + ((f & 2) !== 0 ? CROWN_SIGHT_EXTRA : 0);
           const reachU = reach * 1000;
           if (sc - reachU * reachU > SCORE_EPSILON) continue;
           if (minimum > 0) {
@@ -2909,11 +2910,12 @@ export class Battle {
     // Near-equality is non-transitive. Only a contested minimum needs the
     // original roster order, so avoid recording and sorting candidate ties.
     if (ambiguous)
-      return this.acquireTargetFallback(e, sight, hitsAir, false, isMortar);
+      return this.acquireTargetFallback(e, meta, sight, hitsAir, false, isMortar);
     return bestIdx >= 0 ? candidates[bestIdx] : undefined;
   }
   private acquireTargetFallback(
     e: Entity,
+    meta: CardHotMeta | undefined,
     sight: number,
     hitsAir: boolean,
     buildingsOnly: boolean,
@@ -2938,7 +2940,7 @@ export class Battle {
     // Older rules use distance for sight, ranking or distant structures.
     const needsDistance = !usePrimaryScore || !usePrimaryGeometry || !useDistantTargets;
     const ownAttackRadius = usePrimaryGeometry ? attackRadius(e) : 0;
-    const profile = usePrimaryGeometry ? primaryViewerProfile(e, this.rulesVersion) : undefined;
+    const profile = meta ?? (usePrimaryGeometry ? primaryViewerProfile(e, this.rulesVersion) : undefined);
     for (let i = 0; i < candidates.length; i++) {
       const candidate = candidates[i];
       if (
@@ -3446,7 +3448,7 @@ export class Battle {
           const maxSight =
             (e.sightRange ?? acquisitionSight(e, this.rulesVersion)) +
             (isBlue ? this.redIndex.maxRadius : this.blueIndex.maxRadius) +
-            2 +
+            CROWN_SIGHT_EXTRA +
             1e-6;
           if (this.outsideEnemyBounds(e, isBlue, maxSight)) {
             e.age += STEP;

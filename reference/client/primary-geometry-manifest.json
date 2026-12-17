@@ -25,10 +25,14 @@
     {
       "path": "reference/client/sight-target-types-native-trace.json",
       "sha256": "f216b428e6e92b710562040b0175b4457bf7afaa4ae675f8a6b906d499285619"
+    },
+    {
+      "path": "src/game/apk-body-settings.json",
+      "sha256": "4f32dff44f91d2178098d9f65f177b17adf7205f0deb432a0dceeb2ba58d1e94"
     }
   ],
   "output": {
     "path": "src/game/primary-geometry-data.json",
-    "sha256": "db25bbee8280828dc45304bce71463f4f1402e889c20dcf91b4e1674dc17d516"
+    "sha256": "bfeba4654f10e794739199852e81e256cb718ebe6149980335066eff9d499f3e"
   }
 }

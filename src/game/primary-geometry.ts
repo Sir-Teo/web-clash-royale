@@ -1,12 +1,12 @@
-import death from "./apk-death-settings.json" with { type: "json" };
-import { CURRENT_RULES, FURNACE_RULES, DEATH_RULES } from "./match-pacing";
+import body from "./apk-body-settings.json" with { type: "json" };
+import { CURRENT_RULES, DEATH_RULES } from "./match-pacing";
 import type { Entity } from "./engine";
 import { attackRadius } from "./attack-range";
-import { combatTraits } from "./combat";
+import { cardsForRules } from "./cards";
 import { acquisitionSight } from "./sight-range";
 import { comparePrimaryScores, primaryTargetScore } from "./primary-score";
 import score from "./primary-score-data.json" with { type: "json" };
-import source from "./primary-geometry-data.json" with { type: "json" };
+import archived from "./primary-geometry-data.json" with { type: "json" };
 
 type Viewer = Pick<
   Entity,
@@ -34,26 +34,24 @@ export interface PrimaryViewerProfile {
   side: number;
 }
 
-import combatData from "./combat-data.json" with { type: "json" };
+// Both package generations extend sight only for Crown Towers. Attack
+// range and the Mortar's inner bound remain independent of acquisition.
+export const CROWN_SIGHT_EXTRA = body.crownSightExtra;
+const stationary = { rear: 0, side: 0 };
+const moving = { rear: 1, side: 0 };
 
-const PROFILES = source.profiles as Record<string, PrimaryViewerProfile>;
-const PROFILE_BY_CARD: Record<string, PrimaryViewerProfile> = Object.create(null);
-for (const [key, traits] of Object.entries(combatData as Record<string, { source: string }>)) {
-  PROFILE_BY_CARD[key] = PROFILES[traits.source];
-}
-PROFILE_BY_CARD.heal = PROFILE_BY_CARD["ice-spirit"];
-const LIVE_PROFILES: Record<string, PrimaryViewerProfile> = { ...PROFILE_BY_CARD, ...death.sight };
-const KING_PROFILE = PROFILE_BY_CARD["king-tower"];
-const PRINCESS_PROFILE = PROFILE_BY_CARD["princess-tower"];
+type Clips = Partial<Record<Entity["card"], PrimaryViewerProfile>>;
+const clips: Clips = body.clips;
+const previous: Clips = archived.clips;
 
 export function primaryViewerProfile(
   viewer: Pick<Entity, "card" | "king">,
   version = CURRENT_RULES,
 ): PrimaryViewerProfile {
-  if (viewer.card === "furnace" && version >= FURNACE_RULES) return PROFILE_BY_CARD.musketeer;
-  if (viewer.card === "tower")
-    return viewer.king ? KING_PROFILE : PRINCESS_PROFILE;
-  return (version >= DEATH_RULES ? LIVE_PROFILES : PROFILE_BY_CARD)[viewer.card] ?? PROFILES[combatTraits(viewer, version).source];
+  const id = viewer.card;
+  if (id === "tower" || cardsForRules(version)[id].kind === "building") return stationary;
+  if (version < DEATH_RULES && previous[id]) return previous[id];
+  return clips[id] ?? moving;
 }
 
 export function primaryCandidateVisibleWithScore(
@@ -69,12 +67,7 @@ export function primaryCandidateVisibleWithScore(
       Math.hypot(viewer.x - target.x, viewer.y - target.y) <=
       sight + target.radius
     );
-  const extra =
-    target.kind === "tower"
-      ? source.crownSightExtra
-      : target.kind === "building"
-        ? source.buildingSightExtra
-        : 0;
+  const extra = target.kind === "tower" ? CROWN_SIGHT_EXTRA : 0;
   const reach = sight + target.radius + extra;
   const minimum = viewer.minimumRange ?? 0;
   if (minimum > 0) {

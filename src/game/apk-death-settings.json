@@ -120,24 +120,6 @@
       "projectileStartZ": 0.1
     }
   },
-  "sight": {
-    "balloon": {
-      "rear": 1.0,
-      "side": 2.0
-    },
-    "golem": {
-      "rear": 2.0,
-      "side": 1.9
-    },
-    "ice-golem": {
-      "rear": 2.0,
-      "side": 2.0
-    },
-    "golemite": {
-      "rear": 2.0,
-      "side": 2.0
-    }
-  },
   "radii": {
     "balloon": 0.5,
     "giant-skeleton": 0.75,

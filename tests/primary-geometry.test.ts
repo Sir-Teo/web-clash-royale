@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { Battle, type Replay, type Team } from "../src/game/engine";
 import type { CardId } from "../src/game/cards";
-import { primaryCandidateVisible } from "../src/game/primary-geometry";
+import { primaryCandidateVisible, primaryViewerProfile, CROWN_SIGHT_EXTRA } from "../src/game/primary-geometry";
 import { buildingLureTarget } from "../src/game/building-lure";
 import { meleeInterceptTarget } from "../src/game/melee-intercept";
 import { CARD_MAP } from "../src/game/cards";
@@ -42,6 +42,20 @@ it("pins the native geometry capture and every imported source/output hash", () 
   expect(manifest.nativeSha256).toBe(native.sha256);
   expect(native.cases).toHaveLength(8112);
   expect(native.controls).toHaveLength(3692);
+});
+it("shares package sight defaults across the roster and retains archived clipping", () => {
+  expect(CROWN_SIGHT_EXTRA).toBe(types.extraSightToCrownTowers / 1000);
+  expect(types.extraSightToBuilding).toBe(0);
+  expect(primaryViewerProfile({ card: "tower" })).toEqual({ rear: 0, side: 0 });
+  expect(primaryViewerProfile({ card: "furnace" }, 71)).toEqual({ rear: 0, side: 0 });
+  expect(primaryViewerProfile({ card: "furnace" }, 72)).toEqual({ rear: 1, side: 0 });
+  for (const card of Object.values(CARD_MAP)) {
+    if (card.kind === "spell") continue;
+    const profile = primaryViewerProfile({ card: card.id });
+    if (card.kind === "building") expect(profile, card.id).toEqual({ rear: 0, side: 0 });
+    const prior = primaryViewerProfile({ card: card.id }, 75);
+    expect(prior, card.id).toEqual(card.id === "golem" ? { rear: 2, side: 2 } : profile);
+  }
 });
 for (const group of ["cases", "controls"])
   it.each(Object.keys(cards))(
