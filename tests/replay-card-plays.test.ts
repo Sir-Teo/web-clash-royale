@@ -1,3 +1,5 @@
+import { replayDeckUsage } from "../src/ui/replay-deck-usage";
+import { buildReplayPlays } from "../src/ui/replay-plays";
 import { expect, it } from "vitest";
 import { STARTER_DECK } from "../src/game/cards";
 import type { Replay, Team } from "../src/game/engine";
@@ -82,4 +84,21 @@ it("does not change frozen replay data or combine a simultaneous opposing play",
   const plays = replayCardPlays(source, "arrows", "opponent");
   expect(plays[0].label).toBe("0:00 · Opponent: Arrows");
   expect(JSON.stringify(source)).toBe(before);
+});
+
+it("Champion casts stay in the timeline without inflating card deployment counts", () => {
+  const cast: Replay = {
+    ...replay,
+    version: 97,
+    deck: ["monk", ...STARTER_DECK.slice(1)],
+    actions: [
+      { tick: 0, team: "blue", card: "monk", x: 4, y: 22 },
+      { tick: 60, team: "blue", card: "monk", x: 4, y: 20, ability: true },
+    ],
+  };
+  expect(buildReplayPlays(cast)[1].label).toContain("Monk ability");
+  expect(replayCardPlays(cast, "monk").map(play => play.tick)).toEqual([0]);
+  const { viewed } = replayDeckUsage(cast.actions);
+  expect(viewed.total).toBe(1);
+  expect(viewed.byCard.get("monk")).toBe(1);
 });

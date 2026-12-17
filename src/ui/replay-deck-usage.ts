@@ -14,6 +14,7 @@ export function replayDeckUsage(
   const blue = { total: 0, byCard: new Map<CardId, number>() };
   const red = { total: 0, byCard: new Map<CardId, number>() };
   for (const action of actions) {
+    if (action.ability) continue;
     const usage = action.team === "blue" ? blue : red;
     usage.total++;
     usage.byCard.set(action.card, (usage.byCard.get(action.card) ?? 0) + 1);

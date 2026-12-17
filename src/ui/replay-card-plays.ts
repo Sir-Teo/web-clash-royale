@@ -13,7 +13,7 @@ export function replayCardPlays(
   return buildReplayPlays({
     ...replay,
     actions: replay.actions.filter(
-      (action) => action.team === team && action.card === card,
+      (action) => !action.ability && action.team === team && action.card === card,
     ),
   });
 }
