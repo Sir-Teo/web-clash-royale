@@ -89,6 +89,8 @@ describe("deployment acknowledgement feedback", () => {
     vi.stubGlobal("document", { addEventListener: vi.fn(), hidden: false });
     const client = new PeerRoomClient();
     client.connected = true;
+    client.room = { matchId: "round", code: "invite", mode: "classic", phase: "playing", players: [] };
+    Object.assign(client, { joined: true });
     const send = vi.spyOn(client, "send").mockReturnValue(true);
     const feedback = new DeploymentFeedback();
     expect(client.play("knight", 4, 24)).toBe(true);
@@ -107,7 +109,9 @@ describe("deployment acknowledgement feedback", () => {
     ).toBe("Knight deployed.");
     expect(client.play("goblins", 4, 24)).toBe(false);
     expect(send).toHaveBeenCalledTimes(1);
-    client.pending = false;
+    (client as any).receive({
+      type: "ack", matchId: "round", seq: message.seq, ok: false, reason: "Invalid tile",
+    });
     expect(client.play("goblins", 4, 24)).toBe(true);
     const next = send.mock.calls[1][0];
     if (next.type !== "play") throw new Error("missing second deployment");

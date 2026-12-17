@@ -1333,9 +1333,7 @@ function updateBattleUI(force = false) {
   const baseDisabled =
     !graphicsAvailable ||
     (screen !== "replay" &&
-      (intro.clock.blocking ||
-        (multiplayer &&
-          (!network.connected || network.pending || !!network.room?.paused))));
+      (intro.clock.blocking || (multiplayer && !network.canPlay)));
   let changedArt = 0;
   for (let i = 0; i < p.hand.length; i++) {
     const id = p.hand[i];
@@ -1507,6 +1505,7 @@ function selectCard(slot: number, keyboard = false) {
     paused ||
     battle.winner ||
     intro.clock.blocking ||
+    (multiplayer && !network.canPlay) ||
     battle.drawTicksLeft("blue", slot) > 0
   )
     return;
@@ -2664,8 +2663,10 @@ network.onMessage = (message) => {
       !battle.winner &&
       status.textContent === receipt.submitted;
     if (ownsStatus) status.textContent = receipt!.announcement;
-    if (!message.ok)
+    if (!message.ok) {
+      if (multiplayer && screen === "battle") updateBattleUI();
       toast(receipt?.announcement ?? message.reason, !ownsStatus);
+    }
   }
   if (message.type === "error") {
     roomError = message.message;

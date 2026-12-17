@@ -33,7 +33,13 @@ export class PeerRoomClient {
   team: Team = "blue";
   connected = false;
   latency = 0;
-  pending = false;
+  private pendingPlay?: "ack" | "state";
+  get pending() {
+    return this.pendingPlay !== undefined;
+  }
+  get canPlay() {
+    return this.connected && !this.pending && this.room?.phase === "playing" && !this.room.paused;
+  }
   actionCount = 0;
   setup: PeerSetup = "idle";
   signal = "";
@@ -482,15 +488,23 @@ export class PeerRoomClient {
       if (message.room.matchId !== this.room?.matchId) {
         this.sentEvents = undefined;
         this.receivedEvents = undefined;
+        this.actionCount = 0;
+        this.pendingPlay = undefined;
       }
       this.room = message.room;
+      if (message.room.phase === "finished") this.pendingPlay = undefined;
       if (message.room.phase !== "waiting") this.pendingPlayer = undefined;
     }
     if (message.type === "state") {
       this.actionCount = message.state.actionCount;
-      this.pending = false;
+      if (this.pendingPlay === "state" || message.state.winner) this.pendingPlay = undefined;
     }
-    if (message.type === "ack") this.pending = false;
+    if (message.type === "ack") {
+      if (this.pendingPlay !== "ack" || message.seq !== this.seq) return;
+      // The worker and ordered channel deliver acceptance before the new hand.
+      // An earlier state may already be in transit when the play is submitted.
+      this.pendingPlay = message.ok ? "state" : undefined;
+    }
     this.onMessage(message);
   }
   private stateBackpressured(message: { replay?: unknown }) {
@@ -532,7 +546,6 @@ export class PeerRoomClient {
   private connection(connected: boolean) {
     if (this.connected === connected) return;
     this.connected = connected;
-    this.pending = false;
     this.post({
       type: "availability",
       team: "red",
@@ -563,15 +576,16 @@ export class PeerRoomClient {
     return this.wire({ kind: "command", message });
   }
   play(card: CardId, x: number, y: number) {
-    if (!this.connected || this.pending || this.room?.paused) return false;
-    this.pending = this.send({
+    if (!this.canPlay) return false;
+    const sent = this.send({
       type: "play",
       seq: ++this.seq,
       card,
       x: this.team === "red" ? 18 - x : x,
       y: this.team === "red" ? 32 - y : y,
     });
-    return this.pending;
+    if (sent) this.pendingPlay = "ack";
+    return sent;
   }
   private fail(message: string) {
     this.disconnect();
@@ -588,7 +602,7 @@ export class PeerRoomClient {
     this.channel = undefined;
     this.pc = undefined;
     this.connected = false;
-    this.pending = false;
+    this.pendingPlay = undefined;
     this.room = null;
     this.joined = false;
     this.peerEventWindows = false;
@@ -615,7 +629,7 @@ export class PeerRoomClient {
     this.channel = undefined;
     this.pc = undefined;
     this.connected = false;
-    this.pending = false;
+    this.pendingPlay = undefined;
     this.room = null;
     this.joined = false;
     this.peerEventWindows = false;

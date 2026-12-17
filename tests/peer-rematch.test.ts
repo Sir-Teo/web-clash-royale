@@ -297,7 +297,8 @@ describe("peer client round isolation", () => {
       const c = client(),
         output = vi.fn();
       c.onMessage = output;
-      c.pending = true;
+      c.room!.phase = "playing";
+      expect(c.play("knight", 4, 24)).toBe(true);
       c.actionCount = 9;
       const payload = {
         type,
@@ -315,9 +316,68 @@ describe("peer client round isolation", () => {
       expect(c.actionCount).toBe(9);
       (c as any).receive({ ...payload, matchId: "invite:2" });
       expect(output).toHaveBeenCalledTimes(1);
-      expect(c.pending).toBe(type !== "state" && type !== "ack");
+      expect(c.pending).toBe(true);
     },
   );
+  it.each(["blue", "red"] as const)(
+    "keeps %s input locked across older snapshots, reconnects and delayed confirmations",
+    (team) => {
+      const c = client();
+      c.team = team;
+      c.room!.phase = "playing";
+      const sent = vi.spyOn(c, "send").mockReturnValue(true);
+      const matchId = c.room!.matchId;
+      const receive = (message: ServerMessage) => (c as any).receive(message);
+      const battle = new Battle({ ai: false });
+      const state = () => receive({
+        type: "state", matchId, countdownMs: 0, state: snapshot(battle),
+      });
+      const ack = (seq: number, ok: boolean) =>
+        receive({ type: "ack", matchId, seq, ok, reason: "" });
+      expect(c.play("knight", 4, 24)).toBe(true);
+      const seq = c.playSequence;
+      battle.step();
+      state();
+      expect(c.pending).toBe(true);
+      expect(c.play("goblins", 4, 24)).toBe(false);
+      (c as any).connection(false);
+      (c as any).connection(true);
+      expect(c.pending).toBe(true);
+      ack(seq - 1, false);
+      state();
+      expect(c.pending).toBe(true);
+      ack(seq, true);
+      expect(c.play("goblins", 4, 24)).toBe(false);
+      expect(sent).toHaveBeenCalledTimes(1);
+      // A successful play can be published without advancing the clock.
+      state();
+      expect(c.play("goblins", 4, 24)).toBe(true);
+      ack(seq, false);
+      expect(c.pending).toBe(true);
+      ack(c.playSequence, false);
+      expect(c.pending).toBe(false);
+      expect(c.play("archers", 4, 24)).toBe(true);
+      receive({ type: "room", room: { ...c.room!, phase: "waiting", matchId: "next" } });
+      expect(c.pending).toBe(false);
+      expect(c.actionCount).toBe(0);
+    },
+  );
+  it("only admits a play during a connected, active round and releases input on send failure", () => {
+    const c = client();
+    const send = vi.spyOn(c, "send").mockReturnValue(false);
+    for (const phase of ["waiting", "countdown", "finished"] as const) {
+      c.room!.phase = phase;
+      expect(c.play("knight", 4, 24)).toBe(false);
+    }
+    c.room!.phase = "playing";
+    c.room!.paused = true;
+    expect(c.play("knight", 4, 24)).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+    c.room!.paused = false;
+    expect(c.play("knight", 4, 24)).toBe(false);
+    expect(c.pending).toBe(false);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
   it("notifies the completed result when the channel closes without destroying the saved room", () => {
     const c = client(),
       connection = vi.fn();

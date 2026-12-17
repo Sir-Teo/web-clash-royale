@@ -35,8 +35,8 @@ class LazyPeerSession {
   get latency(): number {
     return this.client?.latency ?? 0;
   }
-  get pending(): boolean {
-    return this.client?.pending ?? false;
+  get canPlay(): boolean {
+    return this.client?.canPlay ?? false;
   }
   get actionCount(): number {
     return this.client?.actionCount ?? 0;
