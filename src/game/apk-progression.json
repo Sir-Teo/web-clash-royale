@@ -1,0 +1,880 @@
+{
+  "version": "17.456.261206",
+  "startingGold": 100,
+  "goldCap": 5000000,
+  "trophyCap": 14000,
+  "arenas": [
+    {
+      "number": 1,
+      "name": "Goblin Stadium",
+      "floor": 0,
+      "demotion": 0,
+      "loss": 0,
+      "upperLoss": 50,
+      "upper": 300,
+      "gold": 0,
+      "multiplier": 100
+    },
+    {
+      "number": 2,
+      "name": "Bone Pit",
+      "floor": 300,
+      "demotion": 300,
+      "loss": 50,
+      "upperLoss": 50,
+      "upper": 600,
+      "gold": 0,
+      "multiplier": 135
+    },
+    {
+      "number": 3,
+      "name": "Barbarian Bowl",
+      "floor": 600,
+      "demotion": 600,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 1000,
+      "gold": 0,
+      "multiplier": 170
+    },
+    {
+      "number": 4,
+      "name": "Spell Valley",
+      "floor": 1000,
+      "demotion": 1000,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 1300,
+      "gold": 0,
+      "multiplier": 200
+    },
+    {
+      "number": 5,
+      "name": "Builder's Workshop",
+      "floor": 1300,
+      "demotion": 1300,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 1600,
+      "gold": 0,
+      "multiplier": 230
+    },
+    {
+      "number": 6,
+      "name": "P.E.K.K.A's Playhouse",
+      "floor": 1600,
+      "demotion": 1600,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 2000,
+      "gold": 0,
+      "multiplier": 260
+    },
+    {
+      "number": 7,
+      "name": "Royal Arena",
+      "floor": 2000,
+      "demotion": 2000,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 2300,
+      "gold": 0,
+      "multiplier": 290
+    },
+    {
+      "number": 8,
+      "name": "Frozen Peak",
+      "floor": 2300,
+      "demotion": 2300,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 2600,
+      "gold": 0,
+      "multiplier": 320
+    },
+    {
+      "number": 9,
+      "name": "Jungle Arena",
+      "floor": 2600,
+      "demotion": 2600,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 3000,
+      "gold": 0,
+      "multiplier": 350
+    },
+    {
+      "number": 10,
+      "name": "Hog Mountain",
+      "floor": 3000,
+      "demotion": 3000,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 3400,
+      "gold": 0,
+      "multiplier": 380
+    },
+    {
+      "number": 11,
+      "name": "Electro Valley",
+      "floor": 3400,
+      "demotion": 3400,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 3800,
+      "gold": 0,
+      "multiplier": 410
+    },
+    {
+      "number": 12,
+      "name": "Spooky Town",
+      "floor": 3800,
+      "demotion": 3800,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 4200,
+      "gold": 0,
+      "multiplier": 440
+    },
+    {
+      "number": 13,
+      "name": "Rascal's Hideout",
+      "floor": 4200,
+      "demotion": 4200,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 4600,
+      "gold": 0,
+      "multiplier": 470
+    },
+    {
+      "number": 14,
+      "name": "Serenity Peak",
+      "floor": 4600,
+      "demotion": 4600,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 5000,
+      "gold": 0,
+      "multiplier": 500
+    },
+    {
+      "number": 15,
+      "name": "Miner's Mine",
+      "floor": 5000,
+      "demotion": 5000,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 5500,
+      "gold": 0,
+      "multiplier": 530
+    },
+    {
+      "number": 16,
+      "name": "Executioner's Kitchen",
+      "floor": 5500,
+      "demotion": 5500,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 6000,
+      "gold": 0,
+      "multiplier": 540
+    },
+    {
+      "number": 17,
+      "name": "Royal Crypt",
+      "floor": 6000,
+      "demotion": 6000,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 6500,
+      "gold": 0,
+      "multiplier": 550
+    },
+    {
+      "number": 18,
+      "name": "Silent Sanctuary",
+      "floor": 6500,
+      "demotion": 6500,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 7000,
+      "gold": 0,
+      "multiplier": 560
+    },
+    {
+      "number": 19,
+      "name": "Dragon Spa",
+      "floor": 7000,
+      "demotion": 7000,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 7500,
+      "gold": 0,
+      "multiplier": 570
+    },
+    {
+      "number": 20,
+      "name": "Boot Camp",
+      "floor": 7500,
+      "demotion": 7500,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 8000,
+      "gold": 0,
+      "multiplier": 580
+    },
+    {
+      "number": 21,
+      "name": "Clash Fest",
+      "floor": 8000,
+      "demotion": 8000,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 8500,
+      "gold": 0,
+      "multiplier": 590
+    },
+    {
+      "number": 22,
+      "name": "PANCAKES!",
+      "floor": 8500,
+      "demotion": 8500,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 9000,
+      "gold": 0,
+      "multiplier": 600
+    },
+    {
+      "number": 23,
+      "name": "Valkalla",
+      "floor": 9000,
+      "demotion": 9000,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 9500,
+      "gold": 0,
+      "multiplier": 610
+    },
+    {
+      "number": 24,
+      "name": "Legendary Arena",
+      "floor": 9500,
+      "demotion": 9500,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 10000,
+      "gold": 0,
+      "multiplier": 620
+    },
+    {
+      "number": 25,
+      "name": "Lumberlove Cabin",
+      "floor": 10000,
+      "demotion": 10000,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 10500,
+      "gold": 0,
+      "multiplier": 630
+    },
+    {
+      "number": 26,
+      "name": "Royal Road",
+      "floor": 10500,
+      "demotion": 10500,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 11000,
+      "gold": 0,
+      "multiplier": 630
+    },
+    {
+      "number": 27,
+      "name": "Musketeer Street",
+      "floor": 11000,
+      "demotion": 11000,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 11500,
+      "gold": 0,
+      "multiplier": 640
+    },
+    {
+      "number": 28,
+      "name": "Summit of Heroes",
+      "floor": 11500,
+      "demotion": 11500,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 12000,
+      "gold": 0,
+      "multiplier": 650
+    },
+    {
+      "number": 29,
+      "name": "Magic Academy",
+      "floor": 12000,
+      "demotion": 12000,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 12500,
+      "gold": 0,
+      "multiplier": 660
+    },
+    {
+      "number": 30,
+      "name": "Ultimate Clash Pit",
+      "floor": 12500,
+      "demotion": 12500,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 13000,
+      "gold": 0,
+      "multiplier": 670
+    },
+    {
+      "number": 31,
+      "name": "Little Prince's Tavern",
+      "floor": 13000,
+      "demotion": 13000,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 13500,
+      "gold": 0,
+      "multiplier": 680
+    },
+    {
+      "number": 32,
+      "name": "Spirit Square",
+      "floor": 13500,
+      "demotion": 13500,
+      "loss": 100,
+      "upperLoss": 100,
+      "upper": 14000,
+      "gold": 0,
+      "multiplier": 690
+    }
+  ],
+  "road": [
+    {
+      "trophies": 75,
+      "gold": 400
+    },
+    {
+      "trophies": 200,
+      "gold": 600
+    },
+    {
+      "trophies": 375,
+      "gold": 600
+    },
+    {
+      "trophies": 475,
+      "gold": 800
+    },
+    {
+      "trophies": 700,
+      "gold": 1000
+    },
+    {
+      "trophies": 850,
+      "gold": 1500
+    },
+    {
+      "trophies": 1075,
+      "gold": 2000
+    },
+    {
+      "trophies": 1275,
+      "gold": 2000
+    },
+    {
+      "trophies": 1375,
+      "gold": 3000
+    },
+    {
+      "trophies": 1575,
+      "gold": 4000
+    },
+    {
+      "trophies": 1700,
+      "gold": 4000
+    },
+    {
+      "trophies": 1900,
+      "gold": 4000
+    },
+    {
+      "trophies": 2500,
+      "gold": 4000
+    },
+    {
+      "trophies": 2800,
+      "gold": 6000
+    },
+    {
+      "trophies": 3200,
+      "gold": 6000
+    },
+    {
+      "trophies": 3300,
+      "gold": 6000
+    },
+    {
+      "trophies": 3600,
+      "gold": 8000
+    },
+    {
+      "trophies": 3700,
+      "gold": 8000
+    },
+    {
+      "trophies": 3900,
+      "gold": 8000
+    },
+    {
+      "trophies": 4100,
+      "gold": 10000
+    },
+    {
+      "trophies": 4350,
+      "gold": 10000
+    },
+    {
+      "trophies": 4450,
+      "gold": 10000
+    },
+    {
+      "trophies": 4750,
+      "gold": 12000
+    },
+    {
+      "trophies": 5100,
+      "gold": 12000
+    },
+    {
+      "trophies": 5300,
+      "gold": 15000
+    },
+    {
+      "trophies": 5600,
+      "gold": 15000
+    },
+    {
+      "trophies": 5825,
+      "gold": 15000
+    },
+    {
+      "trophies": 6225,
+      "gold": 15000
+    },
+    {
+      "trophies": 6600,
+      "gold": 15000
+    },
+    {
+      "trophies": 6825,
+      "gold": 15000
+    },
+    {
+      "trophies": 7225,
+      "gold": 15000
+    },
+    {
+      "trophies": 7675,
+      "gold": 15000
+    },
+    {
+      "trophies": 7900,
+      "gold": 15000
+    },
+    {
+      "trophies": 8100,
+      "gold": 15000
+    },
+    {
+      "trophies": 8400,
+      "gold": 15000
+    },
+    {
+      "trophies": 8600,
+      "gold": 15000
+    },
+    {
+      "trophies": 8900,
+      "gold": 15000
+    },
+    {
+      "trophies": 9100,
+      "gold": 15000
+    },
+    {
+      "trophies": 9325,
+      "gold": 15000
+    },
+    {
+      "trophies": 9600,
+      "gold": 15000
+    },
+    {
+      "trophies": 9825,
+      "gold": 15000
+    },
+    {
+      "trophies": 10100,
+      "gold": 15000
+    },
+    {
+      "trophies": 10400,
+      "gold": 15000
+    },
+    {
+      "trophies": 10600,
+      "gold": 15000
+    },
+    {
+      "trophies": 10825,
+      "gold": 15000
+    },
+    {
+      "trophies": 11100,
+      "gold": 15000
+    },
+    {
+      "trophies": 11400,
+      "gold": 15000
+    },
+    {
+      "trophies": 11600,
+      "gold": 15000
+    },
+    {
+      "trophies": 11825,
+      "gold": 15000
+    },
+    {
+      "trophies": 12100,
+      "gold": 15000
+    },
+    {
+      "trophies": 12400,
+      "gold": 15000
+    },
+    {
+      "trophies": 12600,
+      "gold": 15000
+    },
+    {
+      "trophies": 13100,
+      "gold": 15000
+    },
+    {
+      "trophies": 13400,
+      "gold": 15000
+    },
+    {
+      "trophies": 13600,
+      "gold": 15000
+    },
+    {
+      "trophies": 13900,
+      "gold": 15000
+    }
+  ],
+  "cycle": [
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "Star",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "Star",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "Star",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "TowerTroopCycleChest",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "TowerTroopCycleChest",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "Star",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "TowerTroopCycleChest",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "Star",
+    "FreeNoUnlock",
+    "TowerTroopCycleChest",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "TowerTroopCycleChest",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "Star",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "TowerTroopCycleChest",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "TowerTroopCycleChest",
+    "FreeNoUnlock",
+    "Star",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "TowerTroopCycleChest",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "Star",
+    "TowerTroopCycleChest",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "TowerTroopCycleChest",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "Star",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "TowerTroopCycleChest",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "TowerTroopCycleChest",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "Star",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "TowerTroopCycleChest",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "Star",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "TowerTroopCycleChest",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "TowerTroopCycleChest",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "Star",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "TowerTroopCycleChest",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "TowerTroopCycleChest",
+    "FreeNoUnlock",
+    "Star",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "TowerTroopCycleChest",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "Star",
+    "TowerTroopCycleChest",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "TowerTroopCycleChest",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "Star",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "TowerTroopCycleChest",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "TowerTroopCycleChest",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "Star",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock",
+    "FreeNoUnlock",
+    "FreeNoUnlock",
+    "SilverNoUnlock"
+  ],
+  "chests": {
+    "Star": {
+      "cards": 32,
+      "low": 15,
+      "high": 15,
+      "supportMin": 0,
+      "supportMax": 0
+    },
+    "TowerTroopCycleChest": {
+      "cards": 0,
+      "low": 1,
+      "high": 1,
+      "supportMin": 3,
+      "supportMax": 5
+    },
+    "FreeNoUnlock": {
+      "cards": 3,
+      "low": 7,
+      "high": 8,
+      "supportMin": 0,
+      "supportMax": 0
+    },
+    "SilverNoUnlock": {
+      "cards": 4,
+      "low": 21,
+      "high": 24,
+      "supportMin": 0,
+      "supportMax": 0
+    }
+  }
+}
