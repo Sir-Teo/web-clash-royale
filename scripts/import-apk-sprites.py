@@ -42,7 +42,7 @@ import { readFileSync } from "node:fs";
 const [width, height, block, outW, outH] = process.argv.slice(1).map(Number);
 let image = sharp(readFileSync(0), {raw: {width, height, channels: 4}});
 if (block === 4) {
-  const face = await image.resize(252).png().toBuffer();
+  const face = await image.resize(252, 300, {fit: "inside"}).png().toBuffer();
   const bg = '<svg width="252" height="300"><radialGradient id="g"><stop stop-color="#fff7aa"/><stop offset="1" stop-color="#bb5805"/></radialGradient><rect width="252" height="300" fill="url(#g)"/></svg>';
   const card = await sharp(Buffer.from(bg)).composite([{ input: face }]).png().toBuffer();
   image = sharp(card).resize(197, 251, {fit: "cover"});

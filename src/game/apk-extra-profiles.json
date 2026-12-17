@@ -1,0 +1,881 @@
+{
+  "combat": {
+    "hunter": {
+      "source": "Hunter",
+      "windup": 0.7,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": {
+        "source": "HunterProjectile",
+        "speed": 9.166666666666666,
+        "homing": false,
+        "gravity": 0
+      }
+    },
+    "royal-recruits": {
+      "source": "Recruit",
+      "windup": 0.5,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "royal-ghost": {
+      "source": "Ghost",
+      "windup": 0.6,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "ram-rider": {
+      "source": "Ram",
+      "windup": 0.6,
+      "sight": 7.5,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "zappies": {
+      "source": "MiniZapMachine",
+      "windup": 0.8,
+      "sight": 5.0,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "rascals": {
+      "source": "RascalBoy",
+      "windup": 0.4,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "rascal-girl": {
+      "source": "RascalGirl",
+      "windup": 0.5,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": {
+        "source": "RascalGirlProjectile",
+        "speed": 13.333333333333334,
+        "homing": true,
+        "gravity": 120
+      }
+    },
+    "cannon-cart": {
+      "source": "MovingCannon",
+      "windup": 0.5,
+      "sight": 6.0,
+      "ignoresKnockback": true,
+      "projectile": {
+        "source": "MovingCannonProjectile",
+        "speed": 16.666666666666668,
+        "homing": true,
+        "gravity": 0
+      }
+    },
+    "mega-knight": {
+      "source": "MegaKnight",
+      "windup": 0.5,
+      "sight": 5.5,
+      "ignoresKnockback": true,
+      "projectile": null
+    },
+    "skeleton-barrel": {
+      "source": "SkeletonBalloon",
+      "windup": 0.1,
+      "sight": 7.7,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "flying-machine": {
+      "source": "DartBarrell",
+      "windup": 0.5,
+      "sight": 6.0,
+      "ignoresKnockback": false,
+      "projectile": {
+        "source": "DartBarrellProjectile",
+        "speed": 13.333333333333334,
+        "homing": true,
+        "gravity": 120
+      }
+    },
+    "wall-breakers": {
+      "source": "Wallbreaker",
+      "windup": 0.2,
+      "sight": 7.0,
+      "ignoresKnockback": false,
+      "projectile": {
+        "source": "WallbreakerProjectile",
+        "speed": 16.666666666666668,
+        "homing": false,
+        "gravity": 400
+      }
+    },
+    "royal-hogs": {
+      "source": "RoyalHog",
+      "windup": 0.4,
+      "sight": 9.5,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "goblin-giant": {
+      "source": "GoblinGiant",
+      "windup": 0.8,
+      "sight": 7.5,
+      "ignoresKnockback": true,
+      "projectile": null
+    },
+    "fisherman": {
+      "source": "Fisherman",
+      "windup": 0.1,
+      "sight": 7.5,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "magic-archer": {
+      "source": "EliteArcher",
+      "windup": 0.7,
+      "sight": 7.5,
+      "ignoresKnockback": false,
+      "projectile": {
+        "source": "EliteArcherArrow",
+        "speed": 16.666666666666668,
+        "homing": false,
+        "gravity": 0
+      }
+    },
+    "electro-dragon": {
+      "source": "ElectroDragon",
+      "windup": 0.5,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": {
+        "source": "ElectroDragonProjectile",
+        "speed": 33.333333333333336,
+        "homing": true,
+        "gravity": 400
+      }
+    },
+    "firecracker": {
+      "source": "Firecracker",
+      "windup": 0.65,
+      "sight": 8.0,
+      "ignoresKnockback": false,
+      "projectile": {
+        "source": "FirecrackerProjectile",
+        "speed": 8.333333333333334,
+        "homing": false,
+        "gravity": 50
+      }
+    },
+    "mighty-miner": {
+      "source": "MightyMiner",
+      "windup": 0.0,
+      "sight": 5.5,
+      "ignoresKnockback": true,
+      "projectile": null
+    },
+    "elixir-golem": {
+      "source": "ElixirGolem1",
+      "windup": 0.8,
+      "sight": 7.5,
+      "ignoresKnockback": true,
+      "projectile": null
+    },
+    "elixir-golem2": {
+      "source": "ElixirGolem2",
+      "windup": 0.8,
+      "sight": 7.5,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "elixir-golem4": {
+      "source": "ElixirGolem4",
+      "windup": 0.8,
+      "sight": 7.5,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "battle-healer": {
+      "source": "BattleHealer",
+      "windup": 0.4,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "skeleton-king": {
+      "source": "SkeletonKing",
+      "windup": 0.3,
+      "sight": 5.5,
+      "ignoresKnockback": true,
+      "projectile": null
+    },
+    "archer-queen": {
+      "source": "ArcherQueen",
+      "windup": 0.3,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": {
+        "source": "ArcherQueenArrow",
+        "speed": 13.333333333333334,
+        "homing": true,
+        "gravity": 60
+      }
+    },
+    "golden-knight": {
+      "source": "GoldenKnight",
+      "windup": 0.2,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "monk": {
+      "source": "Monk",
+      "windup": 0.2,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "skeleton-dragons": {
+      "source": "SkeletonDragon",
+      "windup": 0.4,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": {
+        "source": "SkeletonDragonProjectile",
+        "speed": 8.333333333333334,
+        "homing": true,
+        "gravity": 250
+      }
+    },
+    "mother-witch": {
+      "source": "WitchMother",
+      "windup": 0.3,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": {
+        "source": "VoodooProjectile",
+        "speed": 10.0,
+        "homing": true,
+        "gravity": 20
+      }
+    },
+    "electro-spirit": {
+      "source": "ElectroSpirit",
+      "windup": 0.2,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": {
+        "source": "ElectroSpiritProjectile",
+        "speed": 16.666666666666668,
+        "homing": true,
+        "gravity": 0
+      }
+    },
+    "electro-giant": {
+      "source": "ElectroGiant",
+      "windup": 1.0,
+      "sight": 7.5,
+      "ignoresKnockback": true,
+      "projectile": null
+    },
+    "phoenix": {
+      "source": "Phoenix",
+      "windup": 0.6,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "phoenix-egg": {
+      "source": "PhoenixEgg",
+      "windup": 0.5,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "phoenix-no-respawn": {
+      "source": "PhoenixNoRespawn",
+      "windup": 0.5,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "little-prince": {
+      "source": "LittlePrince",
+      "windup": 0.4,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": {
+        "source": "LittlePrinceProjectile",
+        "speed": 13.333333333333334,
+        "homing": true,
+        "gravity": 120
+      }
+    },
+    "champion-guard": {
+      "source": "ChampionGuard",
+      "windup": 0.5,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "goblin-demolisher": {
+      "source": "GoblinDemolisher",
+      "windup": 0.5,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": {
+        "source": "GoblinDemolisherProjectile",
+        "speed": 6.666666666666667,
+        "homing": false,
+        "gravity": 200
+      }
+    },
+    "goblin-machine": {
+      "source": "GoblinMachine",
+      "windup": 0.5,
+      "sight": 5.5,
+      "ignoresKnockback": true,
+      "projectile": null
+    },
+    "suspicious-bush": {
+      "source": "SuspiciousBush",
+      "windup": 0.0,
+      "sight": 7.5,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "bush-goblin": {
+      "source": "BushGoblin",
+      "windup": 0.3,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "goblinstein": {
+      "source": "goblinstein",
+      "windup": 0.8,
+      "sight": 7.5,
+      "ignoresKnockback": true,
+      "projectile": null
+    },
+    "goblinstein-doctor": {
+      "source": "goblinstein_doctor",
+      "windup": 0.5,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": {
+        "source": "prj_goblinstein_doctor",
+        "speed": 8.333333333333334,
+        "homing": true,
+        "gravity": 250
+      }
+    },
+    "rune-giant": {
+      "source": "GiantBuffer",
+      "windup": 0.5,
+      "sight": 7.5,
+      "ignoresKnockback": true,
+      "projectile": null
+    },
+    "berserker": {
+      "source": "Berserker",
+      "windup": 0.2,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "boss-bandit": {
+      "source": "BossBandit",
+      "windup": 0.4,
+      "sight": 6.0,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "ronin": {
+      "source": "Ronin",
+      "windup": 0.4,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "minion-giant": {
+      "source": "MinionGiant",
+      "windup": 0.8,
+      "sight": 6.5,
+      "ignoresKnockback": true,
+      "projectile": null
+    },
+    "barbarian-king": {
+      "source": "BarbarianKing",
+      "windup": 0.5,
+      "sight": 5.5,
+      "ignoresKnockback": true,
+      "projectile": null
+    },
+    "goblin-cage": {
+      "source": "GoblinCage",
+      "windup": 10.0,
+      "sight": 7.0,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "goblin-brawler": {
+      "source": "GoblinBrawler",
+      "windup": 0.2,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "goblin-drill": {
+      "source": "GoblinDrill",
+      "windup": 0.9,
+      "sight": 2.0,
+      "ignoresKnockback": false,
+      "projectile": null
+    },
+    "spirit-empress": {
+      "source": "MergeMaiden_Mounted",
+      "windup": 0.5,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": {
+        "source": "MergeMaidenProjectile_Mounted",
+        "speed": 10.0,
+        "homing": true,
+        "gravity": 0
+      }
+    },
+    "merge-maiden-normal": {
+      "source": "MergeMaiden_Normal",
+      "windup": 0.4,
+      "sight": 5.5,
+      "ignoresKnockback": false,
+      "projectile": null
+    }
+  },
+  "bodies": {
+    "hunter": {
+      "radius": 0.6,
+      "shield": 0,
+      "mass": 5,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "royal-recruits": {
+      "radius": 0.5,
+      "shield": 240,
+      "mass": 5,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "royal-ghost": {
+      "radius": 0.6,
+      "shield": 0,
+      "mass": 3,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "ram-rider": {
+      "radius": 0.6,
+      "shield": 0,
+      "mass": 4,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": true
+    },
+    "zappies": {
+      "radius": 0.6,
+      "shield": 0,
+      "mass": 4,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "rascals": {
+      "radius": 0.75,
+      "shield": 0,
+      "mass": 10,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "rascal-girl": {
+      "radius": 0.5,
+      "shield": 0,
+      "mass": 2,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "cannon-cart": {
+      "radius": 0.5,
+      "shield": 0,
+      "mass": 6,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "mega-knight": {
+      "radius": 0.75,
+      "shield": 0,
+      "mass": 18,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "skeleton-barrel": {
+      "radius": 0.5,
+      "shield": 0,
+      "mass": 7,
+      "deploy": 1.0,
+      "height": 3.1,
+      "jump": false
+    },
+    "flying-machine": {
+      "radius": 0.5,
+      "shield": 0,
+      "mass": 3,
+      "deploy": 1.0,
+      "height": 4.0,
+      "jump": false
+    },
+    "wall-breakers": {
+      "radius": 0.4,
+      "shield": 0,
+      "mass": 4,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "royal-hogs": {
+      "radius": 0.6,
+      "shield": 0,
+      "mass": 2,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": true
+    },
+    "goblin-giant": {
+      "radius": 0.75,
+      "shield": 0,
+      "mass": 18,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "fisherman": {
+      "radius": 0.5,
+      "shield": 0,
+      "mass": 10,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "magic-archer": {
+      "radius": 0.6,
+      "shield": 0,
+      "mass": 3,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "electro-dragon": {
+      "radius": 0.6,
+      "shield": 0,
+      "mass": 7,
+      "deploy": 1.0,
+      "height": 3.5,
+      "jump": false
+    },
+    "firecracker": {
+      "radius": 0.5,
+      "shield": 0,
+      "mass": 6,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "mighty-miner": {
+      "radius": 0.5,
+      "shield": 0,
+      "mass": 6,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "elixir-golem": {
+      "radius": 0.6,
+      "shield": 0,
+      "mass": 15,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "elixir-golem2": {
+      "radius": 0.5,
+      "shield": 0,
+      "mass": 10,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "elixir-golem4": {
+      "radius": 0.4,
+      "shield": 0,
+      "mass": 5,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "battle-healer": {
+      "radius": 0.5,
+      "shield": 0,
+      "mass": 6,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "skeleton-king": {
+      "radius": 1.0,
+      "shield": 0,
+      "mass": 10,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "archer-queen": {
+      "radius": 0.5,
+      "shield": 0,
+      "mass": 6,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "golden-knight": {
+      "radius": 0.8,
+      "shield": 0,
+      "mass": 10,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "monk": {
+      "radius": 0.5,
+      "shield": 0,
+      "mass": 6,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "skeleton-dragons": {
+      "radius": 0.9,
+      "shield": 0,
+      "mass": 4,
+      "deploy": 1.0,
+      "height": 2.5,
+      "jump": false
+    },
+    "mother-witch": {
+      "radius": 0.5,
+      "shield": 0,
+      "mass": 6,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "electro-spirit": {
+      "radius": 0.4,
+      "shield": 0,
+      "mass": 1,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "electro-giant": {
+      "radius": 0.75,
+      "shield": 0,
+      "mass": 18,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "phoenix": {
+      "radius": 0.5,
+      "shield": 0,
+      "mass": 2,
+      "deploy": 1.0,
+      "height": 3.0,
+      "jump": false
+    },
+    "phoenix-egg": {
+      "radius": 0.6,
+      "shield": 0,
+      "mass": 3,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "phoenix-no-respawn": {
+      "radius": 0.5,
+      "shield": 0,
+      "mass": 2,
+      "deploy": 0.733,
+      "height": 3.0,
+      "jump": false
+    },
+    "little-prince": {
+      "radius": 0.5,
+      "shield": 0,
+      "mass": 4,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "champion-guard": {
+      "radius": 0.8,
+      "shield": 0,
+      "mass": 10,
+      "deploy": 0.3,
+      "height": 0.0,
+      "jump": false
+    },
+    "goblin-demolisher": {
+      "radius": 0.6,
+      "shield": 0,
+      "mass": 6,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "goblin-machine": {
+      "radius": 0.75,
+      "shield": 0,
+      "mass": 18,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "suspicious-bush": {
+      "radius": 0.5,
+      "shield": 0,
+      "mass": 2,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "bush-goblin": {
+      "radius": 0.5,
+      "shield": 0,
+      "mass": 2,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "goblinstein": {
+      "radius": 0.75,
+      "shield": 0,
+      "mass": 18,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "goblinstein-doctor": {
+      "radius": 0.5,
+      "shield": 0,
+      "mass": 4,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "rune-giant": {
+      "radius": 0.75,
+      "shield": 0,
+      "mass": 18,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "berserker": {
+      "radius": 0.45,
+      "shield": 0,
+      "mass": 2,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "boss-bandit": {
+      "radius": 0.6,
+      "shield": 0,
+      "mass": 4,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "ronin": {
+      "radius": 0.6,
+      "shield": 0,
+      "mass": 6,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "minion-giant": {
+      "radius": 0.75,
+      "shield": 0,
+      "mass": 15,
+      "deploy": 1.0,
+      "height": 3.0,
+      "jump": false
+    },
+    "barbarian-king": {
+      "radius": 0.75,
+      "shield": 0,
+      "mass": 18,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "goblin-cage": {
+      "radius": 1.0,
+      "shield": 0,
+      "mass": 1,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "goblin-brawler": {
+      "radius": 0.5,
+      "shield": 0,
+      "mass": 2,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "goblin-drill": {
+      "radius": 0.5,
+      "shield": 0,
+      "mass": 1,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    },
+    "spirit-empress": {
+      "radius": 0.6,
+      "shield": 0,
+      "mass": 5,
+      "deploy": 1.0,
+      "height": 3.5,
+      "jump": false
+    },
+    "merge-maiden-normal": {
+      "radius": 0.5,
+      "shield": 0,
+      "mass": 5,
+      "deploy": 1.0,
+      "height": 0.0,
+      "jump": false
+    }
+  }
+}
