@@ -197,6 +197,7 @@ test("backup controls fit narrow screens, keep keyboard focus in the dialog and 
   });
   await first.click();
   await page.locator("#battle-button").click();
+  await expect(page.locator("body")).toHaveClass(/\bin-battle\b/);
   await page.locator("#arena-settings").click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.locator(".progress-backup")).toHaveCount(0);

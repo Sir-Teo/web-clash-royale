@@ -151,7 +151,10 @@ for (const replay of [false, true])
       await page.locator("#replay-seek").fill("20");
       await page.locator("#replay-speed").click();
       await page.locator("#replay-side").click();
-    } else await page.locator("#battle-button").click();
+    } else {
+      await page.locator("#battle-button").click();
+      await expect(page.locator("body")).toHaveClass(/\bin-battle\b/);
+    }
 
     const settings = page.locator("#arena-settings");
     const panel = page.locator(".arena-panel");
