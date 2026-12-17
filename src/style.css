@@ -1,5 +1,5 @@
 :root {
-  font-family: "Clash Text", sans-serif;
+  font-family: "Clash Text", "Arena Arabic", "Arena CJK", sans-serif;
   --text: #e9edf5;
   color: var(--text);
   background: #111d2e;
@@ -11,7 +11,7 @@
   --panel: #1a293f;
   --blue: #5bbafa;
   --purple: #d88bee;
-  --display: "Clash Title", sans-serif;
+  --display: "Clash Title", "Arena Arabic", "Arena CJK", sans-serif;
 }
 * {
   box-sizing: border-box;

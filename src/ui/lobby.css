@@ -956,3 +956,16 @@ body:not(.in-battle) .next-arena > svg {
   height: 48px;
   color: #ffde72;
 }
+/* Preserve the label and the 44px target when the practice tiles wrap. */
+@media (max-width: 360px) and (max-height: 400px) {
+  .mode-option[aria-haspopup="dialog"] .mode-icon {
+    display: none;
+  }
+  .mode-option[aria-haspopup="dialog"] .mode-option-title {
+    grid-column: 1 / -1;
+  }
+}
+body:not(.in-battle) .modal:has(> .chest-reward) {
+  transform: translateZ(0);
+  border-radius: 12px;
+}

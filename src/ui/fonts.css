@@ -11,3 +11,15 @@
   size-adjust: 84%;
   src: url("/assets/ui/clash-title.ttf") format("truetype");
 }
+@font-face {
+  font-family: "Arena Arabic";
+  src: url("/assets/ui/naskh.ttf") format("truetype");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Arena CJK";
+  src: url("/assets/ui/sgb.ttf") format("truetype");
+  unicode-range: U+3000-30FF, U+3400-9FFF, U+AC00-D7AF, U+F900-FAFF, U+FF00-FFEF;
+  font-display: swap;
+}

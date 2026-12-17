@@ -56,6 +56,9 @@ def extract(pack):
                 arenas=arenas, road=road, cycle=cycle, chests=chests)
     return {
         "src/game/apk-progression.json": json.dumps(data, indent=2, ensure_ascii=False) + "\n",
+        "public/assets/ui/magic-17.ttf": pack.read("font/supercell-magic_0.ttf"),
+        "public/assets/ui/naskh.ttf": pack.read("font/notonaskharabic-bold.ttf"),
+        "public/assets/ui/sgb.ttf": pack.read("font/sgb_20170216.ttf"),
         "public/assets/ui/clash-text.ttf": pack.read("font/clash_text_vi_th.ttf"),
         "public/assets/ui/clash-title.ttf": pack.read("font/clash_title_vi_th.ttf"),
     }
