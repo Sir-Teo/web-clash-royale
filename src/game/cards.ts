@@ -1093,11 +1093,6 @@ export const LEGACY_CARD_VITALS = Object.fromEntries(
       ...(sourceVitals[id].damage !== undefined ? { damage } : {}),
     }]),
 ) as Partial<Record<CardId, Partial<Pick<Card, "hp" | "damage">>>>;
-// Version 14 uses the archive's hit radii. Earlier replays keep curated areas.
-export const LEGACY_CARD_SPLASH = Object.fromEntries(
-  originalCards.filter((card) => sourceSplash[card.id] !== undefined)
-    .map(({ id, splash }) => [id, splash]),
-) as Partial<Record<CardId, number>>;
 export const LEGACY_BALLOON_STATS = {
   damage: 640,
   range: 0.9,
@@ -1154,7 +1149,21 @@ const overrides: Partial<Record<CardId, Partial<Card>>> = {
   "goblin-gang": { ...apk.cards["goblin-gang"], radius: apk.radii["goblin-gang"] / 1000 },
   "skeleton-army": { ...apk.cards.skeletons, count: armyCount, cost: armyCost },
 };
-const roster = rulesTable<CardId, Card>(ARCHIVED_CARD_MAP);
+// The first rules used different prices, counts and splash radii. Apply
+// both migrations through the same table that powers the later releases.
+const earlyRoster = { ...ARCHIVED_CARD_MAP };
+for (const { id, splash } of originalCards) {
+  if (sourceSplash[id] !== undefined) earlyRoster[id] = { ...earlyRoster[id], splash };
+}
+const bomberAtSix = earlyRoster.bomber;
+earlyRoster.bomber = { ...bomberAtSix, cost: 2 };
+earlyRoster.goblins = { ...earlyRoster.goblins, count: 4, ...currentCopy.goblins };
+earlyRoster.skeletons = { ...earlyRoster.skeletons, count: 3, ...currentCopy.skeletons };
+const roster = rulesTable<CardId, Card>(earlyRoster);
+roster.set(6, "bomber", bomberAtSix);
+roster.set(6, "goblins", ARCHIVED_CARD_MAP.goblins);
+roster.set(6, "skeletons", ARCHIVED_CARD_MAP.skeletons);
+for (const id of Object.keys(sourceSplash) as CardId[]) roster.set(14, id, ARCHIVED_CARD_MAP[id]);
 export const CARD_MAP = roster.live;
 function replaceCard(version: number, card: Card) {
   roster.set(version, card.id, card);
@@ -1243,14 +1252,7 @@ updateBodies(WIZARD_RULES, {
 });
 // Preserve collection order and exclude units that can only be summoned.
 export const CARDS = archivedCards.map(card => CARD_MAP[card.id]);
-// Rules 6 changed prices and body counts before the later stat migrations.
-const originalRoster = {
-  ...ARCHIVED_CARD_MAP,
-  bomber: { ...ARCHIVED_CARD_MAP.bomber, cost: 2 },
-  goblins: { ...ARCHIVED_CARD_MAP.goblins, count: 4, description: CARD_MAP.goblins.description },
-  skeletons: { ...ARCHIVED_CARD_MAP.skeletons, count: 3, description: CARD_MAP.skeletons.description },
-};
-export const cardsForRules = roster.lookup(originalRoster, 6);
+export const cardsForRules = roster.lookup();
 
 export const STARTER_DECK: CardId[] = [
   "knight",

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { csvRows } from "../scripts/lib/csv.mjs";
-import { ARCHIVED_CARD_MAP, LEGACY_CARD_SPLASH } from "../src/game/cards";
+import { ARCHIVED_CARD_MAP, cardsForRules } from "../src/game/cards";
 import { Battle, STEP } from "../src/game/engine";
 import type { Replay } from "../src/game/engine";
 
@@ -18,11 +18,11 @@ const projectiles = table("projectiles");
 const projected = JSON.parse(readFileSync("src/game/archived-card-splash.json", "utf8")) as
   Record<string, number>;
 const cases = [
-  { id: "valkyrie", oldHits: false },
-  { id: "bomber", oldHits: true },
-  { id: "baby-dragon", oldHits: true },
-  { id: "witch", oldHits: true },
-  { id: "wizard", oldHits: true },
+  { id: "valkyrie", original: 1.6, oldHits: false },
+  { id: "bomber", original: 1.6, oldHits: true },
+  { id: "baby-dragon", original: 1.5, oldHits: true },
+  { id: "witch", original: 1.2, oldHits: true },
+  { id: "wizard", original: 1.6, oldHits: true },
 ] as const;
 
 describe("archived troop splash radii", () => {
@@ -38,10 +38,11 @@ describe("archived troop splash radii", () => {
   });
 
   it.each(cases)("uses the new $id hit area while preserving legacy damage", ({
-    id, oldHits,
+    id, original, oldHits,
   }) => {
     const base = new Battle({ seed: 143, ai: false });
     for (const version of [1, 13, 14, 15, 16] as const) {
+      expect(cardsForRules(version)[id].splash).toBe(version < 14 ? original : projected[id]);
       const battle = new Battle({
         replay: { ...base.exportReplay(), version } as Replay,
       });
@@ -63,7 +64,7 @@ describe("archived troop splash radii", () => {
       const [primary, nearEdge] = defenders;
       // Midway between the previous and archived splash limits after adding
       // the defender's collision radius for this replay version.
-      const secondary = (LEGACY_CARD_SPLASH[id]! + projected[id]) / 2 +
+      const secondary = (original + projected[id]) / 2 +
         nearEdge.radius;
       Object.assign(primary, { x: 9, y: 19.5, deploy: 0, active: false });
       Object.assign(nearEdge, {
@@ -82,7 +83,7 @@ describe("archived troop splash radii", () => {
         version < 14 ? oldHits : !oldHits,
       );
       if (id !== "valkyrie") expect(observedSplash).toBe(
-        version < 14 ? LEGACY_CARD_SPLASH[id] : projected[id],
+        version < 14 ? original : projected[id],
       );
     }
   });

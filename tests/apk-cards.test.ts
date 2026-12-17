@@ -33,7 +33,10 @@ describe("17.456.261206 card data", () => {
     expect(beforeHealingTroop.furnace).toBe(beforeFurnaceTroop.furnace);
     expect(cardsForRules(84)).toBe(beforeLog);
     expect(cardsForRules(70)).toBe(beforeHealingTroop);
-    expect(cardsForRules(68)).toBe(cardsForRules(6));
+    expect(cardsForRules(68)).toBe(cardsForRules(14));
+    expect(cardsForRules(13)).toBe(cardsForRules(6));
+    expect(cardsForRules(13).knight).toBe(cardsForRules(14).knight);
+    expect(cardsForRules(13).bomber).not.toBe(cardsForRules(14).bomber);
     expect(cardsForRules(5)).not.toBe(cardsForRules(6));
   });
 

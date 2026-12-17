@@ -17,12 +17,11 @@ export function rulesTable<K extends string, V>(initial: Record<K, V>) {
     live[key] = value;
   }
 
-  function lookup(original = initial, until = 0) {
+  function lookup() {
     let cache: Table[] | undefined;
     return (version: number): Table => {
       if (version >= last) return live;
       if (!Number.isInteger(version) || version < 0) return live;
-      if (version < until) return original;
       if (version < versions[0]) return initial;
       const cached = cache?.[version];
       if (cached) return cached;

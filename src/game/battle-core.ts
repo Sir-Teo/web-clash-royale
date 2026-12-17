@@ -23,7 +23,7 @@ import { advanceMovement } from "./movement";
 import { deal, cycle } from "./hand";
 import { isPlayableCard, validDeck } from "./playable-cards";
 import { captureReplayState, clonePoison, type CheckpointLog } from "./replay-checkpoint";
-import { cardsForRules, CARD_MAP, LEGACY_CARD_SPLASH, STARTER_DECK } from "./cards";
+import { cardsForRules, CARD_MAP, STARTER_DECK } from "./cards";
 import { replayEntity } from "./replay-entities";
 import type { CardId } from "./cards";
 import { cloneForRules, cloneParentY, clonePosition, cloneShield, deployedBody, deploymentRadius, mortarMinimum, deploymentPositions, deploymentTime, deploymentVisualDelay, goblinGangCharacter } from "./deployment";
@@ -2358,9 +2358,7 @@ export class Battle {
     );
   }
   private attackSplash(card: CardId | "tower") {
-    if (card === "tower") return 0;
-    const current = this.cards[card].splash ?? 0;
-    return this.rulesVersion < 14 ? LEGACY_CARD_SPLASH[card] ?? current : current;
+    return card === "tower" ? 0 : this.cards[card].splash ?? 0;
   }
   // Frozen rules for saved v1 battles. New matches use updateCombat below.
   private updateLegacyCombat() {
