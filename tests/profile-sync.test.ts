@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   loadProfile,
   readSavedProfile,
+  readProfileUpdate,
   saveProfile,
   storageAvailable,
   PROFILE_STORAGE_KEY,
@@ -102,5 +103,24 @@ it("recovers usable chest slots only at startup and never rewrites the damaged s
     expect(readSavedProfile()).toBeNull();
     expect(data.get(PROFILE_STORAGE_KEY)).toBe(raw);
   }
+  expect(write).not.toHaveBeenCalled();
+});
+
+it("skips equivalent snapshots but detects in-place deck edits and later external writes", () => {
+  const profile = loadProfile();
+  const original = structuredClone(profile);
+  for (const raw of [JSON.stringify(profile), JSON.stringify(profile, null, 2)]) {
+    data.set(PROFILE_STORAGE_KEY, raw);
+    expect(readProfileUpdate(profile)).toBeNull();
+  }
+  data.set(PROFILE_STORAGE_KEY, JSON.stringify(original));
+  profile.decks[2].reverse();
+  const update = readProfileUpdate(profile);
+  expect(update).toEqual(original);
+  update!.decks[2].reverse();
+  expect(readProfileUpdate(profile)).toEqual(original);
+  const latest = { ...profile, gold: 4000 };
+  data.set(PROFILE_STORAGE_KEY, JSON.stringify(latest));
+  expect(readProfileUpdate(profile)).toEqual(latest);
   expect(write).not.toHaveBeenCalled();
 });

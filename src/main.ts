@@ -192,7 +192,7 @@ import { CARDS, CARD_MAP, cardsForRules, PRESETS, cardArt } from "./game/cards";
 import type { CardId } from "./game/cards";
 import {
   loadProfile,
-  readSavedProfile,
+  readProfileUpdate,
   PROFILE_STORAGE_KEY,
   CHEST_SLOTS,
   HISTORY_LIMIT,
@@ -837,16 +837,9 @@ function applyProfilePreferences() {
   refreshSound();
 }
 function syncIdleProfile() {
-  if (
-    !initialized ||
-    screen !== "lobby" ||
-    modalKey ||
-    network.room ||
-    !storageAvailable
-  )
-    return;
-  const saved = readSavedProfile();
-  if (!saved || JSON.stringify(saved) === JSON.stringify(profile)) return;
+  if (!initialized || screen !== "lobby" || modalKey || network.room) return;
+  const saved = readProfileUpdate(profile);
+  if (!saved) return;
   const active =
     document.activeElement instanceof HTMLElement
       ? document.activeElement
@@ -4493,7 +4486,7 @@ function showSettings(opener: HTMLElement) {
         sound: $<HTMLInputElement>("#sound-setting").checked,
         music: $<HTMLInputElement>("#music-setting").checked,
       },
-      storageAvailable ? readSavedProfile() : null,
+      readProfileUpdate(profile),
     );
     emotes.setMuted(profile.emotesMuted, false);
     const soundWasEnabled = audio.enabled;

@@ -170,10 +170,22 @@ export function readSavedProfile(): Profile | null {
   return readProfile(false);
 }
 
-function readProfile(recover: boolean): Profile | null {
+/** Check for external changes without replacing unsaved progress after a failed write. */
+export function readProfileUpdate(current: Profile): Profile | null {
+  return storageAvailable ? readProfile(false, current) : null;
+}
+
+function readProfile(recover: boolean, current?: Profile): Profile | null {
   try {
     const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
-    return raw ? decodeProfile(JSON.parse(raw), recover) : null;
+    if (!raw) return null;
+    // Compare the live state, since edits may have mutated nested arrays in place.
+    const local = current && JSON.stringify(current);
+    if (raw === local) return null;
+    const saved = decodeProfile(JSON.parse(raw), recover);
+    // Older or reformatted saves can be equivalent after decoding.
+    if (saved && local && JSON.stringify(saved) === local) return null;
+    return saved;
   } catch {
     return null;
   }
@@ -374,6 +386,15 @@ export function recordBattle(
   saveProfile(p);
   return { trophies, gold, chest };
 }
+function refreshProgress(p: Profile) {
+  const saved = readProfileUpdate(p);
+  if (saved) Object.assign(p, saved);
+}
+
+function sameItems(a: readonly string[], b: readonly string[]) {
+  return a.length === b.length && a.every((item, i) => item === b[i]);
+}
+
 /** Apply a finished result to trusted saved progress while retaining failed session writes. */
 export function saveBattleResult(
   p: Profile,
@@ -382,28 +403,24 @@ export function saveBattleResult(
 ) {
   if (!b.winner) return { trophies: 0, gold: 0, chest: null };
   const playerName = options?.playerName ?? p.name;
-  const saved = storageAvailable ? readSavedProfile() : null;
-  if (saved) Object.assign(p, saved);
+  refreshProgress(p);
   return recordBattle(p, b, { ...options, playerName });
 }
 /** Save the requested preference on trusted progress, retaining failed session changes. */
 export function saveEmotePreference(p: Profile, muted: boolean) {
-  const saved = storageAvailable ? readSavedProfile() : null;
-  if (saved) Object.assign(p, saved);
+  refreshProgress(p);
   p.emotesMuted = muted;
   saveProfile(p);
 }
 export function saveSoundPreference(p: Profile, sound: boolean) {
-  const saved = storageAvailable ? readSavedProfile() : null;
-  if (saved) Object.assign(p, saved);
+  refreshProgress(p);
   p.sound = sound;
   saveProfile(p);
 }
 export function selectSavedDeck(p: Profile, index: number) {
   if (!Number.isInteger(index) || index < 0 || index >= p.decks.length)
     return false;
-  const saved = storageAvailable ? readSavedProfile() : null;
-  if (saved) Object.assign(p, saved);
+  refreshProgress(p);
   p.decks[p.activeDeck] = [...p.deck];
   p.activeDeck = index;
   p.deck = [...p.decks[index]];
@@ -412,9 +429,9 @@ export function selectSavedDeck(p: Profile, index: number) {
 }
 /** A stale chest slot must refresh before its current occupant can be claimed. */
 export function claimSavedChest(p: Profile, index: number) {
-  const saved = storageAvailable ? readSavedProfile() : null;
+  const saved = readProfileUpdate(p);
   if (saved) {
-    const changed = JSON.stringify(saved.chests) !== JSON.stringify(p.chests);
+    const changed = !sameItems(saved.chests, p.chests);
     Object.assign(p, saved);
     if (changed) return { status: "changed" as const, reward: null };
   }
@@ -426,8 +443,7 @@ export function claimSavedChest(p: Profile, index: number) {
 }
 /** Mark a first battle against current progress instead of replacing it with an older profile. */
 export function markTutorialSeen(p: Profile) {
-  const saved = storageAvailable ? readSavedProfile() : null;
-  if (saved) Object.assign(p, saved);
+  refreshProgress(p);
   if (p.seenTutorial) return;
   p.seenTutorial = true;
   saveProfile(p);
@@ -436,11 +452,13 @@ export function markTutorialSeen(p: Profile) {
 export function refreshProfileForDeckEdit(
   p: Profile,
 ): "none" | "progress" | "decks" {
-  const saved = storageAvailable ? readSavedProfile() : null;
-  if (!saved || JSON.stringify(saved) === JSON.stringify(p)) return "none";
-  const decksChanged = (["activeDeck", "deck", "decks"] as const).some(
-    (key) => JSON.stringify(saved[key]) !== JSON.stringify(p[key]),
-  );
+  const saved = readProfileUpdate(p);
+  if (!saved) return "none";
+  const decksChanged =
+    saved.activeDeck !== p.activeDeck ||
+    !sameItems(saved.deck, p.deck) ||
+    saved.decks.length !== p.decks.length ||
+    !saved.decks.every((deck, i) => sameItems(deck, p.decks[i]));
   Object.assign(p, saved);
   return decksChanged ? "decks" : "progress";
 }
