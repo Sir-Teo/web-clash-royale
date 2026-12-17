@@ -40,6 +40,8 @@ const expectedEffects = JSON.parse(
 // Verify every lazy match asset, including replay-only models, without
 // constructing an entire roster of WebGL materials on the lobby screen.
 const offlineMatchArt = new Set();
+for (const card of ["heal", "furnace", "three-musketeers"])
+  offlineMatchArt.add(new URL(`assets/ui/cards/portrait-${card}.webp`, gameUrl).href);
 for (const dir of ["animations", "buildings"]) {
   const root = `assets/${dir}/`;
   const manifest = JSON.parse(await readFile(`public/${root}manifest.json`, "utf8"));
@@ -320,7 +322,7 @@ try {
       `Game requested assets outside its hosting path: ${[...misplaced].join(", ")}`,
     );
   console.log(
-    `Production offline reload, browser match worker, battle start, ${offlineMatchArt.size} animation/building files, ${nativeAudioPaths.length} native combat/death/music files and connection/emote/voice/font/quick chat passed.`,
+    `Production offline reload, browser match worker, battle start, ${offlineMatchArt.size} animation/building/archived portrait files, ${nativeAudioPaths.length} native combat/death/music files and connection/emote/voice/font/quick chat passed.`,
   );
 } finally {
   await browser.close();

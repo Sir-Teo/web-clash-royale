@@ -87,21 +87,25 @@ export class NativeCards {
       );
       if (!response.ok) throw new Error(`Card artwork: ${response.status}`);
       const data: CardData = await response.json();
-      // Keep old and replacement art in the same preloaded shape library.
-      // The reserved -1 slot is the active portrait in each rendered frame.
+      // Only decode active portraits at startup. The SVG for a historical
+      // replay requests its original image from the offline cache on demand.
+      const activeShapes = { ...data.shapes };
       let next = -2;
       for (const { id, portrait } of CARDS) {
         if (!portrait) continue;
-        const original = data.shapes[data.portraits[id].shape];
-        this.portraitShapes.set(portrait, next);
-        data.shapes[next--] = {
+        const slot = data.portraits[id].shape;
+        const original = data.shapes[slot];
+        const replacement = {
           ...original,
           polygons: original.polygons?.map(p => ({ ...p, file: `portrait-${portrait}.webp` })),
         };
+        activeShapes[slot] = replacement;
+        this.portraitShapes.set(portrait, next);
+        data.shapes[next--] = replacement;
       }
       await Promise.all([
         document.fonts.load('18px "Supercell Magic"'),
-        preloadNativeImages(data, `${import.meta.env.BASE_URL}assets/ui/cards`),
+        preloadNativeImages({ shapes: activeShapes }, CARDS_PATH),
       ]);
       freezeNativeArtwork(data);
       this.data = data;
@@ -228,13 +232,10 @@ export class NativeCards {
     }
     let data = this.portraits.get(artKey);
     if (!data) {
-      data = {
-        ...this.data,
-        shapes: {
-          ...this.data.shapes,
-          [-1]: this.data.shapes[this.portraitShapes.get(artKey) ?? this.data.portraits[id].shape],
-        },
-      };
+      // Every frame uses the same frozen library except its portrait slot.
+      const shapes: CardData["shapes"] = Object.create(this.data.shapes);
+      shapes[-1] = this.data.shapes[this.portraitShapes.get(artKey) ?? this.data.portraits[id].shape];
+      data = { ...this.data, shapes };
       this.portraits.set(artKey, data);
     }
     cardOverrides["elixar_count/count"] = cost;

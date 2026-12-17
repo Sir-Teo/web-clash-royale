@@ -25,6 +25,16 @@ const libraries = [
       ),
     ),
   );
+  if (data.portraits) {
+    for (const [old, current] of [
+      ["heal", "heal-spirit"],
+      ["furnace", "furnace-rework"],
+      ["three-musketeers", "three-musketeers-rework"],
+    ]) {
+      images.delete(`portrait-${old}.webp`);
+      images.add(`portrait-${current}.webp`);
+    }
+  }
   if (data.atlas) images.add(data.atlas.file);
   return {
     state,

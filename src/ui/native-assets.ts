@@ -70,13 +70,12 @@ export async function preloadNativeImages(
   data: Pick<NativeData, "shapes">,
   path: string,
 ) {
-  const files = new Set(
-    Object.values(data.shapes).flatMap((shape) =>
-      (shape.polygons ?? [shape]).flatMap((part) =>
-        part.file ? [part.file] : [],
-      ),
-    ),
-  );
+  const files = new Set<string>();
+  for (const shape of Object.values(data.shapes)) {
+    if (shape.polygons) {
+      for (const part of shape.polygons) if (part.file) files.add(part.file);
+    } else if (shape.file) files.add(shape.file);
+  }
   await Promise.all(
     [...files].map((file) => loadNativeImage(`${path}/${file}`)),
   );
