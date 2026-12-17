@@ -1,3 +1,4 @@
+import { waitForBattle } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import { build } from "esbuild";
 import { pathToFileURL } from "node:url";
@@ -180,6 +181,7 @@ test("daily saved results review the newest exact opening across date changes wi
     animations: "disabled",
   });
   await page.locator("#start-daily-practice").click();
+  await waitForBattle(page);
   const expected = rules.dailyPractice(new Date("2020-02-29T12:00:00Z"));
   const actual = await page.evaluate(() => (window as any).__arena.state);
   expect(actual.seed).toBe(expected.practice.openingSeed);

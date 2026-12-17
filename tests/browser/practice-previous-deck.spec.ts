@@ -1,3 +1,4 @@
+import { waitForBattle } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import { type CardId, PRESETS, STARTER_DECK } from "../../src/game/cards";
 import type { Profile } from "../../src/game/profile";
@@ -118,6 +119,7 @@ for (const source of ["code", "recorded"] as const) {
     await page
       .getByRole("button", { name: "Practice against this deck", exact: true })
       .click();
+    await waitForBattle(page);
     expect((await state(page)).enemyDeck).toEqual(custom);
     await finishAndChange(page);
     const preview = (side: "yours" | "opponent") =>
@@ -169,7 +171,7 @@ for (const source of ["code", "recorded"] as const) {
     await page
       .getByRole("button", { name: "Start practice", exact: true })
       .click();
-    await expect(page.locator("body")).toHaveClass(/in-battle/);
+    await waitForBattle(page);
     expect(
       (await state(page)).hand.every((id: CardId) => custom.includes(id)),
     ).toBe(true);

@@ -1,4 +1,4 @@
-import { waitForOpening } from "./battle-ready";
+import { waitForBattle, waitForOpening } from "./battle-ready";
 import { deployPracticeTroop } from "./practice-play";
 import { test, expect } from "@playwright/test";
 import {
@@ -126,7 +126,7 @@ test("changing a paused practice discards its attempt and retains the temporary 
   await page.locator("#practice-opponent").selectOption("9");
   await page.locator("#practice-pace").selectOption("classic");
   await page.locator("#start-practice").click();
-  await expect(page.locator("body")).toHaveClass(/in-battle/);
+  await waitForBattle(page);
   expect(await state()).toMatchObject({
     screen: "battle",
     actions: 0,

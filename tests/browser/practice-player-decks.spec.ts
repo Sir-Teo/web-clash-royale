@@ -1,3 +1,4 @@
+import { waitForBattle } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import { PRESETS, STARTER_DECK } from "../../src/game/cards";
 import { SOLO_OPPONENTS } from "../../src/game/opponents";
@@ -179,6 +180,7 @@ test("pilots a temporary curated deck through inspection, restart, rematch and m
   await page
     .getByRole("button", { name: "Start practice", exact: true })
     .click();
+  await waitForBattle(page);
   expect(
     (await state(page)).hand.every((id: string) =>
       (chosen.deck as readonly string[]).includes(id),

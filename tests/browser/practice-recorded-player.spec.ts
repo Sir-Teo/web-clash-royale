@@ -1,3 +1,4 @@
+import { waitForBattle } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import { type CardId, PRESETS, STARTER_DECK } from "../../src/game/cards";
 import type { Profile, RecordEntry } from "../../src/game/profile";
@@ -163,6 +164,7 @@ for (const source of ["local", "shared"] as const) {
     await page
       .getByRole("button", { name: "Start practice", exact: true })
       .click();
+    await waitForBattle(page);
     expect(
       (await state(page)).hand.every((id: CardId) =>
         record.replay.deck.includes(id),

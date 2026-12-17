@@ -1,3 +1,4 @@
+import { waitForBattle } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import { build } from "esbuild";
 import { pathToFileURL } from "node:url";
@@ -143,6 +144,7 @@ for (const source of ["local", "shared"] as const) {
       animations: "disabled",
     });
     await page.locator("#start-daily-practice").click();
+    await waitForBattle(page);
     const state = await page.evaluate(() => (window as any).__arena.state);
     expect(state.seed).toBe(record.replay.seed);
     expect(state.enemyDeck).toEqual(record.replay.enemyDeck);

@@ -17,3 +17,8 @@ export async function waitForOpening(
     )
     .toEqual({ screen, blocking: false });
 }
+
+// Practice tests can inspect the initial deal during the intro.
+export async function waitForBattle(page: Page) {
+  await expect(page.locator("body")).toHaveClass(/in-battle/);
+}

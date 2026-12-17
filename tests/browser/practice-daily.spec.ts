@@ -1,3 +1,4 @@
+import { waitForBattle } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import { build } from "esbuild";
 import { pathToFileURL } from "node:url";
@@ -195,6 +196,7 @@ test("daily practice repeats its captured opening through result replay and reta
   const expected = await openDaily(page);
   await page.locator("#practice-speed").selectOption("2");
   await page.locator("#start-daily-practice").click();
+  await waitForBattle(page);
   const opening = new rules.Battle({
     seed: expected.practice.openingSeed,
     mode: "classic",
@@ -338,6 +340,7 @@ test("daily date selection retains speed and focus, validates empty dates and st
   });
   expect(await saved(page)).toBe(before);
   await page.locator("#start-daily-practice").click();
+  await waitForBattle(page);
   expect((await state(page)).seed).toBe(selected.practice.openingSeed);
   expect((await state(page)).enemyDeck).toEqual(selected.practice.deck);
   expect((await state(page)).speed).toBe(0.5);

@@ -1,3 +1,4 @@
+import { waitForBattle } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import { PRESETS, STARTER_DECK } from "../../src/game/cards";
 import { SOLO_OPPONENTS } from "../../src/game/opponents";
@@ -122,7 +123,7 @@ test("pilots a shared-code deck without adoption and retains its source through 
   await page
     .getByRole("button", { name: "Start practice", exact: true })
     .click();
-  await expect(page.locator("body")).toHaveClass(/in-battle/);
+  await waitForBattle(page);
   expect(
     (await state(page)).hand.every((id: string) => custom.includes(id)),
   ).toBe(true);

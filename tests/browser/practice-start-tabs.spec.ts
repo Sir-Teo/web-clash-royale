@@ -1,3 +1,4 @@
+import { waitForBattle } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import { PRESETS, STARTER_DECK } from "../../src/game/cards";
 import { SOLO_OPPONENTS } from "../../src/game/opponents";
@@ -106,7 +107,7 @@ test("starting a first battle from an older setup retains newer progress and its
   expect(latest.history).toHaveLength(1);
   await page.bringToFront();
   await page.locator("#start-practice").click();
-  await expect(page.locator("body")).toHaveClass(/in-battle/);
+  await waitForBattle(page);
   expect(await raw(page)).toBe(latestRaw);
   expect(await state(page)).toMatchObject({
     screen: "battle",
