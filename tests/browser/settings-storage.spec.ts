@@ -179,10 +179,9 @@ for (const replay of [false, true])
         await heading.screenshot({
           path: info.outputPath(`toolbar-${label}.png`),
           animations: "disabled",
-          // Live desktop Chromium can rerasterize this SVG at identical geometry.
-          style: !replay && info.project.name === "desktop"
-            ? "#arena-settings svg { visibility: hidden !important; }"
-            : undefined,
+          // Keep the icon visible and rasterized on the same layer before and
+          // after the toast, including on desktop Chromium.
+          style: "#arena-settings svg { transform: translateZ(0); }",
         }),
       ).ensureAlpha().raw().toBuffer();
     };

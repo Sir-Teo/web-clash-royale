@@ -346,8 +346,12 @@ test("shared replay keeps long names, deck controls and keyboard focus usable af
       await dialog.screenshot({
         path: info.outputPath(`shared-replay-${label}.png`),
         animations: "disabled",
-        style:
-          ".modal-backdrop { background: #0b1521 !important; backdrop-filter: none !important; }",
+        // Composite the dialog separately in both captures. Chromium otherwise
+        // rounds the translucent top border differently after a layer change.
+        style: `
+          .modal-backdrop { background: #0b1521 !important; backdrop-filter: none !important; }
+          .modal { transform: translateZ(0); }
+        `,
       }),
     )
       .ensureAlpha()
