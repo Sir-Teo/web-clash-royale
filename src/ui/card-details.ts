@@ -560,6 +560,9 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
           stat("Recoil", tiles(specialAttacks(version).sparky.recoil), "scan"),
         ] : []),
       ] : []),
+      ...(c.splash && id !== "executioner" && id !== "bowler" ? [
+        stat("Damage radius", tiles(c.splash), "scan"),
+      ] : []),
       ...(id === "mortar" ? [
         stat("Minimum range", tiles(mortarMinimum(version)), "scan"),
       ] : []),

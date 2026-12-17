@@ -53,6 +53,16 @@ describe("current card detail stats", () => {
     expect(rows("inferno-tower")).not.toHaveProperty("Projectile speed");
   });
 
+  it("distinguishes attack splash, death bombs and piercing projectiles", () => {
+    expect(rows("bomb-tower")).toMatchObject({ "Damage radius": "1.5 tiles", "Bomb radius": "3 tiles" });
+    expect(rows("mortar")["Damage radius"]).toBe("2 tiles");
+    expect(rows("x-bow")).not.toHaveProperty("Damage radius");
+    expect(rows("executioner")).not.toHaveProperty("Damage radius");
+    expect(rows("bomber", 5)["Damage radius"]).toBe("1.6 tiles");
+    expect(rows("bomber", 13)["Damage radius"]).toBe("1.6 tiles");
+    expect(rows("bomber", 14)["Damage radius"]).toBe("1.5 tiles");
+  });
+
   it("gives every supported card unique useful rows and its actual cost", () => {
     for (const c of CARDS) {
       const stats = cardDetails(c.id).stats;
