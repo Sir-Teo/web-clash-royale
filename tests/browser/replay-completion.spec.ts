@@ -85,6 +85,14 @@ for (const viewer of ["blue", "red"] as const)
     expect(state.time).toBeCloseTo(canonical.time);
     expect(state.time).toBeLessThan(declared * rules.STEP);
     expect(state.actions).toBe(canonical.actions.length);
+    // The natural ending must reach its final frame before the replay sleeps.
+    await page.waitForFunction(() => {
+      const s = (window as any).__arena.state;
+      return s.paused && !s.frameLoopRunning && !s.renderPending;
+    }, null, { timeout: 30000 });
+    const rendered = await page.evaluate(() => (window as any).__arena.renderedFrames);
+    await page.waitForTimeout(3000);
+    expect(await page.evaluate(() => (window as any).__arena.renderedFrames)).toBe(rendered);
     await expect(seek).toHaveValue("100");
     await expect(
       page.getByRole("button", { name: "Restart replay", exact: true }),

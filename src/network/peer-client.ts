@@ -32,12 +32,17 @@ export class PeerRoomClient {
   team: Team = "blue";
   connected = false;
   latency = 0;
+  lastPlayAckMs = 0;
+  private pendingSince = 0;
   private pendingPlay?: "ack" | "state";
   get pending() {
     return this.pendingPlay !== undefined;
   }
+  get canAim() {
+    return this.connected && this.room?.phase === "playing" && !this.room.paused;
+  }
   get canPlay() {
-    return this.connected && !this.pending && this.room?.phase === "playing" && !this.room.paused;
+    return this.canAim && !this.pending;
   }
   actionCount = 0;
   setup: PeerSetup = "idle";
@@ -502,6 +507,7 @@ export class PeerRoomClient {
       if (this.pendingPlay !== "ack" || message.seq !== this.seq) return;
       // The worker and ordered channel deliver acceptance before the new hand.
       // An earlier state may already be in transit when the play is submitted.
+      this.lastPlayAckMs = performance.now() - this.pendingSince;
       this.pendingPlay = message.ok ? "state" : undefined;
     }
     this.onMessage(message);
@@ -583,7 +589,10 @@ export class PeerRoomClient {
       x: this.team === "red" ? 18 - x : x,
       y: this.team === "red" ? 32 - y : y,
     });
-    if (sent) this.pendingPlay = "ack";
+    if (sent) {
+      this.pendingSince = performance.now();
+      this.pendingPlay = "ack";
+    }
     return sent;
   }
   private fail(message: string) {
@@ -606,7 +615,7 @@ export class PeerRoomClient {
     this.channel = undefined;
     this.pc = undefined;
     this.connected = false;
-    this.latency = this.actionCount = 0;
+    this.lastPlayAckMs = this.latency = this.actionCount = 0;
     this.pendingPlay = undefined;
     this.room = null;
     this.joined = false;

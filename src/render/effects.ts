@@ -72,6 +72,10 @@ export class EffectLibrary {
   destroy() {
     this.disposed = true;
     this.atlases.destroy();
+    this.release();
+  }
+  release() {
+    this.atlases.clear();
     this.asset?.materials.forEach((m) => m.dispose());
     this.asset?.geometry.forEach((g) => g.dispose());
     this.asset = null;

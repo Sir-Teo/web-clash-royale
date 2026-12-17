@@ -9,6 +9,13 @@ import { NativeConnectionWarning } from "./ui/connection";
 import { OfflineUpdates } from "./ui/offline-updates";
 import { ModalFocus } from "./ui/modal-focus";
 import { replayDeckUsage } from "./ui/replay-deck-usage";
+import {
+  studyChoices,
+  studyDialog,
+  studyMarkers,
+  studyStops,
+  type StudyMode,
+} from "./ui/replay-study";
 import { replayCardPlays } from "./ui/replay-card-plays";
 import { dailyPractice, recordedDailyDate, dailyPracticeResults } from "./ui/daily-practice";
 import { DeckEditHistory, copyDeckSelection } from "./ui/deck-edit-history";
@@ -50,6 +57,8 @@ import "./ui/cards.css";
 import {
   createElement,
   Crown,
+  Bookmark,
+  Undo2,
   Swords,
   Layers2,
   Copy,
@@ -98,6 +107,8 @@ import {
 } from "lucide";
 const icons = {
   crown: Crown,
+  bookmark: Bookmark,
+  "undo-2": Undo2,
   swords: Swords,
   "layers-2": Layers2,
   copy: Copy,
@@ -145,12 +156,33 @@ const icons = {
   "monitor-x": MonitorX,
 };
 import { Arena } from "./render/arena";
+import { PracticeRewind } from "./game/practice-rewind";
+import { bindRewind, rewindControls } from "./ui/practice-rewind";
+import {
+  framePolicy,
+  simulationBudget,
+  MAX_TICKS_PER_FRAME,
+} from "./render/frame-policy";
 import { FramePacer } from "./render/quality";
 import {
   completeRecordedReplay,
   replayComplete,
 } from "./game/replay-completion";
 import { Battle, STEP } from "./game/battle-core";
+type Think = (battle: Battle) => void;
+let aiThink: Think | undefined;
+let aiLoad: Promise<Think> | undefined;
+function ensureAI(): Promise<Think> {
+  if (aiThink) return Promise.resolve(aiThink);
+  return (aiLoad ??= import("./game/ai")
+    .then(({ thinkAI }) => {
+      if (typeof thinkAI !== "function") throw new Error("Missing AI");
+      return (aiThink = thinkAI);
+    })
+    .finally(() => {
+      aiLoad = undefined;
+    }));
+}
 import { ReplayTimeline } from "./replay-playback-core";
 import { ReplaySeekQueue, replaySliderTick } from "./ui/replay-seek-queue";
 import {
@@ -194,9 +226,11 @@ import type { CardId } from "./game/cards";
 import {
   loadProfile,
   readProfileUpdate,
+  HISTORY_UPGRADE_COST,
+  historyCapacity,
+  expandHistory,
   PROFILE_STORAGE_KEY,
   CHEST_SLOTS,
-  HISTORY_LIMIT,
   applySettingsDraft,
   saveProfile as persistProfile,
   saveBattleResult,
@@ -214,7 +248,7 @@ import {
 import {
   exportReplayFile,
   replayFileName,
-  importReplayFile,
+  readSharedReplay,
   MAX_REPLAY_BYTES,
   type SharedReplay,
 } from "./game/replay-file";
@@ -296,6 +330,7 @@ let connectionStatus = "";
 let networkBattleCode = "";
 let opponentName = "Royal Trainer";
 let practiceMatch: PracticeOpponent | null = null;
+let practiceRewind: PracticeRewind | null = null;
 let practiceOpponentIndex = 0;
 let practiceOpponentSearch = "";
 let practiceDeckChoice: string | null = null;
@@ -316,6 +351,7 @@ let soundPaused = false;
 let modalPausedBattle = false;
 let speed = 1;
 let accumulator = 0;
+let discardedSimulationSeconds = 0;
 let frameTime = performance.now();
 let frameHandle: number | undefined;
 let frameAsleep = true;
@@ -339,6 +375,8 @@ let replayRecordedName: string | null = null;
 let replayOpponentView = false;
 let replayReturn: { restore: () => void; label: string } | null = null;
 let replayPlays: ReplayPlay[] = [];
+let studyMode: StudyMode = "off";
+let studyFrames: Map<number, string> | null = null;
 const replaySeeks = new ReplaySeekQueue((tick) => seekReplay(tick));
 let replayScrubPointer: number | null = null;
 let lastUi = 0;
@@ -423,10 +461,11 @@ $("#app").innerHTML = `
      <div class="road-line"><span id="road-progress"></span><b>1</b><b>2</b></div>
      <div class="road-caption"><span>Goblin Stadium</span><b id="road-count">0 / 300</b></div>
     </section>
+    <div class="local-save"><b></b><span></span></div>
     <button id="how-to-play" class="lobby-help"><img src="${import.meta.env.BASE_URL}assets/characters/knight.png" alt=""/><span>How to play</span>${icon("chevron-right")}</button>
    </aside>
    <main class="arena-panel">
-    <div class="arena-heading"><div><span class="eyebrow">ARENA 1</span><h1>Goblin Stadium</h1></div><button class="mode-select" aria-haspopup="dialog" aria-labelledby="mode-label mode-name">${icon("swords")}<span id="mode-label" class="sr-only">Battle mode:</span><span id="mode-name">Classic 1v1</span>${icon("chevron-down")}</button><button class="icon-button hidden" id="replay-side" aria-label="View opponent side" aria-pressed="false" aria-controls="arena-canvas" title="View opponent side">${icon("arrow-left-right")}</button><button class="icon-button" id="arena-settings" aria-label="Battle settings">${icon("settings-2")}</button></div>
+    <div class="arena-heading"><div><span class="eyebrow">ARENA 1</span><button id="cancel-replay-seek" type="button" aria-label="Cancel replay jump" aria-describedby="seek-status" hidden><span id="seek-status" role="status"></span>${icon("x")}</button><div id="study-notice" role="status" aria-atomic="true"></div><h1>Goblin Stadium</h1></div><button class="mode-select" aria-haspopup="dialog" aria-labelledby="mode-label mode-name">${icon("swords")}<span id="mode-label" class="sr-only">Battle mode:</span><span id="mode-name">Classic 1v1</span>${icon("chevron-down")}</button><button class="icon-button hidden" id="replay-side" aria-label="View opponent side" aria-pressed="false" aria-controls="arena-canvas" title="View opponent side">${icon("arrow-left-right")}</button><button class="icon-button" id="arena-settings" aria-label="Battle settings">${icon("settings-2")}</button></div>
     <div class="arena-stage" id="arena-stage"><div class="arena-vignette"></div><div class="arena-canvas" id="arena-canvas"></div><p class="keyboard-deployment-a11y" id="keyboard-deployment-instructions">Battle controls: keys 1 through 4 select a card. Arrow keys aim in half-tile steps. Hold Shift for two-tile steps. Enter deploys. Escape cancels a selection or pauses. Space pauses. M toggles sound effects. Question mark opens controls. Tab leaves the battlefield.</p><p class="keyboard-deployment-a11y" id="keyboard-deployment-status" role="status" aria-live="polite" aria-atomic="true"></p>
      <div class="arena-corner top-left"></div><div class="arena-corner bottom-right"></div>
      <div class="lobby-bottom">
@@ -443,7 +482,7 @@ $("#app").innerHTML = `
      <div class="match-top hidden"><div class="competitor enemy"><span class="mini-shield red">${icon("shield")}</span><div><b>Royal Trainer</b><span>Training guild</span><div id="opponent-elixir" role="meter" aria-label="Opponent elixir" aria-valuemin="0" aria-valuemax="10" aria-valuenow="5"><strong>5</strong><i></i></div></div></div><div class="match-timer"><span id="phase-label">TIME LEFT</span><b id="match-clock">3:00</b></div><div id="connection-status" class="connection-status hidden" role="status"></div></div>
      <div class="match-crowns hidden"><div class="red">${icon("crown")}<b id="red-crowns">0</b></div><span>:</span><div class="blue"><b id="blue-crowns">0</b>${icon("crown")}</div></div>
      <div class="match-bottom hidden"><div class="competitor"><span class="mini-shield blue">${icon("shield")}</span><div><b class="player-name">${esc(profile.name)}</b><span>Browser kingdom</span></div></div><div class="battle-tools"><button id="battle-sound-button" class="small-icon" aria-label="${profile.sound ? "Mute sound effects" : "Enable sound effects"}" aria-keyshortcuts="m" title="Sound effects (M)">${icon(profile.sound ? "volume-2" : "volume-x")}</button><button id="emote-button" class="small-icon" aria-label="King emotes">${icon("smile")}</button><button id="pause-button" class="small-icon" aria-label="Pause battle">${icon("pause")}</button></div></div>
-     <div id="deploy-hint" class="deploy-hint hidden">Select a card to deploy</div>
+    <div id="deploy-hint" class="deploy-hint hidden">Select a card to deploy</div>
      <div class="battle-announcements hidden" id="battle-announcements" role="img" aria-label="Battle announcement"></div>
      <div class="battle-intro hidden" id="battle-intro" role="img" aria-label="Battle introduction"></div>
      <section class="battle-ending hidden" id="battle-ending" aria-label="Battle ended"></section>
@@ -451,7 +490,7 @@ $("#app").innerHTML = `
     </div>
     <div id="lobby-footer" class="chest-tray"><div class="chest-heading"><h3 id="chest-title" tabindex="-1">Victory chests</h3><b id="chest-count">0 / ${CHEST_SLOTS}</b></div><div class="chest-slots" id="chest-slots"></div></div>
     <div id="battle-tray" class="battle-tray hidden"><div class="hand-row"><div class="next-card"><span>NEXT</span><div class="next-card-picture" data-native-card="" data-card-variant="thumbnail"><img id="next-card-img" alt="Next card"/>${nativeCardArt}</div><div class="native-next-cost" data-native-card="" data-card-variant="cost"><b id="next-card-cost"></b>${nativeCardArt}</div></div><div class="hand" id="hand"></div></div><div class="elixir-row">${elixirMarkup}</div><div class="tray-caption"><span id="hand-caption">Select a card, then tap your side of the arena</span><span><kbd>1</kbd>–<kbd>4</kbd> SELECT</span></div></div>
-    <div class="replay-controls hidden" role="group" aria-label="Replay controls"><div class="replay-position"><span id="replay-clock">0:00 / 0:00</span><div class="replay-timeline"><input id="replay-seek" aria-label="Replay timeline" aria-describedby="replay-timeline-help replay-keyboard-help" type="range" min="0" max="100" step="any" value="0"/></div></div><div class="replay-actions"><button id="replay-back" class="icon-button replay-jump" aria-label="Back 10 seconds" title="Back 10 seconds (Left arrow)">${icon("rotate-ccw")}<span>10</span></button><button id="replay-play" class="icon-button" aria-label="Pause replay">${icon("pause")}</button><button id="replay-forward" class="icon-button replay-jump" aria-label="Forward 10 seconds" title="Forward 10 seconds (Right arrow)">${icon("rotate-cw")}<span>10</span></button><button id="replay-speed" class="text-button" aria-label="Playback speed: 1×">1×</button><label class="text-button replay-plays" title="Jump to a recorded card play"><span aria-hidden="true">Plays</span><select id="replay-plays" aria-label="Card plays"><option value="">No recorded plays</option></select></label><button id="replay-exit" class="text-button">Exit</button></div><span id="replay-frame-feedback" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></span><span id="replay-timeline-help" class="sr-only">On the timeline, arrow keys step one frame without changing playback state.</span><span id="replay-keyboard-help" class="sr-only">Outside controls: Left or Right arrow skips ten seconds; hold Shift for one-second steps. Home goes to the beginning and End to the end. Square brackets jump to the previous or next card play. Comma and Period step back or forward one frame and pause playback. Minus slows playback; Plus or Equals speeds it up. M toggles sound effects. Space pauses, resumes or restarts a completed replay. Question mark opens controls. Keys 1 through 4 inspect hand cards. Tab to a hand card and press Enter or Space to inspect its current stats.</span></div>
+    <div class="replay-controls hidden" role="group" aria-label="Replay controls"><div class="replay-position"><button id="replay-study" aria-label="Replay study" aria-haspopup="dialog" aria-describedby="study-label replay-clock"><span id="replay-clock">0:00 / 0:00</span><b id="study-label">Study</b></button><div class="replay-timeline"><div id="study-markers" aria-hidden="true"></div><input id="replay-seek" aria-label="Replay timeline" aria-describedby="replay-timeline-help replay-keyboard-help" type="range" min="0" max="100" step="any" value="0"/></div></div><div class="replay-actions"><button id="replay-back" class="icon-button replay-jump" aria-label="Back 10 seconds" title="Back 10 seconds (Left arrow)">${icon("rotate-ccw")}<span>10</span></button><button id="replay-play" class="icon-button" aria-label="Pause replay">${icon("pause")}</button><button id="replay-forward" class="icon-button replay-jump" aria-label="Forward 10 seconds" title="Forward 10 seconds (Right arrow)">${icon("rotate-cw")}<span>10</span></button><button id="replay-speed" class="text-button" aria-label="Playback speed: 1×">1×</button><label class="text-button replay-plays" title="Jump to a recorded card play"><span aria-hidden="true">Plays</span><select id="replay-plays" aria-label="Card plays"><option value="">No recorded plays</option></select></label><button id="replay-exit" class="text-button">Exit</button></div><span id="replay-frame-feedback" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></span><span id="replay-timeline-help" class="sr-only">On the timeline, arrow keys step one frame without changing playback state.</span><span id="replay-keyboard-help" class="sr-only">Outside controls: Left or Right arrow skips ten seconds; hold Shift for one-second steps. Home goes to the beginning and End to the end. Square brackets jump to the previous or next card play. Comma and Period step back or forward one frame and pause playback. Minus slows playback; Plus or Equals speeds it up. M toggles sound effects. Space pauses, resumes or restarts a completed replay. Question mark opens controls. Keys 1 through 4 inspect hand cards. Tab to a hand card and press Enter or Space to inspect its current stats.</span></div>
    </main>
    <aside class="right-sidebar"><section class="deck-panel panel"><div class="section-heading"><div><span class="eyebrow">YOUR WINNING EIGHT</span><h3>Battle deck</h3></div><span class="deck-number">01</span></div><div class="deck-tabs" id="deck-tabs" role="group" aria-label="Saved battle decks"></div><div class="deck-grid" id="deck-preview"></div><div class="deck-summary"><span><i class="tiny-drop"></i> Average elixir <b id="average-elixir">3.5</b></span><span>8 / 8</span></div><div class="deck-actions"><button id="edit-deck" class="secondary-button">${icon("layers-2")} Edit deck ${icon("arrow-up-right")}</button><button id="share-deck" class="secondary-button" aria-label="Share battle deck code">${icon("copy")} Share code</button></div></section>
    </aside>
@@ -466,9 +505,25 @@ arenaPreview.onclick = () => {
   arena.requestFrame();
 };
 const replayTimelineEl = $(".replay-timeline");
+const studyButton = $<HTMLButtonElement>("#replay-study");
+const studyNotice = $("#study-notice");
 const replaySeek = $<HTMLInputElement>("#replay-seek");
+const cancelSeekButton = $<HTMLButtonElement>("#cancel-replay-seek");
 let paintedReplayProgress = 0;
-const nativeCards = new NativeCards(wakeFrame);
+const artworkKey = "browser-royale.artwork";
+const edgesKey = "browser-royale.edges";
+function displayPreferences() {
+  try {
+    return {
+      all: localStorage.getItem(artworkKey) === "all",
+      smooth: localStorage.getItem(edgesKey) !== "off",
+    };
+  } catch {
+    return { all: false, smooth: true };
+  }
+}
+const startupDisplay = displayPreferences();
+const nativeCards = new NativeCards(wakeFrame, startupDisplay.all);
 const updateHost = document.createElement("aside");
 updateHost.className = "offline-update";
 updateHost.setAttribute("role", "status");
@@ -576,7 +631,7 @@ const battleButtonEl = $<HTMLButtonElement>("#battle-button");
 const replaySideEl = $<HTMLButtonElement>("#replay-side");
 const keyboardDeployStatusEl = $("#keyboard-deployment-status");
 let modalRevision = 0;
-let thinkAI: typeof import("./game/ai").thinkAI | undefined;
+
 let cardDetails: typeof import("./ui/card-details").cardDetails | undefined;
 
 // Imports share the browser module cache. Only the latest request may open
@@ -649,6 +704,8 @@ function syncGraphicsStatus() {
   const ready = document.querySelector<HTMLButtonElement>("#room-ready");
   if (ready && !graphicsAvailable && !ready.disabled) ready.disabled = true;
   const resume = document.querySelector<HTMLButtonElement>("#resume-button");
+  const rewind = document.querySelector<HTMLFieldSetElement>(".practice-rewind");
+  if (rewind) rewind.disabled = !graphicsAvailable;
   const restart = document.querySelector<HTMLButtonElement>("#restart-practice");
   if (restart && restart.disabled !== !graphicsAvailable)
     restart.disabled = !graphicsAvailable;
@@ -756,7 +813,12 @@ function closeModal() {
     modalPausedBattle = false;
     paused = false;
     accumulator = 0;
-    if (graphicsAvailable && screen !== "lobby" && !battle.winner)
+    if (
+      graphicsAvailable &&
+      screen !== "lobby" &&
+      !battle.winner &&
+      replayTimeline?.pendingTick === undefined
+    )
       audio.startMusic(battle.time);
   }
   if (wasResult && screen === "battle" && battle.winner) {
@@ -800,7 +862,34 @@ function returnToModal(opener: HTMLElement, nestedScroller?: HTMLElement) {
       opener.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
 }
+function refreshSaveStatus() {
+  setText(
+    $(".local-save b"),
+    storageAvailable ? "YOUR PROGRESS, SAVED" : "SESSION ONLY",
+  );
+  setText(
+    $(".local-save span"),
+    storageAvailable ? "Stored on this browser" : "Export a backup in settings",
+  );
+  $(".local-save").classList.toggle("unsaved", !storageAvailable);
+}
+window.addEventListener("arena-storage-change", refreshSaveStatus);
+const milestone = $(".next-arena");
+const lockedMilestone = milestone.innerHTML;
 function refreshProfile() {
+  refreshSaveStatus();
+  const earned = Math.max(profile.best, profile.trophies) >= 300;
+  if (milestone.dataset.earned !== String(earned)) {
+    milestone.dataset.earned = String(earned);
+    milestone.innerHTML = earned
+      ? `<div><small>MILESTONE COMPLETE</small><b>300 trophies</b><span>Personal best · ${fmt(Math.max(profile.best, profile.trophies))}</span></div>${icon("circle-check")}`
+      : lockedMilestone;
+  } else if (earned) {
+    setText(
+      $(".next-arena span"),
+      `Personal best · ${fmt(Math.max(profile.best, profile.trophies))}`,
+    );
+  }
   $("#gold").textContent = fmt(profile.gold);
   $("#trophies").textContent = fmt(profile.trophies);
   document
@@ -975,6 +1064,7 @@ function enterLobby(keepPeerConnection: boolean) {
   cancelReplaySeeks();
   deploymentFeedback.reset();
   practiceMatch = null;
+  practiceRewind = null;
   practiceDeckChoice = null;
   practicePreviousDeck = undefined;
   practiceOpponentSearch = "";
@@ -999,6 +1089,7 @@ function enterLobby(keepPeerConnection: boolean) {
   resultShown = false;
   replayData = null;
   replayRecord = null;
+  resetReplayStudy();
   replayOwnerName = null;
   replayRecordedName = null;
   replayOpponentView = false;
@@ -1037,11 +1128,32 @@ function startBattle(
     toast("Wait for the arena graphics to recover before starting a battle.");
     return;
   }
-  if (!online && !thinkAI) {
-    loadForView(import("./game/ai"), "the opponent", (module) => {
-      thinkAI = module.thinkAI;
-      startBattle(false, practice, openingSeed);
-    });
+  if (!online && !aiThink) {
+    openingSeed ??= Math.floor(Math.random() * 2147483646) + 1;
+    modal(
+      "Preparing opponent",
+      '<p class="room-note" role="status">Loading solo play…</p><button class="secondary-button" id="cancel-ai">Cancel</button>',
+      "ai",
+    );
+    $("#cancel-ai").onclick = closeModal;
+    const revision = modalRevision;
+    const current = () => modalKey === "ai" && modalRevision === revision;
+    void ensureAI().then(
+      () => {
+        if (current()) startBattle(false, practice, openingSeed);
+      },
+      () => {
+        if (!current()) return;
+        modal(
+          "Opponent unavailable",
+          '<p class="room-note">Check your connection and try again. Your battle has not started.</p><button class="primary-button" id="retry-ai">Retry</button><button class="secondary-button" id="cancel-ai">Back to lobby</button>',
+          "ai",
+        );
+        $("#retry-ai").onclick = () =>
+          startBattle(false, practice, openingSeed);
+        $("#cancel-ai").onclick = lobby;
+      },
+    );
     return;
   }
   cancelReplaySeeks();
@@ -1114,12 +1226,17 @@ function startBattle(
     deck: loadout?.deck ?? practiceMatch?.playerDeck ?? profile.deck,
     enemyDeck: opponent?.deck,
     mode: online ? (network.room?.mode ?? mode) : (practiceMatch?.mode ?? mode),
-    pacing: !online && !practiceMatch && mode === "classic" ? "standard" : undefined,
+    pacing:
+      !online && !practiceMatch && mode === "classic" ? "standard" : undefined,
     ai: !online,
-    think: online ? undefined : thinkAI,
+    think: !online ? aiThink : undefined,
     seed,
   });
-  // Online games receive their visible hand in the joining snapshot.
+  // Daily challenges have a fixed opening and track complete attempts.
+  practiceRewind =
+    practiceMatch && practiceMatch.openingSeed === undefined
+      ? new PracticeRewind(battle)
+      : null;
   if (!online) {
     arena.setBattle(battle);
     preloadBattleEffects();
@@ -1346,7 +1463,7 @@ function updateBattleUI(force = false) {
   const baseDisabled =
     !graphicsAvailable ||
     (screen !== "replay" &&
-      (intro.clock.blocking || (multiplayer && !network.canPlay)));
+      (intro.clock.blocking || (multiplayer && !network.canAim)));
   let changedArt = 0;
   for (let i = 0; i < p.hand.length; i++) {
     const id = p.hand[i];
@@ -1419,22 +1536,7 @@ function updateBattleUI(force = false) {
     }
     if (!paused) setText(replayFrameFeedbackEl, "");
     setText(handCaptionEl, "Tap a hand card or press 1–4 to inspect");
-    const elapsed = clock(battle.time);
-    const duration = clock(replayData.duration * STEP);
-    const complete = replayComplete(battle, replayData);
-    setText(replayClockEl, `${elapsed} / ${duration}`);
-    setAttribute(
-      replaySeek,
-      "aria-valuetext",
-      `${elapsed} of ${duration}${complete ? ", replay complete" : ""}`,
-    );
-    const progress = complete ? 1 : battle.tick / Math.max(1, replayData.duration);
-    const percent = progress * 100;
-    if (replaySeek.valueAsNumber !== percent) replaySeek.valueAsNumber = percent;
-    if (paintedReplayProgress !== progress) {
-      paintedReplayProgress = progress;
-      replayTimelineEl.style.setProperty("--replay-progress", String(progress));
-    }
+    syncReplayProgress();
   }
   if (screen === "battle" && battle.winner && !resultShown) showResult();
   if (screen === "replay" && replayData && replayComplete(battle, replayData)) {
@@ -1518,7 +1620,7 @@ function selectCard(slot: number, keyboard = false) {
     paused ||
     battle.winner ||
     intro.clock.blocking ||
-    (multiplayer && !network.canPlay) ||
+    (multiplayer && !network.canAim) ||
     battle.drawTicksLeft("blue", slot) > 0
   )
     return;
@@ -1607,8 +1709,13 @@ function deploy(point: Point) {
     return;
   const id = battle.players.blue.hand[selected];
   const result = multiplayer
-    ? { ok: network.play(id, point.x, point.y), unaffordable: false }
-    : battle.play("blue", selected, point.x, point.y);
+    ? {
+        ok: network.play(id, point.x, point.y),
+        unaffordable: false,
+      }
+    : practiceRewind
+      ? practiceRewind.play(selected, point.x, point.y)
+      : battle.play("blue", selected, point.x, point.y);
   if (result.ok) {
     const fromKeyboard = keyboardAiming;
     clearKeyboardAim();
@@ -1658,9 +1765,11 @@ function togglePause() {
       showBattlePause();
     } else closeModal();
   } else {
+    if (!paused) setText(studyNotice, "");
     syncReplayControl();
     if (paused) audio.stopMusic();
-    else if (graphicsAvailable && !battle.winner) audio.startMusic(battle.time);
+    else if (graphicsAvailable && !battle.winner && replayTimeline?.pendingTick === undefined)
+      audio.startMusic(battle.time);
     wakeFrame();
   }
 }
@@ -1692,12 +1801,36 @@ function syncPracticeSpeedCaption() {
     ? `Practice · ${practiceSpeed}× speed`
     : "Browser kingdom";
 }
+/** Rebuild transient visuals and skip sounds from the restored past. */
+function restoreBattlePresentation() {
+  arena.setBattle(battle);
+  eventCursor = battle.events.at(-1)?.id ?? 0;
+  combatAudio.skip(battle.audioEvents);
+  elixir.reset(battle.time, battle.players.blue.elixir, battle.multiplier);
+  nativeCards.reset(battle.time, battle.players.blue.hand);
+  matchHud.reset(arena.effectTime, crownCounts());
+  accumulator = 0;
+}
+function restorePracticePresentation() {
+  cancelPointer();
+  clearKeyboardAim(true);
+  selected = -1;
+  deploymentFeedback.reset();
+  resetEnding();
+  announcements.reset();
+  audio.stopEffects();
+  restoreBattlePresentation();
+  setText(handCaptionEl, "Select a card, then tap your side of the arena");
+  setText($("#deploy-hint"), "Select a card to deploy");
+  updateBattleUI(true);
+}
 function showBattlePause() {
+  const rewind = intro.clock.blocking ? null : practiceRewind;
   // All pause subviews share the same resume behavior when closed.
   modalPausedBattle = true;
   modal(
     "Battle paused",
-    `<div class="pause-actions"><button class="primary-button" id="resume-button">${icon("play")} Resume battle</button>${practiceMatch ? `${practiceSpeedHTML()}<label class="practice-choice" for="practice-opening">Opening shuffle<span><select id="practice-opening" aria-describedby="practice-restart-note"><option value="repeat" ${repeatPracticeOpening ? "selected" : ""}>Repeat opening shuffle</option><option value="fresh" ${repeatPracticeOpening ? "" : "selected"}>Fresh opening shuffle</option></select>${icon("chevron-down")}</span></label><button class="secondary-button" id="restart-practice" aria-describedby="practice-restart-note">${icon("rotate-ccw")} Restart practice</button><button class="secondary-button" id="change-paused-practice" aria-describedby="practice-restart-note">${icon("target")} Change practice matchup</button><p class="room-note" id="practice-restart-note">Restart with the same decks and pace, or change the matchup. This attempt won’t be saved.</p>` : ""}<button class="secondary-button" id="pause-help">${icon("scroll-text")} How to play</button><button class="secondary-button" id="inspect-battle-deck">${icon("layers-2")} Inspect battle deck</button><button class="text-button" id="surrender-button">Leave battle</button></div>`,
+    `<div class="pause-actions"><button class="primary-button" id="resume-button">${icon("play")} Resume battle</button>${rewind ? rewindControls(icon) : ""}${practiceMatch ? `${practiceSpeedHTML()}<label class="practice-choice" for="practice-opening">Opening shuffle<span><select id="practice-opening" aria-describedby="practice-restart-note"><option value="repeat" ${repeatPracticeOpening ? "selected" : ""}>Repeat opening shuffle</option><option value="fresh" ${repeatPracticeOpening ? "" : "selected"}>Fresh opening shuffle</option></select>${icon("chevron-down")}</span></label><button class="secondary-button" id="restart-practice" aria-describedby="practice-restart-note">${icon("rotate-ccw")} Restart practice</button><button class="secondary-button" id="change-paused-practice" aria-describedby="practice-restart-note">${icon("target")} Change practice matchup</button><p class="room-note" id="practice-restart-note">Restart with the same decks and pace, or change the matchup. This attempt won’t be saved.</p>` : ""}<button class="secondary-button" id="pause-help">${icon("scroll-text")} How to play</button><button class="secondary-button" id="inspect-battle-deck">${icon("layers-2")} Inspect battle deck</button><button class="text-button" id="surrender-button">Leave battle</button></div>`,
     "pause",
   );
   $(".modal-backdrop").classList.add("pause-cover");
@@ -1708,6 +1841,14 @@ function showBattlePause() {
   inspectDeck.onclick = () => showBattleDeck(returnToModal(inspectDeck));
   if (practiceMatch) {
     const practice = practiceMatch;
+    if (rewind)
+      bindRewind(
+        $<HTMLFieldSetElement>(".practice-rewind"),
+        rewind,
+        () => clock(battle.time),
+        clock,
+        restorePracticePresentation,
+      );
     bindPracticeSpeed();
     $("#change-paused-practice").onclick = () =>
       changePracticeMatchup(practice);
@@ -1835,6 +1976,7 @@ function syncReplayControl() {
   );
 }
 function showResult() {
+  practiceRewind = null;
   deathAudio.reset();
   combatAudio.skip(battle.audioEvents);
   const completedBattle = battle;
@@ -1994,10 +2136,12 @@ function playReplay(
         ? "Friendly battle replay"
         : "Training guild";
   closeModal();
+  if (screen !== "replay" || replayRecord !== record) resetReplayStudy();
   screen = "replay";
   setAttribute(arena.renderer.domElement, "tabindex", "0");
   replayRecord = record;
   replayReturn = returnTo;
+  practiceRewind = null;
   const replay = setReplayView(record, playerName, opponentView);
   resultShown = true;
   paused = false;
@@ -2010,7 +2154,11 @@ function playReplay(
   eventCursor = 0;
   document.body.classList.add("in-battle", "in-replay");
   window.scrollTo(0, 0);
-  replayTimeline = new ReplayTimeline(record.replay, createReplayBattle);
+  const timeline = (replayTimeline = new ReplayTimeline(
+    record.replay,
+    createReplayBattle,
+  ));
+  prepareReplay(timeline);
   battle = replayTimeline.display(replay.perspective);
   arena.setBattle(battle);
   preloadBattleEffects();
@@ -2123,6 +2271,8 @@ function showReplayCard(
 function inspectReplayCard(slot: number) {
   if (screen !== "replay" || !graphicsAvailable || modalKey) return;
   replaySeeks.flush();
+  // Inspect the currently visible hand, even during a long jump.
+  if (replayTimeline?.pendingTick !== undefined) cancelReplayJump();
   const id = battle.players.blue.hand[slot];
   if (!id) return;
   // A seek can replace this slot. Retain focus on its current button.
@@ -2213,6 +2363,7 @@ function setReplayView(
     opponentView ? "View recorded player side" : "View opponent side",
   );
   replayPlays = buildReplayPlays(view.replay);
+  refreshReplayStudy(view.replay);
   const plays = $<HTMLSelectElement>("#replay-plays");
   plays.replaceChildren(
     new Option(replayPlays.length ? "Jump to a play" : "No recorded plays", ""),
@@ -3950,10 +4101,24 @@ function showHistory() {
     : "";
   modal(
     "Your battle log",
-    `${screen === "lobby" ? `<div class="replay-file-toolbar"><button class="secondary-button" id="open-replay-file">${icon("upload")} Open replay file</button><input id="replay-file" type="file" accept=".json,application/json" aria-label="Choose replay file" hidden/><p>Open or drop one replay file to watch it. Your progress stays the same.</p><p class="replay-file-error" role="alert" hidden></p></div>` : ""}<div class="history-summary"><div>${icon("swords")}<b>${profile.battles}</b><span>BATTLES</span></div><div>${icon("trophy")}<b>${profile.wins}</b><span>VICTORIES</span></div><div>${icon("crown")}<b>${profile.crowns}</b><span>CROWNS</span></div></div>${filters}<div class="history-list">${profile.history.length ? "" : `<div class="empty-history">${icon("swords")}<h3>Your story starts in the arena.</h3><p>Play a battle to see your results and replays here.</p><button class="primary-button" id="history-battle">Let's battle ${icon("arrow-right")}</button></div>`}</div><p class="modal-footnote">Your latest ${HISTORY_LIMIT} battles are saved locally, with playable replays.</p>`,
+    `${screen === "lobby" ? `<div class="replay-file-toolbar"><button class="secondary-button" id="open-replay-file">${icon("upload")} Open replay file</button><input id="replay-file" type="file" accept=".json,application/json" aria-label="Choose replay file" hidden/><p>Open or drop one replay file to watch it. Your progress stays the same.</p><p class="replay-file-error" role="alert" hidden></p></div>` : ""}<div class="history-summary"><div>${icon("swords")}<b>${profile.battles}</b><span>BATTLES</span></div><div>${icon("trophy")}<b>${profile.wins}</b><span>VICTORIES</span></div><div>${icon("crown")}<b>${profile.crowns}</b><span>CROWNS</span></div></div>${filters}<div class="history-list">${profile.history.length ? "" : `<div class="empty-history">${icon("swords")}<h3>Your story starts in the arena.</h3><p>Play a battle to see your results and replays here.</p><button class="primary-button" id="history-battle">Let's battle ${icon("arrow-right")}</button></div>`}</div><p class="modal-footnote">Your latest ${historyCapacity(profile)} battles are kept locally, with playable replays.</p>${screen === "lobby" && !profile.expandedHistory ? `<button class="secondary-button" id="expand-history" ${!storageAvailable || profile.gold < HISTORY_UPGRADE_COST ? "disabled" : ""}>Keep 30 battles · ${HISTORY_UPGRADE_COST} gold</button>` : ""}`,
     "history",
     true,
   );
+  const upgrade = document.querySelector<HTMLButtonElement>("#expand-history");
+  if (upgrade)
+    upgrade.onclick = () => {
+      const purchased = expandHistory(profile);
+      refreshProfile();
+      showHistory();
+      toast(
+        !storageAvailable
+          ? "Storage unavailable. Export a backup in settings."
+          : purchased
+            ? "Battle log expanded to 30 battles."
+            : "Progress refreshed.",
+      );
+    };
   if (profile.history.length) {
     const renderHistoryMatches = historyRenderer();
     const search = $<HTMLInputElement>("#history-search");
@@ -4053,8 +4218,12 @@ function bindReplayFileInput() {
     try {
       if (file.size > MAX_REPLAY_BYTES)
         throw new Error("Choose a replay file smaller than 512 KB.");
-      const shared = importReplayFile(await file.text());
+      const shared = await readSharedReplay(
+        await file.text(),
+        () => document.querySelector("#replay-file") === input,
+      );
       if (
+        !shared ||
         screen !== "lobby" ||
         document.querySelector("#replay-file") !== input
       )
@@ -4137,6 +4306,11 @@ function showSharedReplay(
     "shared-replay",
     true,
   );
+  if (shared.ending === "interrupted")
+    $(".shared-replay-result").insertAdjacentHTML(
+      "afterend",
+      '<p class="shared-replay-meta">The recording ends early. The winner comes from the file.</p>',
+    );
   bindDailyRecordButton(dailyDay, "Back to shared replay");
   bindDeckCodeButtons(decks, "Back to shared replay");
   $("#shared-replay-back").onclick = showHistory;
@@ -4407,10 +4581,23 @@ function showSettings(opener: HTMLElement) {
     false,
     opener,
   );
+  const display = displayPreferences();
+  if (screen === "lobby") {
+    $("#settings-form .save-note").insertAdjacentHTML(
+      "beforebegin",
+      `
+      <details class="display-settings"><summary>Graphics · applies on reload</summary>
+        <div class="setting-row"><div><span><b>Smooth edges</b><small>Turn off to reduce graphics work</small></span></div><label class="switch"><input type="checkbox" id="smooth-edges" aria-label="Smooth edges" ${display.smooth ? "checked" : ""}/><span></span></label></div>
+        <div class="setting-row"><div><span><b>Preload all battle art</b><small>Uses more data and memory</small></span></div><label class="switch"><input type="checkbox" id="preload-art" aria-label="Preload all battle art" ${display.all ? "checked" : ""}/><span></span></label></div>
+      </details>`,
+    );
+  }
   $("#settings-form").insertAdjacentHTML(
     "afterend",
     `<button class="secondary-button" id="settings-help">${icon("scroll-text")} How to play</button>${screen === "replay" ? `<button class="secondary-button" id="settings-replay-decks">${icon("layers-2")} Inspect replay decks</button><div class="replay-export"><button class="secondary-button" id="settings-export-replay">${icon("hard-drive-download")} Export replay</button><p>Save this recording to watch in another browser.</p><p id="settings-export-replay-error" class="replay-file-error" role="alert" hidden></p></div>${replayFrameControlsHTML()}` : ""}${backups}`,
   );
+  if (screen === "lobby")
+    offlineUpdates.mountDownload($("#settings-form"));
   const returnToSettings = (opener: HTMLElement) => {
     const restore = returnToModal(opener);
     return () => {
@@ -4489,6 +4676,21 @@ function showSettings(opener: HTMLElement) {
   }
   $("#settings-form").onsubmit = (e) => {
     e.preventDefault();
+    if (screen === "lobby") {
+      const all = $<HTMLInputElement>("#preload-art").checked;
+      const smooth = $<HTMLInputElement>("#smooth-edges").checked;
+      try {
+        if (display.all !== all)
+          localStorage.setItem(artworkKey, all ? "all" : "stream");
+        if (display.smooth !== smooth)
+          localStorage.setItem(edgesKey, smooth ? "on" : "off");
+      } catch {
+        toast(
+          "Browser storage is unavailable. Graphics settings could not be saved.",
+        );
+        return;
+      }
+    }
     applySettingsDraft(
       profile,
       original,
@@ -4505,7 +4707,13 @@ function showSettings(opener: HTMLElement) {
     audio.unlock();
     if (!soundWasEnabled && screen !== "lobby") preloadBattleEffects();
     audio.musicEnabled = profile.music;
-    if (graphicsAvailable && screen !== "lobby" && !paused && !battle.winner)
+    if (
+      graphicsAvailable &&
+      screen !== "lobby" &&
+      !paused &&
+      !battle.winner &&
+      replayTimeline?.pendingTick === undefined
+    )
       audio.startMusic(battle.time);
     if (!profile.music) audio.stopMusic();
     saveProfile(profile);
@@ -4675,7 +4883,10 @@ function processEvents() {
 }
 
 try {
-  arena = new Arena($("#arena-canvas"));
+  arena = new Arena($("#arena-canvas"), {
+    stream: !startupDisplay.all,
+    antialias: startupDisplay.smooth,
+  });
   arena.onFrameRequested = wakeFrame;
   arena.crownTarget = (team) => {
     const target =
@@ -4689,6 +4900,7 @@ try {
   };
   arena.onContextLost = () => {
     graphicsAvailable = false;
+    if (screen === "replay") cancelReplaySeeks();
     network.setGameplayAvailable(false);
     cancelPointer();
     selected = -1;
@@ -4897,6 +5109,45 @@ document.querySelectorAll<HTMLButtonElement>("[data-nav]").forEach(
 $(".sound-toggle").onclick = toggleSoundEffects;
 $("#battle-sound-button").onclick = toggleSoundEffects;
 $("#pause-button").onclick = togglePause;
+function resetReplayStudy() {
+  studyMode = "off";
+  studyFrames = null;
+  setText(studyNotice, "");
+  $("#study-markers").replaceChildren();
+}
+function refreshReplayStudy(replay: Replay) {
+  studyFrames = studyStops(replay, studyMode);
+  const choice = studyChoices.find((choice) => choice.id === studyMode)!;
+  setText(studyNotice, "");
+  setText($("#study-label"), choice.short);
+  studyButton.toggleAttribute("data-enabled", !!studyFrames);
+  studyButton.title = "Replay study · " + choice.label;
+  studyButton.disabled = !replay.actions.some(
+    (action) => action.tick + 1 < replay.duration,
+  );
+  $("#study-markers").innerHTML = studyMarkers(studyFrames, replay.duration);
+}
+studyButton.onclick = () => {
+  if (screen !== "replay" || !replayData) return;
+  finishReplayScrub();
+  modal(
+    "Replay study",
+    studyDialog(studyMode),
+    "replay-study",
+    false,
+    studyButton,
+  );
+  for (const choice of studyChoices) {
+    const button = $<HTMLButtonElement>(`[data-study="${choice.id}"]`);
+    button.onclick = () => {
+      if (!replayData) return;
+      studyMode = choice.id;
+      refreshReplayStudy(replayData);
+      closeModal();
+    };
+    if (choice.id === studyMode) button.focus();
+  }
+};
 $("#replay-play").onclick = () => {
   if (replayData && replayComplete(battle, replayData) && replayRecord)
     playReplay(
@@ -4909,8 +5160,17 @@ $("#replay-play").onclick = () => {
 };
 $("#replay-side").onclick = () => {
   if (screen !== "replay" || !replayRecord || !graphicsAvailable) return;
-  const tick = replaySeeks.target ?? battle.tick;
-  setReplayView(replayRecord, replayRecordedName ?? profile.name, !replayOpponentView);
+  const tick = replayTarget();
+  const replay = setReplayView(
+    replayRecord,
+    replayRecordedName ?? profile.name,
+    !replayOpponentView,
+  );
+  if (replayTimeline && tick !== battle.tick) {
+    battle = replayTimeline.display(replay.perspective);
+    restoreBattlePresentation();
+    updateBattleUI(true);
+  }
   seekReplay(tick);
 };
 $("#replay-speed").onclick = () => {
@@ -4935,20 +5195,19 @@ function replayFrameControlsHTML() {
   const duration = replayData?.duration ?? 0;
   const frame = Math.max(
     0,
-    Math.min(duration, Math.floor(replaySeeks.target ?? battle.tick)),
+    Math.min(duration, Math.floor(replayTarget())),
   );
   return `<section class="replay-frames" aria-labelledby="replay-frame-heading"><h3 id="replay-frame-heading">Frame by frame</h3><p id="replay-frame-note">Frame ${frame} of ${duration}. Each step moves 1/30 second and pauses playback.</p><div><button class="secondary-button" id="replay-frame-previous" aria-describedby="replay-frame-note" ${frame <= 0 || !graphicsAvailable ? "disabled" : ""}>Previous frame</button><button class="secondary-button" id="replay-frame-next" aria-describedby="replay-frame-note" ${frame >= duration || battle.winner || !graphicsAvailable ? "disabled" : ""}>Next frame</button></div></section>`;
 }
 function stepReplayFrame(direction: -1 | 1) {
   if (screen !== "replay" || !replayData || !graphicsAvailable) return;
-  const target = (replaySeeks.target ?? battle.tick) + direction;
+  const target = replayTarget() + direction;
   modalPausedBattle = false;
   closeModal();
   paused = true;
   audio.stopMusic();
-  seekReplay(target);
+  seekReplay(target, true);
   arena.renderer.domElement.focus({ preventScroll: true });
-  setText($("#replay-frame-feedback"), `Paused at frame ${battle.tick} of ${replayData.duration}.`);
 }
 function seekReplayPlay(play: ReplayPlay) {
   seekReplay(play.targetTick);
@@ -4984,40 +5243,101 @@ $("#replay-plays").addEventListener("keydown", (event) => {
   picker.selectedIndex = next;
   picker.dispatchEvent(new Event("change", { bubbles: true }));
 });
-function seekReplay(targetTick: number) {
+function prepareReplay(timeline: ReplayTimeline) {
+  timeline.prepare(() => replayTimeline === timeline && !document.hidden);
+}
+function replayTarget() {
+  return replaySeeks.target ?? replayTimeline?.pendingTick ?? battle.tick;
+}
+function syncReplayProgress() {
+  if (!replayData) return;
+  const target = replayTarget();
+  const elapsed = clock(target * STEP);
+  const duration = clock(replayData.duration * STEP);
+  const complete = target === battle.tick && replayComplete(battle, replayData);
+  setText(replayClockEl, `${elapsed} / ${duration}`);
+  setAttribute(
+    replaySeek,
+    "aria-valuetext",
+    `${elapsed} of ${duration}${complete ? ", replay complete" : ""}`,
+  );
+  const progress = complete ? 1 : target / Math.max(1, replayData.duration);
+  const percent = progress * 100;
+  if (replaySeek.valueAsNumber !== percent) replaySeek.valueAsNumber = percent;
+  if (paintedReplayProgress !== progress) {
+    paintedReplayProgress = progress;
+    replayTimelineEl.style.setProperty("--replay-progress", String(progress));
+  }
+}
+function showReplayJump(target?: number) {
+  if (target === undefined) {
+    if (cancelSeekButton.hidden) return;
+    if (document.activeElement === cancelSeekButton)
+      replaySeek.focus({ preventScroll: true });
+    cancelSeekButton.hidden = true;
+    frameTime = performance.now();
+    replaySeek.removeAttribute("aria-busy");
+    return;
+  }
+  setText($("#seek-status"), "Seeking " + clock(target * STEP));
+  cancelSeekButton.hidden = false;
+  setAttribute(replaySeek, "aria-busy", "true");
+  syncReplayProgress();
+}
+function seekReplay(targetTick: number, announceFrame = false) {
   if (screen !== "replay" || !replayData || !replayTimeline) return;
-  setText($("#replay-frame-feedback"), "");
+  const timeline = replayTimeline;
+  setText(replayFrameFeedbackEl, "");
   replaySeeks.cancel();
-  resetEnding();
-  announcements.reset();
-  intro.skip();
   audio.stopEffects();
-  replayTimeline.seek(targetTick);
-  battle = replayTimeline.display(replayData.perspective);
-  arena.setBattle(battle);
-  eventCursor = battle.events.at(-1)?.id ?? 0;
-  combatAudio.skip(battle.audioEvents);
-  elixir.reset(battle.time, battle.players.blue.elixir, battle.multiplier);
-  nativeCards.reset(battle.time, battle.players.blue.hand);
-  matchHud.reset(arena.effectTime, crownCounts());
-  accumulator = 0;
-  updateBattleUI(true);
-  if (graphicsAvailable && !paused && !battle.winner)
-    audio.startMusic(battle.time);
-  if (battle.winner) startEnding(true);
+  timeline.requestSeek(targetTick, () => {
+    if (timeline !== replayTimeline || !replayData) return;
+    showReplayJump();
+    setText(studyNotice, "");
+    resetEnding();
+    announcements.reset();
+    intro.skip();
+    battle = timeline.display(replayData.perspective);
+    restoreBattlePresentation();
+    updateBattleUI(true);
+    if (announceFrame && paused)
+      setText(
+        replayFrameFeedbackEl,
+        `Paused at frame ${battle.tick} of ${replayData.duration}.`,
+      );
+    if (graphicsAvailable && !paused && !battle.winner)
+      audio.startMusic(battle.time);
+    if (battle.winner) startEnding(true);
+    prepareReplay(timeline);
+  });
+  if (timeline.pendingTick !== undefined) {
+    audio.stopMusic();
+    showReplayJump(timeline.pendingTick);
+  }
 }
 function cancelReplaySeeks() {
   replayScrubPointer = null;
   replaySeeks.cancel();
+  replayTimeline?.cancelSeek();
+  showReplayJump();
 }
+function cancelReplayJump() {
+  cancelReplaySeeks();
+  syncReplayProgress();
+  if (replayTimeline) prepareReplay(replayTimeline);
+  if (graphicsAvailable && !paused && !battle.winner)
+    audio.startMusic(battle.time);
+  wakeFrame();
+}
+cancelSeekButton.onclick = cancelReplayJump;
 function finishReplayScrub() {
   replayScrubPointer = null;
   replaySeeks.flush();
 }
 $("#replay-back").onclick = () =>
-  seekReplay((replaySeeks.target ?? battle.tick) - 10 / STEP);
+  seekReplay(replayTarget() - 10 / STEP);
 $("#replay-forward").onclick = () =>
-  seekReplay((replaySeeks.target ?? battle.tick) + 10 / STEP);
+  seekReplay(replayTarget() + 10 / STEP);
 replaySeek.addEventListener("pointerdown", (event) => {
   if (screen === "replay") replayScrubPointer = event.pointerId;
 });
@@ -5045,24 +5365,26 @@ replaySeek.addEventListener("keydown", (event) => {
   if (!direction) return;
   // Use whole simulation ticks for fine movement instead of range percentages.
   event.preventDefault();
-  if (direction > 0 && replayComplete(battle, replayData)) return;
+  const current = Math.floor(replayTarget());
+  if (
+    direction > 0 &&
+    current === battle.tick &&
+    replayComplete(battle, replayData)
+  ) return;
   const target = Math.max(
     0,
-    Math.min(replayData.duration, battle.tick + direction),
+    Math.min(replayData.duration, current + direction),
   );
-  if (target === battle.tick) return;
-  seekReplay(target);
-  if (paused)
-    setText(
-      $("#replay-frame-feedback"),
-      `Paused at frame ${battle.tick} of ${replayData.duration}.`,
-    );
+  if (target === current) return;
+  seekReplay(target, true);
 });
 replaySeek.addEventListener("input", () => {
   if (screen !== "replay" || !replayData) return;
   const target = replaySliderTick(replaySeek.valueAsNumber, replayData.duration);
-  if (replayScrubPointer !== null) replaySeeks.request(target);
-  else seekReplay(target);
+  if (replayScrubPointer !== null) {
+    replayTimeline?.cancelSeek();
+    replaySeeks.request(target);
+  } else seekReplay(target);
 });
 const aboutButton = $("#about-button");
 aboutButton.onclick = () =>
@@ -5111,6 +5433,11 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && modalKey) {
     e.preventDefault();
     closeModal();
+    return;
+  }
+  if (e.key === "Escape" && !cancelSeekButton.hidden) {
+    e.preventDefault();
+    cancelReplayJump();
     return;
   }
   if (!modalKey && (e.target as HTMLElement).matches("input,textarea,select"))
@@ -5226,7 +5553,7 @@ document.addEventListener("keydown", (e) => {
         !e.repeat &&
         adjacentReplayPlay(
           replayPlays,
-          replaySeeks.target ?? battle.tick,
+          replayTarget(),
           e.key === "[" ? -1 : 1,
         );
       if (play) seekReplayPlay(play);
@@ -5238,7 +5565,7 @@ document.addEventListener("keydown", (e) => {
           ? 0
           : e.key === "End"
             ? replayData.duration
-            : (replaySeeks.target ?? battle.tick) +
+            : (replayTarget()) +
               ((e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 1 : 10)) / STEP,
       );
     return;
@@ -5301,6 +5628,10 @@ function suspendFrameLoop() {
   frameSuspended = true;
   audio.preloadEffects([]);
   replayScrubPointer = null;
+  if (screen === "replay") {
+    cancelReplaySeeks();
+    syncReplayProgress();
+  }
   deathAudio.reset();
   combatAudio.skip(battle.audioEvents);
   connectionWarning.suspend();
@@ -5321,6 +5652,7 @@ function resumeFrameLoop() {
   const resumeAudio = frameSuspended && screen !== "lobby" && !battle.winner;
   frameSuspended = false;
   if (resumeAudio) preloadBattleEffects();
+  if (replayTimeline) prepareReplay(replayTimeline);
   arena.requestFrame();
 }
 function wakeFrame() {
@@ -5336,6 +5668,8 @@ function wakeFrame() {
   }
   frameHandle = requestAnimationFrame(frame);
 }
+const reduceArenaMotion = matchMedia("(prefers-reduced-motion: reduce)");
+reduceArenaMotion.addEventListener("change", wakeFrame);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) suspendFrameLoop();
   else resumeFrameLoop();
@@ -5359,40 +5693,68 @@ let uiSyncSelected = -2;
 function frame(now: number) {
   frameHandle = undefined;
   if (document.hidden) return;
-  const elapsed = (now - frameTime) / 1000;
+  // A detached seek publishes a single frame. Keep the last complete image
+  // while it runs, including when new textures request a redundant repaint.
+  if (graphicsAvailable && replayTimeline?.pendingTick !== undefined) {
+    frameAsleep = true;
+    return;
+  }
+  const elapsed = Math.max(0, (now - frameTime) / 1000);
   const delta = Math.min(0.5, elapsed);
   frameTime = now;
-  if (
-    graphicsAvailable &&
-    screen !== "lobby" &&
-    !paused &&
-    !battle.winner &&
-    !(screen === "replay" && replaySeeks.target !== undefined)
-  ) {
+  const policy = framePolicy({
+    screen,
+    graphics: graphicsAvailable,
+    paused,
+    multiplayer,
+    finished: !!battle.winner,
+    seeking: replaySeeks.target !== undefined,
+    staticEnding:
+      endingBattle === battle && (ending.clock.finished || ending.clock.hold),
+    modal: modalKey,
+    reducedMotion: reduceArenaMotion.matches,
+  });
+  if (policy.advance) {
     const wasOpening = intro.clock.blocking;
-    accumulator += intro.clock.advance(
+    const advance = intro.clock.advance(
       multiplayer && network.room?.paused ? 0 : Math.min(5, elapsed) * speed,
     );
+    if (!multiplayer) {
+      const budget = simulationBudget(accumulator, advance);
+      accumulator = budget.pending;
+      discardedSimulationSeconds +=
+        budget.discarded + Math.max(0, elapsed - 5) * speed;
+    }
     if (wasOpening && !intro.clock.blocking) {
       announcements.cue("match start");
       updateBattleUI(true);
     }
     let ticks = 0;
-    while (!multiplayer && accumulator >= STEP && ticks < 15) {
+    let studyPlay: string | undefined;
+    while (!multiplayer && accumulator >= STEP && ticks < MAX_TICKS_PER_FRAME) {
       if (
         replayTimeline &&
         replayData &&
         replayComplete(replayTimeline.source, replayData)
       )
         break;
-      if (replayTimeline) replayTimeline.step();
-      else battle.step();
+      if (replayTimeline) {
+        replayTimeline.step();
+        studyPlay = studyFrames?.get(replayTimeline.source.tick);
+      } else battle.step();
       accumulator -= STEP;
       ticks++;
+      // Stop inside the fixed-step loop, even if a 4× frame spans several plays.
+      if (studyPlay) break;
     }
     if (ticks > 0) projectReplay();
-    if (ticks === 15 || multiplayer) accumulator = 0;
     if (!multiplayer) processEvents();
+    if (studyPlay && !battle.winner) {
+      intro.skip();
+      togglePause();
+      updateBattleUI(true);
+      setText(studyNotice, studyPlay);
+    }
   }
   if (multiplayer) processEvents();
   const presentationPaused =
@@ -5410,15 +5772,8 @@ function frame(now: number) {
     updateCombatAudio();
     deathAudio.update(battle.time, presentationPaused);
   }
-  const idle = screen === "lobby" || presentationPaused || !!battle.winner;
-  const frozen =
-    (paused && !multiplayer && screen !== "lobby" && !battle.winner) ||
-    (screen === "lobby" && !!modalKey) ||
-    (screen === "replay" &&
-      !!battle.winner &&
-      endingBattle === battle &&
-      ending.clock.hold) ||
-    (screen === "battle" && !!battle.winner && modalKey === "result");
+  const idle = presentationPaused || !!battle.winner;
+  const frozen = policy.frozen;
   const frozenChanged =
     !renderedFrozen ||
     arena.repaintNeeded ||
@@ -5428,7 +5783,11 @@ function frame(now: number) {
     lastRenderTime = lastFpsTime = now;
     renderPacer.reset(now);
   } else if (
-    frozen || renderPacer.ready(now, idle ? 30 : arena.targetFps)
+    frozen ||
+    renderPacer.ready(
+      now,
+      screen === "lobby" ? 15 : idle ? 30 : arena.targetFps,
+    )
   ) {
     const renderElapsed = Math.max(0, (now - lastRenderTime) / 1000);
     const renderDelta = Math.min(renderElapsed, 0.1);
@@ -5461,7 +5820,7 @@ function frame(now: number) {
       fps = Math.round((fpsFrames * 1000) / (now - lastFpsTime));
       arena.adaptResolution(
         fps,
-        screen === "battle" &&
+        screen !== "lobby" &&
           !presentationPaused &&
           !battle.winner &&
           !intro.clock.blocking,
@@ -5622,6 +5981,10 @@ Object.defineProperty(window, "__arena", {
         })),
         fps,
         renderedFrames: frameCount,
+        atlasBytes: arena.atlasBytes,
+        pendingSimulationSeconds: accumulator,
+        discardedSimulationSeconds,
+        lastPlayAckMs: network.lastPlayAckMs,
         renderPending: arena.needsFrame,
         matchArt: arena.matchArt,
         animationTime,
@@ -5704,7 +6067,12 @@ Object.defineProperty(window, "__arena", {
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   const install = () => {
-    void offlineUpdates.register();
+    // First installation is opt-in. An existing release still checks for updates.
+    try {
+      if (navigator.serviceWorker.controller) void offlineUpdates.register();
+    } catch {
+      /* Browser privacy settings can disable offline storage. */
+    }
   };
   if (document.readyState === "complete") install();
   else window.addEventListener("load", install, { once: true });

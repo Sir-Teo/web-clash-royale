@@ -71,6 +71,10 @@ export class AtlasLoader {
 
   destroy() {
     this.disposed = true;
+    this.clear();
+  }
+
+  clear() {
     for (const texture of this.textures) texture.dispose();
     this.requests.clear();
     this.textures.clear();

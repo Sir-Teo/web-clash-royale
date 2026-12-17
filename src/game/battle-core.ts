@@ -1941,26 +1941,59 @@ export class Battle {
       );
     }
   }
-  captureReplayCheckpoint(log?: CheckpointLog): () => void {
-    if (!this.replayActions || this.stepActive)
-      throw new Error("Replay checkpoints require a canonical battle between steps.");
+  captureReplayCheckpoint(log?: CheckpointLog, destination: Battle = this): () => void {
+    if (
+      !this.replayActions ||
+      destination.replayActions !== this.replayActions ||
+      this.stepActive
+    )
+      throw new Error(
+        "Replay checkpoints require a canonical battle between steps.",
+      );
+    return this.captureBattleState(destination, log);
+  }
+
+  /** Live practice also needs the time until the next AI decision. Replays
+   * instead consume recorded commands and never run the decision callback. */
+  capturePracticeCheckpoint(): () => void {
+    if (
+      this.replayActions ||
+      !this.ai ||
+      !this.runThink ||
+      this.stepActive ||
+      this.winner
+    )
+      throw new Error("Practice checkpoints require an active solo game between steps.");
+    const timer = this.aiTimer;
+    const restore = this.captureBattleState(this);
+    return () => {
+      restore();
+      this.aiTimer = timer;
+    };
+  }
+
+  private captureBattleState(destination: Battle, log?: CheckpointLog) {
     // Keep the command/event cursors and RNG with the board. Step indexes are
     // scratch state and will be rebuilt from the restored entities.
-    return captureReplayState(this, {
-      tick: this.tick,
-      entities: this.entities,
-      projectiles: this.projectiles,
-      areas: this.areas,
-      nextAudioId: this.nextAudioId,
-      audioAttacks: this.audioAttacks,
-      audioProjectiles: this.audioProjectiles,
-      players: this.players,
-      winner: this.winner,
-      reason: this.reason,
-      randomState: this.randomState,
-      nextId: this.nextId,
-      replayIndex: this.replayIndex,
-    }, log);
+    return captureReplayState(
+      this,
+      {
+        tick: this.tick,
+        entities: this.entities,
+        projectiles: this.projectiles,
+        areas: this.areas,
+        nextAudioId: this.nextAudioId,
+        audioAttacks: this.audioAttacks,
+        audioProjectiles: this.audioProjectiles,
+        players: this.players,
+        winner: this.winner,
+        reason: this.reason,
+        randomState: this.randomState,
+        nextId: this.nextId,
+        replayIndex: this.replayIndex,
+      },
+      log, destination,
+    );
   }
   step() {
     if (this.winner) return;

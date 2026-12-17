@@ -1,4 +1,5 @@
 import { exceedsUtf8Bytes } from "./utf8-size";
+import { Battle } from "./battle-core";
 import { exportFileName } from "./export-name";
 import type { Replay } from "./engine";
 import { validRecordEntry, type RecordEntry } from "./profile";
@@ -7,6 +8,7 @@ export const MAX_REPLAY_BYTES = 512_000;
 export interface SharedReplay {
   playerName: string;
   record: RecordEntry;
+  ending?: "natural" | "interrupted";
 }
 const object = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
@@ -169,4 +171,44 @@ export function exportReplayFile(
   const output = JSON.stringify(file);
   checkReplaySize(output);
   return output;
+}
+
+/** Validate shared files independently of the recoverable local history format.
+ * Interrupted games can have a declared winner without a natural ending. */
+export async function verifyReplay(
+  record: RecordEntry,
+  current: () => boolean = () => true,
+) {
+  const { replay } = record;
+  const battle = new Battle({ replay });
+  let start = performance.now();
+  while (!battle.winner && battle.tick < replay.duration) {
+    battle.step();
+    if (battle.tick % 30 === 0 && performance.now() - start >= 4) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      if (!current()) return;
+      start = performance.now();
+    }
+  }
+  const own = replay.perspective ?? "blue";
+  const opponent = own === "blue" ? "red" : "blue";
+  const winner =
+    battle.winner === "draw" ? "draw" : battle.winner === own ? "blue" : "red";
+  if (
+    battle.actions.length !== replay.actions.length ||
+    battle.players[own].crowns !== record.crowns[0] ||
+    battle.players[opponent].crowns !== record.crowns[1] ||
+    (battle.winner && winner !== record.winner)
+  )
+    throw new Error(
+      "This replay contains invalid plays or a score that disagrees with the battle.",
+    );
+  return battle.winner ? ("natural" as const) : ("interrupted" as const);
+}
+
+export async function readSharedReplay(text: string, current?: () => boolean) {
+  const shared = importReplayFile(text);
+  shared.ending = await verifyReplay(shared.record, current);
+  if (!shared.ending) return;
+  return shared;
 }

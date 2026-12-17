@@ -30,7 +30,9 @@ npm start        # Local static preview
 
 `npm run deploy:hosting` builds and deploys `dist/` to Firebase Hosting (`https://sir-teo-clash.web.app/`).
 
-Remote play uses Google's public STUN server (`stun:stun.l.google.com:19302`) for ICE candidate discovery with no TURN relay. Restrictive corporate/cellular NATs or isolated guest Wi-Fi networks that block direct P2P connections may time out; switch to the same Wi-Fi or a less restrictive network.
+The default ICE configuration uses Google's public STUN server. Networks with restrictive NATs may require a relay. A deployment with a credential service can set `window.arenaIceServers` to a list of standard `RTCIceServer` entries before either player starts setup. This list replaces the default. Include STUN as well as any TURN entries and use short-lived credentials. Keep long-lived secrets off the client. No relay is included.
+
+The host worker transfers only the new suffix of each team's event history over the ordered worker channel. The page reconstructs a complete snapshot before remote backpressure and wire compression. The two histories reset independently on a new match. Only an acknowledgement with the pending sequence clears a live placement. An eight-second timeout reports uncertainty without resending. The last matching acknowledgement time is visible as `window.__arena.state.lastPlayAckMs`.
 
 ## Protocol & match behavior
 

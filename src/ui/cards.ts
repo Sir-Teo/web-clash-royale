@@ -75,7 +75,7 @@ export class NativeCards {
     "(prefers-reduced-motion: reduce)",
   );
   private handReduced = this.reducedMotion.matches;
-  constructor(private invalidate = () => {}) {
+  constructor(private invalidate = () => {}, private readonly preloadPortraits = true) {
     this.reducedMotion.addEventListener("change", (event) => {
       this.handReduced = event.matches;
       this.revealSlots = -1;
@@ -100,6 +100,9 @@ export class NativeCards {
       // Only decode active portraits at startup. The SVG for a historical
       // replay requests its original image from the offline cache on demand.
       const activeShapes = { ...data.shapes };
+      if (!this.preloadPortraits) {
+        for (const portrait of Object.values(data.portraits)) delete activeShapes[portrait.shape];
+      }
       let next = -2;
       for (const { id, portrait } of CARDS) {
         if (!portrait) continue;
@@ -109,7 +112,7 @@ export class NativeCards {
           ...original,
           polygons: original.polygons?.map(p => ({ ...p, file: `portrait-${portrait}.webp` })),
         };
-        activeShapes[slot] = replacement;
+        if (this.preloadPortraits) activeShapes[slot] = replacement;
         this.portraitShapes.set(portrait, next);
         data.shapes[next--] = replacement;
       }

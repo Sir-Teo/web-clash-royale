@@ -127,7 +127,9 @@ try {
   await page.goto(gameUrl.href);
 
   await page.waitForFunction(() => !!window.__arena);
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await page.getByRole("button", { name: "Battle settings", exact: true }).click();
+  await page.locator("#offline-download").click();
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 120000 });
   const scope = await page.evaluate(
     async () => (await navigator.serviceWorker.getRegistration())?.scope,
   );
@@ -280,8 +282,8 @@ try {
       "Native combat/death audio or battle music is missing from the offline cache",
     );
   await page.waitForFunction(
-    ({ effects, cards, health }) =>
-      window.__arena?.state.loadedEffects === effects &&
+    ({ cards, health }) =>
+      window.__arena?.state.matchArt.coreReady &&
       window.__arena.state.matchArt.missingAnimations.length === 0 &&
       window.__arena.state.matchArt.missingBuildings.length === 0 &&
       window.__arena?.state.loadedAnnouncements === 5 &&
@@ -298,7 +300,6 @@ try {
       window.__arena?.state.nativeTowerPrincesses === 4 &&
       window.__arena?.state.nativePrincessTowers === 4,
     {
-      effects: expectedEffects,
       cards: expectedCards,
       health: expectedHealth,
     },
@@ -314,6 +315,7 @@ try {
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.locator("#battle-button").click();
   await page.locator("#hand .game-card").first().waitFor();
+  await page.waitForFunction(n => window.__arena.state.loadedEffects === n, expectedEffects);
   await page.waitForFunction(
     (expectedRules) =>
       window.__arena?.state.rulesVersion === expectedRules &&

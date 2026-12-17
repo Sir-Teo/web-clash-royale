@@ -34,7 +34,7 @@ That snapshot already belongs to the host page, so it needs no further copy.
   - **Stage 2** loads effects and the current [match artwork](#match-artwork-loading). Concurrent jobs are limited to four character families and three buildings on mobile or twelve families and six buildings on desktop. Overlapping requests for a family share a single job.
   - Fallback 3D models (`src/render/models.ts`) use vertex-color batching (`batchSceneryColors`), dropping early fallback draw calls from 101 to 11.
 - **Instanced batching & zero-stall WebGL lifecycle**: `SpriteBatcher`, `GroundBatcher`, `SparkParticles`, and `DestructionEffects` batch identical frames/markers/particles with dirty-span instance matrix uploads. `Arena.resize()` and `adaptResolution()` guard against redundant `WebGLRenderer.setSize` / `setPixelRatio` backbuffer reallocations, and `prewarmShaders()` warms unique core, uninstanced shadow/ring, and effect/particle shader programs via `compileAsync`.
-- **Adaptive mobile quality** (`src/render/quality.ts`, `texture.ts`): Coarse-pointer devices target 30 FPS (DPR ≤ 1, 1024 px max atlas cap reducing uncompressed atlas storage by 66.1%, 2× health atlas, sun shadow map disabled); paused/modal scenes halt `requestAnimationFrame` completely.
+- The animated lobby targets 15 FPS and sleeps under reduced motion or a modal. Active solo games and replays adapt resolution to delivered frames. Coarse-pointer devices target 30 FPS with a maximum pixel ratio of 1 and combat sheets up to 1024 pixels. The desktop target is 60 FPS. Paused solo play and static replay scores sleep until a redraw is requested.
 
 ## Native SVG UI & bundle delivery
 
@@ -44,7 +44,9 @@ That snapshot already belongs to the host page, so it needs no further copy.
 - The lobby imports `ai` (68.1 kB) on first solo play and `card-details` (16.5 kB) on first inspection. This avoids evaluating both modules during an idle visit. The service worker still caches the files for offline play. Multiplayer loads `peer-client` (44.4 kB) on demand.
 - `scripts/lib/pack-data.ts` compacts and lazily hydrates large static JSON tables (`destruction-data.json`, `combat-audio-data.json`, `death-audio-data.json`, `combat-data.json`, `placement-bounds-data.json`, `charge-marker-data.json`, `screen-shake-data.json`, and all 8 filter timelines) so cold lobby startup parses none of them eagerly.
 
-## Verified benchmarks
+## Historical benchmarks
+
+For current default loading, combat atlas and frame measurements, see the [audit follow-up](AUDIT-FOLLOWUP.md). The comparisons below describe earlier builds.
 
 ### Rules 91 artwork and startup
 
@@ -351,7 +353,9 @@ node scripts/profile-match-assets.mjs           # Cold starter lobby and seed 43
 node scripts/profile-sprite-cache.mjs --spawns   # Add first-frame hashes and mesh creation timings
 node scripts/profile-collection.mjs --cycles     # Search and layout median on a warm collection
 node scripts/profile-native-ui.mjs               # Retained vs reference SVG construction (Vite :5188)
-node scripts/profile-runtime.mjs --phone         # Live WebGL draw calls & JS frame profile (Vite :5188)
+node scripts/profile-runtime.mjs --phone         # Delivered renders, callback costs, gaps and tasks
+node scripts/profile-peer.mjs                    # Compare full and reduced worker messages
+node scripts/profile-startup.mjs                 # Production preview on 5189, including the offline pack
 node scripts/profile-paused.mjs                  # Paused replay zero-redraw / zero-mutation probe (Vite :5188)
 ```
 
@@ -364,3 +368,7 @@ backbuffer scale to 0.625 without changing the arena layout or simulation.
 To isolate fill-rate cost in a crowded scene, compare
 `node scripts/profile-runtime.mjs --stress --swarms=8` with the same command
 using `--ratio=0.625`.
+
+The stress fixture also accepts `--no-aa` for an antialiasing comparison. Use the development server on port 5188 for fixture runs. Start a default-base production preview on port 5189 for the startup profiler. It measures fresh mobile Chromium contexts through a loopback HTTP proxy. Body sizes exclude headers. Its deployment timing runs from pointer down to an observed arena render with a changed hand. Physical screen latency requires device instrumentation.
+
+The live profiler counts requestAnimationFrame callbacks separately from actual arena renders and estimates missed frames from elapsed time and the target rate. It disables sound and service workers. Compare device timings under equivalent conditions. The diagnostics `pendingSimulationSeconds` and `discardedSimulationSeconds` track queued local steps and cumulative local catch-up loss. A frame processes up to 15 ticks, carrying excess time up to a one-second backlog. Visibility changes reset the local clock. Friendly simulation runs on the host worker's clock.

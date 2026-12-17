@@ -36,8 +36,25 @@ async function precache() {
     }
     return { versioned, legacy };
   }));
-  const paths = Object.keys(FILES);
+  // Verify the shell and UI manifest before filling the HTTP cache with
+  // match-only sheets. Otherwise small phone caches evict the warm lobby.
+  const priority = path => {
+    if (path.endsWith('/ui/manifest.json') || path.endsWith('/index.html')) return 0;
+    if (!path.includes('/assets/') || /[.](js|css|woff2?)$/.test(path)) return 1;
+    if (!/\\/(animations|audio|buildings|effects)\\//.test(path) ||
+        path.includes('/buildings/king') || path.includes('/animations/princess') ||
+        path.includes('/animations/tower-princess')) return 2;
+    return 3;
+  };
+  const paths = Object.keys(FILES).sort((a, b) => priority(a) - priority(b));
   let cursor = 0;
+  let completed = 0;
+  async function progress() {
+    for (const client of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) {
+      if (client.url.startsWith(self.registration.scope))
+        client.postMessage({type: 'ARENA_INSTALL', completed, total: paths.length});
+    }
+  }
   let failed = false;
   async function fill() {
     while (!failed && cursor < paths.length) {
@@ -62,16 +79,25 @@ async function precache() {
         }
         if (saved) break;
       }
-      if (saved) {
-        await cache.put(key, saved);
-      } else {
-        const response = await fetch(key);
-        if (!response.ok) throw new Error('Offline asset ' + path + ': ' + response.status);
-        await cache.put(key, response);
+      // The first install shares ordinary URLs with the lobby. force-cache
+      // can reuse its response or the browser's in-flight request. Compare
+      // the decoded bytes with this release before assigning a versioned key.
+      if (!saved && hash && !older.length) {
+        const local = await fetch(path, {cache:'force-cache'});
+        if (local.ok && await matchesLegacy(local, hash)) saved = local;
       }
+      if (!saved) {
+        saved = await fetch(key);
+        if (!saved.ok) throw new Error('Offline asset ' + path + ': ' + saved.status);
+        if (hash && !(await matchesLegacy(saved, hash)))
+          throw new Error('Release changed while installing ' + path);
+      }
+      await cache.put(key, saved);
+      if (++completed % 32 === 0 || completed === paths.length)
+        await progress().catch(() => {});
     }
   }
-  const results = await Promise.allSettled(Array.from({length: 24}, async () => {
+  const results = await Promise.allSettled(Array.from({length: 8}, async () => {
     try {
       await fill();
     } catch (error) {

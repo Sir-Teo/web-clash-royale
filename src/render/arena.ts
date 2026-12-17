@@ -261,7 +261,7 @@ export class Arena {
   private loadingDecks = 0;
   private towersReady = false;
   private art = new MatchArt(CURRENT_RULES);
-  private get loadingAssets() { return this.loadingCore || this.loadingDecks > 0; }
+  private get loadingAssets() { return this.loadingCore || !!this.loadingEffects || this.loadingDecks > 0; }
   private lastReducedMotion = this.reducedMotionValue;
   onFrameRequested: () => void = () => {};
   onContextLost: () => void = () => {};
@@ -270,7 +270,7 @@ export class Arena {
   crownTarget: (team: Team) => Point | null = () => null;
   constructor(
     readonly host: HTMLElement,
-    options: { batchScenery?: boolean } = {},
+    options: { batchScenery?: boolean; stream?: boolean; antialias?: boolean } = {},
   ) {
     this.reducedMotion.addEventListener?.("change", this.onReducedMotionChange);
     this.shadowGeometry.userData.shared = true;
@@ -278,7 +278,7 @@ export class Arena {
     this.renderer = new WebGLRenderer({
       // Keep multisampling for stable WebKit coverage when repainting paused scenes.
       // The phone pixel-ratio budget bounds its cost.
-      antialias: true,
+      antialias: options.antialias ?? true,
       alpha: true,
       powerPreference: "high-performance",
     });
@@ -407,14 +407,31 @@ export class Arena {
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
     this.resize();
+    this.preloadAll = options.stream === false;
+    this.streamLobby = options.stream === true;
     void this.loadArenaAssets();
+  }
+  private readonly preloadAll: boolean;
+  private streamLobby: boolean;
+  private loadingEffects?: Promise<void>;
+  private ensureEffects() {
+    if (this.streamLobby || this.effects.asset) return;
+    return this.loadingEffects ??= this.effects.load().then(() => {
+      if (this.destroyed || this.streamLobby) return;
+      if (this.effects.asset) this.upgradeProjectileArt();
+      this.prewarmShaders();
+      this.requestFrame();
+    }).finally(() => {
+      this.loadingEffects = undefined;
+      if (this.streamLobby) this.trimInactiveArt();
+    });
   }
   private async loadArenaAssets() {
     const loader = new T.TextureLoader();
     // Queue health atlas and fallback tower art concurrently without blocking
     // Stage 1 scenery/native towers or waking paused replays before Stage 2 finishes.
     const healthTask = this.health.load();
-    const fallbackTask = this.loadFallbackArtwork(loader);
+    const fallbackTask = this.streamLobby ? undefined : this.loadFallbackArtwork(loader);
     // Stage 1: load critical arena floor, scenery, and king/princess towers
     // immediately so the arena transitions to native rendering within
     // hundreds of milliseconds, before loading either deck.
@@ -431,12 +448,7 @@ export class Arena {
 
     this.towersReady = true;
     this.loadMatchArt();
-    const effectsTask = this.effects.load().then(() => {
-      if (this.destroyed) return;
-      if (this.effects.asset) this.upgradeProjectileArt();
-      this.prewarmShaders();
-      this.requestFrame();
-    });
+    const effectsTask = this.ensureEffects();
     await Promise.all([healthTask, effectsTask, fallbackTask]);
     if (this.destroyed) return;
     this.loadingCore = false;
@@ -457,10 +469,14 @@ export class Arena {
   private trimInactiveArt() {
     // Limit spare base-level RGBA textures between matches. Never release
     // a texture while another family could still be attaching to it.
-    if (this.destroyed || this.loadingDecks || !this.towersReady) return;
-    const budget = (this.quality.mobile ? 16 : 32) * 1024 * 1024;
+    if (this.preloadAll || this.destroyed || this.loadingDecks || !this.towersReady) return;
+    const budget = this.streamLobby ? 0 : (this.quality.mobile ? 16 : 32) * 1024 * 1024;
     this.sprites.trimInactive(this.art.sprites, budget * 0.75);
     trimInactiveArt(this.buildings.assets, this.art.buildings, budget * 0.25);
+    if (this.streamLobby && !this.loadingEffects && this.effects.asset) {
+      this.effects.release();
+      this.warmedEffectShaders = false;
+    }
   }
   private loadMatchArt() {
     if (!this.towersReady || this.destroyed) return;
@@ -481,6 +497,18 @@ export class Arena {
   }
   get missingBuildings() {
     return [...this.art.buildings].filter(id => !this.buildings.assets.has(id));
+  }
+  get atlasBytes() {
+    const sheets = new Set(this.effects.asset?.textures);
+    for (const library of [this.sprites, this.buildings])
+      for (const asset of library.assets.values())
+        for (const texture of asset.textures) sheets.add(texture);
+    let bytes = 0;
+    for (const sheet of sheets) {
+      const { width, height } = sheet.image as HTMLImageElement;
+      bytes += width * height * 4;
+    }
+    return bytes;
   }
   get matchArt() {
     return {
@@ -1305,7 +1333,10 @@ export class Arena {
     this.sprites.trimGeometryCache();
     this.battle = battle;
     this.lastEvent = battle.events.at(-1)?.id ?? 0;
-    this.art = MatchArt.forBattle(battle, scope);
+    this.streamLobby = scope === "lobby" && !this.preloadAll;
+    this.art = this.streamLobby ? new MatchArt(battle.rulesVersion)
+      : MatchArt.forBattle(battle, this.preloadAll && scope === "lobby" ? "roster" : scope);
+    if (this.towersReady) void this.ensureEffects();
     this.trimInactiveArt();
     this.loadMatchArt();
   }

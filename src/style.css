@@ -2004,6 +2004,22 @@ kbd {
   padding: 13px 15px;
   margin-bottom: 20px;
 }
+.display-settings summary {
+  padding: 15px 0;
+  color: #c5d4e4;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 12px;
+}
+.local-save {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  text-align: center;
+}
+.local-save.unsaved b {
+  color: #ffc17d;
+}
 .setting-row {
   display: flex;
   align-items: center;

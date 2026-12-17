@@ -26,16 +26,65 @@ export class OfflineUpdates {
     };
   }
 
+  private listening = false;
+  private status: "available" | "installing" | "ready" | "failed" = "available";
+  private progress = "";
+
+  private syncDownload() {
+    const button =
+      document.querySelector<HTMLButtonElement>("#offline-download");
+    if (!button) return;
+    const installing = this.status === "installing";
+    button.disabled = installing || this.status === "ready";
+    button.textContent = installing
+      ? "Downloading offline game " + this.progress
+      : this.status === "ready"
+        ? "Ready to play offline"
+        : this.status === "failed"
+          ? "Download failed · Retry"
+          : "Download for offline play";
+  }
+
+  mountDownload(parent: HTMLElement) {
+    if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
+    parent.insertAdjacentHTML(
+      "beforeend",
+      `<section class="progress-backup"><h3>Offline play</h3><p>Save all decks, sounds and replays for offline use. Allow about 110 MB of storage. Keep this tab open until ready.</p><button type="button" class="secondary-button" id="offline-download" aria-live="polite"></button></section>`,
+    );
+    parent.querySelector<HTMLButtonElement>("#offline-download")!.onclick =
+      () => void this.register();
+    this.syncDownload();
+  }
+
   async register() {
     try {
       if (!("serviceWorker" in navigator)) return;
-      navigator.serviceWorker.addEventListener("controllerchange", () => {
-        if (this.applying) location.reload();
-      });
-      navigator.serviceWorker.addEventListener("message", (event) => {
-        if (event.data?.type === "UPDATE_BLOCKED" && this.applying)
-          this.retry("Close other arena tabs, then update.");
-      });
+      if (this.status === "installing") return;
+      this.progress = "";
+      this.status = navigator.serviceWorker.controller ? "ready" : "installing";
+      this.syncDownload();
+      if (!this.listening) {
+        this.listening = true;
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+          if (navigator.serviceWorker.controller) {
+            this.status = "ready";
+            this.syncDownload();
+          }
+          if (this.applying) location.reload();
+        });
+        navigator.serviceWorker.addEventListener("message", (event) => {
+          if (
+            event.data?.type === "ARENA_INSTALL" &&
+            this.status === "installing"
+          ) {
+            this.progress =
+              Math.floor((100 * event.data.completed) / event.data.total) + "%";
+            this.syncDownload();
+          }
+          if (event.data?.type === "UPDATE_BLOCKED" && this.applying)
+            this.retry("Close other arena tabs, then update.");
+        });
+      }
       const registration = await navigator.serviceWorker.register(
         `${import.meta.env.BASE_URL}sw.js`,
       );
@@ -55,15 +104,27 @@ export class OfflineUpdates {
         const worker = registration.installing;
         if (!worker) return;
         worker.addEventListener("statechange", () => {
+          if (
+            worker.state === "redundant" &&
+            !navigator.serviceWorker.controller
+          ) {
+            this.status = "failed";
+            this.syncDownload();
+          }
           if (worker.state === "installed")
             offer(registration.waiting ?? worker);
         });
       };
+      if (registration.active) {
+        this.status = "ready";
+        this.syncDownload();
+      }
       offer(registration.waiting);
       watch();
       registration.addEventListener("updatefound", watch);
     } catch {
-      // Offline installation and updates can retry on the next visit.
+      if (this.status !== "ready") this.status = "failed";
+      this.syncDownload();
     }
   }
 

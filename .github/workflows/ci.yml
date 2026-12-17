@@ -31,6 +31,16 @@ jobs:
       - run: npm run test:cache-upgrade
       - run: npm run test:hosting
       - run: npm run build
+      - name: Check mobile installation, late asset failure and offline retry
+        run: |
+          node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5189 --strictPort &
+          preview=$!
+          trap 'kill "$preview"' EXIT
+          curl --fail --silent --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:5189/ --output /dev/null
+          node scripts/profile-startup.mjs --retry
+      - run: npx playwright test tests/browser/streaming.spec.ts --project=mobile
+        env:
+          ARENA_PRODUCTION: "1"
       - run: npx playwright test tests/browser/update-ui.spec.ts --project=desktop
         env:
           ARENA_PRODUCTION: "1"

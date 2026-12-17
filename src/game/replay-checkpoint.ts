@@ -121,6 +121,7 @@ export function captureReplayState(
   battle: ReplayHistory,
   mutable: ReplayMutableState,
   log: CheckpointLog = { events: [], audioEvents: [], actions: [] },
+  destination: ReplayHistory = battle,
 ) {
   const tick = mutable.tick;
   const entities = cloneEntities(mutable.entities);
@@ -139,7 +140,7 @@ export function captureReplayState(
   const eventStart = appendWindow(log.events, battle.events), eventEnd = log.events.length;
   const audioStart = appendWindow(log.audioEvents, battle.audioEvents), audioEnd = log.audioEvents.length;
   const actionStart = appendWindow(log.actions, battle.actions), actionEnd = log.actions.length;
-  const target = battle as ReplayHistory & ReplayMutableState;
+  const target = destination as ReplayHistory & ReplayMutableState;
   return () => {
     target.tick = tick;
     target.entities = cloneEntities(entities);
