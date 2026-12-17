@@ -106,6 +106,7 @@ def extract(pack):
     emit("rage", extract_rage(mapping, rows, table))
     emit("defense", extract_defenses(mapping, rows, table))
     emit("direct", extract_direct(mapping, rows, table))
+    emit("graveyard", extract_graveyard(mapping, rows, table))
     # Keep movement prediction independent of combat and card data on mobile.
     emit("movement", extract_movement(table))
     return output
@@ -226,11 +227,15 @@ def extract_spirit(rows, table, scale):
     }
 
 
-def fields(text, name):
-    # Only single-line fields from the pinned section, excluding nested sections.
+def section_body(text, name):
     section = re.search(rf"^ *\[{re.escape(name)}\] *$", text, re.M)
     require(section, f"Missing {name}")
-    body = re.split(r"^ *\[", text[section.end():], maxsplit=1, flags=re.M)[0]
+    return re.split(r"^ *\[", text[section.end():], maxsplit=1, flags=re.M)[0]
+
+
+def fields(text, name):
+    # Only single-line fields from the pinned section, excluding nested sections.
+    body = section_body(text, name)
     return {k: v.strip().strip("'") for k, v in re.findall(r"^ *(\w+) *= *(.+)$", body, re.M)}
 
 
@@ -325,6 +330,43 @@ def death_bomb(raw, body, scale):
             f"Check bomb: {body['Name']}")
     return dict(explosion(raw, bomb["DeathAreaEffect"], scale), delay=int(bomb["DeployTime"]) / 1000,
                 air=bomb["AttacksAir"] == "true")
+
+
+def extract_graveyard(mapping, rows, table):
+    spell = next(r for r in rows("csv_logic/spells_other_base.csv") if r["Name"] == mapping["graveyard"])
+    name = spell["AreaEffectObject"]
+    raw = table(f"csv_logic/characters/{name.lower()}.toml")
+    area = fields(raw, "AEO." + name)
+    require(area["Radius"] == spell["Radius"], "Check Graveyard targeting radius")
+    group = "ACTION." + area["OnStartingAction"]
+    require(fields(raw, group)["ClassType"] == "ActionGroup", "Check Graveyard action group")
+    body = section_body(raw, group)
+
+    def sequence(key):
+        match = re.search(rf"^ *{key} *= *(\[[^\]]*\])", body, re.M)
+        require(match, f"Missing {group}.{key}")
+        return ast.literal_eval(match[1])
+
+    actions, delays = sequence("SubActions"), sequence("SubActionsDelay")
+    require(len(actions) == len(delays) > 0 and delays[0] > 0 and delays[-1] < int(area["LifeDuration"])
+            and all(b - a >= 34 for a, b in zip(delays, delays[1:])), "Check Graveyard cadence")
+    points, deploy = {}, None
+    for action in dict.fromkeys(actions):
+        ext = fields(raw, "EXT." + action)
+        base = fields(raw, ext["Base"])
+        require(ext["ClassType"] == base["ClassType"] == "ActionSpawnToLocation" and
+                base["UseDeploy"] == "true" and base["SpawnType"] == "CharacterType" and
+                fields(raw, "EXT." + base["SpawnData"])["Base"] == "CHARACTER.Skeleton", f"Check summon: {action}")
+        require(deploy is None or deploy == int(base["DeployTime"]), "Mixed Graveyard deploy times")
+        deploy = int(base["DeployTime"])
+        # Accept only the two mirrored expressions. Never evaluate package code.
+        x = re.fullmatch(r"x \+ \((-?\d+) \* select\(x > \(map_width / 2\), -1, 1\)\)", ext["XPositionExpression"])
+        y = re.fullmatch(r"y - \((-?\d+) \* team_y_direction\(team_index\)\)", ext["YPositionExpression"])
+        require(x and y, f"Check Graveyard position: {action}")
+        points[action] = dict(x=int(x[1]) / 1000, forward=int(y[1]) / 1000)
+    return dict(radius=int(area["Radius"]) / 1000, duration=int(area["LifeDuration"]) / 1000,
+                spawnDeployTime=deploy / 1000,
+                spawns=[dict(at=ms / 1000, **points[key]) for key, ms in zip(actions, delays)])
 
 
 def extract_direct(mapping, rows, table):

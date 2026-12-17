@@ -1,0 +1,16 @@
+{
+  "version": "17.456.261206",
+  "split": "install_time_asset_pack.apk",
+  "fingerprintSha256": "d932955e24f2f9693abddc7864c2a4ebe5b932c47b0335982f11b95ad76b1e69",
+  "tables": {
+    "csv_logic/spells_other_base.csv": {
+      "fingerprint": "12920d259d1f7a160ded0dc984d6e7060d67de2b",
+      "decodedSha256": "ec253c408fb6daf7e386a9d7b27a8c68c7249acbb5e4b1c1eb7d489b7c2c4eed"
+    },
+    "csv_logic/characters/graveyard_rework.toml": {
+      "fingerprint": "0cffb973e3cbbe1b88c25d5ab2a4e72017e8beca",
+      "decodedSha256": "3a98ccfddab9e696bfded1d8bf0db0882764ef1da34a66887066b32f2f6eaa89"
+    }
+  },
+  "settingsSha256": "5caa0ba527b917f9ef07fc2f22c00ac5d0e987a3174f241ef7daa57325635e86"
+}
