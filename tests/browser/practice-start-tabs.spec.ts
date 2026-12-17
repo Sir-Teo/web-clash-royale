@@ -133,6 +133,7 @@ test("starting a first battle from an older setup retains newer progress and its
     latest,
   );
   expect(both.battles).toBe(latest.battles + 1);
+  await newer.close();
   await page.reload();
   await loaded(page);
   expect(await saved(page)).toEqual(both);

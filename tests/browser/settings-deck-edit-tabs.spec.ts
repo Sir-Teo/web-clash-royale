@@ -147,6 +147,7 @@ for (const conflict of [false, true]) {
     await page.locator("#deck-redo").click();
     expect(await saved(page)).toEqual(expected);
     await page.locator("#deck-done").click();
+    await newer.close();
     await page.reload();
     await loaded(page);
     expect(await saved(page)).toEqual(expected);

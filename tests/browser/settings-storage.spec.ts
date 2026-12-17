@@ -276,7 +276,15 @@ for (const replay of [false, true])
         await expect(toast).not.toHaveClass(/visible/);
         await expect(title).toHaveCSS("opacity", "1");
         expect(await geometry(), size).toEqual(before);
-        expect((await headingPixels("after")).equals(beforePixels)).toBe(true);
+        const afterPixels = await headingPixels("after");
+        expect(afterPixels.length).toBe(beforePixels.length);
+        // Linux Chromium can round one antialiased title edge differently
+        // after compositing. Bound the total difference across the entire bar.
+        const difference = afterPixels.reduce(
+          (sum, value, i) => sum + Math.abs(value - beforePixels[i]),
+          0,
+        );
+        expect(difference).toBeLessThanOrEqual(5);
       }
     }
 
