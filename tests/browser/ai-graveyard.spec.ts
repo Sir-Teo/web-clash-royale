@@ -87,11 +87,12 @@ for (const scenario of [
       expect(await births()).toEqual([]);
       for (let i = 0; i < 18 && !(await state()).graveyardHits.length; i++)
         await second();
+      const damage = scenario === "mirror" ? 89 : 81;
       const hit = await state();
       expect(hit.graveyardHits[0]).toMatchObject({
         x: target.x,
         y: target.y,
-        value: 81,
+        value: damage,
       });
       expect((await births()).some((e: any) => e.team === "red")).toBe(true);
       expect(
@@ -101,7 +102,7 @@ for (const scenario of [
         ),
       ).toBe(true);
       const damaged = hit.enemyCrowns.find((e: any) => e.id === target.id);
-      expect(target.hp - damaged.hp).toBeGreaterThanOrEqual(81);
+      expect(target.hp - damaged.hp).toBeGreaterThanOrEqual(damage);
       expect(hit.enemyKingActive).toBe(scenario === "king");
       expect(hit.actions[0]).toEqual(placed.actions[0]);
       expect(

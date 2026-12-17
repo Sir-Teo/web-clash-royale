@@ -1,3 +1,4 @@
+import { mirrorBoost } from "./game/mirror";
 import { deckAverageCostLabel } from "./ui/deck-average-cost";
 import "./ui/deck-elixir-curve.css";
 import "./ui/daily-practice.css";
@@ -1575,6 +1576,7 @@ function refreshPlacement() {
     hover,
     place.ok && affordable,
     !place.ok ? place.reason : !affordable ? `You need ${cost} elixir` : "",
+    mirrorBoost(id, battle.rulesVersion),
   );
 }
 function deploy(point: Point) {

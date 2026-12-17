@@ -1,3 +1,4 @@
+import { baseLevel, copiedLevel } from "../game/mirror";
 import { DIRECT_RULES } from "../game/match-pacing";
 import { CURRENT_RULES, FURNACE_RULES } from "../game/match-pacing";
 import * as T from "three";
@@ -238,6 +239,7 @@ export class Arena {
     point: Point | null;
     valid: boolean;
     reason: string;
+    boosted: boolean;
   } | null = null;
   private lastEvent = 0;
   private battle: Battle | null = null;
@@ -448,11 +450,11 @@ export class Arena {
     if (id === "heal" || id === "furnace") this.upgradeProjectileArt(id);
     const placement = this.placement;
     if (!placement?.point || !this.deployment.object.visible) return;
-    const { card, point, valid, reason } = placement;
+    const { card, point, valid, reason, boosted } = placement;
     if (id !== card && card !== "goblin-gang" &&
         id !== troopSpriteId(card, true) && id !== troopSpriteId(card)) return;
     this.deployment.clear();
-    this.showPlacement(card, point, valid, reason);
+    this.showPlacement(card, point, valid, reason, boosted);
   };
   private trimInactiveArt() {
     // Limit spare base-level RGBA textures between matches. Never release
@@ -1626,11 +1628,12 @@ export class Arena {
     point: Point | null,
     valid = true,
     reason = "",
+    boosted = false,
   ) {
     // The HUD repeatedly hides an already absent preview while paused or idle.
     if (!id && !this.placement) return;
     this.requestFrame();
-    this.placement = id ? { card: id, point, valid, reason } : null;
+    this.placement = id ? { card: id, point, valid, reason, boosted } : null;
     this.block.visible = !!id;
     this.riverBlock.visible = placementTerritory(id, true).river;
     this.cursor.visible = !!id && !!point;
@@ -1670,7 +1673,7 @@ export class Arena {
     else this.deployment.object.visible = false;
     this.placementFeedback.classList.toggle("invalid", !valid);
     const feedback = valid
-      ? `${card.name}${card.count > 1 ? ` ×${card.count}` : ""} · Level 11${id === "mortar" ? ` · Blind spot radius: ${ranges.inner} tiles` : ""}`
+      ? `${card.name}${card.count > 1 ? ` ×${card.count}` : ""} · Level ${boosted ? copiedLevel : baseLevel}${id === "mortar" ? ` · Blind spot radius: ${ranges.inner} tiles` : ""}`
       : reason || "Cannot deploy here";
     if (this.placementFeedback.textContent !== feedback)
       this.placementFeedback.textContent = feedback;

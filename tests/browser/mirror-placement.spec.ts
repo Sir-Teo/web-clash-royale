@@ -109,6 +109,11 @@ for (const card of ["log", "miner"] as const)
         const { shake } = await state();
         return shake.triggers > 0 && !shake.remaining && !shake.x && !shake.y;
       }).toBe(true);
+    if (info.project.name === "desktop") {
+      const point = await page.evaluate(y => (window as any).__arena.project(6, y), card === "log" ? 22 : 8);
+      await page.mouse.move(point.x, point.y);
+      await expect(page.locator(".placement-feedback")).toContainText(name + " · Level 12");
+    }
     await tap(6, card === "log" ? 22 : 8);
     await expect(mirror).toHaveCount(0);
     await page

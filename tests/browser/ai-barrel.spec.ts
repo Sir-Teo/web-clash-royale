@@ -95,11 +95,12 @@ for (const scenario of [
         .toBe(true);
       for (let i = 0; i < 4 && !(await state()).barrelHits.length; i++)
         await advance();
+      const damage = scenario === "mirror" ? 137 : 125;
       const hit = await state();
       expect(hit.barrelHits[0]).toMatchObject({
         x: target.x,
         y: target.y,
-        value: 125,
+        value: damage,
       });
       const defenders = hit.barrelChildren.filter((e: any) => e.hp > 0);
       expect(defenders.length).toBeGreaterThan(0);
@@ -109,7 +110,7 @@ for (const scenario of [
       const damaged = [...hit.enemyCrowns, ...hit.enemyBuildings].find(
         (e: any) => e.id === target.id,
       );
-      expect(target.hp - damaged.hp).toBeGreaterThanOrEqual(125);
+      expect(target.hp - damaged.hp).toBeGreaterThanOrEqual(damage);
       expect(hit.actions[0]).toEqual(placed.actions[0]);
       expect(
         hit.actions.filter(

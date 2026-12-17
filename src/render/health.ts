@@ -1,3 +1,4 @@
+import { baseLevel, copiedLevel } from "../game/mirror";
 import { loadNativeImage, preloadNativeImages } from "../ui/native-assets";
 import * as T from "three";
 import type { Entity } from "../game/engine";
@@ -49,6 +50,7 @@ const rgba = (c: number) =>
 export class HealthLibrary {
   data: HealthData | null = null;
   private asset: SpriteAsset | null = null;
+  private readonly copiedFrames: number[] = [];
   private towerCache = new WeakMap<HTMLElement, TowerHealthCache>();
   private serial = 0;
   private disposed = false;
@@ -68,7 +70,7 @@ export class HealthLibrary {
       ]);
       if (this.disposed) return;
       freezeNativeArtwork(data);
-      // Rasterize only the two shared level labels. All bar polygons and fill
+      // Rasterize both levels for each side once. All bar polygons and fill
       // states stay as native geometry in one atlas/material per unit.
       const canvas = document.createElement("canvas"),
         resolution = this.resolution;
@@ -103,7 +105,7 @@ export class HealthLibrary {
           ),
         ),
       ];
-      textIds.forEach((id, index) => {
+      const drawLevel = (id: number, index: number, label: string, shape: number) => {
         const s = data.texts[id],
           pad = 3,
           [l, t, r, b] = s.bounds,
@@ -124,10 +126,10 @@ export class HealthLibrary {
         ctx.strokeStyle = rgba(s.outlineColor);
         ctx.fillStyle = rgba(s.color);
         const textX = align === 2 ? (l + r) / 2 : align === 1 ? r : l;
-        if (s.outlined) ctx.strokeText("11", textX, t);
-        ctx.fillText("11", textX, t);
+        if (s.outlined) ctx.strokeText(label, textX, t);
+        ctx.fillText(label, textX, t);
         ctx.restore();
-        shapes[20000 + id] = [
+        shapes[shape] = [
           {
             sheet: 0,
             xy: [
@@ -147,6 +149,10 @@ export class HealthLibrary {
             ],
           },
         ];
+      };
+      textIds.forEach((id, index) => {
+        drawLevel(id, index, baseLevel, 20000 + id);
+        drawLevel(id, index + textIds.length, copiedLevel, 30000 + id);
       });
       const frames: SpriteData["frames"] = [],
         clips: SpriteData["clips"] = {};
@@ -199,11 +205,19 @@ export class HealthLibrary {
   get loaded() {
     return this.data ? Object.keys(this.data.clips).length : 0;
   }
+  private frameFor(state: ReturnType<typeof healthSelection>, e: Entity) {
+    const { clips, frames } = this.asset!.data;
+    const clip = clips[state.name];
+    const frame = clip.frames[Math.min(state.fill, clip.frames.length - 1)];
+    if (!e.mirrorBoost) return frame;
+    // Share the original bar polygons. Only allocate frames for fills seen in play.
+    return this.copiedFrames[frame] ??= frames.push(frames[frame].map(part =>
+      part.shape < 20000 ? part : { ...part, shape: part.shape + 10000 },
+    )) - 1;
+  }
   make(e: Entity): HealthSprite | null {
     if (!this.asset || !this.data) return null;
-    const selection = healthSelection(this.data, e),
-      clip = this.asset.data.clips[selection.name];
-    const frame = clip.frames[Math.min(selection.fill, clip.frames.length - 1)];
+    const frame = this.frameFor(healthSelection(this.data, e), e);
     const mesh = new T.Mesh(
       spriteGeometry(this.asset, frame),
       this.asset.materials,
@@ -247,8 +261,7 @@ export class HealthLibrary {
     sprite.lastVisible = state.visible;
     sprite.mesh.visible = state.visible;
     if (!state.visible) return;
-    const clip = this.asset!.data.clips[state.name];
-    const frame = clip.frames[Math.min(state.fill, clip.frames.length - 1)];
+    const frame = this.frameFor(state, e);
     if (frame !== sprite.frame) {
       sprite.mesh.geometry = spriteGeometry(this.asset!, frame);
       sprite.frame = frame;
@@ -374,7 +387,7 @@ export class HealthLibrary {
       healthView(this.data, state.name, e.hp / e.maxHp, state.frame),
       "display",
       0,
-      { level: "11", "hpNumber/txt": hpStr },
+      { level: baseLevel, "hpNumber/txt": hpStr },
       {
         path: `${import.meta.env.BASE_URL}assets/ui/health`,
         viewBox: healthBox(state.name),

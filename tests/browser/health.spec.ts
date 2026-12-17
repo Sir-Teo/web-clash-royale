@@ -50,13 +50,21 @@ test("native health tracks damage, freezes, survives a paused rebuild, and clear
   await page.locator("#second").click();
   await expect(page.locator("#status")).toContainText("Kings 25/25");
   const king = page.locator('[data-health-kind="king"]').first();
-  await expect(king).toHaveAttribute(
-    "aria-valuenow",
-    "5155",
-  );
-  const held = await page.locator(".tower-labels").innerHTML();
+  // One level 11 Zap deals 48 Crown damage.
+  await expect(king).toHaveAttribute("aria-valuenow", String(5232 - 48));
+  // Zap can still move the camera while the simulation is paused. The meter
+  // contents and health frame must hold independently of the label transform.
+  const meters = page.locator(".tower-labels [role=meter]");
+  await expect(meters).toHaveCount(6);
+  const health = () => meters.evaluateAll(nodes => nodes.map(node => [
+    node.getAttribute("aria-valuenow"),
+    node.getAttribute("data-health-frame"),
+    node.getAttribute("data-health-fill"),
+    node.innerHTML,
+  ]));
+  const held = await health();
   await page.waitForTimeout(200);
-  expect(await page.locator(".tower-labels").innerHTML()).toBe(held);
+  expect(await health()).toEqual(held);
   await page.locator("#second").click();
   await expect(page.locator("#status")).toContainText("Kings 31/31");
   const before = await positions();
