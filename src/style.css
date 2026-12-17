@@ -1,6 +1,7 @@
 :root {
   font-family: "Nunito Sans", sans-serif;
-  color: #e9edf5;
+  --text: #e9edf5;
+  color: var(--text);
   background: #111d2e;
   font-synthesis: none;
   font-weight: 600;
@@ -1259,6 +1260,9 @@ kbd {
   scrollbar-width: thin;
   scrollbar-color: #4f6480 transparent;
   position: relative;
+}
+.modal:has(> .result-content) {
+  color: var(--text);
 }
 .modal :focus-visible {
   scroll-margin-block: 8px;

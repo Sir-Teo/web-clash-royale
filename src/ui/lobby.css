@@ -847,8 +847,9 @@ body:not(.in-battle) {
   }
 }
 
-/* Carry the same palette through the lobby dialogs, leaving match overlays alone. */
-body:not(.in-battle) {
+/* A retained match result can reopen over the lobby after a replay.
+   Keep the battle palette on that dialog, including its heading and close button. */
+body:not(.in-battle) :where(.modal-backdrop:not(:has(.result-content))) {
   .modal {
     border-color: #679cd0;
     background: linear-gradient(#284e84, #192f52 230px);
