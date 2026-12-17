@@ -78,7 +78,32 @@ async function deploy(page: Page, x = 4, y = 22, keyboard = false) {
         for (let i = 0; i < (Math.abs(delta) - coarse * 2) * 2; i++)
           await page.keyboard.press(key);
       }
+      if (attempt === 0) {
+        // Hold one guest command while actual host snapshots keep arriving.
+        // Leave heartbeat messages and the rest of the channel untouched.
+        await page.evaluate(() => {
+          const send = RTCDataChannel.prototype.send;
+          RTCDataChannel.prototype.send = function (this: RTCDataChannel, raw: string) {
+            const chunk = JSON.parse(raw);
+            if (chunk.total === 1 && JSON.parse(chunk.text).message?.type === "play") {
+              RTCDataChannel.prototype.send = send;
+              (window as any).__releasePlay = () => this.send(raw);
+              return;
+            }
+            Reflect.apply(send, this, [raw]);
+          } as typeof send;
+        });
+      }
       await page.keyboard.press("Enter");
+      if (attempt === 0) {
+        const start = (await state(page)).time;
+        await expect.poll(async () => (await state(page)).time).toBeGreaterThan(start + 0.25);
+        await expect(page.locator("#hand button:disabled")).toHaveCount(4);
+        await page.keyboard.press(String(slot + 1));
+        expect((await state(page)).selected).toBe(-1);
+        await page.evaluate(() => (window as any).__releasePlay());
+        await expect(page.locator("#hand button:enabled").first()).toBeVisible();
+      }
     } else {
       await page.locator(`[data-slot="${slot}"]`).click();
       const point = await page.evaluate(
