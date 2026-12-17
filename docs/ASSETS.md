@@ -15,7 +15,7 @@ Run the importer with Python 3 and a local copy of the full XAPK or its `install
 npm run assets:apk-battle -- "/path/to/Clash Royale 17.456.261206.xapk" --check
 ```
 
-Omit `--check` to regenerate `src/game/apk-{battle,card,production,spirit,furnace,musketeers,troop,charge,death,special,rage,defense,direct,graveyard,strike,cloud,movement}-settings.json` and `reference/client/apk-{battle,card,production,spirit,furnace,musketeers,troop,charge,death,special,rage,defense,direct,graveyard,strike,cloud,movement}-manifest.json`. The importer verifies the build version, pinned fingerprint file and each compressed table hash before decoding selected entries in memory. The manifests record the hashes of their decoded tables and output. The table importer writes no APKs, executables or raw tables.
+Omit `--check` to regenerate `src/game/apk-{battle,card,production,spirit,furnace,musketeers,troop,charge,death,special,rage,defense,direct,graveyard,strike,cloud,log,clone,movement}-settings.json` and `reference/client/apk-{battle,card,production,spirit,furnace,musketeers,troop,charge,death,special,rage,defense,direct,graveyard,strike,cloud,log,clone,movement}-manifest.json`. The importer verifies the build version, pinned fingerprint file and each compressed table hash before decoding selected entries in memory. The manifests record the hashes of their decoded tables and output. The table importer writes no APKs, executables or raw tables.
 
 | Source | Values used by rules 68 |
 | --- | --- |
@@ -240,6 +240,12 @@ The [source manifest](../reference/client/apk-log-manifest.json) traces the card
 The 105 base hit scales by 256% and rounds down. The −87% Crown Tower modifier leaves 13% of that hit, rounded up. The browser keeps the three-tile launch at six tiles per second. It starts rolling on the next simulation step after landing. A troop or building takes at most one hit from that roll.
 
 The browser interprets `PushbackAll` as including ground troops with ordinary knockback resistance. Buildings remain fixed. The collision axes retain the existing browser convention of 0.6 tiles across the lane and 1.95 tiles along the lane, expanded by body radius. These collision and release conventions have not been measured on a native device.
+
+## Clone in rules 86
+
+The [Clone manifest](../reference/client/apk-clone-manifest.json) identifies the spell, effect, filter and global tables. The package specifies three elixir, a three-tile radius, a one-second area and a 500 ms buff that stops movement, attacks and spawning. The own-team filter excludes buildings, towers, copies and underground units. A traveling Miner enters the troop list only when it surfaces.
+
+The globals give a zero horizontal offset and 250 vertical units, enable parent movement and preserve its target and charge. They leave the exact split direction unspecified. The browser moves the original 0.25 tiles toward the opposing side and places the copy 0.25 tiles behind the old position. Both positions obey river and wall bounds. The copy starts with one hitpoint, a one-point shield if the original still had one, and a fresh attack cycle. The original keeps its attack. Rules through 85 retain the stationary original, diagonal copy and 800 ms delay.
 
 ## Replacement audio
 

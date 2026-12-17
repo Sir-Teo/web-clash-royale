@@ -40,6 +40,21 @@ This document summarizes the performance architecture across simulation, AI, net
 
 ## Verified benchmarks
 
+### Rules 86 support spells and historical rosters
+
+The Clone AI scores one trailing position per troop. Only older replays need separate left and right forecasts. Candidate midpoints sum scores in troop order without a map lookup. Forecasts use the projected position and shield directly, avoiding two full entity copies per attempt.
+
+A local Node 24.24.0 comparison against the unoptimized rules 86 code returned identical targets and scores for 3,200 seeded decisions. Median microseconds per decision across nine timed batches after two warmups were as follows.
+
+| Spell and rules | Friendly troops | Before | After |
+|---|---:|---:|---:|
+| Clone 86 | 4 | 2.30 | 0.95 |
+| Clone 86 | 16 | 11.25 | 4.84 |
+| Clone 85 | 8 | 5.35 | 3.84 |
+| Heal 70 | 8 | 7.19 | 4.21 |
+
+The card module now keeps the live roster and the definitions replaced at each revision. The 16 intermediate roster maps for rules 69–84 are cached only on demand. A local Node heap comparison over 900 retained instances of each isolated module measured about 74.6 kB per instance before and 68.5 kB after. Initialization times varied across runs. These measurements describe the card module and AI routines only. Actual browser frame time and heap usage also depend on the renderer and loaded assets.
+
 ### Rules 85 rolling projectile forecasts
 
 A fixed body outside the swept corridor can be rejected before building the rolling child or advancing its flight one tick at a time. Moving paths still use the per-step test, as do candidates near the longitudinal bounds. A comparison with commit `a86ab39e` produced identical damage packets for 32,768 cases across both teams, launch and roll phases, and rules 84 and 85.
