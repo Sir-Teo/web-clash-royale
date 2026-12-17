@@ -15,7 +15,7 @@ Run the importer with Python 3 and a local copy of the full XAPK or its `install
 npm run assets:apk-battle -- "/path/to/Clash Royale 17.456.261206.xapk" --check
 ```
 
-Omit `--check` to regenerate `src/game/apk-{battle,card,production,spirit,furnace,musketeers,troop,charge,death,special,rage,defense,direct,graveyard,strike,cloud,log,clone,movement}-settings.json` and `reference/client/apk-{battle,card,production,spirit,furnace,musketeers,troop,charge,death,special,rage,defense,direct,graveyard,strike,cloud,log,clone,movement}-manifest.json`. The importer verifies the build version, pinned fingerprint file and each compressed table hash before decoding selected entries in memory. The manifests record the hashes of their decoded tables and output. The table importer writes no APKs, executables or raw tables.
+Omit `--check` to regenerate `src/game/apk-{battle,card,production,spirit,furnace,musketeers,troop,charge,death,special,rage,defense,direct,graveyard,strike,cloud,log,clone,wizard,mirror,movement}-settings.json` and `reference/client/apk-{battle,card,production,spirit,furnace,musketeers,troop,charge,death,special,rage,defense,direct,graveyard,strike,cloud,log,clone,wizard,mirror,movement}-manifest.json`. The importer verifies the build version, pinned fingerprint file and each compressed table hash before decoding selected entries in memory. The manifests record the hashes of their decoded tables and output. The table importer writes no APKs, executables or raw tables.
 
 | Source | Values used by rules 68 |
 | --- | --- |
@@ -246,6 +246,17 @@ The browser interprets `PushbackAll` as including ground troops with ordinary kn
 The [Clone manifest](../reference/client/apk-clone-manifest.json) identifies the spell, effect, filter and global tables. The package specifies three elixir, a three-tile radius, a one-second area and a 500 ms buff that stops movement, attacks and spawning. The own-team filter excludes buildings, towers, copies and underground units. A traveling Miner enters the troop list only when it surfaces.
 
 The globals give a zero horizontal offset and 250 vertical units, enable parent movement and preserve its target and charge. They leave the exact split direction unspecified. The browser moves the original 0.25 tiles toward the opposing side and places the copy 0.25 tiles behind the old position. Both positions obey river and wall bounds. The copy starts with one hitpoint, a one-point shield if the original still had one, and a fresh attack cycle. The original keeps its attack. Rules through 85 retain the stationary original, diagonal copy and 800 ms delay.
+
+## Wizards in rules 87
+
+The [wizard manifest](../reference/client/apk-wizard-manifest.json) links the two spell rows to their Common combat profiles. The two projectile types use separate timing.
+
+| Level 11 | Hitpoints | Damage | Interval | Windup |
+|---|---:|---:|---:|---:|
+| Ice Wizard | 688 | 89 in a 1.5-tile radius | 1.7 s | 0.5 s |
+| Electro Wizard | 714 | 117 per bolt | 1.8 s | 0.6 s |
+
+The browser resolves the cast effect at the end of deployment. A copy does not repeat that cast. Ice Wizard deals 84 damage in a three-tile radius and zero damage to Crown Towers. Both the burst and the projectile apply a 2.5-second slow. Ice Golem uses the same slow buff with its own duration. Movement and production run at 70% while chilled. The discrete attack clock advances 35 ms per 50 ms, or 45 ms under Rage. Rules 86 and earlier retain their recorded timings.
 
 ## Replacement audio
 
