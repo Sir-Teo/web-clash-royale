@@ -3,7 +3,7 @@ import { CLONE_RULES, CURRENT_RULES } from "./match-pacing";
 import { attackReach, minimumAttackDistance } from "./attack-range";
 import { aiBodyValue } from "./ai-body-value";
 import { CARD_MAP, cardsForRules } from "./cards";
-import { combatTraits, HEAL_PER_TICK } from "./combat";
+import { attackWindup, combatTraits, HEAL_PER_TICK } from "./combat";
 import { cloneForRules, clonePosition, cloneShield } from "./deployment";
 import { freezeCastComplete, freezeTargetWasHit } from "./freeze";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
@@ -181,7 +181,7 @@ function cloneValue(
   const firstAttack =
     clone.buffDuration +
     (entity.card === "sparky" && rulesVersion >= 62 ? specialAttacks(rulesVersion).sparky.load : 0.4) +
-    Math.min(entity.interval, combatTraits(entity, rulesVersion).windup);
+    attackWindup(entity.interval, combatTraits(entity, rulesVersion));
   // The copy has a new ID; a single-target shot aimed at its original cannot
   // hit it. Area blasts can erase a copy before its first attack.
   if (

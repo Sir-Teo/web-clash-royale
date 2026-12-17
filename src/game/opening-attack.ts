@@ -1,5 +1,5 @@
 import { attackRadius, minimumAttackDistance, NATIVE_RANGE_RADIUS_FACTOR } from "./attack-range";
-import { combatTraits } from "./combat";
+import { attackWindup, combatTraits } from "./combat";
 import { deploymentRadius, mortarMinimum } from "./deployment";
 import type { Entity, Point, Team } from "./engine";
 import { COMBAT_STEP } from "./match-pacing";
@@ -28,7 +28,7 @@ export function openingAttack(
     nativePrimaryScore: true as const,
     nativePrimaryGeometry: true as const,
   };
-  const steps = impactSteps(deploy) + 1 + impactSteps(Math.min(stats.interval, traits.windup));
+  const steps = impactSteps(deploy) + 1 + impactSteps(attackWindup(stats.interval, traits));
   const profile = primaryViewerProfile(body, version);
   const ownRadius = attackRadius(body);
   function acquires(point: Point, target: Entity, visible: readonly Entity[]) {

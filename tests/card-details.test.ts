@@ -53,6 +53,24 @@ describe("current card detail stats", () => {
     expect(rows("inferno-tower")).not.toHaveProperty("Projectile speed");
   });
 
+  it("uses the attacker's clock and actual projectile in troop details", () => {
+    expect(rows("archers", 73)).toMatchObject({ "Attack windup": "0.1 s", "Projectile speed": "6.67 tiles/s" });
+    expect(rows("archers")).toMatchObject({ "Attack windup": "0.5 s", "Projectile speed": "10 tiles/s" });
+    expect(rows("goblin-gang")).toMatchObject({
+      "Goblin windup": "0.6 s", "Spear Goblin windup": "0.5 s", "Spear Goblin shot speed": "8.33 tiles/s",
+    });
+    expect(rows("goblin-gang")).not.toHaveProperty("Goblin shot speed");
+    expect(rows("three-musketeers", 72)["Attack windup"]).toBe("0.5 s");
+    expect(rows("three-musketeers")["Attack windup"]).toBe("0.6–0.65 s");
+    expect(rows("furnace", 71)).not.toHaveProperty("Projectile speed");
+    expect(rows("furnace")).toMatchObject({ "Attack windup": "0.5 s", "Projectile speed": "10 tiles/s" });
+    expect(rows("heal", 70)).not.toHaveProperty("Attack windup");
+    expect(rows("heal")).toMatchObject({ "Attack windup": "0.2 s", "Projectile speed": "6.67 tiles/s" });
+    expect(rows("sparky")).toMatchObject({ "Charge time": "3 s", "Attack windup": "1 s" });
+    expect(rows("inferno-dragon")).not.toHaveProperty("Attack windup");
+    expect(rows("knight")).not.toHaveProperty("Projectile speed");
+  });
+
   it("distinguishes attack splash, death bombs and piercing projectiles", () => {
     expect(rows("bomb-tower")).toMatchObject({ "Damage radius": "1.5 tiles", "Bomb radius": "3 tiles" });
     expect(rows("mortar")["Damage radius"]).toBe("2 tiles");

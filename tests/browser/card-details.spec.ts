@@ -342,9 +342,11 @@ test("shared-deck card inspection shows per-troop stats and building lifetimes w
       "skeleton-army",
       { "Hitpoints per troop": "81", "Damage per troop": "81", Count: "15" },
     ],
-    ["archers", { "Hitpoints per troop": "304", Count: "2" }],
+    ["archers", { "Hitpoints per troop": "304", Count: "2",
+      "Attack windup": "0.5 s", "Projectile speed": "10 tiles/s" }],
     ["goblin-gang", {
       Goblins: "3", "Spear Goblins": "3", Count: "6",
+      "Goblin windup": "0.6 s", "Spear Goblin windup": "0.5 s", "Spear Goblin shot speed": "8.33 tiles/s",
       "Goblin hitpoints": number(CARD_MAP.goblins.hp),
       "Goblin damage": number(CARD_MAP.goblins.damage),
       "Goblin hit interval": `${number(CARD_MAP.goblins.interval)} s`,

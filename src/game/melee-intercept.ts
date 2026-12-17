@@ -4,7 +4,7 @@ import { attackRadius, attackReach } from "./attack-range";
 import { comparePrimaryTargets } from "./primary-score";
 import { primaryCandidateVisible } from "./primary-geometry";
 import { CARD_MAP, type CardId } from "./cards";
-import { combatTraits } from "./combat";
+import { attackWindup, combatTraits } from "./combat";
 import { freezeTargetWasHit } from "./freeze";
 import { deploymentRadius, deploymentTime } from "./deployment";
 import type { AreaEffect, Entity, Point, Team } from "./engine";
@@ -86,7 +86,7 @@ export function prepareMeleeIntercept(
   )
     return;
   const deploy = deploymentTime(card);
-  const windup = Math.min(candidate.interval, traits.windup);
+  const windup = attackWindup(candidate.interval, traits);
   // Deployment and stun count down together.
   let wait = Math.max(0, threat.deploy, threat.stun);
   for (const area of areas) {

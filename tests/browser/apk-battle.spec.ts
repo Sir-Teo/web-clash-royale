@@ -318,6 +318,8 @@ for (const [version, id, name, cost, portrait] of [
       await expect(page.locator('[data-card-stat="Dash preparation"] b')).toHaveText(version === 75 ? "0.8 s" : "1 s");
       await expect(page.locator('[data-card-stat="Dash damage"] b')).toHaveText(version === 75 ? "389" : "387");
     } else if (id === "three-musketeers") {
+      await expect(page.locator('[data-card-stat="Attack windup"] b')).toHaveText(version === 73 ? "0.6–0.65 s" : "0.5 s");
+      await expect(page.locator('[data-card-stat="Projectile speed"] b')).toHaveText("16.67 tiles/s");
       await expect(page.locator('[data-card-stat="Melee damage"]')).toHaveCount(version === 73 ? 1 : 0);
       await expect(page.locator('[data-card-stat="Hitpoints per troop"] b')).toHaveText(version === 73 ? "906" : "720");
     } else {

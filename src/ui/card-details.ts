@@ -11,8 +11,9 @@ import { poisonTickDamage } from "../game/poison-damage";
 import { collectorProfile, summonProfile, summonCycle } from "../game/summon-clock";
 import { deathBombFor, deathEffects } from "../game/death-effects";
 import { CURRENT_RULES, SQUAD_RULES, RAGE_RULES, DIRECT_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES, WIZARD_RULES, MIRROR_RULES } from "../game/match-pacing";
-import { cardsForRules, type CardId } from "../game/cards";
+import { cardsForRules, type Card, type CardId } from "../game/cards";
 import {
+  attackWindup,
   cardShieldHitpoints,
   combatTraits,
   HEAL_PER_TICK,
@@ -31,7 +32,7 @@ import { freezeDamage } from "../game/freeze";
 import { tornadoForRules, tornadoRules } from "../game/tornado-clock";
 import heal from "../game/heal-data.json" with { type: "json" };
 import { chargeRange, chargedAttackDamage, ramBreakup } from "../game/charge";
-import { cloneForRules, deploymentTime, mortarMinimum } from "../game/deployment";
+import { cloneForRules, deployedBody, deploymentTime, mortarMinimum } from "../game/deployment";
 import tombstone from "../game/tombstone-data.json" with { type: "json" };
 import furnace from "../game/furnace-data.json" with { type: "json" };
 import barbarianHut from "../game/barbarian-hut-data.json" with { type: "json" };
@@ -72,6 +73,25 @@ const stat = (
   value: typeof value === "number" ? number(value) : value,
   icon,
 });
+
+function attackStats(card: Card, version: number, member?: string): CardStat[] {
+  const id = deployedBody(card.id, version);
+  const traits = combatTraits({ card: id }, version);
+  const stats: CardStat[] = [];
+  if (id === "three-musketeers") {
+    const times = squad.members.map((_, squadSlot) =>
+      attackWindup(card.interval, combatTraits({ card: id, squadSlot }, version)));
+    stats.push(stat("Attack windup", `${number(Math.min(...times))}–${seconds(Math.max(...times))}`, "timer"));
+  } else if (traits.windup) {
+    stats.push(stat(member ? member + " windup" : "Attack windup",
+      seconds(attackWindup(card.interval, traits)), "timer"));
+  }
+  if (traits.projectile) {
+    stats.push(stat(member ? member + " shot speed" : "Projectile speed",
+      speed(traits.projectile.speed), "timer"));
+  }
+  return stats;
+}
 
 /** Current normalized arena stats, including effect data consumed by Battle. */
 export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardStat[]; note?: string } {
@@ -118,6 +138,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
         stat("Hitpoints", c.hp, "heart"),
         stat("Damage", c.damage, "swords"),
         stat("Hit interval", seconds(c.interval), "timer"),
+        ...attackStats(c, version),
         stat("Range", tiles(c.range), "scan"),
         targets,
         stat("Move speed", speed(c.speed), "timer"),
@@ -172,6 +193,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
             stat(`${name} hitpoints`, unit.hp, "heart"),
             stat(`${name} damage`, unit.damage, "swords"),
             stat(`${name} hit interval`, seconds(unit.interval), "timer"),
+            ...attackStats(unit, version, name),
             stat(`${name} range`, tiles(unit.range), "scan"),
             stat(`${name} move speed`, speed(unit.speed), "timer"),
             stat(`${name} targets`, unit.hitsAir ? "Air & ground" : "Ground", "crosshair"),
@@ -199,6 +221,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
         stat("Damage", c.damage, "swords"),
         stat("Range", tiles(c.range), "scan"),
         stat("Damage radius", tiles(c.splash!), "scan"),
+        ...attackStats(c, version),
         stat("Move speed", speed(c.speed), "timer"),
         stat("Deploy time", seconds(deploymentTime(id, version)), "timer"),
         stat("Total healing", spiritHealing.amount * spiritHealing.duration / spiritHealing.interval, "heart"),
@@ -459,10 +482,9 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
   const wave = summonProfile(id, version);
   const summoned = wave && cards[wave.child as CardId];
   const deathBomb = deathBombFor(id, version);
-  const defense = c.kind === "building" ? combatTraits({ card: id }, version) : undefined;
   const isSquad = id === "three-musketeers" && version >= SQUAD_RULES;
   const note = [
-    isSquad ? "Each Musketeer chooses a melee attack against nearby ground targets. Air targets always take ranged damage." : "",
+    isSquad ? "Each Musketeer chooses a melee attack against nearby ground targets. Air targets always take ranged damage. The second Musketeer to deploy has the longer windup." : "",
     c.count > 1
       ? "Each troop has its own hitpoints. Damage is per troop, per hit."
       : "",
@@ -512,7 +534,6 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
       ...(id === "miner" ? [
         stat("Crown Tower damage", minerCrownDamage(c.damage, version), "swords"),
         stat("Tunnel speed", speed(miner.travelSpeed), "timer"),
-        stat("Attack windup", seconds(combatTraits({ card: id }, version).windup), "timer"),
       ] : []),
       ...(dash ? [
         stat("Dash damage", dash.damage, "swords"),
@@ -567,12 +588,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
       ...(id === "mortar" ? [
         stat("Minimum range", tiles(mortarMinimum(version)), "scan"),
       ] : []),
-      ...(defense?.windup ? [
-        stat("Attack windup", seconds(Math.min(c.interval, defense.windup)), "timer"),
-      ] : []),
-      ...(defense?.projectile ? [
-        stat("Projectile speed", speed(defense.projectile.speed), "timer"),
-      ] : []),
+      ...attackStats(c, version),
       ...(c.kind === "troop" ? [stat("Move speed", speed(c.speed), "timer")] : []),
       stat("Deploy time", seconds(deploymentTime(id, version)), "timer"),
       targets,

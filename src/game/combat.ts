@@ -69,6 +69,10 @@ export interface CombatTraits {
   } | null;
 }
 
+/** Unmodified attack clock, before the simulation's minimum one-step delay. */
+export const attackWindup = (interval: number, traits: CombatTraits) =>
+  Math.min(interval, traits.windup);
+
 const TRAITS_BY_KEY = data as Record<string, CombatTraits>;
 function towerTraits(base: CombatTraits, profile: typeof crowns.king): CombatTraits {
   return {

@@ -67,6 +67,7 @@ import { lightningDamage, lightningRules } from "./strike-spells";
 import { selectLightningTarget } from "./lightning-strikes";
 import { tornadoPull } from "./tornado-pull";
 import {
+  attackWindup,
   combatTraits,
   beginSquadAttack,
   cardShieldHitpoints,
@@ -3372,7 +3373,7 @@ export class Battle {
           delete e.banditRecovery.animating;
           e.cooldown = Math.max(
             0,
-            e.interval - Math.min(e.interval, combatTraits(e, this.rulesVersion).windup),
+            e.interval - attackWindup(e.interval, combatTraits(e, this.rulesVersion)),
           );
           this.releaseAttack(e, target, chargedAttackDamage(e, this.rulesVersion));
           resetMovement(e);
@@ -3649,7 +3650,7 @@ export class Battle {
             // Resume the shared ordinary cadence from its post-windup phase.
             e.cooldown = Math.max(
               0,
-              e.interval - Math.min(e.interval, combatTraits(e, this.rulesVersion).windup),
+              e.interval - attackWindup(e.interval, combatTraits(e, this.rulesVersion)),
             );
           } else {
             pending.remaining -= STEP * hitSpeed;
@@ -3711,8 +3712,7 @@ export class Battle {
           if (e.move !== 0 || e.chargeDistance !== undefined) resetMovement(e);
           e.cooldown = e.interval;
           e.attack = e.interval;
-          const windup = combatTraits(e, rulesVersion).windup;
-          const remaining = Math.max(STEP, Math.min(e.interval, windup));
+          const remaining = Math.max(STEP, attackWindup(e.interval, combatTraits(e, rulesVersion)));
           e.pendingAttack =
             e.nativeLostAttack === "point"
               ? {
@@ -3772,7 +3772,7 @@ export class Battle {
   private previewBanditRecovery(e: Entity, clock: BanditRecoveryClock) {
     const elapsedMs = e.nativeBanditCadence
       ? clock.elapsedMs % (bandit.sourceHitSpeed * 1000) : clock.elapsedMs;
-    const preparationMs = (bandit.sourceHitSpeed - Math.min(e.interval, combatTraits(e, this.rulesVersion).windup)) * 1000;
+    const preparationMs = (bandit.sourceHitSpeed - attackWindup(e.interval, combatTraits(e, this.rulesVersion))) * 1000;
     if (!clock.animating && elapsedMs >= preparationMs) {
       clock.animating = true;
       e.attack = Math.max(0, e.interval - (elapsedMs - preparationMs) / 1000);
