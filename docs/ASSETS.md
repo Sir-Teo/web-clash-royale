@@ -15,7 +15,7 @@ Run the importer with Python 3 and a local copy of the full XAPK or its `install
 npm run assets:apk-battle -- "/path/to/Clash Royale 17.456.261206.xapk" --check
 ```
 
-Omit `--check` to regenerate `src/game/apk-{battle,card,production,spirit,furnace,musketeers,troop,charge,death,special,rage,defense,direct,graveyard,strike,cloud,log,clone,wizard,mirror,movement}-settings.json` and `reference/client/apk-{battle,card,production,spirit,furnace,musketeers,troop,charge,death,special,rage,defense,direct,graveyard,strike,cloud,log,clone,wizard,mirror,movement}-manifest.json`. The importer verifies the build version, pinned fingerprint file and each compressed table hash before decoding selected entries in memory. The manifests record the hashes of their decoded tables and output. The table importer writes no APKs, executables or raw tables.
+Omit `--check` to regenerate `src/game/apk-{battle,card,production,spirit,furnace,musketeers,troop,charge,death,special,rage,defense,direct,graveyard,strike,cloud,log,clone,wizard,mirror,crown,movement}-settings.json` and `reference/client/apk-{battle,card,production,spirit,furnace,musketeers,troop,charge,death,special,rage,defense,direct,graveyard,strike,cloud,log,clone,wizard,mirror,crown,movement}-manifest.json`. The importer verifies the build version, pinned fingerprint file and each compressed table hash before decoding selected entries in memory. The manifests record the hashes of their decoded tables and output. The table importer writes no APKs, executables or raw tables.
 
 | Source | Values used by rules 68 |
 | --- | --- |
@@ -263,6 +263,19 @@ The browser resolves the cast effect at the end of deployment. A copy does not r
 The [Mirror manifest](../reference/client/apk-mirror-manifest.json) verifies the one-elixir surcharge, opening-hand exclusion, one-level offset and Common power curve in the supplied package. A level 11 Mirror repeats a card at level 12. The multiplier changes from 256% to 281%.
 
 For each integer level 11 hit or health value, the browser recovers the Common base with `ceil(value × 100 / 256)` and applies `floor(base × 281 / 100)`. This preserves rounding for each wave of Arrows and each bolt of Electro Wizard. Percentage reductions to Crown damage follow the upgrade. Copied spawners pass the level to their children. Clone uses the level of its own cast and retains one hitpoint. Rules 87 and earlier keep the original card’s level.
+
+## Crown Towers in rules 89
+
+The [Crown Tower manifest](../reference/client/apk-crown-manifest.json) links the building and projectile rows, the King activation action, the tournament cap and the growth settings. Experience level 30 maps to tower level 11.
+
+| Tower | HP | Hit | Range | Interval | Windup | Projectile speed |
+|---|---:|---:|---:|---:|---:|---:|
+| King | 4,824 | 109 | 7 tiles | 1 s | 0.5 s | 16⅔ tiles/s |
+| Princess | 3,052 | 109 | 7.5 tiles | 0.8 s | 0.8 s | 10 tiles/s |
+
+The browser reconstructs growth from the package percentages. It starts at 100, applies eight upgrades at 7% for King health and 8% for Princess health and both attacks, then two at 10%. Truncating the percentage after each upgrade gives multipliers of 201% and 218%. The package supplies rates and a threshold. This treatment of the threshold and rounding is an inference. The King still needs 3.3 seconds to wake after taking damage or losing a Princess Tower.
+
+Replays through rules 88 retain the slower 6⅔-tile/s arrows. Rules 11–88 also retain 5,232 King HP from the former shared multiplier. Earlier recordings used 4,824 HP.
 
 ## Replacement audio
 

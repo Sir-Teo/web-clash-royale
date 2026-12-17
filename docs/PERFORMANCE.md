@@ -10,7 +10,7 @@ This document summarizes the performance architecture across simulation, AI, net
 - **Branchless 3-bucket collision grid** (`separateGroup` in `src/game/battle-core.ts`): Uses `maxScale = 0.99 / maxPad` on a 32 × 32 dynamic bitmask grid so every entity's overlap envelope spans at most 3 buckets per axis, cutting full `Math.hypot` calls by 95.9% while preserving bit-exact IEEE-754 distances and SHA-256 entity hashes.
 - **Entity lookup** — A typed array maps ordinary entity IDs to roster slots. The lookup checks the occupant's ID after compaction or checkpoint restoration. A sparse map is allocated only for IDs outside the direct range. Combat metadata follows the live roster.
 - **Allocation-free AI hot paths** (`src/game/ai.ts`, `spell-targeting.ts`, `spell-reservations.ts`, `king-defense.ts`, `army-targeting.ts`, `spawner-targeting.ts`): Single-pass entity scans, zero-alloc idle fast paths (`ZERO_RESERVATION`, empty attempts), lazy forecast construction, gated motion-path generation (only when Tornado/Hog/Balloon are active), and exact value early-exits before candidate grid scoring.
-- **Replay checkpoints** (`src/game/replay-checkpoint.ts`): The viewer saves mutable state every 60 ticks and shares the list copy routines with multiplayer baselines.
+- **Replay checkpoints** (`src/game/replay-checkpoint.ts`): The viewer saves mutable state every 60 ticks. Each open recording has one log per history type. Checkpoints store the start and end of their action, effect and audio windows. Restoring a checkpoint gives the simulation fresh writable arrays. The mutable entity, projectile and area copies still use the multiplayer cloning routines.
 
 ## Wire protocol & snapshots
 
@@ -39,6 +39,14 @@ This document summarizes the performance architecture across simulation, AI, net
 - `scripts/lib/pack-data.ts` compacts and lazily hydrates large static JSON tables (`destruction-data.json`, `combat-audio-data.json`, `death-audio-data.json`, `combat-data.json`, `placement-bounds-data.json`, `charge-marker-data.json`, `screen-shake-data.json`, and all 8 filter timelines) so cold lobby startup parses none of them eagerly.
 
 ## Verified benchmarks
+
+### Rules 89 combat tables
+
+The [shared lookup](../src/game/rules-table.ts) keeps one live table plus a list of replaced entries. Opening a historical version rolls back just the newer edits. Subsequent lookups reuse the same object across versions with identical values. The live game never builds those intermediate tables.
+
+Five local Node 24.24.0 runs compared the bundled card, combat and deployment modules with commit 184e04fd. Median retained memory per module group dropped from 102,528 to 91,810 bytes across 420 instances. Median initialization went from 97.9 to 95.4 microseconds. A mixed workload of 750,000 triples of lookups took 73.2 ms before and 74.2 ms after. The clearest gain is memory. Values and reference sharing matched for 76 bodies, 82 attack profiles, versions 0–89 and invalid inputs.
+
+A separate comparison against the pre-change timeline in 149cb0a4 used 14 full matches covering 94,677 ticks. Additional heap retained while seeking to the end averaged 2.09 MB before and 1.73 MB after, a 17% reduction. The first pass took 109 ms before and 112 ms after in this run. Across 294 seeks, the canonical state and red view matched, including effect history, audio, commands and subsequent simulation.
 
 ### Rules 88 ground deployment
 
