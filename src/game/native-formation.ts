@@ -1,3 +1,4 @@
+import type { Point, Team } from "./engine";
 import source from "./formation-data.json" with { type: "json" };
 
 const integer = (value: number) => Math.trunc(value) | 0;
@@ -60,3 +61,25 @@ export const nativeCardFormation = (id: string) =>
       { count: number; radius: number; angleShift: number }
     >
   )[id];
+
+/** Only the lane changes the shape. Keep these relative offsets private so
+ * edge clamps and callers moving units cannot change later deployments. */
+export function createFormation(
+  { count, radius, angleShift }: { count: number; radius: number; angleShift: number },
+  scale: number,
+) {
+  const lanes: Point[][] = [];
+  return (center: Point, team: Team, mirrored?: true, lane: 0 | 1 = 0): Point[] => {
+    const offsets = lanes[lane] ??= Array.from({ length: count }, (_, i) => {
+      const offset = nativeFormationOffset(i, count, radius, angleShift, false, lane);
+      return { x: offset.x / scale, y: offset.y / scale };
+    });
+    const points = new Array<Point>(count);
+    const dx = mirrored ? -1 : 1, dy = team === "red" ? -1 : 1;
+    for (let i = 0; i < count; i++) {
+      const offset = offsets[i];
+      points[i] = { x: center.x + dx * offset.x, y: center.y + dy * offset.y };
+    }
+    return points;
+  };
+}

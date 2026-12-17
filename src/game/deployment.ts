@@ -139,10 +139,13 @@ export function deploymentPositions(
   yBounds?: DeploymentYBounds,
 ): Point[] {
   const positions = deploymentLayout(id, point, team, countOverride, rulesVersion, armyViewMirrored);
-  return rulesVersion >= 36 && yBounds ? positions.map(position => ({
-    x: position.x,
-    y: Math.max(0.8, Math.min(31.2, clampDeploymentY(position.y, yBounds))),
-  })) : positions;
+  // Layouts return fresh points. Clamp once here for preview, simulation and AI.
+  const bounds = rulesVersion >= 36 ? yBounds : undefined;
+  for (const position of positions) {
+    position.x = Math.max(0.6, Math.min(17.4, position.x));
+    position.y = Math.max(0.8, Math.min(31.2, clampDeploymentY(position.y, bounds)));
+  }
+  return positions;
 }
 
 function deploymentLayout(
@@ -156,16 +159,11 @@ function deploymentLayout(
   const size = cardsForRules(rulesVersion)[id].count;
   const count = countOverride ?? size;
   if (id === "skeleton-army" && rulesVersion >= 34 && count === size)
-    return armyFormation(point, team, armyViewMirrored).map((position) => ({
-      x: Math.max(0.6, Math.min(17.4, position.x)),
-      y: Math.max(0.8, Math.min(31.2, position.y)),
-    }));
-  const physical = rulesVersion >= 35 ? groupFormation(id, point, team, armyViewMirrored, rulesVersion) : undefined;
-  if (physical && physical.length === count)
-    return physical.map((position) => ({
-      x: Math.max(0.6, Math.min(17.4, position.x)),
-      y: Math.max(0.8, Math.min(31.2, position.y)),
-    }));
+    return armyFormation(point, team, armyViewMirrored);
+  if (rulesVersion >= 35) {
+    const physical = groupFormation(id, point, team, armyViewMirrored, rulesVersion);
+    if (physical?.length === count) return physical;
+  }
   const formation = rulesVersion >= 22 && id === "goblin-gang"
     ? goblinGang.formation
     : rulesVersion >= 19 ? nativeCardFormation(id) : undefined;
@@ -181,25 +179,22 @@ function deploymentLayout(
       const offset = nativeFormationOffset(index, count, formation.radius,
         formation.angleShift, false, ownX > 9 ? 1 : 0);
       return {
-        x: Math.max(0.6, Math.min(17.4, point.x + rotation * offset.x / 1000)),
-        y: Math.max(0.8, Math.min(31.2, point.y + rotation * offset.y / 1000)),
+        x: point.x + rotation * offset.x / 1000,
+        y: point.y + rotation * offset.y / 1000,
       };
     });
   }
   if (id === "barbarians") {
     const forward = team === "blue" ? -1 : 1;
     return Array.from({ length: 4 }, (_, i) => ({
-      x: Math.max(0.6, Math.min(17.4, point.x + (i % 2 === 0 ? -0.55 : 0.55))),
-      y: Math.max(
-        0.8,
-        Math.min(31.2, point.y + (i < 2 ? forward : -forward) * 0.48),
-      ),
+      x: point.x + (i % 2 === 0 ? -0.55 : 0.55),
+      y: point.y + (i < 2 ? forward : -forward) * 0.48,
     }));
   }
   if (id === "elite-barbarians") {
     return [-1, 1].map((side) => ({
-      x: Math.max(0.6, Math.min(17.4, point.x + side * eliteBarbarians.summonRadius)),
-      y: Math.max(0.8, Math.min(31.2, point.y)),
+      x: point.x + side * eliteBarbarians.summonRadius,
+      y: point.y,
     }));
   }
   if (id === "fire-spirits") {
@@ -209,8 +204,8 @@ function deploymentLayout(
       { x: 0, y: forward * fireSpirits.sourceSpawnRadius },
       { x: 0.55, y: -forward * 0.25 },
     ].map((offset) => ({
-      x: Math.max(0.6, Math.min(17.4, point.x + offset.x)),
-      y: Math.max(0.8, Math.min(31.2, point.y + offset.y)),
+      x: point.x + offset.x,
+      y: point.y + offset.y,
     }));
   }
   if (id === "guards") {
@@ -220,37 +215,26 @@ function deploymentLayout(
       { x: guards.summonRadius, y: 0 },
       { x: 0, y: forward * guards.summonRadius },
     ].map((offset) => ({
-      x: Math.max(0.6, Math.min(17.4, point.x + offset.x)),
-      y: Math.max(0.8, Math.min(31.2, point.y + offset.y)),
+      x: point.x + offset.x,
+      y: point.y + offset.y,
     }));
   }
   if (id === "goblin-gang") {
     const forward = team === "blue" ? -1 : 1;
     const width = Math.sqrt(goblinGang.radius ** 2 - 0.35 ** 2);
     return Array.from({ length: goblinGang.count }, (_, i) => ({
-      x: Math.max(0.6, Math.min(17.4, point.x + ((i % 3) - 1) * width)),
-      y: Math.max(
-        0.8,
-        Math.min(31.2, point.y + (i < 3 ? forward : -forward) * 0.35),
-      ),
+      x: point.x + ((i % 3) - 1) * width,
+      y: point.y + (i < 3 ? forward : -forward) * 0.35,
     }));
   }
-  if (id === "bats") {
-    return Array.from({ length: bats.count }, (_, i) => {
-      const angle = i * 2.39996;
-      const spread = Math.sqrt(i / (bats.count - 1)) * bats.summonRadius;
-      return {
-        x: Math.max(0.6, Math.min(17.4, point.x + Math.cos(angle) * spread)),
-        y: Math.max(0.8, Math.min(31.2, point.y + Math.sin(angle) * spread)),
-      };
-    });
-  }
-  return Array.from({ length: count }, (_, i) => {
+  const swarm = id === "bats";
+  if (!swarm && count === 1) return [{ x: point.x, y: point.y }];
+  return Array.from({ length: swarm ? bats.count : count }, (_, i) => {
     const angle = i * 2.39996,
-      spread = count === 1 ? 0 : Math.sqrt(i) * 0.43;
+      spread = swarm ? Math.sqrt(i / (bats.count - 1)) * bats.summonRadius : Math.sqrt(i) * 0.43;
     return {
-      x: Math.max(0.6, Math.min(17.4, point.x + Math.cos(angle) * spread)),
-      y: Math.max(0.8, Math.min(31.2, point.y + Math.sin(angle) * spread)),
+      x: point.x + Math.cos(angle) * spread,
+      y: point.y + Math.sin(angle) * spread,
     };
   });
 }

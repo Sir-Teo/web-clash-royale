@@ -1,6 +1,6 @@
 import * as T from "three";
 import { CURRENT_RULES } from "../game/match-pacing";
-import { CARD_MAP, cardsForRules } from "../game/cards";
+import { cardsForRules } from "../game/cards";
 import type { CardId } from "../game/cards";
 import { entityVisualHeight } from "../game/battle-core";
 import type { Point } from "../game/engine";
@@ -27,18 +27,20 @@ export class DeploymentPreview {
     this.object.visible = false;
   }
   get nativeCount() {
-    return this.units.filter((u) => !!u.sprite).length;
+    let count = 0;
+    for (const unit of this.units) if (unit.sprite) count++;
+    return count;
   }
   get count() {
     return this.units.length;
   }
   show(id: CardId, point: Point, valid: boolean, rulesVersion = CURRENT_RULES, armyViewMirrored?: true, yBounds?: DeploymentYBounds) {
     const points = deploymentPositions(id, point, "blue", undefined, rulesVersion, armyViewMirrored, yBounds);
+    const cards = cardsForRules(rulesVersion);
     if (this.card !== id || this.version !== rulesVersion || this.units.length !== points.length) {
       this.clear();
       this.card = id;
       this.version = rulesVersion;
-      const cards = cardsForRules(rulesVersion);
       const card = cards[id],
         materialCopies = new Map<T.Material, T.Material>();
       for (let i = 0; i < points.length; i++) {
@@ -95,14 +97,13 @@ export class DeploymentPreview {
       }
     }
     this.object.visible = true;
-    this.units.forEach((unit, i) => {
-      unit.object.position.set(
-        points[i].x - 9,
-        entityVisualHeight({ card: id, air: !!CARD_MAP[id].air }, rulesVersion),
-        points[i].y - 16,
-      );
-      Object.assign(unit.state, points[i]);
-    });
+    const height = entityVisualHeight({ card: id, air: !!cards[id].air }, rulesVersion);
+    for (let i = 0; i < points.length; i++) {
+      const unit = this.units[i], { x, y } = points[i];
+      unit.object.position.set(x - 9, height, y - 16);
+      unit.state.x = x;
+      unit.state.y = y;
+    }
     for (const m of this.materials) {
       (m as T.MeshBasicMaterial).color.set(valid ? 0xffffff : 0xff6677);
       m.opacity = valid ? 0.56 : 0.4;

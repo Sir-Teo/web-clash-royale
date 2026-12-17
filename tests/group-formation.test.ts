@@ -30,6 +30,21 @@ function cast(b: Battle, card: CardId, team: Team, x: number, y: number) {
   expect(b.play(team, 0, x, y).ok).toBe(true);
   return b.entities.filter((body) => !ids.has(body.id));
 }
+it.each(["skeleton-army", "goblins", "minion-horde", "archers", "three-musketeers", "knight"] as const)(
+  "isolates %s layout points across preview bounds, lane and team changes", (id) => {
+    const center = Object.freeze({ x: 4, y: 22 });
+    const layout = () => deploymentPositions(id, center, "blue");
+    const initial = layout();
+    const expected = initial.map(p => ({ ...p }));
+    initial[0].x = initial[0].y = 100;
+    const clipped = deploymentPositions(id, center, "blue", undefined, undefined, undefined, [21, 21]);
+    expect(clipped.every(p => p.y === 21)).toBe(true);
+    deploymentPositions(id, { x: 14, y: 10 }, "red");
+    deploymentPositions(id, center, "blue", undefined, 35, true);
+    expect(layout()).toEqual(expected);
+  },
+);
+
 it("pins native group entry, radius/lane/owner bindings and all projection hashes", () => {
   const manifest = JSON.parse(
     readFileSync("reference/client/group-formation-manifest.json", "utf8"),
