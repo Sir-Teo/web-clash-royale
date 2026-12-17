@@ -14,6 +14,7 @@ export function finishesKingBefore(
   deadline: number,
   entities?: readonly Entity[],
   version?: number,
+  boosted = false,
 ): boolean {
   return (
     !Number.isFinite(deadline) ||
@@ -25,6 +26,7 @@ export function finishesKingBefore(
       areas,
       entities,
       version,
+      boosted,
     ).stepAt(point) < deadline
   );
 }

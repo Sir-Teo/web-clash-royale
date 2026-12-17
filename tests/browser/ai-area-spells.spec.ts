@@ -494,13 +494,11 @@ test("AI takes an earlier winning Zap before the ranged attack can arrive", asyn
   expect(errors).toEqual([]);
 });
 
-for (const spell of ["freeze", "zap"] as const)
-test(`AI uses ${spell} on a charged Inferno before a late winning Rocket`, async ({
-  page,
-}, info) => {
+for (const spell of ["freeze", "zap", "mirror"] as const)
+test(`AI uses ${spell} to win the race against a charged Inferno`, async ({ page }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const scene = spell === "zap" ? "ai-inferno-zap" : "ai-inferno-king";
+  const scene = spell === "freeze" ? "ai-inferno-king" : `ai-inferno-${spell}`;
   await page.goto(`/tests/fixtures/combat.html?scene=${scene}`);
   await expect(page.locator("#status")).toContainText(
     `${expectedEffects} effects`,
@@ -521,6 +519,14 @@ test(`AI uses ${spell} on a charged Inferno before a late winning Rocket`, async
   await step();
   await step();
   expect(await actions()).toEqual([]);
+  if (spell === "mirror") {
+    await page.locator("#second").click();
+    await expect.poll(async () => (await state()).winner).toBe("red");
+    expect(await actions()).toMatchObject([{ card: "mirror", team: "red", tick: 74 }]);
+    expect((await state()).kings.find((e: any) => e.team === "red").hp).toBe(678);
+    expect(errors).toEqual([]);
+    return;
+  }
   await step();
   expect(await actions()).toMatchObject([
     { card: spell, team: "red", tick: 74 },

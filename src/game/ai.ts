@@ -225,6 +225,7 @@ export function thinkAI(battle: Battle) {
               deadline,
               entities,
               rulesVersion,
+              mirrorBoost(a.id, rulesVersion),
             )
       )
         spellTargets[a.slot] = {

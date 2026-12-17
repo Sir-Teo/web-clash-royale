@@ -321,6 +321,19 @@ describe("Zap against a lethal Inferno lock", () => {
     expect(king.hp).toBe(30);
   });
 
+  it("uses the mirrored Zap damage when racing a lethal pulse against Freeze", () => {
+    const { battle, step } = defending("inferno-dragon");
+    battle.entities.find(e => e.king && e.team === "blue")!.hp = 50;
+    const player = battle.players.red;
+    player.elixir = 4;
+    player.lastPlayed = "zap";
+    player.hand = ["mirror", "freeze", "giant", "pekka"];
+    (battle as any).think();
+    expect(battle.actions.at(-1)?.card).toBe("mirror");
+    step(5);
+    expect(battle.winner).toBe("red");
+  });
+
   it("does not cast a second Zap when one is in flight", () => {
     const { battle, attacker, step } = defending("inferno-tower");
     expect(battle.play("red", 0, attacker.x, attacker.y).ok).toBe(true);
