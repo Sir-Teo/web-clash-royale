@@ -30,7 +30,7 @@ describe("local progress", () => {
     b.finish("blue", "Win");
     expect(
       recordBattle(p, b, { opponent: "Sky Captain", opponentType: "ai" }),
-    ).toEqual({ trophies: 30, gold: 125, chest: "silver" });
+    ).toEqual({ trophies: 30, gold: 0, chest: "wooden" });
     expect(loadProfile().history[0]).toMatchObject({
       opponent: "Sky Captain",
       opponentType: "ai",
@@ -139,7 +139,7 @@ describe("local progress", () => {
     const saved = loadProfile();
     expect(saved.battles).toBe(1);
     expect(saved.wins).toBe(1);
-    expect(saved.gold).toBe(1000);
+    expect(saved.gold).toBe(100);
     expect(saved.chests).toEqual([]);
     expect(saved.history).toHaveLength(1);
     expect(saved.history[0].winner).toBe("blue");
@@ -221,11 +221,11 @@ describe("local progress", () => {
       b = new Battle({ seed: 1, ai: false });
     b.finish("blue", "Test victory");
     const reward = recordBattle(p, b);
-    expect(reward).toEqual({ trophies: 30, gold: 125, chest: "silver" });
+    expect(reward).toEqual({ trophies: 30, gold: 0, chest: "wooden" });
     expect(p.history).toHaveLength(1);
-    expect(openChest(p, 0)?.gold).toBe(150);
+    expect(openChest(p, 0)?.gold).toBe(22);
     expect(openChest(p, 0)).toBeNull();
-    expect(p.gold).toBe(1275);
+    expect(p.gold).toBe(122);
   });
   it("keeps training separate from ranked rewards", () => {
     const p = loadProfile(),
@@ -233,7 +233,7 @@ describe("local progress", () => {
     b.finish("blue", "Training victory");
     recordBattle(p, b);
     expect(p.trophies).toBe(0);
-    expect(p.gold).toBe(1000);
+    expect(p.gold).toBe(100);
     expect(p.chests).toHaveLength(0);
     expect(p.history).toHaveLength(1);
   });
@@ -249,7 +249,7 @@ describe("local progress", () => {
     p.trophies = 4;
     const loss = new Battle({ ai: false });
     loss.finish("red", "Loss");
-    expect(recordBattle(p, loss).trophies).toBe(-4);
-    expect(p.trophies).toBe(0);
+    expect(recordBattle(p, loss).trophies).toBe(0);
+    expect(p.trophies).toBe(4);
   });
 });

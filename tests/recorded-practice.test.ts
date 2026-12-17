@@ -177,8 +177,8 @@ describe("practice against a recorded deck", () => {
       b.finish("blue", "Normal battle");
       expect(recordBattle(p, b, { opponentType: "ai" })).toEqual({
         trophies: 30,
-        gold: 125,
-        chest: "silver",
+        gold: 0,
+        chest: "wooden",
       });
       expect(p.history[0].practice).toBeUndefined();
       expect(

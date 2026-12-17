@@ -13,7 +13,9 @@
       "upperLoss": 50,
       "upper": 300,
       "gold": 0,
-      "multiplier": 100
+      "multiplier": 100,
+      "supportMin": 3,
+      "supportMax": 5
     },
     {
       "number": 2,
@@ -24,7 +26,9 @@
       "upperLoss": 50,
       "upper": 600,
       "gold": 0,
-      "multiplier": 135
+      "multiplier": 135,
+      "supportMin": 3,
+      "supportMax": 6
     },
     {
       "number": 3,
@@ -35,7 +39,9 @@
       "upperLoss": 100,
       "upper": 1000,
       "gold": 0,
-      "multiplier": 170
+      "multiplier": 170,
+      "supportMin": 4,
+      "supportMax": 7
     },
     {
       "number": 4,
@@ -46,7 +52,9 @@
       "upperLoss": 100,
       "upper": 1300,
       "gold": 0,
-      "multiplier": 200
+      "multiplier": 200,
+      "supportMin": 5,
+      "supportMax": 9
     },
     {
       "number": 5,
@@ -57,7 +65,9 @@
       "upperLoss": 100,
       "upper": 1600,
       "gold": 0,
-      "multiplier": 230
+      "multiplier": 230,
+      "supportMin": 6,
+      "supportMax": 10
     },
     {
       "number": 6,
@@ -68,7 +78,9 @@
       "upperLoss": 100,
       "upper": 2000,
       "gold": 0,
-      "multiplier": 260
+      "multiplier": 260,
+      "supportMin": 7,
+      "supportMax": 12
     },
     {
       "number": 7,
@@ -79,7 +91,9 @@
       "upperLoss": 100,
       "upper": 2300,
       "gold": 0,
-      "multiplier": 290
+      "multiplier": 290,
+      "supportMin": 8,
+      "supportMax": 13
     },
     {
       "number": 8,
@@ -90,7 +104,9 @@
       "upperLoss": 100,
       "upper": 2600,
       "gold": 0,
-      "multiplier": 320
+      "multiplier": 320,
+      "supportMin": 9,
+      "supportMax": 15
     },
     {
       "number": 9,
@@ -101,7 +117,9 @@
       "upperLoss": 100,
       "upper": 3000,
       "gold": 0,
-      "multiplier": 350
+      "multiplier": 350,
+      "supportMin": 10,
+      "supportMax": 16
     },
     {
       "number": 10,
@@ -112,7 +130,9 @@
       "upperLoss": 100,
       "upper": 3400,
       "gold": 0,
-      "multiplier": 380
+      "multiplier": 380,
+      "supportMin": 10,
+      "supportMax": 17
     },
     {
       "number": 11,
@@ -123,7 +143,9 @@
       "upperLoss": 100,
       "upper": 3800,
       "gold": 0,
-      "multiplier": 410
+      "multiplier": 410,
+      "supportMin": 11,
+      "supportMax": 19
     },
     {
       "number": 12,
@@ -134,7 +156,9 @@
       "upperLoss": 100,
       "upper": 4200,
       "gold": 0,
-      "multiplier": 440
+      "multiplier": 440,
+      "supportMin": 12,
+      "supportMax": 20
     },
     {
       "number": 13,
@@ -145,7 +169,9 @@
       "upperLoss": 100,
       "upper": 4600,
       "gold": 0,
-      "multiplier": 470
+      "multiplier": 470,
+      "supportMin": 13,
+      "supportMax": 22
     },
     {
       "number": 14,
@@ -156,7 +182,9 @@
       "upperLoss": 100,
       "upper": 5000,
       "gold": 0,
-      "multiplier": 500
+      "multiplier": 500,
+      "supportMin": 14,
+      "supportMax": 23
     },
     {
       "number": 15,
@@ -167,7 +195,9 @@
       "upperLoss": 100,
       "upper": 5500,
       "gold": 0,
-      "multiplier": 530
+      "multiplier": 530,
+      "supportMin": 15,
+      "supportMax": 25
     },
     {
       "number": 16,
@@ -178,7 +208,9 @@
       "upperLoss": 100,
       "upper": 6000,
       "gold": 0,
-      "multiplier": 540
+      "multiplier": 540,
+      "supportMin": 15,
+      "supportMax": 25
     },
     {
       "number": 17,
@@ -189,7 +221,9 @@
       "upperLoss": 100,
       "upper": 6500,
       "gold": 0,
-      "multiplier": 550
+      "multiplier": 550,
+      "supportMin": 15,
+      "supportMax": 25
     },
     {
       "number": 18,
@@ -200,7 +234,9 @@
       "upperLoss": 100,
       "upper": 7000,
       "gold": 0,
-      "multiplier": 560
+      "multiplier": 560,
+      "supportMin": 15,
+      "supportMax": 25
     },
     {
       "number": 19,
@@ -211,7 +247,9 @@
       "upperLoss": 100,
       "upper": 7500,
       "gold": 0,
-      "multiplier": 570
+      "multiplier": 570,
+      "supportMin": 15,
+      "supportMax": 25
     },
     {
       "number": 20,
@@ -222,7 +260,9 @@
       "upperLoss": 100,
       "upper": 8000,
       "gold": 0,
-      "multiplier": 580
+      "multiplier": 580,
+      "supportMin": 15,
+      "supportMax": 25
     },
     {
       "number": 21,
@@ -233,7 +273,9 @@
       "upperLoss": 100,
       "upper": 8500,
       "gold": 0,
-      "multiplier": 590
+      "multiplier": 590,
+      "supportMin": 15,
+      "supportMax": 25
     },
     {
       "number": 22,
@@ -244,7 +286,9 @@
       "upperLoss": 100,
       "upper": 9000,
       "gold": 0,
-      "multiplier": 600
+      "multiplier": 600,
+      "supportMin": 15,
+      "supportMax": 25
     },
     {
       "number": 23,
@@ -255,7 +299,9 @@
       "upperLoss": 100,
       "upper": 9500,
       "gold": 0,
-      "multiplier": 610
+      "multiplier": 610,
+      "supportMin": 15,
+      "supportMax": 25
     },
     {
       "number": 24,
@@ -266,7 +312,9 @@
       "upperLoss": 100,
       "upper": 10000,
       "gold": 0,
-      "multiplier": 620
+      "multiplier": 620,
+      "supportMin": 15,
+      "supportMax": 25
     },
     {
       "number": 25,
@@ -277,7 +325,9 @@
       "upperLoss": 100,
       "upper": 10500,
       "gold": 0,
-      "multiplier": 630
+      "multiplier": 630,
+      "supportMin": 15,
+      "supportMax": 25
     },
     {
       "number": 26,
@@ -288,7 +338,9 @@
       "upperLoss": 100,
       "upper": 11000,
       "gold": 0,
-      "multiplier": 630
+      "multiplier": 630,
+      "supportMin": 15,
+      "supportMax": 25
     },
     {
       "number": 27,
@@ -299,7 +351,9 @@
       "upperLoss": 100,
       "upper": 11500,
       "gold": 0,
-      "multiplier": 640
+      "multiplier": 640,
+      "supportMin": 15,
+      "supportMax": 25
     },
     {
       "number": 28,
@@ -310,7 +364,9 @@
       "upperLoss": 100,
       "upper": 12000,
       "gold": 0,
-      "multiplier": 650
+      "multiplier": 650,
+      "supportMin": 15,
+      "supportMax": 25
     },
     {
       "number": 29,
@@ -321,7 +377,9 @@
       "upperLoss": 100,
       "upper": 12500,
       "gold": 0,
-      "multiplier": 660
+      "multiplier": 660,
+      "supportMin": 15,
+      "supportMax": 25
     },
     {
       "number": 30,
@@ -332,7 +390,9 @@
       "upperLoss": 100,
       "upper": 13000,
       "gold": 0,
-      "multiplier": 670
+      "multiplier": 670,
+      "supportMin": 15,
+      "supportMax": 25
     },
     {
       "number": 31,
@@ -343,7 +403,9 @@
       "upperLoss": 100,
       "upper": 13500,
       "gold": 0,
-      "multiplier": 680
+      "multiplier": 680,
+      "supportMin": 15,
+      "supportMax": 25
     },
     {
       "number": 32,
@@ -354,7 +416,9 @@
       "upperLoss": 100,
       "upper": 14000,
       "gold": 0,
-      "multiplier": 690
+      "multiplier": 690,
+      "supportMin": 15,
+      "supportMax": 25
     }
   ],
   "road": [
@@ -852,29 +916,25 @@
       "cards": 32,
       "low": 15,
       "high": 15,
-      "supportMin": 0,
-      "supportMax": 0
+      "fixed": false
     },
     "TowerTroopCycleChest": {
       "cards": 0,
       "low": 1,
       "high": 1,
-      "supportMin": 3,
-      "supportMax": 5
+      "fixed": true
     },
     "FreeNoUnlock": {
       "cards": 3,
       "low": 7,
       "high": 8,
-      "supportMin": 0,
-      "supportMax": 0
+      "fixed": false
     },
     "SilverNoUnlock": {
       "cards": 4,
       "low": 21,
       "high": 24,
-      "supportMin": 0,
-      "supportMax": 0
+      "fixed": false
     }
   }
 }

@@ -85,16 +85,17 @@ it("adds ranked rewards to the latest saved counters, chest capacity and history
     opponent: "Captured Rival",
     opponentType: "ai",
   });
-  expect(reward).toEqual({ trophies: 30, gold: 125, chest: "magical" });
+  expect(reward).toEqual({ trophies: 30, gold: 0, chest: "silver" });
   expect({ ...profile, history: latest.history }).toEqual({
     ...latest,
     trophies: 230,
-    gold: 9125,
+    gold: 9000,
     wins: 5,
     rankedWins: 5,
     battles: 13,
     crowns: 18,
-    chests: ["magical"],
+    chests: [{ index: 4, arena: 1, roll: 19 }],
+    chestCursor: 5,
   });
   expect(profile.history.slice(1)).toEqual(latest.history);
   expect(profile.history[0]).toMatchObject({
@@ -111,15 +112,15 @@ it("clamps a ranked loss against current saved trophies", () => {
   latest.trophies = 4;
   data.set(PROFILE_STORAGE_KEY, JSON.stringify(latest));
   expect(saveBattleResult(profile, completed("red"))).toEqual({
-    trophies: -4,
-    gold: 25,
+    trophies: 0,
+    gold: 0,
     chest: null,
   });
   expect(profile.rankedWins).toBeUndefined();
   expect(profile).toMatchObject({
-    trophies: 0,
+    trophies: 4,
     best: 300,
-    gold: 9025,
+    gold: 9000,
     battles: 13,
     wins: 4,
     crowns: 15,

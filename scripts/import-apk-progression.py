@@ -19,6 +19,8 @@ def extract(pack):
     gold = next(r for r in rows("logic/resources") if r["Name"] == "Gold")
     arenas = []
     source = rows("logic/arenas")
+    treasure = rows("logic/treasure_chests")
+    tower = {r["Arena"]: r for r in treasure if r["BaseChest"] == "TowerTroopCycleChest"}
     for i, r in enumerate(source):
         if not r["IsInUse"] or not r["ChestArena"] or r["Name"] != r["ChestArena"] or not int(r["Arena"] or 0):
             continue
@@ -28,7 +30,9 @@ def extract(pack):
                            floor=int(r["TrophyLimit"]), demotion=int(r["DemoteTrophyLimit"]),
                            loss=int(r["LoseTrophyPercentage"]), upperLoss=int(upper["LoseTrophyPercentage"]),
                            upper=int(upper["LoseTrophyScore"]), gold=int(r["BattleRewardGold"]),
-                           multiplier=int(r["ChestRewardMultiplier"])))
+                           multiplier=int(r["ChestRewardMultiplier"]),
+                           supportMin=int(tower[r["Name"]]["SupportCardsCommonQuantityMin"]),
+                           supportMax=int(tower[r["Name"]]["SupportCardsCommonQuantityMax"])))
     arenas.sort(key=lambda r: r["number"])
     require([r["number"] for r in arenas] == list(range(1, 33)), "Unexpected ladder")
     cycle = []
@@ -38,13 +42,12 @@ def extract(pack):
         cycle.append(row["Chest"])
     require(len(cycle) == 262, "Unexpected chest cycle")
     chests = {}
-    for row in rows("logic/treasure_chests"):
+    for row in treasure:
         if row["Name"] not in cycle:
             continue
         chests[row["Name"]] = dict(cards=int(row["RandomSpells"] or 0),
                                     low=int(row["MinGoldPerCard"]), high=int(row["MaxGoldPerCard"]),
-                                    supportMin=int(row["SupportCardsCommonQuantityMin"] or 0),
-                                    supportMax=int(row["SupportCardsCommonQuantityMax"] or 0))
+                                    fixed=bool(row["UseFixedSpellCount"]))
     require(set(chests) == set(cycle), "Missing cycle reward")
     road = [dict(trophies=int(r["Trophies"]), gold=int(r["Amount"]))
             for r in rows("logic/trophy_road") if r["Resource"] == "Gold"]

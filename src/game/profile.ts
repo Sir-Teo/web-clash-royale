@@ -1,3 +1,15 @@
+import {
+  arenaAt,
+  chestGold,
+  chestName,
+  creditGold,
+  cycleLength,
+  ladderResult,
+  startingGold,
+  validChest,
+  type Chest,
+  type ChestName,
+} from "./progression";
 import { isChampion } from "./champions";
 import { EXTRA_CARDS } from "./extra-card-ids";
 import { ROSTER_RULES } from "./match-pacing";
@@ -5,7 +17,12 @@ import settings from "./apk-battle-settings.json" with { type: "json" };
 import { exceedsUtf8Bytes } from "./utf8-size";
 import { isPlayableCard, validDeck } from "./playable-cards";
 import { STARTER_DECK } from "./cards";
-import { matchTimeline, CURRENT_RULES, isMode, validMatchPacing } from "./match-pacing";
+import {
+  matchTimeline,
+  CURRENT_RULES,
+  isMode,
+  validMatchPacing,
+} from "./match-pacing";
 import type { CardId } from "./cards";
 import type { Battle, Mode, Replay } from "./engine";
 export interface RecordEntry {
@@ -35,7 +52,8 @@ export interface Profile {
   deck: CardId[];
   decks: CardId[][];
   activeDeck: number;
-  chests: ("silver" | "gold" | "magical")[];
+  chests: Chest[];
+  chestCursor?: number;
   history: RecordEntry[];
   sound: boolean;
   music: boolean;
@@ -50,7 +68,7 @@ const base = (): Profile => ({
   name: "Sir Teo",
   trophies: 0,
   best: 0,
-  gold: 1000,
+  gold: startingGold,
   wins: 0,
   rankedWins: undefined,
   expandedHistory: undefined,
@@ -82,6 +100,7 @@ const base = (): Profile => ({
   ],
   activeDeck: 0,
   chests: [],
+  chestCursor: undefined,
   history: [],
   sound: true,
   music: false,
@@ -168,10 +187,14 @@ export function validRecordEntry(value: unknown): value is RecordEntry {
     validMatchPacing(r.replay.pacing, r.replay.mode, r.replay.version) &&
     Number.isInteger(r.replay.duration) &&
     r.replay.duration >= 0 &&
-    r.replay.duration <= matchTimeline(r.replay.mode, r.replay.pacing, r.replay.version).endTick &&
+    r.replay.duration <=
+      matchTimeline(r.replay.mode, r.replay.pacing, r.replay.version).endTick &&
     validDeck(r.replay.deck) &&
     validDeck(r.replay.enemyDeck) &&
-    (r.replay.version >= ROSTER_RULES || ![...r.replay.deck, ...r.replay.enemyDeck].some(id => EXTRA_CARDS.some(c => c === id))) &&
+    (r.replay.version >= ROSTER_RULES ||
+      ![...r.replay.deck, ...r.replay.enemyDeck].some((id) =>
+        EXTRA_CARDS.some((c) => c === id),
+      )) &&
     Array.isArray(r.replay.actions) &&
     r.replay.actions.length <= 2000 &&
     r.replay.actions.every(
@@ -183,8 +206,10 @@ export function validRecordEntry(value: unknown): value is RecordEntry {
         (index === 0 || a.tick >= actions[index - 1].tick) &&
         ["blue", "red"].includes(a.team) &&
         isPlayableCard(a.card) &&
-        (r.replay.version >= ROSTER_RULES || !EXTRA_CARDS.some(c => c === a.card)) &&
-        (a.ability === undefined || (a.ability === true && isChampion(a.card))) &&
+        (r.replay.version >= ROSTER_RULES ||
+          !EXTRA_CARDS.some((c) => c === a.card)) &&
+        (a.ability === undefined ||
+          (a.ability === true && isChampion(a.card))) &&
         Number.isFinite(a.x) &&
         Number.isFinite(a.y),
     )
@@ -220,9 +245,6 @@ function readProfile(recover: boolean, current?: Profile): Profile | null {
     return null;
   }
 }
-
-const validChest = (value: unknown): value is Profile["chests"][number] =>
-  value === "silver" || value === "gold" || value === "magical";
 
 function savedList<T>(
   input: unknown,
@@ -290,8 +312,23 @@ function decodeProfile(value: unknown, recover = false): Profile | null {
   else if (recover) p.deck = [...p.decks[p.activeDeck]];
   else return null;
   if (saved.expandedHistory === true) p.expandedHistory = true;
-  if (typeof saved.rankedWins === "number" && Number.isSafeInteger(saved.rankedWins) &&
-      saved.rankedWins >= 0 && saved.rankedWins <= p.wins) p.rankedWins = saved.rankedWins;
+  if (
+    typeof saved.rankedWins === "number" &&
+    Number.isSafeInteger(saved.rankedWins) &&
+    saved.rankedWins >= 0 &&
+    saved.rankedWins <= p.wins
+  )
+    p.rankedWins = saved.rankedWins;
+  if (saved.chestCursor !== undefined) {
+    if (
+      typeof saved.chestCursor === "number" &&
+      Number.isInteger(saved.chestCursor) &&
+      saved.chestCursor >= 0 &&
+      saved.chestCursor < cycleLength
+    )
+      p.chestCursor = saved.chestCursor;
+    else if (!recover) return null;
+  }
   const chests = savedList(saved.chests, CHEST_SLOTS, validChest, recover);
   if (!chests) return null;
   const history = savedList(
@@ -378,7 +415,7 @@ export function recordBattle(
     matchId?: string;
     replay?: Replay;
   },
-): { trophies: number; gold: number; chest: string | null } {
+): { trophies: number; gold: number; chest: ChestName | null } {
   if (
     !b.winner ||
     (options?.matchId && p.history.some((r) => r.matchId === options.matchId))
@@ -386,17 +423,14 @@ export function recordBattle(
     return { trophies: 0, gold: 0, chest: null };
   const win = b.winner === "blue",
     ranked = !options?.friendly && !options?.practice && b.mode !== "training";
-  const trophies = ranked
-    ? win
-      ? 30
-      : b.winner === "draw"
-        ? 0
-        : -Math.min(15, p.trophies)
-    : 0;
-  const gold = ranked ? (win ? 125 : 25) : 0;
+  const result = ranked
+    ? ladderResult(p.trophies, p.best, b.winner)
+    : { trophies: 0, gold: 0 };
+  const trophies = result.trophies;
+  const earnedArena = arenaAt(p.trophies);
+  const gold = creditGold(p, result.gold);
   p.trophies += trophies;
-  p.best = Math.max(p.best, p.trophies);
-  p.gold += gold;
+  p.best = Math.max(p.best, p.trophies, p.trophies - trophies);
   p.battles++;
   // Legacy profiles counted every win. Preserve their existing reward position
   // once, before counting any new practice, training or friendly victories.
@@ -406,10 +440,15 @@ export function recordBattle(
     p.rankedWins = rankedWins;
   }
   p.crowns += b.players.blue.crowns;
-  let chest: Profile["chests"][number] | null = null;
+  let chest: ChestName | null = null;
   if (win && ranked && p.chests.length < CHEST_SLOTS) {
-    chest = rankedWins % 5 === 0 ? "magical" : rankedWins % 3 === 0 ? "gold" : "silver";
-    p.chests.push(chest);
+    const index = p.chestCursor ?? (rankedWins - 1) % cycleLength;
+    const slot = { index, arena: earnedArena.number, roll: b.seed >>> 0 };
+    chest = chestName(slot);
+    p.chests.push(slot);
+    p.chestCursor = (index + 1) % cycleLength;
+  } else if (win && ranked && p.chestCursor === undefined) {
+    p.chestCursor = (rankedWins - 1) % cycleLength;
   }
   p.history.unshift({
     playerName: normalizePlayerName(options?.playerName ?? p.name),
@@ -424,7 +463,8 @@ export function recordBattle(
     matchId: options?.matchId,
     date: new Date().toISOString(),
   });
-  if (p.history.length > historyCapacity(p)) p.history.length = historyCapacity(p);
+  if (p.history.length > historyCapacity(p))
+    p.history.length = historyCapacity(p);
   saveProfile(p);
   return { trophies, gold, chest };
 }
@@ -473,7 +513,7 @@ export function selectSavedDeck(p: Profile, index: number) {
 export function claimSavedChest(p: Profile, index: number) {
   const saved = readProfileUpdate(p);
   if (saved) {
-    const changed = !sameItems(saved.chests, p.chests);
+    const changed = JSON.stringify(saved.chests) !== JSON.stringify(p.chests);
     Object.assign(p, saved);
     if (changed) return { status: "changed" as const, reward: null };
   }
@@ -505,11 +545,12 @@ export function refreshProfileForDeckEdit(
   return decksChanged ? "decks" : "progress";
 }
 export function openChest(p: Profile, index: number) {
-  const type = p.chests[index];
-  if (!type) return null;
+  if (!Number.isInteger(index) || index < 0) return null;
+  const slot = p.chests[index];
+  if (!slot) return null;
+  const type = chestName(slot);
+  const gold = creditGold(p, chestGold(slot));
   p.chests.splice(index, 1);
-  const gold = type === "magical" ? 750 : type === "gold" ? 350 : 150;
-  p.gold += gold;
   saveProfile(p);
   return { type, gold };
 }

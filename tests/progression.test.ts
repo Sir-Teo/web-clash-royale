@@ -1,0 +1,120 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import { Battle } from "../src/game/engine";
+import {
+  claimSavedChest,
+  loadProfile,
+  recordBattle,
+  saveProfile,
+} from "../src/game/profile";
+import {
+  arenaAt,
+  arenas,
+  chestGold,
+  chestName,
+  creditGold,
+  cycleLength,
+  goldCap,
+  ladderResult,
+  road,
+  trophyCap,
+  validChest,
+} from "../src/game/progression";
+
+beforeEach(() => {
+  const data = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => data.set(key, value),
+  });
+});
+
+function win() {
+  const b = new Battle({ seed: 1, ai: false });
+  b.finish("blue", "Victory");
+  return b;
+}
+
+it("honors all arena gates, draw protection and the ladder ceiling", () => {
+  expect(arenas).toHaveLength(32);
+  for (const a of arenas) {
+    expect(arenaAt(a.floor)).toBe(a);
+    expect(arenaAt(a.upper - 1)).toBe(a);
+    expect(ladderResult(a.floor, a.floor, "red").trophies).toBe(0);
+    expect(ladderResult(a.floor, a.floor, "draw")).toEqual({
+      trophies: 0,
+      gold: 0,
+    });
+  }
+  expect(ladderResult(304, 304, "red").trophies).toBe(-4);
+  expect(ladderResult(450, 450, "red").trophies).toBe(-15);
+  expect(ladderResult(trophyCap - 2, trophyCap, "blue").trophies).toBe(2);
+  expect(ladderResult(trophyCap, trophyCap, "blue").trophies).toBe(0);
+});
+
+it("pays each road milestone only on its first crossing", () => {
+  expect(road).toHaveLength(56);
+  for (const r of road) {
+    expect(ladderResult(r.trophies - 1, r.trophies - 1, "blue").gold).toBe(
+      r.gold,
+    );
+    expect(ladderResult(r.trophies - 1, r.trophies, "blue").gold).toBe(0);
+  }
+  const p = loadProfile();
+  const b = win();
+  for (let i = 0; i < 3; i++) recordBattle(p, b);
+  expect(loadProfile()).toMatchObject({ gold: 500, trophies: 90, best: 90 });
+});
+
+it("captures the earning arena and pauses the rotation while all slots are full", () => {
+  const p = loadProfile();
+  p.trophies = 290;
+  const b = win();
+  for (let i = 0; i < 5; i++) recordBattle(p, b);
+  const saved = loadProfile();
+  expect(saved.chestCursor).toBe(4);
+  expect(saved.chests).toHaveLength(4);
+  expect(saved.chests[0]).toEqual({ index: 0, arena: 1, roll: 1 });
+  expect(claimSavedChest(saved, 0).reward?.gold).toBe(22);
+  expect(claimSavedChest(p, 0).status).toBe("changed");
+  expect(recordBattle(p, b).chest).toBe("silver");
+  expect(loadProfile().chests[3]).toEqual({ index: 4, arena: 2, roll: 1 });
+});
+
+it("resolves the entire cycle at every arena and wraps after the last chest", () => {
+  expect(cycleLength).toBe(262);
+  for (const arena of arenas) {
+    const slots = Array.from({ length: cycleLength }, (_, index) => ({
+      index,
+      arena: arena.number,
+      roll: 0xffffffff,
+    }));
+    expect(
+      slots.every(
+        (slot) =>
+          validChest(slot) &&
+          chestName(slot) &&
+          Number.isInteger(chestGold(slot)) &&
+          chestGold(slot) > 0,
+      ),
+    ).toBe(true);
+  }
+  const p = loadProfile();
+  p.chestCursor = cycleLength - 1;
+  recordBattle(p, win());
+  expect(loadProfile().chestCursor).toBe(0);
+  expect(validChest({ index: cycleLength, arena: 1, roll: 1 })).toBe(false);
+  expect(validChest({ index: 0, arena: 0, roll: 1 })).toBe(false);
+});
+
+it("preserves older rewards and credits only available wallet space", () => {
+  const p = loadProfile();
+  p.chests = ["magical", "silver"];
+  p.gold = goldCap - 751;
+  saveProfile(p);
+  expect(claimSavedChest(p, 0).reward?.gold).toBe(750);
+  expect(claimSavedChest(p, 0).reward?.gold).toBe(1);
+  expect(loadProfile().gold).toBe(goldCap);
+  p.gold++;
+  expect(creditGold(p, 100)).toBe(0);
+  expect(p.gold).toBe(goldCap + 1);
+});

@@ -45,14 +45,16 @@ it("keeps new practice, training and friendly victories out of ranked chest rota
   recordBattle(p, win, { friendly: true });
   recordBattle(p, win, { practice: true });
   recordBattle(p, win, { practice: true });
-  expect(recordBattle(p, win).chest).toBe("silver");
+  expect(recordBattle(p, win).chest).toBe("wooden");
   expect(loadProfile()).toMatchObject({ wins: 5, rankedWins: 1 });
   expect(recordBattle(p, win).chest).toBe("silver");
-  expect(recordBattle(p, win).chest).toBe("gold");
+  expect(recordBattle(p, win).chest).toBe("wooden");
 });
 it("persists the log upgrade only once across tabs, saves and backups", () => {
-  const p = profile(),
-    stale = loadProfile();
+  const p = profile();
+  p.gold = 1000;
+  saveProfile(p);
+  const stale = loadProfile();
   expect(expandHistory(p)).toBe(true);
   expect(expandHistory(stale)).toBe(false);
   expect(loadProfile().gold).toBe(500);
@@ -180,6 +182,8 @@ it("retains a pending command through old acks and in-flight snapshots", () => {
 
 it("does not charge for a log upgrade if the write fails", () => {
   const p = profile();
+  p.gold = 1000;
+  saveProfile(p);
   const before = p.gold;
   vi.spyOn(localStorage, "setItem").mockImplementation(() => {
     throw new Error("Quota exceeded");
