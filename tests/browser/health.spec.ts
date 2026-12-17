@@ -1,6 +1,5 @@
 import { test, expect } from "@playwright/test";
 import { expectedHealth, expectedHealthRoots } from "./native-assets";
-import { CARD_MAP } from "../../src/game/cards";
 
 test("source health fills stay independent of King activation frames", async ({
   page,

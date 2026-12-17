@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { PRESETS, STARTER_DECK } from "../../src/game/cards";
+import { type CardId, PRESETS, STARTER_DECK } from "../../src/game/cards";
 import type { Profile, RecordEntry } from "../../src/game/profile";
 import { expectedCards } from "./native-assets";
 
@@ -164,7 +164,7 @@ for (const source of ["local", "shared"] as const) {
       .getByRole("button", { name: "Start practice", exact: true })
       .click();
     expect(
-      (await state(page)).hand.every((id: string) =>
+      (await state(page)).hand.every((id: CardId) =>
         record.replay.deck.includes(id),
       ),
     ).toBe(true);

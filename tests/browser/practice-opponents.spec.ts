@@ -324,7 +324,7 @@ test("previews curated and saved opponent decks and returns from card inspection
     // Mirror costs one more than whichever other card was played last.
     const prices = opponent.deck.filter(id => id !== "mirror").map(id => CARD_MAP[id].cost);
     const total = prices.reduce((sum, price) => sum + price, 0);
-    const expectedAverage = opponent.deck.includes("mirror")
+    const expectedAverage = opponent.deck.some(id => id === "mirror")
       ? [Math.min(...prices), Math.max(...prices)].map(price => ((total + price + 1) / 8).toFixed(1)).join("–")
       : (total / 8).toFixed(1);
     await expect(
@@ -482,7 +482,7 @@ test("returning from an opponent card after rotation keeps the selected matchup 
   const webkit = info.project.use.browserName === "webkit";
   expect(changedPixels).toBeLessThanOrEqual(webkit ? 0 : 32);
   expect(maxChannelDelta).toBeLessThanOrEqual(webkit ? 0 : 16);
-  await backdrop.evaluate((style) => style.remove());
+  await backdrop.evaluate((style) => { style.parentNode?.removeChild(style); });
   await card.press("Enter");
   await resizePractice(page, 320, 568);
   await page.locator("#card-back").press("Enter");

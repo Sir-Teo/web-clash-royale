@@ -136,7 +136,7 @@ test("keeps a running release coherent through a deploy and offline reload, then
       async () => !!(await navigator.serviceWorker.getRegistration())?.waiting,
     ),
   ).toBe(true);
-  expect(await page.locator("#app").evaluate((element) => element.inert)).toBe(
+  expect(await page.locator("#app").evaluate((element) => element instanceof HTMLElement && element.inert)).toBe(
     false,
   );
   expect(await lateWorker(page, 1)).toBe(1);
@@ -169,7 +169,7 @@ test("keeps both tabs on their existing release until the other arena tab closes
   await expect(page.getByRole("status")).toContainText(
     "Close other arena tabs, then update.",
   );
-  expect(await page.locator("#app").evaluate((element) => element.inert)).toBe(
+  expect(await page.locator("#app").evaluate((element) => element instanceof HTMLElement && element.inert)).toBe(
     false,
   );
   expect(await lateWorker(other, 1)).toBe(1);

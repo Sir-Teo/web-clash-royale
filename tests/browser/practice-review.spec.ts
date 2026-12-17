@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { PRESETS, STARTER_DECK } from "../../src/game/cards";
+import { type CardId, PRESETS, STARTER_DECK } from "../../src/game/cards";
 import type { Mode } from "../../src/game/engine";
 import type { Profile, RecordEntry } from "../../src/game/profile";
 import { expectedCards } from "./native-assets";
@@ -133,7 +133,7 @@ test("reviews the newest matching red recording and returns to the same setup th
   );
   await expect(page.locator(".competitor.enemy b")).toHaveText("Latest Rival");
   expect(
-    (await state(page)).hand.every((id: string) => playerDeck.includes(id)),
+    (await state(page)).hand.every((id: CardId) => playerDeck.includes(id)),
   ).toBe(true);
   await expect(page.locator("#replay-exit")).toHaveAttribute(
     "aria-label",

@@ -1,11 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
-import { PRESETS, STARTER_DECK } from "../../src/game/cards";
+import { type CardId, PRESETS, STARTER_DECK } from "../../src/game/cards";
 import type { Profile } from "../../src/game/profile";
 import { expectedCards } from "./native-assets";
 
 test.use({ serviceWorkers: "block" });
 const key = "browser-royale.profile.v1";
-const custom = [
+const custom: CardId[] = [
   "rocket",
   "rage",
   "hog-rider",
@@ -171,7 +171,7 @@ for (const source of ["code", "recorded"] as const) {
       .click();
     await expect(page.locator("body")).toHaveClass(/in-battle/);
     expect(
-      (await state(page)).hand.every((id: string) => custom.includes(id)),
+      (await state(page)).hand.every((id: CardId) => custom.includes(id)),
     ).toBe(true);
     expect((await state(page)).enemyDeck).toEqual(initial.deck);
     await finishAndChange(page);

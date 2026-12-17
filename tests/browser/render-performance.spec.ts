@@ -71,12 +71,12 @@ test("scenery atlas stays compact without copying itself for padding", async ({
   const stats = () => page.evaluate(() => {
     const probe = window as Window & {
       __arenaProfile?: { sceneryAtlas?: HTMLCanvasElement };
-      __atlasCopiesItself: (canvas: HTMLCanvasElement) => boolean;
+      __atlasCopiesItself?: (canvas: HTMLCanvasElement) => boolean;
     };
     const canvas = probe.__arenaProfile?.sceneryAtlas;
     return canvas ? {
       pixels: canvas.width * canvas.height,
-      selfCopies: probe.__atlasCopiesItself(canvas),
+      selfCopies: probe.__atlasCopiesItself!(canvas),
     } : null;
   });
   await expect.poll(stats, { timeout: 30_000 }).toMatchObject({

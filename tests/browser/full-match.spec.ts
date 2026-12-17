@@ -76,7 +76,7 @@ test("plays a real-time AI battle to its result and replays the ending", async (
         elixir,
         lastPlayed,
         renderedFrames,
-      } = (window as Window & { __arena: { state: MatchState } }).__arena.state;
+      } = (window as Window & { __arena?: { state: MatchState } }).__arena!.state;
       return {
         intro,
         selected,
@@ -100,8 +100,8 @@ test("plays a real-time AI battle to its result and replays the ending", async (
   const start = await state();
   const started = performance.now();
   const samples = await page.evaluateHandle(() => {
-    const arena = (window as Window & { __arena: { renderedFrames: number } })
-      .__arena;
+    const arena = (window as Window & { __arena?: { renderedFrames: number } })
+      .__arena!;
     const frameGaps: number[] = [];
     const inputTimings: InputTiming[] = [];
     let pending: {
@@ -174,11 +174,11 @@ test("plays a real-time AI battle to its result and replays the ending", async (
         ({ x, y }) =>
           (
             window as Window & {
-              __arena: {
+              __arena?: {
                 project: (x: number, y: number) => { x: number; y: number };
               };
             }
-          ).__arena.project(x, y),
+          ).__arena!.project(x, y),
         { x, y },
       );
       const card = page.locator(`#hand [data-slot="${slot}"]`);
@@ -221,7 +221,7 @@ test("plays a real-time AI battle to its result and replays the ending", async (
   const elapsed = (performance.now() - started) / 1000;
   gaps.sort((a, b) => a - b);
   const audio = await page.evaluate(
-    () => (window as Window & { __matchAudio: MatchAudio }).__matchAudio,
+    () => (window as Window & { __matchAudio?: MatchAudio }).__matchAudio!,
   );
   const maxPressMs = Math.max(
     ...inputTimings

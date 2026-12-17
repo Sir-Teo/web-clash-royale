@@ -14,7 +14,7 @@ type EffectPlay = {
 };
 type AudioProbeWindow = Window & {
   __arena?: { time: number };
-  __combatAudioLog: EffectPlay[];
+  __combatAudioLog?: EffectPlay[];
 };
 
 export async function observeCombatAudio(page: Page) {
@@ -109,7 +109,7 @@ export async function observeCombatAudio(page: Page) {
 export const playedCombatAudio = (page: Page, files?: string[]) =>
   page.evaluate(
     (paths) =>
-      (window as AudioProbeWindow).__combatAudioLog.filter(
+      (window as AudioProbeWindow).__combatAudioLog!.filter(
         (entry) => !paths || paths.includes(entry.path),
       ),
     files,

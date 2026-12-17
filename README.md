@@ -20,7 +20,7 @@ npm ci
 npm run dev          # Local dev server (binds 0.0.0.0 for LAN/phone testing)
 npm run build        # Type-check, production bundle, and offline service worker
 npm start            # Preview production dist/ locally
-npm run check        # Full Vitest suite + production build
+npm run check        # Vitest, browser test types and production build
 ```
 
 ## Controls & shortcuts

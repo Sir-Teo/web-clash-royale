@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { CARD_MAP, PRESETS } from "../../src/game/cards";
+import { CARD_MAP, type CardId, PRESETS } from "../../src/game/cards";
 import type { Profile } from "../../src/game/profile";
 import { expectedCards } from "./native-assets";
 
@@ -170,7 +170,7 @@ for (const originallyPaused of [false, true]) {
     );
     await expect(page.locator("#replay-speed")).toHaveText("2×");
     await page.locator("#arena-canvas canvas").focus();
-    const hand = (await state(page)).hand;
+    const hand: CardId[] = (await state(page)).hand;
     await page.keyboard.press("1");
     await expect(page.locator("#modal-title")).toHaveText(
       CARD_MAP[hand[0]].name,

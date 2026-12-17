@@ -224,9 +224,9 @@ test("menu navigation and replay controls retain unrelated icons", async ({
           (assets) => {
             const { state } = (
               window as Window & {
-                __arena: { state: Record<string, number | boolean> };
+                __arena?: { state: Record<string, number | boolean> };
               }
-            ).__arena;
+            ).__arena!;
             return (
               !state.renderPending &&
               Object.entries(assets).every(

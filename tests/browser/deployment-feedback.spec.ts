@@ -97,7 +97,8 @@ for (const delayed of [false, true])
                   }
                 });
             }
-            override postMessage(message: any, transfer: Transferable[] = []) {
+            override postMessage(message: any, options: Transferable[] | StructuredSerializeOptions = []) {
+              const delivery = Array.isArray(options) ? { transfer: options } : options;
               if (
                 this.matchWorker &&
                 !rejected &&
@@ -111,14 +112,14 @@ for (const delayed of [false, true])
                   active: false,
                   connected: true,
                 });
-                super.postMessage(message, transfer);
+                super.postMessage(message, delivery);
                 super.postMessage({
                   type: "availability",
                   team: message.team,
                   active: true,
                   connected: true,
                 });
-              } else super.postMessage(message, transfer);
+              } else super.postMessage(message, delivery);
             }
           };
           w.__feedbackDelivery = {

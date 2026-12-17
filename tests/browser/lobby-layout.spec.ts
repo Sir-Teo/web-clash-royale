@@ -253,7 +253,7 @@ test("the first-fold friend action and lobby pixels survive rotation", async ({
   await resize(page, landscape);
   await resize(page, short);
   expect((await capture("after-rotation")).equals(original)).toBe(true);
-  await overlay.evaluate((style) => style.remove());
+  await overlay.evaluate((style) => { style.parentNode?.removeChild(style); });
   await page.keyboard.press("Escape");
   await expect(page.locator("#friend-button")).toBeFocused();
   await expect(
