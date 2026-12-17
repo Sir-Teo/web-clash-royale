@@ -1,3 +1,4 @@
+import { rulesTable } from "./rules-table";
 import wizards from "./apk-wizard-settings.json" with { type: "json" };
 import direct from "./apk-direct-settings.json" with { type: "json" };
 import defense from "./apk-defense-settings.json" with { type: "json" };
@@ -1153,21 +1154,10 @@ const overrides: Partial<Record<CardId, Partial<Card>>> = {
   "goblin-gang": { ...apk.cards["goblin-gang"], radius: apk.radii["goblin-gang"] / 1000 },
   "skeleton-army": { ...apk.cards.skeletons, count: armyCount, cost: armyCost },
 };
-type Roster = Record<CardId, Card>;
-type Revision = { version: number; previous: Card[] };
-
-// Build the live roster once. Each update keeps only the definitions it
-// replaced. Unchanged cards keep their identity across every replay version.
-export const CARD_MAP: Roster = { ...ARCHIVED_CARD_MAP };
-const revisions: Revision[] = [];
+const roster = rulesTable<CardId, Card>(ARCHIVED_CARD_MAP);
+export const CARD_MAP = roster.live;
 function replaceCard(version: number, card: Card) {
-  let change = revisions[revisions.length - 1];
-  if (change?.version !== version) {
-    change = { version, previous: [] };
-    revisions.push(change);
-  }
-  change.previous.push(CARD_MAP[card.id]);
-  CARD_MAP[card.id] = card;
+  roster.set(version, card.id, card);
 }
 
 for (const card of archivedCards) {
@@ -1198,8 +1188,10 @@ replaceCard(FURNACE_RULES, {
 });
 
 function updateBodies(version: number, stats: Partial<Record<CardId, Partial<Card>>>) {
-  for (const id of Object.keys(stats) as CardId[])
+  for (const key in stats) {
+    const id = key as CardId;
     replaceCard(version, { ...CARD_MAP[id], ...stats[id] });
+  }
 }
 updateBodies(SQUAD_RULES, {
   "three-musketeers": {
@@ -1258,24 +1250,7 @@ const originalRoster = {
   goblins: { ...ARCHIVED_CARD_MAP.goblins, count: 4, description: CARD_MAP.goblins.description },
   skeletons: { ...ARCHIVED_CARD_MAP.skeletons, count: 3, description: CARD_MAP.skeletons.description },
 };
-// Index by the last change, so versions without balance changes share a
-// cached roster. A seek builds at most one map even when it skips many rules.
-const rosters: (Roster | undefined)[] = Array(CURRENT_RULES + 1).fill(CARD_MAP);
-rosters.fill(originalRoster, 0, 6);
-rosters.fill(ARCHIVED_CARD_MAP, 6, APK_CARD_RULES);
-rosters.fill(undefined, APK_CARD_RULES, revisions[revisions.length - 1].version);
-export function cardsForRules(version: number): Roster {
-  const cached = rosters[version];
-  if (cached) return cached;
-  if (!Number.isInteger(version) || version < 0 || version > CURRENT_RULES) return CARD_MAP;
-  const roster = { ...CARD_MAP };
-  let i = revisions.length - 1;
-  for (; revisions[i].version > version; i--) {
-    for (const card of revisions[i].previous) roster[card.id] = card;
-  }
-  rosters.fill(roster, revisions[i].version, revisions[i + 1].version);
-  return roster;
-}
+export const cardsForRules = roster.lookup(originalRoster, 6);
 
 export const STARTER_DECK: CardId[] = [
   "knight",

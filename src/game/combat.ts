@@ -1,3 +1,4 @@
+import { rulesTable } from "./rules-table";
 import { mirrorAmount } from "./mirror";
 import wizards from "./apk-wizard-settings.json" with { type: "json" };
 import defense from "./apk-defense-settings.json" with { type: "json" };
@@ -25,7 +26,7 @@ import type { AreaEffect, Entity } from "./engine";
 
 import apk from "./apk-card-settings.json" with { type: "json" };
 import production from "./apk-production-settings.json" with { type: "json" };
-import { indexRules, APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, WIZARD_RULES, CROWN_RULES, DEFENSE_RULES, STRIKE_RULES, CURRENT_RULES, COMBAT_STEP } from "./match-pacing";
+import { APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, WIZARD_RULES, CROWN_RULES, DEFENSE_RULES, STRIKE_RULES, CURRENT_RULES, COMBAT_STEP } from "./match-pacing";
 export { COMBAT_STEP };
 export const LEVEL_DURATION_RULES = 66;
 
@@ -80,14 +81,15 @@ function towerTraits(base: CombatTraits, profile: typeof crowns.king): CombatTra
 const kingTraits = towerTraits(TRAITS_BY_KEY["king-tower"], crowns.king);
 const princessTraits = towerTraits(TRAITS_BY_KEY["princess-tower"], crowns.princess);
 
-function withTimings(
-  traits: Record<string, CombatTraits>,
+const traits = rulesTable(TRAITS_BY_KEY);
+function applyTimings(
+  version: number,
   timings: Record<string, { windup: number; projectileSpeed?: number; sight?: number; ignoresKnockback?: boolean }>,
 ) {
-  const result = { ...traits };
-  for (const [id, timing] of Object.entries(timings)) {
-    const base = traits[id];
-    result[id] = {
+  for (const id in timings) {
+    const timing = timings[id];
+    const base = traits.live[id];
+    traits.set(version, id, {
       ...base,
       windup: timing.windup,
       sight: timing.sight ?? base.sight,
@@ -95,15 +97,9 @@ function withTimings(
       projectile: base.projectile && timing.projectileSpeed !== undefined
         ? { ...base.projectile, speed: timing.projectileSpeed }
         : base.projectile,
-    };
+    });
   }
-  return result;
 }
-const rules69Traits = withTimings(TRAITS_BY_KEY, apk.combat);
-rules69Traits["skeleton-army"] = rules69Traits.skeletons;
-const productionTraits = withTimings(rules69Traits, production.combat);
-const rules71Traits: Record<string, CombatTraits> = { ...productionTraits, heal: spirit.combat };
-const rules72Traits: Record<string, CombatTraits> = { ...rules71Traits, furnace: mobileFurnace.combat };
 
 /** Lock the mode until the next attack or a change of target after stun. */
 export function beginSquadAttack(e: Entity, target: Entity) {
@@ -115,34 +111,25 @@ export function beginSquadAttack(e: Entity, target: Entity) {
 }
 
 const squadTraits = squad.members.map(member => ({ ...squad.combat, windup: member.windup }));
-const rules73Traits: Record<string, CombatTraits> = { ...rules72Traits, "three-musketeers": squadTraits[0] };
-const rules74Traits = withTimings(rules73Traits, troops.combat);
-rules74Traits["minion-horde"] = rules74Traits.minions;
-rules74Traits["goblin-gang"] = rules74Traits.goblins;
-const rules75Traits = withTimings(rules74Traits, melee.combat);
-const rules76Traits = withTimings(rules75Traits, death.combat);
-const rules77Traits = withTimings(rules76Traits, special.combat);
-const rules78Traits = withTimings(rules77Traits, bottle.combat);
-const rules79Traits = withTimings(rules78Traits, defense.combat);
-const liveTraits = withTimings(rules79Traits, wizards.combat);
-
-const traitsByVersion = indexRules(TRAITS_BY_KEY, {
-  [APK_CARD_RULES]: rules69Traits,
-  [PRODUCTION_RULES]: productionTraits,
-  [SPIRIT_RULES]: rules71Traits,
-  [FURNACE_RULES]: rules72Traits,
-  [SQUAD_RULES]: rules73Traits,
-  [TROOP_RULES]: rules74Traits,
-  [CHARGE_RULES]: rules75Traits,
-  [DEATH_RULES]: rules76Traits,
-  [SPECIAL_RULES]: rules77Traits,
-  [RAGE_RULES]: rules78Traits,
-  [DEFENSE_RULES]: rules79Traits,
-  [WIZARD_RULES]: liveTraits,
-});
-
+applyTimings(APK_CARD_RULES, apk.combat);
+traits.set(APK_CARD_RULES, "skeleton-army", traits.live.skeletons);
 // Barrel uses Goblin. The hand and Gang use Goblin_Stab with a different load time.
-const barrelGoblin = { ...rules69Traits.goblins, windup: apk.barrel.windup };
+const barrelGoblin = { ...traits.live.goblins, windup: apk.barrel.windup };
+applyTimings(PRODUCTION_RULES, production.combat);
+traits.set(SPIRIT_RULES, "heal", spirit.combat);
+traits.set(FURNACE_RULES, "furnace", mobileFurnace.combat);
+traits.set(SQUAD_RULES, "three-musketeers", squadTraits[0]);
+applyTimings(TROOP_RULES, troops.combat);
+traits.set(TROOP_RULES, "minion-horde", traits.live.minions);
+traits.set(TROOP_RULES, "goblin-gang", traits.live.goblins);
+applyTimings(CHARGE_RULES, melee.combat);
+applyTimings(DEATH_RULES, death.combat);
+applyTimings(SPECIAL_RULES, special.combat);
+applyTimings(RAGE_RULES, bottle.combat);
+applyTimings(DEFENSE_RULES, defense.combat);
+applyTimings(WIZARD_RULES, wizards.combat);
+const traitsByVersion = traits.lookup();
+
 export function combatTraits(e: Pick<Entity, "card" | "king" | "barrelGoblin" | "squadSlot">, version = CURRENT_RULES): CombatTraits {
   if (e.barrelGoblin && version >= APK_CARD_RULES) return barrelGoblin;
   if (e.card === "tower") {
@@ -150,7 +137,7 @@ export function combatTraits(e: Pick<Entity, "card" | "king" | "barrelGoblin" | 
     return e.king ? TRAITS_BY_KEY["king-tower"] : TRAITS_BY_KEY["princess-tower"];
   }
   if (e.squadSlot !== undefined && version >= SQUAD_RULES) return squadTraits[e.squadSlot];
-  return (traitsByVersion[version] ?? liveTraits)[e.card];
+  return traitsByVersion(version)[e.card];
 }
 
 export const KING_ACTIVATION_TIME = crowns.activation;

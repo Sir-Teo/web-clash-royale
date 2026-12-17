@@ -1,3 +1,4 @@
+import { rulesTable } from "./rules-table";
 import defense from "./apk-defense-settings.json" with { type: "json" };
 import special from "./apk-special-settings.json" with { type: "json" };
 import death from "./apk-death-settings.json" with { type: "json" };
@@ -5,7 +6,7 @@ import melee from "./apk-charge-settings.json" with { type: "json" };
 import squad from "./apk-musketeers-settings.json" with { type: "json" };
 import mobileFurnace from "./apk-furnace-settings.json" with { type: "json" };
 import spirit from "./apk-spirit-settings.json" with { type: "json" };
-import { indexRules, CURRENT_RULES, CLONE_RULES, DEFENSE_RULES, FURNACE_RULES, SQUAD_RULES, CHARGE_RULES, DEATH_RULES } from "./match-pacing";
+import { CURRENT_RULES, CLONE_RULES, DEFENSE_RULES, FURNACE_RULES, SQUAD_RULES, CHARGE_RULES, DEATH_RULES } from "./match-pacing";
 import { groupFormation } from "./group-formation";
 import clone from "./apk-clone-settings.json" with { type: "json" };
 import archivedClone from "./clone-data.json" with { type: "json" };
@@ -53,19 +54,18 @@ export function clonePosition(entity: Entity, center: Point, version: number): P
   };
 }
 export const cloneShield = (shield: number | undefined) => (shield ?? 0) > 0 ? 1 : 0;
-const originalRadii = { ...collisionRadii.cards, heal: spirit.radius };
-const furnaceRadii = { ...originalRadii, furnace: mobileFurnace.radius };
-const squadRadii = { ...furnaceRadii, "three-musketeers": squad.radius };
-const meleeRadii = { ...squadRadii, ...melee.radii };
-const liveRadii = { ...meleeRadii, ...death.radii, ...special.radii };
-const radii = indexRules<Record<string, number>>(originalRadii, {
-  [FURNACE_RULES]: furnaceRadii,
-  [SQUAD_RULES]: squadRadii,
-  [CHARGE_RULES]: meleeRadii,
-  [DEATH_RULES]: liveRadii,
-});
+const radii = rulesTable<string, number>({ ...collisionRadii.cards, heal: spirit.radius });
+radii.set(FURNACE_RULES, "furnace", mobileFurnace.radius);
+radii.set(SQUAD_RULES, "three-musketeers", squad.radius);
+function applyRadii(version: number, values: Record<string, number>) {
+  for (const id in values) radii.set(version, id, values[id]);
+}
+applyRadii(CHARGE_RULES, melee.radii);
+applyRadii(DEATH_RULES, death.radii);
+applyRadii(DEATH_RULES, special.radii);
+const radiiByVersion = radii.lookup();
 export const deploymentRadius = (id: CardId, version = CURRENT_RULES) =>
-  (radii[version] ?? liveRadii)[id];
+  radiiByVersion(version)[id];
 export const mortarMinimum = (version = CURRENT_RULES) =>
   version >= DEFENSE_RULES ? defense.minimumRange : mortar.minimumRange;
 /** Replays through rules 72 used single Musketeer bodies for the squad. */

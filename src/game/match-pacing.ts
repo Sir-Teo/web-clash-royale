@@ -23,13 +23,6 @@ export const MIRROR_RULES = 88;
 export const CROWN_RULES = 89;
 export const CURRENT_RULES = CROWN_RULES;
 export const APK_CARD_RULES = 69;
-/** Build a dense lookup once. Versions between changes share the same object. */
-export function indexRules<T>(initial: T, changes: Partial<Record<number, T>>): readonly T[] {
-  const index = [initial];
-  for (let v = 1; v <= CURRENT_RULES; v++) index.push(changes[v] ?? index[v - 1]);
-  return index;
-}
-
 export const TICKS_PER_SECOND = 30;
 export const COMBAT_STEP = 1 / TICKS_PER_SECOND;
 export type Mode = "classic" | "training" | "double";
