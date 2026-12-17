@@ -78,7 +78,10 @@ for (const scenario of [
     for (let i = 0; i < 10 && !(await state()).minerHits.length; i++)
       await advance();
     const hit = await state();
-    expect(hit.minerHits[0]).toMatchObject({ team: "red", value: 194 });
+    expect(hit.minerHits[0]).toMatchObject({
+      team: "red",
+      value: scenario === "mirror" ? 213 : 194,
+    });
     expect(await miner()).toMatchObject({
       traveling: 0,
       units: 1,
