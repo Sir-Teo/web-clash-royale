@@ -45,6 +45,10 @@ test("deck builder hydrates every collection card after opening and searching", 
     () => page.evaluate(() => (window as any).__arena?.state.loadedCards),
     { timeout: 30000 },
   ).toBe(CARDS.length);
+  const fallbacks: string[] = [];
+  page.on("request", request => {
+    if (new URL(request.url()).pathname.includes("/assets/cards/")) fallbacks.push(request.url());
+  });
   await page.locator("#edit-deck").click();
   await expect(page.locator("#collection-grid [data-collection]"))
     .toHaveCount(CARDS.length);
@@ -52,10 +56,12 @@ test("deck builder hydrates every collection card after opening and searching", 
     .toHaveCount(CARDS.length);
   await expect(page.locator('#collection-grid [data-collection="ice-spirit"]'))
     .toHaveClass(/native-card-ready/);
+  await expect(page.locator("#collection-grid .native-card-ready > img")).toHaveCount(0);
   await page.locator("#card-search").fill("Ice Spirit");
   await expect(page.locator("#collection-grid [data-collection]")).toHaveCount(1);
   await expect(page.locator('#collection-grid [data-collection="ice-spirit"]'))
     .toHaveClass(/native-card-ready/);
+  expect(fallbacks).toEqual([]);
   expect(errors).toEqual([]);
 });
 
@@ -73,6 +79,7 @@ test("card selection and deployment preserve readable costs and touch targets ac
     .toBe(CARDS.length);
   await expect(page.locator("#deck-preview .native-card-ready")).toHaveCount(8);
   await page.locator('#deck-preview [data-card-info="knight"]').click();
+  await expect(page.locator(".detail-art > img")).toHaveCount(0);
   await expect(page.locator(".detail-art.native-card-ready text")).toHaveText([
     "3",
     "Knight",

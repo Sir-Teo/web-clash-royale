@@ -383,10 +383,16 @@ const modeNames: Record<Mode, string> = {
   ramp: "Ramp Up",
   seven: "7× elixir",
 };
+// Setting src starts a request even if the native SVG hides the image in
+// the same frame. Keep the fallback while artwork is pending or unavailable.
+function cardPicture(id: CardId, version: number, alt: string) {
+  if (nativeCards.hasPortrait(id)) return nativeCardArt;
+  return `<img src="${cardArt(id, version)}" alt="${alt}" draggable="false"/>${nativeCardArt}`;
+}
 const cardHTML = (id: CardId, attrs = "", extra = "", version = CURRENT_RULES) => {
   const c = cardsForRules(version)[id];
   const costLabel = id === "mirror" ? "variable elixir cost" : `${c.cost} elixir`;
-  return `<button class="game-card ${c.rarity.toLowerCase()} ${extra}" data-native-card="${id}" data-card-version="${version}" data-card-variant="${extra.includes("hand-card") ? "hand" : "deck"}" ${attrs} aria-label="${c.name}, ${costLabel}"><span class="cost">${c.cost}</span><img src="${cardArt(id, version)}" alt="${c.name}" draggable="false"/>${nativeCardArt}<span class="card-level">Level 11</span><span class="card-name">${c.name}</span></button>`;
+  return `<button class="game-card ${c.rarity.toLowerCase()} ${extra}" data-native-card="${id}" data-card-version="${version}" data-card-variant="${extra.includes("hand-card") ? "hand" : "deck"}" ${attrs} aria-label="${c.name}, ${costLabel}"><span class="cost">${c.cost}</span>${cardPicture(id, version, c.name)}<span class="card-level">Level 11</span><span class="card-name">${c.name}</span></button>`;
 };
 
 $("#app").innerHTML = `
@@ -1309,7 +1315,8 @@ function updateBattleUI(force = false) {
     nextMirror !== uiNextMirror
   ) {
     if (force || next.id !== uiNextId) {
-      setAttribute(nextCardImgEl, "src", cardArt(next.id, battle.rulesVersion));
+      if (nativeCards.hasPortrait(next.id)) nextCardImgEl.removeAttribute("src");
+      else setAttribute(nextCardImgEl, "src", cardArt(next.id, battle.rulesVersion));
       setAttribute(nextCardImgEl, "alt", `Next card: ${next.name}`);
     }
     const nextCostStr = String(nextCost ?? "?");
@@ -1322,6 +1329,7 @@ function updateBattleUI(force = false) {
     for (let i = 0; i < nextCardNativeEls.length; i++) {
       const e = nextCardNativeEls[i];
       setAttribute(e, "data-native-card", next.id);
+      setAttribute(e, "data-card-version", String(battle.rulesVersion));
       setAttribute(e, "data-card-cost", nextCostStr);
       setAttribute(e, "data-mirror-card", nextMirror);
       nativeCards.draw(e);
@@ -3252,7 +3260,7 @@ function showCard(
         : "";
     modal(
       c.name,
-      `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-native-card="${id}" data-card-version="${version}" data-card-variant="deck">${nativeCardArt}<img src="${cardArt(id, version)}" alt="${c.name}"/><span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${c.description}</p><span class="level-pill">${version < APK_CARD_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span></div></div><div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}</div>` : ""}`,
+      `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-native-card="${id}" data-card-version="${version}" data-card-variant="deck">${cardPicture(id, version, c.name)}<span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${c.description}</p><span class="level-pill">${version < APK_CARD_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span></div></div><div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}</div>` : ""}`,
       "card",
       false,
       opener,
@@ -4775,8 +4783,7 @@ document.addEventListener("pointermove", (e) => {
   const id = battle.players.blue.hand[activeSlot];
   $("#drag-card").classList.remove("hidden");
   if ($("#drag-card").dataset.nativeCard !== id) {
-    $("#drag-card").innerHTML =
-      `<img src="${cardArt(id, battle.rulesVersion)}" alt=""/>${nativeCardArt}`;
+    $("#drag-card").innerHTML = cardPicture(id, battle.rulesVersion, "");
     $("#drag-card").dataset.nativeCard = id;
     $("#drag-card").dataset.cardVariant = "hand";
     $("#drag-card").classList.remove("native-card-ready");

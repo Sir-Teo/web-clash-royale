@@ -80,6 +80,9 @@ export class NativeCards {
   get loaded() {
     return this.loadedCount;
   }
+  hasPortrait(id: CardId) {
+    return !!this.data?.portraits[id];
+  }
   private async load() {
     try {
       const response = await fetch(
