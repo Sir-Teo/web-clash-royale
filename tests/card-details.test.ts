@@ -63,6 +63,36 @@ describe("current card detail stats", () => {
     expect(rows("bomber", 14)["Damage radius"]).toBe("1.5 tiles");
   });
 
+  it("shows actual movement and deployment for each current troop", () => {
+    for (const card of CARDS) {
+      if (card.kind !== "troop") continue;
+      const battle = cast(card.id, 5, 22);
+      if (card.id === "miner") {
+        for (let i = 0; i < 100 && !battle.entities.some(e => e.card === "miner"); i++) battle.step();
+      }
+      const units = battle.entities.filter(e => e.team === "blue" && e.kind === "troop");
+      expect(units.length, card.id).toBe(card.count);
+      const details = rows(card.id);
+      for (const unit of units) {
+        const label = card.id !== "goblin-gang" ? "Move speed"
+          : unit.card === "goblins" ? "Goblin move speed" : "Spear Goblin move speed";
+        expect(parseFloat(details[label]), card.id).toBeCloseTo(unit.speed, 2);
+        expect(parseFloat(details["Deploy time"]), card.id).toBeCloseTo(unit.deploy, 2);
+      }
+    }
+  });
+
+  it("shows recorded stats on both sides of the early Balloon and Bomber changes", () => {
+    expect(rows("bomber", 6)).toMatchObject({
+      Hitpoints: "332", "Damage per hit": "222", "Hit interval": "1.8 s", Range: "4.5 tiles",
+    });
+    expect(rows("bomber", 8)).toMatchObject({ Hitpoints: "332", "Hit interval": "1.9 s" });
+    expect(rows("bomber", 9)).toMatchObject({ Hitpoints: "371", "Damage per hit": "345" });
+    expect(rows("balloon", 9)).toMatchObject({ "Damage per hit": "640", Range: "0.9 tiles", "Hit interval": "2 s" });
+    expect(rows("balloon", 10)).toMatchObject({ "Damage per hit": "966", "Move speed": "0.85 tiles/s" });
+    expect(rows("balloon", 13)["Move speed"]).toBe("1 tile/s");
+  });
+
   it("gives every supported card unique useful rows and its actual cost", () => {
     for (const c of CARDS) {
       const stats = cardDetails(c.id).stats;

@@ -60,9 +60,9 @@ export interface CardStat {
 const formatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 const number = (value: number) => formatter.format(value);
 const seconds = (value: number) => `${number(value)} s`;
-const speed = (value: number) => number(value) + " tiles/s";
 const tiles = (value: number) =>
   `${number(value)} tile${value === 1 ? "" : "s"}`;
+const speed = (value: number) => tiles(value) + "/s";
 const stat = (
   label: string,
   value: string | number,
@@ -120,7 +120,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
         stat("Hit interval", seconds(c.interval), "timer"),
         stat("Range", tiles(c.range), "scan"),
         targets,
-        stat("Move speed", `${number(c.speed)} tile/s`, "timer"),
+        stat("Move speed", speed(c.speed), "timer"),
         stat("Spawns", quantity(wave.count, child.name), "users"),
         stat("First spawn delay", seconds(wave.start), "timer"),
         stat("Spawn interval", seconds(summonCycle(wave)), "timer"),
@@ -173,10 +173,12 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
             stat(`${name} damage`, unit.damage, "swords"),
             stat(`${name} hit interval`, seconds(unit.interval), "timer"),
             stat(`${name} range`, tiles(unit.range), "scan"),
+            stat(`${name} move speed`, speed(unit.speed), "timer"),
             stat(`${name} targets`, unit.hitsAir ? "Air & ground" : "Ground", "crosshair"),
           ];
         }),
         stat("Count", c.count, "users"),
+        stat("Deploy time", seconds(deploymentTime(id, version)), "timer"),
         cost,
       ],
       note: "Hitpoints and damage are per troop of the named type. Each troop has its own hitpoints.",
@@ -197,7 +199,8 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
         stat("Damage", c.damage, "swords"),
         stat("Range", tiles(c.range), "scan"),
         stat("Damage radius", tiles(c.splash!), "scan"),
-        stat("Move speed", `${number(c.speed)} tiles/s`, "timer"),
+        stat("Move speed", speed(c.speed), "timer"),
+        stat("Deploy time", seconds(deploymentTime(id, version)), "timer"),
         stat("Total healing", spiritHealing.amount * spiritHealing.duration / spiritHealing.interval, "heart"),
         stat("Healing per pulse", spiritHealing.amount, "heart"),
         stat("Pulse interval", seconds(spiritHealing.interval), "timer"),
@@ -510,7 +513,6 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
       ...(id === "miner" ? [
         stat("Crown Tower damage", minerCrownDamage(c.damage, version), "swords"),
         stat("Tunnel speed", speed(miner.travelSpeed), "timer"),
-        stat("Deploy time", seconds(deploymentTime(id, version)), "timer"),
         stat("Attack windup", seconds(combatTraits({ card: id }, version).windup), "timer"),
       ] : []),
       ...(dash ? [
@@ -572,9 +574,8 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
       ...(defense?.projectile ? [
         stat("Projectile speed", speed(defense.projectile.speed), "timer"),
       ] : []),
-      ...(defense || id === "princess" ? [
-        stat("Deploy time", seconds(deploymentTime(id, version)), "timer"),
-      ] : []),
+      ...(c.kind === "troop" ? [stat("Move speed", speed(c.speed), "timer")] : []),
+      stat("Deploy time", seconds(deploymentTime(id, version)), "timer"),
       targets,
       c.kind === "building"
         ? stat("Lifetime", seconds(c.lifetime ?? 0), "timer")
@@ -602,7 +603,6 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
       ] : []),
       ...(id === "lumberjack" ? [stat("Death Rage duration", seconds(leveledAreaDuration(id, version)), "timer")] : []),
       ...(id === "witch" && wave && summoned ? [
-        stat("Deploy time", seconds(deploymentTime(id, version)), "timer"),
         stat("Spawns", quantity(wave.count, "Skeleton"), "users"),
         stat("First spawn delay", seconds(wave.start), "timer"),
         stat("Wave interval", seconds(summonCycle(wave)), "timer"),
@@ -611,10 +611,9 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
         stat("Spawn damage per hit", summoned.damage, "swords"),
         stat("Spawn hit interval", seconds(summoned.interval), "timer"),
         stat("Spawn targets", "Ground", "crosshair"),
-        stat("Spawn deploy time", seconds(deploymentTime("skeletons")), "timer"),
+        stat("Spawn deploy time", seconds(deploymentTime("skeletons", version)), "timer"),
       ] : []),
       ...(spawn && child ? [
-        stat("Deploy time", seconds(deploymentTime(id, version)), "timer"),
         ...(id === "night-witch" ? [
           stat("Spawns", quantity(wave!.count, spawn.name), "users"),
           stat("First spawn delay", seconds(wave!.start), "timer"),

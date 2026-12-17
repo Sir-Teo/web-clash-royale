@@ -120,15 +120,20 @@ for (const perspective of ["blue", "red"] as const)
           "#try-card-practice,[data-use-match-deck],#match-deck-slot",
         ),
       ).toHaveCount(0);
-      const card = page
-        .locator('[data-replay-deck-side="viewed"] [data-replay-deck-card]')
-        .first();
+      const id = redView ? "bomber" : "giant";
+      const card = page.locator(`[data-replay-deck-side="viewed"] [data-replay-deck-card][data-native-card="${id}"]`);
       await card.focus();
       await card.press("Enter");
       await expect(page.locator("#modal-title")).toHaveText(
-        CARD_MAP[viewed[0]].name,
+        CARD_MAP[id].name,
       );
       await expect(page.locator("#try-card-practice")).toHaveCount(0);
+      const stats = redView
+        ? { Hitpoints: "332", "Damage per hit": "222", "Hit interval": "1.8 s", Range: "4.5 tiles", Elixir: "2" }
+        : { "Move speed": "0.65 tiles/s", Range: "0.8 tiles", "Hit interval": "1.5 s" };
+      for (const [label, value] of Object.entries(stats))
+        await expect(page.locator(`[data-card-stat="${label}"] b`)).toHaveText(value);
+      if (redView) await page.screenshot({ path: info.outputPath("bomber-rules-5.png"), animations: "disabled" });
       await page.locator("#card-back").click();
       await expect(card).toBeFocused();
       const share = page.locator('[data-replay-deck-code="viewed"]');

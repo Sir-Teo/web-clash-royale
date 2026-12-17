@@ -103,6 +103,19 @@ test.beforeEach(async ({ page }) => {
     .toBe(expectedCards);
 });
 
+test("a post-APK recording still identifies its older rules in card details", async ({ page }) => {
+  await page.evaluate(() => {
+    const key = "browser-royale.profile.v1";
+    const profile = JSON.parse(localStorage.getItem(key)!);
+    Object.assign(profile.history[0].replay, { version: 78, rulesFamily: "origin", actions: [] });
+    localStorage.setItem(key, JSON.stringify(profile));
+  });
+  await page.reload();
+  await open(page);
+  await page.locator('[data-match-side="opponent"] [data-match-card="giant"]').click();
+  await expect(page.locator(".level-pill")).toHaveText("ARCHIVED ARENA STATS · LEVEL 11");
+});
+
 test("inspects recorded cards, copies and undoes a deck, persists it and replays the original match", async ({
   page,
 }, info) => {
