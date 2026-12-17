@@ -14,6 +14,12 @@ This document summarizes the performance architecture across simulation, AI, net
 
 ## Wire protocol & snapshots
 
+The host worker remembers the last event IDs sent to each player for battle,
+attack audio and lifecycle audio. It can send the new tail while the old and new
+histories overlap. The client reconstructs each update before checking the
+guest's channel capacity. Only a successful send replaces the guest baseline.
+That snapshot already belongs to the host page, so it needs no further copy.
+
 - **Delta event & entity codec** (`src/network/peer-event-window.ts`): Encodes incremental entity/projectile/area diffs and sliding event windows, reducing serialized UTF-8 wire traffic by ~64% in full matches.
 - **Backpressure-aware encoding** (`src/network/peer-client.ts`): Skips delta construction for ordinary snapshots that would be discarded when the channel is congested; the last sent baseline remains intact and final replay snapshots are still sent.
 - **2-shape V8 hidden-class normalization**: `unpackPeerState` / `unpackEntities` normalizes decoded JSON entities into two fixed V8 hidden classes (tower and unit) tracked per snapshot via `WeakSet`, keeping `{ ...prev }` spreads polymorphic instead of megamorphic and avoiding dictionary-mode transitions on deleted keys.
@@ -293,6 +299,15 @@ These numbers cover the animation and building directories. They exclude shared 
 Between matches the renderer retains up to 12 MiB of inactive character textures and 4 MiB of inactive building textures on mobile. Desktop allowances are 24 and 8 MiB. The budgets estimate base-level RGBA bytes from image dimensions. They exclude active assets, shared effects, geometry and driver overhead. During a change of deck, eviction waits for outstanding loads before disposing textures. The active match and any aliases using the same sheet keep their textures.
 
 Battle Ram, Sparky and Valkyrie share byte-identical sheets with the effects library. In the high-density phone fixture with all 52 families, 11 building sets and 126 bodies, this reduced unique character, building and effect atlas storage from 146,889,088 to 138,292,400 bytes. The 1,024-pixel limit and 140 MiB test budget stayed unchanged.
+
+### Friendly battle updates
+
+A comparison with `3716b64a` used 10,517 guest updates across five
+seeded friendly battles. The worker sent 18,277 battle and audio records
+instead of 1,728,877. Serializing the local messages as JSON for a size estimate
+gave 137,881,398 characters, down from 341,759,745. The browser actually uses
+structured cloning. All 12,489,776 bytes of WebRTC payload matched the reference
+encoder. These savings apply to the local worker boundary.
 
 ### Hand artwork during a draw
 

@@ -979,7 +979,7 @@ function enterLobby(keepPeerConnection: boolean) {
   networkBattleCode = "";
   networkReplay = undefined;
   replayTimeline = null;
-  $("#connection-status").classList.add("hidden");
+  peerStatusEl.classList.add("hidden");
   $("#pause-button").setAttribute("aria-label", "Pause battle");
   screen = "lobby";
   setAttribute(arena.renderer.domElement, "tabindex", "-1");
@@ -1128,7 +1128,7 @@ function startBattle(
     "aria-label",
     online ? "Battle options" : "Pause battle",
   );
-  $("#connection-status").classList.toggle("hidden", !online);
+  peerStatusEl.classList.toggle("hidden", !online);
   $(".lobby-bottom").classList.add("hidden");
   $("#lobby-footer").classList.add("hidden");
   $("#battle-tray").classList.remove("hidden");
@@ -1154,6 +1154,9 @@ function startBattle(
   }
   if (graphicsAvailable) audio.startMusic(battle.time);
 }
+const peerStatusEl = $("#connection-status");
+const arenaTitleEl = $(".arena-heading > div");
+const matchTopEl = $(".match-top");
 const matchClockEl = $("#match-clock");
 const phaseLabelEl = $("#phase-label");
 const matchTimerEl = $(".match-timer");
@@ -1969,7 +1972,7 @@ function playReplay(
   resetEnding();
   if (network.room) network.leave();
   multiplayer = false;
-  $("#connection-status").classList.add("hidden");
+  peerStatusEl.classList.add("hidden");
   $(".competitor.enemy div > span").textContent = record.practice
     ? "Practice AI replay"
     : record.opponentType === "ai"
@@ -2218,21 +2221,20 @@ function updateConnection() {
     screen === "battle" && multiplayer && !network.connected && !battle.winner,
   );
   const opponent = network.room?.players.find((p) => p.team !== network.team);
-  const status = $("#connection-status");
-  const message = !network.connected
+  const warning = !network.connected
     ? "Reconnecting… battle paused"
     : opponent && !opponent.connected
       ? "Friend disconnected · battle paused"
       : network.room?.paused
         ? "Battle paused · return to both game tabs"
-        : `FRIENDLY · ${network.latency ? `${network.latency} ms` : "Connected"}`;
-  if (status.textContent !== message) status.textContent = message;
-  status.classList.toggle(
-    "reconnecting",
-    !network.connected ||
-      !!network.room?.paused ||
-      (!!opponent && !opponent.connected),
-  );
+        : "";
+  // Keep live latency outside the tower health bars. Only a stopped match
+  // needs the prominent notice inside the arena.
+  const parent = warning ? matchTopEl : arenaTitleEl;
+  if (peerStatusEl.parentElement !== parent) parent.append(peerStatusEl);
+  setAttribute(peerStatusEl, "aria-live", warning ? "polite" : "off");
+  setText(peerStatusEl, warning ||
+    `FRIENDLY · ${network.latency ? `${network.latency} ms` : "Connected"}`);
 }
 function showMultiplayer() {
   if (screen !== "lobby") return;

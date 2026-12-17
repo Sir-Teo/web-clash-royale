@@ -107,16 +107,49 @@
   margin: 12px auto 0;
   min-height: 44px;
 }
-.connection-status {
+.arena-heading > div:has(> .connection-status:not(.hidden)) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.arena-heading .connection-status {
+  color: #b5f3d5;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.arena-heading .connection-status::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #78e5ac;
+}
+@media (max-width: 460px) {
+  .arena-heading > div:has(> .connection-status:not(.hidden)) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+  .in-battle .arena-heading h1:has(+ .connection-status:not(.hidden)) {
+    margin-top: 0;
+    font-size: 17px;
+    line-height: 20px;
+  }
+}
+.match-top .connection-status {
   position: absolute;
   left: 50%;
   top: calc(100% + 6px);
   transform: translateX(-50%);
   width: max-content;
   max-width: 75%;
-  background: #102b3de0;
-  color: #c9ebdf;
-  border: 1px solid #a8ebd43c;
+  background: #4c302bed;
+  color: #ffd388;
+  border: 1px solid #ffd38855;
   border-radius: 12px;
   padding: 4px 9px;
   font-size: 9px;
@@ -124,12 +157,8 @@
   font-weight: 800;
   text-align: center;
 }
-.connection-status.reconnecting {
-  color: #ffd388;
-  background: #4c302bed;
-}
 @media (max-width: 720px), (orientation: landscape) and (max-height: 540px) {
-  .connection-status {
+  .match-top .connection-status {
     /* Reserve the crown column on either side of the centered badge. */
     max-width: min(75%, calc(100% - 88px));
     font-size: 11px;

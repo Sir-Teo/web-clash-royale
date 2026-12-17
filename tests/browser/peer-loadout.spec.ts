@@ -231,13 +231,16 @@ for (const reverse of [false, true])
       });
       const scroll = await dialog.evaluate((element) => element.scrollTop);
       expect(scroll).toBeGreaterThan(0);
+      // Keep the same opaque layer for both captures. Recreating it over
+      // an animated arena can change compositing by a color level in WebKit.
+      const backdrop = await page.addStyleTag({
+        content: ".modal-backdrop { background: #0b1521 !important; backdrop-filter: none !important; animation: none !important; }",
+      });
       const capture = async (label: string) =>
         sharp(
           await dialog.screenshot({
             path: info.outputPath(`peer-deck-${label}.png`),
             animations: "disabled",
-            style:
-              ".modal-backdrop { background: #0b1521 !important; backdrop-filter: none !important; }",
           }),
         ).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
       const reference = await capture("before");
@@ -255,6 +258,7 @@ for (const reverse of [false, true])
       ).toBe(true);
       expect(await art.innerHTML()).toBe(markup);
       const restored = await capture("after");
+      await backdrop.evaluate((element) => (element as HTMLStyleElement).remove());
       expect(restored.info).toEqual(reference.info);
       const touchChromium =
         info.project.name !== "desktop" &&
@@ -366,13 +370,14 @@ for (const reverse of [false, true])
       await setGuestHidden(true);
       await expect(status).toHaveText("Battle paused · return to both game tabs");
       const pausedTime = (await state(page)).time;
-      for (const viewport of [
+      const battleSizes = [
         { width: 320, height: 568 },
         { width: 320, height: 300 },
         { width: 568, height: 320 },
         { width: 400, height: 320 },
         { width: 844, height: 390 },
-      ]) {
+      ];
+      for (const viewport of battleSizes) {
         await page.setViewportSize(viewport);
         const size = `${viewport.width}x${viewport.height}`;
         const layout = await status.evaluate((notice) => {
@@ -421,6 +426,37 @@ for (const reverse of [false, true])
       await expect
         .poll(async () => (await state(page)).time)
         .toBeGreaterThan(pausedTime);
+      await expect(page.locator("#toast")).not.toHaveClass(/visible/);
+      for (const size of battleSizes) {
+        await page.setViewportSize(size);
+        // ResizeObserver updates the camera before the next frame replaces
+        // the previous WebGL buffer. Wait for both to use the new viewport.
+        await expect.poll(() => page.evaluate(({ width, height }) => {
+          const canvas = document.querySelector<HTMLCanvasElement>("#arena-canvas canvas")!;
+          const box = canvas.getBoundingClientRect();
+          return innerWidth === width && innerHeight === height &&
+            Math.abs(canvas.width / canvas.height - box.width / box.height) < 0.02;
+        }, size), { message: JSON.stringify(size) }).toBe(true);
+        const live = await status.evaluate((notice) => {
+          const box = notice.getBoundingClientRect();
+          const bounds = (selector: string) =>
+            document.querySelector(selector)!.getBoundingClientRect();
+          const title = bounds(".arena-heading h1");
+          return {
+            arenaGap: bounds("#arena-stage").top - box.bottom,
+            buttonGap: bounds("#arena-settings").left - box.right,
+            titleGap: Math.max(box.top - title.bottom, box.left - title.right),
+            readable: box.height >= 11 && box.width >= notice.scrollWidth - 1,
+          };
+        });
+        const label = JSON.stringify({ size, live });
+        expect(live.arenaGap, label).toBeGreaterThanOrEqual(0);
+        expect(live.buttonGap, label).toBeGreaterThanOrEqual(0);
+        expect(live.titleGap, label).toBeGreaterThanOrEqual(0);
+        expect(live.readable, label).toBe(true);
+        if (size.width === 320 && size.height === 568)
+          await page.screenshot({ path: info.outputPath("compact-peer-playing.png") });
+      }
       const hand = await state(page);
       const slot = hand.hand.findIndex(
         (id: CardId) =>
