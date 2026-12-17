@@ -83,7 +83,7 @@ it.each([1, 12, 42])(
   (seed) => {
     const b = setup(7, seed),
       target = crown(b);
-    target.hp = 2400;
+    target.hp = 26 * CARD_MAP.skeletons.damage;
     think(b);
     for (let i = 0; i < 600 && target.hp > 0; i++) {
       b.step();
@@ -94,12 +94,14 @@ it.each([1, 12, 42])(
   },
 );
 
-it("deals 32 real hits on a full-health Princess without activating the King", () => {
-  const b = setup();
+it.each([[88, 32], [89, 26]] as const)("rules %i allow %i Skeleton hits before the Princess clears the wave", (version, count) => {
+  const b = archivedBattle(version, { seed: 12, ai: false });
+  b.players.red.hand = ["graveyard", "knight", "golem", "three-musketeers"];
+  b.players.red.elixir = 7;
   const target = crown(b);
   think(b);
   for (let i = 0; i < 600; i++) b.step();
-  expect(target.maxHp - target.hp).toBe(32 * CARD_MAP.skeletons.damage);
+  expect(target.maxHp - target.hp).toBe(count * CARD_MAP.skeletons.damage);
   expect(king(b).active).toBe(false);
 });
 

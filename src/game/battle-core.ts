@@ -47,6 +47,7 @@ import {
   GRAVEYARD_RULES,
   CLONE_RULES,
   WIZARD_RULES,
+  CROWN_RULES,
   STRIKE_RULES,
   POISON_RULES,
   CURRENT_RULES,
@@ -75,7 +76,7 @@ import { towerSites } from "./arena-layout";
 import { audioProfile } from "./combat-audio-events";
 import deathSettings from "./apk-death-settings.json" with { type: "json" };
 import flyingHeights from "./flight-heights.json" with { type: "json" };
-import collisionRadii from "./archived-collision-radii.json" with { type: "json" };
+import crowns from "./apk-crown-settings.json" with { type: "json" };
 import freeze from "./freeze-data.json" with { type: "json" };
 import { advancePoison, applyPoison, poisonForRules, poisonPulse, type PoisonStatus } from "./poison-clock";
 import heal from "./heal-data.json" with { type: "json" };
@@ -525,7 +526,7 @@ function metadataForRules(version: number) {
 function towerMeta(king: boolean): CardHotMeta {
   const tower = { card: "tower" as const, king };
   const p = primaryViewerProfile(tower);
-  const radius = collisionRadii.towers[king ? "king" : "princess"];
+  const { radius } = king ? crowns.king : crowns.princess;
   return {
     card: "tower",
     flags: CF_HITS_AIR,
@@ -546,6 +547,9 @@ function towerMeta(king: boolean): CardHotMeta {
     spawnTimer: 0,
   };
 }
+// Rules 11–88 scaled King HP at the Princess rate. Earlier worlds use
+// the original health in replayEntity.
+const sharedScaleKing = { ...crowns.king, hp: 5232 };
 const KING_PROFILE_META = towerMeta(true);
 const PRINCESS_PROFILE_META = towerMeta(false);
 
@@ -563,9 +567,8 @@ function createTowerEntity(
   team: Team,
   x: number,
   y: number,
-  hp: number,
-  radius: number,
-  sightRange: number,
+  profile: typeof crowns.king,
+  meta: CardHotMeta,
   king: boolean,
   lane: "left" | "right" | undefined,
 ): Entity {
@@ -579,11 +582,11 @@ function createTowerEntity(
     nativeProjectileCrownDamage: true,
     nativeAreaCrownDamage: true,
     nativeBuffCrownDamage: true,
-    hp,
-    maxHp: hp,
-    radius,
+    hp: profile.hp,
+    maxHp: profile.hp,
+    radius: meta.radius,
     rangeRadiusFactor: NATIVE_RANGE_RADIUS_FACTOR,
-    sightRange,
+    sightRange: meta.sightRange,
     nativeAttackClock: true,
     nativeStunPause: true,
     nativePendingRange: true,
@@ -594,10 +597,10 @@ function createTowerEntity(
     nativeDistantTargets: true,
     nativeLane: king ? 0 : lane === "left" ? 1 : 2,
     air: false,
-    damage: 109,
-    range: king ? 7 : 7.5,
+    damage: profile.damage,
+    range: profile.range,
     cooldown: 0,
-    interval: king ? 1 : 0.8,
+    interval: profile.interval,
     speed: 0,
     target: null,
     age: 0,
@@ -826,8 +829,9 @@ function cloneModernUnitEntity(
 // Generalize V8 field representations (Smi->Double, None->HeapObject/Tagged) once
 // at module load so TurboFan never aborts or deoptimizes mid-battle on map deprecation.
 {
-  const wt1 = createTowerEntity(1, "blue", 3.5, 25.5, 3052.5, 1.4, 7.5, true, undefined);
-  const wt2 = createTowerEntity(2, "red", 14.5, 6.5, 3052, 1.4, 7.5, false, "left");
+  const wt1 = createTowerEntity(1, "blue", 3.5, 25.5, crowns.king, KING_PROFILE_META, true, undefined);
+  const wt2 = createTowerEntity(2, "red", 14.5, 6.5, crowns.princess, PRINCESS_PROFILE_META, false, "left");
+  wt1.hp = wt1.maxHp = 3052.5;
   wt1.age = 0.5;
   wt1.cooldown = 0.5;
   wt1.attack = 0.5;
@@ -1144,12 +1148,10 @@ export class Battle {
     king: boolean,
     lane?: "left" | "right",
   ) {
-    // The archived King and Princess have 2,400 and 1,400 base HP.
-    // Princess HP already uses the roster's 2.18 tower scale (3,052 / 1,400).
-    const meta = king ? KING_PROFILE_META : PRINCESS_PROFILE_META;
-    const hp = king ? Math.round((2400 * 3052) / 1400) : 3052;
+    const profile = !king ? crowns.princess :
+      this.rulesVersion >= CROWN_RULES ? crowns.king : sharedScaleKing;
     const tower = createTowerEntity(
-      this.nextId++, team, x, y, hp, meta.radius, meta.sightRange, king, lane,
+      this.nextId++, team, x, y, profile, king ? KING_PROFILE_META : PRINCESS_PROFILE_META, king, lane,
     );
     this.addEntity(this.rulesVersion < 64 ? replayEntity(tower, this.rulesVersion) : tower);
   }

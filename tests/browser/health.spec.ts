@@ -11,14 +11,14 @@ test("source health fills stay independent of King activation frames", async ({
     timeout: 30000,
   });
   const king = page.locator('[data-name="hp_player_wizard"]');
-  await expect(king.locator("text")).toHaveText(["11", "5232"]);
+  await expect(king.locator("text")).toHaveText(["11", "4824"]);
   await page.locator("#health").fill("50");
-  await expect(king.locator("text")).toHaveText(["11", "2616"]);
+  await expect(king.locator("text")).toHaveText(["11", "2412"]);
   await expect(page.locator("#status")).toContainText("health state 50");
   await page.locator("#frame").fill("0");
   await expect(king.locator("text")).toHaveText("11");
   await page.locator("#frame").fill("31");
-  await expect(king.locator("text")).toHaveText(["11", "2616"]);
+  await expect(king.locator("text")).toHaveText(["11", "2412"]);
   await page.locator("#health").fill("0");
   await expect(king.locator("text")).toHaveText(["11", "0"]);
   expect(errors).toEqual([]);
@@ -51,7 +51,7 @@ test("native health tracks damage, freezes, survives a paused rebuild, and clear
   await expect(page.locator("#status")).toContainText("Kings 25/25");
   const king = page.locator('[data-health-kind="king"]').first();
   // One level 11 Zap deals 48 Crown damage.
-  await expect(king).toHaveAttribute("aria-valuenow", String(5232 - 48));
+  await expect(king).toHaveAttribute("aria-valuenow", String(4824 - 48));
   // Zap can still move the camera while the simulation is paused. The meter
   // contents and health frame must hold independently of the label transform.
   const meters = page.locator(".tower-labels [role=meter]");

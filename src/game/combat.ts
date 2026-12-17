@@ -11,7 +11,7 @@ import squad from "./apk-musketeers-settings.json" with { type: "json" };
 import mobileFurnace from "./apk-furnace-settings.json" with { type: "json" };
 import spirit from "./apk-spirit-settings.json" with { type: "json" };
 import data from "./combat-data.json" with { type: "json" };
-import settings from "./combat-settings.json" with { type: "json" };
+import crowns from "./apk-crown-settings.json" with { type: "json" };
 import heal from "./heal-data.json" with { type: "json" };
 export { directSpellFlight } from "./direct-spells";
 import guards from "./guards-data.json" with { type: "json" };
@@ -25,7 +25,7 @@ import type { AreaEffect, Entity } from "./engine";
 
 import apk from "./apk-card-settings.json" with { type: "json" };
 import production from "./apk-production-settings.json" with { type: "json" };
-import { indexRules, APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, WIZARD_RULES, DEFENSE_RULES, STRIKE_RULES, CURRENT_RULES, COMBAT_STEP } from "./match-pacing";
+import { indexRules, APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, WIZARD_RULES, CROWN_RULES, DEFENSE_RULES, STRIKE_RULES, CURRENT_RULES, COMBAT_STEP } from "./match-pacing";
 export { COMBAT_STEP };
 export const LEVEL_DURATION_RULES = 66;
 
@@ -69,8 +69,16 @@ export interface CombatTraits {
 }
 
 const TRAITS_BY_KEY = data as Record<string, CombatTraits>;
-const KING_TOWER_TRAITS = TRAITS_BY_KEY["king-tower"];
-const PRINCESS_TOWER_TRAITS = TRAITS_BY_KEY["princess-tower"];
+function towerTraits(base: CombatTraits, profile: typeof crowns.king): CombatTraits {
+  return {
+    ...base,
+    sight: profile.sight,
+    windup: profile.windup,
+    projectile: { ...base.projectile!, speed: profile.projectileSpeed },
+  };
+}
+const kingTraits = towerTraits(TRAITS_BY_KEY["king-tower"], crowns.king);
+const princessTraits = towerTraits(TRAITS_BY_KEY["princess-tower"], crowns.princess);
 
 function withTimings(
   traits: Record<string, CombatTraits>,
@@ -137,13 +145,15 @@ const traitsByVersion = indexRules(TRAITS_BY_KEY, {
 const barrelGoblin = { ...rules69Traits.goblins, windup: apk.barrel.windup };
 export function combatTraits(e: Pick<Entity, "card" | "king" | "barrelGoblin" | "squadSlot">, version = CURRENT_RULES): CombatTraits {
   if (e.barrelGoblin && version >= APK_CARD_RULES) return barrelGoblin;
-  if (e.card === "tower")
-    return e.king ? KING_TOWER_TRAITS : PRINCESS_TOWER_TRAITS;
+  if (e.card === "tower") {
+    if (version >= CROWN_RULES) return e.king ? kingTraits : princessTraits;
+    return e.king ? TRAITS_BY_KEY["king-tower"] : TRAITS_BY_KEY["princess-tower"];
+  }
   if (e.squadSlot !== undefined && version >= SQUAD_RULES) return squadTraits[e.squadSlot];
   return (traitsByVersion[version] ?? liveTraits)[e.card];
 }
 
-export const KING_ACTIVATION_TIME = settings.kingActivationSeconds;
+export const KING_ACTIVATION_TIME = crowns.activation;
 // The level-11 Rare conversion, rounded once per source healing tick.
 export const HEAL_PER_TICK = Math.round(
   ((heal.sourceHealPerSecond * 1152) / 450) * heal.healInterval,

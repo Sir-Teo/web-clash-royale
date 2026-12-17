@@ -105,7 +105,8 @@ it("restores both independent timers after seeking across a real Mirror cast", (
   expect(king.hp).toBe(hp - 8 * (20 + 22));
   const old = new Battle({ replay: { ...b.exportReplay(), version: 87 } });
   while (old.tick < b.tick) old.step();
-  expect(old.entities.find(e => e.id === king.id)?.hp).toBe(hp - 16 * 20);
+  const oldKing = old.entities.find(e => e.id === king.id)!;
+  expect(oldKing.maxHp - oldKing.hp).toBe(16 * 20);
   const replay = new Battle({ replay: b.exportReplay() });
   while (replay.tick < at) replay.step();
   const restore = replay.captureReplayCheckpoint();

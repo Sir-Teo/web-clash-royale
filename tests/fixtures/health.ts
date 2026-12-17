@@ -1,3 +1,4 @@
+import crowns from "../../src/game/apk-crown-settings.json";
 import "../../src/ui/announcements.css";
 import {
   healthView,
@@ -34,7 +35,7 @@ function draw() {
       0,
       {
         "hpNumber/txt": String(
-          Math.ceil(ratio * (name.endsWith("wizard") ? 5232 : 3052)),
+          Math.ceil(ratio * (name.endsWith("wizard") ? crowns.king.hp : crowns.princess.hp)),
         ),
         level: "11",
       },
