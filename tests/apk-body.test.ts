@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import manifest from "../reference/client/apk-body-manifest.json";
 import body from "../src/game/apk-body-settings.json";
+import { combatTraits } from "../src/game/combat";
 import { CARD_MAP } from "../src/game/cards";
 import { deploymentRadius, deploymentTime } from "../src/game/deployment";
 import { isPlayableCard } from "../src/game/playable-cards";
@@ -23,6 +24,28 @@ it("covers every troop and child with the package mass, radius and deploy time",
   }
   for (const { id } of Object.values(CARD_MAP)) {
     if (id !== "princess") expect(deploymentTime(id), id).toBe(deploymentTime(id, 91));
+  }
+});
+
+it("resolves each troop's targeting, attack clock and projectile from the package", () => {
+  const speeds: Partial<Record<keyof typeof body.mass, number>> = manifest.projectileSpeeds;
+  for (const id of Object.keys(body.mass) as (keyof typeof body.mass)[]) {
+    const card = CARD_MAP[id];
+    const traits = combatTraits({ card: id });
+    expect(traits.sight, id).toBe(manifest.sights[id] / 1000);
+    expect(traits.windup, id).toBe(manifest.windupMs[id] / 1000);
+    expect(traits.ignoresKnockback, id).toBe(manifest.ignoresKnockback.includes(id));
+    expect(!!card.air, id).toBe(manifest.flying.includes(id));
+    expect(!!card.buildingsOnly, id).toBe(manifest.buildingsOnly.includes(id));
+    // The Golems' air damage applies to the death blast. Their ordinary
+    // attacks have the same building-only filter as other building hunters.
+    if (!card.buildingsOnly) expect(!!card.hitsAir, id).toBe(manifest.attacksAir.includes(id));
+    const speed = speeds[id];
+    if (speed === undefined) expect(traits.projectile, id).toBeNull();
+    else {
+      expect(traits.projectile?.speed, id).toBe(speed / 60);
+      expect(traits.projectile?.homing, id).toBe(!manifest.nonHoming.includes(id));
+    }
   }
 });
 
@@ -76,7 +99,10 @@ for (const team of ["blue", "red"] as const) {
     const units = b.entities.filter(e => e.kind === "troop");
     expect(units.length).toBeGreaterThan(0);
     const ticks = Math.round(deploymentTime(id) * TICKS_PER_SECOND);
-    for (const e of units) expect(e.deploy).toBe(deploymentTime(id));
+    for (const e of units) {
+      expect(e.deploy).toBe(deploymentTime(id));
+      expect(!!e.nativePendingRange, e.card).toBe(Object.hasOwn(manifest.projectileSpeeds, e.card));
+    }
     for (let i = 1; i < ticks; i++) b.step();
     for (const e of units) expect(e.deploy).toBeCloseTo(1 / TICKS_PER_SECOND, 10);
     b.step();

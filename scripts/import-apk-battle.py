@@ -117,8 +117,8 @@ def extract(pack):
     emit("spirit", extract_spirit(rows, table, cards["commonPercent"]))
     emit("furnace", extract_furnace(rows, table, cards["commonPercent"]))
     emit("musketeers", extract_musketeers(rows, table, cards["commonPercent"]))
-    bodies, radii, speeds = extract_bodies(mapping, rows, table)
-    emit("body", bodies, collisionRadii=radii, speeds=speeds)
+    bodies, checks = extract_bodies(mapping, rows, table)
+    emit("body", bodies, **checks)
     emit("troop", extract_troops(mapping, rows, table))
     emit("charge", extract_charge(mapping, rows, table))
     emit("death", extract_death(mapping, rows, table))
@@ -156,6 +156,13 @@ def ranged_stats(row, body, projectile, scale):
     return stats
 
 
+def squad_projectile(table, text, body):
+    shot = fields(text, "EXT." + body["Projectile"])
+    require(shot["Base"] == "PROJECTILE.MusketeerProjectile", "Check squad shot")
+    base = fields(table("csv_logic/characters/musketeer.toml"), shot["Base"])
+    return {**base, **shot}
+
+
 def extract_musketeers(rows, table, scale):
     row = next(r for r in rows("csv_logic/spells_characters_base.csv") if r["Name"] == "ThreeMusketeers")
     spell = fields(table("csv_logic/spells_characters.toml"), row["Name"])
@@ -176,10 +183,7 @@ def extract_musketeers(rows, table, scale):
         members.append({"source": member, "art": export.split("_")[-1], "scale": int(data["Scale"]),
                         "windup": (int(data["HitSpeed"]) - int(data["LoadTime"])) / 1000})
     require([m["art"] for m in members] == ["normal", "strong", "light"], "Check squad order")
-    shot = fields(text, "EXT." + body["Projectile"])
-    require(shot["Base"] == "PROJECTILE.MusketeerProjectile", "Check squad shot")
-    base = fields(table("csv_logic/characters/musketeer.toml"), shot["Base"])
-    projectile = {**base, **shot}
+    projectile = squad_projectile(table, text, body)
     require(projectile["Rarity"] == "Common" and projectile["Homing"] == "true", "Check projectile")
     select = fields(text, "ACTION." + body["OnStartingAttackAction"])
     variable = name + "_melee_range"
@@ -332,17 +336,36 @@ def extract_bodies(mapping, rows, table):
         troops[mapping[key]] = next(row for row in rows(f"csv_logic/spells_{kind}_base.csv")
                                     if row["Name"] == mapping[key])
     spells = table("csv_logic/spells_characters.toml")
-    mass, deploy, radii, speeds = {}, {}, {}, {}
+    mass, deploy = {}, {}
+    # The verification manifest stays out of the game bundle. Check the
+    # fully resolved roster, including cards that still share archived data.
+    checks = dict(collisionRadii={}, speeds={}, sights={}, windupMs={}, projectileSpeeds={},
+                  nonHoming=[], ignoresKnockback=[], flying=[], buildingsOnly=[], attacksAir=[])
 
     def record(key, raw, unit):
         body = fields(raw, "CHARACTER." + unit)
-        # Retain the raw speed in the verification manifest only. The main
-        # roster already derives tiles/second in each attack family.
-        speeds[key] = int(body["Speed"])
+        checks["speeds"][key] = int(body["Speed"])
+        checks["sights"][key] = int(body["SightRange"])
+        # Inferno Dragon's continuous beam preloads longer than its hit interval.
+        checks["windupMs"][key] = max(0, int(body["HitSpeed"]) - int(body["LoadTime"]))
+        require(body["AttacksGround"] == "true", f"Check ground targeting: {key}")
+        for field, group in (("IgnorePushback", "ignoresKnockback"), ("TargetOnlyBuildings", "buildingsOnly"),
+                             ("AttacksAir", "attacksAir")):
+            if body.get(field) == "true":
+                checks[group].append(key)
+        if int(body.get("FlyingHeight", 0)) > 0:
+            checks["flying"].append(key)
+        if "Projectile" in body:
+            shot = (squad_projectile(table, raw, body) if key == "three-musketeers"
+                    else fields(raw, "PROJECTILE." + body["Projectile"]))
+            checks["projectileSpeeds"][key] = int(shot["Speed"])
+            if shot.get("Homing") != "true":
+                checks["nonHoming"].append(key)
         mass[key] = int(body["Mass"])
-        radii[key] = int(body["CollisionRadius"]) / 1000
+        radius = checks["collisionRadii"][key] = int(body["CollisionRadius"]) / 1000
         delay = int(body["DeployTime"])
-        require(0 < mass[key] <= 255 and delay > 0 and radii[key] > 0 and speeds[key] > 0, f"Invalid body: {key}")
+        require(0 < mass[key] <= 255 and delay > 0 and radius > 0 and checks["speeds"][key] > 0,
+                f"Invalid body: {key}")
         if delay != 1000:
             deploy[key] = delay / 1000
 
@@ -372,7 +395,7 @@ def extract_bodies(mapping, rows, table):
         elif key == "lava-hound":
             record("lava-pup", raw, "LavaPups")
     require(set(deploy) == {"golem", "princess"}, "Check exceptional troop deployment times")
-    return dict(mass=mass, deploy=deploy), radii, speeds
+    return dict(mass=mass, deploy=deploy), checks
 
 
 def troop_bodies(mapping, rows, table, keys):
