@@ -36,6 +36,9 @@ test("Mirror shows its changing cost and repeats a troop on desktop and phone", 
   }, seed);
   await page.locator("#battle-button").click();
   await waitForOpening(page);
+  const skeletonHP = async () => (await state()).units
+    .filter((e: { team: string; card: string }) => e.team === "blue" && e.card === "skeletons")
+    .map((e: { hp: number }) => e.hp);
   const before = await state();
   expect(before.hand).not.toContain("mirror");
   const skeletonSlot = before.hand.indexOf("skeletons");
@@ -54,9 +57,7 @@ test("Mirror shows its changing cost and repeats a troop on desktop and phone", 
   };
   await page.locator(`#hand [data-slot="${skeletonSlot}"]`).click();
   await tap(4, 22);
-  await expect
-    .poll(async () => (await state()).actions)
-    .toBeGreaterThan(before.actions);
+  await expect.poll(skeletonHP).toEqual([81, 81, 81]);
   await expect(mirror).toBeDisabled();
   const originalMirror = await mirror.elementHandle();
   await expect(mirror).toBeEnabled();
@@ -73,7 +74,6 @@ test("Mirror shows its changing cost and repeats a troop on desktop and phone", 
     "href",
     /portrait-skeletons\.webp$/,
   );
-  const afterSkeletons = await state();
   const currentMirrorArt = await mirror
     .locator(".native-card-art > svg")
     .elementHandle();
@@ -99,12 +99,10 @@ test("Mirror shows its changing cost and repeats a troop on desktop and phone", 
   ).toBe(true);
   await mirror.click();
   await tap(5, 22);
-  await expect
-    .poll(async () => (await state()).actions)
-    .toBeGreaterThan(afterSkeletons.actions);
-  await expect
-    .poll(async () => (await state()).troops)
-    .toBeGreaterThanOrEqual(6);
+  // The opponent can kill the originals while the selected card is captured.
+  // Verify all three new level-12 bodies independently of both armies' totals.
+  await expect(mirror).toHaveCount(0);
+  await expect.poll(async () => (await skeletonHP()).filter((hp: number) => hp === 89)).toHaveLength(3);
   await page.screenshot({
     path: info.outputPath("mirror-battle.png"),
     fullPage: true,
