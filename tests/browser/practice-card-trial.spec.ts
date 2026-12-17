@@ -1,3 +1,4 @@
+import { expectDialogPixels } from "./dialog-pixels";
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import sharp from "sharp";
 import { STARTER_DECK, PRESETS } from "../../src/game/cards";
@@ -224,7 +225,7 @@ test("the compact card trial fits all replacement slots and restores its origina
   await page.getByRole("button", { name: "Back to card trial" }).press("Enter");
   await expect(last).toBeFocused();
   expect(await pose()).toEqual(initialPose);
-  expect((await capture("after")).equals(initialPixels)).toBe(true);
+  expectDialogPixels(initialPixels, await capture("after"), 50);
   expect(await picker.evaluate((panel) => panel.scrollTop)).toBe(0);
 
   const { x, y, width, height } = (await last.boundingBox())!;

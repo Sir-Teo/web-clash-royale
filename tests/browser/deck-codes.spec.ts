@@ -1,3 +1,4 @@
+import { expectDialogPixels } from "./dialog-pixels";
 import { CURRENT_RULES } from "../../src/game/match-pacing";
 import { test, expect, type Page } from "@playwright/test";
 import sharp from "sharp";
@@ -443,17 +444,7 @@ test("previewing without adoption returns to the original builder at the same sc
   expect(
     await opener.evaluate((element, node) => element === node, original),
   ).toBe(true);
-  // Chromium can round antialiased corner pixels one channel value
-  // differently when compositing the dialog a second time.
-  const after = await capture("after");
-  expect(after.length).toBe(reference.length);
-  let changed = 0;
-  for (let i = 0; i < after.length; i++) {
-    if (after[i] === reference[i]) continue;
-    expect(Math.abs(after[i] - reference[i])).toBe(1);
-    changed++;
-  }
-  expect(changed).toBeLessThanOrEqual(8);
+  expectDialogPixels(reference, await capture("after"), 8);
   await opener.press("Enter");
   await page.setViewportSize({ width: 320, height: 568 });
   await page.locator("#deck-code-back").press("Enter");
