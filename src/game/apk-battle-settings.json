@@ -1,5 +1,6 @@
 {
   "maxElixir": 10,
+  "maxChestCount": 4,
   "timelines": {
     "Default": {
       "regulation": 180,

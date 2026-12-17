@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Battle, STEP, type Mode } from "../src/game/engine";
 import { EMOTE_COOLDOWN, EMOTE_SOUND_COOLDOWN_MS } from "../src/game/emotes";
+import { CHEST_SLOTS } from "../src/game/profile";
 import { announcementAt, battleClock } from "../src/ui/announcements";
 import { snapshot } from "../src/network/perspective";
 import { ReplayTimeline } from "../src/replay-playback-core";
@@ -28,7 +29,7 @@ function match(mode: Mode = "classic") {
 }
 
 describe("17.456.261206 battle tables", () => {
-  it("pins the settings used by live battles and the reaction timers", () => {
+  it("pins battle settings, chest capacity and reaction timers", () => {
     const manifest = JSON.parse(
       readFileSync("reference/client/apk-battle-manifest.json", "utf8"),
     );
@@ -39,6 +40,7 @@ describe("17.456.261206 battle tables", () => {
         .update(readFileSync("src/game/apk-battle-settings.json"))
         .digest("hex"),
     ).toBe(manifest.settingsSha256);
+    expect(CHEST_SLOTS).toBe(4);
     expect([EMOTE_COOLDOWN, EMOTE_SOUND_COOLDOWN_MS]).toEqual([2, 3000]);
   });
 

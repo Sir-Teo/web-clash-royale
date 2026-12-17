@@ -1,3 +1,4 @@
+import settings from "./apk-battle-settings.json" with { type: "json" };
 import { exceedsUtf8Bytes } from "./utf8-size";
 import { isPlayableCard, validDeck } from "./playable-cards";
 import { CARDS, STARTER_DECK } from "./cards";
@@ -37,7 +38,7 @@ export interface Profile {
   seenTutorial: boolean;
 }
 export const PROFILE_STORAGE_KEY = "browser-royale.profile.v1";
-export const CHEST_SLOTS = 4;
+export const CHEST_SLOTS = settings.maxChestCount;
 export const HISTORY_LIMIT = 10;
 const base = (): Profile => ({
   version: 1,

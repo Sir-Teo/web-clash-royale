@@ -24,6 +24,14 @@ Browser Arena is a static TypeScript + Three.js + Vite application with zero bac
 - **Replacement cards** — Each slot stores the replacement card ID and absolute ready tick. The engine samples the phase on a successful play and rounds delays up to a whole tick. The HUD, AI and host use that deadline. The package gives the durations. Per-slot timing and the choice of sampling point are inferred. Rules 67 retain the 1.8.0 global cooldowns of 2 seconds or 1 second. Rules through 66 keep instant draws.
 - **Replay checkpoints**: `ReplayPlayback` stores full canonical simulation checkpoints every 60 ticks, so arbitrary seeks in visited ranges execute at most 59 steps and side-switching requires zero re-simulation.
 
+## Local progress and portable files
+
+The lobby and deck editor compare the current profile with the text in browser storage before decoding an external update. The profile can change in place, so this check uses its current contents. Failed writes keep session progress authoritative until a save succeeds.
+
+Startup recovers valid fields from damaged saves. Other tabs and imported backups must supply complete snapshots. The package’s `MAX_CHEST_COUNT` sets the reward, storage and lobby capacity. The ten-match history limit is a local browser choice.
+
+Progress and shared replays use compact version 1 JSON. Older indented files still load within the byte limits. Both download and import enforce 2,000,000 UTF-8 bytes for progress and 512,000 for one replay. A shared replay includes only its public match fields and commands, excluding private room IDs and account rewards.
+
 ## AI system
 
 `src/game/ai.ts` is dynamically imported only for solo/practice matches and uses the exact same elixir, hand, and placement validator as human commands:

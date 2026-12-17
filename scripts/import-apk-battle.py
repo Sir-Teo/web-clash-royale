@@ -95,7 +95,8 @@ def extract(pack):
     require(set(excluded) == {"mirror", "elixir-collector"}, "Check excluded card IDs")
     logic = {r["Name"]: r["NumberValue"] for r in rows("csv_logic/globals.csv")}
     client = {r[" "]: r["NumberValue"] for r in rows("csv_client/client_globals.csv")}
-    settings = {"maxElixir": int(logic["MAX_MANA"]), "timelines": timelines,
+    settings = {"maxElixir": int(logic["MAX_MANA"]), "maxChestCount": int(logic["MAX_CHEST_COUNT"]),
+                "timelines": timelines,
                 "omitFromStartingHand": sorted(excluded),
                 "reactionCooldownMs": int(client["TAUNT_COOLDOWN_10TH_OF_SECONDS"]) * 100,
                 "reactionSoundCooldownMs": int(client["TAUNT_SOUND_COOLDOWN"])}
