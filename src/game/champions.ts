@@ -12,5 +12,6 @@ export const abilities = {
   "barbarian-king": { name: "Pull", cost: 3 },
 };
 export type Champion = keyof typeof abilities;
-export const isChampion = (id: CardId | "tower"): id is Champion => Object.hasOwn(abilities, id);
-export const abilityCharges = (id: Champion) => id === "boss-bandit" ? 2 : 1;
+export const isChampion = (id: CardId | "tower"): id is Champion =>
+  Object.hasOwn(abilities, id);
+export const abilityCharges = (id: Champion) => (id === "boss-bandit" ? 2 : 1);

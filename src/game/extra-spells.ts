@@ -16,6 +16,11 @@ export function isExtraSpell(id: CardId): id is ExtraSpell {
 }
 
 export const durations: Record<ExtraSpell, number> = {
-  earthquake: 3, "giant-snowball": 0.5, "royal-delivery": 2,
-  "barbarian-barrel": 1, void: 4, vines: 1.4, "goblin-curse": 6,
+  earthquake: 3,
+  "giant-snowball": 0.5,
+  "royal-delivery": 2,
+  "barbarian-barrel": 1,
+  void: 4,
+  vines: 1.4,
+  "goblin-curse": 6,
 };

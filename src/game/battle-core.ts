@@ -142,6 +142,8 @@ export interface Entity extends Point {
   specialAt?: number;
   specialTarget?: number;
   rushing?: boolean;
+  runeSource?: number;
+  runeHits?: number;
   combo?: number;
   comboTarget?: number;
   snaredUntil?: number;
@@ -3901,6 +3903,17 @@ export class Battle {
         }
         continue;
       }
+      if (e.card === "rune-giant" && this.time >= (e.specialAt ?? 0)) {
+        e.specialAt = this.time + 3;
+        const friends = entities.filter(v => v !== e && v.hp > 0 && v.team === e.team && v.kind === "troop");
+        const slots = 2 - friends.filter(v => v.runeSource === e.id).length;
+        const nearby = friends.filter(v => v.runeSource === undefined && dist(e, v) <= 7)
+          .sort((a, b) => dist(e, a) - dist(e, b) || a.id - b.id);
+        for (const friend of nearby.slice(0, slots)) {
+          friend.runeSource = e.id;
+          friend.runeHits = 0;
+        }
+      }
       if (e.rushing) {
         let goal: Entity | undefined;
         for (const v of entities) {
@@ -4447,6 +4460,11 @@ export class Battle {
     this.audioAttacks.delete(e.id);
     const aim = target ?? point;
     if (!aim || (!target && !e.nativeLostAttack)) return;
+    if (e.runeSource !== undefined && ++e.runeHits! % 3 === 0) {
+      // Split the bonus across pellets, fragments and paired bolts.
+      const parts = e.card === "hunter" ? 10 : e.card === "firecracker" ? 5 : e.card === "electro-wizard" ? 2 : 1;
+      damage += Math.floor(220 / parts);
+    }
     if (e.card === "executioner") {
       // Shared flight geometry selects source range initialization for new
       // bodies and retains the historical extension for older replays.
@@ -5363,6 +5381,10 @@ export class Battle {
       this.spawn("voodoo-hog", e.team === "blue" ? "red" : "blue", e.x, e.y, true, 0.5, { onDeath: true });
     if (e.kind === "troop") for (const king of this.entities)
       if (king.card === "skeleton-king" && king.hp > 0) king.souls = Math.min(10, (king.souls ?? 0) + 1);
+    if (e.card === "rune-giant") {
+      for (const ally of this.entities)
+        if (ally.runeSource === e.id) ally.runeSource = ally.runeHits = undefined;
+    }
     this.extraDeath(e);
     if (e.goblinCurseUntil && e.goblinCurseUntil >= this.time)
       this.spawn("goblins", e.team === "blue" ? "red" : "blue", e.x, e.y, true, 0.5, { onDeath: true });
