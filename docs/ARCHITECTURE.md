@@ -46,6 +46,8 @@ Progress and shared replays use compact version 1 JSON. Older indented files sti
 
 ## Rendering & staged asset loading
 
+The renderer indexes entity slots during its existing visual feature pass. Units, projectiles and Inferno beams use the same lookup. A slot is valid only if the current entity still has the requested ID, so compaction and replay seeks cannot revive an old target. IDs above 8191 use a sparse map. The beam pass visits only locked sources. Stage changes share the same three meshes and swap atlas clips.
+
 `Arena` (`src/render/arena.ts`) renders the battlefield with an orthographic Three.js camera, vertex-color batched static diorama geometry, and a shelf-packed single-atlas scenery billboard mesh:
 
 - **Artwork selection** — The floor, scenery and towers load first. `MatchArt` then selects the visible hands, reserves, summoned bodies, riders, shield variants and buildings. The lobby uses the player's deck. Solo and replay use both sides. In peer battles the first snapshot supplies the local hand and queue. Newly visible opposing bodies request their own art. An explicit roster mode supports the synthetic fixtures that can insert any card after setup.

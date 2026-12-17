@@ -69,6 +69,7 @@ import { NativeBatWiggle } from "./bat-wiggle";
 import { NativeBanditFilter } from "./bandit-filter";
 import { NativeBanditTrail } from "./bandit-trail";
 import { NativeColdFilter, NativeColdStructures } from "./cold-filter";
+import { FrameEntities } from "./frame-entities";
 import { NativeInfernoBeams } from "./inferno-beam";
 import { NativeMinerTrails } from "./miner-trails";
 import { NativePoisonFilter } from "./poison-filter";
@@ -126,11 +127,7 @@ export class Arena {
   private units = new Map<number, Visual>();
   private unitArr: (Visual | undefined)[] = [];
   private visualList: Visual[] = [];
-  private entityById = new Map<number, Entity>();
-  private entityArr: (Entity | undefined)[] = [];
-  private entityStamp = new Int32Array(256);
-  private entityGen = 0;
-  private entityHasOverflow = false;
+  private readonly frameEntities = new FrameEntities();
   private camRot = new Float64Array(16);
   private worldVersionSerial = 1;
   private readonly nextWorldVersion = () => ++this.worldVersionSerial;
@@ -1255,7 +1252,6 @@ export class Arena {
     this.requestFrame();
     this.spriteBatcher.clear();
     this.groundBatcher.clear();
-    this.entityById.clear();
     this.deploymentEffects.reset(battle.audioEvents);
     this.launchEffects.reset(battle.audioEvents);
     this.movementEffects.reset();
@@ -1294,9 +1290,7 @@ export class Arena {
     this.units.clear();
     this.unitArr.length = 0;
     this.visualList.length = 0;
-    this.entityArr.length = 0;
-    this.entityById.clear();
-    this.entityHasOverflow = false;
+    this.frameEntities.begin([]);
     this.fallbackModelCount = 0;
     this.renderer.shadowMap.needsUpdate = true;
     for (const p of this.shots.values()) {
@@ -1712,41 +1706,17 @@ export class Arena {
       this.renderer.setRenderTarget(null);
     }
     const dampAlpha = dt > 0 ? 1 - Math.exp(-25 * dt) : 0;
-    if (++this.entityGen === 0x7fffffff) {
-      this.entityStamp.fill(0);
-      this.entityGen = 1;
-    }
-    if (this.entityHasOverflow) {
-      this.entityById.clear();
-      this.entityHasOverflow = false;
-    }
-    const entityGen = this.entityGen;
-    const entityArr = this.entityArr;
-    let entityStamp = this.entityStamp;
+    const frame = this.frameEntities;
+    frame.begin(b.entities);
     let liveTowers = 0;
     let towerMask = 0;
     // Bitmask of active visual features found during this single entity pass:
-    // 1:inferno 2:deploy 4:bats 8:banditDash 16:clone 32:cold 64:poison 128:rage
+    // 2:deploy 4:bats 8:banditDash 16:clone 32:cold 64:poison 128:rage
     // 256:buffedStructure 1024:moveFx 2048:continuousFx
     let entityFlags = 0;
     const entities = b.entities;
     for (let i = 0; i < entities.length; i++) {
-      const entity = entities[i];
-      const eid = entity.id;
-      if ((eid >>> 0) < 8192 && (eid | 0) === eid) {
-        if (eid >= entityStamp.length) {
-          let cap = entityStamp.length;
-          while (cap <= eid) cap *= 2;
-          const next = new Int32Array(Math.min(cap, 8192));
-          next.set(entityStamp);
-          this.entityStamp = entityStamp = next;
-        }
-        entityArr[eid] = entity;
-        entityStamp[eid] = entityGen;
-      } else {
-        this.entityById.set(eid, entity);
-        this.entityHasOverflow = true;
-      }
+      const entity = frame.index(i);
       if (entity.hp <= 0) continue;
       const kind = entity.kind;
       const card = entity.card;
@@ -1757,7 +1727,6 @@ export class Arena {
           (entity.king ? 0 : entity.lane === "left" ? 1 : 2);
         towerMask |= 1 << bit;
       }
-      if (entity.inferno) entityFlags |= 1;
       if (kind === "troop") {
         if (
           !entity.clone &&
@@ -2085,17 +2054,7 @@ export class Arena {
           this.renderer.shadowMap.needsUpdate = true;
         }
       }
-      const tid = e.target;
-      const target =
-        tid === null
-          ? undefined
-          : (tid >>> 0) < entityStamp.length && (tid | 0) === tid
-            ? entityStamp[tid] === entityGen
-              ? entityArr[tid]
-              : undefined
-            : this.entityHasOverflow
-              ? this.entityById.get(tid)
-              : undefined;
+      const target = frame.get(e.target);
       const aim = e.nativeLostAttack === "point" && e.pendingAttack && (!target || target.hp <= 0)
         ? e.pendingAttack.lastPoint : target;
       const landing = v.crossing?.advance(e, b.seed, b.time);
@@ -2111,11 +2070,7 @@ export class Arena {
     if (this.units.size > entities.length) {
       let removedAny = false;
       for (const [id, v] of this.units) {
-        const present =
-          (id >>> 0) < entityStamp.length && (id | 0) === id
-            ? entityStamp[id] === entityGen
-            : this.entityHasOverflow && this.entityById.has(id);
-        if (!present) {
+        if (!frame.get(id)) {
           this.scene.remove(v.object);
           this.disposeObject(v.object);
           v.label?.remove();
@@ -2134,8 +2089,8 @@ export class Arena {
         for (const v of this.units.values()) this.visualList.push(v);
       }
     }
-    if ((entityFlags & 1) !== 0 || this.infernoBeams.hasActive)
-      this.infernoBeams.update(entities, this.camera, b.rulesVersion);
+    if (frame.infernos.length || this.infernoBeams.hasActive)
+      this.infernoBeams.update(frame, this.camera, b.rulesVersion);
     this.minerTrails.update(b.projectiles, this.camera);
     const liveShots = this.liveShots;
     liveShots.clear();
@@ -2171,17 +2126,7 @@ export class Arena {
         this.shots.set(p.id, shot);
         this.scene.add(shot.object);
       }
-      const ptid = p.target;
-      const candidate =
-        ptid === null
-          ? undefined
-          : (ptid >>> 0) < entityStamp.length && (ptid | 0) === ptid
-            ? entityStamp[ptid] === entityGen
-              ? entityArr[ptid]
-              : undefined
-            : this.entityHasOverflow
-              ? this.entityById.get(ptid)
-              : undefined;
+      const candidate = frame.get(p.target);
       const target = candidate && candidate.hp > 0 ? candidate : undefined;
       updateProjectile(shot, p, this.effects, this.camera, target);
       if (p.style === "rocket" && p.speed && this.effects.asset) {
@@ -3146,8 +3091,7 @@ export class Arena {
     this.sceneryTextures.length = 0;
     this.visualList.length = 0;
     this.unitArr.length = 0;
-    this.entityArr.length = 0;
-    this.entityById.clear();
+    this.frameEntities.begin([]);
     this.particles.destroy();
     this.scene.traverse((o) => {
       if (o instanceof T.Mesh && !o.geometry.userData.shared)

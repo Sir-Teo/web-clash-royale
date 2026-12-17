@@ -8,7 +8,7 @@ Siege tests in `tests/ai-siege.test.ts` compare X-Bow and Mortar decisions one t
 
 Landing tests in `tests/landing-targeting.test.ts` compare both teams’ Miner and Goblin Barrel forecasts with the first hit on a tower or Collector. Regular and mirrored attacks must fit the last possible tick and fail the same placement with one tick less. The Miner tests cover a 43-HP King Tower finish, Rocket races and overlapping movement effects during interception.
 
-Rules 95 tests in `tests/hit-responses.test.ts` compare both Inferno cards before and after shield loss, including simultaneous beams and damage from a third party. Two impacts in one tick and another on the next tick check all seven death-spawning cards. A mixed barrel landing checks ID order and Clone and Mirror inheritance.
+Rules 95 tests in `tests/hit-responses.test.ts` compare both Inferno cards before and after shield loss, including simultaneous beams and damage from a third party. Two impacts in one tick and another on the next tick check all seven death-spawning cards. A mixed barrel landing checks ID order and Clone and Mirror inheritance. The browser replay suite uses legal openings to compare both beam stages and the next pulse under rules 94 and 95. Frame tests check slot reuse, large IDs and mesh reuse on shield loss.
 
 Rules 94 tests in `tests/river.test.ts` check both directions of travel, movement across open water and planks, Clone splits, peer delta reconstruction, and AI interception and spell forecasts. They also exercise pre-94 movement and the Battle Ram's bridge route. The same opening deal in `tests/fixtures/river-duel.ts` drives the peer and replay comparison and a browser regression for seeking, changing sides and rewinding mid-jump.
 
@@ -62,7 +62,7 @@ Rules 74 checks in `tests/apk-troop.test.ts` cover all 17 imported bodies, the t
 | --- | --- |
 | `npm run check` | Complete release gate: full isolated Vitest suite (`npm test`), TypeScript strict check (`tsc --noEmit`), Vite production build, offline service-worker manifest and packed artwork validation. |
 | `ARENA_REPLAY_SWEEP=1 npx playwright test tests/browser/replay-seeking.spec.ts` | Seek and resume every supported rules version in both perspectives, ten recordings per battle log. Versions 1–4 use old fixtures, 5 reuses the version 4 commands and later versions generate legal plays. The default run checks the first five and last two versions. |
-| `npm run assets:apk-battle -- "/path/to/package.xapk" --check` | Verify the 22 settings files and their manifests against a local 17.456.261206 package. |
+| `npm run assets:apk-battle -- "/path/to/package.xapk" --check` | Verify the 23 settings files and their manifests against a local 17.456.261206 package. |
 | `npm run assets:apk-sprites -- "/path/to/package.xapk" --check` | Verify the converted Heal Spirit, Furnace and Three Musketeers artwork and source hashes using the [art importer](ASSETS.md#heal-spirit-in-rules-71). |
 | `npm run assets:apk-audio -- "/path/to/package.xapk" --check` | Check the converted [sound bank samples](ASSETS.md#replacement-audio) and both manifests. |
 | `npm run test:fast` | Full Vitest unit & fidelity suite in `--no-isolate` mode (~15–25 s). |

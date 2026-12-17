@@ -1,10 +1,11 @@
 import * as T from "three";
 import { entityProjectileStartHeight, projectileHitHeight } from "../game/battle-core";
-import type { Entity } from "../game/engine";
+import type { FrameEntities } from "./frame-entities";
 import type { EffectLibrary, EffectSprite } from "./effects";
 import infernoTower from "../game/inferno-tower-data.json" with { type: "json" };
 
 interface BeamActor {
+  frame: number;
   target: number;
   stage: 0 | 1 | 2;
   beam: EffectSprite;
@@ -22,7 +23,7 @@ const tmpInvQuat = new T.Quaternion();
 /** Original three-stage SWF beam, muzzle and target impact follow the live lock. */
 export class NativeInfernoBeams {
   private actors = new Map<number, BeamActor>();
-  private activeIds = new Set<number>();
+  private frame = 0;
 
   constructor(private scene: T.Scene, private effects: EffectLibrary) {}
 
@@ -39,44 +40,43 @@ export class NativeInfernoBeams {
     }));
   }
 
-  update(entities: readonly Entity[], camera: T.Camera, version?: number) {
-    const active = this.activeIds;
-    active.clear();
+  update(frame: FrameEntities, camera: T.Camera, version?: number) {
+    const stamp = ++this.frame;
+    let active = 0;
     let invReady = false;
-    for (let i = 0; i < entities.length; i++) {
-      const entity = entities[i];
-      const lock = entity.inferno;
-      if (!lock || entity.hp <= 0) continue;
+    const sources = frame.infernos;
+    for (let i = 0; i < sources.length; i++) {
+      const entity = sources[i];
+      const lock = entity.inferno!;
       const tower = entity.card === "inferno-tower";
       if (entity.card !== "inferno-dragon" && !tower) continue;
-      let target: Entity | undefined;
-      for (let j = 0; j < entities.length; j++) {
-        const candidate = entities[j];
-        if (candidate.id === lock.target && candidate.hp > 0) {
-          target = candidate;
-          break;
+      const target = frame.get(lock.target);
+      if (!target || target.hp <= 0) continue;
+      let actor = this.actors.get(entity.id);
+      if (!actor || actor.stage !== lock.stage) {
+        const beamName = tower ? infernoTower.beamArt[lock.stage] : BEAMS[lock.stage];
+        const muzzleName = tower ? infernoTower.muzzleArt[lock.stage]
+          : lock.stage === 2 ? "inferno_shoot_st2" : "inferno_shoot";
+        if (!actor) {
+          const beam = this.effects.make(beamName);
+          const muzzle = this.effects.make(muzzleName);
+          const hit = this.effects.make("inferno_hit_lines");
+          if (!beam || !muzzle || !hit) continue;
+          actor = { frame: stamp, target: lock.target, stage: lock.stage, beam, muzzle, hit };
+          this.actors.set(entity.id, actor);
+          this.scene.add(beam.mesh, muzzle.mesh, hit.mesh);
+        } else {
+          // All stages use the same atlas and materials. Animation selects
+          // the new geometry below, including when a shield resets the beam.
+          const clips = this.effects.asset?.data.clips;
+          if (!clips?.[beamName] || !clips[muzzleName]) continue;
+          actor.stage = lock.stage;
+          actor.beam.name = beamName;
+          actor.muzzle.name = muzzleName;
         }
       }
-      if (!target) continue;
-      let actor = this.actors.get(entity.id);
-      if (actor && actor.stage !== lock.stage) {
-        this.release(actor);
-        this.actors.delete(entity.id);
-        actor = undefined;
-      }
-      if (!actor) {
-        const beam = this.effects.make(tower
-          ? infernoTower.beamArt[lock.stage] : BEAMS[lock.stage]);
-        const muzzle = this.effects.make(tower
-          ? infernoTower.muzzleArt[lock.stage]
-          : lock.stage === 2 ? "inferno_shoot_st2" : "inferno_shoot");
-        const hit = this.effects.make("inferno_hit_lines");
-        if (!beam || !muzzle || !hit) continue;
-        actor = { target: lock.target, stage: lock.stage, beam, muzzle, hit };
-        this.actors.set(entity.id, actor);
-        this.scene.add(beam.mesh, muzzle.mesh, hit.mesh);
-      }
-      active.add(entity.id);
+      actor.frame = stamp;
+      active++;
       actor.target = lock.target;
       if (!invReady) {
         tmpInvQuat.copy(camera.quaternion).invert();
@@ -111,9 +111,9 @@ export class NativeInfernoBeams {
       this.effects.animate(actor.muzzle, lock.elapsed, true);
       this.effects.animate(actor.hit, lock.elapsed, true);
     }
-    if (this.actors.size > active.size) {
+    if (this.actors.size > active) {
       for (const [id, actor] of this.actors)
-        if (!active.has(id)) {
+        if (actor.frame !== stamp) {
           this.release(actor);
           this.actors.delete(id);
         }

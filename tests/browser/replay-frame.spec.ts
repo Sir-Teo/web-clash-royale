@@ -334,3 +334,41 @@ test("Ramp Up keeps each draw's original sweep through seeks and a shared deadli
   await seek.fill("90.1");
   await expect.poll(sweeps).toEqual(["156deg", "312deg"]);
 });
+
+for (const [card, seed, tick, base, charged] of [
+  ["inferno-tower", 1, 116, "inferno_beam", "inferno_beam_stage2"],
+  ["inferno-dragon", 36, 144, "inferno_dragon_beam", "inferno_dragon_beam1"],
+] as const) {
+  for (const version of [94, 95] as const) {
+    test(`${card} renders shield loss and the next pulse under rules ${version}`, async ({ page }, info) => {
+      const deck: Replay["deck"] = [
+        "inferno-tower", "inferno-dragon", "dark-prince", "golem", "fireball", "musketeer", "bats", "knight",
+      ];
+      const game = new rules.Battle({ ai: false, seed, deck, enemyDeck: deck });
+      expect(game.play("blue", game.players.blue.hand.indexOf(card), 9, 19).ok).toBe(true);
+      expect(game.play("red", game.players.red.hand.indexOf("dark-prince"), 9, 11).ok).toBe(true);
+      const prince = game.entities.at(-1)!;
+      while (game.tick < tick - 1) game.step();
+      expect(prince.shield).toBeGreaterThan(0);
+      game.step();
+      expect(prince.shield).toBe(0);
+      const hp = prince.hp;
+      while (game.tick < 200) game.step();
+      await openReplay(page, "blue", { ...game.exportReplay(), version });
+      const check = async (time: number, health: number) => {
+        await page.locator("#replay-seek").fill(String(time / 2));
+        await expect.poll(async () => {
+          const { units, infernoBeams, rulesVersion } = await state(page);
+          return [rulesVersion, units.find((e: { card: string }) => e.card === "dark-prince")?.hp,
+            infernoBeams[0]?.beam];
+        }).toEqual([version, health, version === 94 ? charged : base]);
+      };
+      await check(tick, hp);
+      const pulse = card === "inferno-tower" ? [158, 43] : [120, 35];
+      await check(tick + 12, hp - pulse[version - 94]);
+      await page.locator("#replay-side").click();
+      await check(tick, hp);
+      await page.screenshot({ path: info.outputPath(`${card}-shield-${version}.png`) });
+    });
+  }
+}
