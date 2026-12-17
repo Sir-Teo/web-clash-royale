@@ -40,6 +40,12 @@ This document summarizes the performance architecture across simulation, AI, net
 
 ## Verified benchmarks
 
+### Deployment layouts
+
+Commit `23bb02e0` shares relative offsets across placements. Simulation, AI and previews get fresh points and apply arena and territory bounds in one pass. Comparing with `cf8ec81d` produced identical positions for 727,272 combinations of 74 cards, 91 rules versions, nine arena positions, both teams, both view orientations and three bounds settings.
+
+Use `--deployment` to time 30,000 layouts cycling cards, teams, views, points and bounds. On Node 24.24.0, the median of 27 samples after six warm-ups fell from 9.314 ms to 3.602 ms. The complete position hashes matched. The benchmark isolates layout computation and excludes rendering and networking.
+
 ### Target selection
 
 Commit `6182508a` removes both dense tie buffers and the sort. Ambiguous near-ties use roster order to preserve the original scoring semantics. In alternating Node 24.24.0 runs on 126 entities, 300 forced retarget ticks took 5.484 ms before and 5.283 ms after (121 pairs following 30 warm-ups). The median paired change was −3.72%. The unchanged collision-only control varied from 1.758 to 1.801 ms (+2.60%). Across nine pairs of 17 full matches the paired median difference was −0.05%. Checksums matched in all scenarios. These timings support a narrower improvement in target selection, with no measurable full-match speedup.
@@ -287,6 +293,8 @@ Battle Ram, Sparky and Valkyrie share byte-identical sheets with the effects lib
 node scripts/profile-engine.mjs                  # 120-unit retarget churn + SHA-256 hash
 node scripts/profile-engine.mjs --collisions     # 126-unit separation + distance call count
 node scripts/profile-engine.mjs --projectiles    # 4,096 rolling projectile forecasts + packet hash
+node scripts/profile-engine.mjs --deployment     # 30,000 placements + coordinate hash
+node scripts/profile-engine.mjs --deployment --reference=cf8ec81d
 node scripts/profile-engine.mjs --matches        # Seeded complete AI matches + SHA-256 state hash
 node scripts/profile-engine.mjs --matches --reference=8734da5
 node scripts/profile-sprite-geometry.mjs         # Full 53,821-frame Float32 golden hash audit

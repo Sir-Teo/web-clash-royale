@@ -4,11 +4,13 @@ import { execFileSync } from "node:child_process";
 import { relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const collisionsOnly = process.argv.includes("--collisions");
-const fullMatches = process.argv.includes("--matches");
-const projectilesOnly = process.argv.includes("--projectiles");
-if ([collisionsOnly, fullMatches, projectilesOnly].filter(Boolean).length > 1)
-  throw new Error("Choose one of --collisions, --matches or --projectiles");
+const modes = ["collisions", "matches", "projectiles", "deployment"];
+const selected = modes.filter(mode => process.argv.includes("--" + mode));
+if (selected.length > 1)
+  throw new Error("Choose just one of " + modes.map(mode => "--" + mode).join(", "));
+const mode = selected[0] ?? "battle";
+const collisionsOnly = mode === "collisions";
+const fullMatches = mode === "matches";
 const reference = process.argv
   .find((arg) => arg.startsWith("--reference="))
   ?.slice(12);
@@ -20,9 +22,11 @@ const digest = (battle) =>
 
 const output = await build({
   stdin: {
-    contents: projectilesOnly
+    contents: mode === "projectiles"
       ? 'export { projectileDamagePackets } from "./src/game/projectile-impacts";'
-      : `
+      : mode === "deployment"
+        ? 'export { deploymentPositions } from "./src/game/deployment"; export { CARDS } from "./src/game/cards";'
+        : `
       export { Battle } from "./src/game/engine";
       export { CARD_MAP } from "./src/game/cards";
       export { SOLO_OPPONENTS } from "./src/game/opponents";
@@ -57,7 +61,7 @@ const output = await build({
     : {}),
 });
 const source = Buffer.from(output.outputFiles[0].contents).toString("base64");
-const { Battle, CARD_MAP, SOLO_OPPONENTS, projectileDamagePackets } =
+const { Battle, CARD_MAP, SOLO_OPPONENTS, projectileDamagePackets, CARDS, deploymentPositions } =
   await import(`data:text/javascript;base64,${source}`);
 
 function makeBattle() {
@@ -257,7 +261,41 @@ function projectileProfile() {
     },
   };
 }
-const profile = projectilesOnly ? projectileProfile() : null;
+function deploymentProfile() {
+  const ids = CARDS.map(card => card.id);
+  const layouts = 30000;
+  function sweep(hash) {
+    let total = 0;
+    for (let i = 0; i < layouts; i++) {
+      const pass = Math.floor(i / ids.length);
+      const points = deploymentPositions(
+        ids[i % ids.length],
+        { x: (i % 89) / 5, y: (i % 113) / 4 },
+        pass & 1 ? "red" : "blue",
+        undefined, undefined,
+        pass & 2 ? true : undefined,
+        pass & 4 ? [16.2, 31.4] : undefined,
+      );
+      if (hash) hash.update(JSON.stringify(points));
+      for (const point of points) total += point.x * point.y;
+    }
+    return total;
+  }
+  const hash = createHash("sha256");
+  const expected = sweep(hash);
+  return {
+    info: { cards: ids.length, layouts, positionsSha256: hash.digest("hex") },
+    run() {
+      const start = performance.now();
+      const total = sweep();
+      const elapsed = performance.now() - start;
+      if (total !== expected) throw new Error("Deployment positions changed during benchmark");
+      return { ms: Number(elapsed.toFixed(3)) };
+    },
+  };
+}
+const profile = mode === "deployment" ? deploymentProfile()
+  : mode === "projectiles" ? projectileProfile() : null;
 const run = profile?.run ?? (fullMatches ? measureMatches : () => measure(300));
 const warmups = profile ? 6 : 3;
 for (let i = 0; i < warmups; i++) run();
@@ -265,13 +303,7 @@ const samples = Array.from({ length: profile ? 27 : 9 }, run);
 console.log(
   JSON.stringify(
     {
-      mode: profile
-        ? "projectiles"
-        : fullMatches
-          ? "matches"
-          : collisionsOnly
-            ? "collisions"
-            : "battle",
+      mode,
       source: reference ?? "worktree",
       ...(profile?.info ?? (fullMatches ? {} : { steps: 300 })),
       samples,
