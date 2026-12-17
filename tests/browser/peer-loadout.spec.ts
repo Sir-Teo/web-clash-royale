@@ -1,6 +1,6 @@
+import { launchPeerBrowser } from "./peer-browser";
 import {
   test,
-  chromium,
   expect as baseExpect,
   type Page,
 } from "@playwright/test";
@@ -96,19 +96,7 @@ for (const reverse of [false, true])
       "The reverse WebKit role runs in the WebKit project.",
     );
     test.setTimeout(240000);
-    const counterpart =
-      browserName === "webkit"
-        ? await chromium.launch({
-            args: [
-              "--enable-webgl",
-              "--use-gl=angle",
-              "--use-angle=swiftshader",
-              "--enable-unsafe-swiftshader",
-              // Container WebKit cannot resolve Chromium's masked local ICE names.
-              "--disable-features=WebRtcHideLocalIpsWithMdns",
-            ],
-          })
-        : undefined;
+    const counterpart = await launchPeerBrowser(browserName);
     const context = await (counterpart ?? browser).newContext({
       ...info.project.use,
       baseURL,

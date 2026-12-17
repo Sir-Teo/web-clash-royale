@@ -1,9 +1,8 @@
+import { launchPeerBrowser } from "./peer-browser";
 import { expectedEffects } from "./native-assets";
 import {
   test,
   expect as baseExpect,
-  webkit,
-  chromium,
   devices,
   type Page,
 } from "@playwright/test";
@@ -113,22 +112,7 @@ test("static browsers exchange invites, fight, pause together and replay without
   baseURL,
 }, info) => {
   test.setTimeout(360000);
-  const crossBrowser =
-    process.env.ARENA_CROSS_BROWSER === "1"
-      ? await (browserName === "webkit" ? chromium : webkit).launch({
-          args:
-            browserName === "webkit"
-              ? [
-                  "--enable-webgl",
-                  "--use-gl=angle",
-                  "--use-angle=swiftshader",
-                  "--enable-unsafe-swiftshader",
-                  // Container WebKit cannot resolve masked local ICE names.
-                  "--disable-features=WebRtcHideLocalIpsWithMdns",
-                ]
-              : [],
-        })
-      : undefined;
+  const crossBrowser = await launchPeerBrowser(browserName);
   const context = await (crossBrowser ?? browser).newContext({
     ...info.project.use,
     ...(crossBrowser ? devices["iPhone 13"] : {}),

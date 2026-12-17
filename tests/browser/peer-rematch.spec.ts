@@ -1,6 +1,6 @@
+import { launchPeerBrowser } from "./peer-browser";
 import {
   test,
-  chromium,
   expect as baseExpect,
   type Page,
 } from "@playwright/test";
@@ -104,19 +104,7 @@ for (const reverse of [false, true])
       "Reverse host role runs in WebKit",
     );
     test.setTimeout(300000);
-    const counterpart =
-      browserName === "webkit"
-        ? await chromium.launch({
-            args: [
-              "--enable-webgl",
-              "--use-gl=angle",
-              "--use-angle=swiftshader",
-              "--enable-unsafe-swiftshader",
-              // WebKit in the test container cannot resolve Chromium's mDNS candidates.
-              "--disable-features=WebRtcHideLocalIpsWithMdns",
-            ],
-          })
-        : undefined;
+    const counterpart = await launchPeerBrowser(browserName);
     const context = await (counterpart ?? browser).newContext({
       ...info.project.use,
       baseURL,
