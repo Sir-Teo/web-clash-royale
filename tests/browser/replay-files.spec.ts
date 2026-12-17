@@ -363,7 +363,14 @@ test("shared replay keeps long names, deck controls and keyboard focus usable af
   await page.locator("#battle-code-back").press("Enter");
   await expect(share).toBeFocused();
   expect(await dialog.evaluate((element) => element.scrollTop)).toBe(scroll);
-  expect((await capture("after-code")).equals(reference)).toBe(true);
+  const restored = await capture("after-code");
+  expect(restored.length).toBe(reference.length);
+  // Chromium rounds translucent edges by one level when rebuilding the layer.
+  const maxDifference = restored.reduce(
+    (max, value, i) => Math.max(max, Math.abs(value - reference[i])),
+    0,
+  );
+  expect(maxDifference).toBeLessThanOrEqual(1);
   for (const viewport of [narrow, { width: 601, height: 320 }, wide]) {
     await page.setViewportSize(viewport);
     const names = dialog.locator(".shared-replay-names");
