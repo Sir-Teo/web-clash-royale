@@ -1273,7 +1273,7 @@ export class Battle {
     this.players[team].elixir -= cost;
     actor.abilityUses = (actor.abilityUses ?? 0) + 1;
     actor.abilityReady = this.time + 3;
-    this.actions.push({ team, card, tick: this.tick, x: actor.x, y: actor.y, ability: true });
+    this.actions.push({ team, card, tick: this.tick, x: clamp(actor.x, 0.5, 17.5), y: clamp(actor.y, 0.7, 31.3), ability: true });
     this.emit("spell", team, actor.x, actor.y, card, cost);
     const forward = team === "blue" ? -1 : 1;
     switch (card) {
@@ -3777,11 +3777,11 @@ export class Battle {
       )
         advanceAnimationClock(e, now, rulesVersion);
       const hitSpeed =
-        !raged && !slowed
+        (!raged && !slowed
           ? 1
           : isInferno && !e.nativeAttackClock && rulesVersion >= 23
             ? nativeAttackRate(raged, slowed, rulesVersion)
-            : attackClockRate(e, raged, slowed, rulesVersion) *
+            : attackClockRate(e, raged, slowed, rulesVersion)) *
               (e.card === "archer-queen" && (e.invisibleUntil ?? 0) > this.time ? 3.8 : 1);
       const nextStun = e.stun > 0 ? Math.max(0, e.stun - STEP) : e.stun;
       const paused = nextStun > 0 && canPauseAttack(e);
@@ -3866,7 +3866,7 @@ export class Battle {
           this.cancelAttack(e);
         continue;
       }
-      if (e.card === "royal-ghost" && e.attack <= 0 && !e.pendingAttack)
+      if (e.card === "royal-ghost" && (e.specialAt ?? 0) <= this.time && !e.pendingAttack)
         e.invisibleUntil = 1e6;
       if (e.linkUntil && e.linkUntil > this.time && e.linkAt! <= this.time) {
         e.linkAt! += 0.5;
@@ -4467,7 +4467,10 @@ export class Battle {
       else this.releaseProjectileAttack(e, undefined, aim, damage);
       return;
     }
-    if (e.card === "royal-ghost") e.invisibleUntil = this.time;
+    if (e.card === "royal-ghost") {
+      e.invisibleUntil = this.time;
+      e.specialAt = this.time + 2;
+    }
     if (e.card === "hunter" || e.card === "magic-archer" || e.card === "firecracker") {
       if (e.card === "hunter") this.fanAttack(e, target, damage, 10, 6.5, 0.3);
       if (e.card === "magic-archer") this.fanAttack(e, target, damage, 1, 11, 0.25);
@@ -5235,7 +5238,6 @@ export class Battle {
     switch (e.card) {
       case "goblin-cage": split("goblin-brawler", 1, 0); break;
       case "goblin-drill": split("goblins", 2, 0.5); break;
-      case "cannon-cart": split("broken-cannon", 1, 0, 0); break;
       case "goblin-giant": split("spear-goblins", 2, 0.5, 0.7); break;
       case "skeleton-barrel":
         this.extraBlast(e, 163, 2, 0.5);
@@ -5286,6 +5288,14 @@ export class Battle {
       return;
     }
     e.hp -= amount;
+    // MovingCannon changes data at 50%. Preserve identity, damage and incoming shots.
+    if (e.card === "cannon-cart" && e.hp > 0 && e.hp <= e.maxHp / 2) {
+      e.card = "broken-cannon";
+      e.kind = "building";
+      e.speed = 0;
+      e.lifetime = this.cards[e.card].lifetime;
+      resetMovement(e);
+    }
     if (e.king) this.activateKing(e);
     if (e.hp > 0) return;
     e.hp = 0;

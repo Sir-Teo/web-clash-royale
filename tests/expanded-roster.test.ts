@@ -28,7 +28,7 @@ it.each([
   ["goblin-cage", "goblin-brawler", 1], ["skeleton-barrel", "skeletons", 7],
   ["goblin-giant", "spear-goblins", 2], ["suspicious-bush", "bush-goblin", 2],
   ["goblin-drill", "goblins", 2], ["elixir-golem", "elixir-golem2", 2],
-  ["phoenix", "phoenix-egg", 1], ["cannon-cart", "broken-cannon", 1],
+  ["phoenix", "phoenix-egg", 1],
 ] as const)("%s releases its children when destroyed", (id, child, count) => {
   const battle = new Battle({ ai: false, seed: 5 });
   battle.players.blue.elixir = 10;
@@ -98,4 +98,17 @@ it.each(["archer-queen", "monk", "little-prince", "skeleton-king", "goblinstein"
   while (replay.tick < b.tick) replay.step();
   expect(replay.actions).toEqual(b.actions);
   expect(replay.entities).toEqual(b.entities);
+});
+
+it("Cannon Cart changes in place at half health without a second health pool", () => {
+  const b = new Battle({ ai: false, seed: 5 });
+  b.players.blue.elixir = 10;
+  b.play("blue", stageCard(b, "blue", "cannon-cart"), 4, 22);
+  const cart = b.entities.find(e => e.card === "cannon-cart")!;
+  (b as any).hurt(cart, cart.maxHp / 2 - 1);
+  expect(cart.kind).toBe("troop");
+  (b as any).hurt(cart, 2);
+  expect(cart).toMatchObject({kind:"building", card:"broken-cannon", hp:cart.maxHp/2 - 1, speed:0, lifetime:30});
+  for (let i=0;i<510;i++) b.step();
+  expect(b.entities.some(e=>e.id===cart.id)).toBe(false);
 });
