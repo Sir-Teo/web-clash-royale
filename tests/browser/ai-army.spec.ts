@@ -124,16 +124,16 @@ for (const scenario of [
         await advance();
       const hit = await state(),
         impact = hit.armyHits.find((e: any) => e.card === card);
+      // Mirror scales the base 80 damage to level 12 (281%) before rounding.
+      const damage = scenario === "mirror" ? 224 : CARD_MAP[card].damage;
       expect(impact).toMatchObject({
         x: target.x,
         y: target.y,
-        value: CARD_MAP[card].damage,
+        value: damage,
       });
       const damaged = hit.enemyCrowns.find((e: any) => e.id === target.id);
       expect(damaged).toBeDefined();
-      expect(target.hp - damaged.hp).toBeGreaterThanOrEqual(
-        CARD_MAP[card].damage,
-      );
+      expect(target.hp - damaged.hp).toBeGreaterThanOrEqual(damage);
       expect(
         hit.armyBodies.some(
           (e: any) => e.card === card && e.native && e.target === target.id,
