@@ -20,7 +20,7 @@ import { chargeRange, chargedAttackDamage, ramBreakup, resetMovement } from "./c
 import { advanceMovement } from "./movement";
 import { deal, cycle } from "./hand";
 import { isPlayableCard, validDeck } from "./playable-cards";
-import { captureReplayState, clonePoison } from "./replay-checkpoint";
+import { captureReplayState, clonePoison, type CheckpointLog } from "./replay-checkpoint";
 import { cardsForRules, CARD_MAP, LEGACY_CARD_SPLASH, STARTER_DECK } from "./cards";
 import { replayEntity } from "./replay-entities";
 import type { CardId } from "./cards";
@@ -2259,7 +2259,7 @@ export class Battle {
       );
     }
   }
-  captureReplayCheckpoint(): () => void {
+  captureReplayCheckpoint(log?: CheckpointLog): () => void {
     if (!this.replayActions || this.stepActive)
       throw new Error("Replay checkpoints require a canonical battle between steps.");
     // Keep the command/event cursors and RNG with the board. Step indexes are
@@ -2278,7 +2278,7 @@ export class Battle {
       randomState: this.randomState,
       nextId: this.nextId,
       replayIndex: this.replayIndex,
-    });
+    }, log);
   }
   step() {
     if (this.winner) return;

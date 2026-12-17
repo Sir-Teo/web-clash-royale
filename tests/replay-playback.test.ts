@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
+import type { CheckpointLog } from "../src/game/replay-checkpoint";
 import { Battle, type Replay } from "../src/game/engine";
 import { CARD_MAP } from "../src/game/cards";
 import { createReplayPlayback } from "../src/replay-playback";
@@ -30,6 +31,39 @@ const fixtures = [
 fixtures.push({ ...fixtures[3], version: 5 });
 
 describe("canonical replay seeking", () => {
+  it("shares overlapping history entries while each restored window stays writable", () => {
+    const replay = fixtures[1];
+    const b = new Battle({ replay });
+    const log: CheckpointLog = { actions: [], audioEvents: [], events: [] };
+    const keys = ["events", "audioEvents", "actions"] as const;
+    const snapshots = [];
+    for (let tick = 0; tick <= replay.duration && !b.winner; tick += 60) {
+      while (b.tick < tick && !b.winner) b.step();
+      snapshots.push({
+        restore: b.captureReplayCheckpoint(log),
+        actions: b.actions.slice(),
+        audioEvents: b.audioEvents.slice(),
+        events: b.events.slice(),
+      });
+    }
+    for (const key of keys) {
+      const entries = snapshots.flatMap(s => s[key] as unknown[]);
+      const unique = new Set(entries);
+      expect(unique.size).toBeGreaterThan(0);
+      expect(log[key].length).toBe(unique.size);
+      expect(log[key].length).toBeLessThan(entries.length);
+    }
+    for (const saved of snapshots.reverse()) {
+      saved.restore();
+      for (const key of keys) {
+        expect(b[key]).toEqual(saved[key]);
+        b[key].length = 0;
+      }
+      saved.restore();
+      for (const key of keys) expect(b[key]).toEqual(saved[key]);
+    }
+  });
+
   it("reuses current-rules checkpoints across rewinds, resumption and side changes", () => {
     const live = new Battle({ seed: 7251 });
     while (live.tick < 2400 && !live.winner) live.step();

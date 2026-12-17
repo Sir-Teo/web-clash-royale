@@ -104,10 +104,22 @@ export function cloneAreas(list: readonly AreaEffect[]): AreaEffect[] {
   return out;
 }
 
-/** History entries are append-only; only their arrays need private copies. */
+/** One append-only log per replay timeline. Events and audio are sliding
+ * windows, while commands grow from the start of the recording. */
+export type CheckpointLog = { [K in keyof ReplayHistory]: unknown[] };
+
+function appendWindow(log: unknown[], entries: readonly unknown[]) {
+  // Only reuse the same objects. After a rewind the events may have been
+  // regenerated with matching IDs, in which case save the whole new window.
+  const start = log.length ? entries.lastIndexOf(log[log.length - 1]) + 1 : 0;
+  for (let i = start; i < entries.length; i++) log.push(entries[i]);
+  return log.length - entries.length;
+}
+
 export function captureReplayState(
   battle: ReplayHistory,
   mutable: ReplayMutableState,
+  log: CheckpointLog = { events: [], audioEvents: [], actions: [] },
 ) {
   const tick = mutable.tick;
   const entities = cloneEntities(mutable.entities);
@@ -123,9 +135,9 @@ export function captureReplayState(
   const randomState = mutable.randomState;
   const nextId = mutable.nextId;
   const replayIndex = mutable.replayIndex;
-  const events = battle.events.slice();
-  const audioEvents = battle.audioEvents.slice();
-  const actions = battle.actions.slice();
+  const eventStart = appendWindow(log.events, battle.events), eventEnd = log.events.length;
+  const audioStart = appendWindow(log.audioEvents, battle.audioEvents), audioEnd = log.audioEvents.length;
+  const actionStart = appendWindow(log.actions, battle.actions), actionEnd = log.actions.length;
   const target = battle as ReplayHistory & ReplayMutableState;
   return () => {
     target.tick = tick;
@@ -144,9 +156,9 @@ export function captureReplayState(
     target.randomState = randomState;
     target.nextId = nextId;
     target.replayIndex = replayIndex;
-    target.events = events.slice();
-    target.audioEvents = audioEvents.slice();
-    target.actions = actions.slice();
+    target.events = log.events.slice(eventStart, eventEnd);
+    target.audioEvents = log.audioEvents.slice(audioStart, audioEnd);
+    target.actions = log.actions.slice(actionStart, actionEnd);
   };
 }
 

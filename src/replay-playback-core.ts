@@ -1,3 +1,4 @@
+import type { CheckpointLog } from "./game/replay-checkpoint";
 import type { Battle, EngineOptions, Replay } from "./game/battle-core";
 import { applySnapshot, snapshot } from "./network/perspective";
 
@@ -24,6 +25,7 @@ function createRedView(replay: Replay, createBattle: CreateBattle) {
 /** Retain canonical checkpoints only for the open recording, independent of view. */
 export class ReplayTimeline {
   readonly source: Battle;
+  private readonly log: CheckpointLog = { events: [], audioEvents: [], actions: [] };
   private readonly checkpoints: (() => void)[];
   private redView?: Battle;
   private redViewTick = -1;
@@ -35,14 +37,14 @@ export class ReplayTimeline {
     private readonly createBattle: CreateBattle,
   ) {
     this.source = createBattle({ replay });
-    this.checkpoints = [this.source.captureReplayCheckpoint()];
+    this.checkpoints = [this.source.captureReplayCheckpoint(this.log)];
   }
 
   step() {
     const source = this.source;
     source.step();
     if (source.tick === this.checkpoints.length * CHECKPOINT_TICKS)
-      this.checkpoints.push(source.captureReplayCheckpoint());
+      this.checkpoints.push(source.captureReplayCheckpoint(this.log));
   }
 
   seek(tick: number) {
