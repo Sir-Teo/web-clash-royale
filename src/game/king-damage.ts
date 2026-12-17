@@ -1,5 +1,6 @@
+import { proposedTornado } from "./tornado-clock";
 import { freezeDamage } from "./freeze";
-import { STRIKE_RULES, CURRENT_RULES, POISON_RULES } from "./match-pacing";
+import { STRIKE_RULES, CURRENT_RULES, POISON_RULES, TORNADO_RULES } from "./match-pacing";
 import { cardsForRules, type CardId } from "./cards";
 import { directHit, directSpellDuration, directWaves, waveGap } from "./direct-spells";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
@@ -87,7 +88,7 @@ export function launchedKingDeadline(
     const a = areas[i];
     if (a.team !== team && a.remaining > 0) {
       if (a.card === "lightning") hasEnemyLightning = true;
-      else if (a.card === "poison" || (a.card === "freeze" && a.nativeStrikes && !a.struck)) hasEnemyArea = true;
+      else if (a.nativeTornado || a.card === "poison" || (a.card === "freeze" && a.nativeStrikes && !a.struck)) hasEnemyArea = true;
     }
   }
   if (projectiles.length === 0 && !hasEnemyLightning && !hasEnemyArea)
@@ -209,6 +210,16 @@ export function towerDamageForecast(
         radius + target.radius
       )
         return baseline;
+      if (card === "tornado") {
+        if (version < TORNADO_RULES) return baseline;
+        let result = cache.get(card);
+        if (!result) {
+          const hits = areaDamagePackets(target, [...areas, proposedTornado(team, point, version)]);
+          result = [...shots, ...currentLightning, ...hits];
+          cache.set(card, result);
+        }
+        return result;
+      }
       if (card === "freeze") {
         if (version < STRIKE_RULES) return baseline;
         let result = cache.get(card);

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Battle, STEP } from "../src/game/engine";
-import { CARD_MAP, STARTER_DECK } from "../src/game/cards";
+import { CARD_MAP, cardsForRules, STARTER_DECK } from "../src/game/cards";
 import rules from "../src/game/tornado-data.json";
 import effects from "../src/render/destruction-data.json";
 import audio from "../src/game/combat-audio-data.json";
@@ -50,7 +50,7 @@ describe("native Tornado spell", () => {
       hitsAir: true,
       affectsBuildings: false,
     });
-    expect(CARD_MAP.tornado).toMatchObject({
+    expect(cardsForRules(83).tornado).toMatchObject({
       cost: 3,
       kind: "spell",
       rarity: "Epic",
@@ -76,7 +76,7 @@ describe("native Tornado spell", () => {
     expect(destructionPlan("tornado", 4)).toHaveLength(257);
   });
 
-  it("pulls enemy troops on ground and in air, damages on half-second beats, and ignores buildings", () => {
+  it("pulls enemy troops on ground and in air, damages buildings without moving them", () => {
     const match = battle();
     const tower = match.entities.find(
       (e) => e.team === "red" && e.kind === "tower" && e.lane === "left",
@@ -114,17 +114,20 @@ describe("native Tornado spell", () => {
     expect(match.areas[0]).toMatchObject({
       card: "tornado",
       radius: 5.5,
-      duration: 3.05,
+      duration: 1.05,
     });
-    for (let i = 0; i < 15; i++) match.step();
-    expect(giant.y).toBeGreaterThan(12);
-    expect(minion.y).toBeGreaterThan(12);
+    match.step();
     expect(giant.hp).toBe(giant.maxHp);
     match.step();
+    expect(giant.y).toBeGreaterThan(12);
+    expect(minion.y).toBeGreaterThan(12);
     expect(giant.hp).toBe(giant.maxHp - CARD_MAP.tornado.damage);
-    expect(cannon.hp).toBe(cannon.maxHp);
+    expect(cannon.hp).toBe(cannon.maxHp - 84);
+    expect(cannon.y).toBe(12);
     expect(tower.hp).toBe(towerHp);
-    for (let i = 0; i < 85; i++) match.step();
+    for (let i = 2; i < 32; i++) match.step();
+    expect(cannon.hp).toBe(cannon.maxHp - 168);
+    expect(giant.hp).toBe(giant.maxHp - 168);
     expect(match.areas).toHaveLength(0);
   });
 

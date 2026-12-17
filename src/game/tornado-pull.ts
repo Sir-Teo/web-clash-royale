@@ -7,6 +7,7 @@ import { pendingAttackInRange } from "./pending-range";
 import { beginSquadAttack, COMBAT_STEP, rageIncludes } from "./combat";
 import { freezeTargetWasHit } from "./freeze";
 import type { AreaEffect, Entity, Point } from "./engine";
+import { proposedTornado, pullDue, tornadoRules } from "./tornado-clock";
 import tornado from "./tornado-data.json" with { type: "json" };
 import { rageForRules } from "./rage";
 import { advanceAreaClock, fieldSlowDuration } from "./area-clock";
@@ -19,14 +20,16 @@ const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export function tornadoPull(
   body: Point & { speed: number },
   center: Point,
+  native = true,
 ): Point | undefined {
   const dx = center.x - body.x,
     dy = center.y - body.y;
   const gap = Math.hypot(dx, dy);
   if (!(gap > 0.001)) return;
+  const rules = native ? tornadoRules : tornado;
   const travel = Math.min(
     gap,
-    body.speed * tornado.attractPercentage * tornado.areaHitInterval,
+    body.speed * rules.attractPercentage * rules.areaHitInterval,
   );
   return {
     x: clamp(body.x + (dx / gap) * travel, 0.5, 17.5),
@@ -120,16 +123,13 @@ export function projectAreaFrames(
         const hit = fixed || controlHits(body, position, cloud);
         if (!fixed && cloud.freezeOnCast && !cloud.struck) cloud.struck = hit ? [body.id] : [];
         if (hit) stun = Math.max(stun, COMBAT_STEP * 2);
-      } else if (cloud.duration - cloud.remaining + 1e-8 >= (cloud.hitAt ?? 0)) {
-        if (cloud.card === "rage") {
-          cloud.hitAt = (cloud.hitAt ?? 0) + rage.areaHitInterval;
-          if (fixed || controlHits(body, position, cloud))
-            boost = Math.max(boost, Math.min(rage.buffDuration, cloud.remaining));
-        } else if (cloud.card === "tornado") {
-          cloud.hitAt = (cloud.hitAt ?? 0) + tornado.areaHitInterval;
-          if (canPull && cloud.team !== body.team && distance(position, cloud) < cloud.radius + body.radius)
-            position = tornadoPull({ ...position, speed: body.speed }, cloud) ?? position;
-        }
+      } else if (cloud.card === "rage" && cloud.duration - cloud.remaining + 1e-8 >= (cloud.hitAt ?? 0)) {
+        cloud.hitAt = (cloud.hitAt ?? 0) + rage.areaHitInterval;
+        if (fixed || controlHits(body, position, cloud))
+          boost = Math.max(boost, Math.min(rage.buffDuration, cloud.remaining));
+      } else if (cloud.card === "tornado" && pullDue(cloud, cloud.duration - cloud.remaining)) {
+        if (canPull && cloud.team !== body.team && distance(position, cloud) < cloud.radius + body.radius)
+          position = tornadoPull({ ...position, speed: body.speed }, cloud, !!cloud.nativeTornado) ?? position;
       }
       advanceAreaClock(cloud);
     }
@@ -152,6 +152,7 @@ export function currentAttackAreas(
   target: Entity,
   areas: readonly AreaEffect[],
   proposed?: Point,
+  version?: number,
 ): AreaEffect[] {
   const clouds = areas.filter(
     (a) =>
@@ -166,18 +167,7 @@ export function currentAttackAreas(
         "lightning",
       ].includes(a.card),
   );
-  if (proposed)
-    clouds.push({
-      id: -1,
-      card: "tornado",
-      team: target.team,
-      x: proposed.x,
-      y: proposed.y,
-      radius: tornado.radius,
-      duration: tornado.duration,
-      remaining: tornado.duration,
-      hitAt: 0,
-    });
+  if (proposed) clouds.push(proposedTornado(target.team, proposed, version));
   return clouds;
 }
 
@@ -193,7 +183,7 @@ export function projectTornadoWindup(
   version?: number,
 ): WindupProjection {
   if (!attacker.pendingAttack) return { position: { x: attacker.x, y: attacker.y } };
-  const clouds = currentAttackAreas(target, areas, proposed);
+  const clouds = currentAttackAreas(target, areas, proposed, version);
   const remaining = attacker.pendingAttack.remaining;
   const limit = health && !attacker.pendingAttack.recovery
     ? Math.min(

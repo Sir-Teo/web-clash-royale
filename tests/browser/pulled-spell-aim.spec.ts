@@ -38,7 +38,7 @@ for (const card of ["fireball", "rocket"]) {
       (e: any) => e.card === "wizard",
     );
     expect(beforeHit).toHaveLength(3);
-    expect(beforeHit.every((e: any) => e.hp === 453)).toBe(true);
+    expect(beforeHit.every((e: any) => e.hp === 416)).toBe(true);
     await advance();
     await advance();
     await advance();

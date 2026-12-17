@@ -112,7 +112,7 @@ describe("reservation reuse keeps independent flight coverage", () => {
         b.areas,
         preferred,
       )(s.body),
-    ).toBe(CARD_MAP.rocket.damage);
+    ).toBe(168 + CARD_MAP.rocket.damage);
     s.finish("rocket");
     expect(s.body.hp).toBe(0);
   });

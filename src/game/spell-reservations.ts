@@ -43,7 +43,7 @@ export function createSpellDamageReservation(
     }
   }
   let friendlyAreas: AreaEffect[] | undefined;
-  let hasFreeze = false;
+  let hasPulse = false;
   let hasFriendlyPoisonArea = false;
   let hasLightningArea = false;
   for (let i = 0; i < areas.length; i++) {
@@ -52,11 +52,11 @@ export function createSpellDamageReservation(
     if (a.team === team) {
       if (!friendlyAreas) friendlyAreas = [];
       friendlyAreas.push(a);
-      if (a.card === "freeze" && a.nativeStrikes && !a.struck && a.remaining > 0) hasFreeze = true;
+      if ((a.nativeTornado || (a.card === "freeze" && a.nativeStrikes && !a.struck)) && a.remaining > 0) hasPulse = true;
       if (a.card === "poison" && a.remaining > 0) hasFriendlyPoisonArea = true;
     }
   }
-  if (!shots && !hasFreeze && !hasFriendlyPoisonArea && !hasLightningArea) {
+  if (!shots && !hasPulse && !hasFriendlyPoisonArea && !hasLightningArea) {
     let hasPoisonedEnemy = false;
     for (let i = 0; i < entities.length; i++) {
       const e = entities[i];
@@ -76,7 +76,7 @@ export function createSpellDamageReservation(
   const strikes = hasLightningArea
     ? currentLightningDamage(entities, areas, projectiles)
     : undefined;
-  const pendingFreezes = hasFreeze ? friendlyAreas!.filter(a => a.card === "freeze") : [];
+  const pendingPulses = hasPulse ? friendlyAreas!.filter(a => a.nativeTornado || a.card === "freeze") : [];
   const cache = new Map<Entity, number>();
   return (entity: Entity): number => {
     if (
@@ -108,10 +108,10 @@ export function createSpellDamageReservation(
       ? projectileDamagePackets(entity, shots, entities, path)
       : undefined;
     const areaPackets =
-      hasFreeze || entity.poison || (entity.kind !== "troop" && hasFriendlyPoisonArea)
+      hasPulse || entity.poison || (entity.kind !== "troop" && hasFriendlyPoisonArea)
         ? areaDamagePackets(
             entity,
-            entity.kind === "troop" ? (hasFreeze ? pendingFreezes : []) : (friendlyAreas ?? []),
+            entity.kind === "troop" ? (hasPulse ? pendingPulses : []) : (friendlyAreas ?? []),
           )
         : undefined;
     const strikePackets = strikes?.get(entity.id);

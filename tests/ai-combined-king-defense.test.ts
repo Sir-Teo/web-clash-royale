@@ -304,14 +304,15 @@ describe("combined pending King damage", () => {
     expect(forecast().baseline).toBe(Infinity);
   });
 
-  it("keeps range-cancelled windups available to detect a pull that restores them", () => {
+  it("rejects a pull that arrives after an out-of-range swing has cancelled", () => {
     const { king, spawn, forecast } = setup();
     king.hp = 100;
     const a = spawn("lumberjack", 9, 4.9, 1 / 30, 200);
     a.y = king.y + attackReach(a, king) + 0.1;
     const context = forecast();
     expect(context.baseline).toBe(Infinity);
-    expect(context.evaluate("tornado", king).worsens).toBe(true);
+    // The first pull arrives on tick two, after the out-of-range swing cancels.
+    expect(context.evaluate("tornado", king).worsens).toBe(false);
     expect(a.pendingAttack).toBeDefined();
   });
 

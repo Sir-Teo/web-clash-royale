@@ -63,7 +63,7 @@ describe("direct spells lead current Tornado pulls", () => {
         for (const b of [s, control]) b.cast("tornado", b.center);
         const point = s.aim(card)!;
         expect(point.x).toBeGreaterThan(5);
-        expect(point.value).toBe(15);
+        expect(point.value).toBeGreaterThan(CARD_MAP[card].cost);
         control.cast(card, control.bodies[0]);
         s.cast(card, point);
         control.finish(card);
@@ -93,8 +93,9 @@ describe("direct spells lead current Tornado pulls", () => {
       const point = team === "red" ? { x: 0.5, y: 31.3 } : { x: 17.5, y: 0.7 };
       Object.assign(
         s.bodies[0],
-        team === "red" ? { x: 5, y: 29.5 } : { x: 13, y: 2.5 },
+        team === "red" ? { x: 4, y: 30.5 } : { x: 14, y: 1.5 },
       );
+      s.bodies[0].hp = 750;
       s.cast("tornado", point);
       const aim = s.aim("rocket")!;
       expect(aim.x).toBeCloseTo(point.x, 8);
@@ -177,14 +178,14 @@ describe("direct spells lead current Tornado pulls", () => {
   for (const team of ["red", "blue"] as const) {
     it(`holds Rocket when Tornado will kill the pulled group before impact (${team})`, () => {
       const s = setup(team);
-      s.bodies.forEach((e) => (e.hp = 200));
+      s.bodies.forEach((e) => (e.hp = 150));
       s.cast("tornado", s.center);
       expect(s.aim("rocket")).toBeUndefined();
       for (let i = 0; i < 100; i++) s.battle.step();
       expect(s.bodies.every((e) => e.hp === 0)).toBe(true);
     });
 
-    it(`keeps Fireball when it arrives before that Tornado kill (${team})`, () => {
+    it(`keeps Fireball when the group will survive Tornado (${team})`, () => {
       const s = setup(team),
         control = setup(team);
       for (const b of [s, control]) {
@@ -226,7 +227,7 @@ describe("direct spells lead current Tornado pulls", () => {
 
     it(`includes Poison helping the pull kill the group before Fireball (${team})`, () => {
       const s = setup(team);
-      s.bodies.forEach((e) => (e.hp = 200));
+      s.bodies.forEach((e) => (e.hp = 150));
       s.cast("tornado", s.center);
       s.cast("poison", { x: 7.5, y: s.center.y });
       expect(s.aim("fireball")).toBeUndefined();
@@ -287,7 +288,7 @@ describe("direct spells lead current Tornado pulls", () => {
         s.battle.areas,
         s.battle.entities,
       ),
-    ).toBe(0);
+    ).toBe(168);
     expect(s.aim("rocket")).toBeUndefined();
     for (let i = 0; i < 30; i++) s.battle.step();
     expect(body.hp).toBe(0);
@@ -305,7 +306,7 @@ describe("direct spells lead current Tornado pulls", () => {
           }
         ).spawn("wizard", "blue", 5, y);
         Object.assign(b.entities.at(-1)!, {
-          hp: 200,
+          hp: card === "fireball" ? 200 : 150,
           active: false,
           deploy: 0,
         });

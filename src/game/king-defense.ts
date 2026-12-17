@@ -16,7 +16,7 @@ import { projectAreaFrames, projectTornadoWindup, type WindupProjection } from "
 import { minerCrownDamage } from "./crown-damage";
 import { infernoKingPackets } from "./inferno-forecast";
 import { createWindupHealth } from "./windup-health";
-import tornado from "./tornado-data.json" with { type: "json" };
+import { proposedTornado } from "./tornado-clock";
 import { electroExtraTarget } from "./electro-bolts";
 
 /** Complete current attack packet, including both Executioner passes and the
@@ -403,23 +403,9 @@ export function createKingDefense(
     // Pulls may move a death bottle without changing any attack step.
     const known = lumberjacks && card === "tornado" ? undefined : cache.get(key);
     if (known) return known;
-    const projectionAreas =
-      card === "tornado"
-        ? [
-            ...areas,
-            {
-              id: -1,
-              card: "tornado" as const,
-              team,
-              x: point.x,
-              y: point.y,
-              radius: tornado.radius,
-              duration: tornado.duration,
-              remaining: tornado.duration,
-              hitAt: 0,
-            },
-          ]
-        : clouds;
+    const projectionAreas = card === "tornado"
+      ? [...areas, proposedTornado(team, point, version)]
+      : clouds;
     const deathStep = deathWith(
       pending.flat(),
       projectionAreas,

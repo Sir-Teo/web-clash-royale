@@ -293,8 +293,9 @@ describe("known attacker health before a King attack", () => {
 
   it("uses the moving body for a rolling projectile's first collision", () => {
     const s = setup();
+    s.attacker.speed = 0.7;
     const y =
-      s.attacker.y - bowler.projectile.radius - s.attacker.radius - 0.05;
+      s.attacker.y - bowler.projectile.radius - s.attacker.radius - 0.18;
     const shot = s.shot(3, 1000, {
       source: 800,
       splash: 0,
@@ -310,7 +311,7 @@ describe("known attacker health before a King attack", () => {
     });
     const original = { ...s.attacker };
     const initial = structuredClone(shot);
-    expect(projectileDamagePackets(original, [shot])[0].step).toBe(1);
+    expect(projectileDamagePackets(original, [shot])[0].step).toBe(2);
     const point = { x: 9, y: s.attacker.y + 3 };
     s.tornado(point);
     const path: Point[] = [];
@@ -323,7 +324,7 @@ describe("known attacker health before a King attack", () => {
         break;
       }
     }
-    expect(actual).toBeGreaterThan(1);
+    expect(actual).toBeGreaterThan(2);
     // The native projectile mutates in flight; retain the original launch.
     expect(
       projectileDamagePackets(original, [initial], undefined, path)[0].step,
@@ -334,6 +335,7 @@ describe("known attacker health before a King attack", () => {
     const s = setup();
     s.attacker.active = false;
     s.attacker.pendingAttack = undefined;
+    s.attacker.speed = 0.7;
     s.battle.players.red.hand = ["log", "pekka", "pekka", "pekka"];
     s.battle.players.red.elixir = 2;
     const landing =

@@ -2,7 +2,6 @@ import { freezeDamage } from "./freeze";
 import { advanceDeploy, decayDamage } from "./building-clock";
 import { advanceAreaClock } from "./area-clock";
 import { spiritHealing, spiritPulseDue } from "./spirit-healing";
-import { CARD_MAP } from "./cards";
 import { canPauseAttack } from "./attack-stun";
 import { COMBAT_STEP, HEAL_PER_TICK, combatTraits } from "./combat";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
@@ -29,7 +28,7 @@ import {
 import heal from "./heal-data.json" with { type: "json" };
 import { advancePoison, applyPoison, poisonPulse } from "./poison-clock";
 import { clonePoison } from "./replay-checkpoint";
-import tornado from "./tornado-data.json" with { type: "json" };
+import { tornadoHitDue, tornadoDamage } from "./tornado-clock";
 import { CURRENT_RULES } from "./match-pacing";
 import { lightningRules } from "./strike-spells";
 
@@ -129,20 +128,9 @@ function healthProjection(
           healing.remaining = heal.buffDuration;
         }
       }
-      if (
-        area.card === "tornado" &&
-        age + 1e-8 >= (area.damageAt ?? tornado.damageInterval)
-      ) {
-        area.damageAt =
-          (area.damageAt ?? tornado.damageInterval) + tornado.damageInterval;
-        if (
-          inside &&
-          area.team !== attacker.team &&
-          attacker.kind === "troop" &&
-          !hidden
-        )
-          record(step, CARD_MAP.tornado.damage, -1, areaIndex);
-      }
+      if (area.card === "tornado" && tornadoHitDue(area, age) && inside &&
+          area.team !== attacker.team && (area.nativeTornado || attacker.kind === "troop") && !hidden)
+        record(step, tornadoDamage(attacker, area), -1, areaIndex);
       advanceAreaClock(area);
     });
     if (healing) {
@@ -277,7 +265,7 @@ export function createWindupHealth(
         const affected =
           proposed &&
           body.team !== proposed.team &&
-          body.kind === "troop" &&
+          (proposed.nativeTornado || body.kind === "troop") &&
           !(body.deploy <= 0 && body.burrow?.phase === "hidden") &&
           (base.frames
             ? base.frames

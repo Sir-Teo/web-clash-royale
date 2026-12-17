@@ -71,9 +71,10 @@ for (const scene of [
       (hit: any) => hit.y < 23 && hit.value === CARD_MAP.log.damage,
     );
     expect(hits).toHaveLength(scene.endsWith("legal") ? 1 : 3);
-    expect(
-      (await state()).entities.filter((e: any) => e.card === "wizard"),
-    ).toHaveLength(0);
+    const survivors = (await state()).entities.filter((e: any) => e.card === "wizard");
+    expect(survivors.map((e: any) => e.hp)).toEqual(
+      scene.endsWith("legal") ? [CARD_MAP.wizard.hp - CARD_MAP.log.damage - 168] : [],
+    );
     expect(after.enemyKingActive).toBe(false);
     expect((await state()).winner).toBeNull();
     expect(

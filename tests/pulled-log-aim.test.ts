@@ -99,7 +99,7 @@ describe("Log follows known Tornado pulls", () => {
       expect(old.bodies.map((e) => e.hp)).toEqual(
         control.bodies.map((e) => e.hp),
       );
-      expect(old.bodies.map((e) => e.hp)).toEqual([218, 218, 218]);
+      expect(old.bodies.map((e) => e.hp)).toEqual([332, 332, 332]);
     });
 
     it(`predicts actual first contacts before the Log can knock a target back (${team})`, () => {

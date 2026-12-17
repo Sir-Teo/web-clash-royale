@@ -466,7 +466,7 @@ describe("Lightning before a current King windup", () => {
     s.pull(pull);
     s.step(6);
     expect(area.struck).toEqual([s.attacker.id]);
-    expect(blocker.hp).toBe(600);
+    expect(blocker.hp).toBe(600 - 84);
     expect(s.king.hp).toBe(100);
   });
 

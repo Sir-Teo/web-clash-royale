@@ -1,4 +1,5 @@
-import { CURRENT_RULES } from "./match-pacing";
+import { tornadoTowerTotal } from "./tornado-clock";
+import { CURRENT_RULES, TORNADO_RULES } from "./match-pacing";
 import { lightningDamage } from "./strike-spells";
 import type { CardId } from "./cards";
 import { COMBAT_STEP } from "./combat";
@@ -142,8 +143,9 @@ export function createMatchFinisher(
   // Ignore shields and pulse ordering for a cheap damage upper bound. If
   // even that cannot fell a tower, moving blockers cannot end a match before
   // a distant clock. A nearby clock can also turn on nonlethal damage.
-  const canFinishWithLightning =
-    reordersLightning &&
+  const tornadoDamage = version >= TORNADO_RULES ? tornadoTowerTotal : 0;
+  const canFinishWithTornado =
+    (reordersLightning || tornadoDamage > 0) &&
     (clock <= horizon ||
       towers.some((t) => {
         if (t.entity.team === team) return false;
@@ -166,7 +168,7 @@ export function createMatchFinisher(
             0,
           ),
         );
-        return possible + 1e-8 >= t.entity.hp;
+        return possible + tornadoDamage + 1e-8 >= t.entity.hp;
       }));
   const outcomeAt = (card: CardId, point: Point) => {
     if (reordersLightning && isLightningFollowup(card)) {
@@ -226,7 +228,7 @@ export function createMatchFinisher(
   ];
   return {
     baseline,
-    canFinishWithLightning,
+    canFinishWithTornado,
     tracksCrowns: overtime || clock <= horizon,
     reordersLightning,
     outcomeAt,

@@ -79,7 +79,7 @@ import heal from "./heal-data.json" with { type: "json" };
 import rage from "./rage-data.json" with { type: "json" };
 import { appendDirectShots, deploymentShock } from "./direct-spells";
 import log from "./log-data.json" with { type: "json" };
-import tornado from "./tornado-data.json" with { type: "json" };
+import { pullDue, tornadoClocks, tornadoDamage, tornadoForRules, tornadoHitDue } from "./tornado-clock";
 import goblinBarrel from "./goblin-barrel-data.json" with { type: "json" };
 import { graveyardRules, graveyardX, graveyardY } from "./graveyard";
 import graveyard from "./graveyard-data.json" with { type: "json" };
@@ -320,6 +320,7 @@ export interface AreaEffect extends Point {
   nativeStrikes?: true;
   /** Rules 83 retain independent Poison clocks per source. */
   stackingPoison?: true;
+  nativeTornado?: true;
   /** Ice Golem fields before rules 76 retain their original slow and expiry. */
   slowDuration?: number;
   rageAffectsStructures?: true;
@@ -1353,7 +1354,7 @@ export class Battle {
                 : id === "lightning"
                   ? lightningRules(this.rulesVersion)
                   : id === "tornado"
-                    ? tornado
+                    ? tornadoForRules(this.rulesVersion)
                     : id === "graveyard"
                       ? graveyardRules(this.rulesVersion)
                       : clone;
@@ -1381,7 +1382,7 @@ export class Battle {
           ...(id === "lightning"
             ? { hitAt: lightningRules(this.rulesVersion).strikeInterval, struck: [] }
             : id === "tornado"
-              ? { hitAt: 0, damageAt: tornado.damageInterval }
+              ? tornadoClocks(this.rulesVersion)
               : id === "graveyard"
                 ? this.rulesVersion >= GRAVEYARD_RULES
                   ? { spawnIndex: 0 }
@@ -2549,12 +2550,8 @@ export class Battle {
         continue;
       }
       if (area.card === "tornado") {
-        const pull = age + 1e-8 >= (area.hitAt ?? 0);
-        if (pull) area.hitAt = (area.hitAt ?? 0) + tornado.areaHitInterval;
-        const damage = age + 1e-8 >= (area.damageAt ?? tornado.damageInterval);
-        if (damage)
-          area.damageAt =
-            (area.damageAt ?? tornado.damageInterval) + tornado.damageInterval;
+        const pull = pullDue(area, age);
+        const damage = tornadoHitDue(area, age);
         if (pull || damage) {
           const targets = this.stepActive
             ? area.team === "blue"
@@ -2566,14 +2563,14 @@ export class Battle {
             if (
               entity.hp <= 0 ||
               entity.team === area.team ||
-              entity.kind !== "troop" ||
+              (entity.kind !== "troop" && !(area.nativeTornado && damage)) ||
               this.isHidden(entity) ||
               !distLt(entity.x, entity.y, area.x, area.y, area.radius + entity.radius)
             )
               continue;
-            if (pull) {
-              if (entity.nativeBanditStartup) entity.dashAttraction = tornado.buffDuration;
-              const position = tornadoPull(entity, area);
+            if (pull && entity.kind === "troop") {
+              if (entity.nativeBanditStartup) entity.dashAttraction = tornadoForRules(this.rulesVersion).buffDuration;
+              const position = tornadoPull(entity, area, !!area.nativeTornado);
               if (position) {
                 entity.x = position.x;
                 entity.y = position.y;
@@ -2581,7 +2578,7 @@ export class Battle {
                 this.stepPositionsDirty = true;
               }
             }
-            if (damage) this.hurt(entity, this.cards.tornado.damage);
+            if (damage) this.hurt(entity, tornadoDamage(entity, area));
           }
         }
         continue;

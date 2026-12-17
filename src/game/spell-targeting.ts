@@ -331,6 +331,9 @@ export function damageSpellTarget(
       }
     }
   }
+  // Separation after a pull can move a target across the rim of a volley.
+  // Discount hits that rely on clipping the edge of a moving body.
+  const centerVolley = waves > 1 && hasTornado && areas.some(a => a.nativeTornado);
   let best: SpellTarget | undefined;
   const evalLen = evaluated.length;
   for (let pi = 0; pi < points.length; pi++) {
@@ -347,19 +350,20 @@ export function damageSpellTarget(
       for (let ti = 0; ti < evalLen; ti++) {
         const target = evaluated[ti];
         if (target.waveValues) {
-          let hits = 0;
+          let hits = 0, edgeHits = 0;
           for (let wave = 0; wave < waves; wave++) {
             const index = stepIdx + wave * gap;
             const position = target.path![index];
             const dx = px - position.x,
               dy = py - position.y;
-            if (
-              dx * dx + dy * dy < target.radiusSq &&
-              target.survival?.[index]?.afterAlive !== false
-            )
+            const distanceSq = dx * dx + dy * dy;
+            if (distanceSq < target.radiusSq && target.survival?.[index]?.afterAlive !== false) {
               hits++;
+              if (centerVolley && distanceSq > radius * radius) edgeHits++;
+            }
           }
           value += target.waveValues[hits];
+          if (edgeHits) penalty += target.waveValues[hits] * edgeHits / (2 * hits);
           continue;
         }
         const position = target.path?.[stepIdx] ?? target.entity;
@@ -431,7 +435,7 @@ export function damageSpellTarget(
           ? (lethalTower.king ? 10_000 : 40) - cost + value - penalty
           : 3 + 2 * (value - cost * 0.8) - penalty);
     if (!match && !lethalTower && (value < cost * 0.8 || score <= 0)) continue;
-    if (!best || score > best.score + 1e-8)
+    if (!best || score > best.score + 1e-8) {
       best = {
         ...point,
         score,
@@ -439,6 +443,7 @@ export function damageSpellTarget(
         ...(match ? { matchDecisionStep: match.matchDecisionStep } : {}),
         ...(lethalTower ? { lethalTower: lethalTower.id } : {}),
       };
+    }
   }
   return best;
 }

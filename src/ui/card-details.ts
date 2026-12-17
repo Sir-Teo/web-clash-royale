@@ -6,7 +6,7 @@ import { minerCrownDamage, projectileCrownDamage } from "../game/crown-damage";
 import { poisonTickDamage } from "../game/poison-damage";
 import { collectorProfile, summonProfile, summonCycle } from "../game/summon-clock";
 import { deathBombFor, deathEffects } from "../game/death-effects";
-import { CURRENT_RULES, SQUAD_RULES, RAGE_RULES, DIRECT_RULES, STRIKE_RULES, POISON_RULES } from "../game/match-pacing";
+import { CURRENT_RULES, SQUAD_RULES, RAGE_RULES, DIRECT_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES } from "../game/match-pacing";
 import { CARD_MAP, cardsForRules, type CardId } from "../game/cards";
 import {
   cardShieldHitpoints,
@@ -24,7 +24,7 @@ import { graveyardRules } from "../game/graveyard";
 import log from "../game/log-data.json" with { type: "json" };
 import { lightningDamage, lightningRules } from "../game/strike-spells";
 import { freezeDamage } from "../game/freeze";
-import tornado from "../game/tornado-data.json" with { type: "json" };
+import { tornadoForRules, tornadoRules } from "../game/tornado-clock";
 import heal from "../game/heal-data.json" with { type: "json" };
 import { chargeRange, chargedAttackDamage, ramBreakup } from "../game/charge";
 import { deploymentTime, mortarMinimum } from "../game/deployment";
@@ -263,7 +263,20 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
         : "Summons Skeletons throughout the area. The spell deals no direct damage.",
     };
   }
-  if (id === "tornado")
+  if (id === "tornado") {
+    const tornado = tornadoForRules(version);
+    if (version >= TORNADO_RULES)
+      return {
+        stats: [
+          stat("Damage per hit", c.damage, "swords"),
+          stat("Crown Tower damage", tornadoRules.towerDamage, "swords"),
+          stat("Duration", seconds(tornado.duration), "timer"),
+          radius,
+          targets,
+          cost,
+        ],
+        note: "Each pulse damages troops and buildings. Only troops move toward the center.",
+      };
     return {
       stats: [
         stat("Damage per second", c.damage / tornado.damageInterval, "swords"),
@@ -274,6 +287,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
       ],
       note: "Pulls troops toward the center. Buildings and Crown Towers are unaffected.",
     };
+  }
   if (id === "lightning") {
     const lightning = lightningRules(version);
     return {

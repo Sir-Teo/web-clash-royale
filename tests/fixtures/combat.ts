@@ -571,7 +571,7 @@ function setup() {
     const rest: CardId = scenario.includes("doomed") ? "three-musketeers" : "pekka";
     for (const y of [19, 20, 21])
       for (const e of unit("wizard", "blue", 5, y))
-        Object.assign(e, { hp: scenario.includes("doomed") ? 200 : 500, active: false });
+        Object.assign(e, { hp: scenario.includes("doomed") ? (scenario.endsWith("rocket") ? 150 : 200) : 500, active: false });
     battle.players.red.hand = [scenario.includes("-log") ? "log" : scenario.endsWith("rocket") ? "rocket" : "fireball", rest, rest, rest];
     battle.players.red.queue = [rest, rest, rest, rest];
     battle.actions = [];
@@ -623,7 +623,7 @@ function setup() {
     battle.actions = [];
   } else if (scenario.startsWith("ai-tornado-")) {
     if (scenario === "ai-tornado-air") {
-      for (const e of unit("minions", "blue", 4, 10)) e.active = false;
+      for (const e of unit("minions", "blue", 4, 10)) Object.assign(e, { hp: 160, active: false });
       battle.players.red.hand = ["tornado", "pekka", "pekka", "pekka"];
       battle.players.red.elixir = 3;
     } else {

@@ -1,0 +1,55 @@
+import cloud from "./apk-cloud-settings.json" with { type: "json" };
+import archived from "./tornado-data.json" with { type: "json" };
+import type { AreaEffect, Entity, Point, Team } from "./battle-core";
+import { cardsForRules } from "./cards";
+import { COMBAT_STEP, CURRENT_RULES, TORNADO_RULES } from "./match-pacing";
+
+export const tornadoRules = {
+  ...cloud.tornado,
+  ...cloud.cards.tornado,
+  damageInterval: cloud.cards.tornado.interval,
+};
+
+export const tornadoHits = 1 + Math.floor(
+  (tornadoRules.duration - tornadoRules.areaHitInterval) / tornadoRules.damageInterval,
+);
+export const tornadoTowerTotal = tornadoHits * tornadoRules.towerDamage;
+
+export const tornadoForRules = (version = CURRENT_RULES) =>
+  version >= TORNADO_RULES ? tornadoRules : archived;
+
+export function tornadoClocks(version: number) {
+  return version >= TORNADO_RULES
+    ? { nativeTornado: true as const, hitAt: tornadoRules.areaHitInterval, damageAt: tornadoRules.areaHitInterval }
+    : { hitAt: 0, damageAt: archived.damageInterval };
+}
+
+export function proposedTornado(team: Team, point: Point, version = CURRENT_RULES): AreaEffect {
+  const { radius, duration } = tornadoForRules(version);
+  return {
+    id: -1, team, card: "tornado", x: point.x, y: point.y, radius,
+    duration, remaining: duration, ...tornadoClocks(version),
+  };
+}
+
+// The parent area controls both clocks. Rules 84 sample on crossing the
+// first offset. Archived areas sample the age at the start of the step.
+export function pullDue(area: AreaEffect, age: number) {
+  const rules = area.nativeTornado ? tornadoRules : archived;
+  const due = area.hitAt ?? (area.nativeTornado ? rules.areaHitInterval : 0);
+  if (age + (area.nativeTornado ? COMBAT_STEP : 0) + 1e-8 < due) return false;
+  area.hitAt = due + rules.areaHitInterval;
+  return true;
+}
+
+export function tornadoHitDue(area: AreaEffect, age: number) {
+  const due = area.damageAt ?? (area.nativeTornado ? tornadoRules.areaHitInterval : archived.damageInterval);
+  if (age + (area.nativeTornado ? COMBAT_STEP : 0) + 1e-8 < due) return false;
+  area.damageAt = due + (area.nativeTornado ? tornadoRules : archived).damageInterval;
+  return true;
+}
+
+export function tornadoDamage(target: Pick<Entity, "kind">, area: AreaEffect) {
+  if (!area.nativeTornado) return cardsForRules(TORNADO_RULES - 1).tornado.damage;
+  return target.kind === "tower" ? tornadoRules.towerDamage : tornadoRules.damage;
+}

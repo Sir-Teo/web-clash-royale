@@ -32,7 +32,7 @@ export function infernoKingPackets(
     attacker.target !== king.id
   )
     return [];
-  const clouds = currentAttackAreas(king, areas, proposed);
+  const clouds = currentAttackAreas(king, areas, proposed, version);
   const frames = projectAreaFrames(attacker, clouds, 60, undefined, version);
   const statuses = health(
     attacker,

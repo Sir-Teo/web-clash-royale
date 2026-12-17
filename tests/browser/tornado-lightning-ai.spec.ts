@@ -44,7 +44,7 @@ for (const variant of ["win", "preserve"]) {
     expect(result.reason).toBe("King Tower destroyed");
     const giant = result.entities.find((e: any) => e.card === "giant");
     // The final bolt now lands after the first Tornado damage pulse.
-    expect(giant.hp).toBe(400 - 47);
+    expect(giant.hp).toBe(400 - 84);
     expect(giant.x).toBeGreaterThan(13.25);
     expect(
       JSON.parse((await diagnostic.getAttribute("data-attack-impacts"))!)

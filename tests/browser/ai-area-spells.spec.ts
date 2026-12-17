@@ -39,7 +39,7 @@ for (const scene of ["out", "race", "in"])
     expect(result.winner).toBeNull();
     expect(result.kings.find((e: any) => e.team === "red").hp).toBeCloseTo(
       inward
-        ? 350 - CARD_MAP.lumberjack.damage
+        ? 350 - CARD_MAP.lumberjack.damage - 46
         : 350 - 265,
     );
     const giant = result.entities.find(

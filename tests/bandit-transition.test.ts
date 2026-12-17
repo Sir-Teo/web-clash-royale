@@ -101,7 +101,7 @@ for (const team of ["blue", "red"] as const) {
   it(`${team} finishes the committed swing through a legal Tornado and exactly reconstructs its commands`, () => {
     const current = banditTransitionOpening(54, team), old = banditTransitionOpening(53, team);
     for (const scene of [current, old]) {
-      const projected = projectTornadoWindup(scene.bandit, scene.knight, [], scene.point);
+      const projected = projectTornadoWindup(scene.bandit, scene.knight, [], scene.point, undefined, undefined, scene.battle.rulesVersion);
       if (scene.battle.rulesVersion === 54) expect(projected.releaseStep).toBe(scene.releaseTick - scene.battle.tick);
       else expect(projected.cancelledStep).toBe(1);
       expect(scene.battle.tick).toBe(266);

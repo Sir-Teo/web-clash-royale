@@ -1,3 +1,4 @@
+import { tornadoDamage, tornadoRules } from "./tornado-clock";
 import { freezeDamage } from "./freeze";
 import { advanceDeploy, decayDamage } from "./building-clock";
 import { spiritHealing } from "./spirit-healing";
@@ -183,6 +184,15 @@ export function areaDamagePackets(
     const tr = target.radius;
     for (let i = 0; i < areas.length; i++) {
       const a = areas[i];
+      if (a.nativeTornado && a.team !== target.team && a.remaining > 0 && !target.dash &&
+          !(target.deploy <= 0 && target.burrow?.phase === "hidden") &&
+          Math.hypot(a.x - tx, a.y - ty) < a.radius + tr) {
+        const age = a.duration - a.remaining;
+        for (let at = a.damageAt ?? tornadoRules.areaHitInterval; at <= a.duration + 1e-8; at += tornadoRules.damageInterval)
+          packets.push({ step: Math.max(1, ticks(at - age)), damage: tornadoDamage(target, a),
+            phase: -1, born: 0, order: i });
+        continue;
+      }
       if (a.card === "freeze" && a.nativeStrikes && !a.struck && !target.dash &&
           a.team !== target.team && a.remaining > 0 && Math.hypot(a.x - tx, a.y - ty) < a.radius + tr) {
         packets.push({ step: 1, damage: freezeDamage(target), phase: -1,

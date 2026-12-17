@@ -43,7 +43,7 @@ for (const direction of ["out", "in"]) {
     );
     expect(pending).toHaveLength(3);
     expect(
-      pending.every((e: any) => e.hp === (direction === "out" ? 261 : 453)),
+      pending.every((e: any) => e.hp === (direction === "out" ? 224 : 416)),
     ).toBe(true);
     await advance();
     await advance();
@@ -59,7 +59,7 @@ for (const direction of ["out", "in"]) {
       expect(spells.elixir).toBeGreaterThan(2);
     } else {
       expect(wizards).toHaveLength(3);
-      expect(wizards.every((e: any) => e.hp === 73)).toBe(true);
+      expect(wizards.every((e: any) => e.hp === 140)).toBe(true);
       expect(spells.elixir).toBeLessThan(2);
     }
     expect(result.winner).toBeNull();

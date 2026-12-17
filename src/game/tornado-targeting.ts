@@ -1,5 +1,5 @@
-import { CURRENT_RULES } from "./match-pacing";
-import { CARD_MAP } from "./cards";
+import { CURRENT_RULES, TORNADO_RULES } from "./match-pacing";
+import { CARD_MAP, cardsForRules } from "./cards";
 import { aiBodyValue } from "./ai-body-value";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
 import {
@@ -16,7 +16,7 @@ import {
   type SpellTarget,
 } from "./spell-targeting";
 import { tornadoPull } from "./tornado-pull";
-import tornado from "./tornado-data.json" with { type: "json" };
+import { tornadoForRules, tornadoHits } from "./tornado-clock";
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -31,11 +31,17 @@ export function tornadoSpellTarget(
   finisher?: MatchFinisher,
   rulesVersion = CURRENT_RULES,
 ): SpellTarget | undefined {
+  const native = rulesVersion >= TORNADO_RULES;
+  const tornado = tornadoForRules(rulesVersion);
+  const perHit = cardsForRules(rulesVersion).tornado.damage;
+  const hits = native
+    ? tornadoHits
+    : Math.floor(tornado.duration / tornado.damageInterval);
   const enemies = entities.filter(
     (e) =>
       e.hp > 0 &&
       e.team !== team &&
-      e.kind === "troop" &&
+      (e.kind === "troop" || (native && e.kind === "building")) &&
       !e.dash &&
       !hiddenSpellTarget(e),
   );
@@ -43,14 +49,14 @@ export function tornadoSpellTarget(
     (e) => e.hp > 0 && e.team === team && e.kind === "tower",
   );
   const defense =
-    kingDefense ?? createKingDefense(team, entities, projectiles, areas);
+    kingDefense ?? createKingDefense(team, entities, projectiles, areas, Infinity, rulesVersion);
   const reserve = createSpellDamageReservation(
     team,
     entities,
     projectiles,
     areas,
   );
-  const lightning = finisher
+  const lightning = finisher?.canFinishWithTornado
     ? areas.filter(
         (a) =>
           a.card === "lightning" &&
@@ -71,19 +77,15 @@ export function tornadoSpellTarget(
     const hp = Math.max(0, e.hp + (e.shield ?? 0) - reserved);
     let shield = Math.max(0, (e.shield ?? 0) - reserved),
       damage = 0;
-    for (
-      let i = 0;
-      i < Math.floor(tornado.duration / tornado.damageInterval);
-      i++
-    ) {
+    for (let i = 0; i < hits; i++) {
       const hit =
         shield > 0
-          ? Math.min(shield, CARD_MAP.tornado.damage)
-          : CARD_MAP.tornado.damage;
+          ? Math.min(shield, perHit)
+          : perHit;
       damage += hit;
       shield = Math.max(0, shield - hit);
     }
-    const covered = areas.some(
+    const covered = !native && areas.some(
       (a) =>
         a.card === "tornado" &&
         a.team === team &&
@@ -91,9 +93,17 @@ export function tornadoSpellTarget(
         spellContains(a, e, a.radius + e.radius),
     );
     const bodyValue = aiBodyValue(e, rulesVersion);
-    const nearTower = [...towers].sort(
-      (a, b) => distance(e, a) - distance(e, b),
-    )[0];
+    let nearTower: Entity | undefined;
+    if (e.kind === "troop") {
+      let best = Infinity;
+      for (const tower of towers) {
+        const gap = distance(e, tower);
+        if (gap < best) {
+          nearTower = tower;
+          best = gap;
+        }
+      }
+    }
     const pressure =
       nearTower &&
       e.deploy <= 0 &&
@@ -127,6 +137,10 @@ export function tornadoSpellTarget(
       y: py,
     });
   };
+  const assessFinish = finisher?.canFinishWithTornado && (native || lightning.length > 0);
+  if (native && assessFinish)
+    for (const e of entities)
+      if (e.kind === "tower" && e.team !== team && e.hp > 0) add(e);
   for (const point of spellCandidatePoints(enemies, tornado.radius)) add(point);
   for (const t of evaluated) {
     if (
@@ -163,7 +177,7 @@ export function tornadoSpellTarget(
     // A second pull must preserve a rescue the current areas already provide.
     if (rescue.worsens) continue;
     if (
-      lightning.length &&
+      assessFinish &&
       !rescue.improves &&
       finisher!.baseline?.winner === team
     ) {
@@ -182,12 +196,11 @@ export function tornadoSpellTarget(
         continue;
       value += t.damageValue;
       if (!t.pressure || !t.nearTower || t.entity.speed <= 0) continue;
-      const moved = tornadoPull(t.entity, point);
+      const moved = tornadoPull(t.entity, point, native);
       if (!moved) continue;
       const gain =
         distance(moved, t.nearTower) - distance(t.entity, t.nearTower);
-      // Direction, rather than an assumed three-second residence, values
-      // control. Do not reward pulling an attacker closer to another tower.
+      // Reward movement away from pressure without endangering another tower.
       const towardTower = towers.some(
         (tower) => distance(moved, tower) < distance(t.entity, tower) - 1e-6,
       );
@@ -205,7 +218,7 @@ export function tornadoSpellTarget(
       else if (gain < 0 || towardTower) penalty += t.control;
     }
     const protectsKing = rescue.improves;
-    const match = lightning.length
+    const match = assessFinish
       ? finisher!.evaluate("tornado", point, cost, value)
       : undefined;
     const score =

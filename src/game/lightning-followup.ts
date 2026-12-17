@@ -12,7 +12,7 @@ import { areaDamagePackets } from "./status-health";
 import { poisonForRules } from "./poison-clock";
 import { leveledAreaDuration } from "./combat";
 import { CURRENT_RULES, STRIKE_RULES, POISON_RULES } from "./match-pacing";
-import tornado from "./tornado-data.json" with { type: "json" };
+import { proposedTornado } from "./tornado-clock";
 
 const FOLLOWUPS = new Set<CardId>([
   "zap",
@@ -93,21 +93,7 @@ export function createLightningFollowup(
             },
           ]
         : pull
-          ? [
-              ...areas,
-              {
-                id: -1,
-                card: "tornado",
-                team,
-                x: point.x,
-                y: point.y,
-                radius: tornado.radius,
-                duration: tornado.duration,
-                remaining: tornado.duration,
-                hitAt: 0,
-                damageAt: tornado.damageInterval,
-              },
-            ]
+          ? [...areas, proposedTornado(team, point, version)]
           : areas;
     const strikes = pull
       ? pull.lightning(proposedAreas, 60, areas.length)

@@ -182,7 +182,7 @@ describe("native Freeze card", () => {
 
   it("keeps a captured Knight frozen outside the radius after a Tornado pull", () => {
     const { match, knight } = recordedFreeze();
-    expect(match.play("blue", match.players.blue.hand.indexOf("tornado"), 4, 6).ok).toBe(true);
+    expect(match.play("blue", match.players.blue.hand.indexOf("tornado"), 9, 11).ok).toBe(true);
     const frames = projectAreaFrames(knight, match.areas, 120);
     advance(match, 260);
     const freezeArea = match.areas.find((a) => a.card === "freeze")!;

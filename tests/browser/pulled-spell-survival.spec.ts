@@ -41,7 +41,7 @@ for (const card of ["fireball", "rocket"]) {
       (e: any) => e.card === "wizard",
     );
     expect(pending).toHaveLength(3);
-    expect(pending.every((e: any) => e.hp === 153)).toBe(true);
+    expect(pending.every((e: any) => e.hp === (card === "rocket" ? 66 : 116))).toBe(true);
     await advance();
     await advance();
     expect((await actions()).map((a: any) => [a.card, a.tick])).toEqual(

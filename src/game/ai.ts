@@ -20,7 +20,8 @@ import { finishesKingBefore } from "./king-spell-race";
 import { createKingDefense } from "./king-defense";
 import { launchedKingDeadline } from "./king-damage";
 import { createMatchFinisher, MATCH_DAMAGE_HORIZON } from "./match-finisher";
-import { PRODUCTION_RULES, REGULATION_SECONDS, canAfford } from "./match-pacing";
+import { tornadoTowerTotal } from "./tornado-clock";
+import { PRODUCTION_RULES, REGULATION_SECONDS, canAfford, TORNADO_RULES } from "./match-pacing";
 import { hasFriendlyLightning } from "./lightning-followup";
 import { cardsForRules, type Card, type CardId } from "./cards";
 import type { Battle, Point } from "./battle-core";
@@ -79,7 +80,7 @@ export function thinkAI(battle: Battle) {
       affordable.push(entry);
       if (c.kind === "spell") {
         hasSpell = true;
-        if (isDamageSpell(played) || played === "poison" || ((played === "rage" || played === "freeze") && c.damage > 0))
+        if (isDamageSpell(played) || played === "poison" || (played === "tornado" && rulesVersion >= TORNADO_RULES) || ((played === "rage" || played === "freeze") && c.damage > 0))
           hasDamagingSpell = true;
         if (played === "freeze" || played === "tornado")
           hasFreezeOrTornado = true;
@@ -103,11 +104,14 @@ export function thinkAI(battle: Battle) {
   const kingDeadline = hasDamagingSpell
     ? launchedKingDeadline("red", entities, projectiles, areas)
     : Infinity;
+  const tornadoFinish = rulesVersion >= TORNADO_RULES && hasFreezeOrTornado &&
+    affordable.some(a => a.played === "tornado") &&
+    entities.some(e => e.king && e.team === "blue" && e.hp > 0 && e.hp <= tornadoTowerTotal);
   const finisher =
     (hasDamagingSpell || hasFreezeOrTornado) &&
     (battle.time >= REGULATION_SECONDS ||
       battle.remaining <= MATCH_DAMAGE_HORIZON ||
-      hasFriendlyLightning("red", areas))
+      tornadoFinish || hasFriendlyLightning("red", areas))
       ? createMatchFinisher(
           "red",
           entities,

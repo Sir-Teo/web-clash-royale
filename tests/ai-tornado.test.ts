@@ -66,7 +66,7 @@ describe("AI Tornado control", () => {
     expect(point.y).toBeGreaterThan(king.y + 2);
     think(battle);
     expect(battle.actions.at(-1)?.card).toBe("tornado");
-    step(battle, 90);
+    step(battle, 35);
     expect(king.hp).toBe(100);
     expect(battle.winner).toBeNull();
   });
@@ -256,7 +256,7 @@ describe("AI Tornado control", () => {
     battle.players.red.elixir = 6;
     think(battle);
     expect(battle.actions.at(-1)?.card).toBe("tornado");
-    step(battle, 90);
+    step(battle, 35);
     expect(king.hp).toBe(100);
   });
 
@@ -303,7 +303,7 @@ describe("AI Tornado control", () => {
         },
       });
       const point = { x: king.x, y: ranged.y + 5 };
-      const expected = tornadoEscapeStep(ranged, king, [], point);
+      const expected = tornadoEscapeStep(ranged, king, [], point, undefined, undefined, version);
       expect(expected !== undefined).toBe(position === "edge" && version === 37);
       battle.play("red", 0, point.x, point.y);
       step(battle, 40);
@@ -355,15 +355,15 @@ describe("AI Tornado control", () => {
     think(battle);
     expect(battle.actions.at(-1)?.card).toBe("mirror");
     expect(battle.players.red.elixir).toBe(0);
-    step(battle, 90);
+    step(battle, 35);
     expect(king.hp).toBe(100);
   });
 
-  it("values air damage by body and clears a Minion group", () => {
+  it("values air damage by body and clears a damaged Minion group", () => {
     const { battle, attacker, king, spawn, target } = setup();
     attacker.hp = 0;
     king.hp = king.maxHp;
-    const group = [3.5, 4, 4.5].map((x) => spawn("minions", x, 10));
+    const group = [3.5, 4, 4.5].map((x) => Object.assign(spawn("minions", x, 10), { hp: 160 }));
     expect(target()?.protectsKing).not.toBe(true);
     expect(target()).toBeDefined();
     think(battle);

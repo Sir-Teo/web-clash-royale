@@ -62,7 +62,7 @@ describe("spell reservations follow current pulls", () => {
         (inward) => {
           const s = blast(card, team, inward),
             control = blast(card, team, inward, false);
-          expect(s.reserve()).toBe(inward ? CARD_MAP[card].damage : 0);
+          expect(s.reserve() - control.reserve()).toBe(inward ? CARD_MAP[card].damage : 0);
           const ticks = Math.max(...s.battle.projectiles.filter(p => p.style === card)
             .map(p => impactSteps(p.remaining) + (p.delay ? impactSteps(p.delay) : 0)));
           s.step(ticks);
@@ -95,7 +95,7 @@ describe("spell reservations follow current pulls", () => {
           b.cast("tornado", { x: inward ? 4 : 8, y });
         }
         s.cast("log", { x: 4, y: team === "red" ? 14.5 : 17.5 });
-        expect(s.reserve()).toBe(inward ? CARD_MAP.log.damage : 0);
+        expect(s.reserve() - control.reserve()).toBe(inward ? CARD_MAP.log.damage : 0);
         let ticks = 0;
         while (
           s.battle.projectiles.some((p) => p.style.startsWith("log")) &&
@@ -117,7 +117,7 @@ describe("spell reservations follow current pulls", () => {
     s.cast("rocket", { x: 3, y: 29.5 });
     const ticks = impactSteps(s.battle.projectiles[0].remaining);
     expect(ticks).toBeGreaterThan(120);
-    expect(s.reserve()).toBe(CARD_MAP.rocket.damage);
+    expect(s.reserve()).toBe(168 + CARD_MAP.rocket.damage);
     s.step(ticks);
     expect(s.body.hp).toBe(0);
     expect(s.battle.areas).toHaveLength(0);
@@ -128,7 +128,7 @@ describe("spell reservations follow current pulls", () => {
     Object.assign(s.body, { x: 4, y: 31.3 });
     s.cast("tornado", { x: 4, y: 28.5 });
     s.cast("log", { x: 4, y: 14.5 });
-    expect(s.reserve()).toBe(CARD_MAP.log.damage);
+    expect(s.reserve()).toBe(168 + CARD_MAP.log.damage);
     s.step(60);
     expect(s.body.hp).toBeGreaterThan(0);
     s.step(40);
@@ -144,11 +144,11 @@ describe("spell reservations follow current pulls", () => {
       s.battle.projectiles,
       s.battle.areas,
     );
-    expect(reserve(s.body)).toBe(CARD_MAP.fireball.damage);
-    expect(reserve(s.body)).toBe(CARD_MAP.fireball.damage);
+    expect(reserve(s.body)).toBe(168 + CARD_MAP.fireball.damage);
+    expect(reserve(s.body)).toBe(168 + CARD_MAP.fireball.damage);
     expect(
       pendingSpellDamage(s.body, s.team, s.battle.projectiles, s.battle.areas),
-    ).toBe(CARD_MAP.fireball.damage);
+    ).toBe(168 + CARD_MAP.fireball.damage);
     expect(JSON.stringify(s.battle)).toBe(before);
   });
 
@@ -194,7 +194,7 @@ describe("spell reservations follow current pulls", () => {
       expect(
         b.entities
           .filter((e) => e.card === "wizard")
-          .every((e) => e.hp === (inward ? 500 : 308)),
+          .every((e) => e.hp === (inward ? 416 : 224)),
       ).toBe(true);
       while (b.tick < 150) b.step();
       const alive = b.entities.filter((e) => e.card === "wizard");
@@ -204,7 +204,7 @@ describe("spell reservations follow current pulls", () => {
         expect(b.players.red.elixir).toBeGreaterThan(2);
       } else {
         expect(alive).toHaveLength(3);
-        expect(alive.every((e) => e.hp === 73)).toBe(true);
+        expect(alive.every((e) => e.hp === 140)).toBe(true);
       }
     },
   );
