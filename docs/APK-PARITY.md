@@ -1,5 +1,52 @@
 # APK comparison · 17.456.261206
 
+## Current status · rules 100
+
+The sections under **Original audit** preserve the findings from rules 97. Use this update for the current build.
+
+| Area | Implemented and checked locally | Still open |
+|---|---|---|
+| Base combat | All 124 base cards selectable. The ordered-pair audit completed 15,376 simulations without errors. Earthquake reduced the control Knight’s travel by half. All nine Champions could pay and trigger under Freeze. | The audit checks simulation stability. Target selection, hit frames, knockback, sight and collision outcomes still need synchronized Android comparisons. |
+| Special actions | Separate trigger and cast clocks, Monk reflection, Mighty Miner bomb, Goblinstein partner selection, Skeleton King summon timing, Snowball flight and Royal Delivery delay. | Miner fuse, Golden Knight chaining, Champion return order, deck limits and some spell interactions still need validation. |
+| Tower troops | Four choices for solo play. The loadout survives reloads and replays. Dagger Duchess reloads individual charges and Royal Chef cooks for friendly troops. | Chef uses an estimated 10% boost. The new choices use portraits on existing bases. Tower leveling, dedicated animations and opponent loadouts remain open. |
+| Evolutions | Cycle costs imported for 45 enabled entries. Eight have playable effects, listed below. Mirror and failed placements do not advance the cycle. | 37 effects, the conflicting Archer Queen entry and the 18 Hero definitions remain unresolved. The current forms use base animations and a purple indicator. |
+| Trophy Road | 56 automatic gold awards plus 161 claimable entries. Claims, choices, inventory, bank, mastery, prestige and upgrades persist. All 262 victory chest positions are tested. | Collection levels do not scale battle stats. XP, Training Camp progression, broader mastery, seasonal leagues, shop and live rewards remain open. Emote claims record ownership only. |
+| UI and art | Six package font files, compact chooser and chest dialog fixes, inventory, upgrade confirmation, tower and Evolution selection. | Native layouts, localized text, cosmetics, arena art and individual movement and sound for newer units remain incomplete. |
+| Modes | Local solo, practice, replays and private 1v1. Peers require protocol 48. | Draft, picks, event decks, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
+
+### Supported Evolutions
+
+| Card | Base deployments before activation | Effect |
+|---|---:|---|
+| Knight | 2 | Fortifies outside attack range |
+| Archers | 2 | Extended range and power shots from 4.5 tiles |
+| Barbarians | 1 | Five seconds of faster movement and attacks after hitting |
+| Skeletons | 2 | Successful hits grow the group to eight while the summoner lives |
+| Bats | 2 | Increased starting HP and healing up to twice that amount |
+| Wizard | 1 | Shield bursts and pushes nearby enemies when broken |
+| Valkyrie | 2 | A short whirlwind follows each swing |
+| P.E.K.K.A | 1 | Troop kills grant delayed healing based on victim health |
+
+The solo slot, six-shard ranked gate and open practice access are browser rules. The road awards six shards each for Archers and Barbarians. Other shards depend on local draws. Stored shards for unsupported forms have no battle effect. Drop quantities use package data and local seeded allocation. They cannot establish server probabilities or guarantee every unlock.
+
+### Reproducing the comparison
+
+Run the importers with the pinned package and the asset dependencies described in [Assets](ASSETS.md).
+
+```sh
+for part in progression interactions collection towers evolutions; do
+  python3 "scripts/import-apk-$part.py" /path/to/game.xapk --check || exit 1
+done
+node scripts/audit-card-interactions.mjs
+npx vitest run
+```
+
+The [Evolution tests](../tests/evolutions.test.ts) include a replay from a real hand rotation. The [tower tests](../tests/tower-troops.test.ts) exercise combat and replay state. The [economy tests](../tests/collection-economy.test.ts) cover claims, upgrade costs, overflow and persistence. Android footage and service-side data are still required to validate timing, animation, matchmaking and payouts.
+
+---
+
+## Original audit · rules 97
+
 Browser baseline `684897d7` · local XAPK · rules 97
 
 All 124 base cards are selectable. The largest differences are how effects resolve, which rewards can be earned and spent, and which forms and modes can be played. This audit compares package files to browser code and local simulations. It does not include a live Android session, frame comparisons with a device, server configuration or a verified matchmaking formula.
