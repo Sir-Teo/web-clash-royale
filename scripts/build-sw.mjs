@@ -19,9 +19,9 @@ const outputPaths = new Set(output);
 if (output.some((p) => p.startsWith(sceneryDir))) {
   const layout = JSON.parse(await readFile(sceneryDir + scenery.layout, "utf8"));
   for (const file of [
-    scenery.floor,
+    scenery.floor.replace(/\.png$/, ".webp"),
     scenery.layout,
-    ...Object.keys(scenery.fallbacks).map((id) => `${id}.png`),
+    ...Object.keys(scenery.fallbacks).map((id) => `${id}.webp`),
     ...layout.map((item) => item.file),
   ]) {
     const path = sceneryDir + file;

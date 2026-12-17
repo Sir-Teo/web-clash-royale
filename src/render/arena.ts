@@ -679,7 +679,7 @@ export class Arena {
     let texture: T.Texture;
     try {
       texture = await loader.loadAsync(
-        `${import.meta.env.BASE_URL}assets/scenery/${file}`,
+        `${import.meta.env.BASE_URL}assets/scenery/${import.meta.env.PROD ? file.replace(/\.png$/, ".webp") : file}`,
       );
     } catch (error) {
       console.warn(`Missing scenery artwork ${file}`, error);

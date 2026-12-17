@@ -55,10 +55,13 @@ for (const dir of ["animations", "buildings"]) {
       offlineMatchArt.add(new URL(root + file, gameUrl).href);
   }
 }
-const expectedCards = Object.keys(
+const cardIds = Object.keys(
   JSON.parse(await readFile("public/assets/ui/cards/cards.json", "utf8"))
     .portraits,
-).length;
+);
+const expectedCards = cardIds.length;
+for (const id of cardIds)
+  offlineMatchArt.add(new URL("assets/cards/" + id + ".webp", gameUrl).href);
 const expectedHealth = Object.keys(
   JSON.parse(await readFile("public/assets/ui/health/health.json", "utf8"))
     .clips,
@@ -74,7 +77,7 @@ const offlineArtwork = [
     scenery.floor,
     ...Object.keys(scenery.fallbacks).map((id) => `${id}.png`),
     ...sceneryLayout.map(({ file }) => file),
-  ].map((file) => `assets/scenery/${file}`),
+  ].map((file) => `assets/scenery/${file.replace(/\.png$/, ".webp")}`),
 ].map((path) => new URL(path, gameUrl).href);
 const nativeAudioPaths = [
   ...new Set([
@@ -213,7 +216,7 @@ try {
         .map(async (name) => (await caches.open(name)).keys()),
     );
     return urls.flat().some(({ url }) =>
-      /\/assets\/(?:sprites\/|scenery\/(?:arena-\d+|balloon-red)\.png$)/.test(
+      /\/assets\/(?:sprites\/|cards\/[^/]+\.png$|scenery\/[^/]+\.png$)/.test(
         new URL(url).pathname,
       ),
     );
@@ -350,7 +353,7 @@ try {
       `Game requested assets outside its hosting path: ${[...misplaced].join(", ")}`,
     );
   console.log(
-    `Production offline reload, browser match worker, card inspection, battle start, ${offlineMatchArt.size} animation/building/archived portrait files, ${nativeAudioPaths.length} native combat/death/music files and connection/emote/voice/font/quick chat passed.`,
+    `Production offline reload, browser match worker, card inspection, battle start, ${offlineMatchArt.size} animation, building and card files, ${nativeAudioPaths.length} native combat/death/music files and connection/emote/voice/font/quick chat passed.`,
   );
 } finally {
   await browser.close();

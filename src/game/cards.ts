@@ -1302,7 +1302,7 @@ export function cardArt(id: CardId, version = CURRENT_RULES) {
   const portrait = cardsForRules(version)[id].portrait;
   return portrait
     ? `${import.meta.env.BASE_URL}assets/ui/cards/portrait-${portrait}.webp`
-    : `${import.meta.env.BASE_URL}assets/cards/${id}.png`;
+    : `${import.meta.env.BASE_URL}assets/cards/${id}.${import.meta.env.PROD ? "webp" : "png"}`;
 }
 export function averageCost(deck: readonly CardId[], version = CURRENT_RULES) {
   const cards = cardsForRules(version);

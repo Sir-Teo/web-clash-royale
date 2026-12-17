@@ -12,7 +12,7 @@
     "test:fast": "vitest run --no-isolate",
     "test:e2e": "playwright test",
     "test:workflows": "playwright test --config tests/workflows/playwright.config.ts",
-    "check": "npm test && tsc -p tests/browser && npm run build",
+    "check": "npm test && tsc -p tests/browser && npm run build && node scripts/check-packed-artwork.mjs",
     "assets": "node scripts/fetch-assets.mjs",
     "assets:app-icons": "node scripts/build-app-icons.mjs",
     "test:offline": "node scripts/check-offline.mjs",
