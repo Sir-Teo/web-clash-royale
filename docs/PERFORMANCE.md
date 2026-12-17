@@ -40,6 +40,12 @@ This document summarizes the performance architecture across simulation, AI, net
 
 ## Verified benchmarks
 
+### Rules 88 ground deployment
+
+The preview, simulation and army planner now share a 32-bit mask for each queried column. The lowest and highest set bits give the outer limits of the free rows. The helper skips vertical projection for buildings outside the column and no longer allocates a 32-element array on each query.
+
+A Node 24.24.0 comparison against fcc08a52 matched 614,400 queries across 48 placement profiles, 160 generated boards, both teams, both view orientations and 20 column positions. Six alternating rounds of 345,600 ground queries each took a median 195 ms before and 127 ms after, a 35% reduction in time spent in the helper. This benchmark excludes rendering and the rest of the AI decision.
+
 ### Rules 86 support spells and historical rosters
 
 The Clone AI scores one trailing position per troop. Only older replays need separate left and right forecasts. Candidate midpoints sum scores in troop order without a map lookup. Forecasts use the projected position and shield directly, avoiding two full entity copies per attempt.

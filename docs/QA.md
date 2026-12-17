@@ -2,7 +2,7 @@
 
 Browser Arena validates deterministic simulation rules, asset integrity, build-time data compaction, offline service-worker upgrades, and cross-browser UI/WebGL behavior through automated suites.
 
-Rules 88 tests in `tests/apk-mirror.test.ts` check every repeatable card from both sides, ten spell forecasts against actual Crown hits, summoned units, shields and charge. `tests/mirror.test.ts` compares copied Skeletons across the host, guest and replay. Browser tests check the level preview, cost, AI hits and deployment.
+Rules 88 tests in `tests/apk-mirror.test.ts` check every repeatable card from both sides, ten spell forecasts against actual Crown hits, summoned units, shields and charge. `tests/mirror.test.ts` compares copied Skeletons across the host, guest and replay. The Clone tests in the Mirror suite check both casting orders from the host and rotated guest views. Browser tests check the level preview, cost, AI hits and deployment.
 
 Rules 87 tests in `tests/apk-wizard.test.ts` cover both teams, ground and air damage, shield absorption, the exact radius edge, Crown Towers, Clone, projectile timing and the prior rules. The Inferno clock fixtures check all four combinations of Rage and cold against the rendered beam stage.
 
