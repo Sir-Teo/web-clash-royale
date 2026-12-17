@@ -331,3 +331,17 @@ it("reproduces the later absolute ConstantHeight stores across all 276 native ca
   const { actor } = scene("executioner", "blue");
   expect(projectileMuzzleHeight(actor, 100)).toBe(3);
 });
+
+it.each([95, 96] as const)("tracks the Royal Giant cannonball through homing in rules %i", version => {
+  for (const team of ["blue", "red"] as const) {
+    const { b, actor, victim } = scene("royal-giant", team, version);
+    for (let i = 0; i < 90 && !b.projectiles.length; i++) b.step();
+    const shot = b.projectiles.find(p => p.source === actor.id)!;
+    expect(shot.fromHeight).toBeCloseTo(version === 95 ? 3.1 : 1.5);
+    victim.x += 0.25;
+    b.step();
+    expect(shot.tx).toBe(victim.x);
+    expect(shot.toHeight).toBe(version === 95 ? 0.6 : 1.5);
+    expect(shot.arc).toBe(0);
+  }
+});

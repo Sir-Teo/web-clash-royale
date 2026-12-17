@@ -55,6 +55,7 @@ import {
   POISON_RULES,
   BODY_RULES,
   HIT_RESPONSE_RULES,
+  PROJECTILE_HEIGHT_RULES,
   CURRENT_RULES,
   isMode,
   MAX_ELIXIR,
@@ -4332,7 +4333,8 @@ export class Battle {
       elapsed: 0,
       homing: p?.homing ?? true,
       fromHeight,
-      toHeight: projectileHitHeight(target, this.rulesVersion),
+      toHeight: e.card === "royal-giant" && this.rulesVersion >= PROJECTILE_HEIGHT_RULES
+        ? fromHeight : projectileHitHeight(target, this.rulesVersion),
       arc:
         e.card === "balloon" || e.card === "tesla"
           ? 0
@@ -4465,7 +4467,8 @@ export class Battle {
           target = candidate;
           p.tx = target.x;
           p.ty = target.y;
-          p.toHeight = projectileHitHeight(target, this.rulesVersion);
+          if (style !== "royal-giant" || this.rulesVersion < PROJECTILE_HEIGHT_RULES)
+            p.toHeight = projectileHitHeight(target, this.rulesVersion);
         }
       }
       p.elapsed = (p.elapsed ?? 0) + STEP;

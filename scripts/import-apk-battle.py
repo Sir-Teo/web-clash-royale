@@ -345,7 +345,7 @@ def extract_bodies(mapping, rows, table):
     # Both generations share a single fast path. A future change needs a rules gate.
     require(crown == 2000 and globals_["EXTRA_SIGHT_RANGE_TO_BUILDING"]["NumberValue"] == "0" and
             globals_["ADD_CHARACTER_RANGE_TO_RADIUS"]["BooleanValue"] == "TRUE", "Check sight geometry")
-    mass, deploy, clips = {}, {}, {}
+    mass, deploy, clips, heights = {}, {}, {}, {}
     # The verification manifest stays out of the game bundle. Check the
     # fully resolved roster, including cards that still share archived data.
     checks = dict(hitpoints={}, ranges={}, hitSpeedMs={}, gravity={}, flightHeights={}, collisionRadii={}, speeds={}, sights={}, windupMs={}, projectileSpeeds={},
@@ -375,6 +375,8 @@ def extract_bodies(mapping, rows, table):
         if "Projectile" in body:
             shot = (squad_projectile(table, raw, body) if key == "three-musketeers"
                     else fields(raw, "PROJECTILE." + body["Projectile"]))
+            if "ConstantHeight" in shot:
+                heights[key] = int(shot["ConstantHeight"])
             checks["gravity"][key] = int(shot.get("Gravity", 0))
             checks["projectileSpeeds"][key] = int(shot["Speed"])
             if shot.get("Homing") != "true":
@@ -413,7 +415,9 @@ def extract_bodies(mapping, rows, table):
         elif key == "lava-hound":
             record("lava-pup", raw, "LavaPups")
     require(set(deploy) == {"golem", "princess"}, "Check exceptional troop deployment times")
-    return dict(mass=mass, deploy=deploy, clips=clips, crownSightExtra=crown / 1000), checks
+    require(set(heights) == {"executioner", "furnace", "royal-giant"}, "Check fixed projectile heights")
+    return dict(mass=mass, deploy=deploy, clips=clips, crownSightExtra=crown / 1000,
+                constantHeights=heights), checks
 
 
 def troop_bodies(mapping, rows, table, keys):

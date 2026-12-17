@@ -87,5 +87,10 @@
       "side": 2.0
     }
   },
-  "crownSightExtra": 2.0
+  "crownSightExtra": 2.0,
+  "constantHeights": {
+    "executioner": 3000,
+    "furnace": 1400,
+    "royal-giant": 1500
+  }
 }

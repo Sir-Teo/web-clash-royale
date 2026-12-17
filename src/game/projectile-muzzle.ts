@@ -1,4 +1,5 @@
-import { CURRENT_RULES, DEFENSE_RULES } from "./match-pacing";
+import bodySettings from "./apk-body-settings.json" with { type: "json" };
+import { CURRENT_RULES, DEFENSE_RULES, PROJECTILE_HEIGHT_RULES } from "./match-pacing";
 import defense from "./apk-defense-settings.json" with { type: "json" };
 import squad from "./apk-musketeers-settings.json" with { type: "json" };
 import mobileFurnace from "./apk-furnace-settings.json" with { type: "json" };
@@ -70,6 +71,8 @@ export function muzzleHeight(bodyHeight: number, fields: MuzzleFields): number {
 }
 export function projectileMuzzleHeight(body: Entity, bodyHeight: number, sourceName?: string, version = CURRENT_RULES) {
   if (!body.nativeProjectileMuzzle) return;
+  if (body.card === "royal-giant" && version >= PROJECTILE_HEIGHT_RULES)
+    return bodySettings.constantHeights[body.card] / source.sourceUnitsPerTile;
   const fields = muzzleFields(body, sourceName, version);
   return fields ? muzzleHeight(bodyHeight, fields) : undefined;
 }
