@@ -2,7 +2,7 @@ import { mirrorAmount } from "./mirror";
 import { pushesAllTroops } from "./log-roll";
 import { freezeDamage } from "./freeze";
 import { advanceDeploy, decayDamage } from "./building-clock";
-import { advanceAreaClock } from "./area-clock";
+import { advanceAreaClock, stormDue } from "./area-clock";
 import { spiritHealing, spiritPulseDue } from "./spirit-healing";
 import { canPauseAttack } from "./attack-stun";
 import { COMBAT_STEP, HEAL_PER_TICK, combatTraits } from "./combat";
@@ -143,6 +143,9 @@ function healthProjection(
           healing.remaining = heal.buffDuration;
         }
       }
+      if (area.storm && stormDue(age,"damage") && inside && area.team !== attacker.team &&
+          !attacker.dash && !hidden && !attacker.banner)
+        record(step, attacker.kind === "tower" ? area.storm.towerDamage : area.storm.damage, -1, areaIndex);
       if (area.card === "tornado" && tornadoHitDue(area, age) && inside &&
           area.team !== attacker.team && (area.nativeTornado || attacker.kind === "troop") && !hidden)
         record(step, tornadoDamage(attacker, area), -1, areaIndex);

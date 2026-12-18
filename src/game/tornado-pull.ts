@@ -10,7 +10,7 @@ import type { AreaEffect, Entity, Point } from "./engine";
 import { proposedTornado, pullDue, tornadoRules } from "./tornado-clock";
 import tornado from "./tornado-data.json" with { type: "json" };
 import { rageForRules } from "./rage";
-import { advanceAreaClock, fieldSlowDuration } from "./area-clock";
+import { advanceAreaClock, fieldSlowDuration, stormDue } from "./area-clock";
 
 const clamp = (n: number, min: number, max: number) =>
   Math.max(min, Math.min(max, n));
@@ -68,6 +68,10 @@ export type WindupHealthEvaluator = (
   proposedIndex?: number,
 ) => readonly WindupHealthFrame[];
 
+function canSeeStorm(body: Entity) {
+  return !body.banner && !(body.deploy <= 0 && body.burrow?.phase === "hidden");
+}
+
 function controlHits(body: Entity, position: Point, area: AreaEffect) {
   if (area.card === "rage") {
     if (!rageIncludes(body, area)) return false;
@@ -123,7 +127,8 @@ export function projectAreaFrames(
             distance(position, cloud) < cloud.radius + body.radius)
           poisonSlow = poisonRules.buffDuration;
       } else if (cloud.card === "ice-golem") {
-        if (fixed || controlHits(body, position, cloud))
+        if ((!cloud.storm || (stormDue(cloud.duration-cloud.remaining,"slow") && canSeeStorm(body))) &&
+            (fixed || controlHits(body, position, cloud)))
           slow = Math.max(slow, fieldSlowDuration(cloud));
       } else if (cloud.card === "freeze") {
         const hit = fixed || controlHits(body, position, cloud);

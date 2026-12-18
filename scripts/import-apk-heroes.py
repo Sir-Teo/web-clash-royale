@@ -11,6 +11,10 @@ from lib.apk import ROOT, require, run
 # Explicit fields avoid treating display tags, dummy characters or inactive
 # attack sequences as the combat values for an ability.
 combat = {
+    "storm": ("AEO.IceGolemiteHero_Damage_AEO", "LifeDuration HitSpeed Radius StayAfterParentDies"),
+    "stormChill": ("AEO.IceGolemiteHero_Slow_AEO", "LifeDuration HitSpeed StayAfterParentDies"),
+    "stormDamage": ("DAMAGE_TYPE.IceGolemiteHero_AEO_Damage", "BaseDamage TowerDamage"),
+    "stormBuff": ("BUFF.IceGolemiteHero_Slow_Buff_Base", "SpeedMultiplier HitSpeedMultiplier SpawnSpeedMultiplier"),
     "breakfastHeal": ("VARIABLE.MiniPekka_hero_heal_percent", "DefaultValue"),
     "shield": ("EXT.KnightHero", "ShieldHitpoints"),
     "shieldBuff": ("ACTION.Knight_hero_ApplySelfBuff", "SpawnTime"),
@@ -84,6 +88,11 @@ def extract(pack):
         require((w,h) == (197,250), "Unexpected Hero card dimensions")
         files["public/assets/ui/cards/portrait-hero-"+key+".webp"] = face
         unit = read(path.replace("_spell.toml",".toml"))
+        if key == "ice-golem":
+            times = re.findall(r"\[\[ACTION.IceGolemiteHero_Select_Slow_Buff.SubActions\]\][^[]+?SpawnTime=(\d+)",unit)
+            require(len(times)==4 and len(set(times))==1 and unit.count("FollowBehaviour='FollowParent'")==2
+                    and unit.count("StayAfterParentDies=true")==2, "Review Snowstorm clocks")
+            stats["stormSlow"] = dict(duration=int(times[0]))
         if key == "magic-archer":
             require("NO_MOVE_ALLOW_ATTRACT, AVOIDANCE_AS_OBSTACLE, NO_GIANTBUFFER_CHEF_ENCHANTMENT, NO_ATTACK" in unit
                     and "SubActionsDelay=[50,50,0,0,0,0,0,7000]" in unit, "Review Triple Threat actions")
@@ -152,7 +161,7 @@ def extract(pack):
         heroes[key] = dict(name=texts[fields["TID"]], description=texts[fields["TID_INFO"]],
                            cost=int(fields["ManaCost"]), cast=int(fields["CastTime"]),
                            trigger=int(fields["TriggerDelay"]), charges=int(fields["MaxCharges"]))
-    expected = combat.keys() | {"siegeAttack","breakfast","banner","magicArrow"}
+    expected = combat.keys() | {"siegeAttack","breakfast","banner","magicArrow","stormSlow"}
     require(stats.keys() == expected, "Missing Hero combat section: "+str(expected-stats.keys()))
     files["src/game/apk-hero-combat.json"] = json.dumps(stats, indent=2, sort_keys=True)+"\n"
     require(len(heroes)==18,"Hero spell count changed")

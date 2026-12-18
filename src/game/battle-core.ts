@@ -68,7 +68,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -126,7 +126,7 @@ import executioner from "./executioner-data.json" with { type: "json" };
 import sparky from "./sparky-data.json" with { type: "json" };
 import bottle from "./apk-rage-settings.json" with { type: "json" };
 import { rageForRules } from "./rage";
-import { advanceAreaClock, fieldSlowDuration } from "./area-clock";
+import { advanceAreaClock, fieldSlowDuration, stormDue } from "./area-clock";
 import mortar from "./mortar-data.json" with { type: "json" };
 import xBow from "./x-bow-data.json" with { type: "json" };
 import elixirCollector from "./elixir-collector-data.json" with { type: "json" };
@@ -449,6 +449,7 @@ export interface AreaEffect extends Point {
   vortexOwner?: number;
   /** Ice Golem fields before rules 76 retain their original slow and expiry. */
   slowDuration?: number;
+  storm?: Readonly<{ owner: number; damage: number; towerDamage: number }>;
   rageAffectsStructures?: true;
   /** Index of the next scheduled Graveyard action from rules 81. */
   spawnIndex?: number;
@@ -1831,6 +1832,18 @@ export class Battle {
         a.hp=0; this.markStepEntityDead(a);
         break;
       case "ice-golem":
+        if (this.rulesVersion >= STORM_RULES) {
+          const { storm, stormSlow, stormDamage } = heroStats;
+          const duration = storm.LifeDuration / 1000;
+          this.areas.push({
+            id:this.nextId++, card:id, team:a.team, x:a.x, y:a.y,
+            duration, remaining:duration, radius:storm.Radius/1000,
+            slowDuration:stormSlow.duration/1000,
+            storm:{owner:a.id, damage:stat(stormDamage.BaseDamage), towerDamage:stat(stormDamage.TowerDamage)},
+          });
+          break;
+        }
+        // Older replays share the original fixed pulse loop with Valkyrie.
       case "valkyrie":
         a.heroPulse = now;
         a.heroUntil = now+3;
@@ -3057,21 +3070,33 @@ export class Battle {
         continue;
       }
       if (area.card === "ice-golem") {
+        const storm = area.storm;
+        const owner = storm ? this.findEntity(storm.owner) : undefined;
+        if (owner) { area.x = owner.x; area.y = owner.y; }
+        const refresh = !storm || stormDue(age,"slow");
+        const hit = storm && stormDue(age,"damage");
+        if (!refresh && !hit) continue;
         const targets = this.stepActive
           ? area.team === "blue"
             ? this.redEntities
             : this.blueEntities
           : this.entities;
-        for (let t = 0; t < targets.length; t++) {
+        const limit = targets.length;
+        for (let t = 0; t < limit; t++) {
           const entity = targets[t];
           if (
             entity.hp <= 0 ||
             entity.team === area.team ||
-            entity.dash ||
+            entity.dash || (storm && this.isHidden(entity)) ||
             !distLt(entity.x, entity.y, area.x, area.y, area.radius + entity.radius)
           )
             continue;
-          this.chill(entity, fieldSlowDuration(area));
+          if (refresh) this.chill(entity, fieldSlowDuration(area));
+          if (storm && hit) {
+            const damage = entity.kind === "tower" ? storm.towerDamage : storm.damage;
+            this.hitFrom(owner ?? area.card, entity, damage);
+            this.emit("hit",area.team,entity.x,entity.y,area.card,damage);
+          }
         }
         continue;
       }
@@ -6757,6 +6782,12 @@ export class Battle {
     if (e.hp > 0) return;
     e.hp = 0;
     this.markStepEntityDead(e);
+    if (e.hero === "ice-golem") {
+      for (const field of this.areas) if (field.storm?.owner === e.id) {
+        field.x = e.x;
+        field.y = e.y;
+      }
+    }
     if (e.cursedHogUntil && e.cursedHogUntil >= this.time)
       this.scaledSpawn("mother-witch","voodoo-hog", e.team === "blue" ? "red" : "blue", e.x, e.y, true, 0.5, { onDeath: true });
     if (e.kind === "troop") for (const king of this.entities)

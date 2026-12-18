@@ -1,3 +1,5 @@
+import { createWindupHealth } from "../src/game/windup-health";
+import { projectAreaFrames } from "../src/game/tornado-pull";
 import { projectileDamagePackets } from "../src/game/projectile-impacts";
 import { expect, it } from "vitest";
 import { Battle } from "../src/game/engine";
@@ -238,4 +240,54 @@ it("retains the attacking decoy and instant fan for earlier replays",()=>{
   b["releaseAttack"](actor,target,actor.damage);
   expect(target.hp).toBeLessThan(target.maxHp);
   expect(b.projectiles).toHaveLength(0);
+});
+
+it("Snowstorm follows its caster, slows between hits and survives death at the last position", () => {
+  const { b, actor, cast } = deploy("ice-golem");
+  const enemy = b["spawn"]("mega-minion","red",actor.x+3,actor.y,false,0);
+  const tower = b.entities.find(e=>e.kind==="tower" && !e.king && e.team==="red")!;
+  Object.assign(tower,{x:actor.x,y:actor.y-3});
+  cast();
+  const field = b.areas.find(a=>a.storm)!;
+  expect(field).toMatchObject({duration:3,radius:4,storm:{damage:69,towerDamage:5}});
+  const tick = () => b["updateAreas"]();
+  tick();
+  expect(enemy.hp).toBe(enemy.maxHp-69);
+  expect(tower.hp).toBe(tower.maxHp-5);
+  actor.x += 6;
+  const late = b["spawn"]("knight","red",actor.x+3,actor.y,false,0);
+  tick();
+  expect(field.x).toBe(actor.x);
+  expect(late.slow).toBeUndefined();
+  tick();
+  expect(late.slow?.remaining).toBeCloseTo(2-1/30);
+  actor.y -= 1;
+  b["hurt"](actor,10000);
+  expect(field.y).toBe(actor.y);
+  expect(b.areas.some(a=>a.card==="ice-golem"&&!a.storm)).toBe(true);
+  for(let i=3;i<45;i++) tick();
+  expect(late.hp).toBe(late.maxHp);
+  tick();
+  expect(late.hp).toBe(late.maxHp-69);
+  for(let i=46;i<90;i++) tick();
+  expect(b.areas).not.toContain(field);
+  expect(tower.hp).toBe(tower.maxHp-5);
+  expect(late.hp).toBe(late.maxHp-69);
+});
+
+it("projects both Snowstorm hits and retains the old replay pulse", () => {
+  const { b,actor,cast } = deploy("ice-golem");
+  const enemy = b["spawn"]("knight","red",actor.x+3,actor.y,false,0);
+  enemy.hp = 100;
+  cast();
+  const frames = projectAreaFrames(enemy,b.areas,50);
+  const survival = createWindupHealth([],b.entities).survival(enemy,frames,b.areas);
+  expect(survival[44].afterAlive).toBe(true);
+  expect(survival[45].afterAlive).toBe(false);
+  const old = deploy("ice-golem",undefined,true);
+  const victim = old.b["spawn"]("knight","red",old.actor.x+3,old.actor.y,false,0);
+  old.cast();
+  old.b.step();
+  expect(victim.hp).toBe(victim.maxHp-84);
+  expect(old.b.areas).toHaveLength(0);
 });

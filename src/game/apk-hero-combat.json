@@ -169,6 +169,29 @@
     "Hitpoints": 104,
     "LifeTime": 5000
   },
+  "storm": {
+    "HitSpeed": 1500,
+    "LifeDuration": 3000,
+    "Radius": 4000,
+    "StayAfterParentDies": true
+  },
+  "stormBuff": {
+    "HitSpeedMultiplier": -30,
+    "SpawnSpeedMultiplier": -30,
+    "SpeedMultiplier": -30
+  },
+  "stormChill": {
+    "HitSpeed": 50,
+    "LifeDuration": 3000,
+    "StayAfterParentDies": true
+  },
+  "stormDamage": {
+    "BaseDamage": 27,
+    "TowerDamage": 2
+  },
+  "stormSlow": {
+    "duration": 2000
+  },
   "stun": {
     "SpawnTime": 2000
   },

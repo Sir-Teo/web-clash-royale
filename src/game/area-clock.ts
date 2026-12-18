@@ -1,3 +1,4 @@
+import { heroStats } from "./heroes";
 import type { AreaEffect } from "./engine";
 import { COMBAT_STEP } from "./match-pacing";
 import iceGolem from "./ice-golem-data.json" with { type: "json" };
@@ -11,3 +12,11 @@ export function advanceAreaClock(area: AreaEffect) {
 }
 
 export const fieldSlowDuration = (area: AreaEffect) => area.slowDuration ?? iceGolem.slowDuration;
+
+// Sample each native deadline on the first simulation tick reaching it.
+// Using absolute deadlines keeps the 50 ms pulse from drifting at 30 Hz.
+export function stormDue(age: number, kind: "damage" | "slow") {
+  const interval = (kind === "damage" ? heroStats.storm : heroStats.stormChill).HitSpeed;
+  const ms = age * 1000 + 1e-6;
+  return Math.floor(ms / interval) > Math.floor((ms - COMBAT_STEP * 1000) / interval);
+}

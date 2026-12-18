@@ -1,4 +1,5 @@
 import * as T from "three";
+import freezeArt from "../game/freeze-data.json" with { type: "json" };
 import graveyardArt from "../game/graveyard-data.json" with { type: "json" };
 import type { AreaEffect } from "../game/engine";
 import type { EffectLibrary, EffectSprite } from "./effects";
@@ -37,7 +38,7 @@ export class NativeSpellAreas {
     active.clear();
     for (let i = 0; i < areas.length; i++) {
       const area = areas[i];
-      if (area.card === "lightning" || area.card === "ice-golem" || area.card === "heal") continue;
+      if (area.card === "lightning" || (area.card === "ice-golem" && !area.storm) || area.card === "heal") continue;
       active.add(area.id);
       let visual = this.visuals.get(area.id);
       if (visual?.team !== area.team || visual.card !== area.card) {
@@ -51,7 +52,7 @@ export class NativeSpellAreas {
                 : "Graveyard_ground_area_red"
               : area.card === "tornado"
                 ? null
-                : area.card === "freeze"
+                : area.card === "freeze" || area.storm
                   ? area.team === "blue"
                     ? "freeze_effect_ground"
                     : "freeze_effect_ground_red"
@@ -71,7 +72,7 @@ export class NativeSpellAreas {
                 ? area.team === "blue"
                   ? "spell_tornado_radius_blue"
                   : "spell_tornado_radius_red"
-                : area.card === "freeze"
+                : area.card === "freeze" || area.storm
                   ? area.team === "blue"
                     ? "spell_freeze_radius_blue"
                     : "spell_freeze_radius_red"
@@ -85,9 +86,8 @@ export class NativeSpellAreas {
         const ground = groundName ? this.effects.make(groundName) : null;
         const radius = this.effects.make(radiusName);
         if ((groundName && !ground) || !radius) continue;
-        if (area.card === "graveyard") {
-          // Both recovered clips are sized for the original five-tile radius.
-          const scale = area.radius / graveyardArt.radius;
+        if (area.card === "graveyard" || area.storm) {
+          const scale = area.radius / (area.storm ? freezeArt.radius : graveyardArt.radius);
           ground?.mesh.scale.setScalar(scale);
           radius.mesh.scale.setScalar(scale);
         }
