@@ -619,3 +619,26 @@ test("lobby shortcuts restore focus and track both Sunday gifts across midnight"
   await page.keyboard.press("Escape");
   await expect(upgrades).toBeFocused();
 });
+
+test("a shop quote keeps both choices and the remaining balance above the fold", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("browser-royale.profile.v1", JSON.stringify({
+    version: 1, seenTutorial: true, music: false, sound: false, gold: 5000000,
+    best: 4900, trophies: 4900,
+  })));
+  await page.goto("/");
+  await page.locator('[data-nav="shop"]').click();
+  const offer = page.locator('[data-offer="5"]');
+  for (const [width, height] of [[320, 568], [568, 320], [320, 300], [768, 1024]]) {
+    await page.setViewportSize({width, height});
+    await offer.click();
+    const quote = page.locator(".shop-offer.quoting");
+    await expect(quote).toContainText("After purchase");
+    await expect(quote).toBeInViewport({ratio: 1});
+    const heading = (await page.locator(".modal-heading").boundingBox())!;
+    expect((await quote.boundingBox())!.y).toBeGreaterThanOrEqual(heading.y + heading.height);
+    await page.locator("#cancel-offer").click();
+    await expect(offer).toBeFocused();
+    await expect(offer).toBeInViewport({ratio: 1});
+  }
+  await expect(page.locator("#gems")).toHaveText("100");
+});

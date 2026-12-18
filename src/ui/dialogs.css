@@ -86,3 +86,74 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   }
   .road-details > :not(.upgrade-entry) { grid-column: 1 / -1; }
 }
+
+/* Keep both actions and the balance together when a price is selected. */
+.shop-details { gap: 9px; text-align: center; }
+.shop-details .bag-balances { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.shop-details .bag-balances b {
+  padding: 5px 2px;
+  font-size: clamp(12px, 3vw, 15px);
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.shop-details .bag-balances :is(svg, img) { width: 20px; height: 20px; }
+.shop-refresh, .shop-details > small { color: #c5e4ff; font-size: 13px; }
+.shop-refresh b { color: #ffdf82; }
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (min-width: 500px) {
+  .shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.shop-offer {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 5px;
+  padding: 7px;
+  background: radial-gradient(ellipse at top, #346496, #122d51 80%);
+  border: 1px solid #598bbe;
+  border-radius: 12px;
+  font-size: 14px;
+  color: white;
+  scroll-margin-block: 6px;
+}
+.shop-offer.gift { border-color: #ffce52; }
+.shop-offer.sold { opacity: .75; }
+.shop-offer > :is(img, svg) {
+  width: 54px;
+  height: 64px;
+  justify-self: center;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 1px #001d43);
+}
+.shop-offer small { display: block; color: #bde4ff; font-size: 12px; }
+.shop-offer.gift small { color: #ffdf82; }
+.shop-offer button {
+  min-height: 44px;
+  height: auto;
+  padding: 6px 2px;
+  font-size: 13px;
+}
+.shop-offer.quoting {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto auto;
+  border: 2px solid #ffce52;
+  gap: 8px;
+}
+.shop-offer.quoting > :is(img, svg) {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  justify-self: start;
+}
+.shop-offer.quoting > div {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  padding-left: 62px;
+  text-align: left;
+}
+.shop-offer.quoting small { font-size: 14px; margin-top: 3px; }

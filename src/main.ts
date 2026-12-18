@@ -1233,22 +1233,30 @@ function showShop(receipt="", confirm="", opener = wallet) {
   const offers = shopOffers(profile, day);
   const gold = profile.gold;
   const gems = profile.inventory?.gems ?? emptyInventory().gems;
-  modal("Daily shop",`<section class="road-details">
-    <div class="bag-balances"><b>${fmt(profile.gold)} gold</b><b>${fmt(gems)} gems</b>${crystalBalance(profile.inventory?.crystals)}</div>
-    <p>New offers in <b id="shop-countdown"></b> · Midnight UTC. One purchase per offer.</p>
-    ${receipt?`<p class="road-receipt" role="status">${esc(receipt)}</p>`:""}
-    ${offers.map(o=>{
-      const price=o.gold?fmt(o.gold)+" gold":o.gems?fmt(o.gems)+" gems":"Free";
+  modal("Daily shop",`<section class="road-details shop-details">
+    <div class="bag-balances"><b>${lobbyIcon("gold")}${fmt(gold)} gold</b><b>${lobbyIcon("gems")}${fmt(gems)} gems</b>${crystalBalance(profile.inventory?.crystals)}</div>
+    <div class="shop-refresh">New offers in <b id="shop-countdown"></b> · Midnight UTC</div>
+    ${receipt ? `<p class="road-receipt" role="status">${esc(receipt)}</p>` : ""}
+    <div class="shop-grid">${offers.map(o => {
+      const currency = o.gold ? "gold" : o.gems ? "gems" : null;
+      const price = currency ? fmt(o.gold || o.gems) + " " + currency : "Free";
       const pending = confirm === o.token && !o.sold;
-      const balance = o.gold ? fmt(gold - o.gold) + " gold" : fmt(gems - o.gems) + " gems";
-      return `<div class="upgrade-entry">
-      ${o.card?`<img src="${cardArt(o.card)}" alt="">`:icon(o.kind==="chest"?"crown":"coins")}
-      <div><strong>${esc(o.label)}</strong><small>${o.slot===6?"Epic Sunday":pending?"After purchase · "+balance:o.card?CARD_MAP[o.card].rarity:""}</small></div>
-      <button class="${pending||!o.gold&&!o.gems?"primary":"secondary"}-button" data-offer="${o.slot}" ${o.sold||profile.gold<o.gold||gems<o.gems?"disabled":""}>${o.sold?"Collected":pending?"Confirm "+price:price}</button>
-      ${pending ? '<button class="secondary-button" id="cancel-offer">Cancel purchase</button>' : ""}</div>`;
-    }).join("")}
+      const remaining = o.gold ? gold - o.gold : gems - o.gems;
+      const art = o.kind === "gold" || o.kind === "gems" ? lobbyIcon(o.kind)
+        : `<img alt="" src="${o.card ? cardArt(o.card) : import.meta.env.BASE_URL + "assets/chests/" + chestArt("wooden") + ".png"}">`;
+      const detail = pending ? `After purchase · ${fmt(remaining)} ${currency}`
+        : !o.sold && remaining < 0 ? `Need ${fmt(-remaining)} more ${currency}`
+        : o.slot === 6 ? "Epic Sunday" : o.card ? CARD_MAP[o.card].rarity : "";
+      return `<div class="shop-offer ${pending ? "quoting" : o.sold ? "sold" : currency ? "" : "gift"}">
+        ${art}
+        <div id="offer-label-${o.slot}"><strong>${esc(o.label)}</strong>${detail ? `<small>${detail}</small>` : ""}</div>
+        <button class="${pending || !currency ? "primary" : "secondary"}-button" data-offer="${o.slot}" aria-describedby="offer-label-${o.slot}" ${o.sold || remaining < 0 ? "disabled" : ""}>${o.sold ? "Collected" : (pending ? "Confirm " : "") + price}</button>
+        ${pending ? '<button class="secondary-button" id="cancel-offer">Cancel purchase</button>' : ""}
+      </div>`;
+    }).join("")}</div>
+    <small>One purchase per offer.</small>
     <button class="secondary-button" id="shop-back">Trophy Road</button>
-  </section>`,"shop",false,opener);
+  </section>`, "shop", false, opener);
   const countdown = $("#shop-countdown");
   const renew = () => showShop("New daily offers are available.");
   const update = () => {
@@ -1266,7 +1274,7 @@ function showShop(receipt="", confirm="", opener = wallet) {
   const focusOffer = (slot: number) => {
     const button = document.querySelector<HTMLButtonElement>(`[data-offer="${slot}"]`);
     if (!button || button.disabled) return;
-    button.scrollIntoView({ block: "nearest" });
+    button.closest(".shop-offer")!.scrollIntoView({ block: "nearest" });
     button.focus({ preventScroll: true });
   };
   const cancel = document.getElementById("cancel-offer");
