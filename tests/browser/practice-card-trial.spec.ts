@@ -377,3 +377,36 @@ test("a card already in the active deck opens practice directly and returns to i
   await expect(page.locator('[data-collection="knight"]')).toBeFocused();
   expect(await saved(page)).toBe(before);
 });
+
+test("Mirror previews the same elixir ranges for practice and saved swaps across rotation", async ({page}) => {
+  const before = await saved(page);
+  await page.locator('[data-nav="cards"]').click();
+  await page.locator("#card-search").fill("Mirror");
+  await page.locator('[data-collection="mirror"]').click();
+  const costs = ["3.5–3.9", "3.5–3.9", "3.3–3.5", "3.4–3.8", "3.4–3.8", "3.4–3.8", "3.5–3.9", "3.8–4.0"];
+  for (const [open, cancel] of [["#try-card-practice", "#card-trial-back"], ["#use-card", "#cancel-swap"]]) {
+    await page.locator(open).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.locator(".replacement-cost")).toHaveText(costs.map(cost => "New average elixir cost " + cost));
+    for (const [width,height] of [[320,300],[457,300],[458,300],[568,320],[768,541],[320,568]]) {
+      await page.setViewportSize({width,height});
+      await expect.poll(() => dialog.evaluate((panel, cancel) => {
+        const buttons = panel.querySelectorAll(".replacement-grid button, .replacement-cost, " + cancel);
+        return panel.scrollHeight <= panel.clientHeight + 1 && [...buttons].every(el => {
+          const r = el.getBoundingClientRect();
+          return el.scrollWidth <= el.clientWidth + 1 && r.width >= 44 &&
+            el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        });
+      },cancel), {message: open + " at " + width + "x" + height}).toBe(true);
+    }
+    if (open === "#try-card-practice") {
+      await page.locator("#trial-cost-2").click();
+      await expect(page.locator('[data-practice-side="yours"] [data-practice-card]').nth(2)).toHaveAttribute("data-native-card","mirror");
+      await page.locator("#practice-back").click();
+      await expect(page.locator('[data-trial-slot="2"]')).toBeFocused();
+    }
+    await page.locator(cancel).click();
+    await expect(page.locator(open)).toBeFocused();
+    expect(await saved(page)).toEqual(before);
+  }
+});

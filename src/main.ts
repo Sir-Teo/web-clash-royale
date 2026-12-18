@@ -5131,6 +5131,18 @@ function showCard(
     renderCardModal(cardDetails);
   });
 }
+function replacementSlots(deck: CardId[], incoming: CardId, trial?: ReturnType<typeof trialForms>) {
+  return deck.map((current, slot) => {
+    const next = [...deck];
+    next[slot] = incoming;
+    const average = deckAverageCostLabel(next);
+    const costId = (trial ? "trial-cost-" : "swap-") + slot;
+    const attrs = `data-${trial ? "trial" : "replace"}-slot="${slot}" aria-describedby="${trial ? "card-trial-note " : ""}${costId}"`;
+    return `<label>${cardHTML(current, attrs, "", CURRENT_RULES, equippedForm(trial ?? profile, current), trial ? undefined : rankedLevel(current))}
+      <span id="${costId}" class="replacement-cost${average.includes("–") ? " range" : ""}"><span class="sr-only">New average elixir cost </span><i class="tiny-drop"></i> ${average}</span></label>`;
+  }).join("");
+}
+
 function showCardTrial(id: CardId, opener: HTMLElement, form: CardForm, backLabel = "Back to card details") {
   if (screen !== "lobby") return;
   const card = CARD_MAP[id];
@@ -5150,7 +5162,14 @@ function showCardTrial(id: CardId, opener: HTMLElement, form: CardForm, backLabe
   const back = returnToModal(opener);
   modal(
     `Try ${esc(card.name)}`,
-    `<div class="card-trial"><p class="room-note" id="card-trial-note">${form ? formName(form) + " trial · Pick a card to replace." : "Pick a card to replace for practice only."}</p><div class="match-deck-grid" role="group" aria-label="Cards you can replace">${deck.map((card, slot) => cardHTML(card, `data-trial-slot="${slot}" aria-describedby="card-trial-note"`, "", CURRENT_RULES, equippedForm(forms, card))).join("")}</div><div class="card-trial-footer">${deckCompositionHTML(deck)}<button class="secondary-button" id="card-trial-back">${esc(backLabel)}</button></div></div>`,
+    `<div class="card-trial">
+      <p class="room-note" id="card-trial-note">${form ? formName(form) + " trial · Pick a card to replace." : "Pick a card to replace for practice only."}</p>
+      <div class="trial-slots replacement-grid" role="group" aria-label="Cards you can replace">${replacementSlots(deck, id, forms)}</div>
+      <div class="card-trial-footer">
+        <div><strong class="replacement-average"><i class="tiny-drop"></i> ${deckAverageCostLabel(deck)} avg now</strong>${deckCompositionHTML(deck)}</div>
+        <button class="secondary-button" id="card-trial-back">${esc(backLabel)}</button>
+      </div>
+    </div>`,
     "card-trial",
   );
   $("#card-trial-back").onclick = back;
@@ -5884,19 +5903,12 @@ function syncBuilderCards(grid: HTMLElement) {
 function chooseReplacement(id: CardId, opener: HTMLElement) {
   const back = returnToModal(opener);
   const card = CARD_MAP[id];
-  const choices = profile.deck.map((current, slot) => {
-    const next = [...profile.deck];
-    next[slot] = id;
-    const average = deckAverageCostLabel(next);
-    return `<div>${cardHTML(current, `data-replace-slot="${slot}" aria-describedby="swap-${slot}"`,
-      "", CURRENT_RULES, equippedForm(profile, current), rankedLevel(current))}
-      <span id="swap-${slot}"><span class="sr-only">New average elixir cost </span><i class="tiny-drop"></i> ${average}</span></div>`;
-  }).join("");
   modal("Use " + esc(card.name), `<section class="swap-card">
     <div class="swap-preview">${cardHTML(id, 'disabled', "", CURRENT_RULES, equippedForm(profile,id), rankedLevel(id))}
       <div><strong>Battle deck ${profile.activeDeck + 1}</strong>
-      <p>Choose a card to replace. Each slot shows the new average elixir cost.</p></div></div>
-    <div class="swap-slots" role="group" aria-label="Choose a card to replace">${choices}</div>
+      <span class="replacement-average"><i class="tiny-drop"></i> ${deckAverageCostLabel(profile.deck)} avg now</span>
+      <p>Pick a card to replace. Costs show the new average.</p></div></div>
+    <div class="swap-slots replacement-grid" role="group" aria-label="Choose a card to replace">${replacementSlots(profile.deck, id)}</div>
     <button class="secondary-button" id="cancel-swap">Cancel</button>
   </section>`, "swap-card");
   $("#cancel-swap").onclick = back;

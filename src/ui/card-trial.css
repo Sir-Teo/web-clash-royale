@@ -11,6 +11,10 @@
   font-size: 12px;
   line-height: 1.5;
 }
+.trial-slots {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  text-align: center;
+}
 .card-trial-footer {
   display: flex;
   justify-content: space-between;
@@ -26,7 +30,7 @@
   min-height: 44px;
   padding-inline: 12px;
 }
-@media (max-width: 720px), (orientation: landscape) and (max-height: 540px) {
+@media (max-width: 720px), (max-height: 600px) {
   .modal:has(> .card-trial) {
     max-height: 100%;
     max-width: 646px;
@@ -45,7 +49,7 @@
     height: 44px;
   }
   .card-trial {
-    --trial-card-width: 56px;
+    --trial-card-width: clamp(52px, 15dvh, 88px);
     container: card-trial / inline-size;
   }
   .card-trial > .room-note {
@@ -54,59 +58,37 @@
     font-size: 12px;
     line-height: 1.4;
   }
-  .card-trial .match-deck-grid {
-    justify-content: center;
-    gap: 8px;
-    max-width: calc(4 * var(--trial-card-width) + 24px);
-    margin-inline: auto;
-  }
-  .card-trial .match-deck-grid .game-card {
-    flex-basis: min(var(--trial-card-width), calc((100% - 24px) / 4));
-    width: auto;
-    min-height: 44px;
-    aspect-ratio: 142 / 177;
-  }
-  .card-trial .game-card:hover {
-    transform: none;
+  .trial-slots {
+    grid-template-columns: repeat(4, minmax(44px, var(--trial-card-width)));
+    justify-content: space-evenly;
   }
   .card-trial-footer {
     margin-top: 10px;
   }
 }
-@media (max-height: 340px) {
+@media (max-height: 399px) {
   .modal:has(> .card-trial) {
-    padding-block: 7px;
+    padding-block: 5px;
   }
   .modal:has(> .card-trial) .modal-heading {
     margin-bottom: 4px;
   }
   .card-trial {
-    --trial-card-width: 52px;
+    --trial-card-width: clamp(44px, calc(36dvh - 64px), 70px);
   }
   .card-trial > .room-note {
     margin-bottom: 6px;
   }
-  .card-trial .match-deck-grid {
-    row-gap: 6px;
-  }
+  .card-trial .trial-slots { row-gap: 3px; }
+  .trial-slots .replacement-cost { margin-top: 0; line-height: 14px; }
   .card-trial-footer {
-    margin-top: 8px;
+    margin-top: 5px;
   }
-  /* The composition wraps to three lines beside Back on a 320px phone. */
-  .card-trial-footer .deck-composition {
-    line-height: 1.25;
-  }
-  #card-trial-back {
-    padding-block: 10px;
-  }
+  .card-trial-footer .deck-composition { display: none; }
+  #card-trial-back { padding-block: 10px; }
 }
 @container card-trial (min-width: 408px) {
-  .card-trial .match-deck-grid {
-    max-width: none;
-  }
-  .card-trial .match-deck-grid .game-card {
-    flex-basis: min(70px, calc((100% - 56px) / 8));
-  }
+  .trial-slots { grid-template-columns: repeat(8, minmax(44px, 70px)); }
 }
 @media (hover: none) {
   .card-trial .game-card:hover {
