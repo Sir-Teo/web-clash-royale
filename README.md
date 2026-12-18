@@ -1,106 +1,21 @@
 # Clash Royale · Browser Arena
 
-A private, independent browser fan game built with TypeScript, Three.js, and Vite. Solo AI battles and replays work offline after downloading the game in Settings. Friendly 1v1 battles use WebRTC between two browsers.
+**[Play in your browser →](https://sir-teo.github.io/web-clash-royale/)**
 
-## Card coverage
+Pick 8 cards from a roster of 124. Take on 29 AI opponents or send a friend a link for a 1v1.
 
-The selector includes all 124 visible, enabled base cards in the three base spell tables of the supplied 17.456.261206 package. Evolutions, event variants and tower troops are outside this count. Animation assets cover the 43 added non-spell units and 12 summons or transformations. All 50 additions have package audio. Their special attacks, summons and spells run in the combat simulation. Timings, targeting, projectile patterns and Champion abilities are approximations. We have checked package data and browser behavior but have no frame-by-frame comparison with the Android game.
+<p align="center">
+  <img src="docs/screenshots/phone-minion-horde-battle.png" width="280" alt="Troops advance across both bridges in a Double Elixir battle at Goblin Stadium">
+</p>
 
-## Highlights
+- **Try that defense again.** Rewind a practice battle and test a different placement against the same push.
+- **See what they had.** Watch the replay from your opponent’s side with both elixir bars visible.
+- **Play offline.** Download the game once in Battle settings for solo battles and replays.
 
-- **124-card roster with updated death effects, troop splits, charges, shields and dashes, dual-attack Three Musketeers, the moving Furnace, Heal Spirit, updated costs and squad sizes from 17.456.261206** — build and save up to three 8-card decks (with shareable deck codes, elixir curve, search, filters, sorting, and undo/redo) at tournament level 11 by default.
-- **Deterministic 30-Hz combat engine (rules version 106)** — Shield breaks reset Inferno damage and death spawns survive overlapping hits on their first tick. River jumps for both Princes and Hog Rider, separate Crown Tower health curves, faster Princess Tower arrows, level 12 Mirror copies, Ice Wizard’s arrival and shared cold effects, Clone’s vertical split and half-second deploy, The Log’s rolling hits and knockback, Tornado pulls and building damage, independent Poison clocks, timed Lightning strikes, Freeze damage, scheduled Graveyard spawns, three-wave Arrows, timed card draws, cancellable windups and replay support for earlier rules.
-- **Local collection** — Open the wallet for daily offers, collection milestones, card mastery and tower upgrades. Open Card Mastery on a card to inspect each reward tier or collect banked gold. Play the card in three ranked solo wins to unlock its level-based tasks. Ranked solo battles can use earned levels. Tournament level 11 remains the default.
-- **29 curated AI opponents & practice modes** — Classic, Double Elixir, Triple Elixir, Ramp Up, 7× Elixir, Training, Practice a Deck (any curated archetype, saved deck, shared deck code, or recorded replay deck at 0.5× / 1× / 2× speed with opening-shuffle retry), Card Trial, and UTC-seeded Daily Practice. Open **Practice a deck** for Draft, Mega Draft and 33 Classic decks.
-- **Native SC1 and SC5 artwork in WebGL and SVG** — orthographic Three.js arena with 32 ladder fields and Training Camp, indexed/interleaved native animations (110 base animation families plus 35 Evolution tracks and variants, 12 buildings, 208 effects), instanced sprite/ground/spark batching, retained native SVG HUD/elixir/intro/ending/emote animations, and authentic combat/death audio.
-- **Serverless 1v1 friendly battles** — direct WebRTC data-channel play over Wi-Fi or compatible remote networks using copy/share invite links (`CR1.…`), private deck confirmation, synchronized pause on tab hide, emotes/quick chat, rematches, and saved replays for both players.
-- **Full replay viewer & battle log** — scrubbable timeline, frame stepping (`,` / `.`), card-play jump menu (`[` / `]`), both elixir meters, opponent-side perspective toggle, deck/card inspection, and portable replay JSON import/export.
+## Run locally
 
-## Quick start
+With Node.js 22.12.0 or newer, run `npm ci` then `npm run dev`.
 
-Requires Node.js >= 22.12.0.
+[Game guide](docs/GUIDE.md) · [Multiplayer](docs/MULTIPLAYER.md) · [Architecture](docs/ARCHITECTURE.md) · [Testing](docs/QA.md)
 
-```sh
-npm ci
-npm run dev          # Local dev server (binds 0.0.0.0 for LAN/phone testing)
-npm run build        # Type-check, bundle, pack runtime artwork and build the offline worker
-npm start            # Preview production dist/ locally
-npm run check        # Vitest, browser test types and production build
-npm run test:local   # Full local release checks, including offline and browser tests
-```
-
-GitHub Actions only builds and deploys Pages. Run tests locally before pushing. Install the browser engines once with `npx playwright install chromium webkit`. The release checks use localhost ports 5188 and 5189. Set `ARENA_TEST_WORKERS` to change the default of three browser workers.
-
-To run `npm run check` automatically before pushes to `main` in a fresh checkout, use `git config --local core.hooksPath .githooks`.
-
-## Offline play and local progress
-
-In a production build on HTTPS or localhost, open **Battle settings → Download for offline play**. Keep the page open until it says **Ready to play offline**. Allow about 240 MB plus space for browser storage overhead. Phones downsample large textures when they load. Existing installations continue to check for updates.
-
-The lobby loads shared graphics and each match loads the art it needs. In **Battle settings → Graphics**, you can disable smooth edges or preload all battle art. Save and reload to apply either preference. Preloading costs more memory and does not install the offline pack.
-
-**Trophy Road.** Select the gold wallet to see your arena, best score, claimable rewards and next chest. New profiles start with 100 gold and 100 gems. The local ladder uses 32 arenas up to 14,000 trophies. Ranked wins add up to 30 trophies. Losses use the package's percentage breakpoints and stop at arena gates. Draws, training, practice and friendly matches leave trophies and rewards unchanged.
-
-**Emotes.** Tap an emote on Trophy Road to preview it. Select **Claim** once you reach its trophy requirement. Find earned emotes in **Card upgrades** and send them from the King emote menu in battle.
-
-**Training Camp.** Open the wallet and choose **Training Camp**, or select **Guided Training Camp** from Practice a Deck. Follow the trainer, select the highlighted card and tap the marked tile. Win the first lesson, claim the chest and upgrade a card. The starter Knight counts toward that first upgrade, which costs five gold. After the second win, confirm your player name and claim the next chest. Later lessons use saved starter card levels. The first win in each lesson earns a chest. Return to Training Camp to collect it after one second for the first two lessons or three hours for the third. Repeating a lesson awards no extra chest. Lessons leave trophies unchanged.
-
-**Gold and chests.** The 56 gold milestones pay once on reaching a new best. Ranked victories fill four chest slots in a repeating 262-chest sequence. Tap a Crown Chest to start its 24-hour timer. One Crown Chest can unlock at a time. Tap its timer to see the gem price for opening early or keep waiting for free. Wooden, Silver and Tower Troop Chests open immediately. Collect a chest to free its slot. While full, the sequence pauses. Chest rewards use the arena and seed from the win. The receipt shows the total gold, the share sent to your bank and the quantity of each card. Eligible chests can include Wild Cards from arena 4 onward. Existing silver, gold and magical chests keep their original payouts. Wallet credits stop at 5,000,000 gold. In the battle log, 500 gold expands local history from 10 to 30 matches. Use **Export progress** to keep an independent backup.
-
-**Inspect chest rewards.** Tap a card, Tower Troop, Wild Card or Crystal stack to see what changed. The Crystal breakdown lists each max-level drop and its conversion rate. **Back to rewards** returns to the same chest.
-
-**Collection.** Open the gold wallet to claim the 161 other milestones, including card choices. Use **Card upgrades & inventory** to check copies, wild cards, gems, shards and upgrade costs. Play a card in three ranked wins to bank a one-time 1,000 gold reward. Each card counts once per win, even if played multiple times. Open **Mastery** below a card to see the next task, level requirement and gold payout. Task rewards and overflow gold also go into the bank. Collection upgrades earn prestige. Enable **Ranked levels** here to use your collection levels in ranked solo battles. The lobby and deck builder then show your saved levels. Inspect a card to compare its ranked values with the level 11 tournament stats. Your side towers use the selected troop’s upgrade level. Your King and opponent use estimates based on deck strength. Other modes stay at tournament level 11.
-
-**Inspect a Daily Deal.** Tap a card portrait in **Shop** to check the stats and see how the offer changes your collection. **Back to Daily Deals** returns to the offer. Only the price button starts a purchase, and **Free** collects a gift immediately.
-
-**Preview an upgrade.** In **Upgrades** or a card’s details, compare the next level’s stats and see how copies, Wild Cards, gold, and gems affect your balances. If you’re short, **Preview** shows exactly what you need. Only **Confirm upgrade** spends resources.
-
-**Inspect a deck card.** In **Cards**, select a slot and tap **Info**. You can compare forms, upgrade the card or try it in practice. **Back to deck** restores your selection and collection search.
-
-**Reorder a deck.** In **Cards**, drag a card to its new slot. On touchscreens, hold the card until it lifts, then drag. The other cards shift to preview the new order. Release outside the deck or press Escape to cancel. Undo restores the entire move.
-
-**Copy a battle deck.** In **Cards**, choose the deck you want to keep and tap **Copy deck**. Select a destination to preview its current cards and the change in average elixir. A minus sign marks cards that will leave the destination. Confirm to replace and select that deck. The original stays intact. Use **Undo** before leaving the builder to reverse the copy.
-
-**Share a deck.** Choose a deck code, a Browser Arena link or a Clash Royale link from the share window. Browser Arena links open a preview. You can also paste any of these formats into **Cards → Deck codes**. Inspect cards or try the deck in practice before choosing a destination and tapping **Use this deck**. Sharing carries the eight cards in order. Levels, Tower Troop, Hero and Evolution settings stay local.
-
-**Collection rewards and cosmetics.** Open **Card upgrades** and expand **Rewards** to browse by point range. Use **Next reward** to return to your next unclaimed prize. Claim rewards in order. Equip a banner background and foreground independently. The collector skin changes the player’s towers in solo battles. New solo replays retain the skin and battlefield even if you change your loadout or advance on Trophy Road.
-
-**Solo loadout.** From the wallet, choose **Tower troop**, **Hero** or **Evolution**. Tower Princess, Cannoneer, Dagger Duchess and Royal Chef are available for both side towers. You can select the opponent’s tower troop separately. Equip one Evolution and include that card in the deck. Training and open practice allow all 45 supported Evolutions. Ranked Evolutions require six shards for that card. Equip one of 18 Heroes on a different card and tap its ability icon during combat. Card details show the same icon and its separate elixir cost for Heroes and Champions. The hand badge counts successful base plays. The portrait switches to the Evolution when charged. Heroes use their own portraits throughout the match. Daily practice and friendlies use the base roster with Tower Princess.
-
-**Local rules.** The 30-trophy stake, loss interpolation, chest contents and lucky draws are estimates. Bank behavior and the solo loadout restrictions are local decisions. The game has no paid store. See the [package comparison](docs/APK-PARITY.md) for supported forms, verification and remaining gaps.
-
-See [audit follow-up](docs/AUDIT-FOLLOWUP.md) for measurements and remaining device tests.
-
-## Practice rewind
-
-Start **Practice a Deck** and pause after the opening countdown. Use **Undo last play** to return to the moment before your last card. You can undo up to five successful plays, one at a time. Invalid placements leave the history intact.
-
-Use **Set checkpoint** to save a position. Resume, try a move, then pause and choose **Retry from** to try another approach. The game restores both hands, elixir, the arena and the AI's decision timing. It stays paused until you resume, keeping your selected speed.
-
-You can replace the checkpoint or reuse it throughout that attempt. Undoing past the checkpoint clears it. Restarting or leaving clears all rewind history. The saved replay contains only the moves you kept. Rewind is unavailable in ranked, daily and friendly battles and during replay playback.
-
-## Replay study
-
-Each Battle Log entry shows both starting decks. Tap the portraits to compare cards, or select Replay to watch the match. Search by player, opponent or card, and open Filters to narrow results by outcome, mode or battle type. To watch a shared replay, select **Open replay file** below the list. In either preview, tap any card to inspect it. Scroll below the decks to copy, try or share one. The replay and return buttons stay in view.
-
-Select **Study** on the replay clock and choose **Both sides**, **Viewed side** or **Opponent**. The small gold marks on the timeline show which plays will pause playback. The heading shows the card and side at each stop. Press Play to continue, or inspect the hand and step through individual frames.
-
-Switching sides updates the filter. Seeking jumps directly to your chosen time. During playback, even at 4×, simultaneous card plays cause a single pause. Selecting **Off** or leaving the replay clears study mode. It never edits the recording.
-
-On a long jump, the clock and slider show your destination while the arena holds its last position. Select the **Seeking** button or press `Escape` to cancel. Moving the slider again replaces the old destination. Leaving or hiding the replay cancels a pending jump.
-
-## Controls & shortcuts
-
-- **Battle**: click/tap/drag with primary pointer to deploy; `1`–`4` select hand cards; `Arrow` / `WASD` aim keyboard placement; `Enter` / `Space` deploy; `Escape` cancels or pauses.
-- **Card draws** — Mirror and Elixir Collector start in the queue. A replacement takes 1 second at 1×, 0.5 seconds at 2× and 11 simulation ticks at 3×. Other hand slots stay available.
-- **Battle pace** — Classic and Training start with 6 elixir. Regeneration doubles after two minutes and triples for the final minute of overtime. Fixed 2×, 3× and 7× modes start empty. Ramp Up starts with 3 elixir and increases the rate by 1× each minute, up to 5×. A tie after three minutes adds two minutes of sudden death.
-- **Replays**: `Space` pause/resume/restart; `Left` / `Right` skip 10 s (`Shift` for 1 s); `,` / `.` step one simulation frame; `[` / `]` jump between recorded card plays; `Home` / `End` jump to bounds; `-` / `+` change speed; `1`–`4` inspect hand cards.
-- **Deck builder**: `Alt + Left / Right` reorders a focused deck card.
-
-## Documentation
-
-- [Architecture](docs/ARCHITECTURE.md) — simulation engine, AI planners, renderer, native UI, and bundle chunking.
-- [Multiplayer](docs/MULTIPLAYER.md) — front-end-only WebRTC 1v1 flow, LAN/hosting setup, and protocol details.
-- [Assets](docs/ASSETS.md) — archived artwork, 17.456.261206 battle settings and reproducible imports.
-- [Performance](docs/PERFORMANCE.md) — optimization architecture, verified benchmarks, and profiling commands.
-- [Verification & QA](docs/QA.md) — unit, replay-fidelity, offline, and Playwright browser test suites.
+Independent fan project built with TypeScript, Three.js and Vite.
