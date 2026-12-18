@@ -1538,11 +1538,39 @@ function bannerLayers() {
     .filter(Boolean).map(id => `url("${import.meta.env.BASE_URL}assets/collection/${id}.webp")`).join(",");
 }
 
-function confirmCardUpgrade(id: CardId, back: (message: string) => void) {
+function upgradePrice(u: ReturnType<typeof upgradeInfo>) {
+  return fmt(u.cost) + " gold" + (u.wild ? " + " + fmt(u.wild) + " wild" : "") +
+    (u.gems ? " + " + fmt(u.gems) + " gems" : "");
+}
+
+function cardUpgradeHTML(id: CardId, receipt: string) {
+  const bag = profile.inventory ?? emptyInventory();
+  const u = upgradeInfo(bag,id);
+  const missing = [
+    profile.gold < u.cost ? fmt(u.cost - profile.gold) + " gold" : "",
+    bag.gems < u.gems ? fmt(u.gems - bag.gems) + " gems" : "",
+  ].filter(Boolean);
+  return `<section class="card-upgrade" aria-label="Collection upgrade">
+    <div><strong>Collection Lv. ${u.level}</strong>
+      ${u.required ? `<small>${fmt(u.owned)}/${fmt(u.required)} copies</small>
+        <progress aria-label="Card copies" value="${Math.min(u.owned,u.required)}" max="${u.required}"></progress>` : ""}</div>
+    ${u.required ? `<button id="card-upgrade" class="secondary-button" aria-haspopup="dialog" ${missing.length ? "disabled" : ""}>
+      Upgrade · ${upgradePrice(u)}</button>` : "<strong>Max level</strong>"}
+    ${missing.length ? `<small>Still needed · ${missing.join(" and ")}</small>` : ""}
+    ${receipt ? `<small role="status" tabindex="-1">${esc(receipt)} · ${fmt(profile.gold)} gold · ${fmt(bag.gems)} gems</small>` : ""}
+  </section>`;
+}
+
+function confirmCardUpgrade(id: CardId, back: (message: string) => void, form = equippedForm(profile, id)) {
   const bag = profile.inventory ?? emptyInventory();
   const u = upgradeInfo(bag, id);
   const quote = upgradeQuote(profile,{type:"upgrade",id});
-  const changes = upgradeStats(id, u.level, profile.hero === id);
+  const changes = upgradeStats(id, u.level, form === "hero");
+  const copies = Math.min(u.required, u.owned);
+  const materials = [
+    copies ? fmt(copies) + (copies === 1 ? " copy" : " copies") : "",
+    u.wild ? fmt(u.wild) + " " + u.rarity + (u.wild === 1 ? " Wild Card" : " Wild Cards") : "",
+  ].filter(Boolean);
   const remaining = [
     fmt(profile.gold - u.cost) + " gold",
     fmt(bag.gems - u.gems) + " gems",
@@ -1553,17 +1581,19 @@ function confirmCardUpgrade(id: CardId, back: (message: string) => void) {
   ];
   modal(
     "Upgrade " + esc(CARD_MAP[id].name) + "?",
-    `<section class="road-details">
- <div class="upgrade-card-heading"><img src="${cardArt(id)}" alt=""><h3>Level ${u.level} → ${u.level + 1}</h3></div>
+    `<section class="road-details upgrade-quote">
+ <div class="upgrade-comparison"><div class="upgrade-card-heading"><img src="${formArt(id, CURRENT_RULES, form)}" alt="">
+   <div><h3>Level ${u.level} → ${u.level + 1}</h3><small>${form ? formName(form) + " preview · " : ""}+${fmt(u.prestige)} prestige</small></div></div>
  ${changes.length ? `<ul class="upgrade-stats" aria-label="Collection level changes">${changes.map(row =>
    `<li><span>${esc(row.label)}</span><b>${fmt(row.before)} → <strong>${fmt(row.after)}</strong></b></li>`).join("")}</ul>` : ""}
- <p>${fmt(u.cost)} gold · ${fmt(Math.min(u.required, u.owned))} copies${u.wild ? " · " + u.wild + " " + u.rarity + " Wild Cards" : ""}</p>
- ${u.gems ? `<p>Spend ${fmt(u.gems)} gems for the missing ${u.missing} copies.</p>` : ""}
+ </div><div class="upgrade-payment">
+ ${materials.length ? `<p>Use ${materials.join(" and ")}.</p>` : ""}
+ ${u.gems ? `<p>Spend ${fmt(u.gems)} gems for ${fmt(u.missing)} missing ${u.missing === 1 ? "copy" : "copies"}.</p>` : ""}
  ${u.crystals ? `<p>Extra copies convert to ${fmt(u.crystals)} Crystals.</p>` : ""}
  <p class="upgrade-balance">After upgrade · ${remaining.join(" · ")}</p>
- <p>Earn ${fmt(u.prestige)} prestige. ${profile.useLevels?"Applies in your next ranked battle.":"Tournament battles stay at level 11."}</p>
- <button class="primary-button" id="confirm-upgrade">Confirm upgrade</button>
- <button class="secondary-button" id="cancel-upgrade">Cancel</button></section>`,
+ <small>${profile.useLevels?"Applies in your next ranked battle.":"Tournament battles stay at level 11."}</small>
+ </div></section><div class="upgrade-decisions"><strong id="upgrade-price">${upgradePrice(u)}</strong><button class="primary-button" id="confirm-upgrade" aria-describedby="upgrade-price">Confirm upgrade</button>
+ <button class="secondary-button" id="cancel-upgrade" data-dismiss-back>Cancel</button></div>`,
     "confirm-upgrade",
     false,
     wallet,
@@ -1647,7 +1677,7 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
  <small>${fmt(c.owned)}${c.required ? "/" + fmt(c.required) : ""} copies · ${bag.wins[c.id] ?? 0}/3 wins</small>
  ${c.required ? `<progress aria-label="Copies for ${esc(c.name)}" value="${Math.min(c.owned,c.required)}" max="${c.required}"></progress>` : ""}
  <details class="mastery-list"><summary>Mastery</summary></details></div>
- ${c.required ? `<button class="secondary-button" data-buy="${c.id}" ${profile.gold < c.cost || bag.gems < c.gems ? "disabled" : ""}>Upgrade · ${fmt(c.cost)} gold${c.wild ? " + " + fmt(c.wild) + " wild" : ""}${c.gems ? " + " + fmt(c.gems) + " gems" : ""}</button>` : "<b>Max level</b>"}
+ ${c.required ? `<button class="secondary-button" data-buy="${c.id}" ${profile.gold < c.cost || bag.gems < c.gems ? "disabled" : ""}>Upgrade · ${upgradePrice(c)}</button>` : "<b>Max level</b>"}
  </div>`,
    )
    .join("")}</div></section>`,
@@ -1896,6 +1926,7 @@ function refreshDeck() {
         e.onclick = () =>
           showCard(e.dataset.cardInfo as CardId, undefined, undefined, {
             opener: e,
+            allowUpgrade: true,
             allowPracticeTrial: isHero(e.dataset.cardInfo) || isEvolution(e.dataset.cardInfo),
             form: equippedForm(profile,e.dataset.cardInfo as CardId),
             level: rankedLevel(e.dataset.cardInfo as CardId),
@@ -4611,6 +4642,7 @@ function showCard(
     form = "",
     level,
     allowPracticeTrial = false,
+    allowUpgrade = false,
     opener,
     afterRender,
   }: {
@@ -4618,11 +4650,13 @@ function showCard(
     form?: CardForm;
     level?: number;
     allowPracticeTrial?: boolean;
+    allowUpgrade?: boolean;
     opener?: HTMLElement;
     afterRender?: () => void;
   } = {},
 ) {
   let notice = "";
+  let upgradeReceipt = "";
   const renderCardModal = (
     resolveDetails: typeof import("./ui/card-details").cardDetails,
   ) => {
@@ -4647,15 +4681,36 @@ function showCard(
         : "";
     modal(
       c.name,
-      `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-card-level="${level ?? 11}" data-native-card="${id}" data-card-form="${form}" data-card-version="${version}" data-card-variant="deck">${cardPicture(id, version, c.name, form)}<span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${esc(c.description)}</p>${level ? "" : `<span class="level-pill">${version < CURRENT_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span>`}</div></div>${picker}${levelStats}${level ? `<div class="level-pill">${version === CURRENT_RULES ? "TOURNAMENT" : "ARCHIVED ARENA"} STATS · LEVEL 11</div>` : ""}${abilityInfo}<div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && !picker && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}${canUse ? '<button class="primary-button" id="use-card">Use card</button>' : ""}</div>` : ""}`,
+      `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-card-level="${level ?? 11}" data-native-card="${id}" data-card-form="${form}" data-card-version="${version}" data-card-variant="deck">${cardPicture(id, version, c.name, form)}<span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${esc(c.description)}</p>${level ? "" : `<span class="level-pill">${version < CURRENT_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span>`}</div></div>${allowUpgrade && screen === "lobby" ? cardUpgradeHTML(id,upgradeReceipt) : ""}${picker}${levelStats}${level ? `<div class="level-pill">${version === CURRENT_RULES ? "TOURNAMENT" : "ARCHIVED ARENA"} STATS · LEVEL 11</div>` : ""}${abilityInfo}<div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && !picker && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}${canUse ? '<button class="primary-button" id="use-card">Use card</button>' : ""}</div>` : ""}`,
       "card",
       false,
       opener,
     );
+    const upgrade = document.getElementById("card-upgrade");
+    if (upgrade) upgrade.onclick = () => {
+      if (!upgrade.isConnected || screen !== "lobby") return;
+      const restore = returnToModal(upgrade);
+      confirmCardUpgrade(id, message => {
+        if (!message) return restore();
+        if (back && !deckEdits.matches(profile)) {
+          editSlot = -1;
+          renderDeckBuilder();
+          toast(message);
+          return;
+        }
+        upgradeReceipt = message;
+        level = rankedLevel(id);
+        renderCardModal(resolveDetails);
+        const receipt = $('.card-upgrade [role="status"]');
+        receipt.focus({preventScroll:true});
+        receipt.scrollIntoView({block:"nearest"});
+      }, form);
+    };
     if (picker) {
       const redraw = (selected: CardForm, message = "") => {
         form = selected;
         notice = message;
+        upgradeReceipt = "";
         level = rankedLevel(id);
         renderCardModal(resolveDetails);
         const button = $("#preview-" + (form || "base"));
@@ -5108,8 +5163,8 @@ function renderDeckBuilder(opener?: HTMLElement) {
         }
         if (deckEdits.matches(profile) && cardState() === original) {
           if (hero !== profile.hero || evolution !== profile.evolution ||
-              (evolution && shards !== profile.inventory?.shards[evolution])) syncBuilderForms(grid);
-          tower.innerHTML = builderTowerHTML();
+              (evolution && shards !== profile.inventory?.shards[evolution])) syncBuilderCards(grid);
+          else tower.innerHTML = builderTowerHTML();
           restore();
           // Long names can add a line even without a viewport change.
           if (kind !== "tower") button.scrollIntoView({ block: "nearest" });
@@ -5293,18 +5348,27 @@ function showDeckCodes(back: () => void, state: Partial<DeckCodeView> = {}) {
   }
 }
 // The detached builder keeps filtered-out rows too. Update only changed portraits.
-function syncBuilderForms(grid: HTMLElement) {
+function syncBuilderCards(grid: HTMLElement) {
   const update = (card: HTMLElement) => {
     const id = card.dataset.nativeCard as CardId;
     const form = equippedForm(profile, id);
-    if (card.dataset.cardForm === form) return;
-    updateFormPortrait(card, id, form, CURRENT_RULES);
-    card.setAttribute("aria-label", cardLabel(id, CURRENT_RULES, form, rankedLevel(id)));
+    const level = rankedLevel(id);
+    const printed = String(level ?? 11);
+    const label = cardLabel(id, CURRENT_RULES, form, level);
+    if (card.dataset.cardForm === form && card.dataset.cardLevel === printed &&
+        card.getAttribute("aria-label") === label) return;
+    if (card.dataset.cardForm !== form) updateFormPortrait(card, id, form, CURRENT_RULES);
+    card.dataset.cardLevel = printed;
+    const fallback = card.querySelector(".card-level");
+    if (fallback) fallback.textContent = "Level " + printed;
+    card.setAttribute("aria-label", label);
     nativeCards.draw(card);
   };
   for (const row of collectionRows.get(grid)?.values() ?? [])
     update(row.firstElementChild as HTMLElement);
   const panel = grid.closest(".modal");
+  const tower = panel?.querySelector("#builder-tower");
+  if (tower) tower.innerHTML = builderTowerHTML();
   panel?.querySelectorAll<HTMLElement>("[data-edit-slot]").forEach(update);
   for (const kind of ["hero", "evolution"] as const) {
     const button = panel?.querySelector("#builder-" + kind);
@@ -5375,12 +5439,14 @@ function renderCollection() {
       const id = e.dataset.collection as CardId;
       if (editSlot < 0) {
         const restore = returnToModal(e, grid);
-        const { hero, evolution } = profile;
+        const { hero, evolution, useLevels, inventory } = profile;
         showCard(id, () => {
-          if (hero !== profile.hero || evolution !== profile.evolution) syncBuilderForms(grid);
+          if (hero !== profile.hero || evolution !== profile.evolution ||
+              useLevels !== profile.useLevels || inventory !== profile.inventory) syncBuilderCards(grid);
           restore();
         }, "Back to collection", {
           allowPracticeTrial: true,
+          allowUpgrade: true,
           level: rankedLevel(id),
           form: equippedForm(profile,id),
         });

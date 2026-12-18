@@ -1,0 +1,126 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const key = "browser-royale.profile.v1";
+const saved = (page: Page) => page.evaluate(key => JSON.parse(localStorage.getItem(key)!), key);
+
+async function start(page: Page, useLevels = true) {
+  await page.setViewportSize({width: 320, height: 568});
+  await page.addInitScript(({key, useLevels}) => {
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, JSON.stringify({
+      version: 1, seenTutorial: true, sound: false, music: false, gold: 500, useLevels,
+      inventory: { bank: 0, gems: 100, prestige: 0, claimed: [], tower: {}, wins: {},
+        copies: { knight: 1 }, levels: {}, wild: { Common: 1 }, shards: {} },
+    }));
+  }, {key, useLevels});
+  await page.goto("/");
+}
+
+test("inspect, cancel, upgrade and return to the same filtered collection", async ({page}) => {
+  await start(page);
+  await page.locator('[data-nav="cards"]').click();
+  const grid = await page.locator("#collection-grid").elementHandle();
+  await page.locator("#card-search").fill("knight");
+  const knight = page.locator('[data-collection="knight"]');
+  await knight.click();
+  const buy = page.locator("#card-upgrade");
+  await expect(buy).toContainText("5 gold + 1 wild");
+  const before = await saved(page);
+  await buy.click();
+  await expect(page.locator(".upgrade-balance")).toContainText("0 Common Wild Cards");
+  for (const [width,height] of [[320,568],[568,320],[320,300]]) {
+    await page.setViewportSize({width,height});
+    for (const selector of [".upgrade-decisions strong","#confirm-upgrade","#cancel-upgrade"]) {
+      await expect(page.locator(selector)).toBeInViewport({ratio:1});
+    }
+  }
+  await page.keyboard.press("Escape");
+  await expect(buy).toBeFocused();
+  expect(await saved(page)).toEqual(before);
+  await buy.click();
+  await page.locator("#confirm-upgrade").click();
+  await expect(page.locator(".card-upgrade [role=status]")).toContainText("level 2 · 495 gold · 100 gems");
+  await expect(page.locator(".ranked-stats")).toContainText("759");
+  await expect(page.locator(".detail-art")).toHaveAttribute("data-card-level","2");
+  await page.locator("#card-back").click();
+  await expect(knight).toBeFocused();
+  await expect(page.locator("#card-search")).toHaveValue("knight");
+  expect(await grid!.evaluate(el => el.isConnected)).toBe(true);
+  for (const card of [knight,page.locator('[data-edit-slot="0"]')]) {
+    await expect(card).toHaveAttribute("data-card-level","2");
+    await expect(card).toHaveAccessibleName(/level 2/);
+  }
+  expect(await saved(page)).toMatchObject({gold:495, inventory:{wild:{Common:0},copies:{knight:0},levels:{knight:1},prestige:4}});
+  await page.reload();
+  await expect(page.locator('#deck-preview [data-card-info="knight"]')).toHaveAttribute("data-card-level","2");
+});
+
+test("lobby upgrade quotes reject changed balances and keep tournament stats at level 11", async ({page,context}) => {
+  await start(page,false);
+  await page.setViewportSize({width:1200,height:800});
+  await page.locator('#deck-preview [data-card-info="knight"]').click();
+  const buy = page.locator("#card-upgrade");
+  await buy.click();
+  const newer = await context.newPage();
+  await newer.goto("/");
+  await newer.locator('[data-nav="cards"]').click();
+  await newer.locator('[data-collection="knight"]').click();
+  await newer.locator("#card-upgrade").click();
+  await newer.locator("#confirm-upgrade").click();
+  const latest = await saved(newer);
+  await page.bringToFront();
+  await page.locator("#confirm-upgrade").click();
+  await expect(page.locator(".card-upgrade [role=status]")).toContainText("Progress changed");
+  expect(await saved(page)).toEqual(latest);
+  await expect(buy).toContainText("20 gold + 100 gems");
+  await buy.click();
+  await expect(page.locator(".upgrade-decisions")).toContainText("20 gold + 100 gems");
+  await page.locator("#confirm-upgrade").click();
+  await expect(page.locator(".card-upgrade")).toContainText("Collection Lv. 3");
+  await expect(page.locator(".detail-art")).toHaveAttribute("data-card-level","11");
+  await expect(buy).toBeDisabled();
+  expect(await saved(page)).toMatchObject({gold:475,inventory:{gems:0,levels:{knight:2}}});
+});
+
+test("every collection card opens a compact upgrade quote and cancels without spending", async ({page}) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({width:320,height:300});
+  await page.addInitScript(key => localStorage.setItem(key, JSON.stringify({
+    version:1, seenTutorial:true, sound:false, music:false, gold:1000000, useLevels:true,
+    inventory:{gems:1000000, bank:0, prestige:0, claimed:[], copies:{}, levels:{}, wild:{}, shards:{}, wins:{}, tower:{}},
+  })),key);
+  await page.goto("/");
+  await page.locator('[data-nav="cards"]').click();
+  await page.locator('[data-collection="knight"]').click();
+  await page.locator("#card-back").click();
+  const before = await saved(page);
+  await page.evaluate(() => document.fonts.ready);
+  const report = await page.evaluate(async () => {
+    const cards = [...document.querySelectorAll<HTMLButtonElement>("[data-collection]")];
+    const errors: string[] = [];
+    for (const card of cards) {
+      card.click();
+      const id = card.dataset.collection!;
+      const buy = document.querySelector<HTMLButtonElement>("#card-upgrade")!;
+      if (buy.disabled) throw new Error(id + " disabled");
+      buy.click();
+      await new Promise(requestAnimationFrame);
+      const panel = document.querySelector<HTMLElement>(".modal")!;
+      if (panel.scrollWidth > panel.clientWidth + 1) errors.push(id + " overflow");
+      const heading = panel.querySelector(".modal-heading")!.getBoundingClientRect();
+      for (const selector of [".upgrade-decisions strong","#confirm-upgrade","#cancel-upgrade"]) {
+        const el = panel.querySelector(selector)!;
+        const r = el.getBoundingClientRect();
+        if (r.top < heading.bottom || r.bottom > panel.getBoundingClientRect().bottom ||
+            !el.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2)))
+          errors.push(id + " clipped " + selector);
+      }
+      panel.querySelector<HTMLButtonElement>("#cancel-upgrade")!.click();
+      if (document.activeElement !== buy) errors.push(id + " focus");
+      document.querySelector<HTMLButtonElement>("#card-back")!.click();
+    }
+    return {count:cards.length,errors};
+  });
+  expect(report).toEqual({count:124,errors:[]});
+  expect(await saved(page)).toEqual(before);
+});
