@@ -16,6 +16,8 @@ import {
   upgradeTower,
   buyOffer,
   claimCollection,
+  finishLesson,
+  openLessonChest,
   equipCosmetic,
   claimMilestone,
   upgrade,
@@ -493,6 +495,8 @@ export function recordBattle(
   const earnedArena = arenaAt(p.trophies);
   const gold = rewardGold(p, result.gold);
   if(ranked && b.mastery)settleMastery(p,b.deck,b.mastery);
+  if (win && b.lesson && !options?.friendly && !options?.practice)
+    finishLesson(p, b.lesson);
   if (win && ranked) masteryWins(p, b.deck);
   p.trophies += trophies;
   p.best = Math.max(p.best, p.trophies, p.trophies - trophies);
@@ -631,6 +635,7 @@ export type InventoryAction =
   | {type:"opponentTower";id:TowerTroop}
   | {type:"shop"; token:string}
   | { type: "cosmetic"; id: string; enabled: boolean }
+  | { type: "lessonChest"; id: number }
   | { type: "collection"; at: number }
   | { type: "bank" }
   | { type: "upgrade"; id: CardId; level: number; gems: number };
@@ -670,6 +675,8 @@ export function updateInventory(p: Profile, action: InventoryAction) {
     receipt = buyOffer(next,action.token);
   } else if (action.type === "cosmetic") {
     receipt = equipCosmetic(inventory(next), action.id, action.enabled);
+  } else if (action.type === "lessonChest") {
+    receipt = openLessonChest(next, action.id);
   } else if (action.type === "collection") {
     receipt = claimCollection(next, action.at);
   } else if (action.type === "bank") {

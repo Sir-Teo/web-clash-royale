@@ -263,3 +263,42 @@ it("gates cosmetics on ordered claims and keeps independent layers across saves"
   expect(equip("1057",false)).toBeTruthy();
   expect(loadProfile().inventory?.equipped?.skin).toBeUndefined();
 });
+
+it("grants each Training Camp chest once in order and enforces its timer across saves", async()=>{
+  const {lessonOptions}=await import("../src/game/training");
+  const p=loadProfile(), original=p.gold;
+  const now=vi.spyOn(Date,"now").mockReturnValue(100000);
+  const finish=(id:number,win=true,practice=false)=>{
+    const b=new Battle(lessonOptions(id));
+    b.finish(win?"blue":"red","End");
+    recordBattle(p,b,{practice});
+  };
+  const claim=(id:number,profile=p)=>updateInventory(profile,{type:"lessonChest",id});
+  try{
+    finish(3);finish(1,false);finish(1,true,true);
+    expect(p.inventory?.lessonChests).toBeUndefined();
+    finish(1);finish(1);
+    const stale=loadProfile();
+    expect(p.inventory?.lessonChests).toEqual([101000]);
+    expect(claim(1)).toBeNull();
+    now.mockReturnValue(101000);
+    expect(claim(1)).toContain("18 gold");
+    expect(claim(1,stale)).toBeNull();
+    expect(inventory(p).copies).toEqual({knight:1,musketeer:1,"mini-pekka":1});
+    finish(2);finish(3);
+    now.mockReturnValue(102000);
+    expect(claim(2)).toContain("24 gold");
+    expect(claim(3)).toBeNull();
+    now.mockReturnValue(10901000);
+    expect(claim(3)).toBeTruthy();
+    expect(claim(3)).toBeNull();
+    expect(loadProfile().inventory?.lessonChests).toEqual([0,0,0]);
+    expect(Object.values(inventory(p).copies).reduce((a,b)=>a+b,0)).toBe(11);
+    expect(p.gold-original).toBeGreaterThanOrEqual(70);
+    expect(p.gold-original).toBeLessThanOrEqual(74);
+    expect(p.trophies).toBe(0);
+    expect(p.rankedWins).toBe(0);
+    expect(p.chests).toEqual([]);
+    expect(validInventory({...inventory(p),lessonChests:[0,0,0,0]})).toBe(false);
+  }finally{now.mockRestore()}
+});

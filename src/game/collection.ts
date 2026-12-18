@@ -1,3 +1,4 @@
+import { lessons, validLesson } from "./training";
 import cosmetics from "./apk-cosmetics.json" with { type: "json" };
 import { isTowerTroop, towers, type TowerTroop } from "./tower-troops";
 import { limits, objectives, type MasteryTally } from "./mastery";
@@ -34,6 +35,8 @@ export interface Inventory {
   opponentTower?: TowerTroop;
   claimed: number[];
   collectionClaimed?: number;
+  // Ordered by lesson. A zero marks an opened chest, otherwise store the unlock time.
+  lessonChests?: number[];
   equipped?: Partial<Record<CosmeticSlot, string>>;
   shop?: { day: number; slots: number[] };
 }
@@ -85,6 +88,9 @@ export function validInventory(value: unknown): value is Inventory {
   if (!value || typeof value !== "object") return false;
   const bag = value as Inventory;
   return (
+    (bag.lessonChests === undefined ||
+      (Array.isArray(bag.lessonChests) && bag.lessonChests.length <= lessons.length &&
+        bag.lessonChests.every(n => Number.isSafeInteger(n) && n >= 0))) &&
     (bag.shop === undefined ||
       (!!bag.shop &&
         amount(bag.shop.day) &&
@@ -209,6 +215,42 @@ function roller(seed: number) {
 function increment(counts: Counts, id: string, n: number) {
   counts[id] = (counts[id] ?? 0) + n;
 }
+export function finishLesson(p: Profile, id: number) {
+  if (!validLesson(id) || id !== (p.inventory?.lessonChests?.length ?? 0) + 1) return;
+  const chests = inventory(p).lessonChests ??= [];
+  chests.push(Date.now() + lessons[id - 1].reward.seconds * 1000);
+}
+
+export function openLessonChest(p: Profile, id: number) {
+  const chests = p.inventory?.lessonChests;
+  if (!validLesson(id) || !chests) return null;
+  const at = chests[id-1];
+  if (!at || at > Date.now()) return null;
+  const reward = lessons[id-1].reward;
+  const roll = roller(at);
+  const gold = reward.min * reward.count + roll((reward.max-reward.min)*reward.count+1);
+  const cards = reward.cards.slice() as CardId[];
+  // Training Camp has no epic or higher drops. Fill the random silver
+  // chest with distinct stacks from the starter pool before assigning extras.
+  if (!cards.length) {
+    const rare = reward.rare && roll(reward.rare) < reward.count;
+    while (cards.length < reward.stacks) {
+      const rarity = rare && !cards.length ? "Rare" : "Common";
+      const pool = STARTER_DECK.filter(id => CARD_MAP[id].rarity === rarity && !cards.includes(id));
+      cards.push(pool[roll(pool.length)]);
+    }
+    while (cards.length < reward.count) cards.push(cards.at(-1)!);
+  }
+  chests[id-1] = 0;
+  rewardGold(p, gold);
+  const items: Counts = {};
+  for (const card of cards) {
+    increment(inventory(p).copies, card, 1);
+    increment(items, CARD_MAP[card].name, 1);
+  }
+  return [gold+" gold", ...Object.entries(items).map(([name,n])=>n+" × "+name)].join(" · ");
+}
+
 function randomCard(
   arena: number,
   rarity: string,
