@@ -341,6 +341,7 @@ test("tower copies upgrade the player independently of the selected opponent", a
         JSON.stringify({
           version: 1,
           seenTutorial: true,
+          useLevels: true,
           gold: 500,
           sound: false,
           music: false,
@@ -385,9 +386,17 @@ test("tower copies upgrade the player independently of the selected opponent", a
   await expect(button).toBeFocused();
   await expect(row).toContainText("2/2 copies");
   await expect(row).not.toContainText("After upgrade");
+  await page.keyboard.press("Escape");
+  await page.locator('[data-nav="cards"]').click();
+  const tower = page.locator("#builder-tower");
+  await expect(tower).toContainText("Lv. 1 · Change");
+  await tower.click();
   await button.click();
   await button.click();
   await expect(button).toBeDisabled();
+  await page.locator("#tower-back").click();
+  await expect(tower).toBeFocused();
+  await expect(tower).toContainText("Lv. 2 · Change");
   await page.reload();
   await open();
   await expect(page.locator("#opponent-tower")).toHaveValue("chef");

@@ -332,3 +332,40 @@ test("toggling replacement keeps filters, native cards and the original builder 
     saved,
   );
 });
+
+test("changing the solo tower keeps the active edit, filters, scroll, and undo history", async ({ page }) => {
+  await resize(page, portrait);
+  const tower = page.locator("#builder-tower");
+  await expect(tower).toContainText("Tower Princess");
+  await expect(tower).toContainText("Lv. 11");
+  await page.locator('[data-builder-deck="1"]').click();
+  await slots(page).nth(3).click();
+  await page.locator("#card-search").fill("giant");
+  await tower.scrollIntoViewIfNeeded();
+  const before = await dialog(page).evaluate(view => view.scrollTop);
+  const original = await dialog(page).elementHandle();
+  await tower.click();
+  await page.locator("#opponent-tower").selectOption("chef");
+  await page.locator('[data-tower="duchess"]').click();
+  await expect(tower).toBeFocused();
+  await expect(tower).toContainText("Dagger Duchess");
+  await expect(tower).toContainText("Lv. 11");
+  expect(await original!.evaluate(node => node.isConnected)).toBe(true);
+  expect(await dialog(page).evaluate(view => view.scrollTop)).toBe(before);
+  await expect(page.locator("#card-search")).toHaveValue("giant");
+  await expect(slots(page).nth(3)).toHaveAttribute("aria-pressed", "true");
+  await tower.click();
+  await expect(page.locator("#opponent-tower")).toHaveValue("chef");
+  await resize(page, narrowLandscape);
+  await page.keyboard.press("Escape");
+  await expect(tower).toBeFocused();
+  await expect.poll(() => unobscured(tower)).toBe(true);
+  await page.locator("#deck-undo").click();
+  await expect(page.locator('[data-builder-deck="0"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(tower).toContainText("Dagger Duchess");
+  await tower.click();
+  await page.locator(".close-modal").click();
+  await expect(tower).toBeFocused();
+  await page.locator("#deck-done").click();
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).towerTroop, key)).toBe("duchess");
+});

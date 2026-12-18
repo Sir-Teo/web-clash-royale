@@ -157,3 +157,21 @@ for (const conflict of [false, true]) {
     expect(errors).toEqual([]);
   });
 }
+
+test("a saved deck change while picking a tower replaces stale cards and keeps the new tower", async ({ page, context }) => {
+  await page.locator('[data-edit-slot="0"]').click();
+  await page.locator("#builder-tower").click();
+  const newer = await context.newPage();
+  await newer.goto("/");
+  await newer.locator('[data-deck="1"]').click();
+  const latest = await saved(newer);
+  expect(latest.activeDeck).toBe(1);
+  await page.bringToFront();
+  await page.locator('[data-tower="chef"]').click();
+  await expect(page.locator("#builder-tower")).toBeFocused();
+  await expect(page.locator("#builder-tower")).toContainText("Royal Chef");
+  await expect(page.locator('[data-builder-deck="1"]')).toHaveAttribute("aria-pressed","true");
+  await expect(page.locator('[data-edit-slot][aria-pressed="true"]')).toHaveCount(0);
+  await expect(page.locator("#deck-undo")).toBeDisabled();
+  expect(await saved(page)).toMatchObject({activeDeck:1, decks:latest.decks, deck:latest.deck, towerTroop:"chef"});
+});

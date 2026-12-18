@@ -851,12 +851,17 @@ function modal(
     opener,
   );
   nativeCards.hydrate(root);
-  $(".close-modal").addEventListener("click", closeModal);
+  $(".close-modal").addEventListener("click", dismissModal);
   $(".modal-backdrop").addEventListener("click", (e) => {
-    if (e.target === $(".modal-backdrop")) closeModal();
+    if (e.target === $(".modal-backdrop")) dismissModal();
   });
   syncGraphicsStatus();
   wakeFrame();
+}
+function dismissModal() {
+  const back = document.querySelector<HTMLButtonElement>("#modal-root [data-dismiss-back]");
+  if (back) back.click();
+  else closeModal();
 }
 function closeModal() {
   clearTimeout(shopTimer);
@@ -1414,7 +1419,8 @@ function chestStackHTML(s: ChestStack) {
     <img src="${src}" alt=""><b>×${fmt(s.count)}</b><small>${esc(s.name)}</small></li>`;
 }
 
-function showTowers(receipt="",pending?:TowerTroop){
+function showTowers(receipt="",pending?:TowerTroop,backToBuilder?:()=>void){
+  const redraw = (message="",id?:TowerTroop) => showTowers(message,id,backToBuilder);
   const bag=profile.inventory??emptyInventory();
   const opponent=bag.opponentTower??"princess";
   const selected=profile.towerTroop??"princess";
@@ -1462,11 +1468,12 @@ function showTowers(receipt="",pending?:TowerTroop){
           ${id==="duchess"?`<small>${towers.duchess.charges} daggers · ${towers.duchess.recharge}s per refill charge</small>`:""}
         </details></div>`
     }).join("")}
-    <button class="secondary-button" id="tower-back">Trophy Road</button>
+    <button class="secondary-button" id="tower-back" ${backToBuilder?"data-dismiss-back":""}>${backToBuilder?"Back to deck":"Trophy Road"}</button>
   </section>`,"towers",false,wallet);
+  if (backToBuilder) setText($(".modal-heading .eyebrow"), "ALL SOLO DECKS");
   const select=$<HTMLSelectElement>("#opponent-tower");
   select.onchange=()=>{
-    showTowers(spend({type:"opponentTower",id:select.value as TowerTroop}));
+    redraw(spend({type:"opponentTower",id:select.value as TowerTroop}));
     $("#opponent-tower").focus({preventScroll:true});
   };
   for(const button of document.querySelectorAll<HTMLButtonElement>("[data-tower-upgrade]")){
@@ -1475,23 +1482,31 @@ function showTowers(receipt="",pending?:TowerTroop){
     const quote=upgradeQuote(profile,{type:"towerUpgrade",id});
     const cancel=document.getElementById("cancel-tower-upgrade");
     if (pending===id && cancel) cancel.onclick=()=>{
-      showTowers();
+      redraw();
       $<HTMLButtonElement>(`[data-tower-upgrade="${id}"]`).focus();
     };
     button.onclick=()=>{
       if (pending===id) {
-        showTowers(spend({type:"towerUpgrade",id,level,quote}));
+        redraw(spend({type:"towerUpgrade",id,level,quote}));
         $(".tower-details .road-receipt").focus();
       } else {
-        showTowers("",id);
+        redraw("",id);
         $(".tower-quote").scrollIntoView({block:"center"});
         $(".tower-quote [data-tower-upgrade]").focus({preventScroll:true});
       }
     };
   }
-  $("#tower-back").onclick=()=>showRoad();
+  $("#tower-back").onclick=backToBuilder ?? (()=>showRoad());
   for(const button of document.querySelectorAll<HTMLButtonElement>("[data-tower]"))
-    button.onclick=()=>showRoad(spend({type:"tower",id:button.dataset.tower as TowerTroop}));
+    button.onclick=()=>{
+      const id=button.dataset.tower as TowerTroop;
+      const message=spend({type:"tower",id});
+      if (!backToBuilder) showRoad(message);
+      else if (profile.towerTroop===id) {
+        backToBuilder();
+        toast(towers[id].name+" equipped");
+      } else redraw(message);
+    };
 }
 
 function bannerLayers() {
@@ -2996,12 +3011,14 @@ function showDeckCode(
   );
   $("#battle-code-back").onclick = onBack;
 }
-function deckCompositionLabel(deck: readonly CardId[]) {
+function deckCompositionParts(deck: readonly CardId[]) {
   const counts = { troop: 0, spell: 0, building: 0 };
   for (const id of deck) counts[CARD_MAP[id].kind]++;
   return Object.entries(counts)
-    .map(([kind, count]) => `${count} ${kind}${count === 1 ? "" : "s"}`)
-    .join(" · ");
+    .map(([kind, count]) => `${count} ${kind}${count === 1 ? "" : "s"}`);
+}
+function deckCompositionLabel(deck: readonly CardId[]) {
+  return deckCompositionParts(deck).join(" · ");
 }
 function deckTowerHTML({id="princess",level=11}: {id?:TowerTroop,level?:number} = {}) {
   return `<div class="deck-tower" data-deck-tower="${id}"><img width="26" height="31" alt="" src="${import.meta.env.BASE_URL}assets/ui/cards/portrait-tower-${id}.webp">${towers[id].name} · Lv. ${level}</div>`;
@@ -4827,6 +4844,12 @@ function deckBuilderSelection() {
     disableLater: !card || editSlot >= profile.deck.length - 1,
   };
 }
+function builderTowerHTML() {
+  const id = profile.towerTroop ?? "princess";
+  const level = profile.useLevels ? towerUpgradeInfo(profile.inventory ?? emptyInventory(),id).level : 11;
+  return `<img width="31" height="38" alt="" src="${import.meta.env.BASE_URL}assets/ui/cards/portrait-tower-${id}.webp">
+    <span><strong>${towers[id].name}</strong><small>Lv. ${level} · Change</small></span>`;
+}
 function renderDeckBuilder(opener?: HTMLElement) {
   if (deckEdits.sync(profile))
     deckEditNotice =
@@ -4849,7 +4872,8 @@ function renderDeckBuilder(opener?: HTMLElement) {
   modal(
     "Build your winning eight",
     `<div class="builder-deck">${deckCards}</div>${slotDescriptions}
-    <div class="builder-top">${deckCompositionHTML(profile.deck)}<span><i class="tiny-drop"></i> ${deckAverageCostLabel(profile.deck)} average</span></div>
+    <div class="builder-top"><p class="deck-composition">${deckCompositionParts(profile.deck).map(part => `<span>${part}</span>`).join('<i> · </i>')}</p><span><i class="tiny-drop"></i> ${deckAverageCostLabel(profile.deck)} average</span>
+      <button id="builder-tower" aria-haspopup="dialog" aria-description="Change the Tower Troop for all solo decks">${builderTowerHTML()}</button></div>
     <div class="builder-switch">
       <div class="saved-decks" role="group" aria-label="Saved battle decks">
         ${profile.decks.map((_, i) => `<button data-builder-deck="${i}" aria-label="Battle deck ${i + 1}" aria-pressed="${i === profile.activeDeck}">${i + 1}</button>`).join("")}
@@ -5029,6 +5053,29 @@ function renderDeckBuilder(opener?: HTMLElement) {
     collectionOrder = $<HTMLSelectElement>("#collection-order")
       .value as CollectionOrder;
     renderCollection();
+  };
+  const tower = $("#builder-tower");
+  tower.onclick = () => {
+    const restore = returnToModal(tower, grid);
+    // Reuse the hydrated collection unless another tab changed the cards.
+    const cardState = () => JSON.stringify([storageAvailable, profile.hero, profile.evolution,
+      profile.useLevels, profile.inventory?.levels ?? {}]);
+    const original = cardState();
+    if (!prepareDeckEdit()) return;
+    showTowers("", undefined, () => {
+      if (refreshProfileForDeckEdit(profile) !== "none") {
+        applyProfilePreferences();
+        refreshProfile();
+      }
+      if (deckEdits.matches(profile) && cardState() === original) {
+        tower.innerHTML = builderTowerHTML();
+        restore();
+      } else {
+        if (!deckEdits.matches(profile)) editSlot = -1;
+        renderDeckBuilder();
+        $("#builder-tower").focus();
+      }
+    });
   };
   const codes = $("#deck-codes");
   codes.onclick = () => {
@@ -6749,7 +6796,7 @@ document.addEventListener("keydown", (e) => {
   }
   if (e.key === "Escape" && modalKey) {
     e.preventDefault();
-    closeModal();
+    dismissModal();
     return;
   }
   if (e.key === "Escape" && !cancelSeekButton.hidden) {
