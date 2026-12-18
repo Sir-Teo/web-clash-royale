@@ -1,5 +1,5 @@
 import type { CardId } from "../game/cards";
-import type { EmoteKind, QuickChatKind } from "../game/emotes";
+import type { EmoteKind, QuickChatKind, RewardEmote } from "../game/emotes";
 import type { CombatAudioEvent } from "../game/combat-audio-events";
 import type { MatchPacing } from "../game/match-pacing";
 import type {
@@ -58,6 +58,7 @@ export type ClientMessage = (
   | { type: "play"; ability?: true; seq: number; card: CardId; x: number; y: number }
   | { type: "leave" | "surrender" }
   | { type: "emote"; kind?: EmoteKind }
+  | { type: "reward-emote"; name: RewardEmote }
   | { type: "quick-chat"; phrase: QuickChatKind }
 ) & { matchId?: string };
 export type ServerMessage =
@@ -81,4 +82,5 @@ export type ServerMessage =
   | ({ type: "ack"; seq: number; matchId?: string } & PlayResult)
   | { type: "error"; message: string; fatal?: boolean }
   | { type: "emote"; team: Team; kind: EmoteKind; matchId?: string }
+  | { type: "reward-emote"; team: Team; name: RewardEmote; matchId?: string }
   | { type: "quick-chat"; team: Team; phrase: QuickChatKind; matchId?: string };

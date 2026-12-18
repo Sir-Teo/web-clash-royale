@@ -470,6 +470,7 @@ export class PeerRoomClient {
       (message.type === "state" ||
         message.type === "ack" ||
         message.type === "emote" ||
+        message.type === "reward-emote" ||
         message.type === "quick-chat") &&
       message.matchId !== this.room?.matchId
     )

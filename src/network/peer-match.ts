@@ -4,7 +4,7 @@ import { HAND_SIZE, isPlayableCard } from "../game/playable-cards";
 import { Battle, other, STEP } from "../game/battle-core";
 import type { Mode, Team } from "../game/battle-core";
 import { STARTER_DECK } from "../game/cards";
-import { EMOTE_COOLDOWN, isEmote, isQuickChat } from "../game/emotes";
+import { EMOTE_COOLDOWN, isEmote, isQuickChat, isRewardEmote } from "../game/emotes";
 import type { ClientMessage, RoomState, ServerMessage } from "./protocol";
 import { PEER_PROTOCOL } from "./protocol";
 import { snapshot } from "./perspective";
@@ -226,7 +226,7 @@ export class PeerMatch {
         m.type === "leave" ? "Opponent left the battle" : "Surrender",
       );
     } else if (
-      (m.type === "emote" || m.type === "quick-chat") &&
+      (m.type === "emote" || m.type === "quick-chat" || m.type === "reward-emote") &&
       ["countdown", "playing"].includes(this.room.phase) &&
       this.elapsed - this.reactions[team] + 1e-9 >= EMOTE_COOLDOWN
     ) {
@@ -237,6 +237,14 @@ export class PeerMatch {
           matchId: this.room.matchId,
           team,
           kind: m.kind ?? "laugh",
+        });
+      } else if (m.type === "reward-emote" && isRewardEmote(m.name)) {
+        this.reactions[team] = this.elapsed;
+        this.broadcast({
+          type: "reward-emote",
+          matchId: this.room.matchId,
+          team,
+          name: m.name,
         });
       } else if (m.type === "quick-chat" && isQuickChat(m.phrase)) {
         this.reactions[team] = this.elapsed;

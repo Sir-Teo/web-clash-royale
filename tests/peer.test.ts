@@ -144,6 +144,25 @@ describe("browser-owned friendly match", () => {
     game.advance(STEP);
     expect(game.battle!.tick).toBe(tick + 1);
   });
+  it("limits Trophy Road reactions to known clips and shares the chat cooldown per player", () => {
+    const { game, events, start } = match();
+    start();
+    for (const name of ["constructor", "__proto__", "unknown"])
+      send(game, "blue", { type: "reward-emote", name: name as "Clap" });
+    send(game, "blue", { type: "reward-emote", name: "Clap" });
+    send(game, "blue", { type: "quick-chat", phrase: "wow" });
+    send(game, "red", { type: "emote", kind: "cry" });
+    send(game, "red", { type: "reward-emote", name: "Happy Knight" });
+    const rewards = () => events.filter(e => e.message.type === "reward-emote");
+    expect(rewards()).toHaveLength(2);
+    for (const {message} of rewards())
+      expect(message).toEqual({type:"reward-emote", name:"Clap", team:"blue", matchId:game.room.matchId});
+    expect(events.some(e => e.message.type === "quick-chat")).toBe(false);
+    for (let i=0; i<60; i++) game.advance(STEP);
+    send(game, "red", { type: "reward-emote", name: "Firecracker Kisses" });
+    expect(rewards()).toHaveLength(4);
+    expect(rewards().at(-1)?.message).toMatchObject({team:"red", name:"Firecracker Kisses"});
+  });
   it("shares one reaction cooldown and produces the same final replay for both perspectives", () => {
     const { game, events, start } = match();
     start();

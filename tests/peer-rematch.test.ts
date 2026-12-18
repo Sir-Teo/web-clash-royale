@@ -291,7 +291,7 @@ describe("peer client round isolation", () => {
       });
     },
   );
-  it.each(["state", "ack", "emote", "quick-chat"] as const)(
+  it.each(["state", "ack", "emote", "quick-chat", "reward-emote"] as const)(
     "drops old %s without clearing a new pending play or presenting stale reactions",
     (type) => {
       const c = client(),
@@ -309,6 +309,7 @@ describe("peer client round isolation", () => {
         team: "red",
         kind: "thumbs",
         phrase: "good-luck",
+        name: "Clap",
       };
       (c as any).receive(payload);
       expect(output).not.toHaveBeenCalled();
