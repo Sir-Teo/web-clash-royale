@@ -524,7 +524,16 @@ def extract_mirror(mapping, rows, table):
     rarity = rows("csv_logic/rarities.csv")[index + offset - 1]
     bonus = int(rarity["PowerLevelMultiplier"])
     require(not rarity["Name"] and 100 < power < bonus, "Check Common upgrade curve")
-    return dict(surcharge=int(spell["ManaCost"]), level=index + offset + 1, powerPercent=bonus)
+    # Mirror can exceed the collection cap. Retain the complete Common power
+    # curve up to the next rarity, including levels unavailable for purchase.
+    common = [100]
+    for row in rows("csv_logic/rarities.csv"):
+        if row["Name"] and row["Name"] != "Common":
+            break
+        common.append(int(row["PowerLevelMultiplier"]))
+    require(len(common) >= 17 and common[index + offset] == bonus, "Check copied levels")
+    return dict(surcharge=int(spell["ManaCost"]), level=index + offset + 1, powerPercent=bonus,
+                offset=offset, power=common)
 
 
 def extract_wizards(mapping, rows, table):

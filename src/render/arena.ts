@@ -1,4 +1,4 @@
-import { baseLevel, copiedLevel } from "../game/mirror";
+import { baseLevel, copiedLevel, copyLevel } from "../game/mirror";
 import { DIRECT_RULES } from "../game/match-pacing";
 import { CURRENT_RULES, FURNACE_RULES } from "../game/match-pacing";
 import * as T from "three";
@@ -1809,8 +1809,11 @@ export class Arena {
     if (card.kind !== "spell") this.deployment.show(id, point, valid, previewVersion, this.battle?.nativeArmyViewMirrored, yBounds);
     else this.deployment.object.visible = false;
     this.placementFeedback.classList.toggle("invalid", !valid);
+    const level = this.battle?.levels
+      ? boosted ? copyLevel(this.battle.battleLevel("blue","mirror")) : this.battle.battleLevel("blue",id)
+      : boosted ? copiedLevel : baseLevel;
     const feedback = valid
-      ? `${card.name}${card.count > 1 ? ` ×${card.count}` : ""} · Level ${boosted ? copiedLevel : baseLevel}${id === "mortar" ? ` · Blind spot radius: ${ranges.inner} tiles` : ""}`
+      ? `${card.name}${card.count > 1 ? ` ×${card.count}` : ""} · Level ${level}${id === "mortar" ? ` · Blind spot radius: ${ranges.inner} tiles` : ""}`
       : reason || "Cannot deploy here";
     if (this.placementFeedback.textContent !== feedback)
       this.placementFeedback.textContent = feedback;

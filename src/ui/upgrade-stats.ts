@@ -1,3 +1,4 @@
+import { copyLevel } from "../game/mirror";
 import { levelAmount } from "../game/battle-levels";
 import { CARD_MAP, type CardId } from "../game/cards";
 import { cardShieldHitpoints } from "../game/combat";
@@ -56,6 +57,8 @@ export function upgradeStats(id: CardId, level: number, hero: boolean) {
       [prefix + "Shield", cardShieldHitpoints(member)]);
   }
   const shot = directShot(id);
+  if (id === "mirror")
+    return [{label: "Copied level", before:copyLevel(level), after:copyLevel(level+1)}];
   if (shot) {
     const suffix = id === "arrows" ? " per wave" : "";
     rows.push(["Damage" + suffix, shot.damage], ["Tower damage" + suffix, shot.towerDamage]);

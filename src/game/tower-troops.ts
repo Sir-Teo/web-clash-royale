@@ -1,7 +1,7 @@
 import towers from "./apk-towers.json" with { type: "json" };
 import type { Entity } from "./battle-core";
 import collection from "./apk-collection.json" with { type: "json" };
-import { COMBAT_STEP, CURRENT_RULES, SUMMON_LEVEL_RULES } from "./match-pacing";
+import { COMBAT_STEP, CURRENT_RULES, MIRROR_LEVEL_RULES, SUMMON_LEVEL_RULES } from "./match-pacing";
 
 export type TowerTroop = keyof typeof towers;
 export const isTowerTroop = (key: unknown): key is TowerTroop =>
@@ -35,8 +35,10 @@ export function cook(
     if (version >= SUMMON_LEVEL_RULES) {
       const curve = collection.upgrades.Common.power;
       const level = target.battleLevel ?? 11;
-      if (level + Number(!!target.mirrorBoost) >= curve.length) return;
-      const ratio = curve[level] / curve[level - 1];
+      const effective = level + Number(!!target.mirrorBoost);
+      if (effective >= curve.length) return;
+      const index = version >= MIRROR_LEVEL_RULES ? effective : level;
+      const ratio = curve[index] / curve[index - 1];
       const hp = Math.round(target.maxHp * ratio);
       target.hp += hp - target.maxHp;
       target.maxHp = hp;

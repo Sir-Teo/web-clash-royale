@@ -1,6 +1,6 @@
-import { mirrorAmount } from "./mirror";
+import { copiedAmount, copyLevel, mirrorAmount } from "./mirror";
 import type { Entity } from "./engine";
-import { CHARGE_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, CURRENT_RULES } from "./match-pacing";
+import { CHARGE_RULES, HERO_COMBAT_RULES, MIRROR_LEVEL_RULES, UPGRADE_RULES, CURRENT_RULES } from "./match-pacing";
 import { levelAmount } from "./battle-levels";
 import heroStats from "./apk-hero-combat.json" with { type: "json" };
 import melee from "./apk-charge-settings.json" with { type: "json" };
@@ -23,6 +23,8 @@ export function chargedAttackDamage(e: Charger & Pick<Entity, "damage" | "mirror
   const card = e.card;
   const amount = (base: number) => {
     const hit = mirrorAmount(base, e.mirrorBoost);
+    if (version >= MIRROR_LEVEL_RULES && e.mirrorBoost && e.battleLevel)
+      return copiedAmount(hit,copyLevel(e.battleLevel));
     return version >= UPGRADE_RULES && e.levelSource && e.battleLevel
       ? levelAmount(e.levelSource,e.battleLevel,hit) : hit;
   };

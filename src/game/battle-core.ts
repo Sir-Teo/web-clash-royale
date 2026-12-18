@@ -69,7 +69,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -113,7 +113,7 @@ import { graveyardRules, graveyardX, graveyardY } from "./graveyard";
 import graveyard from "./graveyard-data.json" with { type: "json" };
 import scheduled from "./apk-graveyard-settings.json" with { type: "json" };
 import mirror from "./apk-mirror-settings.json" with { type: "json" };
-import { mirrorAmount, mirrorBoost } from "./mirror";
+import { copiedAmount, copyLevel, mirrorAmount, mirrorBoost } from "./mirror";
 import iceWizard from "./ice-wizard-data.json" with { type: "json" };
 import { advanceInfernoClock, infernoDamage } from "./inferno";
 import { attackClockRate, nativeAttackRate } from "./attack-clock";
@@ -1334,9 +1334,16 @@ export class Battle {
     if (!this.levels) return 11;
     return team==="blue" && id!=="tower" ? this.levels[id]??this.averageLevel : this.averageLevel;
   }
-  private scaled(team: Team,id: CardId|"tower",amount:number) {
+  private scaled(team: Team,id: CardId|"tower",amount:number, copied = false) {
     if(!this.levels || !amount) return amount;
+    if (copied && this.rulesVersion >= MIRROR_LEVEL_RULES)
+      return copiedAmount(amount,copyLevel(this.battleLevel(team,"mirror")));
     return levelAmount(id, this.battleLevel(team,id), amount);
+  }
+  private secondaryAmount(e: Entity, base: number) {
+    const hit = mirrorAmount(base,e.mirrorBoost);
+    return e.levelSource && this.rulesVersion >= MIRROR_LEVEL_RULES
+      ? this.scaled(e.team,e.levelSource,hit,e.mirrorBoost) : hit;
   }
   private makeTower(
     team: Team,
@@ -1948,7 +1955,7 @@ export class Battle {
           this.projectiles.push({
             ...origin, id: this.nextId++, team, tx:x, ty:y, target:null, source:0,
             speed, duration, remaining:duration, elapsed:0, flight:{...origin},
-            damage:this.scaled(team,id,mirrorAmount(c.damage,boosted)), towerDamage:this.scaled(team,id,mirrorAmount(45,boosted)),
+            damage:this.scaled(team,id,mirrorAmount(c.damage,boosted),boosted), towerDamage:this.scaled(team,id,mirrorAmount(45,boosted),boosted),
             splash:c.radius!, air:true, style:id, stun:0, slow:3, knockback:evolved?0:1.8,
             ...(evolved && {evolved:true as const}),
             fromHeight:2.4, toHeight:0.25, arc:4,
@@ -2006,8 +2013,8 @@ export class Battle {
       if (id === "log") {
         const log = logSpellProjectile(team, { x, y }, this.rulesVersion, this.nextId++, boosted);
         if (this.levels && this.rulesVersion >= UPGRADE_RULES) {
-          log.damage = this.scaled(team,id,log.damage);
-          log.towerDamage = this.scaled(team,id,log.towerDamage!);
+          log.damage = this.scaled(team,id,log.damage,boosted);
+          log.towerDamage = this.scaled(team,id,log.towerDamage!,boosted);
         }
         this.projectiles.push(log);
         return { ok: true, reason: "" };
@@ -2083,8 +2090,8 @@ export class Battle {
       for (let i = 0; i < waves; i++) this.audioProjectiles.set(this.nextId++, id);
       if(this.levels) for(let i=this.projectiles.length-waves;i<this.projectiles.length;i++) {
         const shot=this.projectiles[i];
-        shot.damage=this.scaled(team,id,shot.damage);
-        if(shot.towerDamage) shot.towerDamage=this.scaled(team,id,shot.towerDamage);
+        shot.damage=this.scaled(team,id,shot.damage,boosted);
+        if(shot.towerDamage) shot.towerDamage=this.scaled(team,id,shot.towerDamage,boosted);
       }
       if(evolved && id==="zap") {
         const zap=this.projectiles.at(-1)!;
@@ -2177,11 +2184,13 @@ export class Battle {
   }
   private scaleBody(e:Entity,card:CardId) {
     if (this.rulesVersion >= SUMMON_LEVEL_RULES) e.levelSource = card;
-    e.battleLevel = this.battleLevel(e.team, card);
-    e.damage=this.scaled(e.team,card,e.damage);
+    // Health badges and Chef store the source level and apply Mirror once.
+    e.battleLevel = this.battleLevel(e.team,
+      e.mirrorBoost && this.rulesVersion >= MIRROR_LEVEL_RULES ? "mirror" : card);
+    e.damage=this.scaled(e.team,card,e.damage,e.mirrorBoost);
     if (e.clone && this.rulesVersion >= SUMMON_LEVEL_RULES) return;
-    e.hp=e.maxHp=this.scaled(e.team,card,e.maxHp);
-    if(e.shield) e.shield=e.maxShield=this.scaled(e.team,card,e.shield);
+    e.hp=e.maxHp=this.scaled(e.team,card,e.maxHp,e.mirrorBoost);
+    if(e.shield) e.shield=e.maxShield=this.scaled(e.team,card,e.shield,e.mirrorBoost);
     if(e.lifetime) e.decayStep=e.maxHp/e.lifetime*STEP;
   }
   private spawnChild(parent: Entity, id: CardId, x: number, y: number, audio: boolean, deploy: number) {
@@ -2895,7 +2904,7 @@ export class Battle {
         if (e.kind === "troop") e.goblinCurseUntil = this.time + 1;
       }
       if(id==="royal-delivery"&&area.team==="blue"&&e.kind==="troop")this.mastery?.add(id,"HitUnitsWithSpawn");
-      this.hitFrom(id, e, this.scaled(area.team,id,mirrorAmount(damage, area.mirrorBoost)), false, id === "earthquake");
+      this.hitFrom(id, e, this.scaled(area.team,id,mirrorAmount(damage, area.mirrorBoost),area.mirrorBoost), false, id === "earthquake");
       if (e.hp <= 0) continue;
       if (id === "vines") {
         if (e.air || e.groundedUntil !== undefined) {
@@ -3103,7 +3112,7 @@ export class Battle {
           );
           if (target) {
             struck.push(target.id);
-            const damage = this.scaled(area.team,"lightning",lightningDamage(target, area.nativeStrikes, area.mirrorBoost));
+            const damage = this.scaled(area.team,"lightning",lightningDamage(target, area.nativeStrikes, area.mirrorBoost),area.mirrorBoost);
             this.hitFrom("lightning", target, damage);
             if (target.hp > 0 && !target.dash) {
               target.stun = Math.max(target.stun, lightning.stunDuration);
@@ -3165,7 +3174,7 @@ export class Battle {
             }
             if (damage) this.hitFrom(vortex?"valkyrie":"tornado",entity, vortex
               ? entity.kind === "tower" ? evo.windTower : evo.windDamage
-              : this.scaled(area.team,"tornado",tornadoDamage(entity, area)));
+              : this.scaled(area.team,"tornado",tornadoDamage(entity, area),area.mirrorBoost));
           }
         }
         continue;
@@ -3188,7 +3197,7 @@ export class Battle {
             ) {
               area.struck.push(entity.id);
               if (area.team==="blue") this.mastery?.freeze(entity.id,this.time+area.remaining);
-              if (area.nativeStrikes) this.hitFrom("freeze", entity, this.scaled(area.team,"freeze",freezeDamage(entity, area.mirrorBoost)), false, true);
+              if (area.nativeStrikes) this.hitFrom("freeze", entity, this.scaled(area.team,"freeze",freezeDamage(entity, area.mirrorBoost),area.mirrorBoost), false, true);
             }
           }
         }
@@ -3291,7 +3300,7 @@ export class Battle {
       const hits = advancePoison(entity, this.#poisonLevels);
       for (let i = 0; i < hits && entity.hp > 0; i++) {
         const damage = poisonTickDamage(entity, status.source !== undefined, this.#poisonLevels[i]);
-        this.hitFrom("poison", entity, this.scaled(entity.team==="red"?"blue":"red","poison",damage), false, !!entity.nativeRetainedPoison, !!entity.nativeBanditDash);
+        this.hitFrom("poison", entity, this.scaled(entity.team==="red"?"blue":"red","poison",damage,this.#poisonLevels[i]), false, !!entity.nativeRetainedPoison, !!entity.nativeBanditDash);
       }
     }
   }
@@ -5180,7 +5189,7 @@ export class Battle {
     this.emit("spell", e.team, e.x, e.y, "bandit", e.id,
       { effect: "dash-end:bandit" });
     if (target && hit) {
-      const damage = mirrorAmount(dashProfile(this.rulesVersion).damage, e.mirrorBoost);
+      const damage = this.secondaryAmount(e,dashProfile(this.rulesVersion).damage);
       if(e.team==="blue")this.mastery?.add(e.card,"HitAnythingWithCharge");
       this.hitFrom(e, target, damage, false, false, !!e.nativeBanditGoal);
       this.emit("hit", e.team, target.x, target.y, "bandit", damage,
@@ -5264,7 +5273,7 @@ export class Battle {
     resetMovement(e);
     if (!advanceInfernoClock(lock, STEP, STEP * hitSpeed, e.interval, this.rulesVersion)) return;
     e.attack = e.interval;
-    const damage = mirrorAmount(infernoDamage(card, lock.stage, this.rulesVersion), e.mirrorBoost);
+    const damage = this.secondaryAmount(e,infernoDamage(card, lock.stage, this.rulesVersion));
     this.hitFrom(e, target, damage);
     this.emit("hit", e.team, target.x, target.y, e.card, damage, {
       height: projectileHitHeight(target, this.rulesVersion),
@@ -5280,13 +5289,13 @@ export class Battle {
   private wizardArrival(e: Entity) {
     const shock = e.card === "ice-wizard" ? wizards.spawn : deploymentShock(this.rulesVersion);
     const { radius } = shock;
-    const damage = mirrorAmount(shock.damage, e.mirrorBoost);
+    const damage = this.secondaryAmount(e,shock.damage);
     for (const target of this.entities) {
       if (!this.validTarget(e, target) ||
           !distLt(e.x, e.y, target.x, target.y, radius + target.radius))
         continue;
       const hit = target.kind === "tower" && "towerDamage" in shock
-        ? mirrorAmount(shock.towerDamage, e.mirrorBoost) : projectileCrownDamage("zap", target, damage, 0.4);
+        ? this.secondaryAmount(e,shock.towerDamage) : projectileCrownDamage("zap", target, damage, 0.4);
       if (hit > 0 && e.team==="blue" && target.kind==="troop")this.mastery?.add(e.card,"HitUnitsWithSpawn");
       if (hit > 0) this.hitFrom(e, target, hit);
       if (target.hp <= 0 || target.dash) continue;
@@ -5302,7 +5311,7 @@ export class Battle {
   }
   private reflectHit(giant: Entity, attacker: Entity) {
     if (attacker.hp <= 0 || dist(giant, attacker) > 2 + attacker.radius) return;
-    this.hitFrom(giant, attacker, mirrorAmount(attacker.kind === "tower" ? 97 : 192, giant.mirrorBoost));
+    this.hitFrom(giant, attacker, this.secondaryAmount(giant,attacker.kind === "tower" ? 97 : 192));
     this.shock(attacker);
   }
   private shock(victim: Entity, duration = 0.5) {
@@ -5386,7 +5395,7 @@ export class Battle {
     const first = nearby[0];
     if (!first) return;
     e.specialAt = this.time + (ram ? 1.1 : machine ? 4 : 1.6);
-    const damage = mirrorAmount(ram ? 104 : machine ? 304 : 81, e.mirrorBoost);
+    const damage = this.secondaryAmount(e,ram ? 104 : machine ? 304 : 81);
     if (machine) {
       for (const v of this.entities)
         if (v.team !== e.team && v.hp > 0 && dist(v, first) <= 1.5 + v.radius) this.hitFrom(e, v, damage);
@@ -5488,7 +5497,7 @@ export class Battle {
         if (ally.team === e.team && ally.kind === "troop" && ally.hp > 0 && dist(e, ally) <= 3)
         {
           const before=ally.hp;
-          ally.hp = Math.min(ally.maxHp, ally.hp + mirrorAmount(100, e.mirrorBoost));
+          ally.hp = Math.min(ally.maxHp, ally.hp + this.secondaryAmount(e,100));
           if(e.team==="blue")this.mastery?.heal(ally.id,this.time,ally.hp-before);
         }
     }
@@ -5496,7 +5505,7 @@ export class Battle {
       e.combo = e.comboTarget === target.id ? (e.combo ?? 0) + 1 : 1;
       e.comboTarget = target.id;
       if (e.card === "monk" && e.combo % 3 === 0) {
-        damage = mirrorAmount(422, e.mirrorBoost);
+        damage = this.secondaryAmount(e,422);
         this.knockback(target, e, 1.8, true);
       }
       if (e.card === "mighty-miner") {
@@ -5813,7 +5822,7 @@ export class Battle {
     const owner = source ? "lumberjack" : "rage";
     const amount = (value: number) => {
       const hit = mirrorAmount(value, boosted);
-      return leveled ? this.scaled(team,owner,hit) : hit;
+      return leveled ? this.scaled(team,owner,hit,boosted) : hit;
     };
     this.projectiles.push({
       id, team, x, y, tx: x, ty: y, target: null, damage: amount(card.damage),
@@ -6424,7 +6433,7 @@ export class Battle {
     if (leap) this.extraBlast(e, 537, 2.2, 1);
     if (!hook && !leap) {
       if(e.team==="blue")this.mastery?.add(e.card,"HitAnythingWithCharge");
-      this.hitFrom(e, target, mirrorAmount(491, e.mirrorBoost));
+      this.hitFrom(e, target, this.secondaryAmount(e,491));
     }
     e.cooldown = hook ? 0 : e.interval;
     return true;
@@ -6432,13 +6441,15 @@ export class Battle {
 
   private extraBlast(e: Entity, damage: number, radius: number, push = 0, air = false, towerDamage?: number) {
     if (towerDamage !== undefined && e.levelSource) towerDamage = this.scaled(e.team,e.levelSource,towerDamage);
-    if (e.levelSource) damage = this.scaled(e.team,e.levelSource,damage);
+    const copied = e.mirrorBoost && this.rulesVersion >= MIRROR_LEVEL_RULES;
+    if (copied) damage = this.secondaryAmount(e,damage);
+    else if (e.levelSource) damage = this.scaled(e.team,e.levelSource,damage);
     for (const v of this.entities) {
       if (v.hp <= 0 || v.team === e.team || (v.air && !air) || !distLe(e.x, e.y, v.x, v.y, radius + v.radius)) continue;
       if(e.team==="blue"&&e.card==="little-prince")this.mastery?.add(e.card,"HitAnythingWithCharge");
       if(e.team==="blue"&&v.kind==="troop"&&e.card==="mega-knight"&&damage===430)this.mastery?.add(e.card,"HitUnitsWithSpawn");
       const dealt = v.kind === "tower" ? towerDamage ?? damage : damage;
-      if (dealt) this.hitFrom(e, v, mirrorAmount(dealt, e.mirrorBoost));
+      if (dealt) this.hitFrom(e, v, copied ? dealt : mirrorAmount(dealt, e.mirrorBoost));
       if (push && v.hp > 0 && v.kind === "troop") this.knockback(v, e, push);
     }
     this.emit("hit", e.team, e.x, e.y, e.card, damage);
@@ -6622,7 +6633,7 @@ export class Battle {
       const id = this.nextId++;
       this.projectiles.push({
         id, team: e.team, x: e.x, y: e.y, tx: e.x, ty: e.y, target: null,
-        damage: mirrorAmount(e.levelSource ? this.scaled(e.team,e.levelSource,bomb.damage) : bomb.damage, e.mirrorBoost), remaining: bomb.delay, duration: bomb.delay,
+        damage: this.rulesVersion >= MIRROR_LEVEL_RULES ? this.secondaryAmount(e,bomb.damage) : mirrorAmount(e.levelSource ? this.scaled(e.team,e.levelSource,bomb.damage) : bomb.damage, e.mirrorBoost), remaining: bomb.delay, duration: bomb.delay,
         splash: bomb.radius, air: bomb.air,
         style: falling ? "bomb" : "giant-skeleton-bomb", stun: 0, source: e.id,
         ...(!falling || this.rulesVersion >= 2 ? {
@@ -6641,7 +6652,7 @@ export class Battle {
       const blast = e.card === "ice-golem" ? undefined : effects.blasts[e.card];
       const { radius } = blast ?? effects.ice;
       const base = (blast ?? effects.ice).damage;
-      const damage = mirrorAmount(e.levelSource ? this.scaled(e.team,e.levelSource,base) : base, e.mirrorBoost);
+      const damage = this.rulesVersion >= MIRROR_LEVEL_RULES ? this.secondaryAmount(e,base) : mirrorAmount(e.levelSource ? this.scaled(e.team,e.levelSource,base) : base, e.mirrorBoost);
       if (!blast) {
         const { duration, slow } = effects.ice;
         this.areas.push({

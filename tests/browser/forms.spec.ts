@@ -93,7 +93,7 @@ test("a Hero fires from the match controls", async ({ page }) => {
 
 test("collection level battles preserve the deck and expose saved levels", async ({
   page,
-}) => {
+}, info) => {
   await page.addInitScript(() => {
     const key = "browser-royale.profile.v1";
     if (!localStorage.getItem(key))
@@ -122,6 +122,14 @@ test("collection level battles preserve the deck and expose saved levels", async
   await expect(page.locator('[data-health-kind="king"]').first()).toHaveAttribute(
     "data-health-level", /^[1-9]$/,
   );
+  if (info.project.name === "desktop") {
+    const card = page.locator('#hand [data-cycle^="Lv "]').first();
+    const level = (await card.getAttribute("data-cycle"))!.slice(3);
+    await card.click();
+    const point = await page.evaluate(() => (window as any).__arena.project(6,22));
+    await page.mouse.move(point.x, point.y);
+    await expect(page.locator(".placement-feedback")).toContainText("Level " + level);
+  }
 });
 
 test("claimed road emotes animate offline-capable solo reactions", async ({

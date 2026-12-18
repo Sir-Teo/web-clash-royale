@@ -16,7 +16,7 @@ it("shows only stat increases attainable on the rarity curve", () => {
       expect(changes.every(row=>row.before>0 && row.after>row.before && Number.isInteger(row.after)),c.id).toBe(true);
     }
   }
-  expect(noStats).toEqual(["mirror"]);
+  expect(noStats).toEqual([]);
 });
 
 it("matches the upgraded Knight body and shield at each collection level", () => {

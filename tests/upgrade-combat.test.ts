@@ -40,3 +40,29 @@ it("uses the source level on charged strikes and evolved shields", () => {
   prince.chargeDistance=10;
   expect(chargedAttackDamage(prince)).toBe(levelAmount("dark-prince",levels["dark-prince"]!,chargedAttackDamage(prince,107)));
 });
+
+it.each([[0,7,176],[5,12,281],[10,17,450]])("uses Mirror upgrade %i for units, delayed summons and spell waves", (upgrade, level, power) => {
+  const deck = ["mirror","knight","goblin-barrel","arrows","bats","giant","archers","fireball"] as const;
+  const levels=deckLevels([...deck],{mirror:upgrade,knight:4});
+  const value=(amount:number)=>Math.floor(Math.ceil(amount*100/256)*power/100);
+  for(const id of ["knight","goblin-barrel","arrows"] as const){
+    const b = new Battle({deck:[...deck],levels,ai:false,seed:39});
+    b.players.blue.elixir=10;
+    b.players.blue.lastPlayed=id;
+    expect(b.play("blue",stageCard(b,"blue","mirror"),4,22).ok).toBe(true);
+    if(id==="arrows"){
+      expect(b.projectiles.map(p=>p.damage)).toEqual(Array(3).fill(value(122)));
+      continue;
+    }
+    if(id==="goblin-barrel") for(let i=0; i<80; i++) b.step();
+    const card = id==="knight" ? "knight" : "goblins";
+    const bodies=b.entities.filter(e=>e.card===card);
+    expect(bodies).toHaveLength(id==="knight"?1:3);
+    for(const body of bodies){
+      expect(body.mirrorBoost).toBe(true);
+      expect(body.battleLevel! + 1).toBe(level);
+      expect(body.maxHp).toBe(value(CARD_MAP[card].hp));
+      expect(body.damage).toBe(value(CARD_MAP[card].damage));
+    }
+  }
+});
