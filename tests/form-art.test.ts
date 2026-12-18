@@ -100,8 +100,9 @@ it("streams only the equipped Hero family and selects the summoned and ability b
   expect([...seen].sort()).toEqual(Object.keys(heroCatalog).sort());
 });
 
-it("preserves team tracks, geometry and source hashes for both kinds of form", () => {
-  for (const [name, record] of Object.entries({...catalog, ...heroCatalog})) {
+it.each(Object.entries({...catalog, ...heroCatalog}))(
+  "preserves team tracks, geometry and source hashes for %s",
+  (name, record) => {
     const path = "public/assets/animations/" + name;
     const bytes = readFileSync(path + ".json");
     expect(hash(bytes)).toBe(record.data);
@@ -119,5 +120,5 @@ it("preserves team tracks, geometry and source hashes for both kinds of form", (
         }
       }
     verifyAnimation(data, name);
-  }
-});
+  },
+);
