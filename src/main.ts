@@ -1533,8 +1533,11 @@ const wildArt = (rarity: string) => `${import.meta.env.BASE_URL}assets/ui/cards/
 function chestStackHTML(s: ChestStack) {
   const src = s.kind === "crystals" ? crystalArt : s.kind === "wild" ? wildArt(s.id) : s.kind === "tower"
     ? `${import.meta.env.BASE_URL}assets/ui/cards/portrait-tower-${s.id}.webp` : cardArt(s.id);
-  return `<li data-reward-kind="${s.kind}" data-reward-id="${s.id}">
-    <img src="${src}" alt=""><b>×${fmt(s.count)}</b><small>${esc(s.name)}</small></li>`;
+  const content = `<img src="${src}" alt=""><b>×${fmt(s.count)}</b><small>${esc(s.name)}</small>`;
+  const tile = s.kind === "card"
+    ? `<button aria-label="Inspect ${esc(s.name)}, ×${fmt(s.count)}">${content}</button>`
+    : `<div>${content}</div>`;
+  return `<li data-reward-kind="${s.kind}" data-reward-id="${s.id}">${tile}</li>`;
 }
 
 function showTowers(receipt="",pending?:TowerTroop,backToBuilder?:()=>void){
@@ -2214,16 +2217,40 @@ function claimChest(index: number, quote?: ChestQuote) {
     return;
   }
   audio.play("gold_chest_open_01");
-  const count = reward.stacks.reduce((sum,s)=>sum+(s.kind==="crystals" ? 0 : s.count),0);
+  let count = 0, crystals = 0;
+  for (const stack of reward.stacks) {
+    if (stack.kind === "crystals") crystals += stack.count;
+    else count += stack.count;
+  }
   const summary = count ? `<span>${icon("layers-2")}<b>+${fmt(count)}</b><small>${count===1?"Card":"Cards"}</small></span>`
+    : crystals ? `<span><img src="${crystalArt}" alt=""><b>+${fmt(crystals)}</b><small>Crystals</small></span>`
     : `<span>${icon("crown")}<b>Well played!</b><small>Reward claimed</small></span>`;
+  const wallet = reward.gold ? `${fmt(reward.gold)} to wallet · ` : "";
+  const message = reward.banked ? `${wallet}${fmt(reward.banked)} gold sent to your bank.` : "Added to your wallet.";
+  const items = reward.stacks.length ? `<ul class="chest-cards" aria-label="${crystals ? "Rewards received" : "Cards received"}">
+    ${reward.stacks.map(chestStackHTML).join("")}</ul>` : "";
   modal(
     reward.stacks.length ? "Rewards" : "Victory tastes golden.",
-    `<div class="chest-reward"><div class="reward-art"><div class="reward-rays"></div><img class="reward-chest" src="${import.meta.env.BASE_URL}assets/chests/${chestArt(reward.type)}.png" alt=""/></div><div class="reward-copy"><h3>${chestTitle(reward.type)}</h3><p>${reward.banked ? fmt(reward.banked)+" gold sent to your bank." : "Added to your wallet."}</p></div><div class="reward-items"><span>${icon("coins")}<b>+${fmt(reward.gold+reward.banked)}</b><small>Gold</small></span>${summary}</div>${reward.stacks.length?`<ul class="chest-cards" aria-label="${reward.stacks.some(s=>s.kind==="crystals")?"Rewards received":"Cards received"}">${reward.stacks.map(chestStackHTML).join("")}</ul>`:""}<button class="primary-button" id="claim-done">Collect rewards ${icon("check")}</button></div>`,
+    `<div class="chest-reward">
+      <div class="reward-art"><div class="reward-rays"></div><img class="reward-chest" src="${import.meta.env.BASE_URL}assets/chests/${chestArt(reward.type)}.png" alt=""></div>
+      <div class="reward-copy"><h3>${chestTitle(reward.type)}</h3><p>${message}</p></div>
+      <div class="reward-items"><span>${icon("coins")}<b>+${fmt(reward.gold+reward.banked)}</b><small>Gold</small></span>${summary}</div>
+      ${items}
+      <button class="primary-button" id="claim-done">Done ${icon("check")}</button>
+    </div>`,
     "chest",
     false,
     returnTarget,
   );
+  document.querySelectorAll(".chest-cards li").forEach((tile, i) => {
+    const stack = reward.stacks[i];
+    if (stack.kind !== "card") return;
+    const button = tile.querySelector("button")!;
+    button.onclick = () => showCard(stack.id, returnToModal(button), "Back to rewards", {
+      level: rankedLevel(stack.id),
+      afterRender: () => $("#card-back").setAttribute("data-dismiss-back", ""),
+    });
+  });
   void playChestOpening(reward.type, $<HTMLImageElement>(".reward-chest"), reduceArenaMotion);
   $("#claim-done").onclick = closeModal;
 }

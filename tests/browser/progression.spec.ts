@@ -526,6 +526,15 @@ test("Crown Chest speed-up quotes, cancels and collects for the displayed gems",
   await expect(page.locator(".reward-chest")).toBeVisible();
   await expect(page.locator(".chest-cards li")).toHaveCount(5);
   await expect(page.locator(".reward-items")).toContainText("+32");
+  const card = page.getByRole("button", {name:/Inspect Goblin Cage/});
+  await card.click();
+  await expect(page.locator("#card-back")).toHaveText("Back to rewards");
+  await page.setViewportSize({width:568,height:320});
+  await page.keyboard.press("Escape");
+  await expect(card).toBeFocused();
+  await card.click();
+  await page.locator("#card-back").click();
+  await expect(card).toBeFocused();
   await expect(page.locator("#claim-done")).toBeVisible();
   for (const [width,height] of [[320,568],[568,320],[320,300]]) {
     await page.setViewportSize({width,height});
@@ -554,7 +563,7 @@ test("the chest receipt separates Wild Cards and banked gold and survives reload
   await expect(wild).toContainText("×3");
   await expect(wild.locator("img")).toHaveAttribute("src",/wild-common.png$/);
   await wild.locator("img").evaluate(img=>(img as HTMLImageElement).decode());
-  await expect(page.locator(".reward-copy")).toContainText("42 gold sent to your bank.");
+  await expect(page.locator(".reward-copy")).toContainText("1 to wallet · 42 gold sent to your bank.");
   await expect(page.locator(".reward-items b")).toHaveText(["+43","+6"]);
   await expect(page.locator("#claim-done")).toBeInViewport({ratio:1});
   await page.reload();
@@ -583,6 +592,7 @@ test("Crystals appear in max-level chest receipts and shop quotes on compact scr
   await crystals.locator("img").evaluate(img=>(img as HTMLImageElement).decode());
   const count=Number((await crystals.locator("b").innerText()).slice(1));
   expect(count).toBeGreaterThan(0);
+  await expect(page.locator(".reward-items")).toContainText("+"+count+"Crystals");
   await page.locator("#claim-done").click();
   await page.reload();
   await page.locator("#open-road").click();
@@ -823,4 +833,27 @@ test("chest confirmation refreshes a changed wallet before spending", async ({pa
   await expect(finish).toBeDisabled();
   await page.locator("#wait-chest").click();
   await expect(page.locator('[data-chest="0"]')).toBeFocused();
+});
+
+test("an open chest timer updates the price and enables free opening", async ({page}) => {
+  await page.clock.install();
+  await page.addInitScript(inventory => {
+    localStorage.setItem("browser-royale.profile.v1", JSON.stringify({
+      version:1, seenTutorial:true, music:false, sound:false, inventory,
+      chests:[{index:7,arena:1,roll:5,readyAt:Date.now()+4230000}],
+    }));
+  }, {...emptyInventory(), gems:0});
+  await page.goto("/");
+  await page.locator('[data-chest="0"]').click();
+  const finish = page.locator("#finish-chest");
+  await expect(finish).toHaveText("Open now · 8 gems");
+  await expect(finish).toBeDisabled();
+  await page.clock.fastForward(31000);
+  await expect(finish).toHaveText("Open now · 7 gems");
+  await page.clock.fastForward(4200000);
+  await expect(finish).toHaveText("Open free");
+  await expect(page.locator("#chest-price")).toHaveText("No gems needed.");
+  await finish.click();
+  await page.locator("#claim-done").click();
+  await expect(page.locator("#chest-title")).toBeFocused();
 });

@@ -1038,10 +1038,16 @@ body:not(.in-battle) .modal:has(> .chest-reward) {
   grid-column:1/-1;display:flex;justify-content:center;gap:5px;
   list-style:none;margin:0;padding:0;color:#def2ff;
 }
-.chest-cards li {
-  display:grid;grid-template-rows:auto auto 1fr;justify-items:center;
-  min-width:0;flex:0 1 76px;gap:3px;
+.chest-cards li {min-width:0;flex:0 1 76px}
+.chest-cards li > * {
+  display:grid;grid-template-rows:auto auto 1fr;justify-items:center;gap:3px;
+  width:100%;height:100%;min-height:44px;border:0;padding:0;color:inherit;font:inherit;
+  background:none;text-align:center;border-radius:8px;
 }
+.chest-cards button {background:#367cc54d;box-shadow:inset 0 0 0 1px #78baff55}
+.chest-cards button:is(:hover,:focus-visible) {background:#3786cb80}
+.chest-cards button:active {transform:scale(.96)}
+.reward-items img {width:24px;height:24px;object-fit:contain}
 .chest-cards img {width:100%;max-width:56px;height:clamp(46px,10dvh,67px);object-fit:contain}
 .chest-cards b {
   font:12px var(--display);padding:3px 5px;border-radius:6px;

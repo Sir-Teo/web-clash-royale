@@ -2550,7 +2550,7 @@ label.setting-row {
     text-align: left;
     padding: 7px 5px;
   }
-  .reward-items svg {
+  .reward-items svg, .reward-items img {
     grid-row: span 2;
     width: 18px;
     height: 18px;

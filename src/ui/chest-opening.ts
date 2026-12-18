@@ -25,9 +25,8 @@ export async function playChestOpening(type: ChestName, still: HTMLImageElement,
   const start = performance.now();
   let last = -1;
   function draw(now: number) {
-    if (!frame.isConnected) return;
     const i = Math.max(0, Math.floor((now - start) * clip.fps / 1000));
-    if (motion.matches || i >= clip.frames) {
+    if (!frame.isConnected || motion.matches || i >= clip.frames) {
       still.style.visibility = "";
       frame.remove();
       return;
