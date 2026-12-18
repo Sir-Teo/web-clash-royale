@@ -42,6 +42,8 @@ test("Hero and Evolution pickers persist and allow one form per card", async ({
   await deck.click();
   await expect(page.locator('.detail-art image[href$="portrait-hero-knight.webp"]')).toHaveCount(1);
   await expect(page.locator(".ability-info")).toContainText("Hero");
+  await expect(page.locator(".ability-info")).toContainText("Shield · 512");
+  await expect(page.locator(".ability-info")).toContainText("Taunt · 4 s");
   await page.locator(".close-modal").click();
   await page.locator("#open-road").click();
   await expect(page.locator("#hero-picker")).toContainText("Knight");

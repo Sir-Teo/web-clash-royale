@@ -132,7 +132,18 @@ test("a Trophy Road choice funds a collection upgrade once across reloads", asyn
     animations: "disabled",
   });
   await page.locator('[data-buy="goblins"]').click();
+  const preview = page.locator(".upgrade-stats");
+  await expect(preview).toContainText("Hitpoints");
+  await expect(preview).toContainText("Damage");
+  await expect(page.locator(".upgrade-balance")).toContainText("95 gold");
+  await expect(page.locator(".upgrade-balance")).toContainText("18 copies");
+  await page.getByRole("dialog").screenshot({path: info.outputPath("upgrade-preview.png"), animations: "disabled"});
+  await page.locator("#cancel-upgrade").click();
+  await expect(page.locator("#upgrade-search")).toHaveValue("goblins");
+  await expect(page.locator('[data-buy="goblins"]')).toBeFocused();
+  await page.locator('[data-buy="goblins"]').click();
   await page.locator("#confirm-upgrade").click();
+  await expect(page.locator("#upgrade-search")).toHaveValue("goblins");
   await expect(page.locator(".road-receipt")).toContainText("level 2");
   await page.reload();
   await expect(page.locator("#gold")).toHaveText("95");

@@ -1,0 +1,93 @@
+import { levelAmount } from "../game/battle-levels";
+import { CARD_MAP, type CardId } from "../game/cards";
+import { cardShieldHitpoints } from "../game/combat";
+import { freezeDamage } from "../game/freeze";
+import { lightningDamage } from "../game/strike-spells";
+import { tornadoRules } from "../game/tornado-clock";
+import { poisonRules } from "../game/poison-clock";
+import { logTowerDamage } from "../game/log-roll";
+import { isExtraSpell } from "../game/extra-spells";
+import bottle from "../game/apk-rage-settings.json" with { type: "json" };
+import { directShot } from "../game/direct-spells";
+import { isHero, type Hero } from "../game/heroes";
+import stats from "../game/apk-hero-combat.json" with { type: "json" };
+
+type Values = [string, number][];
+const heroValues: Partial<Record<Hero, Values>> = {
+  knight: [["Shield", stats.shield.ShieldHitpoints]],
+  musketeer: [["Turret hitpoints", stats.turret.Hitpoints], ["Turret damage", stats.shot.Damage]],
+  balloon: [["Cadet hitpoints", stats.cadet.Hitpoints], ["Landing damage", stats.landing.BaseDamage]],
+  "dark-prince": [["Rhino hitpoints", stats.rhino.Hitpoints], ["Rhino damage", stats.rhino.Damage]],
+  "ice-wizard": [["Snowman hitpoints", stats.snowman.Hitpoints], ["Freeze damage", stats.freeze.BaseDamage]],
+  "magic-archer": [["Decoy hitpoints", stats.decoy.Hitpoints]],
+  "mega-minion": [["Warp damage", stats.warp.Damage]],
+  tombstone: [["Queen hitpoints", stats.queen.Hitpoints], ["Queen damage", stats.queen.Damage]],
+  giant: [["Landing damage", stats.slap.BaseDamage]],
+  wizard: [["Tornado damage", stats.tornado.BaseDamage]],
+};
+
+function heroAmounts(id: Hero): Values {
+  return (heroValues[id] ?? []).map(([label, base]) => [label, Math.floor(base * 256 / 100)]);
+}
+
+export function heroDetails(id: Hero) {
+  const clocks: Partial<Record<Hero, [string, number]>> = {
+    knight: ["Taunt", stats.taunt.ValidDuration],
+    musketeer: ["Turret lifetime", stats.turret.LifeTime],
+    "ice-wizard": ["Snowman lifetime", stats.snowman.LifeTime],
+    giant: ["Stun", stats.stun.SpawnTime],
+    bowler: ["Siege", stats.siege.SpawnTime],
+    berserker: ["Invulnerability", stats.rage.SpawnTime],
+    wizard: ["Flight", stats.flight.SpawnTime],
+  };
+  const clock = clocks[id];
+  const rows = heroAmounts(id).map(([label, amount]) => label + " · " + amount);
+  if (clock) rows.push(clock[0] + " · " + clock[1] / 1000 + " s");
+  return rows;
+}
+
+// Show per-body values, and per-wave spell hits. All members of a mixed
+// squad use the purchased card's rarity curve.
+export function upgradeStats(id: CardId, level: number, hero: boolean) {
+  const rows: Values = [];
+  function body(member: CardId, prefix = "") {
+    const card = CARD_MAP[member];
+    rows.push([prefix + "Hitpoints", card.hp], [prefix + "Damage", card.damage],
+      [prefix + "Shield", cardShieldHitpoints(member)]);
+  }
+  const shot = directShot(id);
+  if (shot) {
+    const suffix = id === "arrows" ? " per wave" : "";
+    rows.push(["Damage" + suffix, shot.damage], ["Tower damage" + suffix, shot.towerDamage]);
+  } else if (id === "clone") {
+    return [{label: "Clone level", before:level, after:level+1}];
+  } else if (id === "log" || id === "rage") {
+    rows.push(["Damage", CARD_MAP[id].damage], ["Tower damage", id === "log" ? logTowerDamage : bottle.towerDamage]);
+  } else if (id === "lightning" || id === "freeze") {
+    const hit = (kind: "tower" | "troop") => id === "freeze" ? freezeDamage({kind}) : lightningDamage({kind},true);
+    rows.push(["Damage", hit("troop")], ["Tower damage",hit("tower")]);
+  } else if (id === "tornado" || id === "poison") {
+    const profile = id === "tornado" ? tornadoRules : poisonRules;
+    rows.push(["Damage per hit", profile.damage], ["Tower damage per hit", profile.towerDamage]);
+  } else if (id === "void") {
+    rows.push(["One target",696],["2–4 targets",307],["5+ targets",153]);
+  } else if (id === "goblin-gang") {
+    body("goblins", "Goblin · ");
+    body("spear-goblins", "Spear Goblin · ");
+  } else if (id === "rascals") {
+    body(id, "Boy · ");
+    body("rascal-girl", "Girl · ");
+  } else if (id === "goblinstein") {
+    body(id, "Monster · ");
+    body("goblinstein-doctor", "Doctor · ");
+  } else if (id === "goblin-barrel") body("goblins", "Goblin · ");
+  else if (id === "barbarian-barrel") body("barbarians", "Barbarian · ");
+  else if (id === "graveyard") body("skeletons", "Skeleton · ");
+  else if (CARD_MAP[id].kind !== "spell") body(id === "minion-horde" ? "minions" : id);
+  if (id === "royal-delivery") body("royal-recruits","Recruit · ");
+  if (isExtraSpell(id) && id !== "void") rows.push(["Damage per hit", CARD_MAP[id].damage]);
+  if (hero && isHero(id)) rows.push(...heroAmounts(id));
+  return rows.map(([label, amount]) => ({
+    label, before: levelAmount(id, level, amount), after: levelAmount(id, level + 1, amount),
+  })).filter(row => row.after > row.before);
+}

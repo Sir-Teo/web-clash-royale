@@ -1,5 +1,7 @@
 import { lessons, lessonOptions } from "./game/training";
 import {Draft,formats,type Format} from "./game/draft";
+import { HERO_COMBAT_RULES } from "./game/match-pacing";
+import { upgradeStats, heroDetails } from "./ui/upgrade-stats";
 import {deckLevels} from "./game/battle-levels";
 import {heroes, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution, type Evolution} from "./game/evolutions";
@@ -1227,13 +1229,24 @@ function bannerLayers() {
 }
 
 function confirmCardUpgrade(id: CardId, back: (message: string) => void) {
-  const u = upgradeInfo(profile.inventory ?? emptyInventory(), id);
+  const bag = profile.inventory ?? emptyInventory();
+  const u = upgradeInfo(bag, id);
+  const changes = upgradeStats(id, u.level, profile.hero === id);
+  const remaining = [
+    fmt(profile.gold - u.cost) + " gold",
+    fmt(bag.gems - u.gems) + " gems",
+    fmt(Math.max(0, u.owned - u.required)) + " copies",
+    ...(u.wild ? [fmt(bag.wild[u.rarity] - u.wild) + " " + u.rarity + " Wild Cards"] : []),
+  ];
   modal(
     "Upgrade " + esc(CARD_MAP[id].name) + "?",
     `<section class="road-details">
- <h3>Level ${u.level} → ${u.level + 1}</h3>
+ <div class="upgrade-card-heading"><img src="${cardArt(id)}" alt=""><h3>Level ${u.level} → ${u.level + 1}</h3></div>
+ ${changes.length ? `<ul class="upgrade-stats" aria-label="Collection level changes">${changes.map(row =>
+   `<li><span>${esc(row.label)}</span><b>${fmt(row.before)} → <strong>${fmt(row.after)}</strong></b></li>`).join("")}</ul>` : ""}
  <p>${fmt(u.cost)} gold · ${fmt(Math.min(u.required, u.owned))} copies${u.wild ? " · " + u.wild + " " + u.rarity + " Wild Cards" : ""}</p>
  ${u.gems ? `<p>Spend ${fmt(u.gems)} gems for the missing ${u.missing} copies.</p>` : ""}
+ <p class="upgrade-balance">After upgrade · ${remaining.join(" · ")}</p>
  <p>Earn ${fmt(u.prestige)} prestige. ${profile.useLevels?"Applies in your next ranked battle.":"Tournament battles stay at level 11."}</p>
  <button class="primary-button" id="confirm-upgrade">Confirm upgrade</button>
  <button class="secondary-button" id="cancel-upgrade">Cancel</button></section>`,
@@ -1341,7 +1354,13 @@ function showInventory(receipt = "", selected?: CardId) {
   };
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-buy]")) {
     const id = b.dataset.buy as CardId;
-    b.onclick = () => confirmCardUpgrade(id, (message) => showInventory(message, id));
+    b.onclick = () => confirmCardUpgrade(id, (message) => {
+      showInventory(message, id);
+      const input = $<HTMLInputElement>("#upgrade-search");
+      input.value = search.value;
+      input.dispatchEvent(new Event("input"));
+      if (!message) $(`[data-buy="${id}"]`).focus();
+    });
   }
   if (selected && !receipt)
     $(`[data-upgrade="${selected}"]`).scrollIntoView({ block: "center" });
@@ -4098,7 +4117,7 @@ function showCard(
     const c = cardsForRules(version)[id];
     const details = resolveDetails(id, version);
     const abilityInfo = form === "hero" && isHero(id)
-      ? `<div class="ability-info"><strong>${esc(heroes[id].name)}</strong><span>Hero · ${heroes[id].cost} elixir</span><p>${esc(heroes[id].description)}</p></div>`
+      ? `<div class="ability-info"><strong>${esc(heroes[id].name)}</strong><span>Hero · ${heroes[id].cost} elixir</span><p>${esc(heroes[id].description)}</p>${version >= HERO_COMBAT_RULES ? heroDetails(id).map(row => `<span class="hero-detail">${esc(row)}</span>`).join("") : ""}</div>`
       : form === "evo" && isEvolution(id)
       ? `<div class="ability-info"><strong>Evolution</strong><span>${evo.cycles[id]} cycle${evo.cycles[id] === 1 ? "" : "s"}</span><p>${esc(evo.descriptions[id])}</p></div>`
       : isChampion(id)

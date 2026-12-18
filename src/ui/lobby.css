@@ -1052,3 +1052,10 @@ body:not(.in-battle) .modal:has(> .chest-reward) {
   outline: 3px solid #ffe25a;
   outline-offset: 2px;
 }
+
+.upgrade-card-heading {display:flex;align-items:center;gap:14px}
+.upgrade-card-heading img {width:52px;aspect-ratio:197/250;object-fit:contain}
+.upgrade-stats b {font-variant-numeric:tabular-nums;white-space:nowrap}
+.upgrade-stats strong {color:#89ef84}
+.upgrade-balance {background:#123050;padding:9px 12px;border-radius:9px}
+.hero-detail {color:#ffdf8c;font-weight:700}
