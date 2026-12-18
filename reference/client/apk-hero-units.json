@@ -1,0 +1,419 @@
+{
+  "hero-balloon": {
+    "inputs": {
+      "sc3d/characters/hero/hero_balloon/model/hero_balloon_lod1_rig.glb": "b74a0ffb4d2ab4d959a6aef554125e8853e6d32fd0ecead1b42f0592121b847a",
+      "sc3d/characters/hero/hero_balloon/animation/hero_balloon_idle.glb": "706ce91f69b77ce0f150b69c661bb50ecb0db14c69626e8f9a74299345d1a366",
+      "sc3d/characters/hero/hero_balloon/animation/hero_balloon_walk.glb": "a7f2214503c78043b3c9ef0932d7da42cee9aca6eefd6e3a0c4c2932a9076b98",
+      "sc3d/characters/hero/hero_balloon/animation/hero_balloon_attack.glb": "f89100fed1ed6abff6300a6760fcd55f48edcb689f2e3fcab3224b72da591a7a",
+      "sc3d/characters/hero/hero_balloon/material/hero_balloon_skeleton_diff.sctx": "fd69deba954990bc5fe08ad612deca22d4469c55ccc8be383fda84252b834aba",
+      "sc3d/characters/hero/hero_balloon/material/hero_balloon_skeleton_spec.sctx": "6380ca9f712891e1820cebd474ee4ae770459be58c71b258ac45a4e381bde60c",
+      "sc3d/characters/hero/hero_balloon/material/hero_balloon_main_diff.sctx": "9659c928bb6423201aa9ae2f1545e115c42467f3c6cd2e3c9fd53d1c4d3412f6",
+      "sc3d/characters/hero/hero_balloon/material/hero_balloon_main_spec.sctx": "8730669aa1b622e0d046473f4cebb12cd5cc441b214f98cd9c1935ed4ab59761"
+    },
+    "data": "7445af94fcf0f4e19ebe95b23d59324e30266a31e50652f9c93ce9438fbad56c",
+    "atlas": "cd74a54cb41c40b1b814a5cb0bcd4532460e13a17678408580a8960c7f5cca29"
+  },
+  "hero-barbarian-barrel": {
+    "inputs": {
+      "sc3d/characters/hero/hero_barbarian_barrel/model/hero_barbarian_barrel_lod1_rig.glb": "139e74fa7636d1de1483a1500cb5fedb6d2d02e2a6b9390abd4108fa3f639cda",
+      "sc3d/characters/hero/hero_barbarian_barrel/animation/hero_barbarianbarrel_withbarrelon_idle.glb": "d2083a0e15ec59c4479949670d30cf2fe0eec61d31190f9abe7fc2bff22b1a57",
+      "sc3d/characters/hero/hero_barbarian_barrel/animation/hero_barbarianbarrel_withbarrelon_walk.glb": "a5aaa1329888fa313b45225bf969cc76a7f8560c73324c899e455699989f7279",
+      "sc3d/characters/hero/hero_barbarian_barrel/animation/hero_barbarianbarrel_withbarrelon_attack.glb": "c315c2bee93164ebb0e3621f86cf84af3a670cc7db9f86d59996342ab421d6d8",
+      "sc3d/characters/hero/hero_barbarian_barrel/material/hero_barbarianbarrel_main_diff.sctx": "1955c0b86d15dadfe6004f6284e1d2d39d695fb5b75ab1571a96611c4b9937a7",
+      "sc3d/characters/hero/hero_barbarian_barrel/material/hero_barbarianbarrel_main_spec.sctx": "ca0e0e644e07b27c93e85eef35b8192fabfe4c6c25acdbb6ac73a7a91e4117ab",
+      "sc3d/shared/eyes/basic/texture/chr_hero_basic_eye_diff.sctx": "80e36cb0cc67262f8bf70506126305fc7b8169cfb395f57c5ce0b59e3a59f6b9",
+      "sc3d/shared/eyes/basic/texture/chr_basic_eye_spec.sctx": "ee9161c75f32a38c53eeaf2e5cfadc3990a1b8c418e3f900de212f738c2772e3"
+    },
+    "data": "bf3583bd49cc8d7f6a6a3d8280ad3f53d532204ecc26af4446649c7d6bd1dca7",
+    "atlas": "6c378dc0f5a1f59786a5a432f6d27f2007b7970c3c87125ff7f942036d9c0cd9"
+  },
+  "hero-berserker": {
+    "inputs": {
+      "sc3d/characters/hero/hero_berserker/model/hero_berserker_lod1_rig.glb": "671c035d4b17ec77247a7faf9c38f246807a5eae1f9e852bd57c58604590200d",
+      "sc3d/characters/hero/hero_berserker/animation/hero_berserker_idle.glb": "6a89233384b49a131fcf4313043b178be08a52abe93ab48e170fba5f9e169ff2",
+      "sc3d/characters/hero/hero_berserker/animation/hero_berserker_walk.glb": "5718776140146693ba360c662699ccd282c2daf442fae834513d419351961b32",
+      "sc3d/characters/hero/hero_berserker/animation/hero_berserker_attack01.glb": "0a91964030ad175d88b83306fe87b713fdf783f8544354f1f21a8aaf27b169f4",
+      "sc3d/characters/hero/hero_berserker/material/hero_berserker_lod1_main_diff.sctx": "29af57b44eca78d80a6e7afb63ee69b06467618dab6bb7d6276116cb2fcec7ae",
+      "sc3d/characters/hero/hero_berserker/material/hero_berserker_lod1_main_spec.sctx": "5bb0fdb2dbf358d928122e3b2155028f966ca75399ec049742e1c63dc4e414af",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_pupil_diff.sctx": "515c1aea9c96808d3215946098fa0d231e67ddf51b86becf3a9bbb41cb1e589c",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_spec.sctx": "e0226a9eb2771ca49452c90f011020a1ce790182931068e919998e3152a45714"
+    },
+    "data": "8a60ce92a8f271654c2a1b6900d15d92a8eed567f572da6bb73da85f1c16f335",
+    "atlas": "50a088fadb67c3f3137f7311859450bdcd387eca6f036ba0d36a7eab1b870b48"
+  },
+  "hero-bowler": {
+    "inputs": {
+      "sc3d/characters/hero/hero_bowler/model/hero_bowler_lod1_rig.glb": "26c3510dc60ab4176e5e601381c232c6b6c9907429da84642865403a2bac0d00",
+      "sc3d/characters/hero/hero_bowler/animation/hero_bowler_basicidle.glb": "b8a77889194feb381ebe47571d43d3c3500dc9ac24740b781037598f8d4db529",
+      "sc3d/characters/hero/hero_bowler/animation/hero_bowler_walk01.glb": "5fd90695fecbf1820c451e6d96a9d057baaaea4503ded2306dc72894148335b8",
+      "sc3d/characters/hero/hero_bowler/animation/hero_bowler_normalattack.glb": "270130efba353c7190e31bc3dd7d5f2b0ee118f0f190e06fd664323e64d198a2",
+      "sc3d/characters/hero/hero_bowler/material/hero_bowler_main_diff.sctx": "90f71aae94d8b1339fc9a7a3a575596991ea0eaa7f13e18fa8a887e55a7412ac",
+      "sc3d/characters/hero/hero_bowler/material/hero_bowler_main_spec.sctx": "0fbfd2e709715c6eb55b85d39e91111624bd047c9f401f2f406b3151870a9d0d",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_pupil_diff.sctx": "515c1aea9c96808d3215946098fa0d231e67ddf51b86becf3a9bbb41cb1e589c",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_spec.sctx": "e0226a9eb2771ca49452c90f011020a1ce790182931068e919998e3152a45714"
+    },
+    "data": "fef1eee594c229bbc2ae0f1aa5f38492b79c443f9d6f24bc560a442815924d1f",
+    "atlas": "d1b87c9870dbc1c8f1a9354050ebc15341fa5a103f4409992d9fc5d5a27daf76"
+  },
+  "hero-dark-prince": {
+    "inputs": {
+      "sc3d/characters/hero/hero_darkprince/model/hero_darkprince_lod1_rig.glb": "67d623e14d5f8fbe90ee39ece98cf62c2f5f091967e4e31769060feddbf00bea",
+      "sc3d/characters/hero/hero_darkprince/animation/mounted_prince_animations/hero_darkprince_prince_idle.glb": "bad741b950aea5ac9397fd8f8cf7a7f9e6e876704fc79efcc608641455e8ed95",
+      "sc3d/characters/hero/hero_darkprince/animation/mounted_prince_animations/hero_darkprince_prince_walk.glb": "ddf7aacf1f4702b066db88907b8515741ebd399cc1029de13172bf5328b1e4a4",
+      "sc3d/characters/hero/hero_darkprince/animation/mounted_prince_animations/hero_darkprince_prince_attack.glb": "e752c6da55442bc1bc63a626ba1b5428b6d633b69b838f63e99d1de324239a7c",
+      "sc3d/characters/hero/hero_darkprince/material/hero_darkprince_main_diff.sctx": "b42d02d1963a488794c7a8289f4914967f8033f111e020d08700c9620ff8df50",
+      "sc3d/characters/hero/hero_darkprince/material/hero_darkprince_main_spec.sctx": "9c88237a68232b248493dbac836068ca3b1e280c4d5b4e58fe4b689518d4fc33",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_pupil_diff.sctx": "515c1aea9c96808d3215946098fa0d231e67ddf51b86becf3a9bbb41cb1e589c",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_spec.sctx": "e0226a9eb2771ca49452c90f011020a1ce790182931068e919998e3152a45714",
+      "sc3d/characters/hero/hero_darkprince/model/hero_darkprince_rhino_lod1_rig.glb": "d6fc9e2cee43c7cf73779d91a11ceea71bf1477959d234e945026a81ebc706f5",
+      "sc3d/characters/hero/hero_darkprince/animation/rhino_animations/hero_darkprince_rhino_idle.glb": "bf730090222458263420b02cb5b8dccf4689d7c33c7528d55379be9cafcb56bc",
+      "sc3d/characters/hero/hero_darkprince/animation/rhino_animations/hero_darkprince_rhino_walk.glb": "0a72ae290de182d5f327402c94f8973873f9689ee49e1b2716632531dc730d84",
+      "sc3d/characters/hero/hero_darkprince/animation/rhino_animations/hero_darkprince_rhino_attack.glb": "10a91fbec57c803aa7f8647cb460520fc60112001012e59446450d122dea7e5b"
+    },
+    "data": "8f173fbf599908d2fbe11c5a1d73360cca3363b24cc7cc4233dae2bf6c59a54f",
+    "atlas": "a0cce1fa76a7eb9d385284c4ab1b19724f0d7fa841273245ad85a1bfc227ab3a"
+  },
+  "hero-electro-wizard": {
+    "inputs": {
+      "sc3d/characters/hero/hero_electrowizard/model/hero_electrowizard_lod1_rig.glb": "52a1f33ef4cadd6f6e737337111687b75ff9d18dacfcbc7d00042feb68773485",
+      "sc3d/characters/hero/hero_electrowizard/animation/hero_electrowizard_idle.glb": "4c9fb00b5aae0ee5015fe4c055d85e2a9567d452642c11c510f3701ea7c96730",
+      "sc3d/characters/hero/hero_electrowizard/animation/hero_electrowizard_walk.glb": "5835d556bfdf1c2176cc20e6ef98638d6941776c2cf1813c5616354a07ad0cc4",
+      "sc3d/characters/hero/hero_electrowizard/animation/hero_electrowizard_attack.glb": "51f6911e00739e04eafd710615d37550722ad5323e7cc8ff4ad6b822aaca6c9e",
+      "sc3d/characters/hero/hero_electrowizard/material/hero_electrowizard_lod1_main_diff.sctx": "c6f64321098eea1f7a33a3785e214c174a565539d822899db7a4673995e1c846",
+      "sc3d/characters/hero/hero_electrowizard/material/hero_electrowizard_lod1_main_spec.sctx": "a5d192a31713675a10bfd6d046755f75237ecac658f6953e80f33d33b3d0c2ea",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_pupil_diff.sctx": "515c1aea9c96808d3215946098fa0d231e67ddf51b86becf3a9bbb41cb1e589c",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_spec.sctx": "e0226a9eb2771ca49452c90f011020a1ce790182931068e919998e3152a45714"
+    },
+    "data": "ea4fc1d75adb8bcafcb5dc775b15ead6006063da6b4bd7b62867f23fc0b179f7",
+    "atlas": "c12ec32b91b93696620f706a07bdf2a15e13db0b7cd39b5b3a1c9af6fb7a5179"
+  },
+  "hero-giant": {
+    "inputs": {
+      "sc3d/characters/hero/hero_giant/model/hero_giant_lod1_rig.glb": "1421878d2251094186472657d6a78383e91cda9da6bb771dd747ea962cce1bc3",
+      "sc3d/characters/hero/hero_giant/animation/hero_giant_basic_idle.glb": "55780f51010b29f5edaa034232e6135cbd591d83a613958fade8eef4d491628c",
+      "sc3d/characters/hero/hero_giant/animation/hero_giant_walk.glb": "a1871831bf990f35b4336574650299c4bed225344dcc213a3b723386b1eb3bd1",
+      "sc3d/characters/hero/hero_giant/animation/hero_giant_attack01.glb": "4225268bde0b73019531643b3534e718b506efbd9cf0d1b6a81bb7ee726535c8",
+      "sc3d/characters/hero/hero_giant/material/chr_giant_hero_main_diff.sctx": "794e61bdd2754dbd1b6cfdc6bea7f4b9ac36f426115465535b882cd0e0571ef0",
+      "sc3d/characters/hero/hero_giant/material/chr_giant_hero_main_spec.sctx": "ae413d77aff809c2a7372e9630b585290a37995594b30f691c03a8d82e03da8b",
+      "sc3d/shared/eyes/basic/texture/chr_hero_basic_eye_diff.sctx": "80e36cb0cc67262f8bf70506126305fc7b8169cfb395f57c5ce0b59e3a59f6b9",
+      "sc3d/shared/eyes/basic/texture/chr_basic_eye_spec.sctx": "ee9161c75f32a38c53eeaf2e5cfadc3990a1b8c418e3f900de212f738c2772e3"
+    },
+    "data": "423b1f1604a8743a3ccafcea8e89e8241f35a838b2775010cf075f64eb845b8c",
+    "atlas": "9bf67e588ea06c211223283dcf2263841034f96df74732c910c006ab315b5d12"
+  },
+  "hero-goblins": {
+    "inputs": {
+      "sc3d/characters/hero/hero_goblins/model/hero_goblins_lod1_rig.glb": "28e3aea248832d2685e6b8734c594f0d029f847f8679a0b6a7fea39f6fe4072c",
+      "sc3d/characters/hero/hero_goblins/animation/hero_goblins_lowpoly_basic_idle.glb": "4137c1adbd4c9efb3c063f68c928647e950e1028cb52d84c8f6e78b508abb83f",
+      "sc3d/characters/hero/hero_goblins/animation/hero_goblins_lowpoly_walk.glb": "4c16ab436cf3af349328bd1904a3d2a8eb79b405f08b1a92f8db647d1c16ba99",
+      "sc3d/characters/hero/hero_goblins/animation/hero_goblins_lowpoly_attack01.glb": "1ed5d6962b1960733d3a6b2d4d0a31840e256344adaaaca8ce84d1b9daa557cf",
+      "sc3d/characters/hero/hero_goblins/material/hero_goblins_main_diff.sctx": "1f1742f02841a01f1067bf94f45d7289cacff4c1934ad58b593cc5b1871694b8",
+      "sc3d/characters/hero/hero_goblins/material/hero_goblins_main_spec.sctx": "6df4009e9524c6fb795550ede3a4f280106963aba302bd23c8f62569b2b9f5a3",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_diff.sctx": "a5d6adf85e718f2cdc6fb3657c961e05f844c141f4e6bdaa25e855af42f7e8b6",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_spec.sctx": "e0226a9eb2771ca49452c90f011020a1ce790182931068e919998e3152a45714"
+    },
+    "data": "695c914e03ab7f2cd46e6c7b741c4425a2034ef55cb9080938e6eb9ca57820b1",
+    "atlas": "185c5a5e115fdeb5fe255c17cd9bcc599fa649d860439d1a9a629cd0b1f00749"
+  },
+  "hero-ice-golem": {
+    "inputs": {
+      "sc3d/characters/hero/hero_icegolem/model/hero_icegolem_lod1_rig.glb": "ebe985b726c14957398f0fbdfbf3c5c34c8dc07d987daf4e21c1120e08f1a54e",
+      "sc3d/characters/hero/hero_icegolem/animation/hero_icegolem_basic_idle.glb": "96a3ad3e484eb2a6debb1e3f2623fd8a1073a0c4273b26e5ce49d3b1be7c24e5",
+      "sc3d/characters/hero/hero_icegolem/animation/hero_icegolem_walk.glb": "93f7cba45cf88adbffedfe909135bda688f83e0221be3621c1f9af11b83d790e",
+      "sc3d/characters/hero/hero_icegolem/animation/hero_icegolem_attack01.glb": "a65dc673f0f3ac3d7f928dea6b2f45538cc0e09ed4cbbdf8e3055297d93ac22d",
+      "sc3d/characters/hero/hero_icegolem/material/hero_icegolem_main_diff.sctx": "ae048b1abf8082320a9b61c688b2b70f91e386eb95132e947e775c7fc66eb6e2",
+      "sc3d/characters/hero/hero_icegolem/material/hero_icegolem_main_spec.sctx": "e36fc191c9a35654c6b15c2403f18eb149bca10882db5c2ca3ff40e64cebce1d"
+    },
+    "data": "8180757f520df10e16c4274072a4d9e20a00e33c0978946c0058d220418c193d",
+    "atlas": "9f8b66a9e5dd99917e8c78a8285b7c72c49be4b5b6770c42161a4c3b238be62f"
+  },
+  "hero-ice-wizard": {
+    "inputs": {
+      "sc3d/characters/hero/hero_icewizard/model/hero_icewizard_lod1_rig.glb": "76b85becdac2413ead1ba24d355fd69d70c7bd6e16fe3f646dc2c49680a937c3",
+      "sc3d/characters/hero/hero_icewizard/animation/hero_icewizard_idle.glb": "ccb16b7a451029356f532db0f3a3598b7937029ed43137b9f774f2a25a4dae86",
+      "sc3d/characters/hero/hero_icewizard/animation/hero_icewizard_walk.glb": "317061cce11cc767b46f410e8701a1ef4c0e68589e9519818ca9eabf7a02b457",
+      "sc3d/characters/hero/hero_icewizard/animation/hero_icewizard_attack.glb": "c3aafc3deb5dd320681760425c8b771c46c5b4188bfe663c8d8bfeba0ee3850c",
+      "sc3d/characters/hero/hero_icewizard/material/hero_icewizard_lod1_main_diff.sctx": "48b12ebd0109bd04b9e1ca213d40407e32fa03eb5e7352442c888128f70cbd53",
+      "sc3d/characters/hero/hero_icewizard/material/hero_icewizard_lod1_main_spec.sctx": "67c26e0ffe4fd06ba0910dbf6801a23bea1c93e164175a97982ca1d46a8f8c65",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_pupil_diff.sctx": "515c1aea9c96808d3215946098fa0d231e67ddf51b86becf3a9bbb41cb1e589c",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_spec.sctx": "e0226a9eb2771ca49452c90f011020a1ce790182931068e919998e3152a45714"
+    },
+    "data": "12f72f42d6ef39a8ef022862fd88a5bffc4183eb8e800781e98595629aae2b75",
+    "atlas": "2f08c093e6f06c8c404a04428b2f19d4aa2b75f63f3f78114173841da6fecb1e"
+  },
+  "hero-knight": {
+    "inputs": {
+      "sc3d/characters/hero/hero_knight/model/hero_knight_lod1_rig.glb": "092cba62b6e74c8d5c71edb5a6706f24663f3a79146a1f700cceb5f7cb977081",
+      "sc3d/characters/hero/hero_knight/animations/chr_hero_knight_idle_noshield.glb": "fd8a6ba837c4c2cf81bb5757a595e9df7f3e35ea354e2a6be3fc9d2727a8240b",
+      "sc3d/characters/hero/hero_knight/animations/chr_hero_knight_walk_noshield.glb": "e997d72cf646ebcac275b53cf80a1d8b7f74a34b8f5d9ca2d9ed7def3b72a273",
+      "sc3d/characters/hero/hero_knight/animations/chr_hero_knight_attack1_noshield.glb": "183a276214aede9c5c8c3f3897521d5c41af6633e72c4e3c883d7618bf314696",
+      "sc3d/characters/hero/hero_knight/materials/chr_knight_heroes_main_diff.sctx": "cf8d622cfd6ccc48629b622e16d32291fa887ccc22a2ad9d651cdd641b6715f3",
+      "sc3d/characters/hero/hero_knight/materials/chr_knight_heroes_main_spec.sctx": "a230e1b03b99f6d0654705014bf45a915277d6bacfcb4a79b3a51a17ca2155cb",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_diff.sctx": "a5d6adf85e718f2cdc6fb3657c961e05f844c141f4e6bdaa25e855af42f7e8b6",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_spec.sctx": "e0226a9eb2771ca49452c90f011020a1ce790182931068e919998e3152a45714"
+    },
+    "data": "05a7966228551632d0d5448a8f4bbe1c35e7b966f00c9b0effa2ab742654f708",
+    "atlas": "2bc2316212a33fe644221af811ae9666ed72068c014e27ea32687965e0f950a9"
+  },
+  "hero-magic-archer": {
+    "inputs": {
+      "sc3d/characters/hero/hero_magic_archer/model/hero_magicarcher_lod1_rig.glb": "1c55a9047ffcb5057496706db1d3c89b9e216a475090ba92977b90d7d220b853",
+      "sc3d/characters/hero/hero_magic_archer/animation/hero_magicarcher_basicidle.glb": "6aeff6952462a0bb2fb8ea73aa4e83edbe64eeb64f8dad7c005284218b32041a",
+      "sc3d/characters/hero/hero_magic_archer/animation/hero_magicarcher_walk.glb": "c0085785bd0ef57f4ee819ae3a4dcdba2fb1461bf8f5af1c376a22e383a10564",
+      "sc3d/characters/hero/hero_magic_archer/animation/hero_magicarcher_attack.glb": "2841dd438e7c0b7a441b44606fb32ff81a9d60eb27f1ab41e097f6dc173b2a9b",
+      "sc3d/characters/hero/hero_magic_archer/material/hero_magicarcher_main_diff.sctx": "24ec71bbca6534c6fe4090c1021b26c575056d6f7ab239275502c5bbec383f00",
+      "sc3d/characters/hero/hero_magic_archer/material/hero_magicarcher_main_spec.sctx": "7d46942d805db2ffdc2bc6bacf832c398feb2cabfe8c9583164705a0ba98b7a3",
+      "sc3d/shared/eyes/basic/texture/chr_hero_basic_eye_diff.sctx": "80e36cb0cc67262f8bf70506126305fc7b8169cfb395f57c5ce0b59e3a59f6b9",
+      "sc3d/shared/eyes/basic/texture/chr_basic_eye_spec.sctx": "ee9161c75f32a38c53eeaf2e5cfadc3990a1b8c418e3f900de212f738c2772e3"
+    },
+    "data": "4f9800a64fc908cee060168bee52c9449238243733ed0ec0db03d1cdd55ef471",
+    "atlas": "7ef66e69e9a2aa385f85bc336396ef5235c09c4ae7fd84211fc7c85e88ecc8a0"
+  },
+  "hero-mega-minion": {
+    "inputs": {
+      "sc3d/characters/hero/hero_megaminion/model/hero_megaminion_lod1_rig.glb": "d9b33c95541c08cb64f0b5aefae4764cd155d07642ac4f9e8e892eda36536595",
+      "sc3d/characters/hero/hero_megaminion/animation/hero_megaminion_basic_idle.glb": "90de81287ae8da2c6ac7f93bc47cca91f048d0693a5e6bada84df8192d5b1e16",
+      "sc3d/characters/hero/hero_megaminion/animation/hero_megaminion_walk.glb": "f9fa921f846b7ff105bcf82683e8b2474f1bc58eaf9752f66f6c039763dee989",
+      "sc3d/characters/hero/hero_megaminion/animation/hero_megaminion_attack.glb": "801dc513d2fe84dcffad5d40934af5f05d03972d30c1a2aab93e928d0948f4c2",
+      "sc3d/characters/hero/hero_megaminion/material/hero_megaminion_main_diff.sctx": "e5f8af832e66b3eee4b728c9a70c8e9bbb3e717ba90f8eaef7ddb2910f346641",
+      "sc3d/characters/hero/hero_megaminion/material/hero_megaminion_main_spec.sctx": "a6557bd80f0993c30a91edddc3e31635b0948b45a44a540c69f114dd598980c6",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_diff.sctx": "a5d6adf85e718f2cdc6fb3657c961e05f844c141f4e6bdaa25e855af42f7e8b6",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_spec.sctx": "e0226a9eb2771ca49452c90f011020a1ce790182931068e919998e3152a45714"
+    },
+    "data": "5c71dc0c40ef057c67827186f35d27a4c8758a97ab500de2c6fc5beb84eceeb7",
+    "atlas": "19a72422ff0eb8d503a649fc41938e81ec5d1f09bbe19175645ace29bb495462"
+  },
+  "hero-mini-pekka": {
+    "inputs": {
+      "sc3d/characters/hero/hero_minipekka/model/hero_minipekka_lod1_rig.glb": "fdd559122cac366dcab56bc2c90d33fea6acc34d56436ff5c279f0a5e3dde146",
+      "sc3d/characters/hero/hero_minipekka/animation/hero_minipekka_idle.glb": "c4701f3752add83f869388ae5488c779ad66d15edbb2d432b5e69023d5bacf29",
+      "sc3d/characters/hero/hero_minipekka/animation/hero_minipekka_walk.glb": "246ab71f8ea495834034ce34dd0ef6e84daf95bae2e7c0fcdc2487ffd646718c",
+      "sc3d/characters/hero/hero_minipekka/animation/hero_minipekka_attack.glb": "f47f5ee68b49bdbee8d9efafb1844b57598a4d0cf2e92b0cf4e65c23335de2a2",
+      "sc3d/characters/hero/hero_minipekka/materials/chr_minipekkahero_main_diff.sctx": "49ef6e0a6b96e1756a449acc2a177605cb363eb45e021a34b71edd05b84b0dc6",
+      "sc3d/characters/hero/hero_minipekka/materials/chr_minipekkahero_main_spec.sctx": "c4ba4143b1e5449ff4d8980e7f8abab5c063ab2f88a3425729dacbd997a64208"
+    },
+    "data": "02fa64b73546cedb998f78df61c4012fc1cc9ec76f693dd41cf375008bf09729",
+    "atlas": "a81b2d386a68235f95f2f53b13a5f451f3c3ba86d4830bbb3153be5d3753fccb"
+  },
+  "hero-musketeer": {
+    "inputs": {
+      "sc3d/characters/hero/hero_musketeer/model/hero_musketeer_lod1_rig.glb": "ed5803ead675964d3f42739bd3a61f431de703e28213f0f3400f25017e833022",
+      "sc3d/characters/hero/hero_musketeer/animations/hero_musketeer_idle.glb": "7c6251ed61ad6e04dd7a794e536f15d6b9ae6ab2e64f3fb7bf09e085379f9184",
+      "sc3d/characters/hero/hero_musketeer/animations/hero_musketeer_walk.glb": "f8c087056e3ee517169c5b65c23dd4c50ce4e5da0b2136cf615264effa79d930",
+      "sc3d/characters/hero/hero_musketeer/animations/hero_musketeer_attack01.glb": "b3d5fe41b0cf26ac8f8388a5c1a4021ac732e80ab5c09cad51b0a680a4eae5e6",
+      "sc3d/characters/hero/hero_musketeer/materials/chr_musketeer_hero_main_diff.sctx": "8fc42d1ecf261ac8fe2c4af849f2cb674479900dd2995d6d334fb8768969c495",
+      "sc3d/characters/hero/hero_musketeer/materials/chr_musketeer_hero_main_spec.sctx": "fb1d95618a5092994a803fd523370bd8a3723dc5d2f9e3d3f846f2a81f590f6a",
+      "sc3d/shared/eyes/basic/texture/chr_hero_basic_eye_diff.sctx": "80e36cb0cc67262f8bf70506126305fc7b8169cfb395f57c5ce0b59e3a59f6b9",
+      "sc3d/shared/eyes/basic/texture/chr_basic_eye_spec.sctx": "ee9161c75f32a38c53eeaf2e5cfadc3990a1b8c418e3f900de212f738c2772e3"
+    },
+    "data": "b642dcee21539765ec82bfb74a8df03709f9ea1052fe826591e15166df633c0e",
+    "atlas": "b0f2fea266764cab169f6f799339342101e5ea6ac557e153f8874200e25ef929"
+  },
+  "hero-tombstone": {
+    "inputs": {
+      "sc3d/characters/hero/hero_tombstone/model/hero_tombstone_lod1_rig.glb": "7298bfbf9440586cb03710cea08384f51a2a415ea0218d3b59a8900e52e10a70",
+      "sc3d/characters/hero/hero_tombstone/animation/hero_tombstone_idle.glb": "33caf26e433cd0a1ec08b0f3cc7375ae9e3edb9559f8ce44e5efd4d6a5085534",
+      "sc3d/characters/hero/hero_tombstone/material/hero_tombstone_lod1_main_diff.sctx": "efc6db6ec67bd3d3316d2c9a9da3faeb5a128a258af150ee2d5b3759f1b07734",
+      "sc3d/characters/hero/hero_tombstone/material/hero_tombstone_lod1_main_spec.sctx": "139af4048a4ebe5cf9b15cd559dc5d4187770f44262665c35228ff8718965e97"
+    },
+    "data": "90fb65578647f5a7fac36f1171dbdd9751842c98af11fcb7335e91669189b77a",
+    "atlas": "a1bf49cf61b8e082ad5065ce7a77dd9d77a6a2243a4e4c2409095d75b1b125f8"
+  },
+  "hero-valkyrie": {
+    "inputs": {
+      "sc3d/characters/hero/hero_valkyrie/model/hero_valkyrie_lod1_rig.glb": "07c4d81d435213aefef6c0f9770f88a37a20eda00f249326a7ab06f6e92eafba",
+      "sc3d/characters/hero/hero_valkyrie/animation/hero_valkyrie_idle.glb": "d9ada982a1c79d86b6fac4b57f1ef64832810bfa89598f84e194dd874654b2c4",
+      "sc3d/characters/hero/hero_valkyrie/animation/hero_valkyrie_walk.glb": "871d25915aa400de19134f13c0d61d6fc88c8153ea57e52d728121872aa82506",
+      "sc3d/characters/hero/hero_valkyrie/animation/hero_valkyrie_attack.glb": "c44c1e59bb1fbcf2ebeea4ee27c5312be62e702280735aaecbc0c9375651ee4a",
+      "sc3d/characters/hero/hero_valkyrie/material/hero_valkyrie_lod1_main_diff.sctx": "e2b1825178841838e3b113da07574d9052f423ae8cf08413f443deed27aad70a",
+      "sc3d/characters/hero/hero_valkyrie/material/hero_valkyrie_lod1_main_spec.sctx": "9b6837fcabb91306d444311060bc6eec344c5569e956cab463679b6425c3c898",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_pupil_diff.sctx": "515c1aea9c96808d3215946098fa0d231e67ddf51b86becf3a9bbb41cb1e589c",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_spec.sctx": "e0226a9eb2771ca49452c90f011020a1ce790182931068e919998e3152a45714"
+    },
+    "data": "a8723af802efaec81ed2cf6cd293de6a795ff9dbaf339c382f89f9f667765933",
+    "atlas": "dcff250a9b8028bcdd82943ccce3ea3eef6c56c014fce8ab6602c7ea1e880326"
+  },
+  "hero-wizard": {
+    "inputs": {
+      "sc3d/characters/hero/hero_wizard/model/hero_wizard_lod1_rig.glb": "02313f7678ddf3e175cbb058a082afd23ff7b26ae0d7fba082037c2d90f13cf9",
+      "sc3d/characters/hero/hero_wizard/animation/hero_wizard_basic_idle.glb": "ba4e69ebd8928882e6c444a2ffcec05105d54278697587ecc3d0aef390dbbacc",
+      "sc3d/characters/hero/hero_wizard/animation/hero_wizard_walk.glb": "fc6ba414e8ae3ec70d021c5e7c7caaecf34c9660a794f0e23be16fd558b06e10",
+      "sc3d/characters/hero/hero_wizard/animation/hero_wizard_attack.glb": "ed11a4129c469df34e93bb7ea0f2341d38c0c28835bba08358e20bc05c45469e",
+      "sc3d/shared/texture/base_diff.sctx": "49caa6d83d607a9d84bc7e153badd8133687917fbd74c36e487b452124ecc2ef",
+      "sc3d/shared/texture/base_spec.sctx": "c5a0ecee1a33034ec8c0ee709e3015a280d29e23b9497e95af4fb7d3a2e52319",
+      "sc3d/characters/hero/hero_wizard/material/hero_wizard_main_diff.sctx": "c2f91bc2a8ff1869f3b52be4274733ba71bdc53b061abb4bbe9398f2d83c6125",
+      "sc3d/characters/hero/hero_wizard/material/hero_wizard_main_spec.sctx": "453a275def2efd9398f5ee91acb3a869bd31e700096ed65a26f8425952ed3e52",
+      "sc3d/shared/eyes/basic/texture/chr_hero_basic_eye_diff.sctx": "80e36cb0cc67262f8bf70506126305fc7b8169cfb395f57c5ce0b59e3a59f6b9",
+      "sc3d/shared/eyes/basic/texture/chr_basic_eye_spec.sctx": "ee9161c75f32a38c53eeaf2e5cfadc3990a1b8c418e3f900de212f738c2772e3"
+    },
+    "data": "37656645fab32a72487b2735d2d98b94ae9c005004b72b32c06e2fd025b73a21",
+    "atlas": "7a361ba4b92252e4376c50557f5a0947242f5dd97fc53f80ab25e9d0d02d3d19"
+  },
+  "hero-knight-shield": {
+    "inputs": {
+      "sc3d/characters/hero/hero_knight/model/hero_knight_lod1_rig.glb": "092cba62b6e74c8d5c71edb5a6706f24663f3a79146a1f700cceb5f7cb977081",
+      "sc3d/characters/hero/hero_knight/animations/chr_hero_knight_idle.glb": "6ac98762b7cce0dbeaec5c19595f1c669ef9ce8f8aca497727e39cdb238e16e2",
+      "sc3d/characters/hero/hero_knight/animations/chr_hero_knight_walk.glb": "4b32e1f1e396d3b322649da847d36f39a6740778d01ba51100eab8aafb74ee32",
+      "sc3d/characters/hero/hero_knight/animations/chr_hero_knight_attack1.glb": "69e4beb18ff4826d50f2d6561602e88c2404d0261644d8fc4cb6cef3ff9afb8d",
+      "sc3d/characters/hero/hero_knight/materials/chr_knight_heroes_main_diff.sctx": "cf8d622cfd6ccc48629b622e16d32291fa887ccc22a2ad9d651cdd641b6715f3",
+      "sc3d/characters/hero/hero_knight/materials/chr_knight_heroes_main_spec.sctx": "a230e1b03b99f6d0654705014bf45a915277d6bacfcb4a79b3a51a17ca2155cb",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_diff.sctx": "a5d6adf85e718f2cdc6fb3657c961e05f844c141f4e6bdaa25e855af42f7e8b6",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_spec.sctx": "e0226a9eb2771ca49452c90f011020a1ce790182931068e919998e3152a45714"
+    },
+    "data": "6b5f6d227b850000f2baa55346d7eeba60d75f49dbdfa214f777bf9ed3898e51",
+    "atlas": "3ba8d003e7c63bd829c557db3e72b0fe089f3f5161c62f9cbab4df5fab2e97da"
+  },
+  "hero-wizard-flying": {
+    "inputs": {
+      "sc3d/characters/hero/hero_wizard/model/hero_wizard_lod1_rig.glb": "02313f7678ddf3e175cbb058a082afd23ff7b26ae0d7fba082037c2d90f13cf9",
+      "sc3d/characters/hero/hero_wizard/animation/hero_wizard_idle_flying.glb": "034b722f005d875a782079913cc9ca5d5d60b70cdc52ca1fed34b5dfbb209949",
+      "sc3d/characters/hero/hero_wizard/animation/hero_wizard_walk_flying.glb": "f09d5c2c657e780bd2d26aa57818a16e08090719fec0a2dd81d7a22e3d4c6af2",
+      "sc3d/characters/hero/hero_wizard/animation/hero_wizard_attack_flying.glb": "c79725912df5960f1aa3dde9b7ed15d6206aead9bb6678f5bd9a00be545fddda",
+      "sc3d/shared/texture/base_diff.sctx": "49caa6d83d607a9d84bc7e153badd8133687917fbd74c36e487b452124ecc2ef",
+      "sc3d/shared/texture/base_spec.sctx": "c5a0ecee1a33034ec8c0ee709e3015a280d29e23b9497e95af4fb7d3a2e52319",
+      "sc3d/characters/hero/hero_wizard/material/hero_wizard_main_diff.sctx": "c2f91bc2a8ff1869f3b52be4274733ba71bdc53b061abb4bbe9398f2d83c6125",
+      "sc3d/characters/hero/hero_wizard/material/hero_wizard_main_spec.sctx": "453a275def2efd9398f5ee91acb3a869bd31e700096ed65a26f8425952ed3e52",
+      "sc3d/shared/eyes/basic/texture/chr_hero_basic_eye_diff.sctx": "80e36cb0cc67262f8bf70506126305fc7b8169cfb395f57c5ce0b59e3a59f6b9",
+      "sc3d/shared/eyes/basic/texture/chr_basic_eye_spec.sctx": "ee9161c75f32a38c53eeaf2e5cfadc3990a1b8c418e3f900de212f738c2772e3"
+    },
+    "data": "ed36215cc5a52975becd9631ec567dfeb4ad5bc3799d665b1fafcef8ccf411c4",
+    "atlas": "e8f247d5cb07a4261ece3ec71bf981f5599f78d69fb5e80332d30c17af486b09"
+  },
+  "hero-electro-wizard-skill": {
+    "inputs": {
+      "sc3d/characters/hero/hero_electrowizard/model/hero_electrowizard_lod1_rig.glb": "52a1f33ef4cadd6f6e737337111687b75ff9d18dacfcbc7d00042feb68773485",
+      "sc3d/characters/hero/hero_electrowizard/animation/hero_electrowizard_skill_idle.glb": "dc6eadd573ef4c5fc2201c23eb82e3e031c4aa2d2043d66d5edb2cd1241226c3",
+      "sc3d/characters/hero/hero_electrowizard/animation/hero_electrowizard_skill_walk.glb": "8820b5bfddec78a9b51e5476874f2e02ba2c9d9737911ae93e7bd6550aee6a3e",
+      "sc3d/characters/hero/hero_electrowizard/animation/hero_electrowizard_skill_attack.glb": "142b4e1847c59267b30de3a02438658ae5776332838f7e1e079e8534f547fa3f",
+      "sc3d/characters/hero/hero_electrowizard/material/hero_electrowizard_lod1_main_diff.sctx": "c6f64321098eea1f7a33a3785e214c174a565539d822899db7a4673995e1c846",
+      "sc3d/characters/hero/hero_electrowizard/material/hero_electrowizard_lod1_main_spec.sctx": "a5d192a31713675a10bfd6d046755f75237ecac658f6953e80f33d33b3d0c2ea",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_pupil_diff.sctx": "515c1aea9c96808d3215946098fa0d231e67ddf51b86becf3a9bbb41cb1e589c",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_spec.sctx": "e0226a9eb2771ca49452c90f011020a1ce790182931068e919998e3152a45714"
+    },
+    "data": "46c82e1a0b5fb60c444838904037449434b16334071be84b4afb6cdcd4dd2c0e",
+    "atlas": "d5b8f04c8bd249d3c836e35c17404d85d3bffcacff40d7328f26ecd7f006f3e3"
+  },
+  "hero-dark-prince-unshielded": {
+    "inputs": {
+      "sc3d/characters/hero/hero_darkprince/model/hero_darkprince_lod1_rig.glb": "67d623e14d5f8fbe90ee39ece98cf62c2f5f091967e4e31769060feddbf00bea",
+      "sc3d/characters/hero/hero_darkprince/animation/mounted_prince_animations/hero_darkprince_prince_idle_noshield.glb": "393bc15f492ebc461ebbed12d0d388fd3c80e35ef559d26120a13620db28e7f8",
+      "sc3d/characters/hero/hero_darkprince/animation/mounted_prince_animations/hero_darkprince_prince_walk_noshield.glb": "1184d7090e5247a96117c46239d9b1f76c02a162e72f8403a33d45fe8dd21676",
+      "sc3d/characters/hero/hero_darkprince/animation/mounted_prince_animations/hero_darkprince_prince_attack_noshield.glb": "f46be3d877d0341b157237a9ef4daea3e2d087be3c1e104d3ab7399a8e6624ca",
+      "sc3d/characters/hero/hero_darkprince/material/hero_darkprince_main_diff.sctx": "b42d02d1963a488794c7a8289f4914967f8033f111e020d08700c9620ff8df50",
+      "sc3d/characters/hero/hero_darkprince/material/hero_darkprince_main_spec.sctx": "9c88237a68232b248493dbac836068ca3b1e280c4d5b4e58fe4b689518d4fc33",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_pupil_diff.sctx": "515c1aea9c96808d3215946098fa0d231e67ddf51b86becf3a9bbb41cb1e589c",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_spec.sctx": "e0226a9eb2771ca49452c90f011020a1ce790182931068e919998e3152a45714",
+      "sc3d/characters/hero/hero_darkprince/model/hero_darkprince_rhino_lod1_rig.glb": "d6fc9e2cee43c7cf73779d91a11ceea71bf1477959d234e945026a81ebc706f5",
+      "sc3d/characters/hero/hero_darkprince/animation/rhino_animations/hero_darkprince_rhino_idle.glb": "bf730090222458263420b02cb5b8dccf4689d7c33c7528d55379be9cafcb56bc",
+      "sc3d/characters/hero/hero_darkprince/animation/rhino_animations/hero_darkprince_rhino_walk.glb": "0a72ae290de182d5f327402c94f8973873f9689ee49e1b2716632531dc730d84",
+      "sc3d/characters/hero/hero_darkprince/animation/rhino_animations/hero_darkprince_rhino_attack.glb": "10a91fbec57c803aa7f8647cb460520fc60112001012e59446450d122dea7e5b"
+    },
+    "data": "f407b2ac942f53d377d552ab04402b412296219c72c8db7f4d2b6bb7a8417b70",
+    "atlas": "ca766429456f73e69d7964de7141e56ee45160eaad8e5a33c168ab898fed82b5"
+  },
+  "hero-dark-prince-rhino": {
+    "inputs": {
+      "sc3d/characters/hero/hero_darkprince/model/hero_darkprince_rhino_lod1_rig.glb": "d6fc9e2cee43c7cf73779d91a11ceea71bf1477959d234e945026a81ebc706f5",
+      "sc3d/characters/hero/hero_darkprince/animation/rhino_animations/hero_darkprince_rhino_idle.glb": "bf730090222458263420b02cb5b8dccf4689d7c33c7528d55379be9cafcb56bc",
+      "sc3d/characters/hero/hero_darkprince/animation/rhino_animations/hero_darkprince_rhino_walk.glb": "0a72ae290de182d5f327402c94f8973873f9689ee49e1b2716632531dc730d84",
+      "sc3d/characters/hero/hero_darkprince/animation/rhino_animations/hero_darkprince_rhino_sep_attack.glb": "103b6587ca666c8df3a1205c1d5284e66d39feec66b7c1712cfbb02075774926",
+      "sc3d/characters/hero/hero_darkprince/material/hero_darkprince_main_diff.sctx": "b42d02d1963a488794c7a8289f4914967f8033f111e020d08700c9620ff8df50",
+      "sc3d/characters/hero/hero_darkprince/material/hero_darkprince_main_spec.sctx": "9c88237a68232b248493dbac836068ca3b1e280c4d5b4e58fe4b689518d4fc33"
+    },
+    "data": "850dbca4966cb29a0f2185826c0a7c928afb97f2e672d4139e3a899480c287ec",
+    "atlas": "18de2ab330b82bec79217b521133b7effcf42b2319f008a5843d9bc7e0ccbd01"
+  },
+  "hero-dark-prince-dismounted": {
+    "inputs": {
+      "sc3d/characters/hero/hero_darkprince/model/hero_darkprince_lod1_rig.glb": "67d623e14d5f8fbe90ee39ece98cf62c2f5f091967e4e31769060feddbf00bea",
+      "sc3d/characters/hero/hero_darkprince/animation/walking_prince_animations/hero_darkprince_prince_sep_idle_noshield.glb": "773a7dc6a9554983c55358c6d56d2cde111ca559b65d23f5da1578620d3b28e8",
+      "sc3d/characters/hero/hero_darkprince/animation/walking_prince_animations/hero_darkprince_prince_sep_walk_noshield.glb": "21da6807a599b89f6d0227fdd44902adc64a429d2713c03b9ef7a11a1f84ead6",
+      "sc3d/characters/hero/hero_darkprince/animation/walking_prince_animations/hero_darkprince_prince_sep_attack_noshield.glb": "535deb4a21c4b975d4e50cb6a0aacfb8b51927fd96cef4e303edd702472c6f1a",
+      "sc3d/characters/hero/hero_darkprince/material/hero_darkprince_main_diff.sctx": "b42d02d1963a488794c7a8289f4914967f8033f111e020d08700c9620ff8df50",
+      "sc3d/characters/hero/hero_darkprince/material/hero_darkprince_main_spec.sctx": "9c88237a68232b248493dbac836068ca3b1e280c4d5b4e58fe4b689518d4fc33",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_pupil_diff.sctx": "515c1aea9c96808d3215946098fa0d231e67ddf51b86becf3a9bbb41cb1e589c",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_spec.sctx": "e0226a9eb2771ca49452c90f011020a1ce790182931068e919998e3152a45714"
+    },
+    "data": "f2e39bcdf064c6d6f2bcc26c96bd35557c4ba4f00c063cdd37834b75f9c74780",
+    "atlas": "8331c174f7a8fb9fa3cdc1181c23b14cdf31938b25ab52821b5f71797b155302"
+  },
+  "hero-goblins-totem": {
+    "inputs": {
+      "sc3d/characters/hero/hero_goblins/model/hero_goblins_totem_rig.glb": "4beebcab0c00e25c0a8884c3241971876d5e83926faf467e21d2c84bd64ea998",
+      "sc3d/characters/hero/hero_goblins/animation/hero_goblins_totem_idle.glb": "8bcab9393d940c8f5f4424e46cbb07cb977ac581d923cf04c861b42d22aa030e",
+      "sc3d/characters/hero/hero_goblins/animation/hero_goblins_totem_activate.glb": "5cdf4b61fba292cbdcb387e16544aea61f2905d45122ec44bf0ed198217063ab",
+      "sc3d/characters/hero/hero_goblins/material/hero_goblins_main_diff.sctx": "1f1742f02841a01f1067bf94f45d7289cacff4c1934ad58b593cc5b1871694b8",
+      "sc3d/characters/hero/hero_goblins/material/hero_goblins_main_spec.sctx": "6df4009e9524c6fb795550ede3a4f280106963aba302bd23c8f62569b2b9f5a3"
+    },
+    "data": "95ffc9b7f171e2d14b61e6a8a46118a8efcc7a17faa8942c81206ba02a84006a",
+    "atlas": "e9a369a290ea41fd4867143ef922c2b010a018ec786e90cde927b2e18324f502"
+  },
+  "hero-ice-wizard-snowman": {
+    "inputs": {
+      "sc3d/characters/hero/hero_icewizard/model/hero_icewizard_snowman_lod1_rig.glb": "300e7e8fc8a7ae115af3b14249c49111422fbda055ce1a7813b91a74be2f3ed6",
+      "sc3d/characters/hero/hero_icewizard/animation/hero_icewizard_snowman_idle.glb": "bc4893f9e6b75b6d2ce0fe27697e04b76d2cbdc1a2774620635000da8087295d",
+      "sc3d/characters/hero/hero_icewizard/material/hero_snowman_lod1_main_diff.sctx": "8248c046a96d821bf0fff4c0461d6812705948d1a165bca723e2c92d8b1d734a",
+      "sc3d/characters/hero/hero_icewizard/material/hero_snowman_lod1_main_spec.sctx": "03c5f310f3126cdb2a37c0d530ccda8476dc46205cf3a1e8247b55429e8f9bc1"
+    },
+    "data": "b598c190dc76d8db50c70b7669dca3f08b04d253dcab75da1095ab2006602d79",
+    "atlas": "586c7ca0bd1bc9503d90b3ca2908791b79e06bd1ff470acf59c77c0e17749866"
+  },
+  "hero-musketeer-turret": {
+    "inputs": {
+      "sc3d/characters/hero/hero_musketeer/model/hero_musketeer_turret_lod1_rig.glb": "213fc2ad11c95a519ff270d438aed7654f4589e9a37def5f77a3b852afb171fc",
+      "sc3d/characters/hero/hero_musketeer/animations/hero_musketeer_idle.glb": "7c6251ed61ad6e04dd7a794e536f15d6b9ae6ab2e64f3fb7bf09e085379f9184",
+      "sc3d/characters/hero/hero_musketeer/materials/chr_musketeer_hero_main_diff.sctx": "8fc42d1ecf261ac8fe2c4af849f2cb674479900dd2995d6d334fb8768969c495",
+      "sc3d/characters/hero/hero_musketeer/materials/chr_musketeer_hero_main_spec.sctx": "fb1d95618a5092994a803fd523370bd8a3723dc5d2f9e3d3f846f2a81f590f6a"
+    },
+    "data": "2dc0bfdd9ca9bc85cee465ed049308d62d80e4a1a99e8967e79c701fee6ac11e",
+    "atlas": "39e3248ec5538ca034fbd5c76829abc80bcd278ec4498452e566598da369c226"
+  },
+  "hero-balloon-skydiver": {
+    "inputs": {
+      "sc3d/characters/hero/hero_balloon/model/hero_balloon_skydiver_lod1_rig.glb": "32762708a1aa6475ac2b7077ee892aef8fbd552f3972c90721d87d75e85b90ac",
+      "sc3d/characters/hero/hero_balloon/animation/hero_balloon_skydiver_idle.glb": "14c40ebf66e96fcbb01f358eed01cb34ee88b076554c7e8cba231667c406bd23",
+      "sc3d/characters/hero/hero_balloon/animation/hero_balloon_skydiver_walk.glb": "6eaa9a1b166f7e74581d60984c6a8ecabc86ce06965a77c32a4e130fd63ad03e",
+      "sc3d/characters/hero/hero_balloon/animation/hero_balloon_skydiver_attack.glb": "a4a5f2deef7a5ef454b4e8e3a621813d9247f380371414b03b1edbe5b3f81b05",
+      "sc3d/characters/hero/hero_balloon/material/hero_balloon_skeleton_diff.sctx": "fd69deba954990bc5fe08ad612deca22d4469c55ccc8be383fda84252b834aba",
+      "sc3d/characters/hero/hero_balloon/material/hero_balloon_skeleton_spec.sctx": "6380ca9f712891e1820cebd474ee4ae770459be58c71b258ac45a4e381bde60c"
+    },
+    "data": "eb94dbe074d630d27782a367178fe7c7ee84f7d047bb5a3d54482448b0ff7111",
+    "atlas": "772f32d510e6d7a1e3a6652e2e3dec957256d5111b8f8cae66e58a6894a68f33"
+  },
+  "hero-tombstone-skeleton": {
+    "inputs": {
+      "sc3d/characters/hero/hero_tombstone/model/hero_tombstone_skeleton_lod1_rig.glb": "0d87f5e105872a99516db247ddd7a62489d51c0b44d0df7f40af5ac5a2c43c39",
+      "sc3d/characters/hero/hero_tombstone/animation/hero_tombstone_skeleton_basicidle.glb": "b0ef3831aba28754d9c8d009c4f835c78108de45534ded4b55c7a9899a4b073d",
+      "sc3d/characters/hero/hero_tombstone/animation/hero_tombstone_skeleton_walk.glb": "70802beb81bcc482792d89ee551240528760ee3999fef7a002ef06353a75bdfa",
+      "sc3d/characters/hero/hero_tombstone/animation/hero_tombstone_skeleton_attack.glb": "af761cf89e9e6ae1064fd8066a24fbf3973ac6353a537ab419fbb97a5ab3a9a5",
+      "sc3d/characters/hero/hero_tombstone/material/hero_tombstone_lod1_main_diff.sctx": "efc6db6ec67bd3d3316d2c9a9da3faeb5a128a258af150ee2d5b3759f1b07734",
+      "sc3d/characters/hero/hero_tombstone/material/hero_tombstone_lod1_main_spec.sctx": "139af4048a4ebe5cf9b15cd559dc5d4187770f44262665c35228ff8718965e97"
+    },
+    "data": "8acdd143233d75f1029604eda4679c61a82afe53788a60fb0be2ade2eccb0ab0",
+    "atlas": "3a36d77f9eec087c2449eeda29c4d58bcbf48db4a67e7e44fefffef701de7311"
+  },
+  "hero-berserker-bear": {
+    "inputs": {
+      "sc3d/characters/hero/hero_berserker/model/hero_berserker_bear_lod1_rig.glb": "67c3af14b2952bb4cca9a8d5e052a4aab9114b956b1f501c7f79185ab3ace349",
+      "sc3d/characters/hero/hero_berserker/animation/hero_berserker_bear_idle.glb": "063374c83ab688f8899eaff8115ba2427b8c39292f300ca5bcfa0141ef954160",
+      "sc3d/characters/hero/hero_berserker/animation/hero_berserker_bear_walk.glb": "324afcee58615a3b9361ebe8cfcd79b73fc25bcf5ec4321f50c615f154f8b0d5",
+      "sc3d/characters/hero/hero_berserker/animation/hero_berserker_bear_attack01.glb": "65ba8de112bfd06bcf9eb7de9df3fa100262c206189f607bab67b2f5c3ed28a1",
+      "sc3d/characters/hero/hero_berserker/material/hero_berserker_lod1_main_diff.sctx": "29af57b44eca78d80a6e7afb63ee69b06467618dab6bb7d6276116cb2fcec7ae",
+      "sc3d/characters/hero/hero_berserker/material/hero_berserker_lod1_main_spec.sctx": "5bb0fdb2dbf358d928122e3b2155028f966ca75399ec049742e1c63dc4e414af"
+    },
+    "data": "7dedfac429c1ee9d5f6643c29ec12e749a8a98345cfdef658fd3ebd28d9699f5",
+    "atlas": "07b64fb02db4c891efc73b5cbacc5e988f071f34e8a6a48be9887bbb8cc83376"
+  },
+  "hero-tombstone-queen": {
+    "inputs": {
+      "sc3d/characters/hero/hero_tombstone/model/hero_tombstone_skeletonqueen_lod1_rig.glb": "68c7f76ef2ea7589cd93f3bdd8f8ae472a07305db7a0a0fcc95857291fd7f835",
+      "sc3d/characters/hero/hero_tombstone/animation/hero_tombstone_skeletonqueen_basicidle.glb": "62b77163a469e28aece2acffc00fe302c43c31a407e2f2be1f65e5c691fa0599",
+      "sc3d/characters/hero/hero_tombstone/animation/hero_tombstone_skeletonqueen_walk.glb": "0702338982c096c7b38d10b161358da55fe4fa33c203d36a0771e5412ea8a733",
+      "sc3d/characters/hero/hero_tombstone/animation/hero_tombstone_skeletonqueen_attack.glb": "8b48db7865cf09eb5e25925faf82bed96a008083013d1ef4a526da108cec1d75",
+      "sc3d/characters/hero/hero_tombstone/material/hero_tombstone_lod1_main_diff.sctx": "efc6db6ec67bd3d3316d2c9a9da3faeb5a128a258af150ee2d5b3759f1b07734",
+      "sc3d/characters/hero/hero_tombstone/material/hero_tombstone_lod1_main_spec.sctx": "139af4048a4ebe5cf9b15cd559dc5d4187770f44262665c35228ff8718965e97"
+    },
+    "data": "777d98f4f0b44a1bdb862f70ab78e93d4aef7f5dde91dc35b7817aa4e5a8c194",
+    "atlas": "c28695ac1f7e532c8b126290c518fcf518b4aaaaae631171c9cfbcda912e6871"
+  }
+}

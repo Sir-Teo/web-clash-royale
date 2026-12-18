@@ -68,7 +68,7 @@ class Asset:
         inv = [struct.unpack_from("<16f",self.data,self.offset(1)+64*i) for i in range(len(joints))]
         return dict(indices=indices,vertices=vertices,joints=joints,inv=inv)
 
-    def clip(self, rig):
+    def clip(self, rig, allow_inherited=False):
         anim = self.meta["animation"]
         pack = anim["packed"]
         count = anim["keyframeCount"]
@@ -107,14 +107,25 @@ class Asset:
             require(p==end and len(frames) in (0,count),f"Bad track {i}: {len(frames)} vs {count}")
             if frames:
                 tracks[node]=frames
+        joints = rig.array(rig.fields(rig.tables(17)[0])[3],"I")
+        remap, inverse = [], []
+        for joint in joints:
+            # Some LOD1 clips omit secondary bones. Skin those vertices
+            # against the closest animated parent's inverse bind matrix.
+            node = joint
+            while allow_inherited and (node not in joints or rig.names[node] not in self.names):
+                node = rig.extra(rig.nodes[node][2]).get("parent", -1)
+                require(node >= 0, "Missing rig parent")
+            remap.append(self.names.index(rig.names[node]))
+            inverse.append(joints.index(node))
         return dict(fps=round(anim["frameRate"]),count=count,parents=parents,poses=poses,tracks=tracks,
-                    remap=[self.names.index(rig.names[j]) for j in rig.array(rig.fields(rig.tables(17)[0])[3],"I")])
+                    remap=remap,inverse=inverse)
 
 
 def texture(raw, size):
     start=raw.index(bytes.fromhex("28b52ffd"))
     data=zstandard.ZstdDecompressor().decompress(raw[start:],max_output_size=1<<22)
-    pixels=bytearray(texture2ddecoder.decode_astc(data[:size*size//4],size,size,8,8))
+    pixels=bytearray(texture2ddecoder.decode_astc(data[:max(16,size*size//4)],size,size,8,8))
     pixels[::4],pixels[2::4]=pixels[2::4],pixels[::4]
     return pixels
 

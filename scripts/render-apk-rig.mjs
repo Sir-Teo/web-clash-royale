@@ -4,13 +4,21 @@ import { Matrix4, Vector3, Quaternion } from "three";
 import sharp from "sharp";
 const bytes = readFileSync(0),
   split = bytes.indexOf(10);
-const { card, vertices, clips, indices, inv } = JSON.parse(
+const { card, vertices, clips, indices, inv, surfaces, samplers, mount } = JSON.parse(
   bytes.subarray(0, split),
 );
-const diffuse = bytes.subarray(split + 1),
-  spec = diffuse.subarray(256 * 256 * 4);
-const inverse = inv.map((m) => new Matrix4().fromArray(m));
-function pose(clip, tick) {
+let cursor = split + 1;
+const textures = (samplers ?? [256,128]).map(size => {
+  const data = bytes.subarray(cursor, cursor + size*size*4);
+  cursor += size*size*4;
+  return { data, size };
+});
+if (cursor !== bytes.length) throw Error("Unexpected material size");
+const matrices = values => values.map(m => new Matrix4().fromArray(m));
+const inverse = matrices(inv);
+const mountInverse = mount && matrices(mount.inv);
+function pose(vertices, inverse, clip, sample) {
+  const tick = Math.floor((sample * clip.count) / 12);
   const world = clip.parents.map(() => new Matrix4());
   for (const [i, parent] of clip.parents.entries()) {
     const [q, t, s] = clip.tracks[i]?.[tick] ?? clip.poses[i];
@@ -22,7 +30,7 @@ function pose(clip, tick) {
     if (parent >= 0) world[i].premultiply(world[parent]);
   }
   const palette = clip.remap.map((id, j) =>
-    world[id].clone().multiply(inverse[j]),
+    world[id].clone().multiply(inverse[clip.inverse[j]]),
   );
   return vertices.map(([pos, uv, bones, weights]) => {
     const point = new Vector3();
@@ -43,6 +51,11 @@ const depth = new Float32Array(tile * tile);
 const elevation = 0.7;
 const c = Math.cos(elevation),
   s = Math.sin(elevation);
+function texel(u, v, size) {
+  const x = Math.floor(u * size) & (size - 1);
+  const y = Math.floor(v * size) & (size - 1);
+  return (x + y * size) * 4;
+}
 function render(points, direction, red, index) {
   const yaw = Math.PI * (1 - direction / 8),
     cs = Math.cos(yaw),
@@ -95,7 +108,11 @@ function render(points, direction, red, index) {
   const ox = (index % side) * tile,
     oy = Math.floor(index / side) * tile;
   depth.fill(-Infinity);
+  let group = 0;
   for (let i = 0; i < indices.length; i += 3) {
+    if (surfaces && i >= surfaces[group].end) group++;
+    const face = textures[surfaces?.[group].face ?? 0];
+    const color = textures[surfaces?.[group].color ?? 1];
     const a = coords[indices[i]],
       b = coords[indices[i + 1]],
       d = coords[indices[i + 2]];
@@ -131,16 +148,16 @@ function render(points, direction, red, index) {
           id = y * tile + x;
         if (z <= depth[id]) continue;
         depth[id] = z;
-        const u = Math.floor((l * a[3] + j * b[3] + k * d[3]) * 256) & 255;
-        const v = Math.floor((l * a[4] + j * b[4] + k * d[4]) * 256) & 255;
-        const src = (u + 256 * v) * 4,
+        const u = l * a[3] + j * b[3] + k * d[3];
+        const v = l * a[4] + j * b[4] + k * d[4];
+        const src = texel(u, v, face.size),
           dst = ((y + oy) * width + x + ox) * 4;
-        const mask = spec[((u >> 1) + 128 * (v >> 1)) * 4 + 2] / 255;
+        const mask = color.data[texel(u,v,color.size)+2] / 255;
         for (let ch = 0; ch < 3; ch++) {
           const tint = (red ? [1, 0.15, 0.09] : [0.12, 0.45, 1])[ch];
           sheet[dst + ch] = Math.min(
             255,
-            light * diffuse[src + ch] * (1 - mask + mask * tint),
+            light * face.data[src + ch] * (1 - mask + mask * tint),
           );
         }
         sheet[dst + 3] = 255;
@@ -153,9 +170,12 @@ const shapes = {},
 const samples = Object.fromEntries(
   Object.entries(clips).map(([name, clip]) => [
     name,
-    Array.from({ length: 12 }, (_, i) =>
-      pose(clip, Math.floor((i * clip.count) / 12)),
-    ),
+    Array.from({ length: 12 }, (_, i) => {
+      const points = pose(vertices, inverse, clip, i);
+      // Both skeletons share world space and the triangle depth buffer.
+      if (mount) points.push(...pose(mount.vertices, mountInverse, mount.clips[name], i));
+      return points;
+    }),
   ]),
 );
 const ys = samples.idle[0].map((p) => p[1]);
