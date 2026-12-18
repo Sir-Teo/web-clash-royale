@@ -219,6 +219,7 @@ export function finishLesson(p: Profile, id: number) {
   if (!validLesson(id) || id !== (p.inventory?.lessonChests?.length ?? 0) + 1) return;
   const chests = inventory(p).lessonChests ??= [];
   chests.push(Date.now() + lessons[id - 1].reward.seconds * 1000);
+  return id;
 }
 
 export function openLessonChest(p: Profile, id: number) {

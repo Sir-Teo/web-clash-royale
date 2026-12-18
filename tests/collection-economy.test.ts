@@ -271,13 +271,14 @@ it("grants each Training Camp chest once in order and enforces its timer across 
   const finish=(id:number,win=true,practice=false)=>{
     const b=new Battle(lessonOptions(id));
     b.finish(win?"blue":"red","End");
-    recordBattle(p,b,{practice});
+    return recordBattle(p,b,{practice}).lessonChest;
   };
   const claim=(id:number,profile=p)=>updateInventory(profile,{type:"lessonChest",id});
   try{
     finish(3);finish(1,false);finish(1,true,true);
     expect(p.inventory?.lessonChests).toBeUndefined();
-    finish(1);finish(1);
+    expect(finish(1)).toBe(1);
+    expect(finish(1)).toBeUndefined();
     const stale=loadProfile();
     expect(p.inventory?.lessonChests).toEqual([101000]);
     expect(claim(1)).toBeNull();

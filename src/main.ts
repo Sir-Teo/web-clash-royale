@@ -1,3 +1,4 @@
+import { lessons, lessonOptions } from "./game/training";
 import {Draft,formats,type Format} from "./game/draft";
 import {deckLevels} from "./game/battle-levels";
 import {heroes, isHero, type Hero} from "./game/heroes";
@@ -503,6 +504,7 @@ $("#app").innerHTML = `
      <div class="match-top hidden"><div class="competitor enemy"><span class="mini-shield red">${icon("shield")}</span><div><b>Royal Trainer</b><span>Training guild</span><div id="opponent-elixir" role="meter" aria-label="Opponent elixir" aria-valuemin="0" aria-valuemax="10" aria-valuenow="5"><strong>5</strong><i></i></div></div></div><div class="match-timer"><span id="phase-label">TIME LEFT</span><b id="match-clock">3:00</b></div><div id="connection-status" class="connection-status hidden" role="status"></div></div>
      <div class="match-crowns hidden"><div class="red">${icon("crown")}<b id="red-crowns">0</b></div><span>:</span><div class="blue"><b id="blue-crowns">0</b>${icon("crown")}</div></div>
      <div class="match-bottom hidden"><div class="competitor"><span class="mini-shield blue">${icon("shield")}</span><div><b class="player-name">${esc(profile.name)}</b><span>Browser kingdom</span></div></div><div id="champion-abilities" role="group" aria-label="Champion abilities"></div><div class="battle-tools"><button id="battle-sound-button" class="small-icon" aria-label="${profile.sound ? "Mute sound effects" : "Enable sound effects"}" aria-keyshortcuts="m" title="Sound effects (M)">${icon(profile.sound ? "volume-2" : "volume-x")}</button><button id="emote-button" class="small-icon" aria-label="King emotes">${icon("smile")}</button><button id="pause-button" class="small-icon" aria-label="Pause battle">${icon("pause")}</button></div></div>
+    <div id="lesson-target" hidden aria-hidden="true"></div>
     <div id="deploy-hint" class="deploy-hint hidden">Select a card to deploy</div>
      <div class="battle-announcements hidden" id="battle-announcements" role="img" aria-label="Battle announcement"></div>
      <div class="battle-intro hidden" id="battle-intro" role="img" aria-label="Battle introduction"></div>
@@ -919,6 +921,43 @@ function collectionRewardReady() {
   return !!prize && collectionScore(bag) >= prize.at;
 }
 
+function showLessons(receipt = "", fromPractice = false) {
+  const chests = profile.inventory?.lessonChests ?? [];
+  const names = ["Defend the left lane", "Support your Giant", "Stop the Giant"];
+  modal("Training Camp", `<section class="road-details">
+    <p>Play the highlighted cards at the marked tiles. Then finish the battle with your starter deck. No trophies at stake.</p>
+    ${receipt ? `<p role="status" class="road-receipt">${esc(receipt)}</p>` : ""}
+    ${lessons.map((stage, i) => {
+      const done = i < chests.length;
+      const locked = i > chests.length;
+      return `<section class="lesson">
+        <h3>${i+1} · ${names[i]}</h3>
+        <div class="lesson-sequence">${stage.prompts.map(p=>`<img src="${cardArt(p.card)}" alt="${esc(CARD_MAP[p.card].name)}">`).join("")}
+        <button data-lesson="${i+1}" class="${done || locked ? "secondary" : "primary"}-button" ${locked?"disabled":""}>${done?"Replay lesson":locked?"Locked":"Battle"}</button></div>
+        ${done && chests[i] ? `<button class="secondary-button" data-lesson-chest="${i+1}"></button>` :
+        `<p>${done?"Collected":stage.reward.seconds === 1?"Wooden chest":"Silver chest"} · ${stage.reward.count} cards</p>`}
+      </section>`;
+    }).join("")}
+    <button id="lesson-back" class="secondary-button">${fromPractice?"Back to practice":"Trophy Road"}</button>
+  </section>`, "lessons", false, fromPractice ? $(".mode-select") : wallet);
+  $("#lesson-back").onclick = () => fromPractice ? showPracticeOpponents() : showRoad();
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-lesson]"))
+    button.onclick = () => startBattle(false, null, undefined, Number(button.dataset.lesson));
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-lesson-chest]")) {
+    const id = Number(button.dataset.lessonChest);
+    const update = () => {
+      if (!button.isConnected) return;
+      const seconds = Math.ceil((chests[id-1] - Date.now())/1000);
+      button.disabled = seconds > 0;
+      const name = lessons[id-1].reward.seconds === 1 ? "wooden" : "silver";
+      button.textContent = seconds > 0 ? `Unlocks in ${clock(seconds)}` : `Open ${name} chest`;
+      if (seconds > 0) setTimeout(update, 1000);
+    };
+    update();
+    button.onclick = () => showLessons(spend({type:"lessonChest",id}), fromPractice);
+  }
+}
+
 function showRoad(receipt = "", offset = 0) {
   if (screen !== "lobby") return;
   const arena = arenaAt(profile.trophies);
@@ -954,6 +993,7 @@ function showRoad(receipt = "", offset = 0) {
     ${receipt ? `<p class="road-receipt" role="status">${esc(receipt)}</p>` : ""}
     ${bag.bank ? `<button class="primary-button" id="bank-claim" ${profile.gold >= goldCap ? "disabled" : ""}>Collect ${fmt(bag.bank)} banked gold</button><small>Includes mastery rewards and overflow. Wallet limit ${fmt(goldCap)}.</small>` : ""}
     <button class="secondary-button" id="open-inventory">Card upgrades &amp; inventory${collectionRewardReady() ? " · Claim reward" : ""}</button>
+    <button class="secondary-button" id="open-lessons">Training Camp · ${bag.lessonChests?.length ?? 0}/${lessons.length}</button>
     <button class="secondary-button" id="open-shop">Daily shop</button>
     <button class="secondary-button" id="hero-picker">Hero · ${profile.hero ? CARD_MAP[profile.hero].name : "None"}</button>
     <button class="secondary-button" id="evolution-picker">Evolution · ${profile.evolution ? CARD_MAP[profile.evolution].name : "None"}</button>
@@ -993,6 +1033,7 @@ function showRoad(receipt = "", offset = 0) {
     wallet,
   );
   $("#road-done").onclick = closeModal;
+  $("#open-lessons").onclick = () => showLessons();
   $("#open-shop").onclick=()=>showShop();
   $("#open-inventory").onclick = () => showInventory();
   $("#hero-picker").onclick = showHeroes;
@@ -1530,6 +1571,7 @@ function enterLobby(keepPeerConnection: boolean) {
   document
     .querySelectorAll(".match-top,.match-bottom,.match-crowns")
     .forEach((e) => e.classList.add("hidden"));
+  $("#lesson-target").hidden = true;
   $("#deploy-hint").classList.add("hidden");
   $(".mode-select").classList.remove("hidden");
   refreshProfile();
@@ -1538,12 +1580,13 @@ function startBattle(
   online = false,
   practice: PracticeOpponent | null = null,
   openingSeed?: number,
+  lesson?: number,
 ) {
   if (!online && !graphicsAvailable) {
     toast("Wait for the arena graphics to recover before starting a battle.");
     return;
   }
-  if (!online && !aiThink) {
+  if (!online && !lesson && !aiThink) {
     openingSeed ??= Math.floor(Math.random() * 2147483646) + 1;
     modal(
       "Preparing opponent",
@@ -1637,7 +1680,7 @@ function startBattle(
     ? undefined
     : (practiceMatch ??
       soloOpponent(seed, mode, previousSoloOpponent(profile.history)));
-  battle = new Battle({
+  battle = new Battle(lesson ? { ...lessonOptions(lesson), showPayments: true } : {
     collectorSkin: !online && profile.inventory?.equipped?.skin === "1057" ? true : undefined,
     battlefield: online ? undefined : (practiceMatch?.mode ?? mode) === "training"
       ? 0 : arenaAt(profile.trophies).number,
@@ -1675,11 +1718,11 @@ function startBattle(
   opponentName = online
     ? (network.room?.players.find((p) => p.team !== network.team)?.name ??
       "Opponent")
-    : opponent!.name;
+    : lesson ? `Royal Trainer · ${lesson}/${lessons.length}` : opponent!.name;
   $(".competitor.enemy b").textContent = opponentName;
   $(".competitor.enemy div > span").textContent = online
     ? "Friendly battle"
-    : practiceMatch
+    : lesson ? "Training Camp" : practiceMatch
       ? `${practiceMatch.style} · ${modeNames[practiceMatch.mode]} · Practice AI`
       : `${opponent!.style} · AI opponent`;
   $("#pause-button").setAttribute(
@@ -1931,6 +1974,22 @@ function updateBattleUI(force = false) {
     !graphicsAvailable ||
     (screen !== "replay" &&
       (intro.clock.blocking || (multiplayer && !network.canAim)));
+  const prompt = screen === "battle" && !battle.winner ? battle.prompt : undefined;
+  if (battle.lesson || force) {
+    const marker = $("#lesson-target");
+    marker.hidden = !prompt || intro.clock.blocking || paused;
+    if (prompt && !marker.hidden) {
+      const point = arena.screen(prompt.x, prompt.y);
+      marker.style.left = point.x + "px";
+      marker.style.top = point.y + "px";
+      const card = CARD_MAP[prompt.card];
+      const hint = !canAfford(p.elixir, card.cost) ? `Wait for ${card.cost} elixir · ${card.name}` :
+        selected < 0 ? `Select ${card.name} · ${card.cost} elixir` :
+        keyboardAiming ? "Press Enter to deploy" : "Tap the marked tile";
+      setText($("#deploy-hint"), hint);
+      if (selected < 0) setText(handCaptionEl,hint);
+    }
+  }
   let changedArt = 0;
   for (let i = 0; i < p.hand.length; i++) {
     const id = p.hand[i];
@@ -1977,7 +2036,8 @@ function updateBattleUI(force = false) {
       slot.mirror = mirror;
       slot.screen = screen;
     }
-    const disabled = baseDisabled || (multiplayer && network.pendingCard === id) ||
+    if (battle.lesson || force) e.classList.toggle("lesson-card", prompt?.card === id);
+    const disabled = baseDisabled || (!!prompt && prompt.card !== id) || (multiplayer && network.pendingCard === id) ||
       (screen !== "replay" && (cost === null || drawTicks > 0));
     if (force || slot.disabled !== disabled) {
       slot.disabled = disabled;
@@ -2076,7 +2136,7 @@ function clearKeyboardAim(reset = false) {
 }
 function beginKeyboardAim() {
   keyboardAiming = true;
-  keyboardTarget = { ...(keyboardTarget ?? DEFAULT_KEYBOARD_TARGET) };
+  keyboardTarget = { ...(battle.prompt ?? keyboardTarget ?? DEFAULT_KEYBOARD_TARGET) };
   hover = { ...keyboardTarget };
 }
 function placementHint(id: CardId) {
@@ -2094,6 +2154,7 @@ function selectCard(slot: number, keyboard = false) {
     battle.winner ||
     intro.clock.blocking ||
     (multiplayer && (!network.canAim || network.pendingCard === battle.players.blue.hand[slot])) ||
+    (battle.prompt && battle.prompt.card !== battle.players.blue.hand[slot]) ||
     battle.drawTicksLeft("blue", slot) > 0
   )
     return;
@@ -2151,7 +2212,7 @@ function refreshPlacement() {
   const playedCard = CARD_MAP[repeated ?? id];
   const name =
     id === "mirror" && repeated ? `Mirror → ${playedCard.name}` : c.name;
-  const caption = `${name} · ${cost ?? "?"} elixir · ${keyboardAiming ? "Arrows aim · Shift moves farther · Enter deploys" : placementHint(playedCard.id)}`;
+  const caption = `${name} · ${cost ?? "?"} elixir · ${keyboardAiming ? "Arrows aim · Shift moves farther · Enter deploys" : battle.prompt ? "Deploy on the marked tile" : placementHint(playedCard.id)}`;
   if (handCaptionEl.textContent !== caption)
     handCaptionEl.textContent = caption;
   if (keyboardAiming && hover) {
@@ -2509,10 +2570,22 @@ function showResult() {
         `<div class="result-content ${win ? "victory" : "defeat"}"><div class="result-crown">${icon("crown")}</div><span class="eyebrow">${esc(battle.reason)}</span><div class="result-score"><span class="blue">${icon("crown")} ${battle.players.blue.crowns}</span><b>–</b><span class="red">${battle.players.red.crowns} ${icon("crown")}</span></div><p>${win ? "Your kingdom stands tall. Well played." : draw ? "An even battle. A rematch awaits." : "Every great king learns from a battle."}</p><div class="result-rewards"><div>${icon("trophy")}<b>${reward.trophies > 0 ? "+" : ""}${reward.trophies}</b><small>TROPHIES</small></div><div>${icon("coins")}<b>+${reward.gold}</b><small>${reward.gold ? "ROAD GOLD" : "GOLD"}</small></div>${reward.chest ? `<div><img src="${import.meta.env.BASE_URL}assets/chests/${chestArt(reward.chest)}.png" alt="${reward.chest} chest"/><b>+1</b><small>${reward.chest.toUpperCase()} CHEST</small></div>` : ""}</div>${completedPractice ? `<p class="practice-result-note">Practice AI · no trophies or rewards</p>` : !wasMultiplayer && battle.mode !== "training" && win && !reward.chest && profile.chests.length === CHEST_SLOTS ? '<p class="practice-result-note">Chest slots full. Open one before your next win.</p>' : ""}${wasMultiplayer ? `<p id="rematch-status" role="status"></p>` : ""}<p id="result-graphics-note" role="status" hidden></p><button class="primary-button" id="rematch">${icon("swords")} ${completedPractice ? "Practice again" : "Battle again"}</button>${completedPractice ? `<button class="secondary-button practice-change-matchup" id="change-practice-matchup">${icon("target")} Change practice matchup</button>` : ""}${practiceRecord ? `<button class="secondary-button practice-change-matchup" id="practice-result-decks">${icon("layers-2")} View practice decks</button>` : ""}<div class="result-links"><button class="text-button" id="watch-replay">${icon("play")} Watch replay</button><button class="text-button" id="return-home">Back to arena ${icon("arrow-right")}</button></div></div>`,
         "result",
       );
+      if (completedBattle.lesson) {
+        const name = lessons[completedBattle.lesson-1].reward.seconds === 1 ? "Wooden" : "Silver";
+        $(".result-rewards").innerHTML = reward.lessonChest
+          ? `<p>${name} chest earned · Open in Training Camp</p>`
+          : "<p>Training Camp · No trophy change</p>";
+        $("#rematch").textContent = win ? "Training Camp" : "Retry lesson";
+      }
       if (wasMultiplayer)
         $(".result-rewards").innerHTML =
           "<p>Friendly battle · no trophies or rewards</p>";
       $("#rematch").onclick = () => {
+        if (completedBattle.lesson) {
+          if (win) { lobby(); showLessons(); }
+          else startBattle(false, null, undefined, completedBattle.lesson);
+          return;
+        }
         if (wasMultiplayer) {
           const peer = network;
           if (
@@ -3653,6 +3726,7 @@ function showPracticeOpponents() {
       <label class="practice-choice">Practice opponent<span><select id="practice-opponent" aria-describedby="practice-opponent-note practice-search-count"></select>${icon("chevron-down")}</span></label>
     </div>
     <div class="practice-setup-options">${practiceOptionsHTML()}</div>
+    <button class="secondary-button" id="practice-lessons">Guided Training Camp</button>
     <div class="draft-formats">${(Object.keys(formats) as Format[]).map(id=>`<button class="secondary-button" data-format="${id}">${formats[id]}</button>`).join("")}</div>
     <p id="practice-search-help">Search names, play styles or cards. Multiple words narrow the decks.</p>
     <div class="practice-record" id="practice-record" role="status" aria-live="polite" aria-atomic="true"><p></p><small>From your current battle log.</small></div>
@@ -3666,6 +3740,7 @@ function showPracticeOpponents() {
   );
   for(const id of Object.keys(formats) as Format[]) {
     $(`[data-format="${id}"]`).onclick=()=>showDraft(id);
+  $("#practice-lessons").onclick = () => showLessons("", true);
   }
   const recordSummary = $("#practice-record");
   const review = $<HTMLButtonElement>("#review-practice");

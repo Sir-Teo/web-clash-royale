@@ -1030,3 +1030,24 @@ body:not(.in-battle) .modal:has(> .chest-reward) {
   text-shadow: 0 2px 2px #101632, 0 0 3px #101632;
 }
 .player-card.has-banner > svg { display: none; }
+
+.lesson { background: #122e50; border-radius: 10px; padding: 10px; }
+.lesson-sequence { display: flex; align-items: center; gap: 4px; }
+.lesson-sequence img { width: min(14%, 42px); }
+.lesson-sequence button { flex: 1; min-width: 0; }
+#lesson-target {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 42px;
+  height: 42px;
+  border: 4px solid #fff764;
+  border-radius: 50%;
+  background: #ffdc343d;
+  box-shadow: 0 0 0 2px #563917, inset 0 0 0 2px #563917;
+  pointer-events: none;
+  z-index: 4;
+}
+.hand-card.lesson-card {
+  outline: 3px solid #ffe25a;
+  outline-offset: 2px;
+}
