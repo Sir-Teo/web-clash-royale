@@ -96,7 +96,11 @@ for (const practice of [false, true]) {
         await share.focus();
         await share.press("Enter");
       } else await share.tap();
+      const viewport = page.viewportSize()!;
+      await page.setViewportSize({ width: 568, height: 320 });
       await expect(field).toHaveValue(code);
+      for (const control of [field, copy, back])
+        await expect(control).toBeInViewport({ ratio: 1 });
       await expect(field).toHaveAttribute("readonly", "");
       expect((await copy.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await copy.click();
@@ -115,6 +119,11 @@ for (const practice of [false, true]) {
         "Select and copy the code above.",
       );
       await expect(field).toBeFocused();
+      for (const control of [field, copy, back, page.locator("#battle-code-status")])
+        await expect(control).toBeInViewport({ ratio: 1 });
+      await page.setViewportSize(viewport);
+      if (viewport.width === 320)
+        await expect.poll(() => field.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
       expect(
         await field.evaluate((field: HTMLTextAreaElement) =>
           field.value.slice(field.selectionStart, field.selectionEnd),
