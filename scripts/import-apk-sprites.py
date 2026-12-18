@@ -94,7 +94,7 @@ def animation(data, width, height, card, still=None, sequence=False, teams=None)
     strings = [buf[x+4:x+4+u32(x)].decode() for x in vector(tables[0])]
     parts, vertices = ptr(tables[4]) + 4, ptr(tables[5]) + 4
     bank = fields(vector(tables[6])[0])
-    matrices, colors = ptr(bank[0]) + 4, ptr(bank[1]) + 4 if len(bank)>1 else None
+    matrices, colors = ptr(bank[0]) + 4 if bank else None, ptr(bank[1]) + 4 if len(bank)>1 else None
     shapes, clips, frames, seen = {}, {}, [], {}
     for record in vector(fields(roots[3])[0]):
         f = fields(record)

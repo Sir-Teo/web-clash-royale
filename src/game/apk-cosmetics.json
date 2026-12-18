@@ -1,0 +1,30 @@
+{
+  "Chronos1020": {
+    "slot": "background",
+    "title": "Bronze Collector"
+  },
+  "Chronos1019": {
+    "slot": "foreground",
+    "title": "Calling All Collectors"
+  },
+  "Chronos1022": {
+    "slot": "background",
+    "title": "Silver Collector"
+  },
+  "Chronos1021": {
+    "slot": "foreground",
+    "title": "Master Collector"
+  },
+  "Chronos1024": {
+    "slot": "background",
+    "title": "Gold Collector"
+  },
+  "Chronos1023": {
+    "slot": "foreground",
+    "title": "Royal Collector"
+  },
+  "1057": {
+    "slot": "skin",
+    "title": "Collector towers"
+  }
+}

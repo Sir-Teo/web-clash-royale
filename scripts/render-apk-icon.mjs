@@ -7,7 +7,8 @@ const split = bytes.indexOf(10);
 const [w, h, parts, frames, field] = JSON.parse(bytes.subarray(0, split));
 const texture = bytes.subarray(split + 1);
 if (texture.length !== w * h * 4) throw Error("Invalid icon atlas");
-const side = field ? 1920 : frames ? 320 : 1024;
+const banner = field === "banner";
+const side = banner ? 1320 : field ? 1920 : frames ? 320 : 1024;
 const layersFor = (parts) =>
   parts.map(([{ xy, uv }, [a, b, c, d, x, y], color]) => ({
     color,
@@ -27,7 +28,11 @@ const scale = field ? 2 : (side - 8) / Math.max(width, height);
 const left = field
     ? side / 2
     : (side - width * scale) / 2 - Math.min(...xs) * scale,
-  top = field ? 192 : (side - height * scale) / 2 - Math.min(...ys) * scale;
+  top = banner
+    ? 660
+    : field
+      ? 192
+      : (side - height * scale) / 2 - Math.min(...ys) * scale;
 function draw(layers) {
   const canvas = Buffer.alloc(side * side * 4);
   const stamp = new Uint32Array(side * side);
@@ -104,6 +109,16 @@ if (frames) {
     await sharp(atlas, { raw: { width, height, channels: 4 } })
       .resize(width / 2, height / 2)
       .webp({ quality: 90 })
+      .toBuffer(),
+  );
+} else if (banner) {
+  process.stdout.write(
+    await sharp(draw(sequence[0]), {
+      raw: { width: side, height: side, channels: 4 },
+    })
+      .extract({ left: 2, top: 496, width: 1316, height: 328 })
+      .resize(658)
+      .webp({ quality: 92 })
       .toBuffer(),
   );
 } else if (field) {
