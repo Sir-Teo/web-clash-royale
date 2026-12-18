@@ -601,7 +601,7 @@ export class Arena {
         else if (!v.nativeHealth && this.health.loaded > 0)
           shouldReplace = true;
       } else {
-        if (v.model) {
+        if (v.model || v.art) {
           if (this.sprites.assets.has(troopSpriteId(e.card as CardId, e.shield)))
             shouldReplace = true;
         } else if (!v.nativeHealth && this.health.loaded > 0) {
@@ -1981,7 +1981,8 @@ export class Arena {
           );
           object.add(art);
         } else if (e.kind !== "tower" && e.card !== "tower" && CARD_MAP[e.card].portrait &&
-            e.card !== "heal" && e.card !== "furnace" && e.card !== "three-musketeers") {
+            e.card !== "heal" && e.card !== "furnace" && e.card !== "three-musketeers" &&
+            !this.sprites.assets.has(troopSpriteId(e.card,e.shield))) {
           object = new T.Group();
           art = this.portraitBody(e, CARD_MAP[e.card].portrait!);
           object.add(art);

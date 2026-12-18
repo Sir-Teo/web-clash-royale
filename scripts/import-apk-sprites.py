@@ -27,7 +27,7 @@ def decompress(data):
     return zstandard.ZstdDecompressor().decompress(data[offset:], max_output_size=8_000_000)
 
 
-def texture(data, block):
+def texture(data, block, compact=False):
     header = unpack_from("<I", data)[0] + 4
     w, h = unpack_from("<HH", data, header + 28)
     image = decompress(data)
@@ -36,6 +36,9 @@ def texture(data, block):
     pixels = bytearray(texture2ddecoder.decode_astc(image, w, h, block, block))
     pixels[::4], pixels[2::4] = pixels[2::4], pixels[::4]
     size = (min(1024, (w+1)//2), min(1024, (h+1)//2)) if block == 8 else (197, 251)
+    if compact:
+        factor=min(0.5,640/max(w,h))
+        size=(round(w*factor),round(h*factor))
     encode = """
 import sharp from "sharp";
 import { readFileSync } from "node:fs";
@@ -49,17 +52,17 @@ if (block === 4) {
 }
 // Keep GPU dimensions bounded at build time, before decoding on phones.
 if (block === 8) image = image.resize(outW, outH, {fit: "fill"});
-const options = block === 8 && width > 2048
+const options = process.argv[6] === "compact" ? {quality:87,alphaQuality:100,effort:3} : block === 8 && width > 2048
   ? {quality: 93, alphaQuality: 100, effort: 6}
   : {lossless: true, effort: 6};
 process.stdout.write(await image.webp(options).toBuffer());
 """
-    webp = subprocess.run(["node", "--input-type=module", "-e", encode, str(w), str(h), str(block), *map(str, size)],
+    webp = subprocess.run(["node", "--input-type=module", "-e", encode, str(w), str(h), str(block), *map(str, size), "compact" if compact else "original"],
                           input=pixels, stdout=subprocess.PIPE, cwd=ROOT, check=True).stdout
     return webp, *size
 
 
-def animation(data, width, height, card, still=None, sequence=False):
+def animation(data, width, height, card, still=None, sequence=False, teams=None):
     # This split uses size-prefixed FlatBuffers and a single matrix bank.
     buf = decompress(data)
 
@@ -135,11 +138,11 @@ def animation(data, width, height, card, still=None, sequence=False):
             if parent:
                 matrix = transform(parent, matrix)
             if child in records:
-                require(still or (c == 65535 and parent is None), "Unexpected nested clip")
+                require(still or teams or (c == 65535 and parent is None), "Unexpected nested clip")
                 yield from expand(child, tick, matrix)
             else:
                 color = unpack("7B", colors + 7*c) if c != 65535 else (0, 0, 0, 255, 255, 255, 255)
-                if still and child not in shapes:  # text and layout spacers have no texture
+                if (still or teams) and child not in shapes:  # text and layout spacers have no texture
                     continue
                 require(child in shapes, "Missing child shape")
                 yield (child, matrix, color)
@@ -157,7 +160,13 @@ def animation(data, width, height, card, still=None, sequence=False):
     for key, (name, fps, timeline) in records.items():
         match = re.fullmatch(r"(?:healspirit|furnace_rework)_(red_)?(idle|run|attack|proyectile)1_([1-9])", name)
         length = len(timeline)
-        if match:
+        if teams:
+            action = re.fullmatch(r"(.+)_(idle|run|attack)1_([1-9])", name)
+            if not action or action[1] not in teams:
+                continue
+            side = "blue" if action[1] == teams[0] else "red"
+            clip = f"{side}-{action[2]}-{action[3]}"
+        elif match:
             red, action, direction = match.groups()
             if action == "proyectile":
                 action = "projectile"
@@ -193,11 +202,15 @@ def animation(data, width, height, card, still=None, sequence=False):
                 frames.append([{"shape": shape, "matrix": matrix, "color": color}
                                for shape, matrix, color in parts_in_frame])
             sequence.append(seen[parts_in_frame])
+    if teams and teams[0]==teams[1]:
+        for clip,record in list(clips.items()):
+            clips[clip.replace("blue-","red-")]=record
     if card == "three-musketeers":
         require(len(clips) == 218, "Check squad variants and impact animations")
     shapes = {k: v for k, v in shapes.items() if k in used}
     xs, ys = [], []
-    for part in frames[clips["blue-idle-9"]["frames"][0]]:
+    idle=clips.get("blue-idle-9") or clips["blue-idle-1"]
+    for part in frames[idle["frames"][0]]:
         a, b, c, d, tx, ty = part["matrix"]
         for x, y in shapes[part["shape"]][0]["xy"]:
             xs.append(a*x + c*y + tx)

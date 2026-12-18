@@ -1,3 +1,4 @@
+import extraHeights from "./apk-unit-heights.json" with {type:"json"};
 import { summonedCards } from "../game/match-assets";
 import { deployedBody } from "../game/deployment";
 import { CURRENT_RULES, FURNACE_RULES, SPIRIT_RULES } from "../game/match-pacing";
@@ -279,6 +280,7 @@ export type SpriteState = Pick<
   "id" | "card" | "team" | "x" | "y" | "attack" | "interval" | "move" | "chargeDistance" | "deploy" | "dash" | "dashCharge" | "squadSlot" | "melee"
 > & { animationTime?: number };
 const heights: Partial<Record<SpriteId, number>> = {
+  ...extraHeights,
   knight: 1.65,
   barbarians: 1.75,
   "elite-barbarians": 1.75,
@@ -334,11 +336,30 @@ const heights: Partial<Record<SpriteId, number>> = {
 };
 export const SPRITE_IDS = Object.keys(heights) as readonly SpriteId[];
 
+const extraBodies:Partial<Record<CardId, SpriteId[]>>={
+  "rascals":["rascal-girl"],
+  "mother-witch":["voodoo-hog"],
+  "elixir-golem":["elixir-golem2","elixir-golem4"],
+  "goblin-cage":["goblin-brawler"],
+  "goblinstein":["goblinstein-doctor"],
+  "little-prince":["champion-guard"],
+  "phoenix":["phoenix-no-respawn"],
+  "suspicious-bush":["bush-goblin"],
+  "spirit-empress":["merge-maiden-normal"],
+  "skeleton-barrel":["skeletons"],
+  "goblin-giant":["spear-goblins"],
+  "goblin-drill":["goblins"],
+  "barbarian-barrel":["barbarians"],
+  "royal-delivery":["royal-recruits"],
+  "skeleton-king":["skeletons"],
+  "goblin-curse":["goblins"],
+};
 export function collectSprites(wanted: Set<SpriteId>, id: CardId, version = CURRENT_RULES) {
   if (id === "heal" && version < SPIRIT_RULES) return;
   const mapped = troopSpriteId(deployedBody(id, version));
   if (heights[mapped] !== undefined && !(mapped === "furnace" && version < FURNACE_RULES))
     wanted.add(mapped);
+  for(const child of extraBodies[id]??[]) wanted.add(child);
   const extra = extraSprites[mapped];
   if (extra) wanted.add(extra);
   for (const child of summonedCards(id, version)) wanted.add(troopSpriteId(child));

@@ -1,0 +1,242 @@
+{
+  "hunter": {
+    "source": "chr_hunter_dl",
+    "metadata": "2e359843318ff24d68734af62ae7062f774b8877dbae7776d3d9db50683062c1",
+    "atlas": "a9aa66c65b9e9286e39c3813b124ee5729f3d5ba144a3a3185721dffee3a8c0f"
+  },
+  "royal-recruits": {
+    "source": "chr_guard02_dl",
+    "metadata": "17efcf7b3909cd96912efac72e886dda94fdf5dec3e1113412958c9be4a6df6a",
+    "atlas": "45be3abb7f00763ecde8d2f15bca24e5fbdf19b98a6b8adfc05f468b6ccdbf07"
+  },
+  "royal-ghost": {
+    "source": "chr_ghost_dl",
+    "metadata": "e0b3554db666649ff54df9adfea9eaadef975461198b89aa0a86b42a19510836",
+    "atlas": "d1e363ed2f44bb5212a2507f54c8a7808ac98857cac8b5eeb6d1996862ed1198"
+  },
+  "ram-rider": {
+    "source": "chr_ram_rider_dl",
+    "metadata": "e6b9251ba63e2117a15f660a1d0f498bb1f202f40f8aeb0dee243f5c2ec86f34",
+    "atlas": "8acb828c9762221b5f5dfecc339432f0cc77e27b46395b06cf16e0dce8187154"
+  },
+  "zappies": {
+    "source": "chr_zappies_dl",
+    "metadata": "aba87104bb50ddb90a655c89c03515a9222385fead8e260756d6a71c144ea098",
+    "atlas": "d748888bcff586858a2d5a0a1bf80ed23a7b22c77988716fc6e2795ea177df1e"
+  },
+  "rascals": {
+    "source": "chr_rascals_dl",
+    "metadata": "d22fa5ed814860b8def8e82b235d825213e06e0dd08258df16f52f18356a7599",
+    "atlas": "d97b6ee3f134f45c6edfda5d6456d348b2f7f09d683f2cfaabccf22ad3e7e5f5"
+  },
+  "rascal-girl": {
+    "source": "chr_rascals_dl",
+    "metadata": "d22fa5ed814860b8def8e82b235d825213e06e0dd08258df16f52f18356a7599",
+    "atlas": "d97b6ee3f134f45c6edfda5d6456d348b2f7f09d683f2cfaabccf22ad3e7e5f5"
+  },
+  "cannon-cart": {
+    "source": "chr_movingcannon",
+    "metadata": "52c1e8d1010d3b9298c12c6143fad98dd336e3a7c64eb4d630d5e48747cd35a2",
+    "atlas": "fc50202575605f9fda7e741056bbb59db4403036e4f5ca6ae166b69a949a85d5"
+  },
+  "mega-knight": {
+    "source": "chr_mega_knight",
+    "metadata": "8cb072e281fd5f4e8e80866d68c6e6ef64f9a2f226bb4935d302310b5094a547",
+    "atlas": "2ee1db3ebd99dbc4d5a2629bffe19ccdbfcacd72caa4de194686a363680d295b"
+  },
+  "skeleton-barrel": {
+    "source": "chr_skeleton_balloon",
+    "metadata": "6b85d9c1a746a2bc331c611faeeab0b8b69c96b22b09c84a3fe54e45971894db",
+    "atlas": "5356d560354418bc7b724f8e28e770306201ab3e2ecb97b2f17fac70330e6b47"
+  },
+  "flying-machine": {
+    "source": "chr_flying_machine",
+    "metadata": "efeb8848e2c0f09e714cd57f0be9ad0e2c6cce0c31b5e991e0de3b1ed823b556",
+    "atlas": "0dba274629e72b3963b73da5501c2312676549aba8a03e6ea00ae754b081f125"
+  },
+  "wall-breakers": {
+    "source": "chr_wall_breaker_dl",
+    "metadata": "e1975ee669a9e9f74a167f648dc84f4def7f1530c7e6ea9deb6a98d3237b95e3",
+    "atlas": "fb00ad23c47999d4261a2606930da3782fbf7642d908989082d573d0dece58eb"
+  },
+  "royal-hogs": {
+    "source": "chr_royal_hog_dl",
+    "metadata": "c6a083ac1a72fdf996fafd28224a09f87ab94f5a3c6abaeba8d99e53a17f57da",
+    "atlas": "5bd667ea8407d2e5a7022edc262db2413fa36da7b3e0e3d172f3fabc67f020d2"
+  },
+  "goblin-giant": {
+    "source": "chr_goblin_giant_dl",
+    "metadata": "87d25a105b65571906e14a6840afeec5133fd66fb3dda13b5d0a3c50a485c9e4",
+    "atlas": "0e6b8860c012bfcbac10d0f1b4b6387305fa10d8a56b591bae6a1b6a3aba9467"
+  },
+  "fisherman": {
+    "source": "chr_fisherman_dl",
+    "metadata": "1b5ede7a7ae31fa39e48f15ccb29f65b310bdc44b74dcf92ada443ae5eba13f4",
+    "atlas": "bd6093491aca7a12bc3069168555aba8cb0b4417bd9516dd0921a5171a79bcd9"
+  },
+  "magic-archer": {
+    "source": "chr_magic_archer_dl",
+    "metadata": "3324ba66498528662a0452e26109bc09411aab5b892e3f7792251cbccc113f6c",
+    "atlas": "d8e3e28eb2b7ee8a11d462bc8e61832a893d57e5c776c3d38023f1d922e9841c"
+  },
+  "electro-dragon": {
+    "source": "chr_electro_dragon_dl",
+    "metadata": "3949aa7ec61ce16925cfe3df8d60f6991dd0370dac0ff86933b6f457e26c40d5",
+    "atlas": "bb2e4e8445945089d9d82698b75103efd43fbfee55342ad27fff1cf0f835fd8a"
+  },
+  "firecracker": {
+    "source": "chr_firecracker_dl",
+    "metadata": "33fb245ac3664b285ccdcf5013584447ce13f1e3068f8c96c39642105e8a0fa8",
+    "atlas": "e285b41275323a854c15b3a5cdee03e3658fc33a5c526ec18068237315547c5a"
+  },
+  "mighty-miner": {
+    "source": "chr_mighty_miner_dl",
+    "metadata": "f0d177bab92ed68fd1449f83282dadc7d562d4a848d45786c7c0b7eb5b8c762b",
+    "atlas": "19463d566b4fe8468e8577ecad08e244df102076331043010b50f10a2de578c5"
+  },
+  "elixir-golem": {
+    "source": "chr_elixir_golem_dl",
+    "metadata": "74a471e9cd87d57bc4067b015e5df46623030e4fe2e99c7176b90805206f8663",
+    "atlas": "4a8b8573ff0843ded2963b990ac64b62e42974e2a458fed4924bd76868cd84d0"
+  },
+  "elixir-golem2": {
+    "source": "chr_elixir_golem_dl",
+    "metadata": "74a471e9cd87d57bc4067b015e5df46623030e4fe2e99c7176b90805206f8663",
+    "atlas": "4a8b8573ff0843ded2963b990ac64b62e42974e2a458fed4924bd76868cd84d0"
+  },
+  "elixir-golem4": {
+    "source": "chr_elixir_golem_dl",
+    "metadata": "74a471e9cd87d57bc4067b015e5df46623030e4fe2e99c7176b90805206f8663",
+    "atlas": "4a8b8573ff0843ded2963b990ac64b62e42974e2a458fed4924bd76868cd84d0"
+  },
+  "battle-healer": {
+    "source": "chr_battle_healer_dl",
+    "metadata": "03fcc3a162f73ff39163750d10e32a30f977250c9db699c6bc0868631e146089",
+    "atlas": "bf13bf45583cac8341e2eb56740a611c480353d27c1401564a86a444c6045885"
+  },
+  "skeleton-king": {
+    "source": "chr_skeleton_king_dl",
+    "metadata": "ac974969b23d079f32c65cea08c9855a0072426b3a59d733dd186b1ad977dda6",
+    "atlas": "14ca633deb8773bedf5a981557de070bb0fceeeaf0abbccead8682c1010e13c5"
+  },
+  "archer-queen": {
+    "source": "chr_archer_queen_dl",
+    "metadata": "49fcb08402a1bdd8f65083db3c66deba127cc7467016dbcbdaed98a27cf49ad6",
+    "atlas": "896f98bde2c655b2d4774c251aad931c50e3ccc3d3d385db9745644ab2b1b73a"
+  },
+  "golden-knight": {
+    "source": "chr_golden_knight_dl",
+    "metadata": "1c5bb610a587fccefea3c4ccd293d0131bd2d116e2f8fffef128f467f84bc87b",
+    "atlas": "9771b4ae966920c7615ccbfef128142d4388e758b2ec5bbd60e405d581eb408d"
+  },
+  "monk": {
+    "source": "chr_mighty_monk_dl",
+    "metadata": "125dd320b1d5b9c12416ac52404d9461ba566f9024e4f3553f88e87d509025e4",
+    "atlas": "40782569a1176c8318aa5da9604d66ed6dd2718f505bbb6eb36a9b56b730e495"
+  },
+  "skeleton-dragons": {
+    "source": "chr_skeleton_dragon_dl",
+    "metadata": "2bb738447f47d035a5131e90a6e9a2b59d783bb1455f710ae3c6f7fbc9144a98",
+    "atlas": "92c1b9524234fdfd5850e1579f8b3c946ed6aa0e39fde60a2e1e94391ca34d27"
+  },
+  "mother-witch": {
+    "source": "chr_mother_witch_dl",
+    "metadata": "66f574c9b2f478d6f9223e5ea6c310f769fdbf2aa0ad295d7e002b41ff4c3a32",
+    "atlas": "bf05a1c369dcc1d5474874f65715e035151ec3cb328604b3dc71d849fe4a4018"
+  },
+  "voodoo-hog": {
+    "source": "chr_mother_witch_dl",
+    "metadata": "66f574c9b2f478d6f9223e5ea6c310f769fdbf2aa0ad295d7e002b41ff4c3a32",
+    "atlas": "bf05a1c369dcc1d5474874f65715e035151ec3cb328604b3dc71d849fe4a4018"
+  },
+  "electro-spirit": {
+    "source": "chr_electro_spirit_dl",
+    "metadata": "7ef9911c30c2e2d00dfa1dd5940a9e1690de293fc9d19050d375946c204f5b2c",
+    "atlas": "ab01f76d1a03af7a144c5234a1ae0778caf2b5ede3e6051437f6f934b38cd5f4"
+  },
+  "electro-giant": {
+    "source": "chr_electro_giant_dl",
+    "metadata": "113648ff49068fe63c3bf02e2507695b86f95f01852664491a36a9ad98ef7324",
+    "atlas": "3333ddd5284e96e91816676ecfcd046c1eb2140b8dc83380be2bc73eecdf0e01"
+  },
+  "phoenix": {
+    "source": "chr_phoenix_dl",
+    "metadata": "96c08e3afa710c1d264cb77592591b9f4693dcbaa11d09b34bb734898674280b",
+    "atlas": "997af80ca9febeefe59f904d9b544f60427901cccf58ac6fe08a24c51668dfd1"
+  },
+  "phoenix-no-respawn": {
+    "source": "chr_phoenix_dl",
+    "metadata": "96c08e3afa710c1d264cb77592591b9f4693dcbaa11d09b34bb734898674280b",
+    "atlas": "997af80ca9febeefe59f904d9b544f60427901cccf58ac6fe08a24c51668dfd1"
+  },
+  "little-prince": {
+    "source": "chr_little_prince_dl",
+    "metadata": "03195531ac12570248d7a43e8f66580987a64725348085c46b21b30bdf0ea00b",
+    "atlas": "0080bf127e708396206b7e507d5187a2d1426bdc4ac906a7fd67df869cecd1e3"
+  },
+  "champion-guard": {
+    "source": "chr_little_prince_guard_dl",
+    "metadata": "a57b379252e51a67311f0ce16aebb634299f604189d79cdf755f393b0b59a23a",
+    "atlas": "00e7b5ca29b4bcd39b286fc7b40a90886b720533d3d3a4a9a077f9adf24e59b1"
+  },
+  "goblin-demolisher": {
+    "source": "chr_goblin_demolisher",
+    "metadata": "5fc0f789209b69d8120fb833bf6cb8737044a11191ab5bcd3ab13f46b9b9b2e9",
+    "atlas": "a247ec1d15163478918c05a980d645899a843328f85acfea9967d16a900ad6d5"
+  },
+  "goblin-machine": {
+    "source": "chr_goblin_machine",
+    "metadata": "d1de803c5c395ff5ea656ac7ee648a031cb28c2031239c6fda7ea8ea366da8cf",
+    "atlas": "e16efba0b374132b90d2f86e752ce817ade43ef73641e034c630ba07671365a1"
+  },
+  "suspicious-bush": {
+    "source": "chr_goblin_bush",
+    "metadata": "d2fef4cd2762885e24bd533e31fa3143ca5635f6ce871b39a3b820f56806adcc",
+    "atlas": "de3d3ed9172979dd54fce8271bfd00bcb2b2d67f0d261f8ccbfef6be4382b25d"
+  },
+  "bush-goblin": {
+    "source": "chr_goblin_bush",
+    "metadata": "d2fef4cd2762885e24bd533e31fa3143ca5635f6ce871b39a3b820f56806adcc",
+    "atlas": "de3d3ed9172979dd54fce8271bfd00bcb2b2d67f0d261f8ccbfef6be4382b25d"
+  },
+  "goblinstein": {
+    "source": "chr_goblinstein_monster",
+    "metadata": "029fb7438cbef646105a796d8e2e7aadd6f08041cf95c254e60c77dbd7eba311",
+    "atlas": "714e183574792ab7b2d4bf41f250c652dd6cc8bed64bf5d12669468adeee02fd"
+  },
+  "goblinstein-doctor": {
+    "source": "chr_goblinstein_doctor",
+    "metadata": "ad2e590d99be8cfa78f15902b1118d79411e63be3b44eef75e9943b6c4dbef6c",
+    "atlas": "7679603ff8fa849dc028af6c6a10a7f9097b8b21bb671bec6a2361608e747a4a"
+  },
+  "rune-giant": {
+    "source": "chr_giant_buffing",
+    "metadata": "0f3acaccf5e894edc8acbb3ac87deddc69d09fd5c037aef7d3da14ee812aa687",
+    "atlas": "f165abc3c7a6b615784d356097008179452f353ec49a2c75dd44f8765490d532"
+  },
+  "berserker": {
+    "source": "chr_berserker",
+    "metadata": "5c2b6da1b61a258298dcc87d12eba5a0c1d04ce0f64af59857dc00a90eb3f7b1",
+    "atlas": "cd7606c9cf60b1f0a84e991d9506de6a9b9d53243993acd05db9eaee69fc140c"
+  },
+  "boss-bandit": {
+    "source": "chr_boss_bandit",
+    "metadata": "8eed1eeb0eb4045c78db2fd21bddbed3dc1127021cde704466f5f774fa988b10",
+    "atlas": "848ce9a59ffe5c84cf2870f3221c890997248ade13620732f0b3300aba31cb72"
+  },
+  "goblin-brawler": {
+    "source": "chr_goblin_thug_dl",
+    "metadata": "749624288623592cd351b67f35ce956a5756a367d4e0329b676a26b67e4254dc",
+    "atlas": "03e312e82b5f0b2cb278a31f2f3b1d61f609ed96181e5db53048a721a0e06af2"
+  },
+  "spirit-empress": {
+    "source": "chr_merge_maiden_dragon",
+    "metadata": "b5b07105c46a9f8b98fefeae02eb848f1a99826876ee5a956564c820cddeb194",
+    "atlas": "517c65cd882d1903ae0babd9fd7c0ee003050afaec2d17f16db7ab29bcd8880d"
+  },
+  "merge-maiden-normal": {
+    "source": "chr_merge_maiden",
+    "metadata": "236727cbc17daf484edcc0ede97f8a700bf376a8602e5fdfd51d36913c74172f",
+    "atlas": "fb5f22c7701b03fea5f2ea19ff2bcf3b7cc6a60807ca2a6b375fca67cbfcc67d"
+  }
+}

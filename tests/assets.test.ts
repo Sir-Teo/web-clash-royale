@@ -162,7 +162,9 @@ describe("bundled game artwork", () => {
       expect(readFileSync(`public/assets/animations/${file}`).equals(
         readFileSync(`public/assets/animations/${canonical}`),
       ), `${file} must remain byte-identical to ${canonical}`).toBe(true);
-    expect(manifest.files.length).toBe(52);
+    const expanded=json("reference/client/apk-unit-sources.json");
+    expect(Object.keys(expanded)).toHaveLength(48);
+    expect(manifest.files.length).toBe(100);
     const conversions = new Map([
       ["heal", ["spirit", "heal-spirit"]],
       ["furnace", ["furnace", "furnace-rework"]],
@@ -172,7 +174,9 @@ describe("bundled game artwork", () => {
     for (const file of manifest.files) {
       const bytes = readFileSync(`public/assets/animations/${file.id}.json`);
       const converted = conversions.get(file.id);
-      if (converted) {
+      if (expanded[file.id]) {
+        expect(expanded[file.id]).toEqual({source:file.source,metadata:file.metadataSha256,atlas:file.textures[0].originalSha256});
+      } else if (converted) {
         const [label, portrait] = converted;
         const art = json(`reference/client/apk-${label}-art.json`);
         expect(file).toEqual(art.sprite);
@@ -223,7 +227,7 @@ describe("bundled game artwork", () => {
         }
       }
       const directions =
-        file.id === "balloon" ? [1] : [1, 2, 3, 4, 5, 6, 7, 8, 9];
+        file.id === "suspicious-bush" ? [1,2] : file.id === "balloon" || file.id==="skeleton-barrel" ? [1] : [1, 2, 3, 4, 5, 6, 7, 8, 9];
       for (const direction of directions) {
         expect(
           data.clips[`blue-run-${direction}`].frames.length,
