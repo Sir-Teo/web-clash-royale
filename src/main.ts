@@ -904,8 +904,18 @@ function modal(
   );
   nativeCards.hydrate(root);
   $(".close-modal").addEventListener("click", dismissModal);
-  $(".modal-backdrop").addEventListener("click", (e) => {
-    if (e.target === $(".modal-backdrop")) dismissModal();
+  const backdrop = $(".modal-backdrop");
+  // A press in the panel and release outside can click their common ancestor.
+  let start: { x: number; y: number } | null = null;
+  backdrop.addEventListener("pointerdown", (e) => {
+    start = e.target === backdrop && e.isPrimary && e.button === 0
+      ? { x: e.clientX, y: e.clientY } : null;
+  }, true);
+  backdrop.addEventListener("pointercancel", () => { start = null; });
+  backdrop.addEventListener("click", (e) => {
+    const tap = start && Math.hypot(e.clientX - start.x, e.clientY - start.y) <= 10;
+    start = null;
+    if (e.target === backdrop && (tap || e.detail === 0)) dismissModal();
   });
   syncGraphicsStatus();
   wakeFrame();

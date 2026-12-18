@@ -35,6 +35,29 @@ test("closing lobby dialogs returns keyboard focus to their opener", async ({
   await expect(settings).toBeFocused();
 });
 
+test("dragging across the backdrop preserves edits while a tap dismisses", async ({ page }, info) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const settings = page.locator("#arena-settings");
+  await activate(settings);
+  const name = page.locator("#player-name");
+  await name.fill("Unsaved");
+  const close = page.getByRole("button", { name: "Close dialog" });
+  const art = await close.evaluate(el => getComputedStyle(el, "::after").backgroundImage);
+  expect(art).toContain("close.webp");
+  const heading = (await page.locator(".modal-heading").boundingBox())!;
+  for (const x of [heading.x + heading.width / 2, 4]) {
+    await page.mouse.move(x, heading.y + 18);
+    await page.mouse.down();
+    await page.mouse.move(4, 160, { steps: 6 });
+    await page.mouse.up();
+    await expect(name).toHaveValue("Unsaved");
+  }
+  if (info.project.use.hasTouch) await page.touchscreen.tap(4, 160);
+  else await page.mouse.click(4, 160);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(settings).toBeFocused();
+});
+
 test("deck redraws preserve the selected slot, filter and replacement control", async ({
   page,
 }) => {
