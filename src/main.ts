@@ -458,11 +458,20 @@ const modeNames: Record<Mode, string> = {
 };
 // Setting src starts a request even if the native SVG hides the image in
 // the same frame. Keep the fallback while artwork is pending or unavailable.
-function cardPicture(id: CardId, version: number, alt: string) {
+function formArt(id: CardId, version: number, form: CardForm) {
+  return form ? `${import.meta.env.BASE_URL}assets/ui/cards/portrait-${form}-${id}.webp` : cardArt(id, version);
+}
+function cardPicture(id: CardId, version: number, alt: string, form: CardForm) {
   if (nativeCards.hasPortrait(id)) return nativeCardArt;
-  return `<img src="${cardArt(id, version)}" alt="${alt}" draggable="false"/>${nativeCardArt}`;
+  return `<img src="${formArt(id, version, form)}" alt="${alt}" draggable="false"/>${nativeCardArt}`;
 }
 type CardForm = "hero" | "evo" | "";
+function updateFormPortrait(element: HTMLElement, id: CardId, form: CardForm, version: number) {
+  element.dataset.cardForm = form;
+  if (nativeCards.hasPortrait(id)) return;
+  const fallback = element.querySelector("img");
+  if (fallback) fallback.src = formArt(id, version, form);
+}
 function equippedForm(loadout: {hero?: Hero; evolution?: Evolution}, id: CardId): CardForm {
   return loadout.hero === id ? "hero" : loadout.evolution === id ? "evo" : "";
 }
@@ -491,7 +500,7 @@ function cardLabel(id: CardId, version: number, form: CardForm, level?: number) 
 }
 const cardHTML = (id: CardId, attrs = "", extra = "", version = CURRENT_RULES, form: CardForm = "", level?: number) => {
   const c = cardsForRules(version)[id];
-  return `<button class="game-card ${c.rarity.toLowerCase()} ${extra}" data-native-card="${id}" data-card-level="${level ?? 11}" data-card-form="${form}" data-card-version="${version}" data-card-variant="${extra.includes("hand-card") ? "hand" : "deck"}" ${attrs} aria-label="${cardLabel(id, version, form, level)}"><span class="cost">${c.cost}</span>${cardPicture(id, version, c.name)}<span class="card-level">Level ${level ?? 11}</span><span class="card-name">${c.name}</span></button>`;
+  return `<button class="game-card ${c.rarity.toLowerCase()} ${extra}" data-native-card="${id}" data-card-level="${level ?? 11}" data-card-form="${form}" data-card-version="${version}" data-card-variant="${extra.includes("hand-card") ? "hand" : "deck"}" ${attrs} aria-label="${cardLabel(id, version, form, level)}"><span class="cost">${c.cost}</span>${cardPicture(id, version, c.name, form)}<span class="card-level">Level ${level ?? 11}</span><span class="card-name">${c.name}</span></button>`;
 };
 
 function lobbyIcon(key: "shop" | "cards" | "battle" | "upgrades" | "history" | "gold" | "gems") {
@@ -2328,7 +2337,7 @@ function createHandSlot(el: HTMLButtonElement, id: CardId): HandSlotCache {
   };
 }
 
-function syncHandSlot(i: number, id: CardId): HandSlotCache {
+function syncHandSlot(i: number, id: CardId, form: CardForm): HandSlotCache {
   const previous = handEl.children.item(i) as HTMLButtonElement | null;
   if (previous?.dataset.nativeCard === id &&
       previous.dataset.cardVersion === String(battle.rulesVersion)) {
@@ -2337,7 +2346,7 @@ function syncHandSlot(i: number, id: CardId): HandSlotCache {
   }
   handTemplate.innerHTML = cardHTML(
     id, `data-slot="${i}" aria-keyshortcuts="${i + 1}"`,
-    `hand-card ${selected === i ? "selected" : ""}`, battle.rulesVersion,
+    `hand-card ${selected === i ? "selected" : ""}`, battle.rulesVersion, form,
   );
   const e = handTemplate.content.firstElementChild as HTMLButtonElement;
   if (previous) previous.replaceWith(e);
@@ -2498,9 +2507,9 @@ function updateBattleUI(force = false) {
     nextForm !== uiNextForm ||
     nextMirror !== uiNextMirror
   ) {
-    if (force || next.id !== uiNextId) {
+    if (force || next.id !== uiNextId || nextForm !== uiNextForm) {
       if (nativeCards.hasPortrait(next.id)) nextCardImgEl.removeAttribute("src");
-      else setAttribute(nextCardImgEl, "src", cardArt(next.id, battle.rulesVersion));
+      else setAttribute(nextCardImgEl, "src", formArt(next.id, battle.rulesVersion, nextForm));
       setAttribute(nextCardImgEl, "alt", `Next card: ${next.name}`);
     }
     const nextCostStr = String(nextCost ?? "?");
@@ -2551,16 +2560,16 @@ function updateBattleUI(force = false) {
   let changedArt = 0;
   for (let i = 0; i < p.hand.length; i++) {
     const id = p.hand[i];
+    const form = battleForm(id);
     let slot = handSlotCache[i];
     if (force || slot?.id !== id) {
-      slot = handSlotCache[i] = syncHandSlot(i, id);
+      slot = handSlotCache[i] = syncHandSlot(i, id, form);
       changedArt |= 1 << i;
     }
     const e = slot.el;
-    const form = battleForm(id);
     const formChanged = e.dataset.cardForm !== form;
     if (formChanged) {
-      e.dataset.cardForm = form;
+      updateFormPortrait(e, id, form, battle.rulesVersion);
       changedArt |= 1 << i;
     }
     const cycle = !(screen === "replay" && replayData?.perspective === "red") && battle.evolution === id ? evo.cycles[battle.evolution] : 0;
@@ -4580,7 +4589,7 @@ function formPreview(id: CardId, preview: CardForm, notice: string) {
   return `<section class="form-preview">
     <div role="group" aria-label="Preview card form">${options.map(option => {
       const title = formName(option);
-      const src = option ? `${import.meta.env.BASE_URL}assets/ui/cards/portrait-${option}-${id}.webp` : cardArt(id);
+      const src = formArt(id, CURRENT_RULES, option);
       return `<button id="preview-${option || "base"}" data-preview-form="${option}" aria-pressed="${preview === option}" aria-label="${title}${equipped === option ? ", equipped" : ""}">
         <img src="${src}" alt="">${title}${equipped === option ? icon("check") : ""}</button>`;
     }).join("")}</div>
@@ -4638,7 +4647,7 @@ function showCard(
         : "";
     modal(
       c.name,
-      `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-card-level="${level ?? 11}" data-native-card="${id}" data-card-form="${form}" data-card-version="${version}" data-card-variant="deck">${cardPicture(id, version, c.name)}<span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${esc(c.description)}</p>${level ? "" : `<span class="level-pill">${version < CURRENT_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span>`}</div></div>${picker}${levelStats}${level ? `<div class="level-pill">${version === CURRENT_RULES ? "TOURNAMENT" : "ARCHIVED ARENA"} STATS · LEVEL 11</div>` : ""}${abilityInfo}<div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && !picker && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}${canUse ? '<button class="primary-button" id="use-card">Use card</button>' : ""}</div>` : ""}`,
+      `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-card-level="${level ?? 11}" data-native-card="${id}" data-card-form="${form}" data-card-version="${version}" data-card-variant="deck">${cardPicture(id, version, c.name, form)}<span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${esc(c.description)}</p>${level ? "" : `<span class="level-pill">${version < CURRENT_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span>`}</div></div>${picker}${levelStats}${level ? `<div class="level-pill">${version === CURRENT_RULES ? "TOURNAMENT" : "ARCHIVED ARENA"} STATS · LEVEL 11</div>` : ""}${abilityInfo}<div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && !picker && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}${canUse ? '<button class="primary-button" id="use-card">Use card</button>' : ""}</div>` : ""}`,
       "card",
       false,
       opener,
@@ -5289,7 +5298,7 @@ function syncBuilderForms(grid: HTMLElement) {
     const id = card.dataset.nativeCard as CardId;
     const form = equippedForm(profile, id);
     if (card.dataset.cardForm === form) return;
-    card.dataset.cardForm = form;
+    updateFormPortrait(card, id, form, CURRENT_RULES);
     card.setAttribute("aria-label", cardLabel(id, CURRENT_RULES, form, rankedLevel(id)));
     nativeCards.draw(card);
   };
@@ -6402,8 +6411,11 @@ document.addEventListener("pointermove", (e) => {
     const slot = handSlotCache[activeSlot];
     if (!slot || slot.id !== battle.players.blue.hand[activeSlot]) return cancelPointer();
     const version = String(battle.rulesVersion);
-    if (dragCardEl.dataset.nativeCard !== slot.id || dragCardEl.dataset.cardVersion !== version) {
-      dragCardEl.innerHTML = cardPicture(slot.id, battle.rulesVersion, "");
+    const form = battleForm(slot.id);
+    if (dragCardEl.dataset.nativeCard !== slot.id || dragCardEl.dataset.cardVersion !== version ||
+        dragCardEl.dataset.cardForm !== form) {
+      dragCardEl.innerHTML = cardPicture(slot.id, battle.rulesVersion, "", form);
+      dragCardEl.dataset.cardForm = form;
       dragCardEl.dataset.nativeCard = slot.id;
       dragCardEl.dataset.cardVersion = version;
       dragCardEl.dataset.cardVariant = "hand";
