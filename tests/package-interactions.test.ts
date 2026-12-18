@@ -95,3 +95,54 @@ it("reflects a projectile passing the Monk toward a different target", () => {
   });
   expect(unit.y).toBeCloseTo(y);
 });
+
+it("holds Golden Knight's paid dash until a target enters range and chains after landing", () => {
+  const { b, unit } = deployed("golden-knight");
+  expect(b.activateAbility("blue", "golden-knight").ok).toBe(true);
+  step(b, 4);
+  expect(unit.chain?.visited).toEqual([]);
+  b.players.red.elixir = 10;
+  for (const id of ["knight", "valkyrie"] as const) {
+    expect(b.play("red", stageCard(b, "red", id), 5, 12).ok).toBe(true);
+  }
+  const [first, second] = b.entities.filter(
+    (e) => e.team === "red" && e.kind === "troop",
+  );
+  for (const [i, v] of [first, second].entries()) {
+    v.x = unit.x + 3 + i * 2;
+    v.y = unit.y;
+    v.deploy = 0;
+    v.stun = 5;
+  }
+  const x = unit.x;
+  b.step();
+  expect(unit.x).toBeGreaterThan(x);
+  expect(unit.x - x).toBeLessThan(0.3);
+  expect(first.hp).toBe(first.maxHp);
+  for (let i = 0; i < 30 && first.hp === first.maxHp; i++) b.step();
+  expect(first.hp).toBe(first.maxHp - 335);
+  step(b, 5);
+  expect(second.hp).toBe(second.maxHp);
+  step(b, 20);
+  expect(second.hp).toBe(second.maxHp - 335);
+  expect(first.hp).toBe(first.maxHp - 335);
+});
+it("times Mighty Miner's bomb from the paid trigger and leaves it in the original lane", () => {
+  const { b, unit } = deployed("mighty-miner");
+  const x = unit.x;
+  b.activateAbility("blue", "mighty-miner");
+  step(b, 14);
+  expect(b.projectiles.some((p) => p.source === unit.id)).toBe(false);
+  b.step();
+  const bomb = b.projectiles.find((p) => p.source === unit.id)!;
+  expect(bomb).toMatchObject({
+    damage: 332,
+    duration: 1,
+    knockback: 1.8,
+    splash: 3,
+  });
+  expect(bomb.tx).toBeCloseTo(x);
+  expect(unit.x).toBeCloseTo(18 - x);
+  step(b, 31);
+  expect(b.projectiles).not.toContain(bomb);
+});

@@ -66,5 +66,35 @@
   "snowballSpeed": 800,
   "delivery": 2050,
   "skeletonDelay": 250,
-  "skeletonInterval": 400
+  "skeletonInterval": 400,
+  "golden": {
+    "DashCount": 10,
+    "DashDamage": 131,
+    "DashImmuneToDamageTime": 100,
+    "DashLandingTime": 200,
+    "DashPushBack": 2000,
+    "DashSecondaryRange": 5000,
+    "JumpSpeed": 400,
+    "range": 5000,
+    "speed": 200
+  },
+  "miner": {
+    "BaseDamage": 130,
+    "Radius": 3000,
+    "Pushback": 1800,
+    "VariableDamage2": 80,
+    "VariableDamage3": 160,
+    "VariableDamageTime1": 2000,
+    "VariableDamageTime2": 2000,
+    "HitSpeed": 400,
+    "deploy": 1000
+  },
+  "boss": {
+    "DashMinRange": 3500,
+    "DashMaxRange": 6000,
+    "DashDamage": 192,
+    "DashImmuneToDamageTime": 150,
+    "DashCooldown": 800,
+    "JumpSpeed": 500
+  }
 }

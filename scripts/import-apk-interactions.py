@@ -6,9 +6,11 @@ from lib.apk import run, require
 
 
 def extract(pack):
-    def number(file, field):
+    def number(file, field, section=None):
         data = pack.read("csv_logic/characters/" + file + ".toml")
         text = lzma.decompress(data[:9] + bytes(4) + data[9:], format=lzma.FORMAT_ALONE, memlimit=64 << 20).decode()
+        if section:
+            text = text.split("["+section+"]",1)[1].split("[",1)[0]
         matches = re.findall(r"^ *" + field + r"=(-?\d+)\s*$", text, re.M)
         require(len(matches) == 1, file + "." + field)
         return int(matches[0])
@@ -24,6 +26,17 @@ def extract(pack):
                   protection=number("monk", "AbilityStateDuration"), earthquake=number("earthquake", "SpeedMultiplier"),
                   snowballSpeed=number("snowballspell", "Speed"), delivery=number("royaldeliveryarea", "SpawnInitialDelay"),
                   skeletonDelay=number("skeleton_king", "SpawnInitialDelay"), skeletonInterval=number("skeleton_king", "SpawnTime"))
+    values["golden"] = {k:number("golden_knight",k,"CHARACTER.GoldenKnight") for k in
+                        ("DashCount","DashDamage","DashImmuneToDamageTime","DashLandingTime",
+                         "DashPushBack","DashSecondaryRange","JumpSpeed")}
+    values["golden"].update(range=number("golden_knight","DashRange"),
+                            speed=number("golden_knight","SpeedMultiplier"))
+    values["miner"] = {k:number("mighty_miner",k) for k in
+                       ("BaseDamage","Radius","Pushback","VariableDamage2","VariableDamage3",
+                        "VariableDamageTime1","VariableDamageTime2","HitSpeed")}
+    values["miner"]["deploy"] = number("mighty_miner","DeployTime","BUILDING.MightyMinerBomb")
+    values["boss"] = {k:number("boss_bandit",k) for k in
+                      ("DashMinRange","DashMaxRange","DashDamage","DashImmuneToDamageTime","DashCooldown","JumpSpeed")}
     return {"src/game/apk-interactions.json": json.dumps(values, indent=2) + "\n"}
 
 

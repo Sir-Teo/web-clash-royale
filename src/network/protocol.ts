@@ -14,7 +14,7 @@ import type {
   Team,
 } from "../game/engine";
 // A peer must understand the current card rules and snapshot fields.
-export const PEER_PROTOCOL = 53;
+export const PEER_PROTOCOL = 54;
 export type RoomPhase = "waiting" | "countdown" | "playing" | "finished";
 export interface RoomState {
   code: string;

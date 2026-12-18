@@ -67,7 +67,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -162,6 +162,8 @@ export interface Entity extends Point {
   snaredUntil?: number;
   invisibleUntil?: number;
   protectedUntil?: number;
+  chain?: { visited:number[]; target?:number; ready:number };
+  bossNextDash?:number;
   abilityUses?: number;
   battleLevel?: number;
   levelSource?: CardId;
@@ -1472,10 +1474,13 @@ export class Battle {
         break;
       case "mighty-miner":
         if (live) {
+          const bomb=interaction.miner;
+          const fuse=bomb.deploy/1000;
+          const damage=this.rulesVersion>=CHAIN_RULES?this.championDamage(actor,bomb.BaseDamage):332;
           this.projectiles.push({
             id: this.nextId++, team, x: actor.x, y: actor.y, tx: actor.x, ty: actor.y,
-            target: null, damage: 332, remaining: 1, duration: 1, splash: 3, air: true,
-            style: "giant-skeleton-bomb", stun: 0, source: actor.id, knockback: 1.8,
+            target: null, damage, remaining:fuse, duration:fuse, splash:bomb.Radius/1000, air: true,
+            style: "giant-skeleton-bomb", stun: 0, source: actor.id, knockback:bomb.Pushback/1000,
             flight: { x: actor.x, y: actor.y }, elapsed: 0, fromHeight: 0.2, toHeight: 0.2, arc: 0,
           });
         } else this.extraBlast(actor, 332, 3, 1, true);
@@ -1507,6 +1512,11 @@ export class Battle {
         break;
       }
       case "golden-knight": {
+        if (this.rulesVersion >= CHAIN_RULES) {
+          this.cancelAttack(actor);
+          actor.chain={visited:[],ready:this.tick};
+          break;
+        }
         const targets = enemies.filter(v => !v.air);
         for (let i = 0; i < 10; i++) {
           targets.sort((a, b) => dist(actor, a) - dist(actor, b) || a.id - b.id);
@@ -4610,6 +4620,10 @@ export class Battle {
         resetMovement(e);
         continue;
       }
+      if (e.chain && this.tickChain(e)) {
+        this.syncStepPosition(e,entityIdx);
+        continue;
+      }
       if (e.card === "royal-ghost" && (e.specialAt ?? 0) <= this.time && !e.pendingAttack)
         e.invisibleUntil = 1e6;
       if (e.linkUntil && e.linkUntil > this.time && e.linkAt! <= this.time) {
@@ -4805,7 +4819,7 @@ export class Battle {
       if (isBandit && e.nativeBanditTargetReset && e.banditRecovery)
         bindBanditRecovery(e.banditRecovery, target?.id, inRange);
       if (e.card === "mega-knight" || e.card === "boss-bandit" || e.card === "fisherman") {
-        if (target && !inRange && this.stepApproach(e, target)) {
+        if (target && (!inRange || (rulesVersion>=CHAIN_RULES && e.card==="boss-bandit" && e.specialTarget===target.id)) && this.stepApproach(e, target)) {
           this.syncStepPosition(e, entityIdx);
           continue;
         }
@@ -5326,8 +5340,15 @@ export class Battle {
         damage = mirrorAmount(422, e.mirrorBoost);
         this.knockback(target, e, 1.8, true);
       }
-      if (e.card === "mighty-miner" && e.combo > 5)
-        damage = mirrorAmount(e.combo > 10 ? 409 : 204, e.mirrorBoost);
+      if (e.card === "mighty-miner") {
+        const miner=interaction.miner;
+        const elapsed=(e.combo-1)*miner.HitSpeed;
+        if(this.rulesVersion>=CHAIN_RULES){
+          if(elapsed>=miner.VariableDamageTime1)
+            damage=this.championDamage(e,elapsed>=miner.VariableDamageTime1+miner.VariableDamageTime2?
+              miner.VariableDamage3:miner.VariableDamage2);
+        } else if(e.combo>5) damage = mirrorAmount(e.combo > 10 ? 409 : 204, e.mirrorBoost);
+      }
       if (e.card === "little-prince") e.interval = e.combo >= 6 ? 0.4 : e.combo >= 3 ? 0.6 : 1.2;
     }
     if (e.card === "skeleton-barrel" || e.card === "suspicious-bush" || e.card === "wall-breakers") {
@@ -6024,6 +6045,7 @@ export class Battle {
   }
   private moveToward(e: Entity, target: Entity) {
     let multiplier = e.snaredUntil && e.snaredUntil > this.time ? 0.3 : 1;
+    if (e.chain && !e.chain.visited.length) multiplier *= 1 + interaction.golden.speed / 100;
     if ((e.frenzyUntil ?? 0) > this.time) multiplier *= evo.movement / 100;
     if ((e.quakeUntil ?? 0) > this.time) multiplier *= 1 + interaction.earthquake / 100;
     if ((e.goblinCurseUntil ?? 0) > this.time) multiplier *= 0.85;
@@ -6145,11 +6167,77 @@ export class Battle {
       }
     }
   }
+  private championDamage(actor:Entity, base:number) {
+    const damage=Math.floor(base*256/100);
+    return actor.levelSource ? this.scaled(actor.team,actor.levelSource,damage) : damage;
+  }
+  // The charge waits for a target. Reacquire after each landing, since targets
+  // can die, move, cloak or become airborne while a dash is in progress.
+  private tickChain(e:Entity) {
+    const chain=e.chain!, cfg=interaction.golden;
+    if(this.tick<chain.ready)return true;
+    const eligible=(v:Entity)=>!v.air && !v.dash && !chain.visited.includes(v.id) && this.validTarget(e,v);
+    let target=this.findEntity(chain.target);
+    if(!target||!eligible(target)){
+      const radius=(chain.visited.length?cfg.DashSecondaryRange:cfg.range)/1000;
+      target=this.entities.filter(v=>eligible(v)&&dist(e,v)<=radius+v.radius)
+        .sort((a,b)=>dist(e,a)-dist(e,b)||a.id-b.id)[0];
+      if(!target){
+        if(chain.visited.length)e.chain=undefined;
+        chain.target=undefined;
+        return false;
+      }
+      this.cancelAttack(e);
+      chain.target=target.id;
+      e.invincibleUntil=this.time+cfg.DashImmuneToDamageTime/1000;
+    }
+    e.target=target.id;
+    const gap=Math.max(0,dist(e,target)-e.radius-target.radius);
+    const travel=cfg.JumpSpeed/60*STEP;
+    if(gap>0)this.displace(e,target,-Math.min(gap,travel));
+    if(gap>travel+1e-8)return true;
+    chain.visited.push(target.id);
+    chain.target=undefined;
+    chain.ready=this.tick+Math.ceil(cfg.DashLandingTime/(STEP*1000));
+    const damage=this.championDamage(e,cfg.DashDamage);
+    this.hitFrom(e,target,damage);
+    this.emit("hit",e.team,target.x,target.y,e.card,damage);
+    this.emitImpactAudio(e,damage);
+    if(e.team==="blue")this.mastery?.add(e.card,"HitAnythingWithCharge");
+    if(target.hp>0)this.knockback(target,e,cfg.DashPushBack/1000);
+    if(target.kind!=="troop"||chain.visited.length>=cfg.DashCount){
+      e.chain=undefined;
+      e.cooldown=cfg.DashLandingTime/1000;
+    }
+    return true;
+  }
+
   // Resolve the hook or dash at contact after its windup and travel time.
   private stepApproach(e: Entity, target: Entity) {
     const hook = e.card === "fisherman";
     const leap = e.card === "mega-knight";
     const distance = dist(e, target);
+    if(!hook&&!leap&&this.rulesVersion>=CHAIN_RULES){
+      const cfg=interaction.boss;
+      if(e.specialTarget!==target.id){
+        if((e.bossNextDash??0)>this.time||distance<cfg.DashMinRange/1000||distance>cfg.DashMaxRange/1000)return false;
+        e.specialTarget=target.id;
+        e.invincibleUntil=this.time+cfg.DashImmuneToDamageTime/1000;
+        resetMovement(e);
+      }
+      const travel=cfg.JumpSpeed/60*STEP;
+      const gap=Math.max(0,distance-e.radius-target.radius);
+      this.displace(e,target,-Math.min(gap,travel));
+      if(gap>travel+1e-8)return true;
+      e.specialTarget=undefined;
+      e.bossNextDash=this.time+cfg.DashCooldown/1000;
+      const damage=this.championDamage(e,cfg.DashDamage);
+      this.hitFrom(e,target,damage);
+      this.emit("hit",e.team,target.x,target.y,e.card,damage);
+      if(e.team==="blue")this.mastery?.add(e.card,"HitAnythingWithCharge");
+      e.cooldown=e.interval;
+      return true;
+    }
     if (e.specialTarget !== target.id) {
       if (distance < 3.5 || distance > (hook ? 7 : leap ? 5 : 6)) return false;
       e.specialTarget = target.id;
