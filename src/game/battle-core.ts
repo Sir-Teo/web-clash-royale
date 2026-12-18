@@ -1,3 +1,4 @@
+import { powerRatio, validLevels, type DeckLevels } from "./battle-levels";
 import { heroes, isHero, type Hero } from "./heroes";
 import { firstForms, evo, isEvolution, type Evolution } from "./evolutions";
 import {cook,towers,tickDaggers,isTowerTroop,type TowerTroop} from "./tower-troops";
@@ -65,6 +66,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
+  LEVEL_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -462,6 +464,7 @@ type ReplayVersions<Previous extends number[] = []> =
     : ReplayVersions<[...Previous, Previous["length"]]>;
 
 export interface Replay {
+  levels?: DeckLevels;
   hero?: Hero;
   evolution?: Evolution;
   towerTroop?: TowerTroop;
@@ -493,6 +496,7 @@ export interface PlayResult {
 }
 
 export interface EngineOptions {
+  levels?: DeckLevels;
   hero?: Hero;
   evolution?: Evolution;
   towerTroop?: TowerTroop;
@@ -1070,6 +1074,8 @@ export function projectileHitHeight(e?: Pick<Entity, "card" | "air" | "kind">, v
 export class Battle {
   readonly seed: number;
   mode: Mode;
+  readonly levels?: DeckLevels;
+  private readonly averageLevel: number;
   readonly hero?: Hero;
   readonly evolution?: Evolution;
   readonly towerTroop?: TowerTroop;
@@ -1213,6 +1219,13 @@ export class Battle {
       throw new Error("Card unavailable in this replay version.");
     if (!validDeck(this.deck) || !validDeck(this.enemyDeck))
       throw new Error("A deck must contain eight unique valid cards.");
+    const levels = r ? r.levels : options.levels;
+    if(levels !== undefined) {
+      if(this.rulesVersion<LEVEL_RULES || !validLevels(levels,this.deck))
+        throw new Error("Invalid deck levels.");
+      this.levels=Object.freeze({...levels});
+    }
+    this.averageLevel = levels ? Math.round(this.deck.reduce((sum,id)=>sum+levels[id]!,0)/8) : 11;
     this.ai = !r && (options.ai ?? true);
     this.replayActions = r?.actions ?? null;
     this.replayDuration = r?.duration;
@@ -1253,6 +1266,14 @@ export class Battle {
     const time = this.time;
     return Math.max(0, (time >= REGULATION_SECONDS ? this.timeline.end : REGULATION_SECONDS) - time);
   }
+  battleLevel(team:Team,id:CardId|"tower") {
+    if (!this.levels) return 11;
+    return team==="blue" && id!=="tower" ? this.levels[id]??this.averageLevel : this.averageLevel;
+  }
+  private scaled(team: Team,id: CardId|"tower",amount:number) {
+    if(!this.levels || !amount) return amount;
+    return Math.max(1,Math.round(amount*powerRatio(id,this.battleLevel(team,id))));
+  }
   private makeTower(
     team: Team,
     x: number,
@@ -1266,6 +1287,10 @@ export class Battle {
     const tower = createTowerEntity(
       this.nextId++, team, x, y, profile, king ? KING_PROFILE_META : PRINCESS_PROFILE_META, king, lane,
     );
+    if (this.levels) {
+      tower.hp=tower.maxHp=this.scaled(team,"tower",tower.hp);
+      tower.damage=this.scaled(team,"tower",tower.damage);
+    }
     if (equipped) {
       tower.towerTroop = equipped;
       if (equipped === "duchess") tower.daggers = towers.duchess.charges;
@@ -1740,7 +1765,7 @@ export class Battle {
           this.projectiles.push({
             ...origin, id: this.nextId++, team, tx:x, ty:y, target:null, source:0,
             speed, duration, remaining:duration, elapsed:0, flight:{...origin},
-            damage:mirrorAmount(c.damage,boosted), towerDamage:mirrorAmount(45,boosted),
+            damage:this.scaled(team,id,mirrorAmount(c.damage,boosted)), towerDamage:this.scaled(team,id,mirrorAmount(45,boosted)),
             splash:c.radius!, air:true, style:id, stun:0, slow:3, knockback:evolved?0:1.8,
             ...(evolved && {evolved:true as const}),
             fromHeight:2.4, toHeight:0.25, arc:4,
@@ -1868,6 +1893,11 @@ export class Battle {
       }
       const waves = appendDirectShots(this.projectiles, this.nextId, c, team, { x, y }, this.rulesVersion, boosted);
       for (let i = 0; i < waves; i++) this.audioProjectiles.set(this.nextId++, id);
+      if(this.levels) for(let i=this.projectiles.length-waves;i<this.projectiles.length;i++) {
+        const shot=this.projectiles[i];
+        shot.damage=this.scaled(team,id,shot.damage);
+        if(shot.towerDamage) shot.towerDamage=this.scaled(team,id,shot.towerDamage);
+      }
       if(evolved && id==="zap") {
         const zap=this.projectiles.at(-1)!;
         this.projectiles.push({...zap,id:this.nextId++,splash:zap.splash+0.5,delay:1.45,flight:{x,y}});
@@ -1919,6 +1949,7 @@ export class Battle {
             squadSlot: unitId === "three-musketeers" ? index : undefined,
           },
         );
+        if(this.levels) this.scaleBody(deployed,id);
         if (team === "blue" && this.hero === played) deployed.hero=this.hero;
         if (evolved) {
           deployed.evolved = true;
@@ -1954,6 +1985,12 @@ export class Battle {
       }
     }
     return { ok: true, reason: "" };
+  }
+  private scaleBody(e:Entity,card:CardId) {
+    e.hp=e.maxHp=this.scaled(e.team,card,e.maxHp);
+    e.damage=this.scaled(e.team,card,e.damage);
+    if(e.shield) e.shield=e.maxShield=this.scaled(e.team,card,e.shield);
+    if(e.lifetime) e.decayStep=e.maxHp/e.lifetime*STEP;
   }
   private spawnChild(parent: Entity, id: CardId, x: number, y: number, audio: boolean, deploy: number) {
     return this.spawn(id, parent.team, x, y, audio, deploy, {
@@ -2650,7 +2687,7 @@ export class Battle {
         if (tower) damage = 10;
         if (e.kind === "troop") e.goblinCurseUntil = this.time + 1;
       }
-      this.hurt(e, mirrorAmount(damage, area.mirrorBoost), false, id === "earthquake");
+      this.hurt(e, this.scaled(area.team,id,mirrorAmount(damage, area.mirrorBoost)), false, id === "earthquake");
       if (e.hp <= 0) continue;
       if (id === "vines") {
         if (e.air || e.groundedUntil !== undefined) {
@@ -2851,7 +2888,7 @@ export class Battle {
           );
           if (target) {
             struck.push(target.id);
-            const damage = lightningDamage(target, area.nativeStrikes, area.mirrorBoost);
+            const damage = this.scaled(area.team,"lightning",lightningDamage(target, area.nativeStrikes, area.mirrorBoost));
             this.hurt(target, damage);
             if (target.hp > 0 && !target.dash) {
               target.stun = Math.max(target.stun, lightning.stunDuration);
@@ -2913,7 +2950,7 @@ export class Battle {
             }
             if (damage) this.hurt(entity, vortex
               ? entity.kind === "tower" ? evo.windTower : evo.windDamage
-              : tornadoDamage(entity, area));
+              : this.scaled(area.team,"tornado",tornadoDamage(entity, area)));
           }
         }
         continue;
@@ -2935,7 +2972,7 @@ export class Battle {
               distLt(entity.x, entity.y, area.x, area.y, area.radius + entity.radius)
             ) {
               area.struck.push(entity.id);
-              if (area.nativeStrikes) this.hurt(entity, freezeDamage(entity, area.mirrorBoost), false, true);
+              if (area.nativeStrikes) this.hurt(entity, this.scaled(area.team,"freeze",freezeDamage(entity, area.mirrorBoost)), false, true);
             }
           }
         }
@@ -3038,7 +3075,7 @@ export class Battle {
       const hits = advancePoison(entity, this.#poisonLevels);
       for (let i = 0; i < hits && entity.hp > 0; i++) {
         const damage = poisonTickDamage(entity, status.source !== undefined, this.#poisonLevels[i]);
-        this.hurt(entity, damage, false, !!entity.nativeRetainedPoison, !!entity.nativeBanditDash);
+        this.hurt(entity, this.scaled(entity.team==="red"?"blue":"red","poison",damage), false, !!entity.nativeRetainedPoison, !!entity.nativeBanditDash);
       }
     }
   }
@@ -5627,8 +5664,9 @@ export class Battle {
         if (style === "miner-travel") {
           if (p.remaining <= 1e-8) {
             hasExpired = true;
-            this.spawn("miner", p.team, p.tx, p.ty, true,
+            const minerBody=this.spawn("miner", p.team, p.tx, p.ty, true,
               deploymentTime("miner", this.rulesVersion), { boosted: p.mirrorBoost });
+            if(this.levels) this.scaleBody(minerBody,"miner");
             this.emit("deploy", p.team, p.tx, p.ty, "miner");
           }
           continue;
@@ -5748,6 +5786,7 @@ export class Battle {
               const point = formation[i];
               const child = this.spawn(goblinBarrel.spawnCard as CardId, p.team, point.x, point.y,
                 true, deploy, { laneHintX: p.tx, boosted: p.mirrorBoost });
+              if(this.levels) this.scaleBody(child,"goblin-barrel");
               if(p.decoy) child.hp=child.maxHp=1;
               if (this.rulesVersion >= APK_CARD_RULES) child.barrelGoblin = true;
               if (this.rulesVersion >= 29) {
@@ -6359,6 +6398,7 @@ export class Battle {
     return {
       rulesFamily: "origin",
       version: this.rulesVersion,
+      ...(this.levels ? {levels:{...this.levels}} : {}),
       ...(this.hero ? {hero:this.hero} : {}),
       ...(this.evolution ? {evolution:this.evolution} : {}),
       ...(this.towerTroop ? {towerTroop:this.towerTroop} : {}),

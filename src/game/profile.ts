@@ -1,7 +1,8 @@
+import {validLevels} from "./battle-levels";
 import { isHero, type Hero } from "./heroes";
 import { firstForms, isEvolution, type Evolution } from "./evolutions";
 import { isTowerTroop, type TowerTroop } from "./tower-troops";
-import { FORM_RULES, HERO_RULES, EVOLUTION_RULES, SUPPORT_RULES } from "./match-pacing";
+import { LEVEL_RULES, FORM_RULES, HERO_RULES, EVOLUTION_RULES, SUPPORT_RULES } from "./match-pacing";
 import {
   type Inventory,
   validInventory,
@@ -53,6 +54,7 @@ export interface RecordEntry {
 }
 export interface Profile {
   inventory?: Inventory;
+  useLevels?: boolean;
   hero?: Hero;
   evolution?: Evolution;
   towerTroop?: TowerTroop;
@@ -83,6 +85,7 @@ export const HISTORY_LIMIT = 10;
 const base = (): Profile => ({
   version: 1,
   inventory: undefined,
+  useLevels: undefined,
   hero: undefined,
   evolution: undefined,
   towerTroop: undefined,
@@ -202,6 +205,7 @@ export function validRecordEntry(value: unknown): value is RecordEntry {
     Number.isInteger(r.replay?.version) &&
     r.replay.version >= 1 &&
     r.replay.version <= CURRENT_RULES &&
+    (r.replay.levels === undefined || (r.replay.version>=LEVEL_RULES && validLevels(r.replay.levels,r.replay.deck))) &&
     (r.replay.hero === undefined || (r.replay.version >= HERO_RULES && isHero(r.replay.hero) && r.replay.hero !== r.replay.evolution)) &&
     (r.replay.evolution === undefined ||
       (r.replay.version >= EVOLUTION_RULES && isEvolution(r.replay.evolution) && (r.replay.version>=FORM_RULES || firstForms.includes(r.replay.evolution)))) &&
@@ -356,6 +360,8 @@ function decodeProfile(value: unknown, recover = false): Profile | null {
       p.chestCursor = saved.chestCursor;
     else if (!recover) return null;
   }
+  if (typeof saved.useLevels === "boolean") p.useLevels = saved.useLevels;
+  else if (saved.useLevels !== undefined && !recover) return null;
   if (saved.hero !== undefined) {
     if (isHero(saved.hero) && saved.hero !== saved.evolution) p.hero = saved.hero;
     else if (!recover) return null;
@@ -601,6 +607,7 @@ export function openChest(p: Profile, index: number) {
 }
 
 export type InventoryAction =
+  | {type:"levels"; enabled:boolean}
   | { type: "hero"; id?: Hero }
   | { type: "evolution"; id?: Evolution }
   | { type: "tower"; id: TowerTroop }
@@ -616,7 +623,10 @@ export function updateInventory(p: Profile, action: InventoryAction) {
     inventory: p.inventory ? structuredClone(p.inventory) : undefined,
   };
   let receipt: string | null = null;
-  if (action.type === "hero") {
+  if(action.type==="levels") {
+    next.useLevels=action.enabled;
+    receipt=action.enabled?"Collection levels enabled":"Tournament levels enabled";
+  } else if (action.type === "hero") {
     if (action.id !== undefined && !isHero(action.id)) return null;
     next.hero = action.id;
     if (next.evolution === action.id) next.evolution = undefined;

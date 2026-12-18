@@ -1,3 +1,4 @@
+import {deckLevels} from "./game/battle-levels";
 import {heroes, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
@@ -1110,7 +1111,9 @@ function showInventory(receipt = "", selected?: CardId) {
  <div class="bag-balances"><b>${fmt(profile.gold)} gold</b><b>${fmt(bag.gems)} gems</b><b>${fmt(bag.prestige)} prestige</b></div>
  <button class="secondary-button" id="inventory-back">Trophy Road</button>
  ${receipt ? `<p role="status" class="road-receipt">${esc(receipt)}</p>` : ""}
- <p>Collection levels are saved here. Arena battles use tournament level 11. Win three ranked matches with a card to bank 1,000 gold once.</p>
+ <button class="secondary-button" id="level-toggle" aria-pressed="${!!profile.useLevels}">Ranked levels · ${profile.useLevels?"Collection":"Tournament (11)"}</button>
+ <p>Tap to switch. Collection levels scale your main units and spells. Towers and the AI use your average deck level. Practice, Training and friendlies stay at 11.</p>
+ <p>Win three ranked matches with a card to bank 1,000 gold once.</p>
  ${list(bag.wild) ? `<p>Wild cards · ${list(bag.wild)}</p>` : ""}
  ${list(bag.shards) ? `<p>Evolution shards · ${list(bag.shards, true)}</p>` : ""}
  ${bag.tower.Princess ? `<p>Tower Princess · ${fmt(bag.tower.Princess)} copies</p>` : ""}
@@ -1130,6 +1133,7 @@ function showInventory(receipt = "", selected?: CardId) {
     false,
     wallet,
   );
+  $("#level-toggle").onclick=()=>showInventory(spend({type:"levels",enabled:!profile.useLevels}));
   $("#inventory-back").onclick = () => showRoad();
   const search = $<HTMLInputElement>("#upgrade-search");
   search.oninput = () => {
@@ -1148,7 +1152,7 @@ function showInventory(receipt = "", selected?: CardId) {
      <h3>Level ${u.level} → ${u.level + 1}</h3>
      <p>${fmt(u.cost)} gold · ${fmt(Math.min(u.required, u.owned))} copies${u.wild ? " · " + u.wild + " " + u.rarity + " Wild Cards" : ""}</p>
      ${u.gems ? `<p>Spend ${fmt(u.gems)} gems for the missing ${u.missing} copies.</p>` : ""}
-     <p>Earn ${fmt(u.prestige)} prestige. Battle level stays at 11.</p>
+     <p>Earn ${fmt(u.prestige)} prestige. ${profile.useLevels?"Applies in your next ranked battle.":"Tournament battles stay at level 11."}</p>
      <button class="primary-button" id="confirm-upgrade">Confirm upgrade</button>
      <button class="secondary-button" id="cancel-upgrade">Cancel</button></section>`,
         "confirm-upgrade",
@@ -1523,6 +1527,8 @@ function startBattle(
       soloOpponent(seed, mode, previousSoloOpponent(profile.history)));
   battle = new Battle({
     showPayments: true,
+    levels: !online && !practiceMatch && mode !== "training" && profile.useLevels
+      ? deckLevels(profile.deck,profile.inventory?.levels??{}) : undefined,
     hero: online || practiceMatch?.openingSeed !== undefined ? undefined : profile.hero,
     evolution: !online && practiceMatch?.openingSeed === undefined && profile.evolution &&
       (practiceMatch || mode === "training" || (profile.inventory?.shards[profile.evolution] ?? 0) >= 6)
@@ -1816,7 +1822,7 @@ function updateBattleUI(force = false) {
     const e = slot.el;
     const cycle = battle.evolution === id ? evo.cycles[battle.evolution] : 0;
     const charge = p.evolutionCharge ?? 0;
-    const badge = battle.hero === id ? "★" : !cycle ? "" : charge >= cycle ? "◆" : charge + "/" + cycle;
+    const badge = battle.hero === id ? "★" : !cycle ? (battle.levels ? "Lv "+battle.battleLevel("blue",id) : "") : charge >= cycle ? "◆" : charge + "/" + cycle;
     if (badge) setAttribute(e, "data-cycle", badge);
     else if (e.hasAttribute("data-cycle")) e.removeAttribute("data-cycle");
     const cost = battle.cardCost("blue", id);

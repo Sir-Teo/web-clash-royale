@@ -74,3 +74,33 @@ test("a Hero fires from the match controls", async ({ page }) => {
   await expect(button).toHaveCount(0);
   expect((await state()).hand).toEqual(before.hand);
 });
+
+test("collection level battles preserve the deck and expose saved levels", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const key = "browser-royale.profile.v1";
+    if (!localStorage.getItem(key))
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          version: 1,
+          seenTutorial: true,
+          music: false,
+          sound: false,
+        }),
+      );
+  });
+  await page.goto("/");
+  await page.locator("#open-road").click();
+  await page.locator("#open-inventory").click();
+  await page.locator("#level-toggle").click();
+  await expect(page.locator("#level-toggle")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.reload();
+  await page.locator("#battle-button").click();
+  await waitForOpening(page);
+  await expect(page.locator('#hand [data-cycle^="Lv "]')).toHaveCount(4);
+});

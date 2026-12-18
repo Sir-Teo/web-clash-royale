@@ -40,8 +40,9 @@ def extract(pack):
             rarity = row["Name"]
             if rarity == "Experimental":
                 break
-            upgrades[rarity] = dict(first=1 + int(row["RelativeLevel"]), steps=[])
+            upgrades[rarity] = dict(first=1 + int(row["RelativeLevel"]), steps=[], power=[100])
         if int(row["UpgradeCost"] or 0):
+            upgrades[rarity]["power"].append(int(row["PowerLevelMultiplier"]))
             upgrades[rarity]["steps"].append([int(row[k]) for k in
                                                ("UpgradeMaterialCount", "UpgradeCost", "UpgradePrestige", "GemCostPerCard100000th")])
     chests = {x["Name"]: x for x in rows("treasure_chests") if x["Name"]}

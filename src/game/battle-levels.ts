@@ -1,0 +1,47 @@
+import data from "./apk-collection.json" with { type: "json" };
+import { CARD_MAP, type CardId } from "./cards";
+import { isPlayableCard } from "./playable-cards";
+
+export type DeckLevels = Partial<Record<CardId, number>>;
+export function validLevels(
+  levels: unknown,
+  deck: unknown,
+): levels is DeckLevels {
+  return (
+    Array.isArray(deck) &&
+    deck.length === 8 &&
+    !!levels &&
+    typeof levels === "object" &&
+    !Array.isArray(levels) &&
+    Object.keys(levels).length === 8 &&
+    deck.every((id) => {
+      if (!isPlayableCard(id) || !Object.hasOwn(levels, id)) return false;
+      const table = data.upgrades[CARD_MAP[id].rarity];
+      const level = (levels as DeckLevels)[id];
+      return (
+        typeof level === "number" &&
+        Number.isInteger(level) &&
+        level >= table.first &&
+        level < table.first + table.power.length
+      );
+    })
+  );
+}
+export function deckLevels(
+  deck: CardId[],
+  upgrades: Record<string, number>,
+): DeckLevels {
+  return Object.fromEntries(
+    deck.map((id) => [
+      id,
+      data.upgrades[CARD_MAP[id].rarity].first + (upgrades[id] ?? 0),
+    ]),
+  );
+}
+export function powerRatio(id: CardId | "tower", level: number) {
+  const table = data.upgrades[id === "tower" ? "Common" : CARD_MAP[id].rarity];
+  return (
+    table.power[Math.max(0, level - table.first)] /
+    table.power[11 - table.first]
+  );
+}
