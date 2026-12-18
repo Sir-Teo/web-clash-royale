@@ -47,6 +47,22 @@
     ],
     "sha256": "a7553b0cbe9b7751cc9ce3b7eb532bcee4f1d21d7dad94bd7650ea5a39407d2a"
   },
+  "trophy": {
+    "library": "sc/ui.sc",
+    "clip": "UI_icon_trophy",
+    "sheets": [
+      4
+    ],
+    "sha256": "7d91036ac56644a5cf723285b4b19b0c4c52d6d3b14722621d2d1848498fe7e8"
+  },
+  "crown": {
+    "library": "sc/ui.sc",
+    "clip": "icon_crowns",
+    "sheets": [
+      4
+    ],
+    "sha256": "66cd1f7a955d2b40a5f16628d8210459da9f9e49d93428e19b8a4528181e9e0a"
+  },
   "gems": {
     "library": "sc/ui.sc",
     "clip": "icon_gems",

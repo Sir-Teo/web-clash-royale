@@ -1,4 +1,4 @@
-"""Render the pinned lobby navigation and balance icons at phone and desktop scale."""
+"""Render the pinned navigation, balance and battle result icons at phone and desktop scale."""
 import json
 import runpy
 import subprocess
@@ -14,6 +14,8 @@ clips = {
     "upgrades": "icon_mastery",
     "history": "icon_menu_royaltv",
     "gold": "icon_gold",
+    "trophy": "UI_icon_trophy",
+    "crown": "icon_crowns",
     "gems": "icon_gems",
 }
 
@@ -36,6 +38,10 @@ def extract(pack):
         files["public/assets/ui/lobby/" + key + ".webp"] = data
         index[key] = dict(library=library, clip=clip, sheets=sheets, sha256=sha256(data).hexdigest())
     files["reference/client/apk-lobby.json"] = json.dumps(index, indent=2) + "\n"
+    labels = {row[0]: row[1] for row in fields["rows"](pack, "csv_client/texts.csv") if len(row) > 1}
+    keys = ("VICTORY", "DEFEAT", "DRAW", "BUTTON_PLAY_AGAIN", "TROPHIES", "GOLD")
+    files["src/ui/apk-result-text.json"] = json.dumps(
+        {key: labels["TID_" + key] for key in keys}, indent=2) + "\n"
     return files
 
 
