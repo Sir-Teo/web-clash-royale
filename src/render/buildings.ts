@@ -168,7 +168,7 @@ export class BuildingLibrary {
   make(id: string, team: Team, collector = false): BuildingSprite | null {
     let asset = this.assets.get(id === "princess" ? "king" : id);
     if (!asset) return null;
-    const skinned = collector && team === "blue" && !!this.collector && (id === "king" || id === "princess");
+    const skinned = collector && !!this.collector && (id === "king" || id === "princess");
     if (skinned) asset = this.collector!;
     if (id === "princess") {
       const slot = skinned ? "collectorPrincess" : "princessAsset";

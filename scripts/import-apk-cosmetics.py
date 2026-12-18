@@ -56,7 +56,8 @@ def extract(pack):
     # Replace only the shell polygons. Keep the original King, turret,
     # activation tracks and Tower Princess independently animated.
     shapes = {}
-    for key,clip in [(157,"kingtower_blue"),(3,"princesstower_blue"),(1,"princesstower_blue_top")]:
+    for key,clip in [(157,"kingtower_blue"),(3,"princesstower_blue"),(1,"princesstower_blue_top"),
+                     (156,"kingtower_red"),(2,"princesstower_red"),(0,"princesstower_red_top")]:
         parts = sc["animation"](pack.read(file),w,h,None,still=clip)
         shapes[key] = []
         for shape,(a,b,c,d,tx,ty),color in parts:

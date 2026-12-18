@@ -28,6 +28,7 @@ test("the ladder field follows trophy progress and Training Camp has its own fie
   await page.locator('[data-mode="training"]').click();
   await page.locator("#battle-button").click();
   await expect(canvas).toHaveAttribute("data-battlefield", "0");
+  await expect(page.locator(".arena-heading h1")).toHaveText("Training Camp");
   await page.evaluate(
     (floor) => sessionStorage.setItem("floor", String(floor)),
     arenas.at(-1)!.floor,

@@ -1267,7 +1267,18 @@ function showInventory(receipt = "", selected?: CardId) {
   if (selected && !receipt)
     $(`[data-upgrade="${selected}"]`).scrollIntoView({ block: "center" });
 }
+function refreshBattlefieldHeading() {
+  const id = screen === "lobby" || !battle
+    ? arenaAt(profile.trophies).number
+    : battle.battlefield ?? (battle.mode === "training" ? 0 : 1);
+  const name = id ? arenas[id - 1].name : "Training Camp";
+  setText($(".arena-heading .eyebrow"), id ? `ARENA ${id}` : "TRAINING");
+  const heading = $(".arena-heading h1");
+  setText(heading, name);
+  heading.classList.toggle("long-arena-name", name.length > 14);
+}
 function refreshProfile() {
+  refreshBattlefieldHeading();
   refreshSaveStatus();
   const banner = $(".player-card");
   const layers = bannerLayers();
@@ -1277,10 +1288,6 @@ function refreshProfile() {
   const next = arenas[current.number];
   if (milestone.dataset.arena !== String(current.number)) {
     milestone.dataset.arena = String(current.number);
-    setText($(".arena-heading .eyebrow"), `ARENA ${current.number}`);
-    const heading = $(".arena-heading h1");
-    setText(heading, current.name);
-    heading.classList.toggle("long-arena-name", current.name.length > 14);
     $(".stadium-tile image").setAttribute(
       "href",
       `${import.meta.env.BASE_URL}assets/ladder/arena${current.number}.png`,
@@ -1655,6 +1662,7 @@ function startBattle(
     think: !online ? aiThink : undefined,
     seed,
   });
+  refreshBattlefieldHeading();
   // Daily challenges have a fixed opening and track complete attempts.
   practiceRewind =
     practiceMatch && practiceMatch.openingSeed === undefined
@@ -2625,6 +2633,7 @@ function playReplay(
   ));
   prepareReplay(timeline);
   battle = replayTimeline.display(replay.perspective);
+  refreshBattlefieldHeading();
   arena.setBattle(battle);
   preloadBattleEffects();
   arena.showPlacement(null, null);

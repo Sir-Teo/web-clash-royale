@@ -583,7 +583,7 @@ export class Arena {
       if (!v) continue;
       let shouldReplace = false;
       if (e.kind === "tower") {
-        if (e.team === "blue" && b.collectorSkin && this.buildings.collectorReady &&
+        if (b.collectorSkin && e.team === (b.nativeArmyViewMirrored ? "red" : "blue") && this.buildings.collectorReady &&
             v.building?.asset.materials.length === 1)
           shouldReplace = true;
         else if (!v.building && this.buildings.assets.has("king"))
@@ -1982,7 +1982,11 @@ export class Arena {
         if (
           e.kind === "tower" &&
           (buildingSprite =
-            this.buildings.make(e.king ? "king" : "princess", e.team, b.collectorSkin) ??
+            this.buildings.make(
+              e.king ? "king" : "princess",
+              e.team,
+              b.collectorSkin && e.team === (b.nativeArmyViewMirrored ? "red" : "blue"),
+            ) ??
             undefined)
         ) {
           object = new T.Group();
@@ -2145,6 +2149,8 @@ export class Arena {
           const label = document.createElement("div");
           label.className = `tower-health ${e.team}`;
           label.dataset.entityId = String(e.id);
+          if (buildingSprite?.asset.materials.length === 2)
+            label.dataset.skin = "1057";
           label.innerHTML = "<span></span><i><b></b></i>";
           this.labels.append(label);
           v.label = label;

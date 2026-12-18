@@ -45,12 +45,10 @@ test("equip and remove collection banners and show the collector skin in combat"
   await pick("Chronos1020").click();
   await expect(pick("Chronos1020")).toHaveAttribute("aria-pressed", "false");
   await pick("Chronos1024").click();
-  await page
-    .locator(".collector-styles")
-    .screenshot({
-      path: info.outputPath("styles.png"),
-      animations: "disabled",
-    });
+  await page.locator(".collector-styles").screenshot({
+    path: info.outputPath("styles.png"),
+    animations: "disabled",
+  });
   await page.reload();
   await expect(page.locator(".player-card")).toHaveCSS(
     "background-image",
@@ -67,4 +65,60 @@ test("equip and remove collection banners and show the collector skin in combat"
   await page.waitForFunction(() => (window as any).__arena.state.time > 1);
   await page.screenshot({ path: info.outputPath("skin.png") });
   expect(errors).toEqual([]);
+});
+
+test("the recorded battlefield and tower owner survive switching sides", async ({
+  page,
+}) => {
+  const { Battle } = await import("../../src/game/engine");
+  const b = new Battle({
+    seed: 8,
+    ai: false,
+    battlefield: 2,
+    collectorSkin: true,
+  });
+  for (let i = 0; i < 900; i++) b.step();
+  await page.addInitScript(
+    (replay) =>
+      localStorage.setItem(
+        "browser-royale.profile.v1",
+        JSON.stringify({
+          version: 1,
+          seenTutorial: true,
+          music: false,
+          sound: false,
+          history: [
+            {
+              id: 42,
+              date: "2026-10-24T12:00:00.000Z",
+              mode: replay.mode,
+              winner: "red",
+              crowns: [0, 3],
+              opponentType: "ai",
+              opponent: "Trainer",
+              replay,
+            },
+          ],
+        }),
+      ),
+    b.exportReplay(),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "Battle log", exact: true }).click();
+  await page.locator("[data-replay]").click();
+  await page.locator("#replay-play").click();
+  for (const team of ["blue", "red", "blue"]) {
+    await expect(
+      page.locator(`.tower-health.${team}[data-skin="1057"]`),
+    ).toHaveCount(3);
+    await expect(page.locator('.tower-health[data-skin="1057"]')).toHaveCount(
+      3,
+    );
+    await expect(page.locator("#arena-canvas canvas").first()).toHaveAttribute(
+      "data-battlefield",
+      "2",
+    );
+    await expect(page.locator(".arena-heading h1")).toHaveText("Bone Pit");
+    await page.locator("#replay-side").click();
+  }
 });
