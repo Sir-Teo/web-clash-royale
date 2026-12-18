@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const cards = '[data-nav="cards"]';
 const detail = '[data-collection="goblin-demolisher"]';
@@ -22,6 +22,19 @@ const windows = [
   ["#friend-button"],
   ["#share-deck"],
 ];
+
+async function openWindow(page: Page, path: string[]) {
+  // A click can finish while the collection still owns the last focusable button.
+  for (const selector of path) {
+    await page.locator(selector).click();
+    if (selector === detail)
+      await expect(page.locator(".card-detail")).toBeVisible();
+    if (selector === "#try-card-practice")
+      await expect(page.locator(".card-trial")).toBeVisible();
+    if (selector === "#use-card")
+      await expect(page.locator(".swap-preview")).toBeVisible();
+  }
+}
 
 test("lobby dialogs keep their controls reachable across phone, tablet and desktop sizes", async ({
   page,
@@ -57,13 +70,7 @@ test("lobby dialogs keep their controls reachable across phone, tablet and deskt
   }
   for (const path of windows) {
     await page.setViewportSize(desktop);
-    for (const selector of path) {
-      await page.locator(selector).click();
-      if (selector === detail)
-        await expect(page.locator(".card-detail")).toBeVisible();
-      if (selector === "#try-card-practice")
-        await expect(page.locator(".card-trial")).toBeVisible();
-    }
+    await openWindow(page, path);
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await expect(dialog).toHaveAccessibleName(/\S/);
@@ -215,7 +222,7 @@ test("rotation keeps the focused action reachable across lobby windows", async (
   const dialog = page.getByRole("dialog");
   for (const path of windows) {
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const selector of path) await page.locator(selector).click();
+    await openWindow(page, path);
     const action = dialog
       .locator(
         "button:enabled:visible, input:enabled:visible, textarea:enabled:visible, select:enabled:visible, a[href]:visible",
