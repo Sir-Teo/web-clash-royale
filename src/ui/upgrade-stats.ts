@@ -62,7 +62,7 @@ export function heroDetails(id: Hero, version: number = CURRENT_RULES) {
 
 // Show per-body values, and per-wave spell hits. All members of a mixed
 // squad use the purchased card's rarity curve.
-export function upgradeStats(id: CardId, level: number, hero: boolean) {
+export function collectionStats(id: CardId, level: number, hero: boolean): Values {
   const rows: Values = [];
   function body(member: CardId, prefix = "") {
     const card = CARD_MAP[member];
@@ -71,12 +71,12 @@ export function upgradeStats(id: CardId, level: number, hero: boolean) {
   }
   const shot = directShot(id);
   if (id === "mirror")
-    return [{label: "Copied level", before:copyLevel(level), after:copyLevel(level+1)}];
+    return [["Copied level",copyLevel(level)]];
   if (shot) {
     const suffix = id === "arrows" ? " per wave" : "";
     rows.push(["Damage" + suffix, shot.damage], ["Tower damage" + suffix, shot.towerDamage]);
   } else if (id === "clone") {
-    return [{label: "Clone level", before:level, after:level+1}];
+    return [["Clone level",level]];
   } else if (id === "log" || id === "rage") {
     rows.push(["Damage", CARD_MAP[id].damage], ["Tower damage", id === "log" ? logTowerDamage : bottle.towerDamage]);
   } else if (id === "lightning" || id === "freeze") {
@@ -103,7 +103,13 @@ export function upgradeStats(id: CardId, level: number, hero: boolean) {
   if (id === "royal-delivery") body("royal-recruits","Recruit · ");
   if (isExtraSpell(id) && id !== "void") rows.push(["Damage per hit", CARD_MAP[id].damage]);
   if (hero && isHero(id)) rows.push(...heroAmounts(id));
-  return rows.map(([label, amount]) => ({
-    label, before: levelAmount(id, level, amount), after: levelAmount(id, level + 1, amount),
+  return rows.filter(([, amount]) => amount > 0)
+    .map(([label, amount]) => [label, levelAmount(id, level, amount)]);
+}
+
+export function upgradeStats(id: CardId, level: number, hero: boolean) {
+  const next = collectionStats(id, level + 1, hero);
+  return collectionStats(id, level, hero).map(([label, before], index) => ({
+    label, before, after: next[index][1],
   })).filter(row => row.after > row.before);
 }

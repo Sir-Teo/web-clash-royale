@@ -126,7 +126,16 @@ test("collection level battles preserve the deck and expose saved levels", async
     "aria-pressed",
     "true",
   );
+  const knight = page.locator('#deck-preview [data-native-card="knight"]');
+  await expect(knight).toHaveAttribute("data-card-level", "1");
   await page.reload();
+  await expect(knight).toHaveAccessibleName(/level 1$/);
+  await knight.click();
+  await expect(page.locator(".detail-art")).toHaveAttribute("data-card-level", "1");
+  await expect(page.locator(".ranked-stats")).toContainText("Ranked · Level 1");
+  await expect(page.locator(".ranked-stats dd")).toHaveText(["690", "79"]);
+  await expect(page.locator(".level-pill")).toContainText("TOURNAMENT STATS · LEVEL 11");
+  await page.locator(".close-modal").click();
   await page.locator("#battle-button").click();
   await waitForOpening(page);
   await expect(page.locator('#hand [data-cycle^="Lv "]')).toHaveCount(4);

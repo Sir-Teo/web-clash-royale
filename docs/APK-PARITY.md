@@ -23,7 +23,7 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 
 ### Collection upgrade previews
 
-The confirmation shows stat increases for all 124 cards, the gold and gem cost, any Wild Cards consumed and the balances remaining after purchase. Cancel returns to the filtered list. The [preview tests](../tests/upgrade-stats.test.ts) check every rarity step. The [combat tests](../tests/upgrade-combat.test.ts) compare copied units, delayed barrel spawns and individual Arrows waves at levels 7, 12 and 17. Reduced Crown damage on mirrored spells can involve an additional rounding step. Card inspection still uses the level 11 reference sheet.
+With collection levels enabled, the lobby, builder and collection grid use saved levels. Inspection shows ranked values separately from tournament stats. The confirmation shows stat increases for all 124 cards, the gold and gem cost, any Wild Cards consumed and the balances remaining after purchase. Cancel returns to the filtered list. The [preview tests](../tests/upgrade-stats.test.ts) check every rarity step. The [combat tests](../tests/upgrade-combat.test.ts) compare copied units, delayed barrel spawns and individual Arrows waves at levels 7, 12 and 17. Reduced Crown damage on mirrored spells can involve an additional rounding step. Card inspection still uses the level 11 reference sheet.
 
 ### Hero combat
 

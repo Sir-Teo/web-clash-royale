@@ -2,7 +2,7 @@ import { it, expect } from "vitest";
 import { CARDS, STARTER_DECK } from "../src/game/cards";
 import { deckLevels } from "../src/game/battle-levels";
 import { Battle } from "../src/game/engine";
-import { heroDetails, upgradeStats } from "../src/ui/upgrade-stats";
+import { collectionStats, heroDetails, upgradeStats } from "../src/ui/upgrade-stats";
 import { stageCard } from "./fixtures/hand";
 import config from "../src/game/apk-collection.json" with { type: "json" };
 
@@ -11,6 +11,9 @@ it("shows only stat increases attainable on the rarity curve", () => {
   for (const c of CARDS) {
     const {first,steps} = config.upgrades[c.rarity];
     if(!upgradeStats(c.id,first,false).length) noStats.push(c.id);
+    const maxStats = collectionStats(c.id,first+steps.length,true);
+    expect(maxStats.length,c.id).toBeGreaterThan(0);
+    expect(maxStats.every(([,value])=>Number.isInteger(value) && value>0),c.id).toBe(true);
     for(let i=0; i<steps.length;i++) {
       const changes = upgradeStats(c.id,first+i,true);
       expect(changes.every(row=>row.before>0 && row.after>row.before && Number.isInteger(row.after)),c.id).toBe(true);

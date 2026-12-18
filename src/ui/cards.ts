@@ -227,12 +227,13 @@ export class NativeCards {
     const card = cards[id];
     const form = element.dataset.cardForm;
     const artKey = form ? `${form}-${id}` : card.portrait ?? id;
+    const level = element.dataset.cardLevel ?? "11";
     const cost = element.dataset.cardCost ?? String(card.cost);
     const mirrorCard = element.dataset.mirrorCard as CardId | undefined;
     const reflectedArt = mirrorCard ? cards[mirrorCard]?.portrait ?? mirrorCard : "";
-    const signature = `${artKey}:${card.name}:${clip}:${frame}:${cost}:${reflectedArt}`;
+    const signature = `${artKey}:${card.name}:${clip}:${frame}:${level}:${cost}:${reflectedArt}`;
     if (this.signatures.get(host) === signature) return;
-    const staticKey = `${artKey}:${card.name}:${variant}:${cost}:${reflectedArt}`;
+    const staticKey = `${artKey}:${card.name}:${variant}:${level}:${cost}:${reflectedArt}`;
     let saved = this.staticViews.get(host);
     const cached =
       clip !== "reveal" && saved?.key === staticKey
@@ -259,6 +260,7 @@ export class NativeCards {
     cardOverrides["card/elixar_count/count"] = cost;
     cardOverrides.count = cost;
     cardOverrides.card_name = card.name;
+    cardOverrides.card_level = "Level " + level;
     const viewBox =
       variant === "cost"
         ? "-25 -27 50 54"

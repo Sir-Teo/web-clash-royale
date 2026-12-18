@@ -1585,6 +1585,17 @@ kbd {
   color: #a9bdd3;
   margin: 16px 0;
 }
+.ranked-stats {
+  background:#143e54;
+  border:1px solid #4b91aa;
+  border-radius:10px;
+  padding:12px;
+  margin:12px 0;
+}
+.ranked-stats strong {font:12px var(--display);color:#ace9ff}
+.ranked-stats dl {margin:6px 0 0}
+.ranked-stats dl div {display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.ranked-stats dd {margin:0;font-weight:bold;font-variant-numeric:tabular-nums}
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

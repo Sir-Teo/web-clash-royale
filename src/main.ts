@@ -2,7 +2,7 @@ import { lessons, lessonOptions } from "./game/training";
 import {Draft,formats,type Format} from "./game/draft";
 import { HERO_COMBAT_RULES } from "./game/match-pacing";
 import { playChestOpening } from "./ui/chest-opening";
-import { upgradeStats, heroDetails } from "./ui/upgrade-stats";
+import { collectionStats, upgradeStats, heroDetails } from "./ui/upgrade-stats";
 import {deckLevels} from "./game/battle-levels";
 import {heroes, heroStats, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution, type Evolution} from "./game/evolutions";
@@ -468,10 +468,13 @@ function battleForm(id: CardId): CardForm {
   if (battle.hero === id) return "hero";
   return battle.evolution === id && (battle.players.blue.evolutionCharge ?? 0) >= evo.cycles[battle.evolution] ? "evo" : "";
 }
-const cardHTML = (id: CardId, attrs = "", extra = "", version = CURRENT_RULES, form: CardForm = "") => {
+function rankedLevel(id: CardId) {
+  return profile.useLevels ? deckLevels([id], profile.inventory?.levels ?? {})[id] : undefined;
+}
+const cardHTML = (id: CardId, attrs = "", extra = "", version = CURRENT_RULES, form: CardForm = "", level?: number) => {
   const c = cardsForRules(version)[id];
   const costLabel = id === "mirror" ? "variable elixir cost" : `${c.cost} elixir`;
-  return `<button class="game-card ${c.rarity.toLowerCase()} ${extra}" data-native-card="${id}" data-card-form="${form}" data-card-version="${version}" data-card-variant="${extra.includes("hand-card") ? "hand" : "deck"}" ${attrs} aria-label="${c.name}, ${form === "hero" ? "Hero, " : form ? "Evolution, " : ""}${costLabel}"><span class="cost">${c.cost}</span>${cardPicture(id, version, c.name)}<span class="card-level">Level 11</span><span class="card-name">${c.name}</span></button>`;
+  return `<button class="game-card ${c.rarity.toLowerCase()} ${extra}" data-native-card="${id}" data-card-level="${level ?? 11}" data-card-form="${form}" data-card-version="${version}" data-card-variant="${extra.includes("hand-card") ? "hand" : "deck"}" ${attrs} aria-label="${c.name}, ${form === "hero" ? "Hero, " : form ? "Evolution, " : ""}${costLabel}${level ? ", level " + level : ""}"><span class="cost">${c.cost}</span>${cardPicture(id, version, c.name)}<span class="card-level">Level ${level ?? 11}</span><span class="card-name">${c.name}</span></button>`;
 };
 
 $("#app").innerHTML = `
@@ -1546,11 +1549,11 @@ function refreshDeck() {
   });
   setText(tabs.querySelector("span")!, deckName);
   const preview = $("#deck-preview");
-  const deckKey = [profile.hero, profile.evolution, ...profile.deck].join(",");
+  const deckKey = [profile.hero, profile.evolution, ...profile.deck, ...profile.deck.map(rankedLevel)].join(",");
   if (preview.dataset.deckCards !== deckKey) {
     preview.dataset.deckCards = deckKey;
     preview.innerHTML = profile.deck
-      .map((id) => cardHTML(id, `data-card-info="${id}"`, "", CURRENT_RULES, equippedForm(profile,id)))
+      .map((id) => cardHTML(id, `data-card-info="${id}"`, "", CURRENT_RULES, equippedForm(profile,id), rankedLevel(id)))
       .join("");
     preview
       .querySelectorAll<HTMLButtonElement>("[data-card-info]")
@@ -1559,6 +1562,7 @@ function refreshDeck() {
           showCard(e.dataset.cardInfo as CardId, undefined, undefined, {
             opener: e,
             form: equippedForm(profile,e.dataset.cardInfo as CardId),
+            level: rankedLevel(e.dataset.cardInfo as CardId),
           });
       });
     nativeCards.hydrate(preview);
@@ -4166,12 +4170,14 @@ function showCard(
   {
     version = CURRENT_RULES,
     form = "",
+    level,
     allowPracticeTrial = false,
     opener,
     afterRender,
   }: {
     version?: number;
     form?: CardForm;
+    level?: number;
     allowPracticeTrial?: boolean;
     opener?: HTMLElement;
     afterRender?: () => void;
@@ -4182,6 +4188,9 @@ function showCard(
   ) => {
     const c = cardsForRules(version)[id];
     const details = resolveDetails(id, version);
+    const ranked = level ? collectionStats(id, level, form === "hero") : [];
+    const levelStats = level ? `<section class="ranked-stats"><strong>Ranked · Level ${level}</strong><dl>${ranked.map(([label, value]) =>
+      `<div><dt>${esc(label)}</dt><dd>${fmt(value)}</dd></div>`).join("")}</dl></section>` : "";
     const abilityInfo = form === "hero" && isHero(id)
       ? `<div class="ability-info"><strong>${abilityIcon(id)}${esc(heroes[id].name)}</strong><span>Hero · ${heroes[id].cost} elixir</span><p>${esc(heroes[id].description)}</p>${version >= HERO_COMBAT_RULES ? heroDetails(id, version).map(row => `<span class="hero-detail">${esc(row)}</span>`).join("") : ""}</div>`
       : form === "evo" && isEvolution(id)
@@ -4196,7 +4205,7 @@ function showCard(
         : "";
     modal(
       c.name,
-      `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-native-card="${id}" data-card-form="${form}" data-card-version="${version}" data-card-variant="deck">${cardPicture(id, version, c.name)}<span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${esc(c.description)}</p><span class="level-pill">${version < CURRENT_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span></div></div>${abilityInfo}<div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}</div>` : ""}`,
+      `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-card-level="${level ?? 11}" data-native-card="${id}" data-card-form="${form}" data-card-version="${version}" data-card-variant="deck">${cardPicture(id, version, c.name)}<span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${esc(c.description)}</p>${level ? "" : `<span class="level-pill">${version < CURRENT_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span>`}</div></div>${levelStats}${level ? '<div class="level-pill">TOURNAMENT STATS · LEVEL 11</div>' : ""}${abilityInfo}<div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}</div>` : ""}`,
       "card",
       false,
       opener,
@@ -4397,7 +4406,7 @@ function renderDeckBuilder(opener?: HTMLElement) {
         id,
         `data-edit-slot="${i}" aria-pressed="${editSlot === i}" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight" aria-describedby="deck-slot-${i}${storageAvailable ? "" : " deck-order-save"}"`,
         editSlot === i ? "selected" : "",
-        CURRENT_RULES, equippedForm(profile,id),
+        CURRENT_RULES, equippedForm(profile,id), rankedLevel(id),
       ),
     )
     .join("");
@@ -4741,6 +4750,7 @@ function renderCollection() {
       if (editSlot < 0) {
         showCard(id, returnToModal(e, grid), "Back to collection", {
           allowPracticeTrial: true,
+          level: rankedLevel(id),
           form: equippedForm(profile,id),
         });
         return;
@@ -4783,7 +4793,7 @@ function renderCollection() {
           c.id,
           `data-collection="${c.id}" aria-describedby="builder-hint"`,
           profile.deck.includes(c.id) ? "in-deck" : "",
-          CURRENT_RULES, equippedForm(profile,c.id),
+          CURRENT_RULES, equippedForm(profile,c.id), rankedLevel(c.id),
         ) +
         `<span class="collection-card-label">${c.name}${profile.deck.includes(c.id) ? " <b>IN DECK</b>" : ""}</span>`;
       rows.set(c.id, row);
