@@ -1611,14 +1611,72 @@ function showShop(opener = wallet, receipt = "", purchasedSlot?: number) {
 }
 
 const wildArt = (rarity: string) => `${import.meta.env.BASE_URL}assets/ui/cards/wild-${rarity.toLowerCase()}.png`;
+function rewardPortrait(s: ChestStack) {
+  if (s.kind === "crystals") return crystalArt;
+  if (s.kind === "wild") return wildArt(s.id);
+  if (s.kind === "tower") return towerPortrait(s.id);
+  return cardArt(s.id);
+}
+function towerPortrait(id: TowerTroop) {
+  return `${import.meta.env.BASE_URL}assets/ui/cards/portrait-tower-${id}.webp`;
+}
 function chestStackHTML(s: ChestStack) {
-  const src = s.kind === "crystals" ? crystalArt : s.kind === "wild" ? wildArt(s.id) : s.kind === "tower"
-    ? `${import.meta.env.BASE_URL}assets/ui/cards/portrait-tower-${s.id}.webp` : cardArt(s.id);
-  const content = `<img src="${src}" alt=""><b>×${fmt(s.count)}</b><small>${esc(s.name)}</small>`;
-  const tile = s.kind === "card"
-    ? `<button aria-label="Inspect ${esc(s.name)}, ×${fmt(s.count)}">${content}</button>`
-    : `<div>${content}</div>`;
-  return `<li data-reward-kind="${s.kind}" data-reward-id="${s.id}">${tile}</li>`;
+  const wide = s.name.split(" ").some(word => word.length >= 9);
+  return `<li data-reward-kind="${s.kind}" data-reward-id="${s.id}"${wide ? ' class="wide-label"' : ""}>
+    <button aria-haspopup="dialog" aria-label="Inspect ${esc(s.name)}, ×${fmt(s.count)}">
+      <img src="${rewardPortrait(s)}" alt=""><b>×${fmt(s.count)}</b><small>${esc(s.name)}</small>
+    </button></li>`;
+}
+
+function inspectChestStack(stack: ChestStack, button: HTMLButtonElement) {
+  const back = returnToModal(button);
+  const bag = profile.inventory ?? emptyInventory();
+  const received = (total: number) => `<div class="received-balance">
+    <strong>+${fmt(stack.count)} received</strong>
+    <span>${fmt(total - stack.count)} → ${fmt(total)}</span></div>`;
+  const copies = (level: number, owned: number, required: number) =>
+    `<div class="received-copies">Collection Lv. ${level} · ${fmt(owned)} / ${fmt(required)} copies
+       <progress aria-label="Copies for Level ${level + 1}" value="${Math.min(owned, required)}" max="${required}"></progress></div>`;
+  if (stack.kind === "card") {
+    const { level, owned, required } = upgradeInfo(bag, stack.id);
+    const total = bag.copies[stack.id] ?? 0;
+    showCard(stack.id, back, "Back to rewards", {
+      level: rankedLevel(stack.id),
+      form: equippedForm(profile, stack.id),
+      afterRender: () => {
+        $("#card-back").setAttribute("data-dismiss-back", "");
+        $(".card-detail").insertAdjacentHTML("afterend", `<section class="received-card" aria-label="Chest reward">
+          ${received(total)}${copies(level, owned, required)}</section>`);
+      },
+    });
+    return;
+  }
+  let body: string;
+  if (stack.kind === "wild") {
+    body = `${received(bag.wild[stack.id])}
+      <p>${stack.id} Wild Cards cover missing copies when you upgrade ${stack.id} cards. The game uses them before gems. Check the cost before confirming.</p>`;
+  } else if (stack.kind === "tower") {
+    const tower = towers[stack.id];
+    const { level, owned, required } = towerUpgradeInfo(bag, stack.id);
+    const stats = (lv: number) => `${fmt(levelAmount("tower",lv,tower.hp))} HP · ${fmt(levelAmount("tower",lv,tower.damage))} damage`;
+    body = `${received(owned)}${copies(level, owned, required)}
+      <p>${esc(tower.description)}</p>
+      <div class="received-stats"><span>Level ${level} · ${stats(level)}</span>
+      <span>Level ${level + 1} · ${stats(level + 1)}</span>
+      <span>${tower.range} tiles · ${tower.interval}s per hit</span></div>`;
+  } else {
+    body = `${received(bag.crystals ?? 0)}
+      <p>These max-level copies converted to Crystals.</p>
+      <ul class="received-sources">${stack.sources.map(source => {
+        const card = source.kind === "card" ? CARD_MAP[source.id] : towers[source.id];
+        const art = source.kind === "card" ? cardArt(source.id) : towerPortrait(source.id);
+        return `<li><img src="${art}" alt=""><span>${esc(card.name)}<small>${fmt(source.copies)} × ${fmt(source.crystals / source.copies)} each</small></span><b>+${fmt(source.crystals)}</b></li>`;
+      }).join("")}</ul>`;
+  }
+  modal(esc(stack.name), `<section class="received-detail">
+    <img class="received-art" src="${rewardPortrait(stack)}" alt="">${body}</section>
+    <div class="card-detail-footer"><button class="secondary-button" id="stack-back" data-dismiss-back>${icon("arrow-left")} Back to rewards</button></div>`, "reward-detail");
+  $("#stack-back").onclick = back;
 }
 
 function showTowers(receipt="",pending?:TowerTroop,backToBuilder?:()=>void){
@@ -2349,9 +2407,10 @@ function claimChest(index: number, quote?: ChestQuote) {
     if (stack.kind === "crystals") crystals += stack.count;
     else count += stack.count;
   }
-  const summary = count ? `<span>${icon("layers-2")}<b>+${fmt(count)}</b><small>${count===1?"Card":"Cards"}</small></span>`
-    : crystals ? `<span><img src="${crystalArt}" alt=""><b>+${fmt(crystals)}</b><small>Crystals</small></span>`
-    : `<span>${icon("crown")}<b>Well played!</b><small>Reward claimed</small></span>`;
+  const cardSummary = count ? `<span>${icon("layers-2")}<b>+${fmt(count)}</b><small>${count===1?"Card":"Cards"}</small></span>` : "";
+  const crystalSummary = crystals ? `<span><img src="${crystalArt}" alt=""><b>+${fmt(crystals)}</b><small>Crystals</small></span>` : "";
+  const summary = cardSummary + crystalSummary ||
+    `<span>${icon("crown")}<b>Well played!</b><small>Reward claimed</small></span>`;
   const wallet = reward.gold ? `${fmt(reward.gold)} to wallet · ` : "";
   const message = reward.banked ? `${wallet}${fmt(reward.banked)} gold sent to your bank.` : "Added to your wallet.";
   const items = reward.stacks.length ? `<ul class="chest-cards" aria-label="${crystals ? "Rewards received" : "Cards received"}">
@@ -2370,13 +2429,8 @@ function claimChest(index: number, quote?: ChestQuote) {
     returnTarget,
   );
   document.querySelectorAll(".chest-cards li").forEach((tile, i) => {
-    const stack = reward.stacks[i];
-    if (stack.kind !== "card") return;
     const button = tile.querySelector("button")!;
-    button.onclick = () => showCard(stack.id, returnToModal(button), "Back to rewards", {
-      level: rankedLevel(stack.id),
-      afterRender: () => $("#card-back").setAttribute("data-dismiss-back", ""),
-    });
+    button.onclick = () => inspectChestStack(reward.stacks[i], button);
   });
   void playChestOpening(reward.type, $<HTMLImageElement>(".reward-chest"), reduceArenaMotion);
   $("#claim-done").onclick = closeModal;
