@@ -4093,6 +4093,27 @@ body.in-replay {
   );
   pointer-events: none;
 }
+.placement-feedback[data-cost] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px 3px 4px;
+}
+.placement-feedback[data-cost]::before {
+  content: attr(data-cost);
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 22px;
+  border-radius: 65% 65% 65% 10%;
+  background: linear-gradient(135deg, #ee9dff, #aa23cc 70%);
+  border: 1px solid #facbff;
+  color: white;
+  font: 13px var(--display);
+  text-shadow: 0 2px #68247e;
+  box-shadow: 0 1px 2px #0008;
+}
 .placement-feedback.invalid {
   border-color: #ff97a3;
   color: #ffe7eb;

@@ -3006,6 +3006,7 @@ function refreshPlacement() {
     place.ok && affordable,
     !place.ok ? place.reason : !affordable ? `You need ${cost} elixir` : "",
     mirrorBoost(id, battle.rulesVersion),
+    cost,
   );
 }
 function playDropError(unaffordable = false) {

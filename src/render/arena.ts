@@ -275,6 +275,7 @@ export class Arena {
     valid: boolean;
     reason: string;
     boosted: boolean;
+    cost: number | null;
   } | null = null;
   private lastEvent = 0;
   private battle: Battle | null = null;
@@ -498,11 +499,11 @@ export class Arena {
     if (id === "heal" || id === "furnace" || id === "hero-balloon-drop") this.upgradeProjectileArt(id);
     const placement = this.placement;
     if (!placement?.point || !this.deployment.object.visible) return;
-    const { card, point, valid, reason, boosted } = placement;
+    const { card, point, valid, reason, boosted, cost } = placement;
     if (id !== card && card !== "goblin-gang" &&
         id !== troopSpriteId(card, true) && id !== troopSpriteId(card)) return;
     this.deployment.clear();
-    this.showPlacement(card, point, valid, reason, boosted);
+    this.showPlacement(card, point, valid, reason, boosted, cost);
   };
   private trimInactiveArt() {
     // Limit spare base-level RGBA textures between matches. Never release
@@ -1785,11 +1786,12 @@ export class Arena {
     valid = true,
     reason = "",
     boosted = false,
+    cost: number | null = null,
   ) {
     // The HUD repeatedly hides an already absent preview while paused or idle.
     if (!id && !this.placement) return;
     this.requestFrame();
-    this.placement = id ? { card: id, point, valid, reason, boosted } : null;
+    this.placement = id ? { card: id, point, valid, reason, boosted, cost } : null;
     this.block.visible = !!id;
     this.riverBlock.visible = placementTerritory(id, true).river;
     this.cursor.visible = !!id && !!point;
@@ -1828,6 +1830,12 @@ export class Arena {
     if (card.kind !== "spell") this.deployment.show(id, point, valid, previewVersion, this.battle?.nativeArmyViewMirrored, yBounds);
     else this.deployment.object.visible = false;
     this.placementFeedback.classList.toggle("invalid", !valid);
+    // Use the quoted hand cost, including Mirror and variable-cost cards.
+    const amount = valid && cost !== null ? String(cost) : undefined;
+    if (this.placementFeedback.dataset.cost !== amount) {
+      if (amount === undefined) delete this.placementFeedback.dataset.cost;
+      else this.placementFeedback.dataset.cost = amount;
+    }
     const level = this.battle?.levels
       ? boosted ? copyLevel(this.battle.battleLevel("blue","mirror")) : this.battle.battleLevel("blue",id)
       : boosted ? copiedLevel : baseLevel;

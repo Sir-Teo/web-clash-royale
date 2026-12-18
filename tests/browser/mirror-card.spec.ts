@@ -112,6 +112,7 @@ test("Mirror shows its changing cost and repeats a troop on desktop and phone", 
   await page.mouse.move(point.x, point.y);
   await expect(floating).toBeHidden();
   await expect(feedback).toContainText("Level 12");
+  await expect(feedback).toHaveAttribute("data-cost", "2");
   await page.mouse.move(box.x + box.width / 2, page.viewportSize()!.height - 4);
   await expect(floating).toBeVisible();
   await expect(feedback).toBeHidden();
