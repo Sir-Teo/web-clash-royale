@@ -35,7 +35,12 @@ combat = {
     "turret": ("BUILDING.MusketeerTurret", "Hitpoints HitSpeed Range LifeTime AttacksAir"),
     "shot": ("EXT.MusketeerTurret_Projectile", "Damage"),
     "turretDeploy": ("PROJECTILE.MusketeerTurret_KnockBack", "Damage Radius Pushback"),
-    "cadet": ("CHARACTER.SkeletonTrooper", "Hitpoints HitSpeed Range Speed Damage CrownTowerDamagePercent"),
+    "cadet": ("CHARACTER.SkeletonTrooper", "Hitpoints HitSpeed Range Speed Damage CrownTowerDamagePercent CollisionRadius SightRange LoadTime"),
+    "dropRange": ("SHAPE.BalloonHero_Skeletrooper_Range_Shape", "Radius"),
+    "dropShot": ("PROJECTILE.BalloonHero_Skeletrooper_Projectile", "Speed SpawnCharacterDeployTime Homing"),
+    "dropMuzzle": ("ACTION.BalloonHero_Skeletrooper_Spawner", "ProjectileStartOffset StartPositionZOffset"),
+    "dropRamp": ("ACTION.BalloonHero_Skeletrooper_Speed_Up_Interval", "StartCounterAt Interval"),
+    "dropFallback": ("ACTION.BalloonHero_Failsafe_Spawn_Delayer", "StartCounterAt"),
     "landing": ("AEO.SkeletonTrooper_Landing_AEO.Damage", "BaseDamage TowerDamage"),
     "landingArea": ("AEO.SkeletonTrooper_Landing_AEO", "Radius"),
     "walker": ("CHARACTER.DarkPrinceHero_Walking", "Hitpoints HitSpeed Range Speed Damage DamageSpecial"),
@@ -108,6 +113,12 @@ def extract(pack):
         require((w,h) == (197,250), "Unexpected Hero card dimensions")
         files["public/assets/ui/cards/portrait-hero-"+key+".webp"] = face
         unit = read(path.replace("_spell.toml",".toml"))
+        if key == "balloon":
+            require("TargetFilter='default_targets_no_towers_no_flying'" in unit
+                    and "DeflectBehaviour='NoDeflect'" in unit and "RefundUntilDelivered=true" in unit
+                    and "SubActionsDelay=[0,0,0,50,0]" in unit and "Delays=[50]" in unit
+                    and "SpeedOverride='logX10000(max(5, BalloonHero_Skeletrooper_Speed_Rampup - 1)) / 80'" in unit
+                    and "BalloonHero_Skeletrooper_Speed_Rampup + 2" in unit, "Review Balloon drop")
         if key == "ice-wizard":
             require("FilterIfNotBuffed=['IceWizardHeroCold','IceWizardHeroSlow']" in unit
                     and "FilterIfNotBuffedConditions=['CreatedByChecker']" in unit
@@ -197,6 +208,9 @@ def extract(pack):
                                          closeRange=int(re.search(r"target_in_range\((\d+)\)",unit)[1]))
         for name, (source, keys) in combat.items():
             block = re.search(r"\[" + re.escape(source) + r"\]([^\[]+)", unit)
+            if name == "cadet":
+                # The client health-bar array occurs before CollisionRadius.
+                block = re.search(r"\[CHARACTER\.SkeletonTrooper\](.*?)(?=\n +\[)",unit,re.S)
             if block:
                 require(name not in stats, "Duplicate Hero combat source: "+source)
                 values = dict(re.findall(r"^ +(\w+)=(-?\d+|true|false)$", block[1], re.M))

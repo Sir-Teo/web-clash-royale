@@ -491,7 +491,7 @@ export class Arena {
   private readonly upgradeArt = (id: string) => {
     if (this.destroyed) return;
     this.upgradeFallbackVisuals();
-    if (id === "heal" || id === "furnace") this.upgradeProjectileArt(id);
+    if (id === "heal" || id === "furnace" || id === "hero-balloon-drop") this.upgradeProjectileArt(id);
     const placement = this.placement;
     if (!placement?.point || !this.deployment.object.visible) return;
     const { card, point, valid, reason, boosted } = placement;
@@ -563,7 +563,7 @@ export class Arena {
   }
   // Loading can finish while an opening cast or a replay is paused. Drop
   // only placeholders that the next render can rebuild from the loaded art.
-  private upgradeProjectileArt(unit?: "heal" | "furnace") {
+  private upgradeProjectileArt(unit?: "heal" | "furnace" | "hero-balloon-drop") {
     if (!this.battle || !this.shots.size) return;
     let changed = false;
     for (const p of this.battle.projectiles) {
@@ -1505,7 +1505,7 @@ export class Arena {
       visible: shot.object.visible,
       position: shot.object.position.toArray(),
       sprites: shot.unitShot ? [{
-        name: shot.unitShot.asset.data.clips["blue-projectile-1"].source,
+        name: shot.unitShot.asset.data.clips["blue-projectile-1"]?.source ?? shot.unitShot.asset.data.textures[0].file,
         frame: shot.unitShot.lastFrame,
       }] : shot.sprites.map((sprite) => ({
         name: sprite.name,
@@ -3011,7 +3011,7 @@ export class Arena {
       }
     }
     if (v.sprite) {
-      if (e.evolved || e.hero || e.card === "dark-prince" || e.card === "guards" || e.card === "broken-cannon") {
+      if (e.evolved || e.hero || e.heroAppearance || e.card === "dark-prince" || e.card === "guards" || e.card === "broken-cannon") {
         const source = this.sprites.sourceFor(e);
         if (v.sprite.asset !== this.sprites.assets.get(source)) {
           const next = this.sprites.make(source);

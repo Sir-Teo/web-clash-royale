@@ -1,3 +1,4 @@
+import { facing, selectClip } from "./animation";
 import { spriteGeometry, type AnimatedSprite, type SpriteLibrary } from "./sprites";
 import * as T from "three";
 import type { Entity, Projectile } from "../game/engine";
@@ -133,7 +134,7 @@ export function makeProjectile(
 ): ProjectileVisual {
   const object = new T.Group(),
     sprites: EffectSprite[] = [];
-  if (p.style === "heal" || p.style === "furnace") {
+  if (p.style === "heal" || p.style === "furnace" || p.style === "hero-balloon-drop") {
     const unitShot = units?.make(p.style);
     if (unitShot) {
       object.add(unitShot.mesh);
@@ -202,8 +203,8 @@ export function updateProjectile(
   const arc = p.arc ?? (p.source === 0 ? 7 : 1.5);
   v.object.position.set(
     x,
-    T.MathUtils.lerp(fromHeight, toHeight, progress) +
-      Math.sin(progress * Math.PI) * arc,
+    p.dropHeight ?? (T.MathUtils.lerp(fromHeight, toHeight, progress) +
+      Math.sin(progress * Math.PI) * arc),
     z,
   );
   if (
@@ -227,7 +228,10 @@ export function updateProjectile(
   const angle = Math.atan2(tmpTangent.y, tmpTangent.x);
   if (v.unitShot) {
     const sprite = v.unitShot;
-    const { frames, fps } = sprite.asset.data.clips["blue-projectile-1"];
+    const drop = p.dropHeight !== undefined;
+    const face = drop ? facing(tx-p.x,ty-p.y) : undefined;
+    const { frames, fps } = face ? selectClip(sprite.asset.data.clips,p.team,"idle",face.direction)
+      : sprite.asset.data.clips["blue-projectile-1"];
     const directional = p.style === "heal";
     const index = directional
       ? Math.round(((angle / (2 * Math.PI) + 1) % 1) * frames.length) % frames.length
@@ -238,7 +242,8 @@ export function updateProjectile(
       sprite.lastFrame = frame;
     }
     sprite.mesh.quaternion.copy(cq);
-    if (!directional) sprite.mesh.rotateZ(angle);
+    if (face) sprite.mesh.scale.x = face.flip ? -1 : 1;
+    else if (!directional) sprite.mesh.rotateZ(angle);
     return;
   }
   const sprites = v.sprites;

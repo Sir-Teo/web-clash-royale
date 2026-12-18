@@ -422,6 +422,18 @@
     "data": "2dc0bfdd9ca9bc85cee465ed049308d62d80e4a1a99e8967e79c701fee6ac11e",
     "atlas": "39e3248ec5538ca034fbd5c76829abc80bcd278ec4498452e566598da369c226"
   },
+  "hero-balloon-drop": {
+    "inputs": {
+      "sc3d/characters/hero/hero_balloon/model/hero_balloon_skydiver_lod1_rig.glb": "32762708a1aa6475ac2b7077ee892aef8fbd552f3972c90721d87d75e85b90ac",
+      "sc3d/characters/hero/hero_balloon/animation/hero_balloon_skydiver_glide_loop.glb": "89f8c371dd9d06a5268db4b33184ab86450964572559e380a8e231299c6f336a",
+      "sc3d/characters/hero/hero_balloon/animation/hero_balloon_skydiver_deploy.glb": "c1f8d06fb4948ad732c307c454ff57864c8a534cf822ba4d7f0bee9eeadbc9a8",
+      "sc3d/characters/hero/hero_balloon/animation/hero_balloon_skydiver_attack.glb": "a4a5f2deef7a5ef454b4e8e3a621813d9247f380371414b03b1edbe5b3f81b05",
+      "sc3d/characters/hero/hero_balloon/material/hero_balloon_skeleton_diff.sctx": "fd69deba954990bc5fe08ad612deca22d4469c55ccc8be383fda84252b834aba",
+      "sc3d/characters/hero/hero_balloon/material/hero_balloon_skeleton_spec.sctx": "6380ca9f712891e1820cebd474ee4ae770459be58c71b258ac45a4e381bde60c"
+    },
+    "data": "101995937172f808a2b2ba0cb63619cd35008c585c4394d3ded9675d5f6f4b2d",
+    "atlas": "a1a28b80b8a2b45a22c4d6384b94da1aa7f0b7758fcd67c634fdd2a72f6a6b0d"
+  },
   "hero-balloon-skydiver": {
     "inputs": {
       "sc3d/characters/hero/hero_balloon/model/hero_balloon_skydiver_lod1_rig.glb": "32762708a1aa6475ac2b7077ee892aef8fbd552f3972c90721d87d75e85b90ac",

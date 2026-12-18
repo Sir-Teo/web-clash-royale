@@ -42,6 +42,7 @@ tracks = {
     "goblins-totem": ("goblins_totem", "totem_idle", "totem_idle", "totem_activate"),
     "ice-wizard-snowman": ("icewizard_snowman", "snowman_idle", "snowman_idle", "snowman_idle"),
     "musketeer-turret": ("musketeer_turret", "idle", "idle", "idle"),
+    "balloon-drop": ("balloon_skydiver", "skydiver_glide_loop", "skydiver_deploy", "skydiver_attack"),
     "balloon-skydiver": ("balloon_skydiver", "skydiver_idle", "skydiver_walk", "skydiver_attack"),
     "tombstone-skeleton": ("tombstone_skeleton", "skeleton_basicidle", "skeleton_walk", "skeleton_attack"),
     "berserker-bear": ("berserker_bear", "bear_idle", "bear_walk", "bear_attack01"),

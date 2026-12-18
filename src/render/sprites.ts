@@ -32,7 +32,7 @@ export const SPRITE_BLENDS = [0, 3, 4, 8] as const;
 export type TowerSprite = `tower-${import("../game/tower-troops").TowerTroop}`;
 type EvolutionSprite = `evo-${CardId}` | "evo-wizard-shield" | "evo-skeleton-army-shield";
 export const heroVariants = {
-  balloon: ["balloon-skydiver"],
+  balloon: ["balloon-skydiver","balloon-drop"],
   giant: ["giant-hurl"],
   valkyrie: ["valkyrie-whirlwind"],
   bowler: ["bowler-siege"],
@@ -299,7 +299,7 @@ export interface AnimatedSprite {
 }
 export type SpriteState = Pick<
   Entity,
-  "id" | "card" | "team" | "x" | "y" | "attack" | "interval" | "move" | "chargeDistance" | "deploy" | "dash" | "dashCharge" | "squadSlot" | "melee" | "siege" | "hurlStart" | "spinTicks" | "heroAppearance" | "decoyHitAt"
+  "id" | "card" | "team" | "x" | "y" | "attack" | "interval" | "move" | "chargeDistance" | "deploy" | "dash" | "dashCharge" | "squadSlot" | "melee" | "siege" | "cadetLanding" | "hurlStart" | "spinTicks" | "heroAppearance" | "decoyHitAt"
 > & { animationTime?: number };
 const heights: Partial<Record<SpriteId, number>> = {
   ...extraHeights,
@@ -368,7 +368,7 @@ const variantHeight: Record<Variant, number> = {
   "valkyrie-whirlwind": heights.valkyrie!,
   "bowler-siege": heights.bowler!,
   "magic-archer-decoy": heights["magic-archer"]!,
-  "balloon-skydiver": 1.55, "berserker-bear": 2.1,
+  "balloon-drop": 1.55, "balloon-skydiver": 1.55, "berserker-bear": 2.1,
   "dark-prince-unshielded": 2.1, "dark-prince-rhino": 1.8, "dark-prince-dismounted": 1.75,
   "electro-wizard-skill": 2, "goblins-totem": 1.9, "ice-wizard-snowman": 1.75,
   "knight-shield": heights.knight!, "musketeer-turret": 1.65,
@@ -380,6 +380,7 @@ for (const id of Object.keys(variantHeight) as Variant[])
   heights[`hero-${id}`] = variantHeight[id];
 
 export function heroSprite(e: Entity): HeroSprite | undefined {
+  if (e.cadetLanding) return "hero-balloon-drop";
   if (e.hurlStart !== undefined) return "hero-giant-hurl";
   if (e.spinTicks !== undefined || e.whirlwindPaidAt !== undefined) return "hero-valkyrie-whirlwind";
   if (e.siege) return "hero-bowler-siege";
@@ -1039,7 +1040,8 @@ export class SpriteLibrary {
     // The stationary siege family uses its movement slot for the windup.
     const casting = e.siege && time < e.siege.ready;
     const dummy = e.heroAppearance === "magic-archer-decoy";
-    const deploying = dummy && e.deploy > 0;
+    const deploying = (dummy || !!e.cadetLanding) && e.deploy > 0;
+    const deployTime = e.cadetLanding ? heroStats.dropShot.SpawnCharacterDeployTime/1000 : 1;
     const reacting = dummy && e.decoyHitAt !== undefined && time - e.decoyHitAt < 1;
     const spinning = e.spinTicks !== undefined;
     const throwing = e.hurlStart !== undefined;
@@ -1095,7 +1097,7 @@ export class SpriteLibrary {
       sprite.cachedClip = clip;
       sprite.cachedClipKey = clipKey;
     }
-    const elapsed = throwing ? time - e.hurlStart! : spinning ? e.spinTicks! / 30 : deploying ? 1 - e.deploy : reacting ? time - e.decoyHitAt! : casting ? time - e.siege!.start :
+    const elapsed = throwing ? time - e.hurlStart! : spinning ? e.spinTicks! / 30 : deploying ? deployTime - e.deploy : reacting ? time - e.decoyHitAt! : casting ? time - e.siege!.start :
       kindIdx === 6
         ? e.dash!.elapsed
         : kindIdx === 5
@@ -1120,7 +1122,7 @@ export class SpriteLibrary {
               : e.interval;
       const needed = clipLen / interval;
       if (throwing) fps = clipLen * 1000 / heroStats.hurlLock.ActionDuration;
-      else if (deploying || reacting) fps = clipLen;
+      else if (deploying || reacting) fps = clipLen / deployTime;
       else if (casting) fps = clipLen / (e.siege!.ready - e.siege!.start);
       else if (needed > fps) fps = needed;
     }

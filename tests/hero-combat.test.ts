@@ -596,3 +596,61 @@ it("rechecks a queued cube on caster death and retires an empty cube early",()=>
     }
   }
 });
+
+it("Coffin Cadets homes past flyers and towers, then deploys before dealing ground damage",()=>{
+  const {b,actor}=deploy("balloon");
+  for (const e of b.entities) if(e.kind==="tower") e.cooldown=100;
+  const victim=b["spawn"]("knight","red",actor.x+4,actor.y,false,0);
+  const air=b["spawn"]("mega-minion","red",actor.x+2,actor.y,false,0);
+  const tower=b.entities.find(e=>e.team==="red" && e.kind==="tower" && !e.king)!;
+  Object.assign(tower,{x:actor.x+2,y:actor.y});
+  victim.speed=air.speed=actor.speed=0;
+  victim.cooldown=air.cooldown=actor.cooldown=100;
+  b.players.blue.elixir=5;
+  b.activateAbility("blue","balloon");
+  b.step();
+  expect(b.projectiles).toHaveLength(0);
+  b.step();
+  const shot=b.projectiles.find(p=>p.dropHeight!==undefined)!;
+  expect(shot.target).toBe(victim.id);
+  const height=shot.dropHeight!;
+  const paid=b.players.blue.elixir;
+  b["hurt"](actor,10000);
+  expect(b.players.blue.elixir).toBe(paid);
+  victim.x+=0.5;
+  for(let i=0;i<19;i++) b.step();
+  expect(shot.tx).toBeCloseTo(victim.x);
+  expect(shot.speed).toBeGreaterThan(3.5);
+  expect(shot.dropHeight).toBeLessThan(height);
+  for(let i=0;i<80 && shot.remaining>0;i++) b.step();
+  const cadet=b.entities.find(e=>e.heroAppearance==="balloon-skydiver")!;
+  expect(cadet).toMatchObject({hp:473,damage:204,range:0.8,interval:1.1,radius:0.45,deploy:0.5});
+  expect(cadet.x).toBeCloseTo(victim.x);
+  expect(victim.hp).toBe(victim.maxHp);
+  const before=tower.hp;
+  for(let i=0;i<15;i++) b.step();
+  expect(victim.hp).toBe(victim.maxHp-230);
+  expect(tower.hp).toBe(before-25);
+  expect(air.hp).toBe(air.maxHp);
+});
+
+it("drops straight down without an eligible target and refunds only before launch",()=>{
+  for(const early of [false,true]) {
+    const {b,actor}=deploy("balloon");
+    actor.speed=0;
+    b.players.blue.elixir=5;
+    b.activateAbility("blue","balloon");
+    if (early) {
+      b["hurt"](actor,10000);
+      expect(b.players.blue.elixir).toBe(5);
+      continue;
+    }
+    b.step(); b.step();
+    const shot=b.projectiles.find(p=>p.dropHeight!==undefined)!;
+    expect(shot.target).toBeNull();
+    expect(shot.tx).toBeCloseTo(actor.x);
+    expect(shot.ty).toBeCloseTo(actor.y);
+    for(let i=0;i<90;i++) b.step();
+    expect(b.entities.filter(e=>e.heroAppearance==="balloon-skydiver")).toHaveLength(1);
+  }
+});

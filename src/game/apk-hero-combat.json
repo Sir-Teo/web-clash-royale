@@ -59,11 +59,14 @@
     "DefaultValue": 30
   },
   "cadet": {
+    "CollisionRadius": 450,
     "CrownTowerDamagePercent": -90,
     "Damage": 80,
     "HitSpeed": 1100,
     "Hitpoints": 185,
+    "LoadTime": 800,
     "Range": 800,
+    "SightRange": 5500,
     "Speed": 120
   },
   "cube": {
@@ -96,6 +99,25 @@
     "CrownTowerDamagePercent": -100,
     "Damage": 120,
     "Radius": 3000
+  },
+  "dropFallback": {
+    "StartCounterAt": 50
+  },
+  "dropMuzzle": {
+    "ProjectileStartOffset": 250,
+    "StartPositionZOffset": 1000
+  },
+  "dropRamp": {
+    "Interval": 150,
+    "StartCounterAt": 50
+  },
+  "dropRange": {
+    "Radius": 6500
+  },
+  "dropShot": {
+    "Homing": true,
+    "SpawnCharacterDeployTime": 500,
+    "Speed": 1
   },
   "flight": {
     "SpawnTime": 3500

@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { waitForOpening } from "./battle-ready";
 
-for (const hero of ["ice-golem","valkyrie","electro-wizard","giant","ice-wizard"]) {
+for (const hero of ["ice-golem","valkyrie","electro-wizard","giant","ice-wizard","balloon"]) {
   test(`${hero} shows its active Hero effect and returns to normal`, async ({page})=>{
     await page.addInitScript((hero)=>{
       localStorage.setItem("browser-royale.profile.v1",JSON.stringify({
@@ -23,6 +23,14 @@ for (const hero of ["ice-golem","valkyrie","electro-wizard","giant","ice-wizard"
       const scale=()=>page.evaluate(()=>(window as any).__arena.state.snowstormAreas[0]?.scale);
       await expect.poll(scale,{intervals:[80]}).toBeCloseTo(4/3);
       await expect.poll(scale,{timeout:10000}).toBeUndefined();
+    } else if (hero==="balloon") {
+      const gliding=()=>page.evaluate(()=>(window as any).__arena.state.projectileArtwork
+        .some((e:any)=>e.visible && e.sprites.some((s:any)=>s.name==="hero-balloon-drop-0.webp")));
+      await expect.poll(gliding,{intervals:[60]}).toBe(true);
+      const landed=()=>page.evaluate(()=>(window as any).__arena.state.matchArt.heroUnits
+        .some((e:any)=>e.atlas==="hero-balloon-skydiver-0.webp"));
+      await expect.poll(landed,{timeout:10000}).toBe(true);
+      expect(await gliding()).toBe(false);
     } else if (hero==="ice-wizard") {
       await expect(button).toBeDisabled();
       await expect(button).toHaveAttribute("aria-label",/waiting for a slowed enemy/);

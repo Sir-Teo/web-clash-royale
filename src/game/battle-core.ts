@@ -68,7 +68,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -176,6 +176,8 @@ export interface Entity extends Point {
   instantBeam?: true;
   siege?: { start: number; ready: number; range: number; sight?: number; interval: number; speed: number };
   heroPulse?: number;
+  cadetLaunch?: number;
+  cadetLanding?: true;
   refundUntilTick?: number;
   hurlPending?: true;
   hurlStart?: number;
@@ -422,6 +424,7 @@ export interface Projectile extends Point {
   decorative?: boolean;
   source: number;
   flight?: Point;
+  dropHeight?: number;
   speed?: number;
   homing?: boolean;
   elapsed?: number;
@@ -1760,6 +1763,10 @@ export class Battle {
         break;
       }
       case "balloon": {
+        if (this.rulesVersion >= CADET_RULES) {
+          a.cadetLaunch = this.tick + Math.ceil(heroStats.dropFallback.StartCounterAt/(STEP*1000));
+          break;
+        }
         const goal = enemies.find(v=>!v.air && dist(a,v)<=6.5);
         const cadet = summon("skeletons",goal?.x,goal?.y);
         cadet.heroAppearance = "balloon-skydiver";
@@ -1965,6 +1972,66 @@ export class Battle {
     troop.heroAppearance = "goblins";
   }
 
+  private launchCadet(balloon: Entity) {
+    balloon.cadetLaunch = undefined;
+    const {dropRange,dropShot,dropMuzzle} = heroStats;
+    let goal: Entity | undefined;
+    let nearest = Infinity;
+    for (const v of this.entities) {
+      if (v.team === balloon.team || v.hp <= 0 || v.air || v.kind === "tower" ||
+          this.isHidden(v) || (v.invisibleUntil ?? 0)>this.time) continue;
+      const distance = dist(balloon,v);
+      if (distance > dropRange.Radius/1000+v.radius || distance > nearest ||
+          (distance === nearest && goal && goal.hp >= v.hp)) continue;
+      goal = v;
+      nearest = distance;
+    }
+    const {team,x,y} = balloon;
+    const tx = goal?.x ?? x, ty = goal?.y ?? y;
+    const height = entityVisualHeight(balloon,this.rulesVersion) + dropMuzzle.StartPositionZOffset/1000;
+    const offset = goal && nearest ? Math.min(1,dropMuzzle.ProjectileStartOffset/1000/nearest) : 0;
+    this.projectiles.push({
+      id:this.nextId++, team, source:balloon.id, style:"hero-balloon-drop",
+      x,y,tx,ty,target:goal?.id ?? null,homing:dropShot.Homing,
+      flight:{x:x+(tx-x)*offset,y:y+(ty-y)*offset}, dropHeight:height,
+      speed:dropShot.Speed/60, duration:1, remaining:1, damage:0, splash:0, stun:0, air:false,
+    });
+  }
+
+  private advanceCadet(p: Projectile) {
+    const {dropRamp,dropShot,cadet} = heroStats;
+    const ms = p.elapsed!*1000 + 1e-6;
+    if (ms >= dropRamp.StartCounterAt) {
+      const count = 1 + Math.floor((ms-dropRamp.StartCounterAt)/dropRamp.Interval);
+      // ActionOverrideProjectileSpeed uses the package's fixed-point logarithm.
+      p.speed = Math.floor(Math.log(Math.max(5,count*2-1))*10000/80)/60;
+    }
+    const point = p.flight!;
+    const dx = p.tx-point.x, dy = p.ty-point.y, dz = p.dropHeight!-0.2;
+    const distance = Math.hypot(dx,dy,dz);
+    const travel = p.speed! * STEP;
+    if (distance > travel) {
+      point.x += dx * travel/distance;
+      point.y += dy * travel/distance;
+      p.dropHeight! -= dz * travel/distance;
+      p.remaining = (distance-travel)/p.speed!;
+      p.duration = p.elapsed! + p.remaining;
+      return;
+    }
+    p.remaining = 0;
+    const body = this.scaledSpawn("balloon","skeletons",p.team,p.tx,p.ty,true,dropShot.SpawnCharacterDeployTime/1000);
+    body.heroAppearance = "balloon-skydiver";
+    body.cadetLanding = true;
+    body.hp = body.maxHp = this.heroStat(p.team,"balloon",cadet.Hitpoints);
+    body.damage = this.heroStat(p.team,"balloon",cadet.Damage);
+    body.speed = cadet.Speed/60;
+    body.radius = cadet.CollisionRadius/1000;
+    body.sightRange = cadet.SightRange/1000;
+    body.range = cadet.Range/1000;
+    body.interval = cadet.HitSpeed/1000;
+    this.emit("deploy",p.team,body.x,body.y,"skeletons");
+  }
+
   private markCold(wizard: Entity, victim: Entity, duration: number) {
     const marks: Record<number,number> = {};
     for (const [id,expiry] of Object.entries(victim.coldMarks ?? {}))
@@ -2167,6 +2234,7 @@ export class Battle {
   private resolveCasts() {
     for (const actor of this.entities) {
       if (actor.hp <= 0 || actor.clone) continue;
+      if (actor.cadetLaunch !== undefined && this.tick >= actor.cadetLaunch) this.launchCadet(actor);
       if (actor.cubeScanAt !== undefined && this.time+1e-8 >= actor.cubeScanAt) this.seekCube(actor);
       if (actor.cubeAim && this.tick >= actor.cubeAim.tick) this.placeCube(actor);
       if (actor.triggerTick === this.tick && actor.hero) {
@@ -5070,6 +5138,12 @@ export class Battle {
             e.instantBeam = true;
         }
         if (e.deploy <= 0 && !e.clone) {
+          if (e.cadetLanding) {
+            e.cadetLanding = undefined;
+            const {landing,landingArea} = heroStats;
+            this.extraBlast(e,Math.floor(landing.BaseDamage*256/100),landingArea.Radius/1000,
+              0,false,Math.floor(landing.TowerDamage*256/100));
+          }
           if (e.card === "mega-knight") this.extraBlast(e, 430, 2.2, 1);
           if (e.card === "goblin-drill") this.extraBlast(e, 84, 2, 0.5);
         }
@@ -5381,7 +5455,9 @@ export class Battle {
           if (e.move !== 0 || e.chargeDistance !== undefined) resetMovement(e);
           e.cooldown = e.interval;
           e.attack = e.interval;
-          const windup = attackWindup(e.normalInterval ?? e.interval, combatTraits(e, rulesVersion));
+          const windup = rulesVersion >= CADET_RULES && e.heroAppearance === "balloon-skydiver"
+            ? (heroStats.cadet.HitSpeed-heroStats.cadet.LoadTime)/1000
+            : attackWindup(e.normalInterval ?? e.interval, combatTraits(e, rulesVersion));
           const remaining = Math.max(STEP, surge ? windup * 100 / heroStats.surge.HitSpeedMultiplier : windup);
           e.pendingAttack =
             e.nativeLostAttack === "point"
@@ -6330,6 +6406,11 @@ export class Battle {
         }
       }
       p.elapsed = (p.elapsed ?? 0) + STEP;
+      if (p.dropHeight !== undefined) {
+        this.advanceCadet(p);
+        if (!p.remaining) hasExpired = true;
+        continue;
+      }
       if (p.speed && flight) {
         const dx = p.tx - prevFx,
           dy = p.ty - prevFy,
@@ -7103,7 +7184,7 @@ export class Battle {
       const giant = this.findEntity(e.hurl.caster);
       if (giant && giant.hp > 0) giant.hurlPending = true;
     }
-    if (e.hero && (e.whirlwindPaidAt !== undefined || e.hurlPending || e.cubeScanAt !== undefined ||
+    if (e.hero && (e.whirlwindPaidAt !== undefined || e.hurlPending || e.cadetLaunch !== undefined || e.cubeScanAt !== undefined ||
         this.tick < (e.refundUntilTick ?? 0))) {
       const player = this.players[e.team];
       player.elixir = Math.min(MAX_ELIXIR, player.elixir + heroes[e.hero].cost);
