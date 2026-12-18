@@ -95,12 +95,13 @@ test("recorded deck names stay literal and fit summaries and share titles in bot
           const range = document.createRange();
           range.selectNodeContents(heading);
           return {
-            textRight: range.getBoundingClientRect().right,
-            summaryLeft: summary.getBoundingClientRect().left,
+            gap: window.innerWidth === 320
+              ? summary.getBoundingClientRect().top - range.getBoundingClientRect().bottom
+              : summary.getBoundingClientRect().left - range.getBoundingClientRect().right,
             overflow: element.scrollWidth - element.clientWidth,
           };
         });
-        expect(bounds.textRight).toBeLessThanOrEqual(bounds.summaryLeft - 4);
+        expect(bounds.gap).toBeGreaterThanOrEqual(4);
         expect(bounds.overflow).toBeLessThanOrEqual(1);
         const share = section.locator("[data-replay-deck-code]");
         await share.click();

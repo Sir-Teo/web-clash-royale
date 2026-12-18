@@ -1,3 +1,4 @@
+import { checkDeckWindow } from "./deck-window";
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { CARD_MAP, PRESETS, STARTER_DECK } from "../../src/game/cards";
@@ -96,6 +97,7 @@ for (const perspective of ["blue", "red"] as const)
           exact: true,
         }),
       ).toBeVisible();
+      if (!opponentView && perspective === "blue") await checkDeckWindow(page, 16);
       const redView = (perspective === "red") !== opponentView;
       const viewed = redView ? replay.enemyDeck : replay.deck;
       const other = redView ? replay.deck : replay.enemyDeck;

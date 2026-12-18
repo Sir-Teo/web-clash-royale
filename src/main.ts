@@ -926,7 +926,7 @@ function returnToModal(opener: HTMLElement, nestedScroller?: HTMLElement) {
   const key = modalKey;
   const view = $("#modal-root").firstElementChild!;
   const panel = view.querySelector<HTMLElement>(".modal")!;
-  nestedScroller ??= panel.querySelector<HTMLElement>(".recording-scroll") ?? undefined;
+  nestedScroller ??= panel.querySelector<HTMLElement>(".recording-scroll, .battle-deck-scroll") ?? undefined;
   const scroll = panel.scrollTop;
   const nestedScroll = nestedScroller?.scrollTop ?? 0;
   const viewport = modalViewport();
@@ -3067,39 +3067,58 @@ function showBattlePause() {
   };
   $(graphicsAvailable ? "#resume-button" : "#surrender-button").focus();
 }
-function showBattleDeck(back: () => void, side: "yours" | "opponent" = "yours") {
+function showBattleDeck(back: () => void) {
   if (screen !== "battle" || multiplayer || !paused || battle.winner) return;
-  const opponent = side === "opponent" && !!practiceMatch;
-  const deck = opponent ? battle.enemyDeck : battle.deck;
-  const title = opponent ? "Opponent practice deck" : "Your battle deck";
   modal(
-    title,
-    `<p class="room-note">${practiceMatch ? "The starting cards captured for this practice." : "Your starting cards for this battle."} Inspecting them leaves the battle paused.</p>${practiceMatch ? `<label class="practice-choice" for="battle-inspect-side">Deck to inspect<span><select id="battle-inspect-side"><option value="yours" ${opponent ? "" : "selected"}>Your battle deck</option><option value="opponent" ${opponent ? "selected" : ""}>Opponent practice deck</option></select>${icon("chevron-down")}</span></label>` : ""}<section class="match-deck-panel" aria-label="${opponent ? "Opponent starting practice deck" : "Your starting battle deck"}"><div class="match-deck-heading"><h3>${esc(opponent ? opponentName : battlePlayerName)}</h3><span><i class="tiny-drop"></i> ${deckAverageCostLabel(deck)} average</span></div>${deckCompositionHTML(deck)}${deckTowerHTML(recordedTower(battle,opponent ? "opponent" : "yours"))}<div class="match-deck-grid">${deck.map((id, index) => cardHTML(id, `data-battle-card="${index}"`, "", CURRENT_RULES, opponent ? "" : equippedForm(battle,id), battle.levels?.[id])).join("")}</div></section><div class="match-details-actions"><button class="text-button" id="battle-deck-code">${icon("copy")} Share deck code</button><button class="secondary-button" id="battle-deck-back">${icon("arrow-right")} Back to pause menu</button></div>`,
+    "Your battle deck",
+    `<div class="deck-inspection">
+      <div class="battle-deck-scroll">
+        ${practiceMatch ? `<label class="practice-choice" for="battle-inspect-side">Deck to inspect<span><select id="battle-inspect-side"><option value="yours">Your battle deck</option><option value="opponent">Opponent practice deck</option></select>${icon("chevron-down")}</span></label>` : ""}
+        <div id="battle-deck-panel"></div>
+      </div>
+      <div class="match-details-actions">
+        <button class="text-button" id="battle-deck-code">${icon("copy")} Share deck code</button>
+        <button class="secondary-button" id="battle-deck-back">${icon("arrow-right")} Back to pause menu</button>
+      </div>
+    </div>`,
     "battle-deck",
   );
   $("#battle-deck-back").onclick = back;
   const share = $("#battle-deck-code");
-  share.onclick = () => showDeckCode(deck, title, returnToModal(share));
-  const select = document.querySelector<HTMLSelectElement>(
-    "#battle-inspect-side",
-  );
-  if (select)
-    select.onchange = () => {
-      if (select.value === "yours" || select.value === "opponent")
-        showBattleDeck(back, select.value);
-    };
-  document
-    .querySelectorAll<HTMLButtonElement>("[data-battle-card]")
-    .forEach((button) => {
-      button.onclick = () =>
-        showCard(
-          deck[Number(button.dataset.battleCard)],
-          returnToModal(button),
-          "Back to battle deck",
-          { form: opponent ? "" : equippedForm(battle, deck[Number(button.dataset.battleCard)]),
-            level: battle.levels?.[deck[Number(button.dataset.battleCard)]] },
-        );
-    });
+  const panels = new Map<string, HTMLElement>();
+  function inspect(side: "yours" | "opponent") {
+    const opponent = side === "opponent";
+    const deck = opponent ? battle.enemyDeck : battle.deck;
+    const title = opponent ? "Opponent practice deck" : "Your battle deck";
+    setText($("#modal-title"), title);
+    share.onclick = () => showDeckCode(deck, title, returnToModal(share));
+    let panel = panels.get(side);
+    if (!panel) {
+      const cards = deck.map(id => ({
+        id,
+        form: opponent ? "" as const : equippedForm(battle, id),
+        level: battle.levels?.[id],
+      }));
+      panel = document.createElement("section");
+      panel.className = "match-deck-panel";
+      panel.dataset.side = side;
+      panel.ariaLabel = opponent ? "Opponent starting practice deck" : "Your starting battle deck";
+      panel.innerHTML = `<div class="match-deck-heading"><h3>${esc(opponent ? opponentName : battlePlayerName)}</h3><span><i class="tiny-drop"></i> ${deckAverageCostLabel(deck)} average</span></div>
+        <div class="match-deck-grid">${cards.map(({ id, form, level }, index) =>
+          cardHTML(id, `data-battle-card="${index}"`, "", CURRENT_RULES, form, level)).join("")}</div>
+        <div>${deckTowerHTML(recordedTower(battle, side))}${deckCompositionHTML(deck)}</div>`;
+      panel.querySelectorAll<HTMLButtonElement>("[data-battle-card]").forEach((button, index) => {
+        const { id, form, level } = cards[index];
+        button.onclick = () => showCard(id, returnToModal(button), "Back to battle deck", { form, level });
+      });
+      panels.set(side, panel);
+    }
+    $("#battle-deck-panel").replaceChildren(panel);
+    nativeCards.hydrate(panel);
+  }
+  inspect("yours");
+  const select = document.querySelector<HTMLSelectElement>("#battle-inspect-side");
+  if (select) select.onchange = () => inspect(select.value === "opponent" ? "opponent" : "yours");
 }
 
 function showDeckCode(
@@ -3568,7 +3587,22 @@ function showReplayDecks(back: () => void) {
   };
   modal(
     "Replay starting decks",
-    `<p class="room-note">The starting cards for the side you are viewing and its opponent. Reading them keeps the replay paused. Badges count cards played so far.</p><div class="match-decks">${(["viewed", "opponent"] as const).map((side) => `<section class="match-deck-panel" data-replay-deck-side="${side}" aria-label="${side === "viewed" ? "Viewed side starting deck" : "Opponent starting deck"}"><div class="match-deck-heading"><div><h3>${esc(names[side])}</h3><p>${side === "viewed" ? "Viewed side" : "Opponent"}</p></div><span><i class="tiny-drop"></i> ${deckAverageCostLabel(decks[side], battle.rulesVersion)} average</span></div><p class="replay-deck-play-total">${usage[side].total} ${usage[side].total === 1 ? "card play" : "card plays"} so far</p>${deckCompositionHTML(decks[side])}${deckTowerHTML(recordedTower(source,side))}<div class="match-deck-grid">${decks[side].map((id, index) => recordedCardHTML(replayData!,side,id,`data-replay-deck-card="${index}"`)).join("")}</div><button class="text-button match-deck-code" data-replay-deck-code="${side}">${icon("copy")} Share deck code</button></section>`).join("")}</div><button class="secondary-button" id="replay-decks-back">Back to settings</button>`,
+    `<div class="deck-inspection">
+      <div class="recording-scroll">
+        <div class="match-decks">${(["viewed", "opponent"] as const).map((side) => `
+          <section class="match-deck-panel" data-replay-deck-side="${side}" aria-label="${side === "viewed" ? "Viewed side starting deck" : "Opponent starting deck"}">
+            <div class="match-deck-heading"><div><h3>${esc(names[side])}</h3><p>${side === "viewed" ? "Viewed side" : "Opponent"}</p></div><span><i class="tiny-drop"></i> ${deckAverageCostLabel(decks[side], battle.rulesVersion)} average</span></div>
+            <div class="match-deck-grid">${decks[side].map((id, index) => recordedCardHTML(source, side, id, `data-replay-deck-card="${index}"`)).join("")}</div>
+            <div>
+              <p class="replay-deck-play-total">${usage[side].total} ${usage[side].total === 1 ? "card play" : "card plays"} so far</p>
+              ${deckTowerHTML(recordedTower(source, side))}${deckCompositionHTML(decks[side])}
+            </div>
+            <button class="text-button match-deck-code" data-replay-deck-code="${side}">${icon("copy")} Share deck code</button>
+          </section>`).join("")}</div>
+        <p class="room-note">Badges show how many times each card has been played so far.</p>
+      </div>
+      <div class="match-details-actions"><button class="secondary-button" id="replay-decks-back">Back to settings</button></div>
+    </div>`,
     "replay-decks",
     true,
   );

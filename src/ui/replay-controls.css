@@ -33,12 +33,8 @@
   min-height: 44px;
   margin-top: 12px;
 }
-#replay-decks-back {
-  min-height: 44px;
-  margin-top: 18px;
-}
 .replay-deck-play-total {
-  margin: 0 0 8px;
+  margin: 6px 0 0;
   color: #c6d5e6;
   font-size: 12px;
 }

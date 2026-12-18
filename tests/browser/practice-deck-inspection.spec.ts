@@ -1,3 +1,4 @@
+import { checkDeckWindow } from "./deck-window";
 import { waitForOpening } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import { CARD_MAP, PRESETS, STARTER_DECK } from "../../src/game/cards";
@@ -97,6 +98,7 @@ test("inspects both captured practice decks while paused and retains the chosen 
       .getByRole("dialog")
       .evaluate((e) => e.scrollWidth <= e.clientWidth),
   ).toBe(true);
+  await checkDeckWindow(page, 8);
   await side.scrollIntoViewIfNeeded();
   expect((await side.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await page.screenshot({
@@ -126,6 +128,7 @@ test("inspects both captured practice decks while paused and retains the chosen 
   expect(await ids(page)).toEqual(SOLO_OPPONENTS[7].deck);
   await expect(page.locator("#modal-title")).toHaveText("Your battle deck");
   await side.selectOption("opponent");
+  expect(await card.evaluate(e => e === (window as any).__practiceInspectedCard)).toBe(true);
   expect((await state(page)).time).toBe(held.time);
   expect((await state(page)).actions).toBe(held.actions);
   await page
