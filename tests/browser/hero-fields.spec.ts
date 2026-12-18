@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { waitForOpening } from "./battle-ready";
 
-for (const hero of ["ice-golem","valkyrie","electro-wizard","giant"]) {
+for (const hero of ["ice-golem","valkyrie","electro-wizard","giant","ice-wizard"]) {
   test(`${hero} shows its active Hero effect and returns to normal`, async ({page})=>{
     await page.addInitScript((hero)=>{
       localStorage.setItem("browser-royale.profile.v1",JSON.stringify({
@@ -23,6 +23,14 @@ for (const hero of ["ice-golem","valkyrie","electro-wizard","giant"]) {
       const scale=()=>page.evaluate(()=>(window as any).__arena.state.snowstormAreas[0]?.scale);
       await expect.poll(scale,{intervals:[80]}).toBeCloseTo(4/3);
       await expect.poll(scale,{timeout:10000}).toBeUndefined();
+    } else if (hero==="ice-wizard") {
+      await expect(button).toBeDisabled();
+      await expect(button).toHaveAttribute("aria-label",/waiting for a slowed enemy/);
+      const snowman=()=>page.evaluate(()=>(window as any).__arena.state.matchArt.heroUnits
+        .some((e:any)=>e.atlas==="hero-ice-wizard-snowman-0.webp"));
+      await expect.poll(snowman,{intervals:[100],timeout:20000}).toBe(true);
+      await expect(button).toHaveCount(0);
+      await expect.poll(snowman,{timeout:12000}).toBe(false);
     } else if (hero==="giant") {
       await expect(button).toBeDisabled();
       await expect(button).toHaveAttribute("aria-label",/waiting for an enemy troop/);

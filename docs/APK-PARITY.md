@@ -1,6 +1,6 @@
 # APK comparison · 17.456.261206
 
-## Current status · rules 117
+## Current status · rules 118
 
 The sections under **Original audit** preserve the findings from rules 97. Use this update for the current build.
 
@@ -19,7 +19,7 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 | Levels | Opt-in ranked solo levels use rarity power curves for primary health, shields, damage, summons, death effects and Clone damage. Rules 108 include The Log, Rage, Lumberjack bottles, charge damage and Evolution shields. Mirror uses its own level plus one, through level 17. Pause, replay, battle log and shared deck windows use the recorded levels and forms. Archived matches show the recorded level and the archived tournament comparison. | Tournament 11 remains the default. Opponent and King levels use deck averages. Some secondary effects retain fixed stats. |
 | UI and art | Six package fonts, compact dialogs, searchable forms, 32 ladder icons, 110 base animation families and 35 Evolution sets, 35 Hero sets and 138 selected cues for the 50 added cards. | Three base units and the Hero rigs use sampled poses. Native window layouts, localization, animation layers, scale and sound mixing need comparison. |
 | Battlefields | Solo play uses the current ladder field or Training Camp. All 33 field IDs survive replay file export and import. Reversing the view keeps collector towers on the recorded owner’s side. | Scenery is static. Ten layouts reference unresolved decorative clips. Older recordings without a field ID use Goblin Stadium or Training Camp. Private 1v1 uses Goblin Stadium. |
-| Modes | Local solo, practice, replays, private 1v1 (protocol 65), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
+| Modes | Local solo, practice, replays, private 1v1 (protocol 66), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
 
 ### Chest contents
 
@@ -30,6 +30,8 @@ The [collection importer](../scripts/import-apk-collection.py) reads distinct ca
 With collection levels enabled, the lobby, builder and collection grid use saved levels. Inspection shows ranked values separately from tournament stats. The confirmation shows stat increases for all 124 cards, the gold and gem cost, any Wild Cards consumed and the balances remaining after purchase. Cancel returns to the filtered list. The [preview tests](../tests/upgrade-stats.test.ts) check every rarity step. The [combat tests](../tests/upgrade-combat.test.ts) compare copied units, delayed barrel spawns and individual Arrows waves at levels 7, 12 and 17. Reduced Crown damage on mirrored spells can involve an additional rounding step. Card inspection still uses the level 11 reference sheet.
 
 ### Hero combat
+
+Rules 118 select the nearest enemy marked by the casting Ice Wizard’s arrival or projectile. Frosty Fella can resolve on a kill, retarget on the caster’s death or refund if no target survives. Its freeze affects towers, supports overlapping snowmen and leaves two seconds of slow when released. Empty snowmen expire early. The local simulation approximates valid placement with river and arena bounds and starts the freeze after the 50 ms dummy. The temporary floating prop, particle timing and collisions need device comparison.
 
 Rules 117 make Heroic Hurl wait for a troop, compare current health plus shields, and refund an undelivered charge on death. The Giant uses the package ability rig. Launch follows a 400 ms delay, the flight lasts 1.5 seconds and the ground impact uses a one-tile radius. The local trajectory moves toward the opposite boundary with a parabolic height curve. Collision handling, the exact landing point and timing against disappearing targets need device verification. The four explicit Hero refund windows use elapsed simulation ticks from payment. A cloned Electro Wizard keeps the ordinary attack interval.
 

@@ -41,7 +41,10 @@ combat = {
     "walker": ("CHARACTER.DarkPrinceHero_Walking", "Hitpoints HitSpeed Range Speed Damage DamageSpecial"),
     "rhino": ("CHARACTER.DarkPrinceHero_Mount", "Hitpoints HitSpeed Range Speed Damage DamageSpecial"),
     "dismount": ("PROJECTILE.DarkPrinceHero_Mount_Spawn_Damage", "Damage Radius CrownTowerDamagePercent"),
-    "snowman": ("CHARACTER.IceWizardHero_IceCube", "Hitpoints LifeTime"),
+    "snowman": ("CHARACTER.IceWizardHero_IceCube", "Hitpoints LifeTime DeployTime DeployDelay CollisionRadius"),
+    "cubeScan": ("ACTION.IceWizardHero_interval_find_valid_target", "Interval"),
+    "cubeDummy": ("EXT.IceWizardHero_FreezeAeo_Dummy", "LifeDuration BuffTime"),
+    "cubeSlow": ("ACTION.IceWizardHero_spawn_slow_buff", "SpawnTime"),
     "freeze": ("AEO.IceWizardHero_FreezeAeo.Damage", "BaseDamage TowerDamage"),
     "freezeArea": ("AEO.IceWizardHero_FreezeAeo", "Radius"),
     "queen": ("CHARACTER.TombstoneHero_Monster_Active", "Hitpoints HitSpeed Range Speed Damage"),
@@ -105,6 +108,15 @@ def extract(pack):
         require((w,h) == (197,250), "Unexpected Hero card dimensions")
         files["public/assets/ui/cards/portrait-hero-"+key+".webp"] = face
         unit = read(path.replace("_spell.toml",".toml"))
+        if key == "ice-wizard":
+            require("FilterIfNotBuffed=['IceWizardHeroCold','IceWizardHeroSlow']" in unit
+                    and "FilterIfNotBuffedConditions=['CreatedByChecker']" in unit
+                    and "LinkToInstigatorLife=true" in unit and "RefundUntilDelivered=true" in unit,
+                    "Review Frosty Fella targeting")
+            stats["cube"] = dict(
+                delay=int(re.search(r"SubActionsDelay=\[0,(\d+),0\]",unit)[1]),
+                offset=int(re.search(r"as_int\(#Radius\) \+ (\d+)",unit)[1]),
+                emptyDelay=int(re.search(r"cube_wait_to_kill.OnActivateAction\][^\[]*SubActions=\[[^\]]*\]\s+SubActionsDelay=\[(\d+)\]",unit)[1]))
         if key == "giant":
             require("TargetSelectionMode='HighestCurrentHpIncludeShields'" in unit and
                     "WaitForTarget=true" in unit and "RefundUntilDelivered=true" in unit and
@@ -196,7 +208,7 @@ def extract(pack):
         heroes[key] = dict(name=texts[fields["TID"]], description=texts[fields["TID_INFO"]],
                            cost=int(fields["ManaCost"]), cast=int(fields["CastTime"]),
                            trigger=int(fields["TriggerDelay"]), charges=int(fields["MaxCharges"]))
-    expected = combat.keys() | {"siegeAttack","breakfast","banner","magicArrow","stormSlow","spinStart","surge","refundMs"}
+    expected = combat.keys() | {"siegeAttack","breakfast","banner","magicArrow","stormSlow","spinStart","surge","refundMs","cube"}
     require(stats.keys() == expected, "Missing Hero combat section: "+str(expected-stats.keys()))
     files["src/game/apk-hero-combat.json"] = json.dumps(stats, indent=2, sort_keys=True)+"\n"
     require(len(heroes)==18,"Hero spell count changed")

@@ -1,7 +1,7 @@
 import towers from "./apk-towers.json" with { type: "json" };
 import type { Entity } from "./battle-core";
 import collection from "./apk-collection.json" with { type: "json" };
-import { COMBAT_STEP, CURRENT_RULES, MIRROR_LEVEL_RULES, SUMMON_LEVEL_RULES } from "./match-pacing";
+import { COMBAT_STEP, CURRENT_RULES, CUBE_RULES, MIRROR_LEVEL_RULES, SUMMON_LEVEL_RULES } from "./match-pacing";
 
 export type TowerTroop = keyof typeof towers;
 export const isTowerTroop = (key: unknown): key is TowerTroop =>
@@ -74,6 +74,7 @@ export function cook(
       u.kind !== "troop" ||
       u.deploy > 0 ||
       u.clone || u.heroAppearance === "magic-archer-decoy" ||
+      (version >= CUBE_RULES && u.heroAppearance === "ice-wizard-snowman") ||
       (version >= SUMMON_LEVEL_RULES &&
         (u.battleLevel ?? 11) + Number(!!u.mirrorBoost) >=
           collection.upgrades.Common.power.length) ||

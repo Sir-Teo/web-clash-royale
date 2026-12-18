@@ -66,6 +66,21 @@
     "Range": 800,
     "Speed": 120
   },
+  "cube": {
+    "delay": 100,
+    "emptyDelay": 2000,
+    "offset": 1000
+  },
+  "cubeDummy": {
+    "BuffTime": 150,
+    "LifeDuration": 50
+  },
+  "cubeScan": {
+    "Interval": 50
+  },
+  "cubeSlow": {
+    "SpawnTime": 2000
+  },
   "decoy": {
     "CollisionRadius": 335,
     "DeployTime": 1000,
@@ -189,6 +204,9 @@
     "BaseDamage": 53
   },
   "snowman": {
+    "CollisionRadius": 335,
+    "DeployDelay": 400,
+    "DeployTime": 1000,
     "Hitpoints": 104,
     "LifeTime": 5000
   },

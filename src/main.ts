@@ -2070,7 +2070,7 @@ function updateAbilities() {
     const id = unit.hero ?? unit.card;
     if (unit.team !== "blue" || unit.hp <= 0 || unit.clone || ready.has(id) ||
         !(isChampion(id) || (unit.hero && isHero(id))) ||
-        unit.whirlwindPaidAt === undefined && !unit.hurlPending &&
+        unit.whirlwindPaidAt === undefined && !unit.hurlPending && unit.cubeScanAt === undefined &&
         !(unit.hero === "electro-wizard" && battle.rulesVersion >= SURGE_RULES) &&
         (unit.abilityUses ?? 0) >= (isHero(id) ? heroes[id].charges : abilityCharges(id))) continue;
     const definition = isHero(id) ? heroes[id] : abilities[id];
@@ -2103,13 +2103,13 @@ function updateAbilities() {
     const surge = !actor && unit.normalInterval !== undefined;
     const seconds = surge ? Math.max(0, Math.ceil(unit.heroUntil! - battle.time))
       : actor?.banner ? Math.ceil(actor.bannerUntil! - battle.time) : 0;
-    const pending = !actor && (unit.whirlwindPaidAt !== undefined || unit.hurlPending);
+    const pending = !actor && (unit.whirlwindPaidAt !== undefined || unit.hurlPending || unit.cubeScanAt !== undefined);
     if (pending) setAttribute(button, "data-charges", "…");
     else if (seconds) setAttribute(button, "data-charges", seconds + "s");
     else if (boost || remaining) setAttribute(button, "data-charges", boost ? "+" + boost : String(remaining));
     else button.removeAttribute("data-charges");
     const spent = !actor && unit.hero === "electro-wizard" && unit.abilityUses;
-    const hint = spent && !seconds ? ", used" : pending ? (unit.hurlPending ? ", waiting for an enemy troop" : ", waiting for a ground target") : seconds ? `, ${seconds} seconds left` : boost ? `, +${boost} ${boost === 1 ? "level" : "levels"}` : towerInRange ? ", Crown Tower in range" :
+    const hint = spent && !seconds ? ", used" : pending ? (unit.cubeScanAt !== undefined ? ", waiting for a slowed enemy" : unit.hurlPending ? ", waiting for an enemy troop" : ", waiting for a ground target") : seconds ? `, ${seconds} seconds left` : boost ? `, +${boost} ${boost === 1 ? "level" : "levels"}` : towerInRange ? ", Crown Tower in range" :
       remaining ? `, ${remaining} ${remaining===1 ? "use" : "uses"} left` : "";
     setAttribute(button, "aria-label", button.title + hint);
     button.disabled = paused || !actor || battle.players.blue.elixir < definition.cost;

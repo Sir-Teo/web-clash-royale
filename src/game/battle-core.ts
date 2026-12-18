@@ -36,7 +36,7 @@ import { cardsForRules, CARD_MAP, STARTER_DECK } from "./cards";
 import { replayEntity } from "./replay-entities";
 import type { CardId } from "./cards";
 import { cloneForRules, cloneParentY, clonePosition, cloneShield, deployedBody, deploymentRadius, mortarMinimum, deploymentPositions, deploymentTime, deploymentVisualDelay, goblinGangCharacter } from "./deployment";
-import { BRIDGE_HALF_WIDTH, bridgeCenter, canJumpRiver, NORTH_BANK, passedRider, SOUTH_BANK } from "./river";
+import { BRIDGE_HALF_WIDTH, bridgeCenter, canJumpRiver, overWater, NORTH_BANK, passedRider, SOUTH_BANK } from "./river";
 import { displacedY, deploymentYBounds } from "./placement-bounds";
 import { sparkyLoadRate } from "./sparky-preload";
 import { freezeDamage, freezeTargetWasHit } from "./freeze";
@@ -68,7 +68,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -195,6 +195,12 @@ export interface Entity extends Point {
   banner?: { secondAt?: number };
   invincibleUntil?: number;
   frozenBy?: number;
+  cubeOwners?: readonly number[];
+  coldMarks?: Readonly<Record<number,number>>;
+  cubeScanAt?: number;
+  cubeAim?: Readonly<Point & { tick:number }>;
+  cubeFreezeAt?: number;
+  cubeCheckAt?: number;
   taunt?: number;
   tauntUntil?: number;
   returnX?: number;
@@ -1882,6 +1888,11 @@ export class Battle {
         a.heroUntil = now+3;
         break;
       case "ice-wizard": {
+        if (this.rulesVersion >= CUBE_RULES) {
+          a.cubeScanAt = now;
+          this.seekCube(a);
+          break;
+        }
         const snowman = summon("ice-golem");
         snowman.heroAppearance = "ice-wizard-snowman";
         snowman.speed = snowman.damage = 0;
@@ -1952,6 +1963,84 @@ export class Battle {
     const y = flag.y + (flag.team === "blue" ? -1 : 1) * forward/1000;
     const troop = this.spawnChild(flag, "goblins", clamp(x,0.6,17.4), clamp(y,0.7,31.3), true, deploy/1000);
     troop.heroAppearance = "goblins";
+  }
+
+  private markCold(wizard: Entity, victim: Entity, duration: number) {
+    const marks: Record<number,number> = {};
+    for (const [id,expiry] of Object.entries(victim.coldMarks ?? {}))
+      if (expiry > this.time) marks[Number(id)] = expiry;
+    marks[wizard.id] = this.time + duration;
+    victim.coldMarks = marks;
+  }
+
+  private seekCube(wizard: Entity) {
+    let closest: Entity | undefined;
+    let distance = Infinity;
+    for (const v of this.entities) {
+      if (v.team === wizard.team || v.hp <= 0 || this.isHidden(v) ||
+          (v.coldMarks?.[wizard.id] ?? 0) <= this.time) continue;
+      const d = dist(wizard,v);
+      if (d < distance) { distance = d; closest = v; }
+    }
+    if (closest) this.aimCube(wizard,closest);
+    else wizard.cubeScanAt = (wizard.cubeScanAt ?? this.time) + heroStats.cubeScan.Interval/1000;
+  }
+
+  private aimCube(wizard: Entity, target: Entity, immediate = false) {
+    const direction = target.team === "blue" ? -1 : 1;
+    const x = target.x;
+    const near = target.y + target.radius * direction;
+    const far = near + heroStats.cube.offset/1000 * direction;
+    const y = far < 0.6 || far > 31.4 || overWater(x,far) ? clamp(near,0.6,31.4) : far;
+    wizard.cubeScanAt = undefined;
+    wizard.cubeAim = {x,y,tick:this.tick + (immediate ? 0 : Math.ceil(heroStats.cube.delay/(STEP*1000)))};
+    if (immediate) this.placeCube(wizard);
+  }
+
+  private placeCube(wizard: Entity) {
+    const {x,y} = wizard.cubeAim!;
+    wizard.cubeAim = undefined;
+    const {snowman,cubeDummy,freezeArea} = heroStats;
+    const cube = this.scaledSpawn("ice-wizard","ice-golem",wizard.team,x,y,true,
+      (cubeDummy.LifeDuration+snowman.DeployTime)/1000,
+      {visualDelay:(cubeDummy.LifeDuration+snowman.DeployDelay)/1000,onDeath:wizard.hp<=0});
+    cube.heroAppearance = "ice-wizard-snowman";
+    cube.speed = cube.damage = 0;
+    cube.radius = snowman.CollisionRadius/1000;
+    cube.hp = cube.maxHp = this.heroStat(wizard.team,"ice-wizard",snowman.Hitpoints);
+    cube.cubeFreezeAt = this.time + cubeDummy.LifeDuration/1000;
+    for (const v of this.entities) if (v.team !== wizard.team && v.hp > 0 && !v.banner &&
+      dist(cube,v) <= freezeArea.Radius/1000 + v.radius) this.shock(v,cubeDummy.BuffTime/1000);
+  }
+
+  private advanceCube(cube: Entity) {
+    const {snowman,freezeArea,freeze,cubeScan} = heroStats;
+    if (cube.cubeFreezeAt !== undefined && this.time+1e-8 >= cube.cubeFreezeAt) {
+      cube.cubeFreezeAt = undefined;
+      cube.fadeAt = this.time + snowman.LifeTime/1000;
+      cube.cubeCheckAt = this.time + 0.1;
+      const limit = this.entities.length;
+      for (let i=0;i<limit;i++) {
+        const victim = this.entities[i];
+        if (victim.team === cube.team || victim.hp <= 0 || victim.banner || victim.dash ||
+            dist(cube,victim) > freezeArea.Radius/1000 + victim.radius) continue;
+        const base = victim.kind === "tower" ? freeze.TowerDamage : freeze.BaseDamage;
+        this.hitFrom(cube,victim,this.heroStat(cube.team,"ice-wizard",base),false,true);
+        if (victim.hp <= 0) continue;
+        victim.cubeOwners = [...(victim.cubeOwners ?? []),cube.id];
+        victim.frozenBy = cube.id;
+        this.shock(victim,2*STEP);
+      }
+      this.emit("spell",cube.team,cube.x,cube.y,"freeze",0);
+    }
+    if (cube.cubeCheckAt !== undefined && this.time+1e-8 >= cube.cubeCheckAt) {
+      if (this.entities.some(v=>v.hp > 0 && v.cubeOwners?.includes(cube.id)))
+        cube.cubeCheckAt += cubeScan.Interval/1000;
+      else {
+        cube.cubeCheckAt = undefined;
+        cube.fadeAt = Math.min(cube.fadeAt!,this.time+heroStats.cube.emptyDelay/1000);
+      }
+    }
   }
 
   private seekHurl(giant: Entity) {
@@ -2078,6 +2167,8 @@ export class Battle {
   private resolveCasts() {
     for (const actor of this.entities) {
       if (actor.hp <= 0 || actor.clone) continue;
+      if (actor.cubeScanAt !== undefined && this.time+1e-8 >= actor.cubeScanAt) this.seekCube(actor);
+      if (actor.cubeAim && this.tick >= actor.cubeAim.tick) this.placeCube(actor);
       if (actor.triggerTick === this.tick && actor.hero) {
         actor.triggerTick=undefined;
         this.resolveHero(actor, actor.hero);
@@ -4846,6 +4937,7 @@ export class Battle {
         e.air = true;
         e.groundedUntil = undefined;
       }
+      if (e.cubeFreezeAt !== undefined || e.cubeCheckAt !== undefined) this.advanceCube(e);
       if (e.hurl) {
         this.advanceHurl(e);
         if (e.hp <= 0) continue;
@@ -4985,7 +5077,8 @@ export class Battle {
         if (summoner && e.deploy <= 1e-8) e.deploy = 0;
         else continue;
       }
-      if (e.heroAppearance === "magic-archer-decoy") continue;
+      if (e.heroAppearance === "magic-archer-decoy" ||
+          (rulesVersion >= CUBE_RULES && e.heroAppearance === "ice-wizard-snowman")) continue;
       if (e.kind === "building" && e.lifetime) {
         this.hurt(e, decayDamage(e, e.hp), true);
         if (e.hp <= 0) continue;
@@ -5567,7 +5660,11 @@ export class Battle {
         target.stun = Math.max(target.stun, shock.stun);
         this.interruptAttackForStun(target);
         target.move = 0;
-      } else this.chill(target, wizards.slowDuration);
+      } else {
+        this.chill(target, wizards.slowDuration);
+        if (e.hero === "ice-wizard" && this.rulesVersion >= CUBE_RULES)
+          this.markCold(e,target,wizards.slowDuration);
+      }
     }
     const effect = e.card === "ice-wizard" ? "ice-wizard" : "zap";
     this.emit("hit", e.team, e.x, e.y, effect, damage);
@@ -6451,6 +6548,10 @@ export class Battle {
             !distLt(e.x, e.y, ptx, pty, p.splash + e.radius)
           )
             continue;
+          if (p.slow && p.style === "ice-wizard" && this.rulesVersion >= CUBE_RULES) {
+            const wizard = this.findEntity(p.source);
+            if (wizard?.hero === "ice-wizard" && wizard.hp > 0) this.markCold(wizard,e,p.slow);
+          }
           this.hitFrom(p, e, splashDamage(p, e), false, bottleHit);
           if (e.hp <= 0) continue;
           if (p.stun && !e.dash) {
@@ -6975,11 +7076,34 @@ export class Battle {
     if (e.hp > 0) return;
     e.hp = 0;
     this.markStepEntityDead(e);
+    if (this.rulesVersion >= CUBE_RULES) {
+      if (e.heroAppearance === "ice-wizard-snowman") {
+        for (const v of this.entities) if (v.hp > 0 && v.cubeOwners?.includes(e.id)) {
+          const owners = v.cubeOwners.filter(id=>id!==e.id);
+          v.cubeOwners = owners.length ? owners : undefined;
+          v.frozenBy = owners.at(-1);
+          this.chill(v,heroStats.cubeSlow.SpawnTime/1000);
+        }
+      }
+      if (source && typeof source !== "string" && "source" in source && source.style === "ice-wizard") {
+        const wizard = this.findEntity(source.source);
+        if (wizard && wizard.hp > 0 && wizard.cubeScanAt !== undefined) this.aimCube(wizard,e,true);
+      }
+      if (e.cubeScanAt !== undefined || e.cubeAim) {
+        // Death re-resolves the target. Never deliver to a stale queued point.
+        e.cubeAim = undefined;
+        this.seekCube(e);
+        if (e.cubeAim) {
+          e.cubeScanAt = undefined;
+          this.placeCube(e);
+        }
+      }
+    }
     if (e.hurl && e.hurl.from === undefined) {
       const giant = this.findEntity(e.hurl.caster);
       if (giant && giant.hp > 0) giant.hurlPending = true;
     }
-    if (e.hero && (e.whirlwindPaidAt !== undefined || e.hurlPending ||
+    if (e.hero && (e.whirlwindPaidAt !== undefined || e.hurlPending || e.cubeScanAt !== undefined ||
         this.tick < (e.refundUntilTick ?? 0))) {
       const player = this.players[e.team];
       player.elixir = Math.min(MAX_ELIXIR, player.elixir + heroes[e.hero].cost);

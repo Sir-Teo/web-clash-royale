@@ -1,4 +1,4 @@
-import { HURL_RULES, SURGE_RULES, WHIRLWIND_RULES, STORM_RULES, ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
+import { CUBE_RULES, HURL_RULES, SURGE_RULES, WHIRLWIND_RULES, STORM_RULES, ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
 import { copyLevel } from "../game/mirror";
 import { levelAmount } from "../game/battle-levels";
 import { CARD_MAP, type CardId } from "../game/cards";
@@ -62,6 +62,10 @@ export function heroDetails(id: Hero, version: number = CURRENT_RULES) {
   };
   const clock = clocks[id];
   const rows = heroAmounts(id).map(([label, amount]) => label + " · " + amount);
+  if (id === "ice-wizard" && version >= CUBE_RULES) rows.push(
+    "Targets the nearest enemy slowed by this Ice Wizard",
+    `Freeze radius · ${stats.freezeArea.Radius/1000} tiles`,
+    `Slow after release · ${stats.cubeSlow.SpawnTime/1000} s`);
   if (id === "giant" && version >= HURL_RULES) rows.push(
     `Target range · ${stats.hurlRange.Radius/1000} tiles`,
     "Highest hitpoints including shields",

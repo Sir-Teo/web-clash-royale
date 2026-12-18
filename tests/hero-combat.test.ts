@@ -74,7 +74,9 @@ it("keeps the Rhino fighting after a building hit and charges with its own damag
 it("ends the snowman's freeze without an Ice Golem death blast", () => {
   const {b,actor,cast} = deploy("ice-wizard");
   const enemy = b["spawn"]("knight","red",actor.x,actor.y-1,false,0);
+  b["markCold"](actor,enemy,2.5);
   cast();
+  for(let i=0;i<5;i++) b.step();
   const snowman=b.entities.find(e=>e.heroAppearance==="ice-wizard-snowman")!;
   expect(snowman.fadeAt! - b.time).toBeCloseTo(5);
   expect(enemy.frozenBy).toBe(snowman.id);
@@ -82,6 +84,7 @@ it("ends the snowman's freeze without an Ice Golem death blast", () => {
   b["hurt"](snowman,10000);
   b.step();
   expect(enemy.frozenBy).toBeUndefined();
+  expect(enemy.slow?.remaining).toBeCloseTo(2-1/30);
   expect(enemy.hp).toBe(hp);
   expect(b.areas.some(a=>a.card==="ice-golem")).toBe(false);
 });
@@ -505,4 +508,91 @@ it("does not turn a temporary Hero surge into a permanent Clone speed boost",()=
   expect(actor.interval).toBe(0.5);
   expect(copy.interval).toBe(1.8);
   expect(copy.hero).toBeUndefined();
+});
+
+it("waits for this Ice Wizard's own projectile and freezes around its victim",()=>{
+  const {b,actor}=deploy("ice-wizard");
+  for(const e of b.entities) if(e.kind==="tower") e.cooldown=100;
+  const enemy=b["spawn"]("knight","red",actor.x,actor.y-4,false,0);
+  const nearCaster=b["spawn"]("mega-minion","red",actor.x,actor.y+2,false,0);
+  const other=b["spawn"]("ice-wizard","blue",actor.x+4,actor.y,false,0);
+  for(const e of [other,enemy,nearCaster]) { e.speed=0; e.cooldown=100; }
+  b["markCold"](other,nearCaster,2.5);
+  actor.target=enemy.id;
+  b.players.blue.elixir=5;
+  b.activateAbility("blue","ice-wizard");
+  for(let i=0;i<10;i++) b.step();
+  expect(actor.cubeScanAt).toBeDefined();
+  expect(b.abilityActor("blue","ice-wizard")).toBeUndefined();
+  for(let i=0;i<50 && enemy.frozenBy===undefined;i++) b.step();
+  const cube=b.entities.find(e=>e.heroAppearance==="ice-wizard-snowman")!;
+  expect(cube.x).toBeCloseTo(enemy.x);
+  expect(cube.y).toBeCloseTo(enemy.y+enemy.radius+1);
+  expect(enemy.frozenBy).toBe(cube.id);
+  expect(nearCaster.frozenBy).toBeUndefined();
+  expect(cube.attack).toBe(0);
+  expect(b.players.blue.elixir).toBeLessThan(4);
+});
+
+it("uses the kill position and refunds only if the waiting wizard cannot deliver",()=>{
+  for(const killed of [false,true]) {
+    const {b,actor}=deploy("ice-wizard");
+    b.players.blue.elixir=5;
+    b.activateAbility("blue","ice-wizard");
+    if(killed) {
+      const victim=b["spawn"]("skeletons","red",actor.x+3,actor.y,false,0);
+      victim.hp=1;
+      b["releaseAttack"](actor,victim,actor.damage);
+      for(let i=0;i<15;i++) b.step();
+      expect(victim.hp).toBe(0);
+      expect(b.entities.filter(v=>v.heroAppearance==="ice-wizard-snowman")).toHaveLength(1);
+    }
+    const before=b.players.blue.elixir;
+    b["hurt"](actor,10000);
+    expect(b.players.blue.elixir).toBeCloseTo(before+(killed?0:2));
+  }
+});
+
+it("holds towers through overlapping cubes and applies the slow on release",()=>{
+  const {b,actor,cast}=deploy("ice-wizard");
+  const tower=b.entities.find(e=>e.team==="red" && e.kind==="tower" && !e.king)!;
+  b["markCold"](actor,tower,2.5);
+  const second=b["spawn"]("ice-wizard","blue",actor.x+2,actor.y,false,0);
+  second.hero="ice-wizard";
+  b["markCold"](second,tower,2.5);
+  cast();
+  b["resolveHero"](second,"ice-wizard");
+  for(let i=0;i<6;i++) b.step();
+  expect(tower.hp).toBe(tower.maxHp-2*38);
+  const cubes=b.entities.filter(e=>e.heroAppearance==="ice-wizard-snowman");
+  expect(tower.cubeOwners).toHaveLength(2);
+  b["hurt"](cubes[1],10000);
+  b.step();
+  expect(tower.frozenBy).toBe(cubes[0].id);
+  b["hurt"](cubes[0],10000);
+  expect(tower.frozenBy).toBeUndefined();
+  expect(tower.slow?.remaining).toBe(2);
+});
+
+it("rechecks a queued cube on caster death and retires an empty cube early",()=>{
+  for(const survives of [false,true]) {
+    const {b,actor}=deploy("ice-wizard");
+    const v=b["spawn"]("knight","red",actor.x,actor.y-3,false,0);
+    b["markCold"](actor,v,2.5);
+    b.players.blue.elixir=5;
+    b.activateAbility("blue","ice-wizard");
+    expect(actor.cubeAim).toBeDefined();
+    if(!survives) b["hurt"](v,10000);
+    b["hurt"](actor,10000);
+    expect(b.players.blue.elixir).toBe(survives?3:5);
+    for(let i=0;i<6;i++) b.step();
+    const cube=b.entities.find(e=>e.heroAppearance==="ice-wizard-snowman");
+    if(!survives) expect(cube).toBeUndefined();
+    else {
+      expect(v.frozenBy).toBe(cube!.id);
+      b["hurt"](v,10000);
+      for(let i=0;i<65;i++) b.step();
+      expect(b.entities).not.toContain(cube);
+    }
+  }
 });
