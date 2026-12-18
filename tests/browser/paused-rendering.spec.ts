@@ -362,3 +362,34 @@ test("solo pause removes deployment artwork, sleeps and resumes without catching
     playing.time - held.time + 0.3,
   );
 });
+
+test("page exit holds queued battle artwork until the lobby is restored", async ({ page }) => {
+  await page.addInitScript(key => {
+    localStorage.setItem(key, JSON.stringify({ version: 1, seenTutorial: true, sound: false, music: false }));
+    localStorage.setItem("browser-royale.artwork", "all");
+  }, key);
+  const requests: string[] = [];
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/assets/animations/*.json", async route => {
+    requests.push(route.request().url().split("/").pop()!);
+    await gate;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  try {
+    await expect.poll(() => requests).toEqual(["tower-princess.json"]);
+    await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  } finally {
+    release();
+  }
+  await page.waitForFunction(() => {
+    const art = (window as any).__arena.state.matchArt;
+    return !art.missingAnimations.includes("tower-princess") && !art.missingBuildings.includes("king");
+  });
+  expect(requests).toEqual(["tower-princess.json"]);
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  await waitForMatchArt(page);
+  expect(requests.length).toBeGreaterThan(1);
+  expect(new Set(requests).size).toBe(requests.length);
+});

@@ -187,6 +187,7 @@ const icons = {
   "monitor-x": MonitorX,
 };
 import { Arena } from "./render/arena";
+import { setArtworkPaused } from "./render/texture";
 import { PracticeRewind } from "./game/practice-rewind";
 import { bindRewind, rewindControls } from "./ui/practice-rewind";
 import {
@@ -8497,6 +8498,7 @@ document.addEventListener("keydown", (e) => {
   }
 });
 function suspendFrameLoop() {
+  setArtworkPaused(true);
   frameSuspended = true;
   audio.preloadEffects([]);
   replayScrubPointer = null;
@@ -8521,6 +8523,7 @@ function suspendFrameLoop() {
 function resumeFrameLoop() {
   syncIdleProfile();
   if (document.hidden) return;
+  setArtworkPaused(false);
   const resumeAudio = frameSuspended && screen !== "lobby" && !battle.winner;
   frameSuspended = false;
   if (resumeAudio) preloadBattleEffects();

@@ -5,7 +5,7 @@ import { Battle } from "../src/game/engine";
 import { PLAYABLE_CARD_IDS } from "../src/game/playable-cards";
 import { CURRENT_RULES } from "../src/game/match-pacing";
 import { MatchArt } from "../src/render/match-art";
-import { AssetQueue } from "../src/render/texture";
+import { AssetQueue, loadLimited, setArtworkPaused } from "../src/render/texture";
 import { trimInactiveArt, type SpriteAsset } from "../src/render/sprites";
 
 describe("match artwork", () => {
@@ -74,6 +74,27 @@ describe("match artwork", () => {
     await expect(queue.request("e", async () => { throw new Error("offline"); })).rejects.toThrow("offline");
     await load("e");
     expect(order.at(-1)).toBe("e");
+  });
+
+  it("holds queued jobs across page exit and resumes once without losing requests", async () => {
+    const queue = new AssetQueue<string>(1);
+    const started: string[] = [];
+    let release!: () => void;
+    const first = queue.request("first", () => new Promise<void>(resolve => { release = resolve; }));
+    const second = queue.request("second", async () => { started.push("second"); });
+    setArtworkPaused(true);
+    setArtworkPaused(true);
+    const batch = loadLimited(["atlas"], 1, async key => { started.push(key); });
+    try {
+      release();
+      await first;
+      expect(started).toEqual([]);
+      expect(queue.request("second", async () => {})).toBe(second);
+    } finally {
+      setArtworkPaused(false);
+    }
+    await Promise.all([second, batch]);
+    expect(started.sort()).toEqual(["atlas", "second"]);
   });
 
   it("keeps active and recent textures, charging shared sheets only once", () => {

@@ -37,6 +37,21 @@ export function prepareAtlas(texture: Texture, limit: number) {
   return texture;
 }
 
+// Navigation may cancel in-flight jobs before destroying the document. Keep
+// their successors queued until a visible page can actually request the files.
+let paused: Promise<void> | undefined;
+let resume: (() => void) | undefined;
+
+export function setArtworkPaused(value: boolean) {
+  if (value) {
+    paused ??= new Promise<void>(resolve => { resume = resolve; });
+  } else {
+    resume?.();
+    resume = undefined;
+    paused = undefined;
+  }
+}
+
 /** Coalesce fetches and decodes, including requests from another library.
  * The owning library releases each texture once, even after partial failure. */
 export class AtlasLoader {
@@ -50,7 +65,7 @@ export class AtlasLoader {
   load(file: string) {
     const pending = this.requests.get(file);
     if (pending) return pending;
-    const task = this.loader.loadAsync(`${import.meta.env.BASE_URL}assets/${this.folder}/${file}`)
+    const task = this.loadAtlas(`${import.meta.env.BASE_URL}assets/${this.folder}/${file}`)
       .then(texture => {
         if (this.disposed) {
           texture.dispose();
@@ -62,6 +77,12 @@ export class AtlasLoader {
     this.requests.set(file, task);
     task.catch(() => this.requests.delete(file));
     return task;
+  }
+
+  private async loadAtlas(url: string) {
+    while (paused) await paused;
+    if (this.disposed) throw new Error("Atlas loader disposed");
+    return this.loader.loadAsync(url);
   }
 
   forget(file: string, texture: Texture) {
@@ -95,6 +116,7 @@ export async function loadLimited<T>(
       async () => {
         while (next < items.length) {
           const index = next++;
+          while (paused) await paused;
           await visit(items[index], index);
         }
       },
@@ -121,6 +143,7 @@ export class AssetQueue<K> {
       start = async () => {
         this.running++;
         try {
+          while (paused) await paused;
           await load();
           resolve();
         } catch (error) {

@@ -965,6 +965,10 @@ export class SpriteLibrary {
       });
       onLoaded?.(id);
     } catch (error) {
+      // WebKit can cancel pending fetches before pagehide. Let navigation
+      // suspend the queue before a rejected request starts the next family.
+      if (error instanceof TypeError || (error instanceof DOMException && error.name === "AbortError"))
+        await new Promise(resolve => setTimeout(resolve, 100));
       if (!this.disposed) console.warn(`Using fallback model for ${id}`, error);
     }
   }
