@@ -7,8 +7,8 @@ import {deckLevels, levelAmount} from "./game/battle-levels";
 import {heroes, heroStats, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution, type Evolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
-import {masteryProgress} from "./game/mastery";
-import {type Inventory,type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopDay,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,roadChest,milestones,upgradeInfo} from "./game/collection";
+import {masteryProgress, masteryText} from "./game/mastery";
+import {type Inventory,type MasteryChange,type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopDay,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,roadChest,milestones,upgradeInfo} from "./game/collection";
 import {updateInventory,type InventoryAction} from "./game/profile";
 import {
   arenaAt,
@@ -3179,6 +3179,28 @@ function syncReplayControl() {
         : "Pause replay",
   );
 }
+function showBattleMastery(changes: MasteryChange[], back: () => void) {
+  const ids = [...new Set(changes.map(change => change.id))];
+  modal("Card Mastery", `<div class="battle-mastery">
+    <p>${ids.length === 1 ? "1 card progressed" : ids.length + " cards progressed"} this battle</p>
+    ${ids.map(id => `<section>
+      <h3><img src="${cardArt(id)}" alt="">${esc(CARD_MAP[id].name)}</h3>
+      ${changes.filter(change => change.id === id).map(change => {
+        const title = masteryText(id, change.kind).title;
+        return `<div class="battle-task">
+          <strong>${esc(title)}</strong><b>+${fmt(change.after - change.before)}</b>
+          <progress aria-label="${esc(title)}" value="${change.after}" max="${change.goal}"></progress>
+          <span>${fmt(change.after)} / ${fmt(change.goal)}</span>
+          ${change.gold ? `<small>+${fmt(change.gold)} gold banked</small>` : ""}
+        </div>`;
+      }).join("")}
+    </section>`).join("")}
+    ${changes.some(c => c.gold) ? "<p>Collect banked gold in Card upgrades.</p>" : ""}
+    <button class="secondary-button" data-dismiss-back>${icon("arrow-left")} Back to result</button>
+  </div>`, "battle-mastery");
+  $(".battle-mastery [data-dismiss-back]").onclick = back;
+}
+
 function showResult() {
   practiceRewind = null;
   deathAudio.reset();
@@ -3237,9 +3259,16 @@ function showResult() {
           : win
             ? "Victory is yours!"
             : "A crown to chase.",
-        `<div class="result-content ${win ? "victory" : "defeat"}"><div class="result-crown">${icon("crown")}</div><span class="eyebrow">${esc(battle.reason)}</span><div class="result-score"><span class="blue">${icon("crown")} ${battle.players.blue.crowns}</span><b>–</b><span class="red">${battle.players.red.crowns} ${icon("crown")}</span></div><p${reward.masteryGold ? ' class="mastery-payout"' : ""}>${reward.masteryGold ? "Card Mastery · +" + fmt(reward.masteryGold) + " gold banked" : win ? "Your kingdom stands tall. Well played." : draw ? "An even battle. A rematch awaits." : "Every great king learns from a battle."}</p><div class="result-rewards"><div>${icon("trophy")}<b>${reward.trophies > 0 ? "+" : ""}${reward.trophies}</b><small>TROPHIES</small></div><div>${icon("coins")}<b>+${reward.gold}</b><small>${reward.gold ? "ROAD GOLD" : "GOLD"}</small></div>${reward.chest ? `<div><img src="${import.meta.env.BASE_URL}assets/chests/${chestArt(reward.chest)}.png" alt="${chestTitle(reward.chest)}"/><b>+1</b><small>${chestTitle(reward.chest).toUpperCase()}</small></div>` : ""}</div>${completedPractice ? `<p class="practice-result-note">Practice AI · no trophies or rewards</p>` : !wasMultiplayer && battle.mode !== "training" && win && !reward.chest && profile.chests.length === CHEST_SLOTS ? '<p class="practice-result-note">Chest slots full. Open one before your next win.</p>' : ""}${wasMultiplayer ? `<p id="rematch-status" role="status"></p>` : ""}<p id="result-graphics-note" role="status" hidden></p><button class="primary-button" id="rematch">${icon("swords")} ${completedPractice ? "Practice again" : "Battle again"}</button>${completedPractice ? `<button class="secondary-button practice-change-matchup" id="change-practice-matchup">${icon("target")} Change practice matchup</button>` : ""}${practiceRecord ? `<button class="secondary-button practice-change-matchup" id="practice-result-decks">${icon("layers-2")} View practice decks</button>` : ""}<div class="result-links"><button class="text-button" id="watch-replay">${icon("play")} Watch replay</button><button class="text-button" id="return-home">Back to arena ${icon("arrow-right")}</button></div></div>`,
+        `<div class="result-content ${win ? "victory" : "defeat"}"><div class="result-crown">${icon("crown")}</div><span class="eyebrow">${esc(battle.reason)}</span><div class="result-score"><span class="blue">${icon("crown")} ${battle.players.blue.crowns}</span><b>–</b><span class="red">${battle.players.red.crowns} ${icon("crown")}</span></div>${reward.masteryChanges
+          ? `<button class="mastery-payout" aria-haspopup="dialog"><span>Card Mastery · ${reward.masteryGold ? "+" + fmt(reward.masteryGold) + " gold banked" : "View progress"}</span>${icon("arrow-right")}</button>`
+          : `<p>${win ? "Your kingdom stands tall. Well played." : draw ? "An even battle. A rematch awaits." : "Every great king learns from a battle."}</p>`}<div class="result-rewards"><div>${icon("trophy")}<b>${reward.trophies > 0 ? "+" : ""}${reward.trophies}</b><small>TROPHIES</small></div><div>${icon("coins")}<b>+${reward.gold}</b><small>${reward.gold ? "ROAD GOLD" : "GOLD"}</small></div>${reward.chest ? `<div><img src="${import.meta.env.BASE_URL}assets/chests/${chestArt(reward.chest)}.png" alt="${chestTitle(reward.chest)}"/><b>+1</b><small>${chestTitle(reward.chest).toUpperCase()}</small></div>` : ""}</div>${completedPractice ? `<p class="practice-result-note">Practice AI · no trophies or rewards</p>` : !wasMultiplayer && battle.mode !== "training" && win && !reward.chest && profile.chests.length === CHEST_SLOTS ? '<p class="practice-result-note">Chest slots full. Open one before your next win.</p>' : ""}${wasMultiplayer ? `<p id="rematch-status" role="status"></p>` : ""}<p id="result-graphics-note" role="status" hidden></p><button class="primary-button" id="rematch">${icon("swords")} ${completedPractice ? "Practice again" : "Battle again"}</button>${completedPractice ? `<button class="secondary-button practice-change-matchup" id="change-practice-matchup">${icon("target")} Change practice matchup</button>` : ""}${practiceRecord ? `<button class="secondary-button practice-change-matchup" id="practice-result-decks">${icon("layers-2")} View practice decks</button>` : ""}<div class="result-links"><button class="text-button" id="watch-replay">${icon("play")} Watch replay</button><button class="text-button" id="return-home">Back to arena ${icon("arrow-right")}</button></div></div>`,
         "result",
       );
+      const changes = reward.masteryChanges;
+      if (changes) {
+        const button = $(".mastery-payout");
+        button.onclick = () => showBattleMastery(changes, returnToModal(button));
+      }
       if (completedBattle.lesson) {
         const name = lessons[completedBattle.lesson-1].reward.seconds === 1 ? "Wooden" : "Silver";
         $(".result-rewards").innerHTML = reward.lessonChest
