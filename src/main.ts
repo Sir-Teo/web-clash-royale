@@ -1184,10 +1184,10 @@ function refreshProfile() {
     // Only the first eight arena tiles are bundled. Later arenas preview the playable battlefield.
     $(".stadium-tile image").setAttribute(
       "href",
-      `${import.meta.env.BASE_URL}assets/arenas/arena${current.number <= 8 ? current.number : 1}.png`,
+      `${import.meta.env.BASE_URL}assets/arenas/arena${current.number}.png`,
     );
     milestone.innerHTML = next
-      ? `${next.number <= 8 ? `<img src="${import.meta.env.BASE_URL}assets/arenas/arena${next.number}.png" alt=""/>` : icon("trophy")}<div><small>NEXT ARENA</small><b>${esc(next.name)}</b><span>${icon("lock-keyhole")} ${fmt(next.floor)} trophies</span></div>`
+      ? `<img src="${import.meta.env.BASE_URL}assets/arenas/arena${next.number}.png" alt=""/><div><small>NEXT ARENA</small><b>${esc(next.name)}</b><span>${icon("lock-keyhole")} ${fmt(next.floor)} trophies</span></div>`
       : `<div><small>FINAL ARENA</small><b>${esc(current.name)}</b><span>${fmt(trophyCap)} trophy limit</span></div>`;
     setText($(".road-caption span"), current.name);
     setText($(".road-line b"), String(current.number));

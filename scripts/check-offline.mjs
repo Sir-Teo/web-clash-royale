@@ -74,7 +74,7 @@ const sceneryLayout = JSON.parse(
   await readFile(`public/assets/scenery/${scenery.layout}`, "utf8"),
 );
 const offlineArtwork = [
-  ...Array.from({ length: 8 }, (_, i) => `assets/arenas/arena${i + 1}.png`),
+  ...Array.from({ length: 32 }, (_, i) => `assets/arenas/arena${i + 1}.png`),
   "assets/characters/knight.png",
   ...[
     scenery.floor,

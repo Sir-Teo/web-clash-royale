@@ -59,7 +59,7 @@ process.stdout.write(await image.webp(options).toBuffer());
     return webp, *size
 
 
-def animation(data, width, height, card):
+def animation(data, width, height, card, still=None):
     # This split uses size-prefixed FlatBuffers and a single matrix bank.
     buf = decompress(data)
 
@@ -91,18 +91,20 @@ def animation(data, width, height, card):
     strings = [buf[x+4:x+4+u32(x)].decode() for x in vector(tables[0])]
     parts, vertices = ptr(tables[4]) + 4, ptr(tables[5]) + 4
     bank = fields(vector(tables[6])[0])
-    matrices, colors = ptr(bank[0]) + 4, ptr(bank[1]) + 4
+    matrices, colors = ptr(bank[0]) + 4, ptr(bank[1]) + 4 if len(bank)>1 else None
     shapes, clips, frames, seen = {}, {}, [], {}
     for record in vector(fields(roots[3])[0]):
         f = fields(record)
         key = u16(f[0]) if f[0] else 0
-        sheet, _, count, offset = unpack("4I", ptr(f[1]) + 4)
-        require(u32(ptr(f[1])) == 1 and sheet == 0, "Unexpected sheet layout")
-        # Native strips become convex perimeters for the renderer's triangle fan.
-        order = [*range(0, count, 2), *reversed(range(1, count, 2))]
-        points = [unpack("ffHH", vertices + (offset+i)*12) for i in order]
-        shapes[key] = [{"sheet": sheet, "xy": [[round(x, 5), round(y, 5)] for x, y, _, _ in points],
-                        "uv": [[round(u/65535, 7), round(v/65535, 7)] for _, _, u, v in points]}]
+        shapes[key] = []
+        for index in range(u32(ptr(f[1]))):
+            sheet, _, count, offset = unpack("4I", ptr(f[1]) + 4 + 16*index)
+            require(sheet == 0, "Unexpected sheet layout")
+            # Native strips become convex perimeters for the renderer's triangle fan.
+            order = [*range(0, count, 2), *reversed(range(1, count, 2))]
+            points = [unpack("ffHH", vertices + (offset+i)*12) for i in order]
+            shapes[key].append({"sheet": sheet, "xy": [[round(x, 5), round(y, 5)] for x, y, _, _ in points],
+                                "uv": [[round(u/65535, 7), round(v/65535, 7)] for _, _, u, v in points]})
     records = {}
     for record in vector(fields(roots[4])[0]):
         f = fields(record)
@@ -133,12 +135,19 @@ def animation(data, width, height, card):
             if parent:
                 matrix = transform(parent, matrix)
             if child in records:
-                require(c == 65535 and parent is None, "Unexpected nested clip")
+                require(still or (c == 65535 and parent is None), "Unexpected nested clip")
                 yield from expand(child, tick, matrix)
             else:
                 color = unpack("7B", colors + 7*c) if c != 65535 else (0, 0, 0, 255, 255, 255, 255)
+                if still and child not in shapes:  # text and layout spacers have no texture
+                    continue
                 require(child in shapes, "Missing child shape")
                 yield (child, matrix, color)
+
+    if still:
+        key = next(key for key, (name, _, _) in records.items() if name == still)
+        return [(shape, matrix, color) for child, matrix, color in expand(key, 0)
+                for shape in shapes[child]]
 
     used = set()
     for key, (name, fps, timeline) in records.items():
