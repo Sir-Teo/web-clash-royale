@@ -3972,7 +3972,8 @@ body.in-replay {
   }
   .in-battle .arena-panel {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(190px, 28vw, 260px);
+    --side-tray: clamp(190px, 28vw, 260px);
+    grid-template-columns: minmax(0, 1fr) var(--side-tray);
     grid-template-rows: var(--battle-heading-height) minmax(0, 1fr);
   }
   .in-battle .arena-heading {
@@ -4054,6 +4055,22 @@ body.in-replay {
     font-size: 11px;
     line-height: 13px;
     color: #c3d6ee;
+  }
+}
+/* Reserve room for three tools and at least one ability on a narrow
+   landscape stage. Replay has a separate layout for its timeline. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .in-battle:not(.in-replay) .arena-panel {
+    grid-template-columns: minmax(0, 1fr) clamp(124px, 100% - 250px, var(--side-tray));
+    container: live-panel / inline-size;
+  }
+  @container live-panel (max-width: 439px) {
+    .in-battle .battle-tray { padding-inline: 7px; }
+    .in-battle .hand { column-gap: 8px; }
+    .in-battle .hand-card { width: clamp(48px, 17dvh, 50px); }
+    .in-battle .match-bottom { left: 6px; right: 6px; gap: 4px; }
+    .in-battle .battle-tools { gap: 0; }
+    .in-battle .competitor .mini-shield { display: none; }
   }
 }
 /* Placement labels stay above the troop formation and clear of touch input. */

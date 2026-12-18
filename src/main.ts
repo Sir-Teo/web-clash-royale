@@ -3348,38 +3348,41 @@ function updateDrawClock(slot: HandSlotCache, index: number, ticks: number) {
 }
 
 const abilityBar = $("#champion-abilities");
+const abilityButtons = new Map<Hero | Champion, HTMLButtonElement>();
+const visibleAbilities = new Set<string>();
 function abilityButton(id: Hero | Champion) {
-    const definition = isHero(id) ? heroes[id] : abilities[id];
-    let button = abilityBar.querySelector<HTMLButtonElement>(`[data-ability="${id}"]`);
-    if (!button) {
-      button = document.createElement("button");
-      button.dataset.ability = id;
-      const { name, cost } = definition;
-      button.innerHTML = `${abilityIcon(id)}<span>${esc(name)}</span><b>${cost}</b>`;
-      button.title = `${CARD_MAP[id].name} — ${name}, ${cost} elixir`;
-      button.setAttribute("aria-label", button.title);
-      button.onclick = () => {
-        if (paused || intro.clock.blocking || screen !== "battle") return;
-        if (multiplayer) network.play(id, 9, 16, true);
-        else {
-          const result = practiceRewind ? practiceRewind.activate(id) : battle.activateAbility("blue", id);
-          if (!result.ok) toast(result.reason);
-        }
-      };
-      abilityBar.append(button);
+  const existing = abilityButtons.get(id);
+  if (existing) return existing;
+  const definition = isHero(id) ? heroes[id] : abilities[id];
+  const button = document.createElement("button");
+  button.dataset.ability = id;
+  const { name, cost } = definition;
+  button.innerHTML = `${abilityIcon(id)}<span>${esc(name)}</span><b>${cost}</b>`;
+  button.title = `${CARD_MAP[id].name} — ${name}, ${cost} elixir`;
+  button.setAttribute("aria-label", button.title);
+  button.onclick = () => {
+    if (paused || intro.clock.blocking || screen !== "battle") return;
+    if (multiplayer) network.play(id, 9, 16, true);
+    else {
+      const result = practiceRewind ? practiceRewind.activate(id) : battle.activateAbility("blue", id);
+      if (!result.ok) toast(result.reason);
     }
-    return button;
+  };
+  abilityBar.append(button);
+  abilityButtons.set(id, button);
+  return button;
 }
 
 function updateAbilities() {
-  const ready = new Set<string>();
+  const ready = visibleAbilities;
+  ready.clear();
   const active = screen === "battle" && !battle.winner;
   if (active && battle.precastBarrel("blue") && !battle.abilityActor("blue","barbarian-barrel")) {
     const id = "barbarian-barrel";
     const button = abilityButton(id);
     ready.add(id);
     setAttribute(button,"aria-label",button.title + ", queue before deployment");
-    button.disabled = paused || battle.players.blue.elixir < heroes[id].cost;
+    button.toggleAttribute("disabled", paused || battle.players.blue.elixir < heroes[id].cost);
   }
   if (active) for (const unit of battle.entities) {
     const id = unit.hero ?? unit.card;
@@ -3413,10 +3416,13 @@ function updateAbilities() {
       spent && !seconds ? ", used" : pending ? (unit.cubeScanAt !== undefined ? ", waiting for a slowed enemy" : unit.hurlPending ? ", waiting for an enemy troop" : ", waiting for a ground target") : seconds ? `, ${seconds} seconds left` : boost ? `, +${boost} ${boost === 1 ? "level" : "levels"}` : towerInRange ? ", Crown Tower in range" :
       remaining ? `, ${remaining} ${remaining===1 ? "use" : "uses"} left` : "";
     setAttribute(button, "aria-label", button.title + hint);
-    button.disabled = paused || !actor || battle.players.blue.elixir < definition.cost;
+    button.toggleAttribute("disabled", paused || !actor || battle.players.blue.elixir < definition.cost);
   }
-  for (const button of abilityBar.querySelectorAll<HTMLButtonElement>("button"))
-    if (!ready.has(button.dataset.ability!)) button.remove();
+  for (const [id, button] of abilityButtons) {
+    if (ready.has(id)) continue;
+    button.remove();
+    abilityButtons.delete(id);
+  }
 }
 
 function updateBattleUI(force = false) {

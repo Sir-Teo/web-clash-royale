@@ -60,7 +60,7 @@ test("Hero and Evolution pickers persist and allow one form per card", async ({
   await expect(page.locator("#evolution-picker")).toContainText("None");
 });
 
-test("a Hero fires from the match controls", async ({ page }) => {
+test("a Hero fires from the match controls", async ({ page }, info) => {
   await page.addInitScript(() => {
     localStorage.setItem(
       "browser-royale.profile.v1",
@@ -97,8 +97,27 @@ test("a Hero fires from the match controls", async ({ page }) => {
   await expect(button.locator("img")).toHaveAttribute("src", /abilities\/knight.png$/);
   const atlas = async () => (await state()).matchArt.heroUnits[0]?.atlas;
   await expect.poll(atlas).toBe("hero-knight-0.webp");
+  await expect(button).toBeInViewport({ ratio: 1 });
+  expect(await button.evaluate(el => getComputedStyle(el, "::before").backgroundImage))
+    .toContain("ability-button.webp");
+  for (const [width, height] of [[400, 320], [320, 300]]) {
+    await page.setViewportSize({ width, height });
+    const clipped = await page.evaluate(() => {
+      const controls = document.querySelectorAll<HTMLElement>(
+        "#champion-abilities button, .battle-tools button, #hand button",
+      );
+      return [...controls].filter(control => {
+        const r = control.getBoundingClientRect();
+        return r.width < 44 || r.height < 44 ||
+          [r.left + 6, r.right - 6].some(x => [r.top + 6, r.bottom - 6].some(y =>
+            !control.contains(document.elementFromPoint(x, y))));
+      }).map(control => control.getAttribute("aria-label"));
+    });
+    expect(clipped, `${width} × ${height}`).toEqual([]);
+  }
   const before = await state();
-  await button.click();
+  if (info.project.use.hasTouch) await button.tap();
+  else await button.click();
   await expect.poll(atlas).toBe("hero-knight-shield-0.webp");
   await expect(button).toHaveCount(0);
   expect((await state()).hand).toEqual(before.hand);
