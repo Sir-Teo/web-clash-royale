@@ -1,4 +1,4 @@
-"""Resolve Trophy Road reward names and render the package's chest and box clips."""
+"""Resolve Trophy Road and collection reward names and render the package's chest and box clips."""
 import json
 import lzma
 import re
@@ -14,7 +14,7 @@ def sections(pack, path):
     raw = pack.read(path)
     text = lzma.decompress(raw[:9] + bytes(4) + raw[9:], format=lzma.FORMAT_ALONE,
                            memlimit=64 << 20).decode("utf-8-sig")
-    return {name: dict(re.findall(r"^ *(\w+)='([^']*)'", body, re.M))
+    return {name: dict(re.findall(r"^ *(\w+)=\[?'([^']*)'", body, re.M))
             for name, body in re.findall(r"^\[(\w+)\](.*?)(?=^\[|\Z)", text, re.M | re.S)}
 
 
@@ -24,7 +24,10 @@ def extract(pack):
     boxes = sections(pack, "csv_logic/mystery_box.toml")
     themes = sections(pack, "csv_client/mystery_box_themes.toml")
     files, rewards, libraries = {}, {}, {}
-    for row in fields["records"](pack, "trophy_road"):
+    rows = fields["records"](pack, "trophy_road")
+    rows.extend({"Chest": "", "MysteryBox": r["MysteryBox"]}
+                for r in fields["records"](pack, "collection_levels") if r["MysteryBox"])
+    for row in rows:
         if row["Chest"]:
             item = chests[row["Chest"]]
             key = item["BaseChest"] or item["Name"]
@@ -41,8 +44,11 @@ def extract(pack):
                 title = texts[box["TID"]]
             else:
                 stars = re.search(r"_(\d)Star$", key)
-                require(stars, "Review box " + key)
-                title = texts["TID_LUCKY_DROP_STAR_NAME"].replace("<num>", stars[1])
+                # Collection boxes have no star suffix. Rarities starts at the opening tier.
+                tiers = ("Common", "Rare", "Epic", "Legendary", "Champion")
+                count = str(tiers.index(box["Rarities"]) + 1)
+                require(box["Category"] == "Magic" and (not stars or stars[1] == count), "Review box " + key)
+                title = texts["TID_LUCKY_DROP_STAR_NAME"].replace("<num>", count)
         else:
             continue
         slug = clip if row["Chest"] else box["Theme"]
@@ -71,7 +77,7 @@ def extract(pack):
                   import { readFileSync } from 'node:fs';
                   process.stdout.write(await sharp(readFileSync(0)).resize(144).webp({quality: 95}).toBuffer());
                 """], cwd=ROOT, input=png, capture_output=True, check=True).stdout
-    require(len(files) == 13 and len(rewards) == 21, "Review Trophy Road rewards")
+    require(len(files) == 13 and len(rewards) == 23, "Review Trophy Road rewards")
     files["src/game/apk-road-art.json"] = json.dumps(rewards, indent=2, sort_keys=True) + "\n"
     return files
 

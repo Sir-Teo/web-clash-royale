@@ -7,6 +7,10 @@
     "art": "new_champion_chest_static",
     "title": "Champion Chest"
   },
+  "ChampionLuckyDrop": {
+    "art": "2025_October_Magic_Lucky_Chest",
+    "title": "5-Star Magic Lucky Chest"
+  },
   "EVO_Shard_5Star": {
     "art": "2025_Evo_Shards_Chest",
     "title": "Evolution Box"
@@ -18,6 +22,10 @@
   "Gold": {
     "art": "Chest_gold",
     "title": "Golden Chest"
+  },
+  "LegendaryLuckyDrop_NoUpgrade": {
+    "art": "2025_October_Magic_Lucky_Chest",
+    "title": "4-Star Magic Lucky Chest"
   },
   "Legendary_Arena14": {
     "art": "chest_legendary_closed",
