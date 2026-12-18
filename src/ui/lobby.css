@@ -1093,8 +1093,56 @@ body:not(.in-battle) .modal:has(> .chest-reward) {
   background:#10294e;
   border:1px solid #5085b7;
 }
-.collection-prize summary {cursor:pointer;color:#bfe8ff;padding:6px 0}
-.collection-prize details p {margin-top:6px}
+.collection-prize summary {cursor:pointer;color:#bfe8ff;padding:12px 0;min-height:44px}
+#claim-collection {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+  height: auto;
+  padding: 8px;
+}
+#claim-collection:disabled {
+  opacity: 1;
+  color: #deecff;
+  background: #243f64;
+  border: 1px solid #4f739d;
+  box-shadow: none;
+  text-shadow: none;
+}
+#claim-collection :is(img, svg), #collection-list :is(img, svg) {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  object-fit: contain;
+}
+#collection-rewards .road-selector { margin-top: 12px; }
+#collection-range {
+  width: 100%;
+  min-width: 0;
+  color: white;
+  background: #102344;
+  border: 1px solid #548dcd;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: bold;
+}
+#collection-current { width: 100%; font-size: 14px; }
+#collection-current:disabled { display: none; }
+#collection-list li {
+  align-items: center;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#collection-list small { display: block; margin-top: 3px; }
+#collection-list .claimed small { color: #83f6ae; }
+#collection-list :is(.ready, .earned) small { color: #ffdc7e; }
+.collection-prize details p {margin-top:6px;font-size:13px;line-height:1.4;color:#bfdbef}
 .mastery-list summary {color:#91deff;cursor:pointer;padding:10px 0}
 .mastery-list p {padding:6px 0;border-top:1px solid #ffffff38;overflow-wrap:anywhere}
 .mastery-list b {text-transform:capitalize}

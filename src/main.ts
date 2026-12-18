@@ -1082,7 +1082,9 @@ const arenaRewards = arenas.map(arena =>
   roadEntries.filter(r => r.at >= arena.floor && r.at < arena.upper),
 );
 
-function roadRewardArt(reward: RoadReward, key: string) {
+function roadRewardArt(reward: Pick<RoadReward, "kind">, key: string) {
+  if (reward.kind === "banner" || reward.kind === "skin")
+    return `<img src="${import.meta.env.BASE_URL}assets/collection/${key}.webp" alt="">`;
   if (reward.kind === "gems") return lobbyIcon("gems");
   if (reward.kind === "card" || reward.kind === "shards")
     return `<img src="${cardArt(key as CardId)}" alt="">`;
@@ -1997,8 +1999,58 @@ function confirmCardUpgrade(
   };
 }
 
+const collectionPageSize = 10;
+const collectionRanges = Array.from({ length: Math.ceil(collectionTrack.length / collectionPageSize) }, (_, page) => {
+  const start = page * collectionPageSize;
+  const end = Math.min(start + collectionPageSize, collectionTrack.length);
+  return `<option value="${page}">${fmt(collectionTrack[start].at)}–${fmt(collectionTrack[end - 1].at)}</option>`;
+}).join("");
+
+function wireCollectionRewards(points: number, cursor: number, initialPage?: number) {
+  const details = $<HTMLDetailsElement>("#collection-rewards");
+  const current = Math.floor(Math.min(cursor, collectionTrack.length - 1) / collectionPageSize);
+  const picker = $<HTMLSelectElement>("#collection-range");
+  const prev = $<HTMLButtonElement>("#collection-prev");
+  const next = $<HTMLButtonElement>("#collection-next");
+  const jump = $<HTMLButtonElement>("#collection-current");
+  const list = $("#collection-list");
+  const render = (page: number, control?: HTMLElement) => {
+    const start = page * collectionPageSize;
+    picker.value = String(page);
+    prev.disabled = page === 0;
+    next.disabled = start + collectionPageSize >= collectionTrack.length;
+    jump.disabled = page === current;
+    list.innerHTML = collectionTrack.slice(start, start + collectionPageSize).map((r, offset) => {
+      const index = start + offset;
+      const state = index < cursor ? "claimed" : r.at > points ? "locked" : index === cursor ? "ready" : "earned";
+      const status = state === "claimed" ? "Claimed" : state === "ready" ? "Ready to claim"
+        : state === "earned" ? "Claim earlier rewards first" : `${fmt(r.at - points)} more points`;
+      return `<li data-collection-at="${r.at}" class="${state}">
+        ${roadRewardArt(r, r.key)}
+        <div><strong>${esc(milestoneLabel(r))}</strong><small>${fmt(r.at)} pts · ${status}</small></div>
+      </li>`;
+    }).join("");
+    if (control) {
+      (control.matches(":disabled") ? picker : control).focus({ preventScroll: true });
+      picker.parentElement!.scrollIntoView({ block: "start" });
+    }
+  };
+  prev.onclick = () => render(Number(picker.value) - 1, prev);
+  next.onclick = () => render(Number(picker.value) + 1, next);
+  picker.onchange = () => render(Number(picker.value), picker);
+  jump.onclick = () => render(current, jump);
+  details.ontoggle = () => {
+    if (details.open && !list.childElementCount) render(current);
+  };
+  if (initialPage !== undefined) {
+    render(initialPage);
+    details.open = true;
+  }
+  return () => details.open ? Number(picker.value) : undefined;
+}
+
 type UpgradeFilter = "all" | "deck" | "ready";
-function showInventory(receipt = "", query = "", opener = wallet, scope: UpgradeFilter = "all", expanded = false) {
+function showInventory(receipt = "", query = "", opener = wallet, scope: UpgradeFilter = "all", expanded = false, rewardPage?: number) {
   const bag = profile.inventory ?? emptyInventory();
   const points = collectionScore(bag);
   const cursor = bag.collectionClaimed ?? 0;
@@ -2042,11 +2094,17 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
  <div class="collection-prize">
  <strong>Collection · ${fmt(points)} points</strong>
  ${prize ? `<progress aria-label="Next collection reward" value="${Math.min(prize.at,points)}" max="${prize.at}"></progress>
- <button class="primary-button" id="claim-collection" ${points<prize.at?"disabled":""}>${points<prize.at?"At "+fmt(prize.at)+" points":"Claim"} · ${esc(milestoneLabel(prize))}</button>`:"All rewards collected"}
- <details><summary>Rewards · ${cursor} of ${collectionTrack.length}</summary>
+ <button class="primary-button" id="claim-collection" ${points<prize.at?"disabled":""}>
+ ${roadRewardArt(prize, prize.key)}<span>${points < prize.at ? "At " + fmt(prize.at) + " points" : "Claim"}<br>${esc(milestoneLabel(prize))}</span></button>`:"All rewards collected"}
+ <details id="collection-rewards"><summary>Rewards · ${cursor} of ${collectionTrack.length}</summary>
  <p>Starter cards, collected cards and tower troops add their levels. Each complete set of six Evolution shards adds five points.</p>
- ${collectionTrack.slice(cursor,cursor+5).map(r=>`<p>${fmt(r.at)} · ${esc(milestoneLabel(r))}</p>`).join("")}
- ${cosmetics.length?`<p>Collected · ${cosmetics.map(r=>esc(milestoneLabel(r))).join(" · ")}</p>`:""}
+ <div class="road-selector">
+ <button class="secondary-button" id="collection-prev" aria-label="Previous collection rewards">${icon("arrow-left")}</button>
+ <select id="collection-range" aria-label="Collection point range">${collectionRanges}</select>
+ <button class="secondary-button" id="collection-next" aria-label="Next collection rewards">${icon("arrow-right")}</button>
+ </div>
+ <button class="secondary-button" id="collection-current">${prize ? "Next reward · " + fmt(prize.at) + " pts" : "Last reward"}</button>
+ <ul id="collection-list" aria-live="polite"></ul>
  </details></div>
  ${cosmetics.length ? `<section class="collector-styles" aria-label="Collection cosmetics">
  <div class="collector-preview" aria-label="Banner preview"></div>
@@ -2090,7 +2148,8 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
     disclosure.setAttribute("aria-expanded", String(expanded));
     setText(disclosure, expanded ? "Hide inventory" : "Show inventory");
   };
-  const redraw = (message: string) => showInventory(message, search.input.value, opener, scope, expanded);
+  const rewardView = wireCollectionRewards(points, cursor, rewardPage);
+  const redraw = (message: string) => showInventory(message, search.input.value, opener, scope, expanded, rewardView());
   if (cosmetics.length) {
     $(".collector-preview").style.backgroundImage = bannerLayers();
     for (const button of document.querySelectorAll<HTMLButtonElement>("[data-cosmetic]")) {
@@ -2102,7 +2161,15 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
       };
     }
   }
-  if(prize) $("#claim-collection").onclick=()=>redraw(spend({type:"collection",at:prize.at}));
+  if (prize) $("#claim-collection").onclick = () => {
+    const message = spend({ type: "collection", at: prize.at });
+    redraw(message);
+    const receipt = $(".road-receipt");
+    $(".collection-prize strong").after(receipt);
+    receipt.tabIndex = -1;
+    receipt.focus({ preventScroll: true });
+    receipt.scrollIntoView({ block: "center" });
+  };
   $("#level-toggle").onclick=()=>redraw(spend({type:"levels",enabled:!profile.useLevels}));
   $("#inventory-back").onclick = () => showRoad();
   const search = wireCardSearch("#upgrade-search", "[data-upgrade]", row =>

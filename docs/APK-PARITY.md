@@ -45,7 +45,11 @@ Players can switch among all three saved decks in Cards. A card outside the curr
 
 The arena selector groups all 217 thresholds by the 32 package arena ranges. Gold milestones pay automatically during ranked progression. The other 161 entries use the saved best trophy count for eligibility. **Ready to claim** jumps to the oldest available reward. Players can also claim a later reward directly, and the receipt stays at that threshold. New claims retain the selected card. Older saves only record the threshold, so the road marks the choice as claimed and shows both original options.
 
-Run `python scripts/import-apk-road.py /path/to/game.xapk --check` with the artwork importer dependencies to verify the 13 reward images and 21 chest and box names. The importer follows the package chest exports and box themes and fills in the English star-count template for tiered Lucky Chests. The arena picker and jump buttons are web-specific controls.
+Run `python scripts/import-apk-road.py /path/to/game.xapk --check` with the artwork importer dependencies to verify the 13 reward images and 23 chest and box names across Trophy Road and the collection. The importer follows the package chest exports and box themes and fills in the English star-count template for tiered Lucky Chests. For collection boxes without a star suffix, the importer derives the starting star count from the first rarity in the package. The arena picker and jump buttons are web-specific controls.
+
+Card portraits open a read-only comparison before claiming a Trophy Road reward. The preview shows copies, shard progress or the Crystal conversion at max level. Closing the preview returns to the same choice. The separate **Claim** button commits the selection.
+
+Under **Card upgrades**, the **Rewards** list covers all 349 collection milestones. It opens at the next unclaimed reward or the last range on a completed save. The web interface renders up to ten rows at a time. Browsing is independent of claim order. Only the next eligible milestone can be claimed.
 
 ### Shop and upgrade windows
 
