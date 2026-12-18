@@ -58,6 +58,18 @@ for (const dir of ["animations", "buildings"]) {
       offlineMatchArt.add(new URL(root + file, gameUrl).href);
   }
 }
+for (const id of JSON.parse(await readFile("src/render/apk-form-units.json", "utf8"))) {
+  offlineMatchArt.add(new URL(`assets/animations/${id}.json`, gameUrl).href);
+  offlineMatchArt.add(new URL(`assets/animations/${id}-0.webp`, gameUrl).href);
+}
+const heroes = JSON.parse(await readFile("src/game/apk-heroes.json", "utf8"));
+const evolutions = JSON.parse(await readFile("src/game/apk-evolutions.json", "utf8"));
+for (const [form, cards] of [["hero", heroes], ["evo", evolutions.cycles]]) {
+  for (const id of Object.keys(cards))
+    offlineMatchArt.add(new URL(`assets/ui/cards/portrait-${form}-${id}.webp`, gameUrl).href);
+}
+for (const chest of ["wooden", "silver", "star", "tower"])
+  offlineMatchArt.add(new URL(`assets/chests/cycle-${chest}.png`, gameUrl).href);
 const cardIds = Object.keys(
   JSON.parse(await readFile("public/assets/ui/cards/cards.json", "utf8"))
     .portraits,
