@@ -1,4 +1,4 @@
-"""Read Trophy Road emote animation strips and sounds from the supplied package."""
+"""Read starter emote buttons and Trophy Road emote animation strips and sounds from the supplied package."""
 import csv
 import io
 import json
@@ -9,7 +9,27 @@ import subprocess
 import texture2ddecoder
 from lib.apk import ROOT, require, run
 
-sc = runpy.run_path(str(ROOT / "scripts/import-apk-sprites.py"))
+fields = runpy.run_path(str(ROOT / "scripts/import-apk-fields.py"))
+sc = fields["sc"]
+starters = {
+    "Smiling King (Starter Emote)": "laugh",
+    "King Thumbs Up (Starter Emote)": "thumbs",
+    "Crying King (Starter Emote)": "cry",
+    "Angry King (Starter Emote)": "angry",
+}
+
+
+def thumbnail(pack, library, clip, block):
+    layers = sc["animation"](pack.read(library), 0, 0, None, still={clip})[clip]
+    sheets = sorted({shape["sheet"] for shape, _, _ in layers})
+    parts = [(dict(shape, sheet=sheets.index(shape["sheet"])), matrix, color)
+             for shape, matrix, color in layers]
+    png = fields["rasterize"](pack, [(library, i) for i in sheets], parts, block=block)
+    return subprocess.run(["node", "--input-type=module", "-e", """
+      import sharp from 'sharp';
+      import { readFileSync } from 'node:fs';
+      process.stdout.write(await sharp(readFileSync(0)).resize(160).webp({quality: 95}).toBuffer());
+    """], cwd=ROOT, input=png, capture_output=True, check=True).stdout
 
 
 def extract(pack):
@@ -19,8 +39,15 @@ def extract(pack):
     rewards=json.loads((ROOT/"src/game/apk-collection.json").read_text())["rewards"]
     awards={r["key"]:r["at"] for r in rewards if r["kind"]=="emote"}
     files,meta={},{}
+    files["public/assets/ui/emotes/cell.webp"] = thumbnail(pack, "sc/ui.sc", "emote_kb_emote", 6)
+    owned = set()
     for row in csv.DictReader(io.StringIO(source)):
         label=row["HumanReadableName"]
+        if row["DefaultOwned"] == "True":
+            require(label in starters, "Unknown starter emote " + label)
+            owned.add(label)
+            clip = "emote" + str(int(row["IndexLo"]) + 1)
+            files[f"public/assets/ui/emotes/king-{starters[label]}.webp"] = thumbnail(pack, row["ScFile"], clip, 8)
         if label not in awards:
             continue
         milestone=awards[label]
@@ -40,6 +67,7 @@ def extract(pack):
             stdout=subprocess.PIPE,check=True).stdout
         files[f"public/assets/audio/{key}.ogg"]=pack.read(row["SfxFile"])
         meta[label]=dict(at=milestone,file=key,frames=len(frames),fps=fps)
+    require(owned == set(starters), "Missing starter emote")
     require(len(meta)==len(awards)==3,"Missing reward emote")
     files["src/game/apk-reactions.json"]=json.dumps(meta,indent=2)+"\n"
     return files
