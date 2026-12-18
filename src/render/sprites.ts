@@ -1,3 +1,4 @@
+import formUnits from "./apk-form-units.json" with {type:"json"};
 import extraHeights from "./apk-unit-heights.json" with {type:"json"};
 import { summonedCards } from "../game/match-assets";
 import { deployedBody } from "../game/deployment";
@@ -28,7 +29,8 @@ interface FramePart {
 // SC1 DisplayObjectInstance values: normal, multiply, screen, additive.
 export const SPRITE_BLENDS = [0, 3, 4, 8] as const;
 export type TowerSprite = `tower-${import("../game/tower-troops").TowerTroop}`;
-export type SpriteId = CardId | TowerSprite | "dark-prince-shield" | "guards-shield";
+type EvolutionSprite = `evo-${CardId}` | "evo-wizard-shield" | "evo-skeleton-army-shield";
+export type SpriteId = CardId | EvolutionSprite | TowerSprite | "dark-prince-shield" | "guards-shield";
 export function troopSpriteId(id: SpriteId, shield?: number | boolean): SpriteId {
   if (shield) {
     if (id === "guards") return "guards-shield";
@@ -339,6 +341,20 @@ const heights: Partial<Record<SpriteId, number>> = {
   "tower-princess": 1.35,
 };
 export const SPRITE_IDS = Object.keys(heights) as readonly SpriteId[];
+
+// Keep optional form assets out of the eager base roster. Scale against
+// the corresponding troop, including aliases used by squad deployments.
+const formSprites = new Set<string>(formUnits);
+for (const form of formUnits) {
+  const id = form.slice(4).replace(/-shield$/, "") as CardId;
+  heights[form as EvolutionSprite] = heights[troopSpriteId(deployedBody(id, CURRENT_RULES))];
+}
+
+export function evolutionSprite(card: Entity["card"], shield?: number): EvolutionSprite | undefined {
+  const key = "evo-" + (card === "minions" ? "minion-horde" : card);
+  if (shield && formSprites.has(key + "-shield")) return (key + "-shield") as EvolutionSprite;
+  return formSprites.has(key) ? key as EvolutionSprite : undefined;
+}
 
 const extraBodies:Partial<Record<CardId, SpriteId[]>>={
   "rascals":["rascal-girl"],
@@ -899,6 +915,13 @@ export class SpriteLibrary {
         pending.push(this.loads.request(id, () => this.loadOne(id, onLoaded)));
     }
     await Promise.all(pending);
+  }
+  sourceFor(e: Entity): SpriteId {
+    if (e.evolved && (e.card !== "skeleton-army" || e.maxShield)) {
+      const form = evolutionSprite(e.card, e.shield);
+      if (form && this.assets.has(form)) return form;
+    }
+    return troopSpriteId(e.card as CardId, e.shield);
   }
   make(id: SpriteId, shield?: number | boolean): AnimatedSprite | null {
     const asset = this.assets.get(troopSpriteId(id, shield));

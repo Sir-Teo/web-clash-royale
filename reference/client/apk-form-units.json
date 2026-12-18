@@ -1,0 +1,317 @@
+{
+  "evo-archers": {
+    "source": "chr_archer_evolution",
+    "metadata": "1f8adeb81774f28992aa1106cedc0f327da6408b8b4aeb0a74f32d1af1d1b7e5",
+    "texture": "dd36f8734ba8a68ccc92f63f92b260a0794ae8b7edb6a04120f82dcd04b0c795",
+    "data": "9db46242af597c371fd00c5ce862c9a780af1c6393a4fa68c2e44e910fa1146d",
+    "atlas": "943c35d2726e67a5d44efb5030c2eb2a918b5728cb5fcca11fb04dd1385ac761",
+    "clips": 54,
+    "frames": 1205
+  },
+  "evo-baby-dragon": {
+    "source": "chr_baby_dragon_evolution",
+    "metadata": "2d4b40f854dc5daded5901c90ae18e079f327c457e7c52fb46a568ce56cdf970",
+    "texture": "cabbeed9f04aa7b08a49fd717989adb6a50c02c6ccfac103447ebf5a932348e1",
+    "data": "cf2988b714d47e37e0559de6ec7725881ad2aa7f9f66a3669bf03001e08c9020",
+    "atlas": "856faeb966a13ac6dff07f3ff8a88df882f6e41c03b0c2cdc60ed8abedf52233",
+    "clips": 54,
+    "frames": 423
+  },
+  "evo-barbarians": {
+    "source": "chr_barbarian_evolution",
+    "metadata": "6b2016dd5c20dc2143f5bd4ca5b6c68091cf097b86d7fcf02e9a309aa960b9b9",
+    "texture": "f37ee5a2367a40ab7b32da9acdf72d353c43fa0cdfcedf3c6e4694996af0dbaa",
+    "data": "97f6728f4e3cd3e0fd7a008ae0b63e38e3bf44c40fd896cd02cc5ac2a42bc645",
+    "atlas": "75eea67874b2eea13baa1ca4d2ac6f828d3f4b4db4e725f41677a1fc12ee7377",
+    "clips": 54,
+    "frames": 1044
+  },
+  "evo-bats": {
+    "source": "chr_bats_evolution",
+    "metadata": "f57bcf685c0cfc22db37d36b884ed20a97aae247e98d3081a1b7a69ad490bbe7",
+    "texture": "886bdad74b769489de4841f308f22df0db2b7ed912f712ffcab2ba7b40784681",
+    "data": "c8ff2402792b93cc524d8395a17c1a62596b17bc919c57ebe90d4541e1b46498",
+    "atlas": "a668ee5082253f6e37f56e08680962eb74bee580d1b91eaaab016ddc80affff0",
+    "clips": 54,
+    "frames": 315
+  },
+  "evo-battle-ram": {
+    "source": "chr_battle_ram_evolution",
+    "metadata": "845912a924a743dd776d9c80bbfbe91786b386303cff8c1b180f5012d5f6bce7",
+    "texture": "a709ee2c5c5531bf446dc775a9a301425a6a4fb9a30498528a1c5a105cd13470",
+    "data": "aa9f4c47b907b65e9f35c1a0ae13930e11cc530392fc3da537d561fddec9f459",
+    "atlas": "dc730add6613579545b8807e3e53f7df8b63534198fa25c194b9e9e6e7100fb8",
+    "clips": 54,
+    "frames": 576
+  },
+  "evo-bomber": {
+    "source": "chr_bomber_evolution",
+    "metadata": "8ff240a786524dc0afee2904be1758fbf357e1f170f58ed27b98faa546d3da19",
+    "texture": "5a89197eee38b9e3ea798e1330b4ca37d8d14cffffb4113a2d900831477538e4",
+    "data": "9548ead4cd344c625a610b5fc90c7b79caf836f7f3947d31bda906a3a8efe674",
+    "atlas": "20c008759c75d24dff6391cbf94228caa6287161ff8cc9c4b2c9193430cc3aea",
+    "clips": 54,
+    "frames": 1602
+  },
+  "evo-dart-goblin": {
+    "source": "chr_goblin_blowdart_evolution",
+    "metadata": "d4f56142b5acae91eff18a4d0a542580925686ced5905649ad8baa683d43dd06",
+    "texture": "1f091fbf21a7a14fd7ed302159d132c6b42c578e1f3bcda13416cd4ede19e837",
+    "data": "0757164b5fdc01cad98f38fe11783a0282dfa56671fbc5a5da162997ce2d2467",
+    "atlas": "061b6c7c67469643f262484a81344b1f066999da6040c1f40bf3db83cbda1f75",
+    "clips": 54,
+    "frames": 1080
+  },
+  "evo-electro-dragon": {
+    "source": "chr_electro_dragon_evolution",
+    "metadata": "d68c7cfcf72eb055d80f2d8227bd9451f3303d88e203f48f89ae26d357dd8f44",
+    "texture": "acd3ef1c44838ce18f3ab307400ebc0ee654e821e6cff9685780edd87891f98a",
+    "data": "56b815e792d237c088ccdc45f343d68ea5916a5b3537f888b24ed05708b62486",
+    "atlas": "202f9f72efdbd413985a3a22ee662a35f0c6fb15b26f21f3dc7e7dd2b27c1d35",
+    "clips": 54,
+    "frames": 972
+  },
+  "evo-executioner": {
+    "source": "chr_executioner_evolution",
+    "metadata": "83ad7f4b3613594986d2304ef2402928eb8567c3a03ae9239adf34628ab2d03e",
+    "texture": "c726c47150bec184c2d8f4806d4110debdda2b27b4102c019cfaa677fc41e1f0",
+    "data": "fc856ede1d6b23f75d9ce49606ba4991543c636ef26bcbfa0b6746ea7a7983cd",
+    "atlas": "9508eb5bb7c9a52d22c802ca9789bf13cc0db14ec0818c953889cad3459f0bd0",
+    "clips": 54,
+    "frames": 1944
+  },
+  "evo-firecracker": {
+    "source": "chr_firecracker_evolution",
+    "metadata": "f32d17272468ea6291e6e55a44c6284bb53e7c4f35568dbd700185e343811025",
+    "texture": "f4a904b1693d9dadd5df4a3e1f1be60a7967c82a1fbfdcde1428a7f13688f296",
+    "data": "86fc7650a15827c3753be30ec04d51643167bacd7605e6f944e49abe77fd34e1",
+    "atlas": "e9080abab25529277c2aa3a72cce2b86e1d19013b075592787e04d52f3db0366",
+    "clips": 54,
+    "frames": 2232
+  },
+  "evo-furnace": {
+    "source": "chr_furnace_evolution",
+    "metadata": "a41feed503f6a6ca2398ca3764198b0c317da756bb80b070269fabc8294c9abc",
+    "texture": "52e62f9338204dbc0b525aa01f21eba166c210e76043ebeb6b9b75044412b29a",
+    "data": "dc3200d8bbdcc4f2421da99332f24e4a412fe0edc0271b0f85368c3d6022d592",
+    "atlas": "cd9e3de4d79ee9be07adedc1f1ce12fd0e2e797f45ff6e9866636f35d18dfdd1",
+    "clips": 54,
+    "frames": 1336
+  },
+  "evo-goblin-giant": {
+    "source": "chr_goblin_giant_evolution",
+    "metadata": "a6c7affdbc36f7f161bce023712c1d6b7b4268fb273986696f98492c3b4626ea",
+    "texture": "264ecc8aac45fe21aebc89891499c2896d65ecedcf977751319bfcc2b9734c7c",
+    "data": "f0341fc5e6a8835e16bf00bff804c0b0c1557b8d9a7890ecdfc91c35b8a81519",
+    "atlas": "d703965652bd784692608e19cb788820e1b413b0698736538b115111926ce4f7",
+    "clips": 54,
+    "frames": 468
+  },
+  "evo-hunter": {
+    "source": "chr_hunter_evolution",
+    "metadata": "74cc90a223979baa8f532ac8f67a26750332998d165c4d645a615d3005a02222",
+    "texture": "5122b35f02248c6f4f1d73abe06f5faa4ab1893e5e90a9a917988c8cae1c98d0",
+    "data": "307bb00059f4c57cb74f5398e5b1ccd4d3f2137099f97af5a50b9256335df4bf",
+    "atlas": "053ec64fa646c90420128901358d4655fd4eb1fa69c1bf8b87d7a7a4f05b75a6",
+    "clips": 54,
+    "frames": 1008
+  },
+  "evo-ice-spirit": {
+    "source": "chr_ice_spirit_evolution",
+    "metadata": "d8a731ce88a940f7ba0517cc97b3f5786415fc8b666431c10ab29c5f8d93435d",
+    "texture": "2cbb346a5c737e01cda38919a8fd890c90367ae3e31fb52f26e05054ea009032",
+    "data": "d4f4c0c50fb3c52d96a5ebe9986b52941be2cf0368d6e7976eb58765008206ca",
+    "atlas": "8a9fc5caddacaf8e806a576a6717ba126e6b267985a48caf5b6f08ad5efd3a28",
+    "clips": 54,
+    "frames": 883
+  },
+  "evo-inferno-dragon": {
+    "source": "chr_inferno_dragon_evolution",
+    "metadata": "4420e28eaf4570ae5576448cad9f99eb32e443e59bc8dd653fc036c7d42c7d50",
+    "texture": "304f42ce1ca552c9cbbfe449ce172ee81e25c434279f6e6beb694d8e6d82c553",
+    "data": "298a45ba1897ee0b556f0a2c26ef69e20eccb597d91dad6a417925257b7a3826",
+    "atlas": "df77c3c69e658a51a73f56e83f921a66e825f03325b32e242b808bfff1c563a1",
+    "clips": 54,
+    "frames": 198
+  },
+  "evo-knight": {
+    "source": "chr_knight_evolution",
+    "metadata": "c297265b57425f390332b8a0b943b6b686e3171def751f1e556fb597a713c1dc",
+    "texture": "a8fc344762ca741ad646af1f533cd85e35e5fda3caa5a7d612584b8c396425f4",
+    "data": "d017c0b476bdeda61052500e395460a594981cd1f9dea29d468e3984191033cb",
+    "atlas": "caa09c1f1870ed87c9e24480328c38f4c4681e45df8fe2862917cfd4674d5d78",
+    "clips": 54,
+    "frames": 1242
+  },
+  "evo-lumberjack": {
+    "source": "chr_lumberjack_evolution",
+    "metadata": "9532a91cc599be93b2e6ce84a1acb86ed7846e48591e7bf92acc60d636ede4a2",
+    "texture": "35096e67864c119a4ea77324b82ee78126b1c6a271ad861f96504922982b0e13",
+    "data": "41422ab44eab3a710867c60cc010f6ad53135735e874638d641c137b08c51bef",
+    "atlas": "544d7c3b752b1b8aec4439b16c679bcc606e844d2c0f530ed2bb4a2409b30102",
+    "clips": 54,
+    "frames": 972
+  },
+  "evo-mega-knight": {
+    "source": "chr_mega_knight_evolution",
+    "metadata": "c5f77da5260577d3119ef45d4019237677168cab9ecbbeafd663f4f9c5ba0c84",
+    "texture": "3b3dca6d97233c955d70d81ebdfd683a4110b44d3da0997d78b089e3b9a07dae",
+    "data": "fddfa4941de3c720cdfc657bd782b2b04ffd31a4d5c4e4fd16fc6ff8e976c8a9",
+    "atlas": "de258fea635abceab2da13d5a0495ea417136ae6b8a98cfefbededc75846f2b9",
+    "clips": 54,
+    "frames": 1368
+  },
+  "evo-minion-horde": {
+    "source": "chr_minionhorde_evolution",
+    "metadata": "ee1acaff8c8bb23dd198fa52764e89da4130bcc31e48291250f61616776e7a97",
+    "texture": "58ad5e846ab44afe6b08f56681196ae9dbb000b5566cdeccf366fbf7b384002b",
+    "data": "1aadd6013a843702064d7fed58b54a7e997fb9981047135c615e832429cd30fb",
+    "atlas": "01f81c44591566a8414affa08f232ae060e6bb64bf3153518c6f3cebfa8d364a",
+    "clips": 54,
+    "frames": 360
+  },
+  "evo-musketeer": {
+    "source": "chr_musketeer_evolution",
+    "metadata": "c49f6b14b4eadd283da5700f946be011e39368ab764ccca258d806e20fd129b1",
+    "texture": "f83819d4bbca937a35c600daff58593b71d045a63f803d75521f44a688073f35",
+    "data": "f535420995f7043d079e364c5fd8b0377b7148a2d342110e5a9ff6addd33f1da",
+    "atlas": "78b648be9ba79858710ad427f87a644b4aa0fe64ee686c1ee16b5e17837f6962",
+    "clips": 54,
+    "frames": 1296
+  },
+  "evo-pekka": {
+    "source": "chr_pekka_evolution",
+    "metadata": "035ec80e6049f55f1f62fd82ff8583f85ccd65a56dedff6c1c0dbe4260ad3bfd",
+    "texture": "28bb202b54fc0fe52087fbb959adc01ba8fe5b589f2502559326c88c984fcd2a",
+    "data": "b34254928e922bf48743a55f6d498aad4f0eaca288a8854f9b7b69ac2424d1d2",
+    "atlas": "671ca2070d8e789725918223e31df0efeb39889ba39f719579277d2d74a6acd1",
+    "clips": 54,
+    "frames": 1260
+  },
+  "evo-princess": {
+    "source": "chr_princess_evolution",
+    "metadata": "3c3771709dfce4e13ad765dcb2f6a835c74b9fdbd3b8f328663730642f033553",
+    "texture": "5b65423b85d28b48739901c1d343698e36ce91105b1d70d72a266fb85677b132",
+    "data": "21558d8a75bc5170afecba3894cabf91ce4ae147c6120b277a69bb578be4baa9",
+    "atlas": "c5cc4afaf24a74334665b12f02646686714d82cd86161d313213127c192ceeee",
+    "clips": 54,
+    "frames": 873
+  },
+  "evo-royal-ghost": {
+    "source": "chr_royal_ghost_evolution",
+    "metadata": "e2adaf4896d7848aa9bef11c2fa0a0a51750f648e3189c95423e5c5ff80f6653",
+    "texture": "a7f77a322962b68b32a6b5976d17f67625d9c04d75ed1a63ba5a183f38e18c14",
+    "data": "238879a718cd9b1aab09290cab7a3e98e4c75e39b0027be21770fe6cb80cf84f",
+    "atlas": "14a9e19a7985c363eb0991c222984dbfeb8486eeb92c183c0777d7056fbc4120",
+    "clips": 54,
+    "frames": 972
+  },
+  "evo-royal-giant": {
+    "source": "chr_royalgiant_evolution",
+    "metadata": "c3b090408d7cdc0f5d6df4fea3bc1e3c77e0408612d3fbbc5fcacfa08bd10d17",
+    "texture": "0c9333abd8af93a03f21d6a1bb4414621064cc4b8ff3f0dc0cadfb636ff1ace3",
+    "data": "85b5f1b20e84961aad684001012c1713538f1c3fdebd5a97d7f5bf2b24f079c9",
+    "atlas": "1998396b61e65575d3f9180c240782e69a2dee81b4dcbf07d29cef93d13dc384",
+    "clips": 54,
+    "frames": 1017
+  },
+  "evo-royal-hogs": {
+    "source": "chr_royal_hog_evolution",
+    "metadata": "a0cc35453ab9e39c45db79f62be45efb9adc6d555462746bbda956a0af160e45",
+    "texture": "506de643985f4ef9efad162bd9d1208183b37ed30ee307405a8c1d58eb2dabb8",
+    "data": "3e60b378fae3d0a157851d1b4d16ae02fccfb0dce6d910d19d9e86e4d5ba9429",
+    "atlas": "b3ce8f8c23a6a0ce1620040c3583cd1b0a20f5dc40dbe71009e221e60906c4d1",
+    "clips": 54,
+    "frames": 387
+  },
+  "evo-royal-recruits": {
+    "source": "chr_royal_recruit_evolution",
+    "metadata": "5900947f1d02545f3c8b57dcd8f5f7b4f636b619f993725014b69293d4671fd1",
+    "texture": "d1d9c8d18b238d3c64644a4de68ad82027f4160d66303859b008d32f46703168",
+    "data": "52c5c7f60a96be43e85845d5e18d11733cd7587caba4c43e1119741015504768",
+    "atlas": "3681ef4f36e3106984985cd3f2438d56f48ca7199b76a086a3c1192dff0a4ef5",
+    "clips": 54,
+    "frames": 1164
+  },
+  "evo-skeleton-army": {
+    "source": "chr_skeleton_army_evolution",
+    "metadata": "450cc915e36b8a10b2465e9edcaba49d1aa6074710ec95d841ba8582ab3bb123",
+    "texture": "a955be6821c240920fe9749b1a7c0785a5fbab1d5c07baed00fa706647e84c85",
+    "data": "f5a0824b9aeca167b1ef3b663418eb4628029eae165077fe52dda21423855f88",
+    "atlas": "c92507307ddbac5025123308200acf06b25e9d3f100e92f86d5c2829c3999780",
+    "clips": 54,
+    "frames": 1109
+  },
+  "evo-skeleton-army-shield": {
+    "source": "chr_skeleton_army_evolution",
+    "metadata": "450cc915e36b8a10b2465e9edcaba49d1aa6074710ec95d841ba8582ab3bb123",
+    "texture": "a955be6821c240920fe9749b1a7c0785a5fbab1d5c07baed00fa706647e84c85",
+    "data": "ffcc6b0c69977d84ab700a56c8d3959648873ec1d9315f5b01ea672e7ded177f",
+    "atlas": "c92507307ddbac5025123308200acf06b25e9d3f100e92f86d5c2829c3999780",
+    "clips": 54,
+    "frames": 1097
+  },
+  "evo-skeleton-barrel": {
+    "source": "chr_skeleton_balloon_evolution",
+    "metadata": "0618832573180ab475320409cb752cfe77e5de497bc03a6929616a36d9ced5d9",
+    "texture": "540e75bf27d8897a110815fc4208929be3431e743e94549c7bfe9742149aca8e",
+    "data": "46284321e3749bf15c8a734510483ae521d4bd808dabeb243ecb8d2dff22caf5",
+    "atlas": "d7a6826fba7208a45f3becb08811162bc3bb42540e65c9269869f67f274db936",
+    "clips": 6,
+    "frames": 531
+  },
+  "evo-skeletons": {
+    "source": "chr_skeleton_evolution",
+    "metadata": "eb6ef2ea0ec684412a95a851a6f3ace77de966bcc53c900b4169ae61befccfef",
+    "texture": "107660a80adea8e33c9b7addee4e9120680ff3528b331496cd21d33fc2708736",
+    "data": "9deda4b306dd8575e9bff8892e6f0d1f457866487abdd886b8f79970f97c8cfa",
+    "atlas": "c33df1dc0d563dc585ab25b7913f12e2b1b00e7ad920e03dfa75a469a37e9e9b",
+    "clips": 54,
+    "frames": 549
+  },
+  "evo-valkyrie": {
+    "source": "chr_valkyrie_evolution",
+    "metadata": "48b232d3cec40a6774275e9e236c028ef82b5886b8577aab7be90b5b09ce2fd0",
+    "texture": "2acd7a6ad8f17e557594d2e5352db911fa08c9091d8fd5f6d114cc12ee33f239",
+    "data": "a1b643c6e9c314336fafc2f621439b3f5997dbb00194474f42efd510735b13ed",
+    "atlas": "148a73fa210d1b47a10a4e84ebbcfd62af8be2cee437f31e19b0da0b8617128a",
+    "clips": 54,
+    "frames": 1421
+  },
+  "evo-wall-breakers": {
+    "source": "chr_wall_breakers_evolution",
+    "metadata": "00dff4745f98b347ff4e600c21db5130340537ba22f296b1c3a2e6068d027fb4",
+    "texture": "868bafdfef09c3a4648f1aef9957004cffb2fc0e3451e1d0d07cab6de41569e9",
+    "data": "c93e62991036e684eadd1580a6edbb6d214dd29b16855d6f3df4bcd4ef6cf548",
+    "atlas": "e980484b0d2965ed43a0a598f1dcb92a8525066334ec7801d279bd4b62ed4472",
+    "clips": 54,
+    "frames": 740
+  },
+  "evo-witch": {
+    "source": "chr_witch_evolution",
+    "metadata": "259f121f1a1f96d5fee7c505ed1eb92b276b54e7d97023cd2482a5ccd1e48b78",
+    "texture": "2c0822354f0bd70db1c7241e9f32ba7fc361a1920d71ee9ea1cde5345f41da0a",
+    "data": "7d4fb1e87cb7f74283662bcd4a969a936942449a2e68d774fb177487bcee4add",
+    "atlas": "d1b22c1a68ca3f7defa721c90e5afe06ffc916dd91e20fd1bc2f869f1db5d502",
+    "clips": 54,
+    "frames": 1224
+  },
+  "evo-wizard": {
+    "source": "chr_wizard_evolution",
+    "metadata": "d7efa6cac887d4f58341dbc86c9d8e394eed6b20fcef27cd9a7825a1421d9edd",
+    "texture": "d64c80640ce0fe14fdc379ec696fc1ec6fbb175d241236271cafddf1bccaee0d",
+    "data": "d212fb68f89e89ff53a49f20dcb7b953c350ee00286dfabd0dc40f2b82349e68",
+    "atlas": "ba5562646eff8e0be9f7fb0a7bcf7ade684813c79310a9bfed2c4b068f9934b8",
+    "clips": 54,
+    "frames": 864
+  },
+  "evo-wizard-shield": {
+    "source": "chr_wizard_evolution",
+    "metadata": "d7efa6cac887d4f58341dbc86c9d8e394eed6b20fcef27cd9a7825a1421d9edd",
+    "texture": "d64c80640ce0fe14fdc379ec696fc1ec6fbb175d241236271cafddf1bccaee0d",
+    "data": "75484a9851672e5b1d53fd7b66e2426b52401c7d613d3491b59e110679f271b8",
+    "atlas": "ba5562646eff8e0be9f7fb0a7bcf7ade684813c79310a9bfed2c4b068f9934b8",
+    "clips": 54,
+    "frames": 1854
+  }
+}

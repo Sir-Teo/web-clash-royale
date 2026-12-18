@@ -31,6 +31,10 @@ def texture(data, block, compact=False):
     header = unpack_from("<I", data)[0] + 4
     w, h = unpack_from("<HH", data, header + 28)
     image = decompress(data)
+    if block is None and compact:
+        block = next((size for size in (4,6,8) if len(image) ==
+                      ((w+size-1)//size)*((h+size-1)//size)*16), None)
+        require(block, "Unrecognized ASTC block size")
     require(len(image) == ((w + block - 1) // block) * ((h + block - 1) // block) * 16,
             "Unexpected ASTC size")
     pixels = bytearray(texture2ddecoder.decode_astc(image, w, h, block, block))
@@ -44,14 +48,14 @@ import sharp from "sharp";
 import { readFileSync } from "node:fs";
 const [width, height, block, outW, outH] = process.argv.slice(1).map(Number);
 let image = sharp(readFileSync(0), {raw: {width, height, channels: 4}});
-if (block === 4) {
+if (block === 4 && process.argv[6] !== "compact") {
   const face = await image.resize(252, 300, {fit: "inside"}).png().toBuffer();
   const bg = '<svg width="252" height="300"><radialGradient id="g"><stop stop-color="#fff7aa"/><stop offset="1" stop-color="#bb5805"/></radialGradient><rect width="252" height="300" fill="url(#g)"/></svg>';
   const card = await sharp(Buffer.from(bg)).composite([{ input: face }]).png().toBuffer();
   image = sharp(card).resize(197, 251, {fit: "cover"});
 }
 // Keep GPU dimensions bounded at build time, before decoding on phones.
-if (block === 8) image = image.resize(outW, outH, {fit: "fill"});
+if (block === 8 || process.argv[6] === "compact") image = image.resize(outW, outH, {fit: "fill"});
 const options = process.argv[6] === "compact" ? {quality:87,alphaQuality:100,effort:3} : block === 8 && width > 2048
   ? {quality: 93, alphaQuality: 100, effort: 6}
   : {lossless: true, effort: 6};

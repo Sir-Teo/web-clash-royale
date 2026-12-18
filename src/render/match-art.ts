@@ -1,6 +1,6 @@
 import type { Battle } from "../game/engine";
 import { cardsForRules, type CardId } from "../game/cards";
-import { collectSprites, SPRITE_IDS, type SpriteId } from "./sprites";
+import { collectSprites, evolutionSprite, SPRITE_IDS, type SpriteId } from "./sprites";
 import { LIVE_BUILDINGS } from "./buildings";
 import { visibleCards, type MatchScope } from "../game/match-assets";
 export type ArtScope = MatchScope;
@@ -22,11 +22,21 @@ export class MatchArt {
     return this.sprites.size + this.buildings.size !== before;
   }
 
+  includeEvolution(card: CardId) {
+    const before = this.sprites.size;
+    for (const form of [evolutionSprite(card), evolutionSprite(card, 1)]) {
+      if (form) this.sprites.add(form);
+    }
+    return this.sprites.size !== before;
+  }
+
   static forBattle(battle: Battle, scope: ArtScope) {
     const art = new MatchArt(battle.rulesVersion);
     for (const troop of [battle.towerTroop, battle.opponentTower])
       if (troop) art.sprites.add(`tower-${troop}`);
     for (const card of visibleCards(battle, scope)) art.include(card);
+    if (battle.evolution && battle.deck.includes(battle.evolution))
+      art.includeEvolution(battle.evolution);
     if (scope === "roster") {
       for (const id of SPRITE_IDS) art.sprites.add(id);
       for (const id of LIVE_BUILDINGS) art.buildings.add(id);

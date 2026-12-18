@@ -549,6 +549,10 @@ export class Arena {
       coreReady: !this.loadingCore,
       animations: [...this.art.sprites],
       buildings: [...this.art.buildings],
+      evolvedUnits: this.battle?.entities.filter(e=>e.evolved).map(e => {
+        const sprite = this.units.get(e.id)?.sprite;
+        return { id:e.id, card:e.card, atlas:sprite?.asset.data.textures[0].file, frame:sprite?.lastFrame };
+      }),
       missingAnimations: this.missingAnimations,
       missingBuildings: this.missingBuildings,
     };
@@ -610,8 +614,11 @@ export class Arena {
         else if (!v.nativeHealth && this.health.loaded > 0)
           shouldReplace = true;
       } else {
-        if (v.model || v.art) {
-          if (this.sprites.assets.has(troopSpriteId(e.card as CardId, e.shield)))
+        const source = this.sprites.sourceFor(e);
+        if (e.evolved && v.sprite && this.sprites.assets.has(source) &&
+            v.sprite.asset !== this.sprites.assets.get(source)) shouldReplace = true;
+        else if (v.model || v.art) {
+          if (this.sprites.assets.has(source))
             shouldReplace = true;
         } else if (!v.nativeHealth && this.health.loaded > 0) {
           shouldReplace = true;
@@ -1968,7 +1975,10 @@ export class Arena {
       if (!v) {
         // Peer snapshots hide the other deck. Request newly revealed units
         // only on first appearance, even for large swarms.
-        if (e.card !== "tower" && this.art.include(e.card)) this.loadMatchArt();
+        if (e.card !== "tower") {
+          const changed = this.art.include(e.card);
+          if ((e.evolved && this.art.includeEvolution(e.card)) || changed) this.loadMatchArt();
+        }
         let object: T.Group,
           model: Model | undefined,
           sprite: AnimatedSprite | undefined,
@@ -2057,7 +2067,7 @@ export class Arena {
           object.add(art);
         } else if (e.kind !== "tower" && e.card !== "tower" && CARD_MAP[e.card].portrait &&
             e.card !== "heal" && e.card !== "furnace" && e.card !== "three-musketeers" &&
-            !this.sprites.assets.has(troopSpriteId(e.card,e.shield))) {
+            !this.sprites.assets.has(this.sprites.sourceFor(e))) {
           object = new T.Group();
           art = this.portraitBody(e, CARD_MAP[e.card].portrait!);
           object.add(art);
@@ -2065,7 +2075,7 @@ export class Arena {
         else if (e.kind === "building" && !this.sprites.assets.has(e.card as CardId))
           object = buildingModel(e.card as CardId, e.team);
         else {
-          sprite = this.sprites.make(e.card as CardId, e.shield) ?? undefined;
+          sprite = this.sprites.make(this.sprites.sourceFor(e)) ?? undefined;
           if (sprite) {
             object = new T.Group();
             sprite.mesh.quaternion.copy(this.camera.quaternion);
@@ -2989,8 +2999,8 @@ export class Arena {
       }
     }
     if (v.sprite) {
-      if (e.card === "dark-prince" || e.card === "guards" || e.card === "broken-cannon") {
-        const source = troopSpriteId(e.card, e.shield);
+      if (e.evolved || e.card === "dark-prince" || e.card === "guards" || e.card === "broken-cannon") {
+        const source = this.sprites.sourceFor(e);
         if (v.sprite.asset !== this.sprites.assets.get(source)) {
           const next = this.sprites.make(source);
           if (next) {

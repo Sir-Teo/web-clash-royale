@@ -148,3 +148,97 @@ for (const scenario of [
     ).toBe(before);
     expect(errors).toEqual([]);
   });
+
+test("Evolution art follows an actual rotation, deployment and backwards seek", async ({
+  page,
+}, info) => {
+  const b = new rules.Battle({
+    ai: false,
+    seed: 149,
+    evolution: "archers",
+    mode: "triple",
+    deck: [
+      "archers",
+      "skeletons",
+      "bats",
+      "goblins",
+      "ice-spirit",
+      "zap",
+      "fire-spirits",
+      "spear-goblins",
+    ],
+  });
+  let charged = 0;
+  while (b.tick < 3000 && !b.winner && !b.entities.some((e) => e.evolved)) {
+    const hand = b.players.blue.hand;
+    if (
+      !charged &&
+      b.players.blue.evolutionCharge === 2 &&
+      hand.includes("archers")
+    ) {
+      for (let n = 0; n < 30; n++) b.step();
+      charged = b.tick;
+      for (let n = 0; n < 30; n++) b.step();
+    }
+    b.play("blue", Math.max(0, hand.indexOf("archers")), 4, 22);
+    b.step();
+  }
+  expect(b.entities.filter((e) => e.evolved)).toHaveLength(2);
+  for (let i = 0; i < 55; i++) b.step();
+  b.finish("red", "Surrender");
+  const record: RecordEntry = {
+    id: 43,
+    date: "2026-10-24T12:00:00.000Z",
+    mode: "triple",
+    winner: "red",
+    crowns: [b.players.blue.crowns, b.players.red.crowns],
+    opponent: "Trainer",
+    opponentType: "ai",
+    replay: b.exportReplay(),
+  };
+  await page.addInitScript(
+    (record) =>
+      localStorage.setItem(
+        "browser-royale.profile.v1",
+        JSON.stringify({
+          version: 1,
+          seenTutorial: true,
+          sound: false,
+          music: false,
+          history: [record],
+        }),
+      ),
+    record,
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "Battle log", exact: true }).click();
+  await page.locator("[data-replay]").click();
+  const slider = page.getByRole("slider", { name: "Replay timeline" });
+  expect(charged).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Pause replay", exact: true }).click();
+  await slider.fill(String(Math.round((100 * charged) / b.tick)));
+  const ready = page.locator(
+    '#hand [data-native-card="archers"][data-cycle="◆"]',
+  );
+  await expect(
+    ready.locator('image[href$="portrait-evo-archers.webp"]'),
+  ).toHaveCount(1);
+  await slider.press("End");
+  const atlases = () =>
+    page.evaluate(() =>
+      (window as any).__arena.state.matchArt.evolvedUnits?.map(
+        (e: any) => e.atlas,
+      ),
+    );
+  await expect
+    .poll(atlases, { timeout: 25000 })
+    .toEqual(["evo-archers-0.webp", "evo-archers-0.webp"]);
+  await page.screenshot({ path: info.outputPath("evolved-archers.png") });
+  await slider.press("Home");
+  await expect.poll(atlases).toEqual([]);
+  await expect(page.locator('#hand [data-card-form="evo"]')).toHaveCount(0);
+  await slider.press("End");
+  await expect
+    .poll(atlases)
+    .toEqual(["evo-archers-0.webp", "evo-archers-0.webp"]);
+});
