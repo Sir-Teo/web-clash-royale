@@ -99,8 +99,14 @@ it("keeps surplus gold in the bank and pays each ranked win mastery once", () =>
   b.finish("blue", "Victory");
   for (let i = 0; i < 3; i++) recordBattle(p, b, { practice: true });
   expect(inventory(p).wins).toEqual({});
-  const payouts = Array.from({length:4}, () => recordBattle(p, b).masteryGold ?? 0);
-  expect(payouts).toEqual([0, 0, 1000, 0]);
+  const results = Array.from({length:4}, () => recordBattle(p, b));
+  expect(results.map(result => result.masteryGold ?? 0)).toEqual([0, 0, 1000, 0]);
+  expect(results.map(result => result.masteryChanges)).toEqual([
+    ...[1,2,3].map(after => [{
+      id: "knight", kind: "WinMatches", before: after - 1, after, goal: 3, gold: after === 3 ? 1000 : 0,
+    }]),
+    undefined,
+  ]);
   expect(inventory(p).wins).toEqual({knight:3});
   expect(inventory(p).bank).toBe(150 + 1000 + 400);
   p.gold -= 200;

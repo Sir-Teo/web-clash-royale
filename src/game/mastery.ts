@@ -13,6 +13,10 @@ export function objectives(id: string): Task[] {
 const numbers = new Intl.NumberFormat();
 const titles: Record<string, {title: string; description: string}> = labels;
 
+export function masteryText(id: CardId, kind: string) {
+  return titles[id + "/" + kind] ?? titles[kind];
+}
+
 /** The first badge unlocks the card's level-gated tasks. Tiers use cumulative targets. */
 export function masteryProgress(id: CardId, level: number, bag: Inventory) {
   const wins = bag.wins[id] ?? 0;
@@ -20,7 +24,7 @@ export function masteryProgress(id: CardId, level: number, bag: Inventory) {
   const tasks = [{ kind: "WinMatches", level: 0, single: 0, tiers: [unlock] }, ...objectives(id)];
   const rows = tasks.map(task => {
     const key = id + "/" + task.kind;
-    const text = titles[key] ?? titles[task.kind];
+    const text = masteryText(id, task.kind);
     const first = task.kind === "WinMatches";
     const score = first ? wins : bag.mastery?.[key] ?? 0;
     const tiers = task.tiers.map(([goal,gold]) => ({

@@ -164,7 +164,17 @@ export function takeBank(p: Profile) {
   bag.bank -= paid;
   return paid;
 }
-export function masteryWins(p: Profile, played: readonly CardId[]) {
+export interface MasteryChange {
+  id: CardId;
+  kind: string;
+  before: number;
+  after: number;
+  goal: number;
+  gold: number;
+}
+
+export function masteryWins(p: Profile, played: readonly CardId[]): MasteryChange[] {
+  const changes: MasteryChange[] = [];
   const bag = inventory(p);
   for (const id of new Set(played)) {
     if (!isPlayableCard(id)) continue;
@@ -172,8 +182,11 @@ export function masteryWins(p: Profile, played: readonly CardId[]) {
     const next = (bag.wins[id] ?? 0) + 1;
     if (next > goal) continue;
     bag.wins[id] = next;
-    if (next === goal) bag.bank += gold;
+    const paid = next === goal ? gold : 0;
+    bag.bank += paid;
+    changes.push({ id, kind: "WinMatches", before: next - 1, after: next, goal, gold: paid });
   }
+  return changes;
 }
 export function upgradeInfo(bag: Inventory, id: CardId) {
   const rarity = CARD_MAP[id].rarity;
@@ -780,7 +793,8 @@ export function settleMastery(
   p: Profile,
   deck: readonly CardId[],
   tally: MasteryTally,
-) {
+): MasteryChange[] {
+  const changes: MasteryChange[] = [];
   const bag = inventory(p);
   for (const id of new Set(deck)) {
     if ((bag.wins[id] ?? 0) < 3) continue;
@@ -793,9 +807,15 @@ export function settleMastery(
       const scores = (bag.mastery ??= {});
       const current = scores[key] ?? 0;
       const next = Math.min(limits.get(key)!, current + delta);
+      if (next === current) continue;
+      let paid = 0;
       for (const [goal, gold] of task.tiers)
-        if (current < goal && goal <= next) bag.bank += gold;
+        if (current < goal && goal <= next) paid += gold;
+      bag.bank += paid;
       scores[key] = next;
+      const goal = task.tiers.find(([target]) => target >= next)![0];
+      changes.push({ id, kind: task.kind, before: current, after: next, goal, gold: paid });
     }
   }
+  return changes;
 }

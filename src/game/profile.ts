@@ -6,7 +6,7 @@ import { firstForms, isEvolution, type Evolution } from "./evolutions";
 import { isTowerTroop, type TowerTroop } from "./tower-troops";
 import { TOWER_LEVEL_RULES, LEVEL_RULES, FORM_RULES, HERO_RULES, EVOLUTION_RULES, SUPPORT_RULES } from "./match-pacing";
 import {
-  type Inventory,
+  type Inventory, type MasteryChange,
   validInventory,
   masteryWins, settleMastery,
   rewardGold,
@@ -483,7 +483,7 @@ export function recordBattle(
     matchId?: string;
     replay?: Replay;
   },
-): { trophies: number; gold: number; chest: ChestName | null; lessonChest?: number; masteryGold?: number } {
+): { trophies: number; gold: number; chest: ChestName | null; lessonChest?: number; masteryGold?: number; masteryChanges?: MasteryChange[] } {
   if (
     !b.winner ||
     (options?.matchId && p.history.some((r) => r.matchId === options.matchId))
@@ -497,13 +497,12 @@ export function recordBattle(
   const trophies = result.trophies;
   const earnedArena = arenaAt(p.trophies);
   const gold = rewardGold(p, result.gold);
-  const bankBeforeMastery = p.inventory?.bank ?? 0;
-  if (ranked && b.mastery) settleMastery(p, b.deck, b.mastery);
+  const masteryChanges = ranked && b.mastery ? settleMastery(p, b.deck, b.mastery) : [];
   if (win && ranked) {
     const played = b.actions.filter(a => a.team === "blue" && !a.ability).map(a => a.card);
-    masteryWins(p, played);
+    masteryChanges.push(...masteryWins(p, played));
   }
-  const masteryGold = (p.inventory?.bank ?? 0) - bankBeforeMastery;
+  const masteryGold = masteryChanges.reduce((sum, change) => sum + change.gold, 0);
   const lessonChest = win && b.lesson && !options?.friendly && !options?.practice
     ? finishLesson(p, b.lesson) : undefined;
   p.trophies += trophies;
@@ -543,7 +542,7 @@ export function recordBattle(
   if (p.history.length > historyCapacity(p))
     p.history.length = historyCapacity(p);
   saveProfile(p);
-  return { trophies, gold, chest, ...(lessonChest && { lessonChest }), ...(masteryGold && { masteryGold }) };
+  return { trophies, gold, chest, ...(lessonChest && { lessonChest }), ...(masteryGold && { masteryGold }), ...(masteryChanges.length && { masteryChanges }) };
 }
 function refreshProgress(p: Profile) {
   const saved = readProfileUpdate(p);

@@ -148,3 +148,19 @@ it("reports gold for newly completed damage tiers even in ranked losses", () => 
     expect(bag.bank).toBe(4000);
   }
 });
+
+it("shows only credited progress and combines tier rewards without counting excess damage", () => {
+  const p = loadProfile(), bag = inventory(p);
+  bag.wins.knight = 3;
+  bag.levels.knight = 6;
+  const b = new Battle({ ai: false, seed: 3, trackMastery: true, deck: STARTER_DECK });
+  b.mastery!.add("knight", "DealDamage", 200000);
+  b.mastery!.add("knight", "ReceiveHits", 30);
+  b.finish("red", "End");
+  expect(recordBattle(p, b, {practice:true}).masteryChanges).toBeUndefined();
+  expect(recordBattle(p, b).masteryChanges).toEqual([{
+    id: "knight", kind: "DealDamage", before: 0, after: 170000, goal: 170000, gold: 12000,
+  }]);
+  expect(recordBattle(p, b).masteryChanges).toBeUndefined();
+  expect(bag.bank).toBe(12000);
+});
