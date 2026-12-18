@@ -5,7 +5,7 @@ import {heroes, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
 import {objectives,objectiveName} from "./game/mastery";
-import {cosmetic,towerUpgradeInfo,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,milestones,upgradeInfo} from "./game/collection";
+import {lessonRequirement,cosmetic,towerUpgradeInfo,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,milestones,upgradeInfo} from "./game/collection";
 import {updateInventory,type InventoryAction} from "./game/profile";
 import {
   arenaAt,
@@ -925,24 +925,51 @@ function collectionRewardReady() {
 
 function showLessons(receipt = "", fromPractice = false) {
   const chests = profile.inventory?.lessonChests ?? [];
+  const requirement = lessonRequirement(profile.inventory);
+  const previous = profile.name;
+  const knight = upgradeInfo(profile.inventory ?? emptyInventory(), "knight");
   const names = ["Defend the left lane", "Support your Giant", "Stop the Giant"];
   modal("Training Camp", `<section class="road-details">
     <p>Play the highlighted cards at the marked tiles. Then finish the battle with your starter deck. No trophies at stake.</p>
     ${receipt ? `<p role="status" class="road-receipt">${esc(receipt)}</p>` : ""}
     ${lessons.map((stage, i) => {
       const done = i < chests.length;
-      const locked = i > chests.length;
+      const locked = !done && (i > chests.length || !!requirement);
+      const step = i === chests.length - 1 ? requirement : undefined;
       return `<section class="lesson">
         <h3><img width="32" height="32" alt="" src="${import.meta.env.BASE_URL}assets/chests/${chestArt(stage.reward.seconds === 1 ? "wooden" : "silver")}.png"> ${i+1} · ${names[i]}</h3>
         <div class="lesson-sequence">${stage.prompts.map(p=>`<img src="${cardArt(p.card)}" alt="${esc(CARD_MAP[p.card].name)}">`).join("")}
         <button data-lesson="${i+1}" class="${done || locked ? "secondary" : "primary"}-button" ${locked?"disabled":""}>${done?"Replay lesson":locked?"Locked":"Battle"}</button></div>
-        ${done && chests[i] ? `<button class="secondary-button" data-lesson-chest="${i+1}"></button>` :
+        ${step === "EnterName" ? `<form id="lesson-name-form">
+          <label for="lesson-name">Choose your player name to continue</label>
+          <input id="lesson-name" class="name-input" maxlength="18" required autocomplete="off" value="${esc(previous)}">
+          <button class="primary-button" type="submit">Confirm name</button>
+        </form>` : step === "FuseSpell" ? `<p>Upgrade a card to unlock the next lesson. Your starter Knight and the chest copy count together.</p>
+          <button class="primary-button" id="lesson-upgrade" ${profile.gold < knight.cost || knight.gems ? "disabled" : ""}>Upgrade Knight · ${knight.cost} gold</button>
+          ${profile.gold < knight.cost ? "<p>Earn more gold on Trophy Road.</p>" : ""}` :
+        done && chests[i] ? `<button class="secondary-button" data-lesson-chest="${i+1}"></button>` :
         `<p>${done?"Collected":stage.reward.seconds === 1?"Wooden chest":"Silver chest"} · ${stage.reward.count} cards</p>`}
       </section>`;
     }).join("")}
     <button id="lesson-back" class="secondary-button">${fromPractice?"Back to practice":"Trophy Road"}</button>
   </section>`, "lessons", false, fromPractice ? $(".mode-select") : wallet);
   $("#lesson-back").onclick = () => fromPractice ? showPracticeOpponents() : showRoad();
+  if (requirement === "FuseSpell")
+    $("#lesson-upgrade").onclick = () =>
+      confirmCardUpgrade("knight", message => showLessons(message, fromPractice));
+  if (requirement === "EnterName") {
+    const input = $<HTMLInputElement>("#lesson-name");
+    input.oninput = () => input.setCustomValidity("");
+    $("#lesson-name-form").onsubmit = (event) => {
+      event.preventDefault();
+      if (!input.value.trim()) {
+        input.setCustomValidity("Enter a player name.");
+        input.reportValidity();
+        return;
+      }
+      showLessons(spend({type:"lessonName", name:input.value, previous}), fromPractice);
+    };
+  }
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-lesson]"))
     button.onclick = () => startBattle(false, null, undefined, Number(button.dataset.lesson));
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-lesson-chest]")) {
@@ -1036,6 +1063,7 @@ function showRoad(receipt = "", offset = 0) {
   );
   $("#road-done").onclick = closeModal;
   $("#open-lessons").onclick = () => showLessons();
+  refreshWalletRewards();
   $("#open-shop").onclick=()=>showShop();
   $("#open-inventory").onclick = () => showInventory();
   $("#hero-picker").onclick = showHeroes;
@@ -1189,6 +1217,26 @@ function bannerLayers() {
     .filter(Boolean).map(id => `url("${import.meta.env.BASE_URL}assets/collection/${id}.webp")`).join(",");
 }
 
+function confirmCardUpgrade(id: CardId, back: (message: string) => void) {
+  const u = upgradeInfo(profile.inventory ?? emptyInventory(), id);
+  modal(
+    "Upgrade " + esc(CARD_MAP[id].name) + "?",
+    `<section class="road-details">
+ <h3>Level ${u.level} → ${u.level + 1}</h3>
+ <p>${fmt(u.cost)} gold · ${fmt(Math.min(u.required, u.owned))} copies${u.wild ? " · " + u.wild + " " + u.rarity + " Wild Cards" : ""}</p>
+ ${u.gems ? `<p>Spend ${fmt(u.gems)} gems for the missing ${u.missing} copies.</p>` : ""}
+ <p>Earn ${fmt(u.prestige)} prestige. ${profile.useLevels?"Applies in your next ranked battle.":"Tournament battles stay at level 11."}</p>
+ <button class="primary-button" id="confirm-upgrade">Confirm upgrade</button>
+ <button class="secondary-button" id="cancel-upgrade">Cancel</button></section>`,
+    "confirm-upgrade",
+    false,
+    wallet,
+  );
+  $("#cancel-upgrade").onclick = () => back("");
+  $("#confirm-upgrade").onclick = () =>
+    back(spend({ type: "upgrade", id, level: u.level, gems: u.gems }));
+}
+
 function showInventory(receipt = "", selected?: CardId) {
   const bag = profile.inventory ?? emptyInventory();
   const points = collectionScore(bag);
@@ -1284,28 +1332,7 @@ function showInventory(receipt = "", selected?: CardId) {
   };
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-buy]")) {
     const id = b.dataset.buy as CardId;
-    const u = upgradeInfo(bag, id);
-    b.onclick = () => {
-      modal(
-        "Upgrade " + esc(CARD_MAP[id].name) + "?",
-        `<section class="road-details">
-     <h3>Level ${u.level} → ${u.level + 1}</h3>
-     <p>${fmt(u.cost)} gold · ${fmt(Math.min(u.required, u.owned))} copies${u.wild ? " · " + u.wild + " " + u.rarity + " Wild Cards" : ""}</p>
-     ${u.gems ? `<p>Spend ${fmt(u.gems)} gems for the missing ${u.missing} copies.</p>` : ""}
-     <p>Earn ${fmt(u.prestige)} prestige. ${profile.useLevels?"Applies in your next ranked battle.":"Tournament battles stay at level 11."}</p>
-     <button class="primary-button" id="confirm-upgrade">Confirm upgrade</button>
-     <button class="secondary-button" id="cancel-upgrade">Cancel</button></section>`,
-        "confirm-upgrade",
-        false,
-        wallet,
-      );
-      $("#cancel-upgrade").onclick = () => showInventory("", id);
-      $("#confirm-upgrade").onclick = () =>
-        showInventory(
-          spend({ type: "upgrade", id, level: u.level, gems: u.gems }),
-          id,
-        );
-    };
+    b.onclick = () => confirmCardUpgrade(id, (message) => showInventory(message, id));
   }
   if (selected && !receipt)
     $(`[data-upgrade="${selected}"]`).scrollIntoView({ block: "center" });
@@ -1320,6 +1347,7 @@ function refreshBattlefieldHeading() {
   setText(heading, name);
   heading.classList.toggle("long-arena-name", name.length > 14);
 }
+let lessonAlarm: number | undefined;
 function refreshProfile() {
   refreshBattlefieldHeading();
   refreshSaveStatus();
@@ -1342,12 +1370,7 @@ function refreshProfile() {
     setText($(".road-line b"), String(current.number));
     setText($(".road-line b:last-child"), next ? String(next.number) : "★");
   }
-  wallet.classList.toggle(
-    "reward-ready",
-    !!profile.inventory?.bank || collectionRewardReady() ||
-      milestones.some(r => r.at <= Math.max(profile.trophies, profile.best) && !profile.inventory?.claimed.includes(r.at)),
-  );
-  wallet.setAttribute("aria-label", `Trophy Road, ${fmt(profile.gold)} gold`);
+  refreshWalletRewards();
   $("#gold").textContent = fmt(profile.gold);
   $("#trophies").textContent = fmt(profile.trophies);
   document
@@ -1383,6 +1406,23 @@ function refreshProfile() {
       .forEach(bindChest);
   }
   refreshDeck();
+}
+function refreshWalletRewards() {
+  if (lessonAlarm !== undefined) window.clearTimeout(lessonAlarm);
+  const chests = profile.inventory?.lessonChests ?? [];
+  const now = Date.now();
+  const pending = chests.filter(time => time > now);
+  const ready = chests.some(time => time > 0 && time <= now);
+  if (pending.length)
+    lessonAlarm = window.setTimeout(refreshWalletRewards, Math.min(2147483647, Math.min(...pending) - now));
+  const button = document.querySelector("#open-lessons");
+  if (button) button.textContent = "Training Camp · " + (ready ? "Chest ready" : chests.length + "/" + lessons.length);
+  wallet.classList.toggle(
+    "reward-ready",
+    ready || !!profile.inventory?.bank || collectionRewardReady() ||
+      milestones.some(r => r.at <= Math.max(profile.trophies, profile.best) && !profile.inventory?.claimed.includes(r.at)),
+  );
+  wallet.setAttribute("aria-label", `Trophy Road, ${fmt(profile.gold)} gold${ready ? ", Training Camp chest ready" : ""}`);
 }
 function applyProfilePreferences() {
   audio.setEnabled(profile.sound);
@@ -1712,7 +1752,7 @@ function startBattle(
     ? undefined
     : (practiceMatch ??
       soloOpponent(seed, mode, previousSoloOpponent(profile.history)));
-  battle = new Battle(lesson ? { ...lessonOptions(lesson), showPayments: true } : {
+  battle = new Battle(lesson ? { ...lessonOptions(lesson, profile.inventory?.levels), showPayments: true } : {
     collectorSkin: !online && profile.inventory?.equipped?.skin === "1057" ? true : undefined,
     battlefield: online ? undefined : (practiceMatch?.mode ?? mode) === "training"
       ? 0 : arenaAt(profile.trophies).number,
