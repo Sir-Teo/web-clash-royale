@@ -5,6 +5,7 @@ test.use({ serviceWorkers: "block", viewport: { width: 320, height: 568 } });
 const key = "browser-royale.profile.v1";
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(key => {
+    if (localStorage.getItem(key)) return;
     localStorage.setItem(key, JSON.stringify({
       version: 1, seenTutorial: true, sound: false, music: false, gold: 500,
       inventory: { bank: 0, gems: 100, prestige: 0, claimed: [], tower: {}, wins: {},
@@ -120,4 +121,29 @@ test("deck edits retain collection artwork, input and scroll while updating hidd
   await page.locator("#clear-collection-filters").click();
   await expect(page.locator('[data-collection="freeze"] ~ .collection-card-label b')).toHaveText("IN DECK");
   await expect(page.locator('[data-collection="knight"] ~ .collection-card-label b')).toHaveCount(0);
+});
+
+test("tower spending updates upgrade results without losing the builder", async ({page}) => {
+  await page.evaluate(key => {
+    const profile = JSON.parse(localStorage.getItem(key)!);
+    profile.gold = 5;
+    profile.inventory.tower = { Princess: 2 };
+    localStorage.setItem(key, JSON.stringify(profile));
+  }, key);
+  await page.reload();
+  await page.locator('[data-nav="cards"]').click();
+  await page.locator("#card-filter").click();
+  await page.locator('[data-choice="upgrade"]').click();
+  await page.locator("#filter-apply").click();
+  await expect(page.locator("[data-collection]")).toHaveCount(2);
+  const tower = page.locator("#builder-tower");
+  await tower.click();
+  const purchase = page.locator('[data-tower-upgrade="princess"]');
+  await purchase.click();
+  await purchase.click();
+  await page.locator("#tower-back").click();
+  await expect(tower).toBeFocused();
+  await expect(page.locator("[data-collection]")).toHaveCount(0);
+  await page.locator("#clear-collection-filters").click();
+  await expect(page.locator("#copies-knight")).toHaveAttribute("data-ready", "false");
 });

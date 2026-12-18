@@ -5446,8 +5446,7 @@ function renderDeckBuilder(opener?: HTMLElement) {
       const restore = returnToModal(button, grid);
       const cardState = () => JSON.stringify([storageAvailable, profile.useLevels, profile.inventory?.levels ?? {}]);
       const original = cardState();
-      const { hero, evolution } = profile;
-      const shards = evolution && profile.inventory?.shards[evolution];
+      const { hero, evolution, inventory, gold } = profile;
       if (!prepareDeckEdit()) return;
       const back = () => {
         if (refreshProfileForDeckEdit(profile) !== "none") {
@@ -5455,10 +5454,11 @@ function renderDeckBuilder(opener?: HTMLElement) {
           refreshProfile();
         }
         if (deckEdits.matches(profile) && cardState() === original) {
-          if (hero !== profile.hero || evolution !== profile.evolution ||
-              (evolution && shards !== profile.inventory?.shards[evolution])) syncBuilderCards(grid);
+          const changed = inventory !== profile.inventory || gold !== profile.gold;
+          if (changed || hero !== profile.hero || evolution !== profile.evolution) syncBuilderCards(grid);
           else tower.innerHTML = builderTowerHTML();
           restore();
+          if (changed && collectionFilters.traits.has("upgrade")) renderCollection();
           // Long names can add a line even without a viewport change.
           if (kind !== "tower") button.scrollIntoView({ block: "nearest" });
         } else {
