@@ -1002,3 +1002,6 @@ body:not(.in-battle) .modal:has(> .chest-reward) {
 }
 .collection-prize summary {cursor:pointer;color:#bfe8ff;padding:6px 0}
 .collection-prize details p {margin-top:6px}
+.mastery-list summary {color:#91deff;cursor:pointer;padding:10px 0}
+.mastery-list p {padding:6px 0;border-top:1px solid #ffffff38;overflow-wrap:anywhere}
+.mastery-list b {text-transform:capitalize}

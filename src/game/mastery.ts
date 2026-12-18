@@ -1,0 +1,169 @@
+import data from "./apk-collection.json" with { type: "json" };
+import type { CardId } from "./cards";
+import type { Entity, Projectile } from "./battle-core";
+
+export type Task = (typeof data.mastery.knight)[number];
+export function objectives(id: string): Task[] {
+  return Object.hasOwn(data.mastery, id)
+    ? data.mastery[id as keyof typeof data.mastery]
+    : [];
+}
+export function objectiveName(task: Task) {
+  const title = task.kind
+    .replace(/Single(Deploy|Battle)$/, "")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .toLowerCase();
+  return task.single
+    ? task.single +
+        " " +
+        title +
+        " per " +
+        (task.kind.endsWith("Battle") ? "battle" : "deployment")
+    : title;
+}
+export const limits = new Map<string, number>();
+for (const [id, tasks] of Object.entries(data.mastery))
+  for (const task of tasks)
+    limits.set(id + "/" + task.kind, task.tiers.at(-1)![0]);
+
+// Keep attribution out of replay state. Projectiles can outlive their shooter.
+export class MasteryTally {
+  readonly counts = new Map<string, number>();
+  private sources = new Map<number, { id: string; group: number }>();
+  private groups = new Map<string, number>();
+  private casts = new Map<string, number>();
+  private rageOwners = new Map<number, string>();
+  private healed = new Map<number, number>();
+  private frozen = new Map<number, number>();
+  private deployments = 0;
+  constructor(private readonly deck: readonly CardId[]) {}
+  add(id: string, kind: string, amount = 1, group?: number) {
+    if (!(amount > 0)) return;
+    const key = id + "/" + kind;
+    if (!limits.has(key) || !this.deck.includes(id as CardId)) return;
+    const task = objectives(id).find((t) => t.kind === kind)!;
+    if (task.single) {
+      const bucket =
+        key +
+        "/" +
+        (kind.endsWith("Battle") ? 0 : (group ?? this.casts.get(id)));
+      const previous = this.groups.get(bucket) ?? 0;
+      this.groups.set(bucket, previous + amount);
+      if (previous >= task.single || previous + amount < task.single) return;
+      amount = 1;
+    }
+    this.counts.set(key, (this.counts.get(key) ?? 0) + amount);
+  }
+  play(id: CardId, cost: number) {
+    this.casts.set(id, ++this.deployments);
+    this.add(id, "PlayCard");
+    this.add(id, "SpendElixir", cost);
+  }
+  bind(e: Entity, origin: string | Entity) {
+    if (e.team !== "blue") return;
+    const parent =
+      typeof origin === "string" ? undefined : this.sources.get(origin.id);
+    const id =
+      typeof origin === "string" ? origin : (parent?.id ?? origin.card);
+    this.sources.set(e.id, {
+      id,
+      group: parent?.group ?? this.casts.get(id) ?? e.id,
+    });
+    if (typeof origin !== "string") this.add(id, "SpawnUnits");
+  }
+  rage(area: number, source?: number) {
+    this.rageOwners.set(area, source ? "lumberjack" : "rage");
+  }
+  enrage(area: number) {
+    this.add(this.rageOwners.get(area) ?? "rage", "EnrageUnits");
+  }
+  heal(id: number, time: number, amount: number) {
+    this.add("battle-healer", "HealAmount", amount);
+    this.healed.set(id, time + 1);
+  }
+  freeze(id: number, until: number) {
+    this.frozen.set(id, until);
+  }
+  hit(
+    v: Entity,
+    damage: number,
+    source: Entity | Projectile | string,
+    time: number,
+  ) {
+    if (damage <= 0) return;
+    const shot =
+      typeof source !== "string" && "style" in source ? source : undefined;
+    const actor =
+      typeof source !== "string" && "kind" in source ? source : undefined;
+    const attacker = actor?.id ?? shot?.source;
+    const owner = attacker ? this.sources.get(attacker) : undefined;
+    const id =
+      typeof source === "string"
+        ? source
+        : (owner?.id ??
+          actor?.card ??
+          (shot?.style === "rage-bottle" ? "rage" : (shot?.style ?? "")));
+    const tower = v.kind === "tower",
+      unit = v.kind === "troop";
+    if (v.team === "blue") {
+      const target = this.sources.get(v.id)?.id ?? v.card;
+      this.add(target, "ReceiveHits");
+      this.add(target, "ReceiveDamageIncludingOverkill", damage);
+      if (
+        actor?.kind === "tower" ||
+        shot?.style === "arrow" ||
+        shot?.style === "cannonball"
+      )
+        this.add(target, "ReceiveHitsTower");
+      return;
+    }
+    const dealt = Math.min(damage, v.shield || v.hp),
+      kill = !v.shield && v.hp <= damage;
+    this.add(id, "DealDamage", dealt);
+    if (actor?.rage) this.add("rage", "BuffedUnitsDealDamage", dealt);
+    if (attacker && (this.healed.get(attacker) ?? 0) > time)
+      this.add("battle-healer", "BuffedUnitsDealDamage", dealt);
+    if ((this.frozen.get(v.id) ?? 0) > time)
+      this.add("freeze", "DebuffedUnitHitsReceived");
+    if (dealt === damage) this.add(id, "HitsFullDamage");
+    if (tower) {
+      this.add(id, "HitTowers");
+      this.add(id, "DealTowerHitsSingleBattle");
+    } else {
+      this.add(id, "HitUnitsAndBuildings");
+      if (kill) this.add(id, "KillUnitsAndBuildings");
+      if (unit) {
+        this.add(id, "HitUnits");
+        this.add(id, "HitUnitsSingleDeploy", 1, owner?.group);
+        if (!v.air) this.add(id, "HitGroundUnits");
+        if (kill) {
+          this.add(id, "KillUnits");
+          this.add(id, "KillUnitsSingleDeploy", 1, owner?.group);
+        }
+        if (
+          shot?.slow ||
+          shot?.stun ||
+          [
+            "ice-spirit",
+            "ice-wizard",
+            "zappies",
+            "electro-wizard",
+            "electro-spirit",
+            "vines",
+          ].includes(id)
+        ) {
+          this.add(id, "DebuffUnits");
+          this.add(id, "DebuffUnitsSingleDeploy", 1, owner?.group);
+        }
+      } else {
+        this.add(id, "HitBuildings");
+        this.add(id, "DealBuildingHitsSingleBattle");
+      }
+    }
+    if (
+      actor?.inferno?.stage === 2 ||
+      (actor?.card === "mighty-miner" && (actor.combo ?? 0) > 10)
+    )
+      this.add(id, "HitUnitsWithMaxStrength");
+  }
+}

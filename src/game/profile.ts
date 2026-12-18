@@ -6,7 +6,7 @@ import { TOWER_LEVEL_RULES, LEVEL_RULES, FORM_RULES, HERO_RULES, EVOLUTION_RULES
 import {
   type Inventory,
   validInventory,
-  masteryWins,
+  masteryWins, settleMastery,
   rewardGold,
   victoryCards,
   takeBank,
@@ -484,6 +484,7 @@ export function recordBattle(
   const trophies = result.trophies;
   const earnedArena = arenaAt(p.trophies);
   const gold = rewardGold(p, result.gold);
+  if(ranked && b.mastery)settleMastery(p,b.deck,b.mastery);
   if (win && ranked) masteryWins(p, b.deck);
   p.trophies += trophies;
   p.best = Math.max(p.best, p.trophies, p.trophies - trophies);

@@ -805,6 +805,5462 @@
   },
   "evoPoints": 5,
   "gems": 100,
+  "mastery": {
+    "archer-queen": [
+      {
+        "kind": "DealDamage",
+        "level": 12,
+        "single": 0,
+        "tiers": [
+          [
+            130000,
+            4000
+          ],
+          [
+            350000,
+            4000
+          ],
+          [
+            580000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnitsAndBuildings",
+        "level": 13,
+        "single": 0,
+        "tiers": [
+          [
+            250,
+            6000
+          ],
+          [
+            600,
+            6000
+          ],
+          [
+            1000,
+            6000
+          ]
+        ]
+      }
+    ],
+    "archers": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            50000,
+            4000
+          ],
+          [
+            140000,
+            4000
+          ],
+          [
+            230000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            800,
+            6000
+          ],
+          [
+            2000,
+            6000
+          ],
+          [
+            3500,
+            6000
+          ]
+        ]
+      }
+    ],
+    "arrows": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            30000,
+            4000
+          ],
+          [
+            84000,
+            4000
+          ],
+          [
+            130000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            200,
+            6000
+          ],
+          [
+            500,
+            6000
+          ],
+          [
+            900,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnitsSingleDeploy",
+        "level": 14,
+        "single": 12,
+        "tiers": [
+          [
+            45,
+            15000
+          ],
+          [
+            90,
+            15000
+          ],
+          [
+            160,
+            15000
+          ]
+        ]
+      }
+    ],
+    "baby-dragon": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            73000,
+            4000
+          ],
+          [
+            200000,
+            4000
+          ],
+          [
+            320000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            200,
+            6000
+          ],
+          [
+            500,
+            6000
+          ],
+          [
+            900,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnitsSingleDeploy",
+        "level": 14,
+        "single": 12,
+        "tiers": [
+          [
+            70,
+            15000
+          ],
+          [
+            140,
+            15000
+          ],
+          [
+            250,
+            15000
+          ]
+        ]
+      }
+    ],
+    "balloon": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            65000,
+            4000
+          ],
+          [
+            180000,
+            4000
+          ],
+          [
+            320000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitTowers",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            175,
+            6000
+          ],
+          [
+            425,
+            6000
+          ],
+          [
+            750,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "DealTowerHitsSingleBattle",
+        "level": 14,
+        "single": 6,
+        "tiers": [
+          [
+            60,
+            15000
+          ],
+          [
+            130,
+            15000
+          ],
+          [
+            200,
+            15000
+          ]
+        ]
+      }
+    ],
+    "bandit": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            60000,
+            4000
+          ],
+          [
+            170000,
+            4000
+          ],
+          [
+            280000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitAnythingWithCharge",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            125,
+            6000
+          ],
+          [
+            300,
+            6000
+          ],
+          [
+            500,
+            6000
+          ]
+        ]
+      }
+    ],
+    "barbarian-barrel": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            34000,
+            4000
+          ],
+          [
+            97000,
+            4000
+          ],
+          [
+            160000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            125,
+            6000
+          ],
+          [
+            375,
+            6000
+          ],
+          [
+            650,
+            6000
+          ]
+        ]
+      }
+    ],
+    "barbarian-hut": [
+      {
+        "kind": "SpawnUnits",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            375,
+            4000
+          ],
+          [
+            1000,
+            4000
+          ],
+          [
+            1700,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "DealDamage",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            67000,
+            6000
+          ],
+          [
+            170000,
+            6000
+          ],
+          [
+            300000,
+            6000
+          ]
+        ]
+      }
+    ],
+    "barbarian-king": [
+      {
+        "kind": "DealDamage",
+        "level": 12,
+        "single": 0,
+        "tiers": [
+          [
+            120000,
+            4000
+          ],
+          [
+            330000,
+            4000
+          ],
+          [
+            550000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 13,
+        "single": 0,
+        "tiers": [
+          [
+            175,
+            6000
+          ],
+          [
+            450,
+            6000
+          ],
+          [
+            800,
+            6000
+          ]
+        ]
+      }
+    ],
+    "barbarians": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            55000,
+            4000
+          ],
+          [
+            150000,
+            4000
+          ],
+          [
+            250000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            175,
+            6000
+          ],
+          [
+            450,
+            6000
+          ],
+          [
+            850,
+            6000
+          ]
+        ]
+      }
+    ],
+    "bats": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            43000,
+            4000
+          ],
+          [
+            120000,
+            4000
+          ],
+          [
+            200000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitGroundUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            650,
+            6000
+          ],
+          [
+            1700,
+            6000
+          ],
+          [
+            3000,
+            6000
+          ]
+        ]
+      }
+    ],
+    "battle-healer": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            28000,
+            4000
+          ],
+          [
+            78000,
+            4000
+          ],
+          [
+            130000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HealAmount",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            49000,
+            6000
+          ],
+          [
+            130000,
+            6000
+          ],
+          [
+            220000,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "BuffedUnitsDealDamage",
+        "level": 14,
+        "single": 0,
+        "tiers": [
+          [
+            390000,
+            15000
+          ],
+          [
+            930000,
+            15000
+          ],
+          [
+            1350000,
+            15000
+          ]
+        ]
+      }
+    ],
+    "battle-ram": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            37000,
+            4000
+          ],
+          [
+            100000,
+            4000
+          ],
+          [
+            180000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitTowers",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            200,
+            6000
+          ],
+          [
+            500,
+            6000
+          ],
+          [
+            900,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "HitAnythingWithCharge",
+        "level": 14,
+        "single": 0,
+        "tiers": [
+          [
+            325,
+            15000
+          ],
+          [
+            600,
+            15000
+          ],
+          [
+            950,
+            15000
+          ]
+        ]
+      }
+    ],
+    "berserker": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            41000,
+            4000
+          ],
+          [
+            110000,
+            4000
+          ],
+          [
+            190000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            750,
+            6000
+          ],
+          [
+            1600,
+            6000
+          ],
+          [
+            2700,
+            6000
+          ]
+        ]
+      }
+    ],
+    "bomb-tower": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            42000,
+            4000
+          ],
+          [
+            120000,
+            4000
+          ],
+          [
+            200000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            200,
+            6000
+          ],
+          [
+            500,
+            6000
+          ],
+          [
+            900,
+            6000
+          ]
+        ]
+      }
+    ],
+    "bomber": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            35000,
+            4000
+          ],
+          [
+            96000,
+            4000
+          ],
+          [
+            160000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            125,
+            6000
+          ],
+          [
+            325,
+            6000
+          ],
+          [
+            600,
+            6000
+          ]
+        ]
+      }
+    ],
+    "boss-bandit": [
+      {
+        "kind": "DealDamage",
+        "level": 12,
+        "single": 0,
+        "tiers": [
+          [
+            120000,
+            4000
+          ],
+          [
+            330000,
+            4000
+          ],
+          [
+            550000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitAnythingWithCharge",
+        "level": 13,
+        "single": 0,
+        "tiers": [
+          [
+            125,
+            6000
+          ],
+          [
+            325,
+            6000
+          ],
+          [
+            600,
+            6000
+          ]
+        ]
+      }
+    ],
+    "bowler": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            74000,
+            4000
+          ],
+          [
+            210000,
+            4000
+          ],
+          [
+            350000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KnockbackUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            225,
+            6000
+          ],
+          [
+            600,
+            6000
+          ],
+          [
+            1000,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "KnockbackUnitsSingleDeploy",
+        "level": 14,
+        "single": 10,
+        "tiers": [
+          [
+            60,
+            15000
+          ],
+          [
+            130,
+            15000
+          ],
+          [
+            225,
+            15000
+          ]
+        ]
+      }
+    ],
+    "cannon": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            30000,
+            4000
+          ],
+          [
+            83000,
+            4000
+          ],
+          [
+            140000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            90,
+            6000
+          ],
+          [
+            225,
+            6000
+          ],
+          [
+            400,
+            6000
+          ]
+        ]
+      }
+    ],
+    "cannon-cart": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            97000,
+            4000
+          ],
+          [
+            280000,
+            4000
+          ],
+          [
+            510000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "ReceiveHitsTower",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            375,
+            6000
+          ],
+          [
+            950,
+            6000
+          ],
+          [
+            1800,
+            6000
+          ]
+        ]
+      }
+    ],
+    "clone": [
+      {
+        "kind": "CloneUnits",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            150,
+            4000
+          ],
+          [
+            425,
+            4000
+          ],
+          [
+            700,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "DealDamage",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            61000,
+            6000
+          ],
+          [
+            150000,
+            6000
+          ],
+          [
+            260000,
+            6000
+          ]
+        ]
+      }
+    ],
+    "dark-prince": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            69000,
+            4000
+          ],
+          [
+            190000,
+            4000
+          ],
+          [
+            320000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitAnythingWithCharge",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            125,
+            6000
+          ],
+          [
+            300,
+            6000
+          ],
+          [
+            500,
+            6000
+          ]
+        ]
+      }
+    ],
+    "dart-goblin": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            62000,
+            4000
+          ],
+          [
+            170000,
+            4000
+          ],
+          [
+            280000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            650,
+            6000
+          ],
+          [
+            1600,
+            6000
+          ],
+          [
+            2700,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "AttackSingleDeploy",
+        "level": 14,
+        "single": 10,
+        "tiers": [
+          [
+            70,
+            15000
+          ],
+          [
+            150,
+            15000
+          ],
+          [
+            275,
+            15000
+          ]
+        ]
+      }
+    ],
+    "earthquake": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            18000,
+            4000
+          ],
+          [
+            48000,
+            4000
+          ],
+          [
+            81000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitBuildings",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            400,
+            6000
+          ],
+          [
+            950,
+            6000
+          ],
+          [
+            1600,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "DealBuildingHitsSingleBattle",
+        "level": 14,
+        "single": 18,
+        "tiers": [
+          [
+            40,
+            15000
+          ],
+          [
+            80,
+            15000
+          ],
+          [
+            130,
+            15000
+          ]
+        ]
+      }
+    ],
+    "electro-dragon": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            66000,
+            4000
+          ],
+          [
+            190000,
+            4000
+          ],
+          [
+            310000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            600,
+            6000
+          ],
+          [
+            1600,
+            6000
+          ],
+          [
+            2800,
+            6000
+          ]
+        ]
+      }
+    ],
+    "electro-giant": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            94000,
+            4000
+          ],
+          [
+            270000,
+            4000
+          ],
+          [
+            470000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitTowers",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            375,
+            6000
+          ],
+          [
+            950,
+            6000
+          ],
+          [
+            1600,
+            6000
+          ]
+        ]
+      }
+    ],
+    "electro-spirit": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            15000,
+            4000
+          ],
+          [
+            41000,
+            4000
+          ],
+          [
+            67000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            400,
+            6000
+          ],
+          [
+            950,
+            6000
+          ],
+          [
+            1600,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "DebuffUnitsSingleDeploy",
+        "level": 14,
+        "single": 6,
+        "tiers": [
+          [
+            40,
+            15000
+          ],
+          [
+            100,
+            15000
+          ],
+          [
+            180,
+            15000
+          ]
+        ]
+      }
+    ],
+    "electro-wizard": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            65000,
+            4000
+          ],
+          [
+            180000,
+            4000
+          ],
+          [
+            300000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnitsWithSpawn",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            125,
+            6000
+          ],
+          [
+            350,
+            6000
+          ],
+          [
+            600,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "DebuffUnitsSingleDeploy",
+        "level": 14,
+        "single": 12,
+        "tiers": [
+          [
+            60,
+            15000
+          ],
+          [
+            120,
+            15000
+          ],
+          [
+            200,
+            15000
+          ]
+        ]
+      }
+    ],
+    "elite-barbarians": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            82000,
+            4000
+          ],
+          [
+            230000,
+            4000
+          ],
+          [
+            410000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnitsAndBuildings",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            150,
+            6000
+          ],
+          [
+            400,
+            6000
+          ],
+          [
+            700,
+            6000
+          ]
+        ]
+      }
+    ],
+    "elixir-collector": [
+      {
+        "kind": "PlayCard",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            40,
+            4000
+          ],
+          [
+            100,
+            4000
+          ],
+          [
+            200,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "GenerateElixir",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            250,
+            6000
+          ],
+          [
+            650,
+            6000
+          ],
+          [
+            1200,
+            6000
+          ]
+        ]
+      }
+    ],
+    "elixir-golem": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            44000,
+            4000
+          ],
+          [
+            120000,
+            4000
+          ],
+          [
+            210000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitTowers",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            850,
+            6000
+          ],
+          [
+            2200,
+            6000
+          ],
+          [
+            4000,
+            6000
+          ]
+        ]
+      }
+    ],
+    "executioner": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            92000,
+            4000
+          ],
+          [
+            260000,
+            4000
+          ],
+          [
+            430000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            300,
+            6000
+          ],
+          [
+            800,
+            6000
+          ],
+          [
+            1400,
+            6000
+          ]
+        ]
+      }
+    ],
+    "fire-spirits": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            15000,
+            4000
+          ],
+          [
+            42000,
+            4000
+          ],
+          [
+            70000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            300,
+            6000
+          ],
+          [
+            700,
+            6000
+          ],
+          [
+            1200,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnitsSingleDeploy",
+        "level": 14,
+        "single": 5,
+        "tiers": [
+          [
+            100,
+            15000
+          ],
+          [
+            200,
+            15000
+          ],
+          [
+            400,
+            15000
+          ]
+        ]
+      }
+    ],
+    "fireball": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            35000,
+            4000
+          ],
+          [
+            98000,
+            4000
+          ],
+          [
+            160000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            175,
+            6000
+          ],
+          [
+            425,
+            6000
+          ],
+          [
+            700,
+            6000
+          ]
+        ]
+      }
+    ],
+    "firecracker": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            83000,
+            4000
+          ],
+          [
+            230000,
+            4000
+          ],
+          [
+            380000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnitsAndBuildings",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            2600,
+            6000
+          ],
+          [
+            6600,
+            6000
+          ],
+          [
+            12000,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "AttackSingleDeploy",
+        "level": 14,
+        "single": 8,
+        "tiers": [
+          [
+            60,
+            15000
+          ],
+          [
+            110,
+            15000
+          ],
+          [
+            190,
+            15000
+          ]
+        ]
+      }
+    ],
+    "fisherman": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            40000,
+            4000
+          ],
+          [
+            110000,
+            4000
+          ],
+          [
+            220000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            150,
+            6000
+          ],
+          [
+            375,
+            6000
+          ],
+          [
+            650,
+            6000
+          ]
+        ]
+      }
+    ],
+    "flying-machine": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            70000,
+            4000
+          ],
+          [
+            200000,
+            4000
+          ],
+          [
+            330000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitTowers",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            175,
+            6000
+          ],
+          [
+            425,
+            6000
+          ],
+          [
+            750,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "AttackSingleDeploy",
+        "level": 14,
+        "single": 8,
+        "tiers": [
+          [
+            60,
+            15000
+          ],
+          [
+            120,
+            15000
+          ],
+          [
+            225,
+            15000
+          ]
+        ]
+      }
+    ],
+    "freeze": [
+      {
+        "kind": "HitUnitsAndBuildings",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            125,
+            4000
+          ],
+          [
+            350,
+            4000
+          ],
+          [
+            600,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "DebuffedUnitHitsReceived",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            375,
+            6000
+          ],
+          [
+            950,
+            6000
+          ],
+          [
+            1600,
+            6000
+          ]
+        ]
+      }
+    ],
+    "furnace": [
+      {
+        "kind": "SpawnUnits",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            225,
+            4000
+          ],
+          [
+            650,
+            4000
+          ],
+          [
+            1100,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "DealDamage",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            110000,
+            6000
+          ],
+          [
+            290000,
+            6000
+          ],
+          [
+            540000,
+            6000
+          ]
+        ]
+      }
+    ],
+    "giant": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            24000,
+            4000
+          ],
+          [
+            66000,
+            4000
+          ],
+          [
+            110000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitTowers",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            200,
+            6000
+          ],
+          [
+            475,
+            6000
+          ],
+          [
+            850,
+            6000
+          ]
+        ]
+      }
+    ],
+    "giant-skeleton": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            99000,
+            4000
+          ],
+          [
+            290000,
+            4000
+          ],
+          [
+            470000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitTowers",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            125,
+            6000
+          ],
+          [
+            325,
+            6000
+          ],
+          [
+            550,
+            6000
+          ]
+        ]
+      }
+    ],
+    "giant-snowball": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            16000,
+            4000
+          ],
+          [
+            44000,
+            4000
+          ],
+          [
+            73000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            225,
+            6000
+          ],
+          [
+            550,
+            6000
+          ],
+          [
+            950,
+            6000
+          ]
+        ]
+      }
+    ],
+    "goblin-barrel": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            38000,
+            4000
+          ],
+          [
+            110000,
+            4000
+          ],
+          [
+            170000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitTowers",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            600,
+            6000
+          ],
+          [
+            1400,
+            6000
+          ],
+          [
+            2300,
+            6000
+          ]
+        ]
+      }
+    ],
+    "goblin-cage": [
+      {
+        "kind": "ReceiveHits",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            650,
+            4000
+          ],
+          [
+            1700,
+            4000
+          ],
+          [
+            2900,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "DealDamage",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            62000,
+            6000
+          ],
+          [
+            170000,
+            6000
+          ],
+          [
+            330000,
+            6000
+          ]
+        ]
+      }
+    ],
+    "goblin-curse": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            12000,
+            4000
+          ],
+          [
+            35000,
+            4000
+          ],
+          [
+            59000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            150,
+            6000
+          ],
+          [
+            375,
+            6000
+          ],
+          [
+            650,
+            6000
+          ]
+        ]
+      }
+    ],
+    "goblin-demolisher": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            74000,
+            4000
+          ],
+          [
+            210000,
+            4000
+          ],
+          [
+            340000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            275,
+            6000
+          ],
+          [
+            650,
+            6000
+          ],
+          [
+            1300,
+            6000
+          ]
+        ]
+      }
+    ],
+    "goblin-drill": [
+      {
+        "kind": "SpawnUnits",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            225,
+            4000
+          ],
+          [
+            650,
+            4000
+          ],
+          [
+            1100,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "DealDamage",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            66000,
+            6000
+          ],
+          [
+            170000,
+            6000
+          ],
+          [
+            310000,
+            6000
+          ]
+        ]
+      }
+    ],
+    "goblin-gang": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            39000,
+            4000
+          ],
+          [
+            110000,
+            4000
+          ],
+          [
+            180000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            750,
+            6000
+          ],
+          [
+            1900,
+            6000
+          ],
+          [
+            3300,
+            6000
+          ]
+        ]
+      }
+    ],
+    "goblin-giant": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            47000,
+            4000
+          ],
+          [
+            130000,
+            4000
+          ],
+          [
+            230000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitBuildings",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            400,
+            6000
+          ],
+          [
+            1000,
+            6000
+          ],
+          [
+            1800,
+            6000
+          ]
+        ]
+      }
+    ],
+    "goblin-hut": [
+      {
+        "kind": "SpawnUnits",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            350,
+            4000
+          ],
+          [
+            900,
+            4000
+          ],
+          [
+            1500,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "DealDamage",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            89000,
+            6000
+          ],
+          [
+            220000,
+            6000
+          ],
+          [
+            390000,
+            6000
+          ]
+        ]
+      }
+    ],
+    "goblin-machine": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            74000,
+            4000
+          ],
+          [
+            230000,
+            4000
+          ],
+          [
+            390000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            250,
+            6000
+          ],
+          [
+            750,
+            6000
+          ],
+          [
+            1300,
+            6000
+          ]
+        ]
+      }
+    ],
+    "goblins": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            18000,
+            4000
+          ],
+          [
+            49000,
+            4000
+          ],
+          [
+            82000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            450,
+            6000
+          ],
+          [
+            1200,
+            6000
+          ],
+          [
+            2000,
+            6000
+          ]
+        ]
+      }
+    ],
+    "goblinstein": [
+      {
+        "kind": "DealDamage",
+        "level": 12,
+        "single": 0,
+        "tiers": [
+          [
+            110000,
+            4000
+          ],
+          [
+            320000,
+            4000
+          ],
+          [
+            530000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitAnythingWithCharge",
+        "level": 13,
+        "single": 0,
+        "tiers": [
+          [
+            250,
+            6000
+          ],
+          [
+            450,
+            6000
+          ],
+          [
+            1100,
+            6000
+          ]
+        ]
+      }
+    ],
+    "golden-knight": [
+      {
+        "kind": "DealDamage",
+        "level": 12,
+        "single": 0,
+        "tiers": [
+          [
+            98000,
+            4000
+          ],
+          [
+            270000,
+            4000
+          ],
+          [
+            440000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitAnythingWithCharge",
+        "level": 13,
+        "single": 0,
+        "tiers": [
+          [
+            200,
+            6000
+          ],
+          [
+            500,
+            6000
+          ],
+          [
+            850,
+            6000
+          ]
+        ]
+      }
+    ],
+    "golem": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            54000,
+            4000
+          ],
+          [
+            150000,
+            4000
+          ],
+          [
+            260000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitTowers",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            375,
+            6000
+          ],
+          [
+            900,
+            6000
+          ],
+          [
+            1600,
+            6000
+          ]
+        ]
+      }
+    ],
+    "graveyard": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            47000,
+            4000
+          ],
+          [
+            140000,
+            4000
+          ],
+          [
+            240000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitTowers",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            650,
+            6000
+          ],
+          [
+            1700,
+            6000
+          ],
+          [
+            3300,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "DealTowerHitsSingleBattle",
+        "level": 14,
+        "single": 30,
+        "tiers": [
+          [
+            40,
+            15000
+          ],
+          [
+            80,
+            15000
+          ],
+          [
+            130,
+            15000
+          ]
+        ]
+      }
+    ],
+    "guards": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            43000,
+            4000
+          ],
+          [
+            120000,
+            4000
+          ],
+          [
+            200000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "ReceiveDamageIncludingOverkill",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            200000,
+            6000
+          ],
+          [
+            500000,
+            6000
+          ],
+          [
+            880000,
+            6000
+          ]
+        ]
+      }
+    ],
+    "heal": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            4100,
+            4000
+          ],
+          [
+            11000,
+            4000
+          ],
+          [
+            19000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HealUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            250,
+            6000
+          ],
+          [
+            650,
+            6000
+          ],
+          [
+            1200,
+            6000
+          ]
+        ]
+      }
+    ],
+    "hog-rider": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            37000,
+            4000
+          ],
+          [
+            100000,
+            4000
+          ],
+          [
+            170000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitTowers",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            225,
+            6000
+          ],
+          [
+            600,
+            6000
+          ],
+          [
+            1000,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "DealTowerHitsSingleBattle",
+        "level": 14,
+        "single": 10,
+        "tiers": [
+          [
+            60,
+            15000
+          ],
+          [
+            120,
+            15000
+          ],
+          [
+            180,
+            15000
+          ]
+        ]
+      }
+    ],
+    "hunter": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            77000,
+            4000
+          ],
+          [
+            210000,
+            4000
+          ],
+          [
+            360000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            200,
+            6000
+          ],
+          [
+            500,
+            6000
+          ],
+          [
+            900,
+            6000
+          ]
+        ]
+      }
+    ],
+    "ice-golem": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            11000,
+            4000
+          ],
+          [
+            30000,
+            4000
+          ],
+          [
+            52000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            200,
+            6000
+          ],
+          [
+            500,
+            6000
+          ],
+          [
+            1000,
+            6000
+          ]
+        ]
+      }
+    ],
+    "ice-spirit": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            8500,
+            4000
+          ],
+          [
+            23000,
+            4000
+          ],
+          [
+            38000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "DebuffUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            175,
+            6000
+          ],
+          [
+            425,
+            6000
+          ],
+          [
+            750,
+            6000
+          ]
+        ]
+      }
+    ],
+    "ice-wizard": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            39000,
+            4000
+          ],
+          [
+            110000,
+            4000
+          ],
+          [
+            180000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "DebuffUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            350,
+            6000
+          ],
+          [
+            900,
+            6000
+          ],
+          [
+            1500,
+            6000
+          ]
+        ]
+      }
+    ],
+    "inferno-dragon": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            78000,
+            4000
+          ],
+          [
+            220000,
+            4000
+          ],
+          [
+            370000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnitsWithMaxStrength",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            200,
+            6000
+          ],
+          [
+            475,
+            6000
+          ],
+          [
+            800,
+            6000
+          ]
+        ]
+      }
+    ],
+    "inferno-tower": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            46000,
+            4000
+          ],
+          [
+            130000,
+            4000
+          ],
+          [
+            230000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnitsWithMaxStrength",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            100,
+            6000
+          ],
+          [
+            275,
+            6000
+          ],
+          [
+            475,
+            6000
+          ]
+        ]
+      }
+    ],
+    "knight": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            37000,
+            4000
+          ],
+          [
+            110000,
+            4000
+          ],
+          [
+            170000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "ReceiveHits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            1400,
+            6000
+          ],
+          [
+            3500,
+            6000
+          ],
+          [
+            5900,
+            6000
+          ]
+        ]
+      }
+    ],
+    "lava-hound": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            44000,
+            4000
+          ],
+          [
+            150000,
+            4000
+          ],
+          [
+            250000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "ReceiveHitsTower",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            1500,
+            6000
+          ],
+          [
+            3700,
+            6000
+          ],
+          [
+            6700,
+            6000
+          ]
+        ]
+      }
+    ],
+    "lightning": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            34000,
+            4000
+          ],
+          [
+            94000,
+            4000
+          ],
+          [
+            160000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnitsAndBuildings",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            80,
+            6000
+          ],
+          [
+            200,
+            6000
+          ],
+          [
+            325,
+            6000
+          ]
+        ]
+      }
+    ],
+    "little-prince": [
+      {
+        "kind": "DealDamage",
+        "level": 12,
+        "single": 0,
+        "tiers": [
+          [
+            120000,
+            4000
+          ],
+          [
+            320000,
+            4000
+          ],
+          [
+            580000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitAnythingWithCharge",
+        "level": 13,
+        "single": 0,
+        "tiers": [
+          [
+            175,
+            6000
+          ],
+          [
+            550,
+            6000
+          ],
+          [
+            950,
+            6000
+          ]
+        ]
+      }
+    ],
+    "log": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            36000,
+            4000
+          ],
+          [
+            98000,
+            4000
+          ],
+          [
+            160000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            300,
+            6000
+          ],
+          [
+            750,
+            6000
+          ],
+          [
+            1200,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "KnockbackUnitsSingleDeploy",
+        "level": 14,
+        "single": 10,
+        "tiers": [
+          [
+            45,
+            15000
+          ],
+          [
+            90,
+            15000
+          ],
+          [
+            150,
+            15000
+          ]
+        ]
+      }
+    ],
+    "lumberjack": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            69000,
+            4000
+          ],
+          [
+            190000,
+            4000
+          ],
+          [
+            330000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "EnrageUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            175,
+            6000
+          ],
+          [
+            450,
+            6000
+          ],
+          [
+            750,
+            6000
+          ]
+        ]
+      }
+    ],
+    "magic-archer": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            93000,
+            4000
+          ],
+          [
+            270000,
+            4000
+          ],
+          [
+            450000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnitsAndBuildings",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            200,
+            6000
+          ],
+          [
+            550,
+            6000
+          ],
+          [
+            1000,
+            6000
+          ]
+        ]
+      }
+    ],
+    "mega-knight": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            120000,
+            4000
+          ],
+          [
+            330000,
+            4000
+          ],
+          [
+            540000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnitsWithSpawn",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            125,
+            6000
+          ],
+          [
+            325,
+            6000
+          ],
+          [
+            550,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "KnockbackUnitsSingleDeploy",
+        "level": 14,
+        "single": 6,
+        "tiers": [
+          [
+            45,
+            15000
+          ],
+          [
+            100,
+            15000
+          ],
+          [
+            180,
+            15000
+          ]
+        ]
+      }
+    ],
+    "mega-minion": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            51000,
+            4000
+          ],
+          [
+            150000,
+            4000
+          ],
+          [
+            260000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            150,
+            6000
+          ],
+          [
+            375,
+            6000
+          ],
+          [
+            650,
+            6000
+          ]
+        ]
+      }
+    ],
+    "mighty-miner": [
+      {
+        "kind": "DealDamage",
+        "level": 12,
+        "single": 0,
+        "tiers": [
+          [
+            110000,
+            4000
+          ],
+          [
+            310000,
+            4000
+          ],
+          [
+            530000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnitsWithMaxStrength",
+        "level": 13,
+        "single": 0,
+        "tiers": [
+          [
+            150,
+            6000
+          ],
+          [
+            350,
+            6000
+          ],
+          [
+            650,
+            6000
+          ]
+        ]
+      }
+    ],
+    "miner": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            23000,
+            4000
+          ],
+          [
+            64000,
+            4000
+          ],
+          [
+            110000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "ReceiveHitsTower",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            700,
+            6000
+          ],
+          [
+            1800,
+            6000
+          ],
+          [
+            3100,
+            6000
+          ]
+        ]
+      }
+    ],
+    "mini-pekka": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            71000,
+            4000
+          ],
+          [
+            200000,
+            4000
+          ],
+          [
+            320000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            150,
+            6000
+          ],
+          [
+            400,
+            6000
+          ],
+          [
+            650,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "HitsFullDamage",
+        "level": 14,
+        "single": 0,
+        "tiers": [
+          [
+            550,
+            15000
+          ],
+          [
+            1000,
+            15000
+          ],
+          [
+            1600,
+            15000
+          ]
+        ]
+      }
+    ],
+    "minion-giant": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            47000,
+            4000
+          ],
+          [
+            130000,
+            4000
+          ],
+          [
+            230000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitBuildings",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            400,
+            6000
+          ],
+          [
+            1000,
+            6000
+          ],
+          [
+            1800,
+            6000
+          ]
+        ]
+      }
+    ],
+    "minion-horde": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            71000,
+            4000
+          ],
+          [
+            200000,
+            4000
+          ],
+          [
+            340000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            200,
+            6000
+          ],
+          [
+            500,
+            6000
+          ],
+          [
+            850,
+            6000
+          ]
+        ]
+      }
+    ],
+    "minions": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            46000,
+            4000
+          ],
+          [
+            120000,
+            4000
+          ],
+          [
+            210000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            600,
+            6000
+          ],
+          [
+            1600,
+            6000
+          ],
+          [
+            2900,
+            6000
+          ]
+        ]
+      }
+    ],
+    "mirror": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            41000,
+            4000
+          ],
+          [
+            120000,
+            4000
+          ],
+          [
+            190000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "SpendElixir",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            450,
+            6000
+          ],
+          [
+            1100,
+            6000
+          ],
+          [
+            1900,
+            6000
+          ]
+        ]
+      }
+    ],
+    "monk": [
+      {
+        "kind": "DealDamage",
+        "level": 12,
+        "single": 0,
+        "tiers": [
+          [
+            88000,
+            4000
+          ],
+          [
+            250000,
+            4000
+          ],
+          [
+            420000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KnockbackUnits",
+        "level": 13,
+        "single": 0,
+        "tiers": [
+          [
+            100,
+            6000
+          ],
+          [
+            275,
+            6000
+          ],
+          [
+            475,
+            6000
+          ]
+        ]
+      }
+    ],
+    "mortar": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            23000,
+            4000
+          ],
+          [
+            65000,
+            4000
+          ],
+          [
+            110000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitTowers",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            150,
+            6000
+          ],
+          [
+            350,
+            6000
+          ],
+          [
+            650,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "DealTowerHitsSingleBattle",
+        "level": 14,
+        "single": 6,
+        "tiers": [
+          [
+            60,
+            15000
+          ],
+          [
+            120,
+            15000
+          ],
+          [
+            225,
+            15000
+          ]
+        ]
+      }
+    ],
+    "mother-witch": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            57000,
+            4000
+          ],
+          [
+            160000,
+            4000
+          ],
+          [
+            270000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            150,
+            6000
+          ],
+          [
+            375,
+            6000
+          ],
+          [
+            700,
+            6000
+          ]
+        ]
+      }
+    ],
+    "musketeer": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            76000,
+            4000
+          ],
+          [
+            210000,
+            4000
+          ],
+          [
+            350000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            200,
+            6000
+          ],
+          [
+            550,
+            6000
+          ],
+          [
+            900,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnitsSingleDeploy",
+        "level": 14,
+        "single": 9,
+        "tiers": [
+          [
+            70,
+            15000
+          ],
+          [
+            160,
+            15000
+          ],
+          [
+            300,
+            15000
+          ]
+        ]
+      }
+    ],
+    "night-witch": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            66000,
+            4000
+          ],
+          [
+            190000,
+            4000
+          ],
+          [
+            320000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "SpawnUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            550,
+            6000
+          ],
+          [
+            1400,
+            6000
+          ],
+          [
+            2600,
+            6000
+          ]
+        ]
+      }
+    ],
+    "pekka": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            99000,
+            4000
+          ],
+          [
+            290000,
+            4000
+          ],
+          [
+            490000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            175,
+            6000
+          ],
+          [
+            450,
+            6000
+          ],
+          [
+            800,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "HitsFullDamage",
+        "level": 14,
+        "single": 0,
+        "tiers": [
+          [
+            450,
+            15000
+          ],
+          [
+            900,
+            15000
+          ],
+          [
+            1600,
+            15000
+          ]
+        ]
+      }
+    ],
+    "phoenix": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            50000,
+            4000
+          ],
+          [
+            140000,
+            4000
+          ],
+          [
+            250000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            350,
+            6000
+          ],
+          [
+            900,
+            6000
+          ],
+          [
+            1600,
+            6000
+          ]
+        ]
+      }
+    ],
+    "poison": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            25000,
+            4000
+          ],
+          [
+            70000,
+            4000
+          ],
+          [
+            110000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            150,
+            6000
+          ],
+          [
+            400,
+            6000
+          ],
+          [
+            700,
+            6000
+          ]
+        ]
+      }
+    ],
+    "prince": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            80000,
+            4000
+          ],
+          [
+            230000,
+            4000
+          ],
+          [
+            390000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitAnythingWithCharge",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            100,
+            6000
+          ],
+          [
+            250,
+            6000
+          ],
+          [
+            450,
+            6000
+          ]
+        ]
+      }
+    ],
+    "princess": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            63000,
+            4000
+          ],
+          [
+            170000,
+            4000
+          ],
+          [
+            290000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitTowers",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            175,
+            6000
+          ],
+          [
+            425,
+            6000
+          ],
+          [
+            750,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "AttackSingleDeploy",
+        "level": 14,
+        "single": 7,
+        "tiers": [
+          [
+            60,
+            15000
+          ],
+          [
+            130,
+            15000
+          ],
+          [
+            225,
+            15000
+          ]
+        ]
+      }
+    ],
+    "rage": [
+      {
+        "kind": "EnrageUnits",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            200,
+            4000
+          ],
+          [
+            550,
+            4000
+          ],
+          [
+            950,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "BuffedUnitsDealDamage",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            150000,
+            6000
+          ],
+          [
+            370000,
+            6000
+          ],
+          [
+            640000,
+            6000
+          ]
+        ]
+      }
+    ],
+    "ram-rider": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            63000,
+            4000
+          ],
+          [
+            180000,
+            4000
+          ],
+          [
+            300000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitAnythingWithCharge",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            80,
+            6000
+          ],
+          [
+            200,
+            6000
+          ],
+          [
+            350,
+            6000
+          ]
+        ]
+      }
+    ],
+    "rascals": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            67000,
+            4000
+          ],
+          [
+            180000,
+            4000
+          ],
+          [
+            320000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            1100,
+            6000
+          ],
+          [
+            2700,
+            6000
+          ],
+          [
+            4800,
+            6000
+          ]
+        ]
+      }
+    ],
+    "rocket": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            25000,
+            4000
+          ],
+          [
+            73000,
+            4000
+          ],
+          [
+            120000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnitsAndBuildings",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            60,
+            6000
+          ],
+          [
+            175,
+            6000
+          ],
+          [
+            275,
+            6000
+          ]
+        ]
+      }
+    ],
+    "ronin": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            84000,
+            4000
+          ],
+          [
+            230000,
+            4000
+          ],
+          [
+            390000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            300,
+            6000
+          ],
+          [
+            750,
+            6000
+          ],
+          [
+            1300,
+            6000
+          ]
+        ]
+      }
+    ],
+    "royal-delivery": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            40000,
+            4000
+          ],
+          [
+            110000,
+            4000
+          ],
+          [
+            180000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnitsWithSpawn",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            200,
+            6000
+          ],
+          [
+            475,
+            6000
+          ],
+          [
+            850,
+            6000
+          ]
+        ]
+      }
+    ],
+    "royal-ghost": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            55000,
+            4000
+          ],
+          [
+            150000,
+            4000
+          ],
+          [
+            260000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "SneakAttack",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            150,
+            6000
+          ],
+          [
+            425,
+            6000
+          ],
+          [
+            750,
+            6000
+          ]
+        ]
+      }
+    ],
+    "royal-giant": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            43000,
+            4000
+          ],
+          [
+            120000,
+            4000
+          ],
+          [
+            210000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitTowers",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            300,
+            6000
+          ],
+          [
+            700,
+            6000
+          ],
+          [
+            1200,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "DealTowerHitsSingleBattle",
+        "level": 14,
+        "single": 8,
+        "tiers": [
+          [
+            60,
+            15000
+          ],
+          [
+            120,
+            15000
+          ],
+          [
+            200,
+            15000
+          ]
+        ]
+      }
+    ],
+    "royal-hogs": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            47000,
+            4000
+          ],
+          [
+            130000,
+            4000
+          ],
+          [
+            230000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitTowers",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            900,
+            6000
+          ],
+          [
+            2300,
+            6000
+          ],
+          [
+            4100,
+            6000
+          ]
+        ]
+      }
+    ],
+    "royal-recruits": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            70000,
+            4000
+          ],
+          [
+            190000,
+            4000
+          ],
+          [
+            330000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitTowers",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            275,
+            6000
+          ],
+          [
+            750,
+            6000
+          ],
+          [
+            1300,
+            6000
+          ]
+        ]
+      }
+    ],
+    "rune-giant": [
+      {
+        "kind": "HitTowers",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            150,
+            4000
+          ],
+          [
+            425,
+            4000
+          ],
+          [
+            750,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "ReceiveHits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            1500,
+            6000
+          ],
+          [
+            3700,
+            6000
+          ],
+          [
+            6500,
+            6000
+          ]
+        ]
+      }
+    ],
+    "skeleton-army": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            59000,
+            4000
+          ],
+          [
+            160000,
+            4000
+          ],
+          [
+            260000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            1100,
+            6000
+          ],
+          [
+            2900,
+            6000
+          ],
+          [
+            4800,
+            6000
+          ]
+        ]
+      }
+    ],
+    "skeleton-barrel": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            32000,
+            4000
+          ],
+          [
+            89000,
+            4000
+          ],
+          [
+            150000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitTowers",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            550,
+            6000
+          ],
+          [
+            1400,
+            6000
+          ],
+          [
+            2400,
+            6000
+          ]
+        ]
+      }
+    ],
+    "skeleton-dragons": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            62000,
+            4000
+          ],
+          [
+            170000,
+            4000
+          ],
+          [
+            300000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            150,
+            6000
+          ],
+          [
+            450,
+            6000
+          ],
+          [
+            800,
+            6000
+          ]
+        ]
+      }
+    ],
+    "skeleton-king": [
+      {
+        "kind": "DealDamage",
+        "level": 12,
+        "single": 0,
+        "tiers": [
+          [
+            94000,
+            4000
+          ],
+          [
+            260000,
+            4000
+          ],
+          [
+            420000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "SpawnUnits",
+        "level": 13,
+        "single": 0,
+        "tiers": [
+          [
+            650,
+            6000
+          ],
+          [
+            1700,
+            6000
+          ],
+          [
+            3000,
+            6000
+          ]
+        ]
+      }
+    ],
+    "skeletons": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            9800,
+            4000
+          ],
+          [
+            28000,
+            4000
+          ],
+          [
+            45000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            300,
+            6000
+          ],
+          [
+            800,
+            6000
+          ],
+          [
+            1300,
+            6000
+          ]
+        ]
+      }
+    ],
+    "sparky": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            110000,
+            4000
+          ],
+          [
+            310000,
+            4000
+          ],
+          [
+            530000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnitsAndBuildings",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            175,
+            6000
+          ],
+          [
+            475,
+            6000
+          ],
+          [
+            850,
+            6000
+          ]
+        ]
+      }
+    ],
+    "spear-goblins": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            30000,
+            4000
+          ],
+          [
+            80000,
+            4000
+          ],
+          [
+            130000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            600,
+            6000
+          ],
+          [
+            1500,
+            6000
+          ],
+          [
+            2600,
+            6000
+          ]
+        ]
+      }
+    ],
+    "spirit-empress": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            84000,
+            4000
+          ],
+          [
+            230000,
+            4000
+          ],
+          [
+            390000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            300,
+            6000
+          ],
+          [
+            750,
+            6000
+          ],
+          [
+            1300,
+            6000
+          ]
+        ]
+      }
+    ],
+    "suspicious-bush": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            38000,
+            4000
+          ],
+          [
+            110000,
+            4000
+          ],
+          [
+            180000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitTowers",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            450,
+            6000
+          ],
+          [
+            1500,
+            6000
+          ],
+          [
+            2600,
+            6000
+          ]
+        ]
+      }
+    ],
+    "tesla": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            37000,
+            4000
+          ],
+          [
+            100000,
+            4000
+          ],
+          [
+            170000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            475,
+            6000
+          ],
+          [
+            1200,
+            6000
+          ],
+          [
+            2100,
+            6000
+          ]
+        ]
+      }
+    ],
+    "three-musketeers": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            120000,
+            4000
+          ],
+          [
+            340000,
+            4000
+          ],
+          [
+            580000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitTowers",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            300,
+            6000
+          ],
+          [
+            750,
+            6000
+          ],
+          [
+            1300,
+            6000
+          ]
+        ]
+      }
+    ],
+    "tombstone": [
+      {
+        "kind": "SpawnUnits",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            650,
+            4000
+          ],
+          [
+            1800,
+            4000
+          ],
+          [
+            3000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "DealDamage",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            42000,
+            6000
+          ],
+          [
+            110000,
+            6000
+          ],
+          [
+            200000,
+            6000
+          ]
+        ]
+      }
+    ],
+    "tornado": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            23000,
+            4000
+          ],
+          [
+            63000,
+            4000
+          ],
+          [
+            110000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            500,
+            6000
+          ],
+          [
+            1100,
+            6000
+          ],
+          [
+            2000,
+            6000
+          ]
+        ]
+      }
+    ],
+    "valkyrie": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            65000,
+            4000
+          ],
+          [
+            190000,
+            4000
+          ],
+          [
+            310000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            175,
+            6000
+          ],
+          [
+            500,
+            6000
+          ],
+          [
+            850,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnitsSingleDeploy",
+        "level": 14,
+        "single": 15,
+        "tiers": [
+          [
+            45,
+            15000
+          ],
+          [
+            90,
+            15000
+          ],
+          [
+            150,
+            15000
+          ]
+        ]
+      }
+    ],
+    "vines": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            11000,
+            4000
+          ],
+          [
+            32000,
+            4000
+          ],
+          [
+            53000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "DebuffUnitsSingleDeploy",
+        "level": 10,
+        "single": 3,
+        "tiers": [
+          [
+            150,
+            6000
+          ],
+          [
+            375,
+            6000
+          ],
+          [
+            650,
+            6000
+          ]
+        ]
+      }
+    ],
+    "void": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            27000,
+            4000
+          ],
+          [
+            71000,
+            4000
+          ],
+          [
+            130000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            150,
+            6000
+          ],
+          [
+            400,
+            6000
+          ],
+          [
+            700,
+            6000
+          ]
+        ]
+      }
+    ],
+    "wall-breakers": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            24000,
+            4000
+          ],
+          [
+            68000,
+            4000
+          ],
+          [
+            120000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitTowers",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            100,
+            6000
+          ],
+          [
+            250,
+            6000
+          ],
+          [
+            450,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnitsSingleDeploy",
+        "level": 14,
+        "single": 1,
+        "tiers": [
+          [
+            60,
+            15000
+          ],
+          [
+            140,
+            15000
+          ],
+          [
+            250,
+            15000
+          ]
+        ]
+      }
+    ],
+    "witch": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            99000,
+            4000
+          ],
+          [
+            280000,
+            4000
+          ],
+          [
+            460000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "SpawnUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            1300,
+            6000
+          ],
+          [
+            3200,
+            6000
+          ],
+          [
+            5600,
+            6000
+          ]
+        ]
+      }
+    ],
+    "wizard": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            88000,
+            4000
+          ],
+          [
+            240000,
+            4000
+          ],
+          [
+            400000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            325,
+            6000
+          ],
+          [
+            800,
+            6000
+          ],
+          [
+            1400,
+            6000
+          ]
+        ]
+      },
+      {
+        "kind": "KillUnitsSingleDeploy",
+        "level": 14,
+        "single": 10,
+        "tiers": [
+          [
+            45,
+            15000
+          ],
+          [
+            90,
+            15000
+          ],
+          [
+            150,
+            15000
+          ]
+        ]
+      }
+    ],
+    "x-bow": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            40000,
+            4000
+          ],
+          [
+            110000,
+            4000
+          ],
+          [
+            190000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitTowers",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            1400,
+            6000
+          ],
+          [
+            3600,
+            6000
+          ],
+          [
+            6700,
+            6000
+          ]
+        ]
+      }
+    ],
+    "zap": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            15000,
+            4000
+          ],
+          [
+            42000,
+            4000
+          ],
+          [
+            67000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "HitUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            300,
+            6000
+          ],
+          [
+            800,
+            6000
+          ],
+          [
+            1300,
+            6000
+          ]
+        ]
+      }
+    ],
+    "zappies": [
+      {
+        "kind": "DealDamage",
+        "level": 7,
+        "single": 0,
+        "tiers": [
+          [
+            55000,
+            4000
+          ],
+          [
+            150000,
+            4000
+          ],
+          [
+            270000,
+            4000
+          ]
+        ]
+      },
+      {
+        "kind": "DebuffUnits",
+        "level": 10,
+        "single": 0,
+        "tiers": [
+          [
+            600,
+            6000
+          ],
+          [
+            1500,
+            6000
+          ],
+          [
+            2700,
+            6000
+          ]
+        ]
+      }
+    ]
+  },
   "rewards": [
     {
       "alt": "spear-goblins",

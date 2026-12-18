@@ -1,4 +1,5 @@
 import { isTowerTroop, towers, type TowerTroop } from "./tower-troops";
+import { limits, objectives, type MasteryTally } from "./mastery";
 import data from "./apk-collection.json" with { type: "json" };
 import { STARTER_DECK, CARDS, CARD_MAP, type CardId } from "./cards";
 import { isPlayableCard } from "./playable-cards";
@@ -26,6 +27,7 @@ export interface Inventory {
   wild: Counts;
   shards: Counts;
   wins: Counts;
+  mastery?: Counts;
   tower: Counts;
   towerLevels?: Counts;
   opponentTower?: TowerTroop;
@@ -85,6 +87,8 @@ export function validInventory(value: unknown): value is Inventory {
       bag.wins,
       (id, n) => isPlayableCard(id) && n <= data.tasks[id as BaseId][0],
     ) &&
+    (bag.mastery === undefined ||
+      counts(bag.mastery, (key, n) => n <= (limits.get(key) ?? -1))) &&
     counts(bag.wild, (id) => rarities.includes(id)) &&
     counts(
       bag.tower,
@@ -569,4 +573,30 @@ export function upgradeTower(p: Profile, id: TowerTroop, level: number) {
   const levels = (bag.towerLevels ??= {});
   levels[id] = (levels[id] ?? 0) + 1;
   return towers[id].name + " upgraded to level " + (level + 1);
+}
+
+// Only a completed ranked battle advances banked mastery. Match levels never
+// bypass collection requirements, including in level-11 tournament play.
+export function settleMastery(
+  p: Profile,
+  deck: readonly CardId[],
+  tally: MasteryTally,
+) {
+  const bag = inventory(p);
+  for (const id of new Set(deck)) {
+    if ((bag.wins[id] ?? 0) < 3) continue;
+    const level = upgradeInfo(bag, id).level;
+    for (const task of objectives(id)) {
+      if (level < task.level) continue;
+      const key = id + "/" + task.kind;
+      const delta = Math.floor(tally.counts.get(key) ?? 0);
+      if (!Number.isSafeInteger(delta) || delta <= 0) continue;
+      const scores = (bag.mastery ??= {});
+      const current = scores[key] ?? 0;
+      const next = Math.min(limits.get(key)!, current + delta);
+      for (const [goal, gold] of task.tiers)
+        if (current < goal && goal <= next) bag.bank += gold;
+      scores[key] = next;
+    }
+  }
 }

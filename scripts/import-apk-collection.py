@@ -124,6 +124,19 @@ def extract(pack):
     tasks = {ids[x["CardName"]]: [int(x["Objective1"]), int(x["RewardAmount1"])]
              for x in rows("card_masteries") if x["TaskType"] == "WinMatches" and x["IsTaskActive"] == "TRUE"
              and x["CardName"] in ids and x["RewardType1"] == "Gold"}
+    mastery = {}
+    for row in rows("card_masteries"):
+        if row["CardName"]:
+            card = ids.get(row["CardName"])
+        if card and row["IsTaskActive"]=="TRUE" and row["TaskType"]!="WinMatches":
+            tiers = []
+            for i in ("1","2","3"):
+                if row["Objective"+i]:
+                    require(row["RewardType"+i]=="Gold","Unsupported mastery prize")
+                    tiers.append([int(row["Objective"+i]),int(row["RewardAmount"+i])])
+            mastery.setdefault(card,[]).append(dict(kind=row["TaskType"],level=int(row["TaskUnlockLevel"]),
+                                                     single=int(row["SingleRequirementAmount"] or 0),tiers=tiers))
+    require(sum(map(len,mastery.values()))==274, "Missing mastery task")
     cycle = {}
     for row in rows("shop_cycle"):
         if row["Name"]:
@@ -152,7 +165,7 @@ def extract(pack):
                 for k in ("Chance","QuantityMin","QuantityMax")] for r in ("Common","Epic","Legendary")
                 if int(row["SupportCards"+r+"Chance"] or 0)}
     require(len(towerDrops)>=32, "Missing tower troop drops")
-    data = dict(towerArena=towerArena, towerDrops=towerDrops, shop=shop, track=track, evoPoints=evoPoints, gems=gems, tasks=tasks, unlock=unlock, rewards=rewards, upgrades=upgrades, drops=drops,
+    data = dict(mastery=mastery, towerArena=towerArena, towerDrops=towerDrops, shop=shop, track=track, evoPoints=evoPoints, gems=gems, tasks=tasks, unlock=unlock, rewards=rewards, upgrades=upgrades, drops=drops,
                 rolls=rolls, amounts=amounts, shardPool=pool)
     return {"src/game/apk-collection.json": json.dumps(data, sort_keys=True, ensure_ascii=False, indent=2)+"\n"}
 

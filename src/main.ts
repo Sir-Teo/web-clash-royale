@@ -3,6 +3,7 @@ import {deckLevels} from "./game/battle-levels";
 import {heroes, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
+import {objectives,objectiveName} from "./game/mastery";
 import {towerUpgradeInfo,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,milestones,upgradeInfo} from "./game/collection";
 import {updateInventory,type InventoryAction} from "./game/profile";
 import {
@@ -1170,7 +1171,7 @@ function showInventory(receipt = "", selected?: CardId) {
  </details></div>
  <button class="secondary-button" id="level-toggle" aria-pressed="${!!profile.useLevels}">Ranked levels · ${profile.useLevels?"Collection":"Tournament (11)"}</button>
  <p>Tap to switch. Collection levels scale your main units and spells. Side towers use their own levels. The King and AI use your average deck level. Practice, Training and friendlies stay at 11.</p>
- <p>Win three ranked matches with a card to bank 1,000 gold once.</p>
+ <p>Win three ranked battles with a card to earn 1,000 gold and unlock mastery. Further goals use collection levels. Rewards go to the bank.</p>
  ${list(bag.wild) ? `<p>Wild cards · ${list(bag.wild)}</p>` : ""}
  ${list(bag.shards) ? `<p>Evolution shards · ${list(bag.shards, true)}</p>` : ""}
  ${bag.tower.Princess ? `<p>Tower Princess · ${fmt(bag.tower.Princess)} copies</p>` : ""}
@@ -1181,7 +1182,14 @@ function showInventory(receipt = "", selected?: CardId) {
      (c) => `<div class="upgrade-entry" data-upgrade="${c.id}">
  <img src="${cardArt(c.id)}" alt="" loading="lazy">
  <div><strong>${esc(c.name)} · Lv. ${c.level}</strong>
- <small>${fmt(c.owned)}${c.required ? "/" + fmt(c.required) : ""} copies · ${bag.wins[c.id] ?? 0}/3 wins</small></div>
+ <small>${fmt(c.owned)}${c.required ? "/" + fmt(c.required) : ""} copies · ${bag.wins[c.id] ?? 0}/3 wins</small>
+ <details class="mastery-list"><summary>Mastery</summary>
+ ${objectives(c.id).map(task=>{
+   const progress=bag.mastery?.[c.id+"/"+task.kind]??0;
+   const tier=task.tiers.find(([goal])=>goal>progress);
+   const locked=(bag.wins[c.id]??0)<3 || c.level<task.level;
+   return `<p><b>${esc(objectiveName(task))}</b><small>${locked?"Requires 3 wins and level "+task.level:tier?fmt(progress)+" / "+fmt(tier[0])+" · "+fmt(tier[1])+" gold":"Complete"}</small></p>`;
+ }).join("")}</details></div>
  ${c.required ? `<button class="secondary-button" data-buy="${c.id}" ${profile.gold < c.cost || bag.gems < c.gems ? "disabled" : ""}>Upgrade · ${fmt(c.cost)} gold${c.wild ? " + " + fmt(c.wild) + " wild" : ""}${c.gems ? " + " + fmt(c.gems) + " gems" : ""}</button>` : "<b>Max level</b>"}
  </div>`,
    )
@@ -1585,6 +1593,7 @@ function startBattle(
     : (practiceMatch ??
       soloOpponent(seed, mode, previousSoloOpponent(profile.history)));
   battle = new Battle({
+    trackMastery: !online && !practiceMatch && mode!=="training",
     showPayments: true,
     levels: !online && !practiceMatch && mode !== "training" && profile.useLevels
       ? deckLevels(profile.deck,profile.inventory?.levels??{}) : undefined,
