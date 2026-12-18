@@ -162,7 +162,7 @@ it("Cannon Cart changes in place at half health without a second health pool", (
 });
 
 it.each(["fisherman", "mega-knight", "boss-bandit"] as const)(
-  "%s closes a four-tile gap after winding up",
+  "%s closes a four-tile gap on its own attack clock",
   (id) => {
     const b = new Battle({ ai: false, seed: 7 });
     for (const [team, card] of [
@@ -175,8 +175,16 @@ it.each(["fisherman", "mega-knight", "boss-bandit"] as const)(
     const actor = b.entities.find((e) => e.card === id)!;
     const giant = b.entities.find((e) => e.card === "giant")!;
     Object.assign(giant, { y: 19, speed: 0 });
+    for (const tower of b.entities) if (tower.kind === "tower") tower.cooldown = 10;
     for (let i = 0; i < 45; i++) b.step();
-    expect(actor.specialTarget).toBe(giant.id);
+    if (id === "boss-bandit") {
+      expect(actor.specialTarget).toBeUndefined();
+      expect(actor.bossNextDash).toBeGreaterThan(b.time);
+      expect(giant.maxHp - giant.hp).toBe(491);
+    } else {
+      expect(actor.specialTarget).toBe(giant.id);
+      expect(giant.hp).toBe(giant.maxHp);
+    }
     for (let i = 0; i < 45; i++) b.step();
     if (id === "fisherman") expect(giant.y).toBeGreaterThan(21);
     else {
