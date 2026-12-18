@@ -5032,11 +5032,24 @@ function showCard(
       : screen === "lobby"
         ? `<button class="secondary-button" id="card-edit-deck">${icon("layers-2")} Open deck builder</button>`
         : "";
+    const trialHTML = allowPracticeTrial && !picker && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : "";
+    const progress = allowUpgrade && screen === "lobby" ? cardUpgradeHTML(id, upgradeReceipt) : "";
+    const overview = `<div class="card-overview">
+      <div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-card-level="${level ?? 11}" data-native-card="${id}" data-card-form="${form}" data-card-version="${version}" data-card-variant="deck">${cardPicture(id, version, c.name, form)}<span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${esc(c.description)}</p>${level ? "" : `<span class="level-pill">${version < CURRENT_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span>`}</div></div>
+      ${picker}${abilityInfo}${trialHTML}
+    </div>`;
+    const numbers = `<div class="card-numbers">
+      ${levelStats}
+      ${level ? `<div class="level-pill">${version === CURRENT_RULES ? "TOURNAMENT" : "ARCHIVED ARENA"} STATS · LEVEL 11</div>` : ""}
+      <div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}
+    </div>`;
+    const upgrades = progress ? `<div class="card-progress">${progress}</div>` : "";
     modal(
       c.name,
-      `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-card-level="${level ?? 11}" data-native-card="${id}" data-card-form="${form}" data-card-version="${version}" data-card-variant="deck">${cardPicture(id, version, c.name, form)}<span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${esc(c.description)}</p>${level ? "" : `<span class="level-pill">${version < CURRENT_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span>`}</div></div>${allowUpgrade && screen === "lobby" ? cardUpgradeHTML(id,upgradeReceipt) : ""}${picker}${levelStats}${level ? `<div class="level-pill">${version === CURRENT_RULES ? "TOURNAMENT" : "ARCHIVED ARENA"} STATS · LEVEL 11</div>` : ""}${abilityInfo}<div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && !picker && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}${canUse ? '<button class="primary-button" id="use-card">Use card</button>' : ""}</div>` : ""}`,
+      `<div class="card-sheet">${overview}${allowPracticeTrial ? upgrades + numbers : numbers + upgrades}</div>
+      ${action ? `<div class="card-detail-footer">${action}${canUse ? '<button class="primary-button" id="use-card">Use card</button>' : ""}</div>` : ""}`,
       "card",
-      false,
+      true,
       opener,
     );
     const mastery = document.querySelector(".card-mastery");
@@ -5069,10 +5082,18 @@ function showCard(
         notice = message;
         upgradeReceipt = "";
         level = rankedLevel(id);
+        const previousScroll = $(".modal").scrollTop;
+        const openMastery = document.querySelector(".card-mastery[open]");
         renderCardModal(resolveDetails);
+        // Comparing portraits leaves the open mastery tier and scroll position intact.
+        if (openMastery && !message) $(".card-mastery").replaceWith(openMastery);
+        $(".modal").scrollTop = previousScroll;
         const button = $("#preview-" + (form || "base"));
         button.focus({ preventScroll: true });
-        button.scrollIntoView({ block: "nearest" });
+        const preview = $(".form-preview");
+        const available = $(".card-detail-footer").getBoundingClientRect().top -
+          $(".modal-heading").getBoundingClientRect().bottom;
+        preview.scrollIntoView({ block: preview.offsetHeight + 16 > available ? "start" : "nearest" });
       };
       for (const button of document.querySelectorAll<HTMLButtonElement>("[data-preview-form]")) {
         const value = button.dataset.previewForm as CardForm;

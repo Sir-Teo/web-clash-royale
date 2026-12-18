@@ -432,3 +432,50 @@ body:not(.in-battle) .modal[data-view="deck"] {
   .collection-results-row #card-filter { flex: none; }
   #collection-results { text-align: center; line-height: 1.3; }
 }
+
+/* Keep the header and actions pinned to the same scroll owner in both layouts. */
+.card-sheet > * { min-width: 0; }
+.card-sheet .detail-art { aspect-ratio: 142 / 177; }
+.card-sheet .detail-art > img { height: 100%; object-fit: contain; }
+.card-sheet .stat-grid > div { overflow-wrap: anywhere; }
+.card-sheet .card-trial-action { margin: 10px 0; }
+.card-sheet .form-preview { scroll-margin-block: 4px; }
+@media (min-width: 721px) {
+  .modal[data-view="card"] { max-width: 880px; }
+  .card-sheet {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 20px;
+    align-items: start;
+    padding-bottom: 12px;
+  }
+  .card-sheet .card-numbers { grid-column: 2; grid-row: 1 / 3; }
+  .card-sheet .card-detail { gap: 12px; }
+  .card-sheet .detail-art { width: clamp(76px, 12vw, 110px); }
+  .card-sheet .card-detail p { line-height: 1.4; margin-block: 5px; }
+  .card-sheet .form-preview [data-preview-form] { flex-direction: column; gap: 3px; }
+  .card-sheet .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    margin: 0 0 10px;
+  }
+  .card-sheet .stat-grid > div {
+    display: grid;
+    grid-template: "icon label" auto "icon value" auto / 18px minmax(0, 1fr);
+    align-content: center;
+    gap: 3px 7px;
+    padding: 8px;
+    line-height: 1.25;
+    text-align: left;
+  }
+  .card-sheet .stat-grid svg { grid-area: icon; color: #89b8ed; }
+  .card-sheet .stat-grid small { grid-area: label; color: #bdd7f5; }
+  .card-sheet .stat-grid b { grid-area: value; }
+}
+@media (max-height: 400px) {
+  .card-sheet .form-preview { gap: 5px; margin-block: 6px; }
+  .card-sheet .form-preview small { font-size: 12px; line-height: 1.2; }
+  .card-sheet .form-preview [data-preview-form] { min-height: 44px; padding: 3px; }
+  .card-sheet .form-preview img { width: 26px; height: 32px; }
+}

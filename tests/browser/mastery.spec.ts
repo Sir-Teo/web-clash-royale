@@ -36,6 +36,11 @@ test("inspect tiers at collection level, collect rewards and return to the same 
   await last.click();
   await expect(last).toHaveAttribute("aria-pressed", "true");
   await expect(target).toContainText("45,100 / 170,000");
+  for (const form of ["hero", "evo", "base"]) {
+    await page.locator("#preview-" + form).click();
+    await expect(last).toHaveAttribute("aria-pressed", "true");
+    await expect(target).toContainText("45,100 / 170,000");
+  }
   await page.locator("#mastery-bank").click();
   await expect(page.locator(".card-upgrade [role=status]")).toContainText("4,100 gold collected · 4,600 gold");
   await expect(page.locator("#card-upgrade")).toBeEnabled();

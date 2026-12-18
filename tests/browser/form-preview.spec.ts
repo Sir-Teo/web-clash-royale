@@ -168,3 +168,24 @@ test("a stale form picker cannot remove another tab’s newly equipped Hero", as
   await expect(page.locator("#builder-hero")).toContainText("Knight");
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).hero, key)).toBe("knight");
 });
+
+test("form actions stay clear of the pinned controls while comparing forms", async ({page}) => {
+  await page.locator('[data-collection="knight"]').click();
+  for (const [width, height] of [[320,568], [568,320], [844,390], [1024,680]]) {
+    await page.setViewportSize({width,height});
+    for (const form of ["hero", "evo"]) {
+      const button = page.locator("#preview-" + form);
+      await button.click();
+      await expect(button).toBeFocused();
+      await expect.poll(() => page.locator(".form-preview").evaluate(section => {
+        const top = document.querySelector(".modal-heading")!.getBoundingClientRect().bottom;
+        const bottom = document.querySelector(".card-detail-footer")!.getBoundingClientRect().top;
+        return [...section.querySelectorAll("button")].every(el => {
+          const r = el.getBoundingClientRect();
+          return r.top >= top && r.bottom <= bottom &&
+            el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        });
+      }), {message: form + " controls at " + width + "x" + height}).toBe(true);
+    }
+  }
+});

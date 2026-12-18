@@ -3625,7 +3625,7 @@ body.in-replay {
       max(10px, env(safe-area-inset-bottom, 0px))
       max(10px, env(safe-area-inset-left, 0px));
   }
-  .modal:has(> .card-detail) {
+  .modal:has(> .card-sheet) {
     --card-panel-inline: 14px;
     --card-panel-block: 8px;
     max-height: 100%;
@@ -3634,15 +3634,15 @@ body.in-replay {
   .modal:has(> .card-detail-footer) {
     scroll-padding-block-end: 60px;
   }
-  .modal:has(> .card-detail) .modal-heading {
+  .modal:has(> .card-sheet) .modal-heading {
     gap: 8px;
     margin-bottom: 4px;
   }
-  .modal:has(> .card-detail) .modal-heading h2 {
+  .modal:has(> .card-sheet) .modal-heading h2 {
     font-size: clamp(20px, 4vw, 25px);
     margin-top: 2px;
   }
-  .modal:has(> .card-detail) .close-modal {
+  .modal:has(> .card-sheet) .close-modal {
     width: 44px;
     height: 44px;
   }

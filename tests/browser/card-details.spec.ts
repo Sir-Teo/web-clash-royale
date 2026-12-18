@@ -104,6 +104,8 @@ test("compact card details fit the portrait and first stat row above their actio
         portraitTop: rect(".detail-art svg").top,
         portraitBottom: rect(".detail-art svg").bottom,
         descriptionBottom: rect(".level-pill").bottom,
+        overviewRight: rect(".card-overview").right,
+        statLeft: rows[0].left,
         statTop: rows[0].top,
         statBottom: Math.max(
           ...rows.filter(({ top }) => top === rows[0].top).map(({ bottom }) => bottom),
@@ -126,9 +128,13 @@ test("compact card details fit the portrait and first stat row above their actio
     expect
       .soft(layout.portraitTop, label)
       .toBeGreaterThanOrEqual(layout.headerBottom);
-    expect
-      .soft(layout.statTop, label)
-      .toBeGreaterThanOrEqual(Math.max(layout.portraitBottom, layout.descriptionBottom));
+    if (size.width >= 721) {
+      expect.soft(layout.statLeft, label).toBeGreaterThanOrEqual(layout.overviewRight + 8);
+      expect.soft(layout.statTop, label).toBeGreaterThanOrEqual(layout.headerBottom);
+    } else {
+      expect.soft(layout.statTop, label)
+        .toBeGreaterThanOrEqual(Math.max(layout.portraitBottom, layout.descriptionBottom));
+    }
     expect.soft(layout.statBottom, label).toBeLessThanOrEqual(layout.actionTop - 4);
     expect.soft(layout.artScale, label).toBeCloseTo(1, 4);
     expect
@@ -153,6 +159,8 @@ test("the compact inspector keeps Back available and restores its art and focus 
   await page.locator('[data-nav="cards"]').press("Enter");
   await page.locator("#card-search").fill("Goblin Gang");
   const opener = page.locator('[data-collection="goblin-gang"]');
+  // Compare two renders of the fully loaded native portrait.
+  await expect(opener).toHaveClass(/native-card-ready/, { timeout: 30000 });
   await opener.press("Enter");
   const panel = page.getByRole("dialog", { name: "Goblin Gang", exact: true });
   await expect(panel.locator(".detail-art.native-card-ready")).toHaveCount(1, {
@@ -680,4 +688,35 @@ test(`${name} details distinguish its delayed air-and-ground death bomb`, async 
   await page.getByRole("button", { name: "Back to collection", exact: true }).click();
   expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(before);
   expect(errors).toEqual([]);
+});
+
+test("opening a trial while the native card library loads keeps the portrait and actions in place", async ({page}) => {
+  let release!: () => void;
+  const blocked = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/assets/ui/cards/cards.json", async route => {
+    await blocked;
+    await route.continue();
+  });
+  await resizeCard(page, compactCard);
+  await page.reload({waitUntil:"domcontentloaded"});
+  try {
+    await page.locator('[data-nav="cards"]').click();
+    await page.locator("#card-search").fill("Goblin Gang");
+    await page.locator('[data-collection="goblin-gang"]').click();
+    const art = page.locator(".detail-art");
+    await expect(art.locator("> img")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const bounds = await art.boundingBox();
+    const trial = page.locator("#try-card-practice");
+    await trial.click();
+    release();
+    await expect(page.locator("[data-trial-slot].native-card-ready").first()).toBeVisible({timeout:30000});
+    await page.locator("#card-trial-back").click();
+    await expect(trial).toBeFocused();
+    await expect(art.locator("svg")).toBeVisible();
+    expect(await art.boundingBox()).toEqual(bounds);
+    expect((await cardActionBounds(trial)).hit).toBe(true);
+  } finally {
+    release();
+  }
 });
