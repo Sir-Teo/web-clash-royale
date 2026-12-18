@@ -13,6 +13,7 @@ clips = {
     "volume-thumb": "popup_audio_settings/volume_music",
     "close": "popup_card_hero_form_info/button_close",
     "shop": "icon_menu_shop",
+    "shop-purchased": "item_shop_cards_stack/tick_icon",
     "cards": "icon_menu_cards",
     "battle": "icon_menu_battle",
     "upgrades": "icon_mastery",

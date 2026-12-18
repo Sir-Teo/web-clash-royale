@@ -47,6 +47,14 @@
     ],
     "sha256": "c7cfcf82f814681401fdda25b0f34a03914a1e8463883d5c618afb1dee4db74b"
   },
+  "shop-purchased": {
+    "library": "sc/ui.sc",
+    "clip": "item_shop_cards_stack/tick_icon",
+    "sheets": [
+      0
+    ],
+    "sha256": "5c50cf0857caed155a091885603f533fc39717dabb9000da43e711aa3fd73124"
+  },
   "cards": {
     "library": "sc/ui.sc",
     "clip": "icon_menu_cards",
