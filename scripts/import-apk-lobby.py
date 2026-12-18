@@ -1,4 +1,4 @@
-"""Render the pinned navigation, balance and battle result icons at phone and desktop scale."""
+"""Render the pinned navigation, mode, balance and battle result icons at phone and desktop scale."""
 import json
 import runpy
 import subprocess
@@ -20,12 +20,40 @@ clips = {
 }
 
 
+# The regular ladder and training rows leave Icon and TID blank. Use the
+# package's 1v1 and training button exports for those two entry points.
+modes = {
+    "classic": ("Ladder", "icon_mode_1v1", "TID_FRIENDLY_BATTLE_1V1"),
+    "training": ("Training", "icon_btn_training", "TID_ARENA_TRAINING_CAMP"),
+    "double": ("DoubleElixir_Ladder", "", ""),
+    "triple": ("TripleElixir_Ladder", "", ""),
+    "seven": ("7xElixir_Ladder", "", ""),
+    "ramp": ("RampUpElixir_Ladder", "", ""),
+    "draft": ("DraftMode", "", ""),
+    "picks": ("PickMode", "", ""),
+    "decks": ("ClassicDecks_Friendly", "", ""),
+}
+
+
 def extract(pack):
     files, index = {}, {}
-    frames = fields["sc"]["animation"](pack.read(library), 0, 0, None, still=set(clips.values()))
-    for key, clip in clips.items():
+    labels = {row[0]: row[1] for row in fields["rows"](pack, "csv_client/texts.csv") if len(row) > 1}
+    rows = {row["Name"]: row for row in fields["records"](pack, "game_modes_base")}
+    titles, art = {}, dict(clips)
+    for key, (name, icon, tid) in modes.items():
+        row = rows[name]
+        art["mode-" + key] = row["Icon"] or icon
+        titles[key] = labels[row["TID"] or tid]
+    files["src/ui/apk-mode-titles.json"] = json.dumps(titles, indent=2) + "\n"
+    frames = fields["sc"]["animation"](pack.read(library), 0, 0, None, still=set(art.values()))
+    for key, clip in art.items():
         layers = frames.get(clip)
         require(layers, "Missing lobby icon " + clip)
+        if clip == "icon_mode_popdeck":
+            # The export combines a badge template at the origin with the
+            # actual three-card emblem in a separate region to its right.
+            layers = [layer for layer in layers if layer[1][4] > 250]
+            require(len(layers) == 1, "Unexpected Classic Decks emblem")
         sheets = sorted({shape["sheet"] for shape, _, _ in layers})
         png = fields["rasterize"](pack, [(library, i) for i in sheets],
             [(dict(shape, sheet=sheets.index(shape["sheet"])), matrix, color)
@@ -35,10 +63,14 @@ def extract(pack):
           import { readFileSync } from 'node:fs';
           process.stdout.write(await sharp(readFileSync(0)).resize(144).webp({quality: 95}).toBuffer());
         """], cwd=ROOT, input=png, capture_output=True, check=True).stdout
-        files["public/assets/ui/lobby/" + key + ".webp"] = data
+        asset = "mode-elixir" if key in ("mode-double", "mode-triple", "mode-seven") else key
+        path = "public/assets/ui/lobby/" + asset + ".webp"
+        require(path not in files or files[path] == data, "Distinct art for " + key)
+        files[path] = data
         index[key] = dict(library=library, clip=clip, sheets=sheets, sha256=sha256(data).hexdigest())
+        if asset != key:
+            index[key]["asset"] = asset
     files["reference/client/apk-lobby.json"] = json.dumps(index, indent=2) + "\n"
-    labels = {row[0]: row[1] for row in fields["rows"](pack, "csv_client/texts.csv") if len(row) > 1}
     keys = ("VICTORY", "DEFEAT", "DRAW", "BUTTON_PLAY_AGAIN", "TROPHIES", "GOLD",
             "BATTLE_LOG", "BATTLE_LOG_EMPTY_TITLE", "REPLAY")
     files["src/ui/apk-result-text.json"] = json.dumps(

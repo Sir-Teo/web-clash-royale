@@ -1,3 +1,4 @@
+import modeTitles from "./ui/apk-mode-titles.json";
 import resultText from "./ui/apk-result-text.json";
 import { lessons, lessonOptions } from "./game/training";
 import {Draft,formats,type Format} from "./game/draft";
@@ -514,6 +515,11 @@ const cardHTML = (id: CardId, attrs = "", extra = "", version = CURRENT_RULES, f
   return `<button class="game-card ${c.rarity.toLowerCase()} ${extra}" data-native-card="${id}" data-card-level="${level ?? 11}" data-card-form="${form}" data-card-version="${version}" data-card-variant="${extra.includes("hand-card") ? "hand" : "deck"}" ${attrs} aria-label="${cardLabel(id, version, form, level)}"><span class="cost">${c.cost}</span>${cardPicture(id, version, c.name, form)}<span class="card-level">Level ${level ?? 11}</span><span class="card-name">${c.name}</span></button>`;
 };
 
+function modeIcon(id: keyof typeof modeTitles) {
+  const rate = id === "double" ? 2 : id === "triple" ? 3 : id === "seven" ? 7 : 0;
+  return `<span class="mode-art" aria-hidden="true"><svg viewBox="0 0 144 144"><image width="144" height="144" href="${import.meta.env.BASE_URL}assets/ui/lobby/mode-${rate ? "elixir" : id}.webp"/></svg>${rate ? `<b>${rate}x</b>` : ""}</span>`;
+}
+
 function lobbyIcon(key: "shop" | "cards" | "battle" | "upgrades" | "history" | "gold" | "gems" | "trophy" | "crown") {
   return `<svg class="lobby-icon" viewBox="0 0 144 144" aria-hidden="true"><image width="144" height="144" href="${import.meta.env.BASE_URL}assets/ui/lobby/${key}.webp"/></svg>`;
 }
@@ -548,7 +554,7 @@ $("#app").innerHTML = `
     <button id="how-to-play" class="lobby-help"><img src="${import.meta.env.BASE_URL}assets/characters/knight.png" alt=""/><span>How to play</span>${icon("chevron-right")}</button>
    </aside>
    <main class="arena-panel">
-    <div class="arena-heading"><div><span class="eyebrow">ARENA 1</span><button id="cancel-replay-seek" type="button" aria-label="Cancel replay jump" aria-describedby="seek-status" hidden><span id="seek-status" role="status"></span>${icon("x")}</button><div id="study-notice" role="status" aria-atomic="true"></div><h1>Goblin Stadium</h1></div><button class="mode-select" aria-haspopup="dialog" aria-labelledby="mode-label mode-name">${icon("swords")}<span id="mode-label" class="sr-only">Battle mode:</span><span id="mode-name">Classic 1v1</span>${icon("chevron-down")}</button><button class="icon-button hidden" id="replay-side" aria-label="View opponent side" aria-pressed="false" aria-controls="arena-canvas" title="View opponent side">${icon("arrow-left-right")}</button><button class="icon-button" id="arena-settings" aria-label="Battle settings">${icon("settings-2")}</button></div>
+    <div class="arena-heading"><div><span class="eyebrow">ARENA 1</span><button id="cancel-replay-seek" type="button" aria-label="Cancel replay jump" aria-describedby="seek-status" hidden><span id="seek-status" role="status"></span>${icon("x")}</button><div id="study-notice" role="status" aria-atomic="true"></div><h1>Goblin Stadium</h1></div><button class="mode-select" aria-haspopup="dialog" aria-labelledby="mode-label mode-name">${modeIcon("classic")}<span id="mode-label" class="sr-only">Battle mode:</span><span id="mode-name">Classic 1v1</span>${icon("chevron-down")}</button><button class="icon-button hidden" id="replay-side" aria-label="View opponent side" aria-pressed="false" aria-controls="arena-canvas" title="View opponent side">${icon("arrow-left-right")}</button><button class="icon-button" id="arena-settings" aria-label="Battle settings">${icon("settings-2")}</button></div>
     <div class="arena-stage" id="arena-stage"><div class="arena-vignette"></div><div class="arena-canvas" id="arena-canvas"></div><p class="keyboard-deployment-a11y" id="keyboard-deployment-instructions">Battle controls: keys 1 through 4 select a card. Arrow keys aim in half-tile steps. Hold Shift for two-tile steps. Enter deploys. Escape cancels a selection or pauses. Space pauses. M toggles sound effects. Question mark opens controls. Tab leaves the battlefield.</p><p class="keyboard-deployment-a11y" id="keyboard-deployment-status" role="status" aria-live="polite" aria-atomic="true"></p>
      <div class="arena-corner top-left"></div><div class="arena-corner bottom-right"></div>
      <div class="lobby-bottom">
@@ -5125,31 +5131,31 @@ network.onMessage = (message) => {
 function showModes() {
   if (screen !== "lobby") return;
   const choices = [
-    { id: "classic", glyph: "swords", copy: "Win trophies and chests." },
-    { id: "double", glyph: "droplet", copy: "0 elixir · 2× refill" },
-    { id: "triple", glyph: "droplet", copy: "0 elixir · 3× refill" },
-    { id: "seven", glyph: "droplet", copy: "0 elixir · 7× refill" },
-    { id: "ramp", glyph: "arrow-up-right", copy: "1× to 5× over five minutes." },
-    { id: "training", glyph: "target", copy: "Relaxed AI. No trophy risk." },
+    { id: "classic", copy: "Win trophies and chests." },
+    { id: "double", copy: "0 elixir · 2× refill" },
+    { id: "triple", copy: "0 elixir · 3× refill" },
+    { id: "seven", copy: "0 elixir · 7× refill" },
+    { id: "ramp", copy: "1× to 5× over five minutes." },
+    { id: "training", copy: "Relaxed AI. No trophy risk." },
   ] as const;
   const option = (
     id: string,
     title: string,
     copy: string,
-    glyph: keyof typeof icons,
+    art: string,
     attributes: string,
     current = false,
   ) =>
-    `<button id="${id}" class="mode-option" ${attributes} aria-describedby="${id}-copy"><span class="mode-icon" aria-hidden="true">${icon(glyph)}</span><strong id="${id}-title" class="mode-option-title">${title}</strong><span id="${id}-copy" class="mode-option-copy">${copy}</span><span class="mode-option-marker" aria-hidden="true">${icon(current ? "circle-check" : "chevron-right")}</span></button>`;
+    `<button id="${id}" class="mode-option" ${attributes} aria-describedby="${id}-copy"><span class="mode-icon" aria-hidden="true">${art}</span><strong id="${id}-title" class="mode-option-title">${title}</strong><span id="${id}-copy" class="mode-option-copy">${copy}</span><span class="mode-option-marker" aria-hidden="true">${icon(current ? "circle-check" : "chevron-right")}</span></button>`;
   modal(
     "Choose your battle",
     `<div class="mode-list">${choices
-      .map(({ id, copy, glyph }) =>
+      .map(({ id, copy }) =>
         option(
           `mode-${id}`,
-          modeNames[id],
+          `<span class="mode-title-full">${esc(modeTitles[id])}</span><span class="mode-title-short">${modeNames[id]}</span>`,
           copy,
-          glyph,
+          modeIcon(id),
           `data-mode="${id}" aria-labelledby="mode-${id}-title"${id === mode ? ' aria-current="true"' : ""}`,
           id === mode,
         ),
@@ -5158,13 +5164,13 @@ function showModes() {
       "choose-practice-opponent",
       "Practice a deck",
       "Pick both starting decks.",
-      "layers-2",
+      icon("layers-2"),
       'aria-label="Choose a practice opponent" aria-haspopup="dialog"',
     )}${option(
       "choose-daily-practice",
       "Daily practice",
       "Fixed decks. No rewards.",
-      "calendar-days",
+      icon("calendar-days"),
       'aria-labelledby="choose-daily-practice-title" aria-haspopup="dialog"',
     )}</div>`,
     "modes",
@@ -5186,6 +5192,7 @@ function showModes() {
       mode = id;
       if (arenaPreview.getAttribute("aria-pressed") === "true") refreshLobbyBattle();
       $("#mode-name").textContent = modeNames[mode];
+      $(".mode-select .mode-art").outerHTML = modeIcon(id);
       closeModal();
       audio.play("button_click_02");
     };
@@ -5356,6 +5363,7 @@ function changePracticeMatchup(practice: PracticeOpponent) {
   practiceMode = practice.mode;
   showPracticeOpponents();
 }
+const draftIcons = { draft: "draft", picks: "picks", classic: "decks" } as const;
 function showDraft(format:Format, draft=new Draft(format, Math.floor(Math.random()*2147483646)+1)) {
   const pair=format==="draft";
   const title=formats[format];
@@ -5443,7 +5451,7 @@ function showPracticeOpponents() {
     </div>
     <div class="practice-setup-options">${practiceOptionsHTML()}</div>
     <button class="secondary-button" id="practice-lessons">Guided Training Camp</button>
-    <div class="draft-formats">${(Object.keys(formats) as Format[]).map(id=>`<button class="secondary-button" data-format="${id}">${formats[id]}</button>`).join("")}</div>
+    <div class="draft-formats">${(Object.keys(formats) as Format[]).map(id=>`<button class="secondary-button" data-format="${id}" aria-haspopup="dialog">${modeIcon(draftIcons[id])}<span>${formats[id]}</span></button>`).join("")}</div>
     <p id="practice-search-help">Search names, play styles or cards. Multiple words narrow the decks.</p>
     <div class="practice-record" id="practice-record" role="status" aria-live="polite" aria-atomic="true"><p></p><small>From your current battle log.</small></div>
     <button class="secondary-button practice-review" id="review-practice" aria-describedby="practice-record" hidden>${icon("play")} Review latest practice</button>

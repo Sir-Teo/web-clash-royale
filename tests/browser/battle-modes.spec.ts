@@ -231,3 +231,33 @@ test("both practice routes restore the same chooser and daily opens by touch or 
   await expect(panel.locator('[aria-current="true"]')).toHaveCount(1);
   expect(await saved(page)).toBe(before);
 });
+
+test("mode badges follow the selected pace and compact titles expand on rotation", async ({page}) => {
+  await resize(page, landscape);
+  for (const [mode, title, art, rate] of [
+    ["classic", "1v1 Battle", "classic", ""],
+    ["double", "Double Elixir Battle", "elixir", "2x"],
+    ["triple", "Triple Elixir Battle", "elixir", "3x"],
+    ["seven", "7x Elixir", "elixir", "7x"],
+    ["ramp", "Ramp Up Battle", "ramp", ""],
+    ["training", "Training Camp", "training", ""],
+  ]) {
+    await opener(page).click();
+    const button = page.locator(`[data-mode="${mode}"]`);
+    await expect(button).toHaveAccessibleName(title);
+    const icon = button.locator(".mode-art image");
+    const href = await icon.getAttribute("href");
+    expect(href).toContain("/lobby/mode-"+art+".webp");
+    await icon.evaluate(async el => {
+      const img = new Image();
+      img.src = el.getAttribute("href")!;
+      await img.decode();
+    });
+    await button.click();
+    await expect(opener(page).locator("image")).toHaveAttribute("href", href!);
+    await expect(opener(page).locator(".mode-art")).toHaveText(rate);
+  }
+  await opener(page).click();
+  await resize(page, short);
+  await expect(page.locator('[data-mode="triple"]')).toHaveAccessibleName("Triple elixir");
+});

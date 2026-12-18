@@ -747,7 +747,7 @@ body:not(.in-battle) {
       gap: 4px;
       font-size: 12px;
     }
-    .mode-select svg:first-child {
+    .mode-select .mode-art {
       display: none;
     }
   }
@@ -1322,3 +1322,29 @@ body:not(.in-battle) .modal:has(> .chest-reward) {
 .in-battle .primary-nav :is([data-nav="shop"], [data-nav="upgrades"]),
 .in-battle .wallet-balance + .wallet-balance { display: none; }
 .in-battle .wallet-balance { display: flex; align-items: center; gap: 5px; }
+
+.mode-art { position: relative; display: grid; place-items: center; width: 30px; height: 30px; flex-shrink: 0; }
+.mode-art > svg:only-child, .mode-art > svg:first-child { position: absolute; width: 100%; height: 100%; margin: 0; }
+.mode-art b {
+  position: relative;
+  color: white;
+  font-size: 11px;
+  line-height: 1;
+  text-shadow: 0 1px 2px #330942, 0 -1px 2px #330942;
+}
+@media (min-height: 741px), (min-width: 501px) and (min-height: 401px) {
+  .mode-icon .mode-art b { font-size: 15px; }
+}
+.mode-select .mode-art { width: 21px; height: 21px; }
+.mode-option .mode-icon:has(.mode-art) { background: transparent; }
+.mode-icon .mode-art { width: 100%; height: 100%; min-height: 0; }
+.mode-title-short { display: none; }
+@media (max-width: 500px) and (max-height: 740px) {
+  .mode-title-full { display: none; }
+  .mode-title-short { display: inline; }
+}
+.draft-formats .secondary-button { flex-direction: column; gap: 4px; line-height: 1.25; white-space: normal; }
+.draft-formats .mode-art { width: 40px; height: 40px; }
+@media (min-width: 550px) {
+  .draft-formats .secondary-button { flex-direction: row; }
+}

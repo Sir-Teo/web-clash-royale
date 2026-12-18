@@ -70,5 +70,83 @@
       2
     ],
     "sha256": "94952fc8e14513ca2fd6310dc935fb997758dc664d6e2166d66f7d98447598fa"
+  },
+  "mode-classic": {
+    "library": "sc/ui.sc",
+    "clip": "icon_mode_1v1",
+    "sheets": [
+      0,
+      1,
+      2,
+      4
+    ],
+    "sha256": "3f2d08cf8e54b55b806d73e03d6b652c883d2b21bfa9e6757097dd299385bfed"
+  },
+  "mode-training": {
+    "library": "sc/ui.sc",
+    "clip": "icon_btn_training",
+    "sheets": [
+      4
+    ],
+    "sha256": "f80946e1b9f66e2d7648eea115e7507a36fa651e916df3382f80f5ffee07bc58"
+  },
+  "mode-double": {
+    "library": "sc/ui.sc",
+    "clip": "icon_mode_2x_elixir",
+    "sheets": [
+      4
+    ],
+    "sha256": "2e6bf18f8715f47c451ffa34eb13a11c28dddd540035023c186245f3ff79febe",
+    "asset": "mode-elixir"
+  },
+  "mode-triple": {
+    "library": "sc/ui.sc",
+    "clip": "icon_mode_3x_elixir",
+    "sheets": [
+      4
+    ],
+    "sha256": "2e6bf18f8715f47c451ffa34eb13a11c28dddd540035023c186245f3ff79febe",
+    "asset": "mode-elixir"
+  },
+  "mode-seven": {
+    "library": "sc/ui.sc",
+    "clip": "icon_mode_7x_elixir",
+    "sheets": [
+      4
+    ],
+    "sha256": "2e6bf18f8715f47c451ffa34eb13a11c28dddd540035023c186245f3ff79febe",
+    "asset": "mode-elixir"
+  },
+  "mode-ramp": {
+    "library": "sc/ui.sc",
+    "clip": "icon_mode_ramp_up",
+    "sheets": [
+      2
+    ],
+    "sha256": "ef2d5600fc4853f30eb94c60bd63589b1a135073783d4773504bc5a1f3f48bc8"
+  },
+  "mode-draft": {
+    "library": "sc/ui.sc",
+    "clip": "icon_mode_draft",
+    "sheets": [
+      4
+    ],
+    "sha256": "2f825985e849e32315fd68713a0f4aba3766f49b35c1a3d71ef5b235b38c9f82"
+  },
+  "mode-picks": {
+    "library": "sc/ui.sc",
+    "clip": "icon_mega_draft",
+    "sheets": [
+      4
+    ],
+    "sha256": "b5598a98c20ea1484301f293c3401262bf61d808e4657b6d2add86244364e745"
+  },
+  "mode-decks": {
+    "library": "sc/ui.sc",
+    "clip": "icon_mode_popdeck",
+    "sheets": [
+      3
+    ],
+    "sha256": "827f6b933fbef25ecb6c228002454590a573ad1fc2f62e58c6f48788e15abdfd"
   }
 }
