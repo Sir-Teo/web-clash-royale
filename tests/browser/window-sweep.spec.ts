@@ -13,6 +13,7 @@ const windows = [
   [cards, "#deck-codes"],
   [cards, detail],
   [cards, detail, "#try-card-practice"],
+  [cards, detail, "#use-card"],
   ['[data-nav="history"]'],
   ["#arena-settings"],
   ["#how-to-play"],
@@ -83,7 +84,7 @@ test("lobby dialogs keep their controls reachable across phone, tablet and deskt
         if (panel.scrollWidth > panel.clientWidth + 1)
           errors.push("horizontal overflow");
         for (const button of panel.querySelectorAll<HTMLElement>(
-          ".close-modal, #card-search, [data-filter], #form-search, #upgrade-search, #opponent-tower, .road-details button",
+          ".close-modal, #card-search, [data-filter], #form-search, #upgrade-search, #opponent-tower, .road-details button, [data-builder-deck], #use-card, #cancel-swap, [data-replace-slot]",
         )) {
           const r = button.getBoundingClientRect();
           if (r.width && r.height && Math.min(r.width, r.height) < 44)

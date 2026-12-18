@@ -460,9 +460,10 @@ test("previewing without adoption returns to the original builder at the same sc
       : null;
   });
   expect(outline).not.toBeNull();
-  const note = (await page.locator(".builder-sharing p").boundingBox())!;
+  const panel = (await dialog.boundingBox())!;
+  await expect(opener).toHaveAccessibleDescription("Copy your deck or preview a shared code.");
   const footer = (await page.locator(".builder-footer").boundingBox())!;
-  expect(outline!.right).toBeLessThanOrEqual(note.x);
+  expect(outline!.right).toBeLessThanOrEqual(panel.x + panel.width);
   expect(outline!.bottom).toBeLessThanOrEqual(footer.y);
   await expect(page.locator("#card-search")).toHaveValue("ice spirit");
   expect(await saved(page)).toBe(before);

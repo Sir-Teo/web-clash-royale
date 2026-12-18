@@ -81,6 +81,7 @@ import "./ui/elixir.css";
 import { NativeCards, nativeCardArt } from "./ui/cards";
 import "./ui/cards.css";
 import "./ui/dialogs.css";
+import "./ui/deck-builder.css";
 import {
   createElement,
   Crown,
@@ -4349,6 +4350,7 @@ function showCard(
       : isChampion(id)
       ? `<div class="ability-info"><strong>${abilityIcon(id)}${esc(abilities[id].name)}</strong><span>${abilities[id].cost} elixir · ${abilityCharges(id) === 1 ? "1 use" : "2 uses"} per deployment</span><p>${esc(abilities[id].description)}</p></div>`
       : "";
+    const canUse = allowPracticeTrial && screen === "lobby" && !profile.deck.includes(id);
     const action = back
       ? `<button class="secondary-button" id="card-back">${icon("arrow-left")} ${esc(backLabel)}</button>`
       : screen === "lobby"
@@ -4356,13 +4358,15 @@ function showCard(
         : "";
     modal(
       c.name,
-      `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-card-level="${level ?? 11}" data-native-card="${id}" data-card-form="${form}" data-card-version="${version}" data-card-variant="deck">${cardPicture(id, version, c.name)}<span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${esc(c.description)}</p>${level ? "" : `<span class="level-pill">${version < CURRENT_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span>`}</div></div>${levelStats}${level ? `<div class="level-pill">${version === CURRENT_RULES ? "TOURNAMENT" : "ARCHIVED ARENA"} STATS · LEVEL 11</div>` : ""}${abilityInfo}<div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}</div>` : ""}`,
+      `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-card-level="${level ?? 11}" data-native-card="${id}" data-card-form="${form}" data-card-version="${version}" data-card-variant="deck">${cardPicture(id, version, c.name)}<span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${esc(c.description)}</p>${level ? "" : `<span class="level-pill">${version < CURRENT_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span>`}</div></div>${levelStats}${level ? `<div class="level-pill">${version === CURRENT_RULES ? "TOURNAMENT" : "ARCHIVED ARENA"} STATS · LEVEL 11</div>` : ""}${abilityInfo}<div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}${canUse ? '<button class="primary-button" id="use-card">Use card</button>' : ""}</div>` : ""}`,
       "card",
       false,
       opener,
     );
     const trial = document.querySelector<HTMLElement>("#try-card-practice");
     if (trial) trial.onclick = () => showCardTrial(id, trial);
+    const use = document.getElementById("use-card");
+    if (use) use.onclick = () => chooseReplacement(id, use);
     if (back) $("#card-back").onclick = back;
     else if (screen === "lobby")
       $("#card-edit-deck").onclick = () => showDeckBuilder();
@@ -4532,8 +4536,8 @@ function deckBuilderSelection() {
       ? `${card.name} · Slot ${editSlot + 1} of 8`
       : "Arrange your deck",
     help: card
-      ? "Move with the buttons or Alt + Left / Right. Select again to cancel."
-      : "Select a deck card to move or replace it.",
+      ? "Choose a replacement below or tap again to cancel."
+      : "Select a card to move or replace.",
     hint: card
       ? `Replace ${card.name}`
       : "Find a card",
@@ -4564,10 +4568,18 @@ function renderDeckBuilder(opener?: HTMLElement) {
   modal(
     "Build your winning eight",
     `<div class="builder-deck">${deckCards}</div>${slotDescriptions}
-    <div class="builder-top">${deckCompositionHTML(profile.deck)}<span><i class="tiny-drop"></i> ${deckAverageCostLabel(profile.deck)} average</span></div>${deckElixirCurveHTML(profile.deck)}
-    <div class="builder-order" role="group" aria-label="Deck order"><div><b id="deck-order-position">${esc(selection.position)}</b><p id="deck-order-help">${selection.help}</p>${storageAvailable ? "" : '<p id="deck-order-save" role="status">Changes are available for this session. Browser storage is unavailable.</p>'}</div><div class="builder-order-actions"><button class="secondary-button" id="deck-move-earlier" aria-describedby="${orderDescription}" ${selection.disableEarlier ? "disabled" : ""}>Earlier</button><button class="secondary-button" id="deck-move-later" aria-describedby="${orderDescription}" ${selection.disableLater ? "disabled" : ""}>Later</button></div></div>
-    <div class="builder-history" role="group" aria-label="Deck edit history"><div><p id="deck-edit-status" role="status" aria-live="polite">${esc(deckEditNotice || "Undo and redo deck edits made during this visit.")}</p><small>Undo: Ctrl/Cmd + Z · Redo: Ctrl/Cmd + Shift + Z</small></div><div class="builder-history-actions"><button class="secondary-button" id="deck-undo" aria-describedby="deck-edit-status" aria-keyshortcuts="Control+z Meta+z" title="${esc(deckEdits.undoLabel ? `Undo: ${deckEdits.undoLabel}` : "No deck edit to undo")}" ${deckEdits.undoLabel ? "" : "disabled"}>Undo</button><button class="secondary-button" id="deck-redo" aria-describedby="deck-edit-status" aria-keyshortcuts="Control+Shift+z Meta+Shift+z Control+y" title="${esc(deckEdits.redoLabel ? `Redo: ${deckEdits.redoLabel}` : "No deck edit to redo")}" ${deckEdits.redoLabel ? "" : "disabled"}>Redo</button></div></div>
-    <div class="builder-sharing"><button class="secondary-button" id="deck-codes">Deck codes</button><p>Copy your deck or preview a shared code.</p></div>
+    <div class="builder-top">${deckCompositionHTML(profile.deck)}<span><i class="tiny-drop"></i> ${deckAverageCostLabel(profile.deck)} average</span></div>
+    <div class="builder-switch">
+      <div class="saved-decks" role="group" aria-label="Saved battle decks">
+        ${profile.decks.map((_, i) => `<button data-builder-deck="${i}" aria-label="Battle deck ${i + 1}" aria-pressed="${i === profile.activeDeck}">${i + 1}</button>`).join("")}
+      </div>
+      ${deckElixirCurveHTML(profile.deck)}
+    </div>
+    <div class="builder-order${editSlot >= 0 ? " has-selection" : ""}" role="group" aria-label="Deck order"><div><b id="deck-order-position">${esc(selection.position)}</b><p id="deck-order-help">${selection.help}</p>${storageAvailable ? "" : '<p id="deck-order-save" role="status">Changes are available for this session. Browser storage is unavailable.</p>'}</div><div class="builder-order-actions"><button class="secondary-button" id="deck-move-earlier" aria-describedby="${orderDescription}" ${selection.disableEarlier ? "disabled" : ""}>Earlier</button><button class="secondary-button" id="deck-move-later" aria-describedby="${orderDescription}" ${selection.disableLater ? "disabled" : ""}>Later</button></div></div>
+    <div class="builder-tools"><div class="builder-notice"><p class="${deckEditNotice ? "" : "sr-only"}" id="deck-edit-status" role="status" aria-live="polite">${esc(deckEditNotice || "Undo and redo deck edits made during this visit.")}</p><small class="sr-only">Undo: Ctrl/Cmd + Z · Redo: Ctrl/Cmd + Shift + Z</small></div>
+    <div class="builder-history" role="group" aria-label="Deck edit history"><div class="builder-history-actions"><button class="secondary-button" id="deck-undo" aria-describedby="deck-edit-status" aria-keyshortcuts="Control+z Meta+z" title="${esc(deckEdits.undoLabel ? `Undo: ${deckEdits.undoLabel}` : "No deck edit to undo")}" ${deckEdits.undoLabel ? "" : "disabled"}>Undo</button><button class="secondary-button" id="deck-redo" aria-describedby="deck-edit-status" aria-keyshortcuts="Control+Shift+z Meta+Shift+z Control+y" title="${esc(deckEdits.redoLabel ? `Redo: ${deckEdits.redoLabel}` : "No deck edit to redo")}" ${deckEdits.redoLabel ? "" : "disabled"}>Redo</button></div></div>
+    <div class="builder-sharing"><button class="secondary-button" id="deck-codes" aria-describedby="sharing-help">Deck codes</button><p id="sharing-help" class="sr-only">Copy your deck or preview a shared code.</p></div>
+    </div>
     <div class="builder-controls"><div class="collection-label"><h3>Card collection</h3><span>${CARDS.length} / ${CARDS.length} unlocked</span></div><label class="search-input">${icon("search")}<input id="card-search" placeholder="Find a card…" value="${esc(search)}" aria-label="Search cards"/></label><div class="filter-row" role="group" aria-label="Card type">${["all", "troop", "spell", "building"].map((f) => `<button class="${filter === f ? "active" : ""}" data-filter="${f}" aria-pressed="${filter === f}">${f === "all" ? "All cards" : f === "troop" ? "Troops" : f === "spell" ? "Spells" : "Buildings"}</button>`).join("")}</div><div class="collection-options"><div><label for="collection-cost">Elixir cost</label><div class="match-deck-choice"><select id="collection-cost"><option value="all" ${collectionCost === "all" ? "selected" : ""}>Any elixir</option>${[
       ...new Set(CARDS.map((c) => c.cost)),
     ]
@@ -4599,6 +4611,28 @@ function renderDeckBuilder(opener?: HTMLElement) {
     true,
     opener,
   );
+  setText($(".modal-heading .eyebrow"), `BATTLE DECK ${profile.activeDeck + 1}`);
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-builder-deck]")) {
+    button.onclick = () => {
+      const index = Number(button.dataset.builderDeck);
+      if (!prepareDeckEdit() || index === profile.activeDeck) return;
+      const before = copyDeckSelection(profile);
+      if (!selectSavedDeck(profile, index)) return;
+      network.updatePlayer({ name: profile.name, deck: profile.deck });
+      deckEditNotice = `Switched to battle deck ${index + 1}.`;
+      deckEdits.record(before, profile, {
+        label: deckEditNotice, beforeFocus: Math.max(0, editSlot), afterFocus: 0,
+      });
+      editSlot = -1;
+      applyProfilePreferences();
+      refreshProfile();
+      renderDeckBuilder();
+      const active = $(`[data-builder-deck="${index}"]`);
+      active.focus({ preventScroll: true });
+      active.scrollIntoView({ block: "nearest" });
+      audio.play("button_click_02");
+    };
+  }
   const curve = $<HTMLDetailsElement>("#deck-elixir-curve");
   curve.ontoggle = () => {
     if (curve.isConnected) deckCurveOpen = curve.open;
@@ -4627,6 +4661,7 @@ function renderDeckBuilder(opener?: HTMLElement) {
         nativeCards.draw(button);
       }
       setAttribute(grid, "data-collection-mode", current.mode);
+      $(".builder-order").classList.toggle("has-selection", editSlot >= 0);
       setText($("#deck-order-position"), current.position);
       setText($("#deck-order-help"), current.help);
       setText($("#builder-hint"), current.hint);
@@ -4883,6 +4918,52 @@ function showDeckCodes(back: () => void, state: Partial<DeckCodeView> = {}) {
     };
   }
 }
+function chooseReplacement(id: CardId, opener: HTMLElement) {
+  const back = returnToModal(opener);
+  const card = CARD_MAP[id];
+  const choices = profile.deck.map((current, slot) => {
+    const next = [...profile.deck];
+    next[slot] = id;
+    const average = deckAverageCostLabel(next);
+    return `<div>${cardHTML(current, `data-replace-slot="${slot}" aria-describedby="swap-${slot}"`,
+      "", CURRENT_RULES, equippedForm(profile, current), rankedLevel(current))}
+      <span id="swap-${slot}"><span class="sr-only">New average elixir cost </span><i class="tiny-drop"></i> ${average}</span></div>`;
+  }).join("");
+  modal("Use " + esc(card.name), `<section class="swap-card">
+    <div class="swap-preview">${cardHTML(id, 'disabled', "", CURRENT_RULES, equippedForm(profile,id), rankedLevel(id))}
+      <div><strong>Battle deck ${profile.activeDeck + 1}</strong>
+      <p>Choose a card to replace. Each slot shows the new average elixir cost.</p></div></div>
+    <div class="swap-slots" role="group" aria-label="Choose a card to replace">${choices}</div>
+    <button class="secondary-button" id="cancel-swap">Cancel</button>
+  </section>`, "swap-card");
+  $("#cancel-swap").onclick = back;
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-replace-slot]"))
+    button.onclick = () => replaceDeckCard(id, Number(button.dataset.replaceSlot));
+}
+
+function replaceDeckCard(id: CardId, slot: number) {
+  if (!prepareDeckEdit()) return;
+  if (profile.deck.includes(id)) {
+    toast("That card is already in your deck.");
+    return;
+  }
+  const before = copyDeckSelection(profile);
+  const previous = profile.deck[slot];
+  profile.deck[slot] = id;
+  profile.decks[profile.activeDeck] = [...profile.deck];
+  deckEditNotice = `Replaced ${CARD_MAP[previous].name} with ${CARD_MAP[id].name} in slot ${slot + 1}.`;
+  deckEdits.record(before, profile, {
+    label: deckEditNotice,
+    beforeFocus: slot,
+    afterFocus: slot,
+  });
+  saveProfile(profile);
+  refreshDeck();
+  audio.play("button_click_02");
+  editSlot = -1;
+  renderDeckBuilder();
+}
+
 function renderCollection() {
   $<HTMLButtonElement>("#clear-collection-filters").disabled =
     !search && filter === "all" && collectionCost === "all";
@@ -4906,26 +4987,7 @@ function renderCollection() {
         });
         return;
       }
-      if (!prepareDeckEdit()) return;
-      if (profile.deck.includes(id)) {
-        toast("That card is already in your deck.");
-        return;
-      }
-      const before = copyDeckSelection(profile);
-      const previous = profile.deck[editSlot];
-      profile.deck[editSlot] = id;
-      profile.decks[profile.activeDeck] = [...profile.deck];
-      deckEditNotice = `Replaced ${CARD_MAP[previous].name} with ${CARD_MAP[id].name} in slot ${editSlot + 1}.`;
-      deckEdits.record(before, profile, {
-        label: deckEditNotice,
-        beforeFocus: editSlot,
-        afterFocus: editSlot,
-      });
-      saveProfile(profile);
-      refreshDeck();
-      audio.play("button_click_02");
-      editSlot = -1;
-      renderDeckBuilder();
+      replaceDeckCard(id, editSlot);
     };
   }
   const matches = collectionCards({
