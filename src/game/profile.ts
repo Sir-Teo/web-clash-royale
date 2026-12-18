@@ -26,6 +26,7 @@ import {
   arenaAt,
   chestGold,
   chestName,
+  unlockRemaining,
   cycleLength,
   ladderResult,
   startingGold,
@@ -586,6 +587,15 @@ export function claimSavedChest(p: Profile, index: number) {
     Object.assign(p, saved);
     if (changed) return { status: "changed" as const, reward: null };
   }
+  const slot = p.chests[index];
+  if (slot && typeof slot !== "string" && unlockRemaining(slot)) {
+    if (slot.readyAt) return { status: "waiting" as const, reward: null };
+    if (p.chests.some(c => typeof c !== "string" && c.readyAt && unlockRemaining(c)))
+      return { status: "busy" as const, reward: null };
+    slot.readyAt = Date.now() + unlockRemaining(slot) * 1000;
+    saveProfile(p);
+    return { status: "started" as const, reward: null };
+  }
   const reward = openChest(p, index);
   return {
     status: reward ? ("opened" as const) : ("missing" as const),
@@ -616,7 +626,7 @@ export function refreshProfileForDeckEdit(
 export function openChest(p: Profile, index: number) {
   if (!Number.isInteger(index) || index < 0) return null;
   const slot = p.chests[index];
-  if (!slot) return null;
+  if (!slot || unlockRemaining(slot)) return null;
   const type = chestName(slot);
   const gold = rewardGold(p, chestGold(slot));
   const cards = victoryCards(p, slot);

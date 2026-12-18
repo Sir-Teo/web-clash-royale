@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { Battle } from "../src/game/engine";
 import {
   claimSavedChest,
+  openChest,
   loadProfile,
   recordBattle,
   saveProfile,
@@ -11,6 +12,7 @@ import {
   arenas,
   chestGold,
   chestName,
+  unlockRemaining,
   creditGold,
   cycleLength,
   goldCap,
@@ -117,4 +119,37 @@ it("preserves older rewards and credits only available wallet space", () => {
   p.gold++;
   expect(creditGold(p, 100)).toBe(0);
   expect(p.gold).toBe(goldCap + 1);
+});
+
+it("locks only the 16 Star positions and protects the timer across tabs", () => {
+  const timed = Array.from({ length: cycleLength }, (_, index) => ({
+    index,
+    arena: 1,
+    roll: 5,
+  })).filter((c) => unlockRemaining(c));
+  expect(timed).toHaveLength(16);
+  expect(
+    timed.every((c) => chestName(c) === "star" && unlockRemaining(c) === 86400),
+  ).toBe(true);
+  const p = loadProfile();
+  p.chests = timed.slice(0, 2);
+  saveProfile(p);
+  const stale = loadProfile();
+  const now = vi.spyOn(Date, "now").mockReturnValue(100000);
+  try {
+    expect(openChest(p, 0)).toBeNull();
+    expect(claimSavedChest(p, 0).status).toBe("started");
+    expect(claimSavedChest(stale, 0).status).toBe("changed");
+    expect(claimSavedChest(stale, 1).status).toBe("busy");
+    now.mockReturnValue(86499999);
+    expect(claimSavedChest(loadProfile(), 0).status).toBe("waiting");
+    now.mockReturnValue(86500000);
+    expect(claimSavedChest(p, 0).reward?.type).toBe("star");
+    expect(claimSavedChest(stale, 0).status).toBe("changed");
+    expect(claimSavedChest(stale, 0).status).toBe("started");
+    expect(loadProfile().chests).toHaveLength(1);
+    expect(validChest({ ...timed[0], readyAt: -1 })).toBe(false);
+  } finally {
+    now.mockRestore();
+  }
 });

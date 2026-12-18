@@ -355,3 +355,38 @@ test("collection claims clear the lobby indicator and preserve mastery details o
       .evaluate((el) => el.scrollWidth - el.clientWidth),
   ).toBeLessThanOrEqual(1);
 });
+
+test("Star chest unlock persists before the reward is collected", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const k = "browser-royale.profile.v1";
+    if (!localStorage.getItem(k))
+      localStorage.setItem(
+        k,
+        JSON.stringify({
+          version: 1,
+          seenTutorial: true,
+          music: false,
+          sound: false,
+          chests: [{ index: 7, arena: 1, roll: 5 }],
+        }),
+      );
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: /Unlock star chest/ }).click();
+  const timer = page.getByRole("button", { name: /Star chest ready in/ });
+  await expect(timer).toBeVisible();
+  await page.reload();
+  await expect(timer).toBeVisible();
+  await page.evaluate(() => {
+    const k = "browser-royale.profile.v1";
+    const saved = JSON.parse(localStorage.getItem(k)!);
+    saved.chests[0].readyAt = Date.now() + 1500;
+    localStorage.setItem(k, JSON.stringify(saved));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Open star chest" }).click();
+  await expect(page.locator("#claim-done")).toBeVisible();
+  await expect(page.locator("[data-chest]")).toHaveCount(0);
+});

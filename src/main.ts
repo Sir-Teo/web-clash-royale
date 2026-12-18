@@ -12,6 +12,7 @@ import {
   arenas,
   chestArt,
   chestName,
+  unlockRemaining,
   cycleLength,
   goldCap,
   road,
@@ -950,7 +951,7 @@ function showLessons(receipt = "", fromPractice = false) {
       const seconds = Math.ceil((chests[id-1] - Date.now())/1000);
       button.disabled = seconds > 0;
       const name = lessons[id-1].reward.seconds === 1 ? "wooden" : "silver";
-      button.textContent = seconds > 0 ? `Unlocks in ${clock(seconds)}` : `Open ${name} chest`;
+      button.textContent = seconds > 0 ? `Unlocks in ${unlockClock(seconds)}` : `Open ${name} chest`;
       if (seconds > 0) setTimeout(update, 1000);
     };
     update();
@@ -1378,7 +1379,7 @@ function refreshProfile() {
     }).join("");
     slots
       .querySelectorAll<HTMLButtonElement>("[data-chest]")
-      .forEach((e) => (e.onclick = () => claimChest(Number(e.dataset.chest))));
+      .forEach(bindChest);
   }
   refreshDeck();
 }
@@ -1481,6 +1482,29 @@ function refreshDeck() {
   ($("#edit-deck") as HTMLButtonElement).disabled = screen !== "lobby";
   ($("#share-deck") as HTMLButtonElement).disabled = screen !== "lobby";
 }
+function unlockClock(seconds: number) {
+  return seconds < 3600 ? clock(seconds) :
+    Math.floor(seconds / 3600) + "h " + Math.floor(seconds % 3600 / 60) + "m";
+}
+
+function bindChest(button: HTMLButtonElement) {
+  const index = Number(button.dataset.chest);
+  const slot = profile.chests[index];
+  button.onclick = () => claimChest(index);
+  if (typeof slot === "string" || !unlockRemaining(slot)) return;
+  const label = button.querySelector("span")!;
+  const update = () => {
+    if (!button.isConnected) return;
+    const seconds = unlockRemaining(slot);
+    const text = !seconds ? "Open chest" : slot.readyAt ? unlockClock(seconds) : "Unlock";
+    setText(label, text);
+    button.setAttribute("aria-label", !seconds ? "Open star chest" :
+      (slot.readyAt ? "Star chest ready in " : "Unlock star chest in ") + unlockClock(seconds));
+    if (seconds && slot.readyAt) setTimeout(update, 1000);
+  };
+  update();
+}
+
 function chestReturnTarget(index: number) {
   const nextIndex = Math.min(index, profile.chests.length - 1);
   return (
@@ -1501,7 +1525,13 @@ function claimChest(index: number) {
     return;
   }
   const reward = result.reward;
-  if (!reward) return;
+  if (!reward) {
+    if (result.status === "busy") toast("Another chest is unlocking.");
+    if (result.status === "started" || result.status === "waiting")
+      toast("Star chest ready in " + unlockClock(unlockRemaining(profile.chests[index])));
+    returnTarget.focus({ preventScroll: true });
+    return;
+  }
   audio.play("gold_chest_open_01");
   modal(
     "Victory tastes golden.",

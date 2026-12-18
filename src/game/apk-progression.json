@@ -916,24 +916,28 @@
       "cards": 32,
       "low": 15,
       "high": 15,
+      "seconds": 86400,
       "fixed": false
     },
     "TowerTroopCycleChest": {
       "cards": 0,
       "low": 1,
       "high": 1,
+      "seconds": 0,
       "fixed": true
     },
     "FreeNoUnlock": {
       "cards": 3,
       "low": 7,
       "high": 8,
+      "seconds": 0,
       "fixed": false
     },
     "SilverNoUnlock": {
       "cards": 4,
       "low": 21,
       "high": 24,
+      "seconds": 0,
       "fixed": false
     }
   }

@@ -12,12 +12,12 @@ const labels = {
 type LegacyChest = "silver" | "gold" | "magical";
 // Capture the arena and roll at award time. Opening later or reloading can't reroll a slot.
 export type Chest =
-  LegacyChest | { index: number; arena: number; roll: number };
+  LegacyChest | { index: number; arena: number; roll: number; readyAt?: number };
 export function validChest(value: unknown): value is Chest {
   if (typeof value === "string")
     return ["silver", "gold", "magical"].includes(value);
   if (!value || typeof value !== "object") return false;
-  const { index, arena, roll } = value as Exclude<Chest, string>;
+  const { index, arena, roll, readyAt } = value as Exclude<Chest, string>;
   return (
     Number.isInteger(index) &&
     index >= 0 &&
@@ -27,7 +27,9 @@ export function validChest(value: unknown): value is Chest {
     arena <= arenas.length &&
     Number.isInteger(roll) &&
     roll >= 0 &&
-    roll <= 0xffffffff
+    roll <= 0xffffffff &&
+    (readyAt === undefined || (Number.isSafeInteger(readyAt) && readyAt > 0 &&
+      readyAt <= 8640000000000000 && tables.chests[source(index)].seconds > 0))
   );
 }
 
@@ -76,6 +78,13 @@ export function creditGold(wallet: { gold: number }, amount: number) {
 }
 
 const source = (index: number) => tables.cycle[index] as keyof typeof labels;
+export function unlockSeconds(slot: Chest) {
+  return typeof slot === "string" ? 0 : tables.chests[source(slot.index)].seconds;
+}
+export function unlockRemaining(slot: Chest, now = Date.now()) {
+  if (typeof slot === "string" || !slot.readyAt) return unlockSeconds(slot);
+  return Math.max(0, Math.ceil((slot.readyAt - now) / 1000));
+}
 export const chestName = (chest: Chest) =>
   typeof chest === "string" ? chest : labels[source(chest.index)];
 export type ChestName = ReturnType<typeof chestName>;

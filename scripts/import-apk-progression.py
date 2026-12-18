@@ -47,6 +47,7 @@ def extract(pack):
             continue
         chests[row["Name"]] = dict(cards=int(row["RandomSpells"] or 0),
                                     low=int(row["MinGoldPerCard"]), high=int(row["MaxGoldPerCard"]),
+                                    seconds=int(row["UnlockTimeSeconds"] or 0),
                                     fixed=bool(row["UseFixedSpellCount"]))
     require(set(chests) == set(cycle), "Missing cycle reward")
     road = [dict(trophies=int(r["Trophies"]), gold=int(r["Amount"]))
