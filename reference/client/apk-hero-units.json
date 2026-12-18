@@ -209,6 +209,20 @@
     "data": "4f9800a64fc908cee060168bee52c9449238243733ed0ec0db03d1cdd55ef471",
     "atlas": "7ef66e69e9a2aa385f85bc336396ef5235c09c4ae7fd84211fc7c85e88ecc8a0"
   },
+  "hero-mega-minion-warp": {
+    "inputs": {
+      "sc3d/characters/hero/hero_megaminion/model/hero_megaminion_lod1_rig.glb": "d9b33c95541c08cb64f0b5aefae4764cd155d07642ac4f9e8e892eda36536595",
+      "sc3d/characters/hero/hero_megaminion/animation/hero_megaminion_ability01.glb": "13d444bb6fce6226fddb2909a39f55d5318a2b7f78cb6d5ff7c8b2f3acd87ca6",
+      "sc3d/characters/hero/hero_megaminion/animation/hero_megaminion_ability02.glb": "a043212e6fc780d20f53d5126b005757b70276724a9392ee13e8c9b8feccfc6f",
+      "sc3d/characters/hero/hero_megaminion/animation/hero_megaminion_ability03.glb": "0d8c8430765041a4daf314c1291af20a21cd47f74b9bf6e4c3ef65c567bbc15b",
+      "sc3d/characters/hero/hero_megaminion/material/hero_megaminion_main_diff.sctx": "e5f8af832e66b3eee4b728c9a70c8e9bbb3e717ba90f8eaef7ddb2910f346641",
+      "sc3d/characters/hero/hero_megaminion/material/hero_megaminion_main_spec.sctx": "a6557bd80f0993c30a91edddc3e31635b0948b45a44a540c69f114dd598980c6",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_diff.sctx": "a5d6adf85e718f2cdc6fb3657c961e05f844c141f4e6bdaa25e855af42f7e8b6",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_spec.sctx": "e0226a9eb2771ca49452c90f011020a1ce790182931068e919998e3152a45714"
+    },
+    "data": "b236c372f4fed1090ceffa632548a2d578ab56ee71b5b153f561e9a4b0a0c138",
+    "atlas": "710ed263d82d937876080ea9e6bdf65221cc56b63c293c4674642405dedad176"
+  },
   "hero-mega-minion": {
     "inputs": {
       "sc3d/characters/hero/hero_megaminion/model/hero_megaminion_lod1_rig.glb": "d9b33c95541c08cb64f0b5aefae4764cd155d07642ac4f9e8e892eda36536595",

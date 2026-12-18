@@ -883,6 +883,12 @@ button:active {
   pointer-events: none;
   overflow: hidden;
 }
+.warp-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
 .tower-health {
   position: absolute;
   top: 0;

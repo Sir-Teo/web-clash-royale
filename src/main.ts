@@ -2109,7 +2109,10 @@ function updateAbilities() {
     else if (boost || remaining) setAttribute(button, "data-charges", boost ? "+" + boost : String(remaining));
     else button.removeAttribute("data-charges");
     const spent = !actor && unit.hero === "electro-wizard" && unit.abilityUses;
-    const hint = spent && !seconds ? ", used" : pending ? (unit.cubeScanAt !== undefined ? ", waiting for a slowed enemy" : unit.hurlPending ? ", waiting for an enemy troop" : ", waiting for a ground target") : seconds ? `, ${seconds} seconds left` : boost ? `, +${boost} ${boost === 1 ? "level" : "levels"}` : towerInRange ? ", Crown Tower in range" :
+    const marked = id === "mega-minion" && unit.warpSearchAt !== undefined ? battle.warpMark(actor ?? unit) : undefined;
+    const hint = id === "mega-minion" && unit.warpSearchAt !== undefined ?
+      (marked && marked.card !== "tower" ? ", target " + CARD_MAP[marked.card].name : ", no target") :
+      spent && !seconds ? ", used" : pending ? (unit.cubeScanAt !== undefined ? ", waiting for a slowed enemy" : unit.hurlPending ? ", waiting for an enemy troop" : ", waiting for a ground target") : seconds ? `, ${seconds} seconds left` : boost ? `, +${boost} ${boost === 1 ? "level" : "levels"}` : towerInRange ? ", Crown Tower in range" :
       remaining ? `, ${remaining} ${remaining===1 ? "use" : "uses"} left` : "";
     setAttribute(button, "aria-label", button.title + hint);
     button.disabled = paused || !actor || battle.players.blue.elixir < definition.cost;

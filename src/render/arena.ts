@@ -282,6 +282,7 @@ export class Arena {
   private warmedCoreShaders = false;
   private warmedEffectShaders = false;
   private labels: HTMLDivElement;
+  private warpMarker?: HTMLImageElement;
   private destroyed = false;
   private sprites = new SpriteLibrary(this.quality.textureLimit, this.effects.atlases);
   private towerArt = new Map<
@@ -1396,6 +1397,8 @@ export class Arena {
     this.minerTrails.clear();
     this.spriteFilters.clear();
     this.spellAreas.clear();
+    this.warpMarker?.remove();
+    this.warpMarker = undefined;
     this.shake.reset(battle.audioEvents);
     this.camera.clearViewOffset();
     this.destruction.clear();
@@ -2891,6 +2894,7 @@ export class Arena {
     if ((entityFlags & 16) !== 0 || this.cloneFilter.hasActive)
       this.cloneFilter.update(entities, this.getUnitSprite);
     this.spellAreas.update(b.areas);
+    if (b.hero === "mega-minion" || this.warpMarker) this.updateWarpMarker(b);
     this.chargeFilter.update(
       entities,
       this.destruction.time,
@@ -2952,6 +2956,33 @@ export class Arena {
     this.impacts.push({ sprite, start: this.destruction.time - age, life });
     return sprite;
   }
+  private updateWarpMarker(b: Battle) {
+    const caster = b.entities.find(e=>e.hp > 0 && e.hero === "mega-minion" && e.warpTarget !== undefined);
+    const origin = caster?.returnX !== undefined;
+    const target = caster && b.warpMark(caster);
+    if (!caster || (!origin && !target) || b.winner) {
+      if (this.warpMarker) this.warpMarker.hidden = true;
+      return;
+    }
+    if (!this.warpMarker) {
+      const marker = this.warpMarker = document.createElement("img");
+      marker.className = "warp-marker";
+      marker.src = import.meta.env.BASE_URL + "assets/ui/abilities/warp-target.png";
+      marker.alt = "";
+      this.labels.append(marker);
+    }
+    const marker = this.warpMarker;
+    marker.hidden = false;
+    marker.dataset.mark = origin ? "origin" : "target";
+    const x = origin ? caster.returnX! : target!.x;
+    const y = origin ? caster.returnY! : target!.y;
+    const z = origin ? 0 : entityVisualHeight(target!,b.rulesVersion);
+    const point = this.screen(x,y,z);
+    const tile = Math.abs(this.screen(x+1,y,z).x - point.x);
+    marker.width = Math.round(tile * (origin ? 3 : Math.max(3,target!.radius*5)));
+    marker.style.transform = `translate(${point.x}px,${point.y}px) translate(-50%,-59%)`;
+  }
+
   private updateUnit(
     v: Visual,
     e: Entity,

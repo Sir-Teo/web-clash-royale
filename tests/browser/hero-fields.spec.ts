@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { waitForOpening } from "./battle-ready";
 
-for (const hero of ["ice-golem","valkyrie","electro-wizard","giant","ice-wizard","balloon"]) {
+for (const hero of ["ice-golem","valkyrie","electro-wizard","giant","ice-wizard","balloon","mega-minion"]) {
   test(`${hero} shows its active Hero effect and returns to normal`, async ({page})=>{
     await page.addInitScript((hero)=>{
       localStorage.setItem("browser-royale.profile.v1",JSON.stringify({
@@ -18,8 +18,17 @@ for (const hero of ["ice-golem","valkyrie","electro-wizard","giant","ice-wizard"
     await page.mouse.click(point.x,point.y);
     const button=page.locator(`[data-ability="${hero}"]`);
     await expect(button).toBeEnabled({timeout:15000});
+    if(hero==="mega-minion") {
+      await expect(button).toHaveAttribute("aria-label",/, target /);
+      await expect(page.locator(".warp-marker[data-mark=target]")).toBeVisible();
+    }
     await button.click();
-    if (hero==="ice-golem") {
+    if(hero==="mega-minion") {
+      const origin=page.locator(".warp-marker[data-mark=origin]");
+      await expect(origin).toBeVisible();
+      await origin.evaluate(img=>(img as HTMLImageElement).decode());
+      await expect(origin).toBeHidden({timeout:10000});
+    } else if (hero==="ice-golem") {
       const scale=()=>page.evaluate(()=>(window as any).__arena.state.snowstormAreas[0]?.scale);
       await expect.poll(scale,{intervals:[80]}).toBeCloseTo(4/3);
       await expect.poll(scale,{timeout:10000}).toBeUndefined();

@@ -68,7 +68,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -205,6 +205,12 @@ export interface Entity extends Point {
   cubeCheckAt?: number;
   taunt?: number;
   tauntUntil?: number;
+  warpSearchAt?: number;
+  warpTarget?: number;
+  warpLeg?: "out" | "back";
+  warpStarted?: number;
+  warpReturnAt?: number;
+  warpBoostUntil?: number;
   returnX?: number;
   returnY?: number;
   cooked?: number;
@@ -1549,6 +1555,7 @@ export class Battle {
     if (isHero(card)) return this.entities.find(e => e.hero === card && e.team === team &&
       e.hp > 0 && e.deploy <= 0 && !e.clone && !e.abilityUses &&
       (card !== "goblins" || e.bannerUntil !== undefined) &&
+      (card !== "mega-minion" || this.rulesVersion < WARP_RULES || !!this.warpMark(e)) &&
       (e.banner ? this.time < e.bannerUntil! : e.stun <= 0 || e.freezeTick === this.tick));
     return this.entities.find(e => {
       if (e.team !== team || e.card !== card || e.hp <= 0 || e.clone || e.deploy > 0 ||
@@ -1917,6 +1924,12 @@ export class Battle {
         break;
       }
       case "mega-minion": {
+        if (this.rulesVersion >= WARP_RULES) {
+          a.returnX = a.x;
+          a.returnY = a.y;
+          this.startWarp(a,this.warpMark(a) ? "out" : "back");
+          break;
+        }
         const v = troops.sort((x,y)=>x.hp-y.hp)[0];
         if(v) {
           a.returnX=a.x; a.returnY=a.y;
@@ -1970,6 +1983,74 @@ export class Battle {
     const y = flag.y + (flag.team === "blue" ? -1 : 1) * forward/1000;
     const troop = this.spawnChild(flag, "goblins", clamp(x,0.6,17.4), clamp(y,0.7,31.3), true, deploy/1000);
     troop.heroAppearance = "goblins";
+  }
+
+  private warpEligible(actor: Entity, v: Entity) {
+    return v.hp > 0 && v.team !== actor.team && v.kind !== "tower" &&
+      !this.isHidden(v) && (v.invisibleUntil ?? 0) <= this.time && !(v.clone && v.deploy > 0);
+  }
+
+  warpMark(actor: Entity) {
+    const marked = this.findEntity(actor.warpTarget);
+    return marked && this.warpEligible(actor,marked) ? marked : undefined;
+  }
+
+  private trackWarp(actor: Entity) {
+    if (actor.warpTarget !== undefined) {
+      if (this.warpMark(actor)) return;
+      actor.warpTarget = undefined;
+      actor.warpSearchAt = this.time + heroStats.warpMark.search/1000;
+    }
+    if (this.time + 1e-8 < actor.warpSearchAt!) return;
+    let best: Entity | undefined;
+    for (const v of this.entities) {
+      if (!this.warpEligible(actor,v)) continue;
+      if (!best || v.maxHp < best.maxHp ||
+          (v.maxHp === best.maxHp && dist(actor,v) > dist(actor,best))) best = v;
+    }
+    actor.warpTarget = best?.id;
+  }
+
+  private startWarp(actor: Entity, leg: "out" | "back") {
+    this.cancelAttack(actor);
+    resetMovement(actor);
+    actor.target = null;
+    actor.warpLeg = leg;
+    actor.warpStarted = this.time;
+    actor.warpReturnAt = actor.warpBoostUntil = undefined;
+    if (leg === "back") actor.invisibleUntil = undefined;
+  }
+
+  private advanceWarp(actor: Entity) {
+    const marked = this.warpMark(actor);
+    if (actor.warpLeg !== "back" && (!marked || this.time + 1e-8 >= (actor.warpReturnAt ?? Infinity)))
+      this.startWarp(actor,"back");
+    if (!actor.warpLeg) return;
+    const back = actor.warpLeg === "back";
+    const flight = back ? heroStats.warpBack : heroStats.warpFlight;
+    const x = back ? actor.returnX! : marked!.x;
+    const y = back ? actor.returnY! : marked!.y;
+    const distance = Math.hypot(x-actor.x,y-actor.y);
+    const elapsed = this.time - actor.warpStarted!;
+    const travel = (flight.Speed + flight.Acceleration * (elapsed + STEP/2)) * STEP / 60;
+    const ratio = distance <= travel ? 1 : travel / distance;
+    actor.x += (x-actor.x)*ratio;
+    actor.y += (y-actor.y)*ratio;
+    if (ratio < 1) return;
+    actor.warpStarted = actor.warpLeg = undefined;
+    if (back) {
+      actor.warpTarget = actor.returnX = actor.returnY = undefined;
+      actor.castUntil = this.tick + 1;
+      return;
+    }
+    actor.warpReturnAt = this.time + heroStats.warpWindow.ReturnDelay/1000;
+    actor.warpBoostUntil = actor.invisibleUntil = this.time + heroStats.warpBuff.SpawnTime/1000;
+    actor.target = marked!.id;
+    if (actor.stun <= 0 && dist(actor,marked!) <= heroStats.warpMark.reach/1000) {
+      actor.cooldown = actor.attack = actor.interval;
+      this.beginAudio(actor);
+      this.releaseAttack(actor,marked,actor.damage);
+    }
   }
 
   private launchCadet(balloon: Entity) {
@@ -2234,6 +2315,8 @@ export class Battle {
   private resolveCasts() {
     for (const actor of this.entities) {
       if (actor.hp <= 0 || actor.clone) continue;
+      if (actor.warpSearchAt !== undefined && !actor.abilityUses) this.trackWarp(actor);
+      if (actor.returnX !== undefined && this.rulesVersion >= WARP_RULES) this.advanceWarp(actor);
       if (actor.cadetLaunch !== undefined && this.tick >= actor.cadetLaunch) this.launchCadet(actor);
       if (actor.cubeScanAt !== undefined && this.time+1e-8 >= actor.cubeScanAt) this.seekCube(actor);
       if (actor.cubeAim && this.tick >= actor.cubeAim.tick) this.placeCube(actor);
@@ -2524,6 +2607,8 @@ export class Battle {
         if(this.levels) this.scaleBody(deployed,id);
         if (team === "blue" && this.hero === played) {
           deployed.hero=this.hero;
+          if (played === "mega-minion" && this.rulesVersion >= WARP_RULES)
+            deployed.warpSearchAt = this.time + heroStats.warpMark.start/1000;
           if (played === "goblins" && this.rulesVersion >= BANNER_RULES) deployed.bannerGroup = squadId;
         }
         if (evolved) {
@@ -5163,6 +5248,7 @@ export class Battle {
         this.cancelAttack(e);
         continue;
       }
+      if (e.warpLeg) continue;
       if (isBandit && e.dash) {
         if (e.nativeBanditTransitions && e.banditRecovery)
           advanceBanditRecovery(e.banditRecovery, STEP, hitSpeed, false, true);
@@ -5878,6 +5964,11 @@ export class Battle {
     this.audioAttacks.delete(e.id);
     const aim = target ?? point;
     if (!aim || (!target && !e.nativeLostAttack)) return;
+    if (e.warpBoostUntil !== undefined) {
+      if (this.time < e.warpBoostUntil)
+        damage = this.heroStat(e.team,"mega-minion",heroStats.warp.Damage);
+      e.invisibleUntil = e.warpBoostUntil = undefined;
+    }
     if(e.team==="blue" && this.mastery) {
       this.mastery.add(e.card,"AttackSingleDeploy",1,e.id);
       if(e.card==="royal-ghost"&&(e.invisibleUntil??0)>this.time)this.mastery.add(e.card,"SneakAttack");
@@ -6793,7 +6884,7 @@ export class Battle {
       if (e.hp <= 0 || e.banner) continue;
       if (e.kind === "troop") {
         if (e.deploy > 0) continue;
-        if (e.jumpGoal || e.hurlHeight !== undefined) continue;
+        if (e.jumpGoal || e.hurlHeight !== undefined || e.warpLeg) continue;
         const isDashingBandit = hasBandit && e.card === "bandit" && !!e.dash;
         if (!e.air && !isDashingBandit) units[unitCount++] = e;
         // Rams need a clear path to their building even when a defender

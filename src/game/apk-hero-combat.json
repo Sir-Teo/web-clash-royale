@@ -353,6 +353,28 @@
   "warp": {
     "Damage": 165
   },
+  "warpBack": {
+    "Acceleration": 400,
+    "Speed": 1500
+  },
+  "warpBuff": {
+    "SpawnTime": 500
+  },
+  "warpFlight": {
+    "Acceleration": 400,
+    "ForceKeepTargetAfterWarp": true,
+    "Speed": 1500
+  },
+  "warpMark": {
+    "reach": 1600,
+    "search": 1000,
+    "start": 1500
+  },
+  "warpWindow": {
+    "ReturnDelay": 3500,
+    "ReturnOnTargetDeath": true,
+    "ReturnToOrigin": true
+  },
   "whirlwind": {
     "LifeDuration": 350,
     "Radius": 2500

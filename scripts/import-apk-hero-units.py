@@ -26,6 +26,7 @@ tracks = {
     "knight": ("knight", "idle_noshield", "walk_noshield", "attack1_noshield"),
     "magic-archer-decoy": ("magicarcher_decoy", "decoyidle", "decoydeploy", "decoy_hit"),
     "magic-archer": ("magicarcher", "basicidle", "walk", "attack"),
+    "mega-minion-warp": ("megaminion", "ability01", "ability02", "ability03"),
     "mega-minion": ("megaminion", "basic_idle", "walk", "attack"),
     "mini-pekka": ("minipekka", "idle", "walk", "attack"),
     "musketeer": ("musketeer", "idle", "walk", "attack01"),

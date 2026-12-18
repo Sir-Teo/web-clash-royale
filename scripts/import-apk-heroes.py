@@ -63,6 +63,10 @@ combat = {
     "tripleMiddle": ("EXT.EliteArcherHero_Ability_Power_Shot_Projectile_Middle", "Speed"),
     "tripleGroup": ("ACTION.EliteArcherHero_Triple_Shot_Action", "ProjectileCount ProjectileDistance"),
     "tripleWindow": ("ACTION.EliteArcherHero_Enable_Triple_Shot", "ActionDuration"),
+    "warpFlight": ("ACTION.MegaMinion_hero_teleport_action", "Speed Acceleration ForceKeepTargetAfterWarp"),
+    "warpBack": ("ACTION.MegaMinion_hero_return_action", "Speed Acceleration"),
+    "warpWindow": ("ACTION.MegaMinion_hero_ability_action", "ReturnDelay ReturnOnTargetDeath ReturnToOrigin"),
+    "warpBuff": ("ACTION.MegaMinion_hero_DamageBuff_Spawn", "SpawnTime"),
     "warp": ("EXT.MegaMinionSpit_DoubleDamage", "Damage"),
     "stun": ("ACTION.GiantHero_Slap_Apply_Stun", "SpawnTime"),
     "hurlRange": ("SHAPE.GiantHero_Slap_Shape", "Radius"),
@@ -113,6 +117,20 @@ def extract(pack):
         require((w,h) == (197,250), "Unexpected Hero card dimensions")
         files["public/assets/ui/cards/portrait-hero-"+key+".webp"] = face
         unit = read(path.replace("_spell.toml",".toml"))
+        if key == "mega-minion":
+            require("Filter='default_targets_no_towers'" in unit and
+                    "StrategyList=['RESOLVER_STRATEGY_LOWEST_MAX_HP','RESOLVER_STRATEGY_FURTHEST_TARGET']" in unit
+                    and "RemoveOnAttack=true" in unit and "Invisible=true" in unit, "Review Wounding Warp")
+            stats["warpMark"] = dict(
+                start=int(re.search(r"SubActionsDelay=\[(\d+),1500,0\]",unit)[1]),
+                search=int(re.search(r"DelayBeforeSearchForNextTarget=(\d+)",unit)[1]),
+                reach=int(re.search(r"target_in_range\((\d+)\)",unit)[1]))
+            source = re.search(r"SpellTargetIndicatorFilename='([^']+)'",unit)[1]
+            indicator = re.search(r"SpellTargetIndicatorClipName='([^']+)'",unit)[1]
+            parts = sc["animation"](pack.read(source),0,0,None,still={indicator})[indicator]
+            require(parts and all(p[0]["sheet"]==0 for p in parts), "Unexpected Warp marker sheets")
+            fields = runpy.run_path(str(ROOT/"scripts/import-apk-fields.py"))
+            files["public/assets/ui/abilities/warp-target.png"] = fields["rasterize"](pack,[(source,0)],parts)
         if key == "balloon":
             require("TargetFilter='default_targets_no_towers_no_flying'" in unit
                     and "DeflectBehaviour='NoDeflect'" in unit and "RefundUntilDelivered=true" in unit
@@ -222,7 +240,7 @@ def extract(pack):
         heroes[key] = dict(name=texts[fields["TID"]], description=texts[fields["TID_INFO"]],
                            cost=int(fields["ManaCost"]), cast=int(fields["CastTime"]),
                            trigger=int(fields["TriggerDelay"]), charges=int(fields["MaxCharges"]))
-    expected = combat.keys() | {"siegeAttack","breakfast","banner","magicArrow","stormSlow","spinStart","surge","refundMs","cube"}
+    expected = combat.keys() | {"siegeAttack","breakfast","banner","magicArrow","stormSlow","spinStart","surge","refundMs","cube","warpMark"}
     require(stats.keys() == expected, "Missing Hero combat section: "+str(expected-stats.keys()))
     files["src/game/apk-hero-combat.json"] = json.dumps(stats, indent=2, sort_keys=True)+"\n"
     require(len(heroes)==18,"Hero spell count changed")

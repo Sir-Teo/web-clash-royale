@@ -1,4 +1,4 @@
-import { CADET_RULES, CUBE_RULES, HURL_RULES, SURGE_RULES, WHIRLWIND_RULES, STORM_RULES, ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
+import { WARP_RULES, CADET_RULES, CUBE_RULES, HURL_RULES, SURGE_RULES, WHIRLWIND_RULES, STORM_RULES, ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
 import { copyLevel } from "../game/mirror";
 import { levelAmount } from "../game/battle-levels";
 import { CARD_MAP, type CardId } from "../game/cards";
@@ -62,6 +62,10 @@ export function heroDetails(id: Hero, version: number = CURRENT_RULES) {
   };
   const clock = clocks[id];
   const rows = heroAmounts(id).map(([label, amount]) => label + " · " + amount);
+  if (id === "mega-minion" && version >= WARP_RULES) rows.push(
+    "Lowest maximum hitpoints · Farthest breaks ties",
+    `First mark · ${stats.warpMark.start/1000} s · Retarget · ${stats.warpMark.search/1000} s`,
+    `Return · On target death or after ${stats.warpWindow.ReturnDelay/1000} s`);
   if (id === "balloon" && version >= CADET_RULES) rows.push(
     `Ground target range · ${stats.dropRange.Radius/1000} tiles`,
     `Landing radius · ${stats.landingArea.Radius/1000} tiles`,

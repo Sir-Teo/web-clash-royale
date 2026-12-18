@@ -71,6 +71,7 @@ for (const id of [
   offlineMatchArt.add(new URL(`assets/animations/${id}.json`, gameUrl).href);
   offlineMatchArt.add(new URL(`assets/animations/${id}-0.webp`, gameUrl).href);
 }
+offlineMatchArt.add(new URL("assets/ui/abilities/warp-target.png",gameUrl).href);
 const heroes = JSON.parse(await readFile("src/game/apk-heroes.json", "utf8"));
 const champions = JSON.parse(await readFile("src/game/apk-champions.json", "utf8"));
 for (const id of [...Object.keys(champions), ...Object.keys(heroes)])

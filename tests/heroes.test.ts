@@ -9,6 +9,7 @@ it.each(Object.keys(heroes) as Hero[])(
     const b = new Battle({ hero, ai: false, seed: 123 });
     b.players.blue.elixir = 10;
     expect(b.play("blue", stageCard(b, "blue", hero), 4, 22).ok).toBe(true);
+    if (hero === "mega-minion") b["spawn"]("giant","red",4,10,false,0);
     for (let i = 0; i < 65; i++) b.step();
     if (hero === "goblins") {
       for (const e of b.entities.filter((e) => e.hero)) b["hurt"](e, 10000);

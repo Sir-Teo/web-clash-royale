@@ -654,3 +654,64 @@ it("drops straight down without an eligible target and refunds only before launc
     expect(b.entities.filter(e=>e.heroAppearance==="balloon-skydiver")).toHaveLength(1);
   }
 });
+
+function warpBattle() {
+  const {b}=deploy("mega-minion");
+  const actor=b.entities.find(e=>e.hero==="mega-minion")!;
+  const step=(n:number)=>{for(let i=0;i<n;i++) b.step();};
+  const tank=b["spawn"]("giant","red",6,9,false,0);
+  tank.hp=1;
+  const near=b["spawn"]("knight","red",4,14,false,0);
+  const far=b["spawn"]("knight","red",4,7,false,0);
+  for(const unit of b.entities) {
+    unit.speed=0;
+    unit.cooldown=100;
+  }
+  return {b,actor,near,far,step};
+}
+
+it("locks the furthest low-max-HP troop, gating payment during initial search and reacquisition",()=>{
+  const {b,actor,near,far,step}=warpBattle();
+  const pay=()=>b.activateAbility("blue","mega-minion").ok;
+  const funds=b.players.blue.elixir;
+  expect(pay()).toBe(false);
+  expect(b.players.blue.elixir).toBe(funds);
+  step(40);
+  expect(b.warpMark(actor)?.id).toBe(far.id);
+  near.y=4;
+  step(2);
+  expect(b.warpMark(actor)?.id).toBe(far.id);
+  b["hurt"](far,10000);
+  step(29);
+  expect(pay()).toBe(false);
+  step(3);
+  expect(b.warpMark(actor)?.id).toBe(near.id);
+  expect(pay()).toBe(true);
+});
+
+for(const early of [true,false]) it("flies to the mark, boosts one attack and flies back on "+(early?"death":"timeout"),()=>{
+  const {b,actor,far,step}=warpBattle();
+  step(40);
+  const y=actor.y, hp=far.hp;
+  expect(b.activateAbility("blue","mega-minion").ok).toBe(true);
+  step(10);
+  expect(actor.warpLeg).toBe("out");
+  expect(actor.y).toBeLessThan(y);
+  expect(actor.y).toBeGreaterThan(far.y);
+  far.x+=2;
+  step(20);
+  expect(actor.x).toBeCloseTo(far.x,0);
+  expect(hp-far.hp).toBe(422);
+  if(early) b["hurt"](far,10000);
+  else {
+    step(93);
+    expect(actor.warpLeg).toBeUndefined();
+    expect(hp-far.hp).toBeGreaterThan(422);
+  }
+  step(5);
+  expect(actor.warpLeg).toBe("back");
+  expect(actor.y).toBeLessThan(y);
+  step(20);
+  expect(actor.returnX).toBeUndefined();
+  expect(actor.y).toBeCloseTo(y);
+});
