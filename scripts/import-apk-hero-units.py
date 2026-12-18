@@ -30,6 +30,7 @@ tracks = {
     "musketeer": ("musketeer", "idle", "walk", "attack01"),
     "tombstone": ("tombstone", "idle", "idle", "idle"),
     "valkyrie": ("valkyrie", "idle", "walk", "attack"),
+    "valkyrie-whirlwind": ("valkyrie", "idle", "run", "ability_attack"),
     "wizard": ("wizard", "basic_idle", "walk", "attack"),
     "knight-shield": ("knight", "idle", "walk", "attack1"),
     "wizard-flying": ("wizard", "idle_flying", "walk_flying", "attack_flying"),

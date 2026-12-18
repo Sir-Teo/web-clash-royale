@@ -2051,7 +2051,7 @@ function updateAbilities() {
     const id = unit.hero ?? unit.card;
     if (unit.team !== "blue" || unit.hp <= 0 || unit.clone || ready.has(id) ||
         !(isChampion(id) || (unit.hero && isHero(id))) ||
-        (unit.abilityUses ?? 0) >= (isHero(id) ? heroes[id].charges : abilityCharges(id))) continue;
+        unit.whirlwindPaidAt === undefined && (unit.abilityUses ?? 0) >= (isHero(id) ? heroes[id].charges : abilityCharges(id))) continue;
     const definition = isHero(id) ? heroes[id] : abilities[id];
     ready.add(id);
     let button = abilityBar.querySelector<HTMLButtonElement>(`[data-ability="${id}"]`);
@@ -2080,10 +2080,12 @@ function updateAbilities() {
     const remaining = id === "boss-bandit" ? abilityCharges(id) - (actor?.abilityUses ?? unit.abilityUses ?? 0) : 0;
     const boost = id === "mini-pekka" ? battle.breakfastBoost(actor ?? unit) : 0;
     const seconds = actor?.banner ? Math.ceil(actor.bannerUntil! - battle.time) : 0;
-    if (seconds) setAttribute(button, "data-charges", seconds + "s");
+    const pending = !actor && unit.whirlwindPaidAt !== undefined;
+    if (pending) setAttribute(button, "data-charges", "…");
+    else if (seconds) setAttribute(button, "data-charges", seconds + "s");
     else if (boost || remaining) setAttribute(button, "data-charges", boost ? "+" + boost : String(remaining));
     else button.removeAttribute("data-charges");
-    const hint = seconds ? `, ${seconds} seconds left` : boost ? `, +${boost} ${boost === 1 ? "level" : "levels"}` : towerInRange ? ", Crown Tower in range" :
+    const hint = pending ? ", waiting for a ground target" : seconds ? `, ${seconds} seconds left` : boost ? `, +${boost} ${boost === 1 ? "level" : "levels"}` : towerInRange ? ", Crown Tower in range" :
       remaining ? `, ${remaining} ${remaining===1 ? "use" : "uses"} left` : "";
     setAttribute(button, "aria-label", button.title + hint);
     button.disabled = paused || !actor || battle.players.blue.elixir < definition.cost;
@@ -6835,6 +6837,7 @@ Object.defineProperty(window, "__arena", {
         deployFilter: arena.deployFilterState,
         coldFilter: arena.coldFilterState,
         coldStructures: arena.coldStructureState,
+        snowstormAreas: arena.snowstormAreaState,
         freezeAreas: arena.freezeAreaState,
         rageAreas: arena.rageAreaState,
         rageFilter: arena.rageFilterState,

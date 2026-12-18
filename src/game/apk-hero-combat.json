@@ -169,6 +169,38 @@
     "Hitpoints": 104,
     "LifeTime": 5000
   },
+  "spinChain": {
+    "ChainCount": 24
+  },
+  "spinCharge": {
+    "SpeedMultiplier": 200
+  },
+  "spinClock": {
+    "DefaultValue": 3500
+  },
+  "spinDamage": {
+    "BaseDamage": 38,
+    "TowerDamage": 19
+  },
+  "spinDefense": {
+    "DamageReduction": 15
+  },
+  "spinMove": {
+    "SpeedMultiplier": 250
+  },
+  "spinPulse": {
+    "Interval": 250
+  },
+  "spinRange": {
+    "CheckOrigin": true,
+    "Radius": 5500
+  },
+  "spinRecovery": {
+    "SpawnTime": 400
+  },
+  "spinStart": {
+    "delay": 50
+  },
   "storm": {
     "HitSpeed": 1500,
     "LifeDuration": 3000,
@@ -242,5 +274,9 @@
   },
   "warp": {
     "Damage": 165
+  },
+  "whirlwind": {
+    "LifeDuration": 350,
+    "Radius": 2500
   }
 }

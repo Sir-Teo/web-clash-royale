@@ -291,3 +291,63 @@ it("projects both Snowstorm hits and retains the old replay pulse", () => {
   expect(victim.hp).toBe(victim.maxHp-84);
   expect(old.b.areas).toHaveLength(0);
 });
+
+it("refunds Wild Whirlwind once if Valkyrie dies while seeking an active ground target", () => {
+  const {b,actor} = deploy("valkyrie");
+  b.players.blue.elixir = 6;
+  b["spawn"]("mega-minion","red",actor.x,actor.y-2,false,0);
+  const inactive = b["spawn"]("knight","red",actor.x,actor.y-2,false,0);
+  inactive.active = false;
+  expect(b.activateAbility("blue","valkyrie").ok).toBe(true);
+  expect(b.players.blue.elixir).toBe(3);
+  expect(b.activateAbility("blue","valkyrie").ok).toBe(false);
+  for(let i=0;i<6;i++) b.step();
+  expect(actor.spinTicks).toBeUndefined();
+  const balance = b.players.blue.elixir;
+  b["hurt"](actor,10000);
+  b["hurt"](actor,10000);
+  expect(b.players.blue.elixir).toBeCloseTo(balance+3);
+});
+
+it("runs into range before spinning, applies resistance on delivery and consumes the payment", () => {
+  const {b,actor} = deploy("valkyrie");
+  const target = b["spawn"]("knight","red",actor.x,actor.y-5.6,false,0);
+  target.speed=0;
+  b.players.blue.elixir = 5;
+  b.activateAbility("blue","valkyrie");
+  expect(actor.whirlwindPaidAt).toBe(b.tick);
+  b["hurt"](actor,100);
+  expect(actor.hp).toBe(actor.maxHp-100);
+  const start = actor.y;
+  for(let i=0;i<6;i++) b.step();
+  expect(actor.spinTicks).toBeGreaterThan(0);
+  expect(start-actor.y).toBeLessThan(1);
+  expect(target.hp).toBe(target.maxHp);
+  b["hurt"](actor,100);
+  expect(actor.hp).toBe(actor.maxHp-185);
+  const balance=b.players.blue.elixir;
+  b["hurt"](actor,10000);
+  expect(b.players.blue.elixir).toBe(balance);
+});
+
+it("lands fourteen ground hits with separate Crown Tower damage then recovers for 400 ms", () => {
+  const {b,actor,cast} = deploy("valkyrie");
+  actor.speed=0;
+  for (const e of b.entities) if (e.kind==="tower") e.cooldown=100;
+  const tower=b.entities.find(e=>e.kind==="tower" && !e.king && e.team==="red")!;
+  Object.assign(tower,{x:actor.x,y:actor.y-2,cooldown:100});
+  const ground=b["spawn"]("giant","red",actor.x+2,actor.y,false,0);
+  const air=b["spawn"]("mega-minion","red",actor.x+2,actor.y,false,0);
+  ground.speed=air.speed=0;
+  air.cooldown=100;
+  cast();
+  for (let i=0;i<105;i++) b.step();
+  expect(air.hp).toBe(air.maxHp);
+  expect(ground.hp).toBe(ground.maxHp-14*97);
+  expect(tower.hp).toBe(tower.maxHp-14*48);
+  b.step();
+  expect(actor.spinTicks).toBeUndefined();
+  expect(actor.castUntil).toBe(b.tick+12);
+  b["hurt"](actor,100);
+  expect(actor.hp).toBe(actor.maxHp-100);
+});

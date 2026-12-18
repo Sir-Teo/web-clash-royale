@@ -1,4 +1,4 @@
-import { STORM_RULES, ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
+import { WHIRLWIND_RULES, STORM_RULES, ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
 import { copyLevel } from "../game/mirror";
 import { levelAmount } from "../game/battle-levels";
 import { CARD_MAP, type CardId } from "../game/cards";
@@ -20,6 +20,7 @@ const heroValues: Partial<Record<Hero, Values>> = {
   musketeer: [["Turret hitpoints", stats.turret.Hitpoints], ["Turret damage", stats.shot.Damage]],
   balloon: [["Cadet hitpoints", stats.cadet.Hitpoints], ["Landing damage", stats.landing.BaseDamage]],
   "dark-prince": [["Rhino hitpoints", stats.rhino.Hitpoints], ["Rhino damage", stats.rhino.Damage]],
+  valkyrie: [["Damage per spin", stats.spinDamage.BaseDamage], ["Tower damage per spin", stats.spinDamage.TowerDamage]],
   "ice-golem": [["Damage per hit", stats.stormDamage.BaseDamage], ["Tower damage per hit", stats.stormDamage.TowerDamage]],
   "ice-wizard": [["Snowman hitpoints", stats.snowman.Hitpoints], ["Freeze damage", stats.freeze.BaseDamage]],
   "magic-archer": [["Decoy hitpoints", stats.decoy.Hitpoints], ["Damage per arrow", stats.triple.Damage]],
@@ -34,6 +35,7 @@ function heroAmounts(id: Hero): Values {
 }
 
 export function heroDetails(id: Hero, version: number = CURRENT_RULES) {
+  if (id === "valkyrie" && version < WHIRLWIND_RULES) return [];
   if (id === "ice-golem" && version < STORM_RULES) return [];
   if (id === "magic-archer" && version < ARCHER_HERO_RULES)
     return ["Decoy hitpoints · " + Math.floor(stats.decoy.Hitpoints*256/100)];
@@ -58,6 +60,12 @@ export function heroDetails(id: Hero, version: number = CURRENT_RULES) {
   };
   const clock = clocks[id];
   const rows = heroAmounts(id).map(([label, amount]) => label + " · " + amount);
+  if (id === "valkyrie") rows.push(
+    `Wild Whirlwind · ${stats.spinClock.DefaultValue/1000} s · ${stats.whirlwind.Radius/1000} tiles`,
+    `Target range · ${stats.spinRange.Radius/1000} tiles`,
+    `Hit interval · ${stats.spinPulse.Interval/1000} s`,
+    `Damage reduction · ${stats.spinDefense.DamageReduction}%`,
+    "Elixir refunded if defeated before finding a target");
   if (id === "ice-golem") rows.push(
     `Snowstorm · ${stats.storm.LifeDuration/1000} s · ${stats.storm.Radius/1000} tiles`,
     `Hit interval · ${stats.storm.HitSpeed/1000} s`,

@@ -259,6 +259,20 @@
     "data": "a8723af802efaec81ed2cf6cd293de6a795ff9dbaf339c382f89f9f667765933",
     "atlas": "dcff250a9b8028bcdd82943ccce3ea3eef6c56c014fce8ab6602c7ea1e880326"
   },
+  "hero-valkyrie-whirlwind": {
+    "inputs": {
+      "sc3d/characters/hero/hero_valkyrie/model/hero_valkyrie_lod1_rig.glb": "07c4d81d435213aefef6c0f9770f88a37a20eda00f249326a7ab06f6e92eafba",
+      "sc3d/characters/hero/hero_valkyrie/animation/hero_valkyrie_idle.glb": "d9ada982a1c79d86b6fac4b57f1ef64832810bfa89598f84e194dd874654b2c4",
+      "sc3d/characters/hero/hero_valkyrie/animation/hero_valkyrie_run.glb": "7571d15c6da5be2b2ec3cbf167a24da6e0b33ed59312cfdcfa812026287cbc97",
+      "sc3d/characters/hero/hero_valkyrie/animation/hero_valkyrie_ability_attack.glb": "ef0d0f1eec9c0ddb4e207c6bcaba4628c147003187820b6bcde2aa86fa5b7948",
+      "sc3d/characters/hero/hero_valkyrie/material/hero_valkyrie_lod1_main_diff.sctx": "e2b1825178841838e3b113da07574d9052f423ae8cf08413f443deed27aad70a",
+      "sc3d/characters/hero/hero_valkyrie/material/hero_valkyrie_lod1_main_spec.sctx": "9b6837fcabb91306d444311060bc6eec344c5569e956cab463679b6425c3c898",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_pupil_diff.sctx": "515c1aea9c96808d3215946098fa0d231e67ddf51b86becf3a9bbb41cb1e589c",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_spec.sctx": "e0226a9eb2771ca49452c90f011020a1ce790182931068e919998e3152a45714"
+    },
+    "data": "d28e664073fefee1e9e98a6d689331d037660c1a159d7467129398683d7487da",
+    "atlas": "186bb85443767858e4f4b45edf7e0f638cb963dea300a9606a928c328b348824"
+  },
   "hero-wizard": {
     "inputs": {
       "sc3d/characters/hero/hero_wizard/model/hero_wizard_lod1_rig.glb": "02313f7678ddf3e175cbb058a082afd23ff7b26ae0d7fba082037c2d90f13cf9",

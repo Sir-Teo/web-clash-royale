@@ -1,0 +1,35 @@
+import { test, expect } from "@playwright/test";
+import { waitForOpening } from "./battle-ready";
+
+for (const hero of ["ice-golem","valkyrie"]) {
+  test(`${hero} shows its active Hero effect and returns to normal`, async ({page})=>{
+    await page.addInitScript((hero)=>{
+      localStorage.setItem("browser-royale.profile.v1",JSON.stringify({
+        version:1, seenTutorial:true, sound:false, music:false, hero,
+        deck:[hero,"archers","giant","musketeer","mini-pekka","fireball","arrows","goblins"],
+      }));
+    },hero);
+    await page.goto("/");
+    await page.evaluate(()=>{ Math.random=()=>0; });
+    await page.locator("#battle-button").click();
+    await waitForOpening(page);
+    await page.locator(`#hand [data-native-card="${hero}"]`).click();
+    const point=await page.evaluate(()=>(window as any).__arena.project(4,23));
+    await page.mouse.click(point.x,point.y);
+    const button=page.locator(`[data-ability="${hero}"]`);
+    await expect(button).toBeEnabled({timeout:15000});
+    await button.click();
+    if (hero==="ice-golem") {
+      const scale=()=>page.evaluate(()=>(window as any).__arena.state.snowstormAreas[0]?.scale);
+      await expect.poll(scale,{intervals:[80]}).toBeCloseTo(4/3);
+      await expect.poll(scale,{timeout:10000}).toBeUndefined();
+    } else {
+      await expect(button).toBeDisabled();
+      await expect(button).toHaveAttribute("aria-label",/waiting for a ground target/);
+      const atlas=()=>page.evaluate(()=>(window as any).__arena.state.matchArt.heroUnits[0]?.atlas);
+      await expect.poll(atlas).toBe("hero-valkyrie-whirlwind-0.webp");
+      await expect(button).toHaveCount(0,{timeout:15000});
+      await expect.poll(atlas,{timeout:12000}).toBe("hero-valkyrie-0.webp");
+    }
+  });
+}

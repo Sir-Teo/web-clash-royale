@@ -68,7 +68,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -173,6 +173,9 @@ export interface Entity extends Point {
   heroUntil?: number;
   siege?: { start: number; ready: number; range: number; sight?: number; interval: number; speed: number };
   heroPulse?: number;
+  whirlwindPaidAt?: number;
+  spinTicks?: number;
+  spinStops?: number;
   heroQueen?: number;
   heroMount?: true;
   // Summons can share Hero art without inheriting the caster's ability.
@@ -1845,6 +1848,11 @@ export class Battle {
         }
         // Older replays share the original fixed pulse loop with Valkyrie.
       case "valkyrie":
+        if (this.rulesVersion >= WHIRLWIND_RULES) {
+          a.whirlwindPaidAt = this.tick;
+          this.acquireWhirlwind(a);
+          break;
+        }
         a.heroPulse = now;
         a.heroUntil = now+3;
         break;
@@ -4925,6 +4933,12 @@ export class Battle {
         resetMovement(e);
         continue;
       }
+      if (e.whirlwindPaidAt !== undefined || e.spinTicks !== undefined) {
+        if (this.tickWhirlwind(e)) {
+          this.syncStepPosition(e,entityIdx);
+          continue;
+        }
+      }
       if (e.chain && this.tickChain(e)) {
         this.syncStepPosition(e,entityIdx);
         continue;
@@ -6444,6 +6458,9 @@ export class Battle {
   private moveToward(e: Entity, target: Entity) {
     if (e.siege || (this.lesson && this.instruction?.hold)) return;
     let multiplier = e.snaredUntil && e.snaredUntil > this.time ? 0.3 : 1;
+    if (e.spinTicks !== undefined) multiplier *= 1 + heroStats.spinMove.SpeedMultiplier / 100;
+    else if (e.whirlwindPaidAt !== undefined && (this.tick-e.whirlwindPaidAt)*STEP*1000 >= heroStats.spinStart.delay)
+      multiplier *= 1 + heroStats.spinCharge.SpeedMultiplier / 100;
     if (e.chain && !e.chain.visited.length) multiplier *= 1 + interaction.golden.speed / 100;
     if ((e.frenzyUntil ?? 0) > this.time) multiplier *= evo.movement / 100;
     if ((e.quakeUntil ?? 0) > this.time) multiplier *= 1 + interaction.earthquake / 100;
@@ -6572,6 +6589,63 @@ export class Battle {
   }
   // The charge waits for a target. Reacquire after each landing, since targets
   // can die, move, cloak or become airborne while a dash is in progress.
+  private acquireWhirlwind(e: Entity) {
+    const radius = heroStats.spinRange.Radius / 1000;
+    let nearest: Entity | undefined;
+    let best = radius;
+    for (const v of this.entities) {
+      if (!v.active || v.dash || v.jumpGoal || v.air || !this.validTarget(e,v)) continue;
+      const gap = dist(e,v);
+      if (gap < best || (gap === best && (!nearest || v.id < nearest.id))) {
+        best = gap;
+        nearest = v;
+      }
+    }
+    if (nearest && e.whirlwindPaidAt !== undefined) {
+      this.cancelAttack(e);
+      e.whirlwindPaidAt = undefined;
+      e.spinTicks = e.spinStops = 0;
+    }
+    return nearest;
+  }
+
+  private tickWhirlwind(e: Entity) {
+    const target = this.acquireWhirlwind(e);
+    if (e.spinTicks === undefined) return false;
+    const { spinClock, spinPulse, spinDamage, spinRecovery, spinChain, whirlwind } = heroStats;
+    const ms = e.spinTicks * STEP * 1000 + 1e-6;
+    if (ms >= spinClock.DefaultValue || e.spinStops! >= spinChain.ChainCount) {
+      e.spinTicks = e.spinStops = undefined;
+      e.target = null;
+      e.castUntil = this.tick + Math.ceil(spinRecovery.SpawnTime / (STEP*1000));
+      resetMovement(e);
+      return true;
+    }
+    e.spinTicks++;
+    if (Math.floor(ms / spinPulse.Interval) > Math.floor((ms-STEP*1000) / spinPulse.Interval)) {
+      const limit = this.entities.length;
+      for (let i=0; i<limit; i++) {
+        const victim = this.entities[i];
+        if (victim.team === e.team || victim.hp <= 0 || victim.air || victim.dash || victim.banner ||
+            this.isHidden(victim) || dist(e,victim) > whirlwind.Radius/1000 + victim.radius) continue;
+        const base = victim.kind === "tower" ? spinDamage.TowerDamage : spinDamage.BaseDamage;
+        const damage = this.heroStat(e.team,"valkyrie",base);
+        this.hitFrom(e,victim,damage);
+        this.emit("hit",e.team,victim.x,victim.y,e.card,damage);
+      }
+      if (e.hp <= 0) return true;
+    }
+    if (target && target.hp > 0 && dist(e,target) > e.radius + target.radius + 0.05) {
+      e.target = target.id;
+      this.moveToward(e,target);
+    } else {
+      if (target && e.target === target.id) e.spinStops!++;
+      e.target = null;
+      resetMovement(e);
+    }
+    return true;
+  }
+
   private tickChain(e:Entity) {
     const chain=e.chain!, cfg=interaction.golden;
     if(this.tick<chain.ready)return true;
@@ -6723,6 +6797,8 @@ export class Battle {
     }
     if (!decay && !e.pendingAttack && e.fortifyAt !== undefined && e.fortifyAt <= this.time)
       amount = Math.ceil(amount * (100 - evo.reduction) / 100);
+    if (!decay && e.spinTicks !== undefined)
+      amount = Math.ceil(amount * (100 - heroStats.spinDefense.DamageReduction) / 100);
     if (!decay && (e.protectedUntil ?? 0) > this.time) amount = Math.ceil(amount * 0.35);
     if (source && !decay && this.mastery) this.mastery.hit(e,amount,source,this.time);
     if (e.shield && !decay) {
@@ -6782,6 +6858,11 @@ export class Battle {
     if (e.hp > 0) return;
     e.hp = 0;
     this.markStepEntityDead(e);
+    if (e.whirlwindPaidAt !== undefined) {
+      const player = this.players[e.team];
+      player.elixir = Math.min(MAX_ELIXIR, player.elixir + heroes.valkyrie.cost);
+      e.whirlwindPaidAt = undefined;
+    }
     if (e.hero === "ice-golem") {
       for (const field of this.areas) if (field.storm?.owner === e.id) {
         field.x = e.x;

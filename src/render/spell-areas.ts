@@ -28,7 +28,7 @@ export class NativeSpellAreas {
       team: visual.team,
       card: visual.card,
       frame: visual.frame,
-      ...(visual.card === "graveyard" ? { scale: visual.radius.mesh.scale.x } : {}),
+      ...(visual.card === "graveyard" || visual.card === "ice-golem" ? { scale: visual.radius.mesh.scale.x } : {}),
     }));
   }
 

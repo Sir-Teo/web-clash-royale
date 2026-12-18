@@ -11,6 +11,16 @@ from lib.apk import ROOT, require, run
 # Explicit fields avoid treating display tags, dummy characters or inactive
 # attack sequences as the combat values for an ability.
 combat = {
+    "whirlwind": ("AEO.ValkyrieHero_AEO", "Radius LifeDuration"),
+    "spinDamage": ("AEO.ValkyrieHero_AEO.Damage", "BaseDamage TowerDamage"),
+    "spinClock": ("VARIABLE.ValkyrieHero_Max_SpinDuration", "DefaultValue"),
+    "spinPulse": ("ACTION.ValkyrieHero_Spawn_AEO_Interval", "Interval"),
+    "spinDefense": ("BUFF.ValkyrieHero_Damage_Reduction_Buff", "DamageReduction"),
+    "spinCharge": ("BUFF.ValkyrieHero_Charge", "SpeedMultiplier"),
+    "spinMove": ("BUFF.ValkyrieHero_AttackChain", "SpeedMultiplier"),
+    "spinRange": ("SHAPE.ValkyrieHero_Charge_Shape", "Radius CheckOrigin"),
+    "spinChain": ("ACTION.ValkyrieHero_Execute_Charge", "ChainCount"),
+    "spinRecovery": ("ACTION.ValkyrieHero_Apply_Forbid_Attack_After_Whirlwind", "SpawnTime"),
     "storm": ("AEO.IceGolemiteHero_Damage_AEO", "LifeDuration HitSpeed Radius StayAfterParentDies"),
     "stormChill": ("AEO.IceGolemiteHero_Slow_AEO", "LifeDuration HitSpeed StayAfterParentDies"),
     "stormDamage": ("DAMAGE_TYPE.IceGolemiteHero_AEO_Damage", "BaseDamage TowerDamage"),
@@ -88,6 +98,11 @@ def extract(pack):
         require((w,h) == (197,250), "Unexpected Hero card dimensions")
         files["public/assets/ui/cards/portrait-hero-"+key+".webp"] = face
         unit = read(path.replace("_spell.toml",".toml"))
+        if key == "valkyrie":
+            require("RefundUntilDelivered=true" in unit and "WaitForTarget=true" in unit
+                    and "GroundCharacterTargetsNoInactive" in unit and "ValkyrieHero_SpinDuration + 250" in unit,
+                    "Review Wild Whirlwind actions")
+            stats["spinStart"] = dict(delay=int(re.search(r"SubActionsDelay=\[0,0,(\d+),0,50\]",unit)[1]))
         if key == "ice-golem":
             times = re.findall(r"\[\[ACTION.IceGolemiteHero_Select_Slow_Buff.SubActions\]\][^[]+?SpawnTime=(\d+)",unit)
             require(len(times)==4 and len(set(times))==1 and unit.count("FollowBehaviour='FollowParent'")==2
@@ -161,7 +176,7 @@ def extract(pack):
         heroes[key] = dict(name=texts[fields["TID"]], description=texts[fields["TID_INFO"]],
                            cost=int(fields["ManaCost"]), cast=int(fields["CastTime"]),
                            trigger=int(fields["TriggerDelay"]), charges=int(fields["MaxCharges"]))
-    expected = combat.keys() | {"siegeAttack","breakfast","banner","magicArrow","stormSlow"}
+    expected = combat.keys() | {"siegeAttack","breakfast","banner","magicArrow","stormSlow","spinStart"}
     require(stats.keys() == expected, "Missing Hero combat section: "+str(expected-stats.keys()))
     files["src/game/apk-hero-combat.json"] = json.dumps(stats, indent=2, sort_keys=True)+"\n"
     require(len(heroes)==18,"Hero spell count changed")

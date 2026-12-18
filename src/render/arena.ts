@@ -1633,6 +1633,9 @@ export class Arena {
       });
     return parts;
   }
+  get snowstormAreaState() {
+    return this.spellAreas.state.filter((area) => area.card === "ice-golem");
+  }
   get freezeAreaState() {
     return this.spellAreas.state.filter((area) => area.card === "freeze");
   }

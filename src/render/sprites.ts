@@ -33,6 +33,7 @@ export type TowerSprite = `tower-${import("../game/tower-troops").TowerTroop}`;
 type EvolutionSprite = `evo-${CardId}` | "evo-wizard-shield" | "evo-skeleton-army-shield";
 export const heroVariants = {
   balloon: ["balloon-skydiver"],
+  valkyrie: ["valkyrie-whirlwind"],
   bowler: ["bowler-siege"],
   "magic-archer": ["magic-archer-decoy"],
   berserker: ["berserker-bear"],
@@ -297,7 +298,7 @@ export interface AnimatedSprite {
 }
 export type SpriteState = Pick<
   Entity,
-  "id" | "card" | "team" | "x" | "y" | "attack" | "interval" | "move" | "chargeDistance" | "deploy" | "dash" | "dashCharge" | "squadSlot" | "melee" | "siege" | "heroAppearance" | "decoyHitAt"
+  "id" | "card" | "team" | "x" | "y" | "attack" | "interval" | "move" | "chargeDistance" | "deploy" | "dash" | "dashCharge" | "squadSlot" | "melee" | "siege" | "spinTicks" | "heroAppearance" | "decoyHitAt"
 > & { animationTime?: number };
 const heights: Partial<Record<SpriteId, number>> = {
   ...extraHeights,
@@ -362,6 +363,7 @@ export const SPRITE_IDS = Object.keys(heights) as readonly SpriteId[];
 // Keep optional form assets out of the eager base roster. Scale against
 // the corresponding troop, including aliases used by squad deployments.
 const variantHeight: Record<Variant, number> = {
+  "valkyrie-whirlwind": heights.valkyrie!,
   "bowler-siege": heights.bowler!,
   "magic-archer-decoy": heights["magic-archer"]!,
   "balloon-skydiver": 1.55, "berserker-bear": 2.1,
@@ -376,6 +378,7 @@ for (const id of Object.keys(variantHeight) as Variant[])
   heights[`hero-${id}`] = variantHeight[id];
 
 export function heroSprite(e: Entity): HeroSprite | undefined {
+  if (e.spinTicks !== undefined || e.whirlwindPaidAt !== undefined) return "hero-valkyrie-whirlwind";
   if (e.siege) return "hero-bowler-siege";
   if (e.heroAppearance) return `hero-${e.heroAppearance}`;
   if (e.heroMount) return "hero-dark-prince-rhino";
@@ -1035,7 +1038,11 @@ export class SpriteLibrary {
     const dummy = e.heroAppearance === "magic-archer-decoy";
     const deploying = dummy && e.deploy > 0;
     const reacting = dummy && e.decoyHitAt !== undefined && time - e.decoyHitAt < 1;
-    if (casting || deploying) {
+    const spinning = e.spinTicks !== undefined;
+    if (spinning) {
+      kind = "attack";
+      kindIdx = 2;
+    } else if (casting || deploying) {
       kind = "run";
       kindIdx = 1;
     } else if (reacting) {
@@ -1084,7 +1091,7 @@ export class SpriteLibrary {
       sprite.cachedClip = clip;
       sprite.cachedClipKey = clipKey;
     }
-    const elapsed = deploying ? 1 - e.deploy : reacting ? time - e.decoyHitAt! : casting ? time - e.siege!.start :
+    const elapsed = spinning ? e.spinTicks! / 30 : deploying ? 1 - e.deploy : reacting ? time - e.decoyHitAt! : casting ? time - e.siege!.start :
       kindIdx === 6
         ? e.dash!.elapsed
         : kindIdx === 5
@@ -1094,7 +1101,7 @@ export class SpriteLibrary {
             : kindIdx === 3
               ? attackAge - 1
               : (e.animationTime ?? time) + e.id * 0.13;
-    const isOneShot = deploying || casting || kindIdx === 2 || kindIdx === 3 || kindIdx === 5 || kindIdx === 6;
+    const isOneShot = deploying || casting || (kindIdx === 2 && !spinning) || kindIdx === 3 || kindIdx === 5 || kindIdx === 6;
     const clipFrames = clip.frames;
     const clipLen = clipFrames.length;
     let fps = clip.fps;
