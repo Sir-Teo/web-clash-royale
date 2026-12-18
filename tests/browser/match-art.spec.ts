@@ -1,16 +1,18 @@
+import { soloOpponent } from "../../src/game/opponents";
 import { waitForOpening } from "./battle-ready";
 import { expect, test } from "@playwright/test";
 import { waitForMatchArt } from "./native-assets";
 
 test.use({ serviceWorkers: "block" });
 
-test("a cold lobby fetches just the starter deck and towers, then expands for the opponent", async ({ page }) => {
+test("a cold lobby fetches just the towers, then streams both decks for combat", async ({ page }) => {
   const requests: string[] = [];
   page.on("request", req => {
     const file = new URL(req.url()).pathname.split("/assets/").at(-1)!;
     if (/^(animations|buildings|effects)\//.test(file)) requests.push(file);
   });
   await page.addInitScript(() => {
+    localStorage.removeItem("browser-royale.artwork");
     localStorage.setItem("browser-royale.profile.v1", JSON.stringify({
       version: 1, sound: false, music: false, seenTutorial: true,
     }));
@@ -23,14 +25,18 @@ test("a cold lobby fetches just the starter deck and towers, then expands for th
     "animations/knight.json", "animations/mini-pekka.json", "animations/musketeer.json",
     "animations/tower-princess.json", "buildings/king.json",
   ];
-  expect(bodies()).toEqual(starter);
-  expect(requests.filter(file => /^(animations|buildings)\//.test(file))).toHaveLength(16);
+  expect(bodies()).toEqual(["animations/tower-princess.json", "buildings/king.json"]);
+  expect(requests.filter(file => /^(animations|buildings)\//.test(file))).toHaveLength(4);
   // Cold launches choose the seed after the opponent module finishes loading.
+  // Exercise the shared Sparky atlas even when the opponent pool grows.
+  const seed = Array.from({length: 1024}, (_, i) => i + 1)
+    .find(n => soloOpponent(n, "classic").name === "Spark Commander")!;
+  expect(seed).toBeDefined();
   const random = await page.evaluateHandle(() => Math.random);
   try {
-    await page.evaluate(() => { Math.random = () => 42 / 2147483646; });
+    await page.evaluate(n => { Math.random = () => (n - 0.5) / 2147483646; }, seed);
     await page.locator("#battle-button").click();
-    await expect.poll(() => page.evaluate(() => (window as any).__arena.state.seed)).toBe(43);
+    await expect.poll(() => page.evaluate(() => (window as any).__arena.state.seed)).toBe(seed);
   } finally {
     await page.evaluate(original => { Math.random = original; }, random);
     await random.dispose();
