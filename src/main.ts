@@ -1,7 +1,7 @@
 import modeTitles from "./ui/apk-mode-titles.json";
 import resultText from "./ui/apk-result-text.json";
 import { lessons, lessonOptions } from "./game/training";
-import {Draft,formats,type Format} from "./game/draft";
+import {classicDeckName,Draft,formats,type Format} from "./game/draft";
 import { HERO_COMBAT_RULES, SURGE_RULES } from "./game/match-pacing";
 import { playChestOpening } from "./ui/chest-opening";
 import { collectionStats, upgradeStats, heroDetails } from "./ui/upgrade-stats";
@@ -3968,7 +3968,7 @@ function showBattleDeck(back: () => void) {
       panel.className = "match-deck-panel";
       panel.dataset.side = side;
       panel.ariaLabel = opponent ? "Opponent starting practice deck" : "Your starting battle deck";
-      panel.innerHTML = `<div class="match-deck-heading"><h3>${esc(opponent ? opponentName : battlePlayerName)}</h3><span><i class="tiny-drop"></i> ${deckAverageCostLabel(deck)} average</span></div>
+      panel.innerHTML = `<div class="match-deck-heading"><div><h3>${esc(opponent ? opponentName : battlePlayerName)}</h3>${classicTitle(practiceMatch?.format, deck)}</div><span><i class="tiny-drop"></i> ${deckAverageCostLabel(deck)} average</span></div>
         <div class="match-deck-grid">${cards.map(({ id, form, level }, index) =>
           cardHTML(id, `data-battle-card="${index}"`, "", CURRENT_RULES, form, level)).join("")}</div>
         <div>${deckTowerHTML(recordedTower(battle, side))}${deckCompositionHTML(deck)}</div>`;
@@ -5364,6 +5364,11 @@ function changePracticeMatchup(practice: PracticeOpponent) {
   showPracticeOpponents();
 }
 const draftIcons = { draft: "draft", picks: "picks", classic: "decks" } as const;
+function classicTitle(format: Format | undefined, deck: readonly CardId[]) {
+  const name = format === "classic" && classicDeckName(deck);
+  return name ? `<strong class="classic-deck-name">${esc(name)}</strong>` : "";
+}
+
 function showDraft(format: Format, back: () => void) {
   const pair = format === "draft";
   const title = modeTitles[draftIcons[format]];
@@ -5395,6 +5400,7 @@ function showDraft(format: Format, back: () => void) {
   function deckHTML(side: string, cards: CardId[]) {
     const average = cards.length ? `<span><i class="tiny-drop"></i> ${deckAverageCostLabel(cards)} avg</span>` : "";
     return `<section class="draft-side"><h3>${side} · ${cards.length}/8 ${average}</h3>
+      ${classicTitle(format, cards)}
       <div>${cards.map(id => cardHTML(id, 'data-drafted="' + id + '" aria-haspopup="dialog"')).join("")}</div>
       ${cards.length ? deckCompositionHTML(cards) : "<p>No cards yet</p>"}</section>`;
   }

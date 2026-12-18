@@ -10,6 +10,16 @@ export const formats = {
 };
 export const classicDecks = Object.values(data.classic) as CardId[][];
 
+const classicNames = new Map(
+  Object.entries(data.classic).map(([key, deck]) => [
+    deck.join(","), data.classicNames[key as keyof typeof data.classicNames],
+  ]),
+);
+
+export function classicDeckName(deck: readonly CardId[]) {
+  return classicNames.get(deck.join(","));
+}
+
 export function draftPool(format: "draft" | "picks", seed: number) {
   const random = (n: number) => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;

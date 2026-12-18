@@ -7,12 +7,16 @@ from lib.apk import ROOT, run, require
 
 
 def extract(pack):
-    def groups(name):
-        data = pack.read("csv_logic/"+name+".csv")
+    def read(path):
+        data = pack.read(path)
         source = lzma.decompress(data[:9]+bytes(4)+data[9:], format=lzma.FORMAT_ALONE,
                                  memlimit=64 << 20).decode("utf-8-sig")
         rows = csv.DictReader(io.StringIO(source))
         next(rows)
+        return rows
+
+    def groups(name):
+        rows = read("csv_logic/"+name+".csv")
         out = {}
         for row in rows:
             if row["Name"]:
@@ -32,13 +36,18 @@ def extract(pack):
     def spells(rows):
         return [ids[r["Spells"]] for r in rows if r["Spells"] in ids]
     pools = {key:list(dict.fromkeys(spells(sets[key]))) for key in required+optional+list(quotas)}
-    classic = {key[14:]:spells(rows) for key,rows in groups("predefined_decks").items()
+    predefined = groups("predefined_decks")
+    classic = {key[14:]:spells(rows) for key,rows in predefined.items()
                if key.startswith("Blind_Classic_") and len(set(spells(rows)))==len(spells(rows))==8}
+    texts = {row["Name"]:row["EN"] for row in read("csv_client/texts.csv")}
+    names = {key:texts[predefined["Blind_Classic_"+key][0]["TID"]] for key in classic}
+    require(all(names.values()) and len(set(map(tuple,classic.values())))==len(names),
+            "Missing or ambiguous Classic deck title")
     require(len(required)==5 and len(optional)==4 and sum(quotas.values())==36 and len(classic)>=2,
             "Unexpected draft definitions")
     require(all(len(pool)>=quotas.get(key,2) for key,pool in pools.items()),"Insufficient choices")
     return {"src/game/apk-drafts.json":json.dumps(dict(required=required,optional=optional,quotas=quotas,
-            pools=pools,classic=classic),indent=2)+"\n"}
+            pools=pools,classic=classic,classicNames=names),indent=2)+"\n"}
 
 
 if __name__ == "__main__":

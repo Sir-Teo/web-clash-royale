@@ -1,7 +1,16 @@
 import { it, expect } from "vitest";
-import { Draft, classicDecks } from "../src/game/draft";
+import { Draft, classicDecks, classicDeckName } from "../src/game/draft";
 import { validDeck } from "../src/game/playable-cards";
 import { Battle } from "../src/game/engine";
+it("identifies each of the 33 ordered Classic decks by its English title", () => {
+  const names = classicDecks.map(classicDeckName);
+  expect(names).toHaveLength(33);
+  expect(names.every(Boolean)).toBe(true);
+  expect(new Set(names).size).toBe(33);
+  expect(names.slice(0, 4)).toEqual(["Girl Firepower", "Giant Muskets", "Golem Beatdown", "P.E.K.K.A Ram"]);
+  expect(classicDeckName([])).toBeUndefined();
+});
+
 it.each(["draft", "picks", "classic"] as const)(
   "deals and starts reproducible %s battles",
   (format) => {

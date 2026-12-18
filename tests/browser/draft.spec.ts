@@ -41,6 +41,14 @@ for (const format of ["draft", "picks", "classic"])
       return art ? art.getBoundingClientRect().width > 0 : (el.querySelector("img")?.naturalWidth ?? 0) > 0;
     }))).toBe(true);
     const deck = await dealt.evaluateAll(nodes => nodes.map(n => n.getAttribute("data-drafted")));
+    const titles = await page.locator(".draft-side .classic-deck-name").allTextContents();
+    expect(new Set(titles).size).toBe(format === "classic" ? 2 : 0);
+    if (format === "classic") {
+      const original = page.viewportSize()!;
+      await page.setViewportSize({width:568,height:320});
+      for (const card of await dealt.all()) await expect(card).toBeInViewport({ratio:1});
+      await page.setViewportSize(original);
+    }
     await dealt.last().click();
     await expect(page.locator("#card-back")).toHaveText("Back to draft");
     await page.locator("#card-back").click();
@@ -50,6 +58,15 @@ for (const format of ["draft", "picks", "classic"])
     await page.locator("#start-draft").click();
     await waitForOpening(page);
     await expect(page.locator("#hand [data-slot]")).toHaveCount(4);
+    if (format === "classic") {
+      await page.locator("#pause-button").click();
+      await page.locator("#inspect-battle-deck").click();
+      const title = page.locator("#battle-deck-panel .classic-deck-name");
+      await expect(title).toHaveText(titles[0]);
+      await page.locator("#battle-inspect-side").selectOption("opponent");
+      await expect(title).toHaveText(titles[1]);
+      await page.locator("#battle-deck-back").click();
+    }
   });
 
 test("Mega Draft retains the pool, picks and practice setup across inspection and rotation", async ({page}) => {
