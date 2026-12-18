@@ -898,3 +898,57 @@ test("practice towers and both rows of cards line up after rotation and opponent
     }
   }
 });
+
+test("matchup shortcuts track selections and return from camp without rebuilding either deck", async ({page}) => {
+  await resizePractice(page, 1024, 768);
+  await open(page);
+  const start = page.locator("#start-practice");
+  await expect(start).toBeInViewport({ratio:1});
+  const search = page.locator("#practice-search");
+  const rival = page.locator("#jump-opponent-deck");
+  await search.fill("no such opponent");
+  await expect(rival).toBeDisabled();
+  await search.fill("sparky zap");
+  await expect(rival).toContainText(SOLO_OPPONENTS[16].name);
+  await page.locator("#jump-player-deck").click();
+  await expect(chooseDeck(page)).toBeFocused();
+  await chooseDeck(page).selectOption("1");
+  await expect(page.locator("#jump-player-deck strong")).toHaveText(
+    await page.locator('[data-practice-side="yours"] .match-deck-heading p').innerText(),
+  );
+  const art = await page.locator("[data-practice-card]").elementHandles();
+  expect(art).toHaveLength(16);
+  const camp = page.locator("#practice-lessons");
+  await camp.evaluate(button => button.scrollIntoView({block:"center"}));
+  const scroll = await page.locator(".modal").evaluate(panel => panel.scrollTop);
+  await camp.click();
+  await page.keyboard.press("Escape");
+  await expect(camp).toBeFocused();
+  expect(await page.locator(".modal").evaluate(panel => panel.scrollTop)).toBe(scroll);
+  await camp.click();
+  await resizePractice(page, 568, 320);
+  await page.locator("#lesson-back").click();
+  await expect(camp).toBeFocused();
+  await expect(camp).toBeInViewport({ratio:1});
+  expect(await page.evaluate(nodes => nodes.every(node => node.isConnected), art)).toBe(true);
+  await expect(search).toHaveValue("sparky zap");
+  await expect(chooseDeck(page)).toHaveValue("1");
+  await expect(choose(page)).toHaveValue("16");
+
+  for (const [width,height] of [[500,300],[568,320],[600,330],[320,568],[1024,768]]) {
+    await resizePractice(page,width,height);
+    await rival.click();
+    await expect(page.locator('[data-practice-card="opponent-0"]')).toBeFocused();
+    await expect.poll(() => page.evaluate(() => {
+      const top = document.querySelector(".modal-heading")!.getBoundingClientRect().bottom;
+      const bottom = document.querySelector(".practice-footer")!.getBoundingClientRect().top;
+      return [...document.querySelectorAll('[data-practice-card^="opponent-"]')].filter(card => {
+        const r = card.getBoundingClientRect();
+        return r.width >= 44 && r.height >= 44 && r.top >= top && r.bottom <= bottom;
+      }).length;
+    }), {message: String(width)}).toBe(8);
+    await page.locator("#jump-practice-setup").click();
+    await expect(choose(page)).toBeFocused();
+    await expect(start).toBeInViewport({ratio:1});
+  }
+});

@@ -1040,7 +1040,7 @@ function collectionRewardReady() {
   return !!prize && collectionScore(bag) >= prize.at;
 }
 
-function showLessons(receipt = "", fromPractice = false) {
+function showLessons(receipt = "", backToPractice?: () => void) {
   const chests = profile.inventory?.lessonChests ?? [];
   const requirement = lessonRequirement(profile.inventory);
   const previous = profile.name;
@@ -1082,12 +1082,12 @@ function showLessons(receipt = "", fromPractice = false) {
         ${action ? `<div class="lesson-step" tabindex="-1">${i === current ? notice : ""}${action}</div>` : ""}
       </section>`;
     }).join("")}
-    <button id="lesson-back" class="secondary-button">${fromPractice?"Back to practice":"Trophy Road"}</button>
-  </section>`, "lessons", false, fromPractice ? $(".mode-select") : wallet);
-  $("#lesson-back").onclick = () => fromPractice ? showPracticeOpponents() : showRoad();
+    <button id="lesson-back" class="secondary-button" ${backToPractice ? "data-dismiss-back" : ""}>${backToPractice?"Back to practice":"Trophy Road"}</button>
+  </section>`, "lessons", false, backToPractice ? $(".mode-select") : wallet);
+  $("#lesson-back").onclick = backToPractice ?? (() => showRoad());
   if (requirement === "FuseSpell")
     $("#lesson-upgrade").onclick = () =>
-      confirmCardUpgrade("knight", message => showLessons(message, fromPractice));
+      confirmCardUpgrade("knight", message => showLessons(message, backToPractice));
   if (requirement === "EnterName") {
     const input = $<HTMLInputElement>("#lesson-name");
     input.oninput = () => input.setCustomValidity("");
@@ -1098,7 +1098,7 @@ function showLessons(receipt = "", fromPractice = false) {
         input.reportValidity();
         return;
       }
-      showLessons(spend({type:"lessonName", name:input.value, previous}), fromPractice);
+      showLessons(spend({type:"lessonName", name:input.value, previous}), backToPractice);
     };
   }
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-lesson]"))
@@ -1114,7 +1114,7 @@ function showLessons(receipt = "", fromPractice = false) {
       if (seconds > 0) setTimeout(update, nextChestTick(chests[id-1], seconds, false));
     };
     update();
-    button.onclick = () => showLessons(spend({type:"lessonChest",id}), fromPractice);
+    button.onclick = () => showLessons(spend({type:"lessonChest",id}), backToPractice);
   }
   if (chests.length) {
     const lesson = document.querySelectorAll<HTMLElement>(".lesson")[current];
@@ -5767,6 +5767,10 @@ function showPracticeOpponents() {
       <label class="practice-choice">Practice opponent<span><select id="practice-opponent" aria-describedby="practice-opponent-note practice-search-count"></select>${icon("chevron-down")}</span></label>
     </div>
     <div class="practice-setup-options">${practiceOptionsHTML()}</div>
+    <div class="practice-jumps">
+      <button id="jump-player-deck" aria-controls="practice-deck"><small>Your deck ${icon("chevron-down")}</small><strong>${esc(playerChoice.name)}</strong></button>
+      <button id="jump-opponent-deck" aria-controls="practice-opponent-preview"><small>Opponent ${icon("chevron-down")}</small><strong></strong></button>
+    </div>
     <button class="secondary-button" id="practice-lessons">Guided Training Camp</button>
     ${draftFormatsHTML()}
     <p id="practice-search-help">Search names, play styles or cards. Multiple words narrow the decks.</p>
@@ -5774,13 +5778,15 @@ function showPracticeOpponents() {
     <button class="secondary-button practice-review" id="review-practice" aria-describedby="practice-record" hidden>${icon("play")} Review latest practice</button>
     <div class="practice-swap"><div class="practice-swap-actions"><button class="secondary-button" id="random-practice-matchup" aria-describedby="practice-swap-help">${icon("swords")} Random matchup</button><button class="secondary-button" id="swap-practice-decks" aria-describedby="practice-swap-help">${icon("arrow-left-right")} Swap decks</button></div><p id="practice-swap-help">Random matchup chooses two different curated decks. Swap tries the matchup from the other side. Both clear the opponent search.</p></div>
     <div class="match-decks" id="practice-decks">${deckPanel("yours", playerChoice.deck)}<div id="practice-opponent-preview"></div></div>
-    <p class="practice-deck-note" id="practice-deck-note">Tap a card to inspect it. Your practice deck applies to this matchup and Practice again; your active battle deck stays the same. Edit saved decks in Cards.</p>
+    <p class="practice-deck-note" id="practice-deck-note">Tap a card to inspect it. Your choice applies to this practice and rematches. Your active battle deck stays the same.</p>
+    <button class="secondary-button" id="jump-practice-setup">${icon("chevron-down")} Matchup settings</button>
     <div class="match-details-actions practice-footer"><button class="text-button" id="practice-back">${esc(practiceSetupBack?.label ?? "Back to battle modes")}</button><button class="primary-button" id="start-practice" aria-describedby="practice-opponent-note practice-search-count">${icon("target")} Start practice</button></div>`,
     "practice-opponents",
     true,
   );
   bindDraftFormats(false);
-  $("#practice-lessons").onclick = () => showLessons("", true);
+  const lessonsButton = $("#practice-lessons");
+  lessonsButton.onclick = () => showLessons("", returnToModal(lessonsButton));
   const recordSummary = $("#practice-record");
   const review = $<HTMLButtonElement>("#review-practice");
   const playerSelect = $<HTMLSelectElement>("#practice-deck");
@@ -5788,6 +5794,23 @@ function showPracticeOpponents() {
   const search = $<HTMLInputElement>("#practice-search");
   const playerPreview = $('[data-practice-side="yours"]');
   const opponentPreview = $("#practice-opponent-preview");
+  const opponentJump = $<HTMLButtonElement>("#jump-opponent-deck");
+  function jumpTo(target: HTMLElement, section: Element) {
+    target.focus({preventScroll:true});
+    section.scrollIntoView({block:"start"});
+    target.scrollIntoView({block:"nearest"});
+  }
+  $("#jump-player-deck").onclick = () => jumpTo(playerSelect, playerPreview);
+  opponentJump.onclick = () => {
+    const card = opponentPreview.querySelector<HTMLElement>("[data-practice-card]");
+    if (!card) return;
+    const available = $(".modal").clientHeight - $(".modal-heading").offsetHeight - $(".practice-footer").offsetHeight;
+    const grid = card.closest(".match-deck-grid")!;
+    const tower = opponentPreview.querySelector(".deck-tower")!;
+    const fitsTower = grid.getBoundingClientRect().bottom - tower.getBoundingClientRect().top <= available - 16;
+    jumpTo(card, opponentPreview.clientHeight <= available ? opponentPreview : fitsTower ? tower : grid);
+  };
+  $("#jump-practice-setup").onclick = () => jumpTo(opponentSelect.disabled ? search : opponentSelect, $(".practice-matchup"));
   let latestRecord: RecordEntry | undefined;
   bindPracticeOptions(updatePracticeRecord);
   playerSelect.onchange = () => {
@@ -5914,6 +5937,7 @@ function showPracticeOpponents() {
     playerChoice = choice;
     practiceDeckChoice = value;
     if (playerSelect.value !== value) playerSelect.value = value;
+    setText($("#jump-player-deck strong"), choice.name);
     setText(playerPreview.querySelector(".match-deck-heading p")!, choice.name);
     if (
       previousForms.hero === playerForms().hero && previousForms.evolution === playerForms().evolution &&
@@ -5976,6 +6000,8 @@ function showPracticeOpponents() {
     }
     // Preserve the existing cards when a search still selects the same opponent.
     if (opponentPreview.dataset.opponent !== String(match?.index)) {
+      opponentJump.disabled = !match;
+      setText(opponentJump.querySelector("strong")!, match ? opponent.name : "No match");
       opponentPreview.dataset.opponent = String(match?.index);
       opponentPreview.innerHTML = match
         ? deckPanel("opponent", opponent.deck)
