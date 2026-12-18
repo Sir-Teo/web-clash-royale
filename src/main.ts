@@ -5479,6 +5479,7 @@ function renderDeckBuilder(opener?: HTMLElement) {
     )
     .join("");
   const editor = `<div class="builder-deck">${deckCards}</div>${slotDescriptions}
+    <div class="builder-order${editSlot >= 0 ? " has-selection" : ""}" role="group" aria-label="Deck order"><div><b id="deck-order-position">${esc(selection.position)}</b><p id="deck-order-help">${selection.help}</p>${storageAvailable ? "" : '<p id="deck-order-save" role="status">Changes are available for this session. Browser storage is unavailable.</p>'}</div><div class="builder-order-actions"><button class="secondary-button" id="deck-card-info" aria-haspopup="dialog" aria-describedby="deck-order-position">Info</button><button class="secondary-button" id="deck-move-earlier" aria-describedby="${orderDescription}" ${selection.disableEarlier ? "disabled" : ""}>Earlier</button><button class="secondary-button" id="deck-move-later" aria-describedby="${orderDescription}" ${selection.disableLater ? "disabled" : ""}>Later</button></div></div>
     <div class="builder-top"><p class="deck-composition">${deckCompositionParts(profile.deck).map(part => `<span>${part}</span>`).join('<i> · </i>')}</p><span><i class="tiny-drop"></i> ${deckAverageCostLabel(profile.deck)} average</span>
       <button id="builder-tower" aria-haspopup="dialog" aria-description="Change the Tower Troop for all solo decks">${builderTowerHTML()}</button>
       <button id="builder-hero" aria-haspopup="dialog">${builderFormHTML("hero")}</button>
@@ -5489,7 +5490,6 @@ function renderDeckBuilder(opener?: HTMLElement) {
       </div>
       ${deckElixirCurveHTML(profile.deck)}
     </div>
-    <div class="builder-order${editSlot >= 0 ? " has-selection" : ""}" role="group" aria-label="Deck order"><div><b id="deck-order-position">${esc(selection.position)}</b><p id="deck-order-help">${selection.help}</p>${storageAvailable ? "" : '<p id="deck-order-save" role="status">Changes are available for this session. Browser storage is unavailable.</p>'}</div><div class="builder-order-actions"><button class="secondary-button" id="deck-move-earlier" aria-describedby="${orderDescription}" ${selection.disableEarlier ? "disabled" : ""}>Earlier</button><button class="secondary-button" id="deck-move-later" aria-describedby="${orderDescription}" ${selection.disableLater ? "disabled" : ""}>Later</button></div></div>
     <div class="builder-tools"><div class="builder-notice"><p class="${deckEditNotice ? "" : "sr-only"}" id="deck-edit-status" role="status" aria-live="polite">${esc(deckEditNotice || "Undo and redo deck edits made during this visit.")}</p><small class="sr-only">Undo: Ctrl/Cmd + Z · Redo: Ctrl/Cmd + Shift + Z</small></div>
     <div class="builder-history" role="group" aria-label="Deck edit history"><div class="builder-history-actions"><button class="secondary-button" id="deck-undo" aria-describedby="deck-edit-status" aria-keyshortcuts="Control+z Meta+z" title="${esc(deckEdits.undoLabel ? `Undo: ${deckEdits.undoLabel}` : "No deck edit to undo")}" ${deckEdits.undoLabel ? "" : "disabled"}>Undo</button><button class="secondary-button" id="deck-redo" aria-describedby="deck-edit-status" aria-keyshortcuts="Control+Shift+z Meta+Shift+z Control+y" title="${esc(deckEdits.redoLabel ? `Redo: ${deckEdits.redoLabel}` : "No deck edit to redo")}" ${deckEdits.redoLabel ? "" : "disabled"}>Redo</button></div></div>
     <div class="builder-sharing"><button class="secondary-button" id="copy-saved-deck" aria-haspopup="dialog">Copy deck</button><button class="secondary-button" id="deck-codes" aria-describedby="sharing-help">Deck codes</button><p id="sharing-help" class="sr-only">Copy your deck or preview a shared code.</p></div>
@@ -5616,6 +5616,10 @@ function renderDeckBuilder(opener?: HTMLElement) {
   });
   $("#deck-undo").onclick = () => restoreDeckEdit("undo");
   $("#deck-redo").onclick = () => restoreDeckEdit("redo");
+  const info = $("#deck-card-info");
+  info.onclick = () => {
+    if (editSlot >= 0) inspectBuilderCard(profile.deck[editSlot], info, grid, true);
+  };
   earlier.onclick = () => moveDeckCard(-1);
   later.onclick = () => moveDeckCard(1);
   const filterButtons = document.querySelectorAll<HTMLButtonElement>("[data-filter]");
@@ -6134,6 +6138,37 @@ function replaceDeckCard(id: CardId, slot: number, keyboardCard?: HTMLElement) {
   } else $(`[data-edit-slot="${slot}"]`).focus();
 }
 
+function inspectBuilderCard(
+  id: CardId,
+  opener: HTMLElement,
+  grid: HTMLElement,
+  fromSlot = false,
+) {
+  const restore = returnToModal(opener, grid);
+  const { hero, evolution, useLevels, inventory, gold } = profile;
+  showCard(id, () => {
+    const changed = inventory !== profile.inventory || gold !== profile.gold;
+    if (hero !== profile.hero || evolution !== profile.evolution ||
+        useLevels !== profile.useLevels || changed) syncBuilderCards(grid);
+    restore();
+    if (changed && (collectionOrder === "level" || collectionFilters.traits.has("upgrade"))) {
+      renderCollection();
+      const target = opener.isConnected ? opener
+        : grid.querySelector<HTMLElement>("[data-collection]") ?? $("#clear-collection-filters");
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "nearest" });
+    }
+  }, fromSlot ? "Back to deck" : "Back to collection", {
+    allowPracticeTrial: true,
+    allowUpgrade: true,
+    level: rankedLevel(id),
+    form: equippedForm(profile, id),
+    afterRender: fromSlot
+      ? () => $("#card-back").setAttribute("data-dismiss-back", "")
+      : undefined,
+  });
+}
+
 function renderCollection() {
   $<HTMLButtonElement>("#clear-collection-filters").disabled =
     !search && filter === "all" && collectionCost === "all" &&
@@ -6160,25 +6195,7 @@ function renderCollection() {
       if (!e || !grid.contains(e)) return;
       const id = e.dataset.collection as CardId;
       if (editSlot < 0) {
-        const restore = returnToModal(e, grid);
-        const { hero, evolution, useLevels, inventory, gold } = profile;
-        showCard(id, () => {
-          const changed = inventory !== profile.inventory || gold !== profile.gold;
-          if (hero !== profile.hero || evolution !== profile.evolution ||
-              useLevels !== profile.useLevels || changed) syncBuilderCards(grid);
-          restore();
-          if (changed && (collectionOrder === "level" || collectionFilters.traits.has("upgrade"))) {
-            renderCollection();
-            const target = e.isConnected ? e : grid.querySelector<HTMLElement>("[data-collection]") ?? $("#clear-collection-filters");
-            target.focus({ preventScroll: true });
-            target.scrollIntoView({ block: "nearest" });
-          }
-        }, "Back to collection", {
-          allowPracticeTrial: true,
-          allowUpgrade: true,
-          level: rankedLevel(id),
-          form: equippedForm(profile,id),
-        });
+        inspectBuilderCard(id, e, grid);
         return;
       }
       replaceDeckCard(id, editSlot, detail === 0 ? e : undefined);

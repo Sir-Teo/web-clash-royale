@@ -555,3 +555,41 @@ test("a touch hold moves between rows and a quick swipe scrolls without editing"
     .toBeGreaterThan(0);
   expect((await saved(page)).deck).toEqual(expected);
 });
+
+test("slot Info keeps selection, search, equipped form and edit history", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page);
+  const info = page.locator("#deck-card-info");
+  await expect(info).toBeHidden();
+  await activate(page, page.locator('[data-edit-slot="0"]'));
+  await expect(info).toBeInViewport({ ratio: 1 });
+  await activate(page, page.locator("#deck-move-later"));
+  await page.locator("#card-search").fill("goblins");
+  const grid = await page.locator("#collection-grid").elementHandle();
+  const before = await saved(page);
+  await activate(page, info);
+  await expect(page.getByRole("heading", { name: "Knight", exact: true })).toBeVisible();
+  await expect(page.locator("#use-card")).toHaveCount(0);
+  await activate(page, page.locator("#preview-evo"));
+  await expect(page.locator("#try-card-practice")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(info).toBeFocused();
+  expect(await saved(page)).toEqual(before);
+  await activate(page, info);
+  await activate(page, page.locator("#preview-evo"));
+  await activate(page, page.locator("#equip-preview"));
+  await page.setViewportSize({ width: 568, height: 320 });
+  await activate(page, page.locator("#card-back"));
+  await expect(info).toBeFocused();
+  await expect(info).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#card-search")).toHaveValue("goblins");
+  expect(await grid!.evaluate(el => el.isConnected)).toBe(true);
+  const selected = page.locator('[data-edit-slot="1"]');
+  await expect(selected).toHaveAttribute("aria-pressed", "true");
+  await expect(selected).toHaveAttribute("data-card-form", "evo");
+  await activate(page, page.locator("#deck-undo"));
+  expect(await order(page)).toEqual(STARTER_DECK);
+  expect((await saved(page)).evolution).toBe("knight");
+});

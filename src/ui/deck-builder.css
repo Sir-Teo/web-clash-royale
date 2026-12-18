@@ -45,8 +45,18 @@
   padding: 8px;
   gap: 6px;
 }
-.builder-order-actions { flex: 1 0 auto; justify-content: flex-end; }
-.builder-order-actions button { flex: 1; max-width: 160px; }
+.modal .builder-order-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  flex: 1 1 240px;
+  max-width: 440px;
+  gap: 6px;
+}
+.modal .builder-order-actions button {
+  min-width: 0;
+  padding-inline: 4px;
+  font-size: 13px;
+}
 .builder-order:not(.has-selection) {
   padding: 0;
   border: 0;
