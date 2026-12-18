@@ -1144,8 +1144,11 @@ function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, cla
     <div class="road-browser">
       <div class="road-selector">
         <button class="secondary-button" id="road-prev" aria-label="Previous arena">${icon("arrow-left")}</button>
-        <select id="road-arena" aria-label="Browse arena rewards">${arenas.map(a =>
+        <div class="road-picker">
+          <span id="road-selected" aria-hidden="true"></span>${icon("chevron-down")}
+          <select id="road-arena" aria-label="Browse arena rewards">${arenas.map(a =>
           `<option value="${a.number}">${a.number} · ${esc(a.name)}${ready.has(a.number) ? " (" + ready.get(a.number) + " ready)" : ""}</option>`).join("")}</select>
+        </div>
         <button class="secondary-button" id="road-next" aria-label="Next arena">${icon("arrow-right")}</button>
       </div>
       <div id="road-track"></div>
@@ -1181,6 +1184,7 @@ function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, cla
   const renderTrack = (number: number) => {
     const target = arenas[number - 1];
     picker.value = String(number);
+    setText($("#road-selected"), `${number} · ${target.name}`);
     prev.disabled = number === 1;
     later.disabled = number === arenas.length;
     const previews = new Map<number, RoadReward>();

@@ -27,6 +27,8 @@ test("the arena browser covers every automatic and claimable threshold exactly o
   for (const arena of ladder.arenas) {
     if (arena.number > 1) await page.locator("#road-next").click();
     await expect(picker).toHaveValue(String(arena.number));
+    await expect(page.locator("#road-selected")).toHaveText(`${arena.number} · ${arena.name}`);
+    expect(await page.locator(".road-picker").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await expect(page.locator(".road-destination h3")).toHaveText(arena.name);
     const rows = await page.locator("#road-track").evaluate(async track => {
       await Promise.all(Array.from(track.querySelectorAll("img"), image => image.decode()));
