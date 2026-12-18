@@ -157,3 +157,35 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   text-align: left;
 }
 .shop-offer.quoting small { font-size: 14px; margin-top: 3px; }
+
+[data-view="inventory"] .bag-balances b {
+  font-size: 13px;
+  padding: 5px;
+}
+[data-view="inventory"] .road-details { gap: 8px; }
+.upgrade-filters {
+  display: grid;
+  grid-template-columns: .7fr 1fr 1.25fr;
+  gap: 6px;
+}
+.upgrade-filters button { padding: 6px 2px; font-size: 13px; height: auto; min-height: 44px; }
+.upgrade-filters [aria-pressed="true"] {
+  background: linear-gradient(#50bdff, #1474ce);
+  box-shadow: inset 0 2px 1px #c7f3ff, 0 2px #0c2548;
+  color: white;
+  text-shadow: 0 1px 2px #041a40;
+}
+.ready-hint { display: none; color: #c5e4ff; }
+.upgrade-filters:has([data-upgrade-filter="ready"][aria-pressed="true"]) + .ready-hint { display: block; }
+.upgrade-list .upgrade-entry { grid-template-columns: 55px minmax(0, 1fr); }
+.upgrade-list .upgrade-entry img { width: 55px; }
+.upgrade-list progress {
+  margin-top: 5px;
+  width: 100%;
+  height: 10px;
+  display: block;
+  accent-color: #6ee879;
+}
+
+/* Keep the controls stationary when a filter leaves only a few results. */
+.modal[data-view="inventory"] { height: 100%; }

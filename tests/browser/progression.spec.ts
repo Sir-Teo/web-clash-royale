@@ -642,3 +642,40 @@ test("a shop quote keeps both choices and the remaining balance above the fold",
   }
   await expect(page.locator("#gems")).toHaveText("100");
 });
+
+test("upgrade filters combine with search and update after spending the last copies", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => localStorage.setItem("browser-royale.profile.v1", JSON.stringify({
+    version: 1, seenTutorial: true, music: false, sound: false, gold: 100,
+    inventory: { copies: { knight: 2 }, gems: 100, levels: {}, wild: {}, shards: {},
+      bank: 0, prestige: 0, claimed: [], tower: {}, wins: {} },
+  })));
+  await page.goto("/");
+  await page.locator('[data-nav="upgrades"]').click();
+  const ready = page.locator('[data-upgrade-filter="ready"]');
+  const visible = page.locator("[data-upgrade]:visible");
+  const search = page.locator("#upgrade-search");
+  const y = (await ready.boundingBox())!.y;
+  await page.locator('[data-upgrade-filter="deck"]').click();
+  await expect(visible).toHaveCount(8);
+  await expect(ready).toHaveText("Ready · 1");
+  await ready.click();
+  await expect(visible).toHaveCount(1);
+  await expect(visible).toHaveAttribute("data-upgrade", "knight");
+  expect((await ready.boundingBox())!.y).toEqual(y);
+  await search.fill("arrows");
+  await expect(visible).toHaveCount(0);
+  await search.clear();
+  await page.locator('[data-buy="knight"]').click();
+  await page.locator("#cancel-upgrade").click();
+  await expect(ready).toHaveAttribute("aria-pressed", "true");
+  await page.locator('[data-buy="knight"]').click();
+  await page.locator("#confirm-upgrade").click();
+  await expect(ready).toHaveText("Ready · 0");
+  await expect(ready).toHaveAttribute("aria-pressed", "true");
+  await expect(visible).toHaveCount(0);
+  await expect(page.locator(".search-status")).toContainText("without gems");
+  await page.locator('[data-upgrade-filter="all"]').click();
+  await expect(visible).toHaveCount(124);
+  await expect(page.locator('[data-upgrade="knight"]')).toContainText("0/4 copies");
+});

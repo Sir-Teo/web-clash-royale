@@ -1126,7 +1126,13 @@ function abilityIcon(id: CardId) {
   return `<img class="ability-icon" src="${import.meta.env.BASE_URL}assets/ui/abilities/${id}.png" alt="" draggable="false">`;
 }
 
-function wireCardSearch(selector: string, entries: string, names: (node: HTMLElement) => string[], initial = "") {
+function wireCardSearch(
+  selector: string,
+  entries: string,
+  names: (node: HTMLElement) => string[],
+  initial = "",
+  subset?: (row: HTMLElement) => boolean,
+) {
   const input = $<HTMLInputElement>(selector);
   const panel = input.closest(".road-details")!;
   const jump = document.createElement("button");
@@ -1148,25 +1154,27 @@ function wireCardSearch(selector: string, entries: string, names: (node: HTMLEle
   const status = document.createElement("p");
   status.className = "search-status";
   status.setAttribute("role","status");
-  input.after(status);
+  (panel.querySelector(".upgrade-filters") ?? input).after(status);
   let previous: string | undefined;
-  const filter = () => {
+  const filter = (force = false) => {
     const query = normalize(input.value);
-    if (query === previous) return;
+    if (!force && query === previous) return;
     previous = query;
     let count = 0;
     for (const {row,keys} of rows) {
-      const match = !query || keys.some(key=>key.includes(query));
+      const match = (!subset || subset(row)) && (!query || keys.some(key=>key.includes(query)));
       if (match) count++;
       if (row.hidden === match) row.hidden = !match;
     }
-    panel.classList.toggle("filtering", !!query);
-    status.textContent = !query ? "" : count ? count+" of "+rows.length+" cards" : "No cards found. Try a different search.";
+    const filtering = !!query || count !== rows.length;
+    panel.classList.toggle("filtering", filtering);
+    status.textContent = !filtering ? "" : count ? count+" of "+rows.length+" cards"
+      : query ? "No cards found. Try a different search." : "No upgrades available without gems.";
   };
   input.value = initial;
-  input.oninput = filter;
-  if (initial) filter();
-  return input;
+  input.oninput = () => filter();
+  if (initial || subset) filter();
+  return { input, refresh: () => filter(true) };
 }
 
 function showHeroes() {
@@ -1408,7 +1416,8 @@ function confirmCardUpgrade(id: CardId, back: (message: string) => void) {
     back(spend({ type: "upgrade", id, level: u.level, gems: u.gems, quote }));
 }
 
-function showInventory(receipt = "", query = "", opener = wallet) {
+type UpgradeFilter = "all" | "deck" | "ready";
+function showInventory(receipt = "", query = "", opener = wallet, scope: UpgradeFilter = "all") {
   const bag = profile.inventory ?? emptyInventory();
   const points = collectionScore(bag);
   const cursor = bag.collectionClaimed ?? 0;
@@ -1421,6 +1430,10 @@ function showInventory(receipt = "", query = "", opener = wallet) {
     (a, b) =>
       Number(b.owned > 0) - Number(a.owned > 0) || a.name.localeCompare(b.name),
   );
+  const ready = new Set(cards.filter(c => c.required && !c.gems && profile.gold >= c.cost).map(c => c.id));
+  const filters: [UpgradeFilter, string][] = [
+    ["all", "All"], ["deck", "My deck"], ["ready", "Ready · " + ready.size],
+  ];
   const list = (values: Record<string, number>, cards = false) =>
     Object.entries(values)
       .filter(([, n]) => n)
@@ -1432,10 +1445,13 @@ function showInventory(receipt = "", query = "", opener = wallet) {
   modal(
     "Card upgrades",
     `<section class="road-details">
- <div class="bag-balances"><b>${fmt(profile.gold)} gold</b><b>${fmt(bag.gems)} gems</b><b>${fmt(bag.prestige)} prestige</b>${crystalBalance(bag.crystals)}</div>
- <button class="secondary-button" id="inventory-back">Trophy Road</button>
+ <div class="bag-balances"><b>${lobbyIcon("gold")}${fmt(profile.gold)} gold</b><b>${lobbyIcon("gems")}${fmt(bag.gems)} gems</b><b>${fmt(bag.prestige)} prestige</b>${crystalBalance(bag.crystals)}</div>
  ${receipt ? `<p role="status" class="road-receipt">${esc(receipt)}</p>` : ""}
  <input id="upgrade-search" class="name-input" type="search" aria-label="Search upgrades" placeholder="Search ${cards.length} cards" autocomplete="off">
+ <div class="upgrade-filters" role="group" aria-label="Show upgrades">
+ ${filters.map(([value,label]) => `<button class="secondary-button" data-upgrade-filter="${value}" aria-pressed="${value === scope}">${label}</button>`).join("")}
+ </div>
+ <small class="ready-hint">Ready upgrades use gold, copies and available Wild Cards. No gems required.</small>
  <div class="inventory-info">
  <div class="collection-prize">
  <strong>Collection · ${fmt(points)} points</strong>
@@ -1453,9 +1469,13 @@ function showInventory(receipt = "", query = "", opener = wallet) {
    return `<button class="secondary-button" data-cosmetic="${r.key}" aria-pressed="${active}">
    ${esc(cosmetic(r.key)!.title)} · ${active ? "Remove" : "Equip"}</button>`;
  }).join("")}</section>` : ""}
+ <div class="road-actions">
+ <button class="secondary-button" id="inventory-back">Trophy Road</button>
  <button class="secondary-button" id="level-toggle" aria-pressed="${!!profile.useLevels}">Ranked levels · ${profile.useLevels?"Collection":"Tournament (11)"}</button>
- <p>Tap to switch. Collection levels scale your main units and spells. Side towers use their own levels. The King and AI use your average deck level. Practice, Training and friendlies stay at 11.</p>
- <p>Win three ranked battles with a card to earn 1,000 gold and unlock mastery. Further goals use collection levels. Rewards go to the bank.</p>
+ </div>
+ <details><summary>Ranked levels and mastery</summary>
+ <p>Tap Ranked levels to switch. Collection levels scale your main units and spells. Side towers use their own levels. The King and AI use your average deck level. Practice, Training and friendlies stay at 11.</p>
+ <p>Win three ranked battles with a card to earn 1,000 gold and unlock mastery. Further goals use collection levels. Rewards go to the bank.</p></details>
  ${list(bag.wild) ? `<div class="wild-balances" aria-label="Wild Cards">${Object.entries(bag.wild).filter(([,n])=>n).map(([key,n])=>
     `<span><img src="${wildArt(key)}" alt="${esc(key)} Wild Cards">×${fmt(n)}</span>`).join("")}</div>` : ""}
  ${list(bag.shards) ? `<p>Evolution shards · ${list(bag.shards, true)}</p>` : ""}
@@ -1468,6 +1488,7 @@ function showInventory(receipt = "", query = "", opener = wallet) {
  <img src="${cardArt(c.id)}" alt="" loading="lazy">
  <div><strong>${esc(c.name)} · Lv. ${c.level}</strong>
  <small>${fmt(c.owned)}${c.required ? "/" + fmt(c.required) : ""} copies · ${bag.wins[c.id] ?? 0}/3 wins</small>
+ ${c.required ? `<progress aria-label="Copies for ${esc(c.name)}" value="${Math.min(c.owned,c.required)}" max="${c.required}"></progress>` : ""}
  <details class="mastery-list"><summary>Mastery</summary></details></div>
  ${c.required ? `<button class="secondary-button" data-buy="${c.id}" ${profile.gold < c.cost || bag.gems < c.gems ? "disabled" : ""}>Upgrade · ${fmt(c.cost)} gold${c.wild ? " + " + fmt(c.wild) + " wild" : ""}${c.gems ? " + " + fmt(c.gems) + " gems" : ""}</button>` : "<b>Max level</b>"}
  </div>`,
@@ -1492,7 +1513,17 @@ function showInventory(receipt = "", query = "", opener = wallet) {
   $("#level-toggle").onclick=()=>showInventory(spend({type:"levels",enabled:!profile.useLevels}));
   $("#inventory-back").onclick = () => showRoad();
   const search = wireCardSearch("#upgrade-search", "[data-upgrade]", row =>
-    [CARD_MAP[row.dataset.upgrade as CardId].name], query);
+    [CARD_MAP[row.dataset.upgrade as CardId].name], query, row => {
+      const id = row.dataset.upgrade as CardId;
+      return scope === "all" || (scope === "deck" ? profile.deck.includes(id) : ready.has(id));
+    });
+  const buttons = document.querySelectorAll<HTMLButtonElement>("[data-upgrade-filter]");
+  for (const button of buttons) button.onclick = () => {
+    scope = button.dataset.upgradeFilter as UpgradeFilter;
+    for (const item of buttons) item.setAttribute("aria-pressed", String(item === button));
+    search.refresh();
+    button.scrollIntoView({ block: "nearest" });
+  };
   const listRoot = $(".upgrade-list");
   listRoot.addEventListener("toggle", event => {
     const details = event.target;
@@ -1514,7 +1545,7 @@ function showInventory(receipt = "", query = "", opener = wallet) {
     const restore = returnToModal(button);
     confirmCardUpgrade(button.dataset.buy as CardId, message => {
       if (!message) restore();
-      else showInventory(message, search.value);
+      else showInventory(message, search.input.value, opener, scope);
     });
   };
 }
