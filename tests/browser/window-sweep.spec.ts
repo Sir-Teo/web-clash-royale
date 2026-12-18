@@ -95,6 +95,12 @@ test("lobby dialogs keep their controls reachable across phone, tablet and deskt
           rect.right > innerWidth + 1
         )
           errors.push("outside viewport");
+        panel.scrollTop = panel.scrollHeight;
+        const close = panel.querySelector<HTMLElement>(".close-modal")!;
+        const box = close.getBoundingClientRect();
+        if (!close.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)))
+          errors.push("close control unreachable after scrolling");
+        panel.scrollTop = 0;
         return errors;
       });
       expect

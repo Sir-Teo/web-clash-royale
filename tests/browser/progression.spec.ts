@@ -131,7 +131,23 @@ test("a Trophy Road choice funds a collection upgrade once across reloads", asyn
   await expect(page.locator("[data-claim]")).toHaveCount(0);
   await page.locator("#open-inventory").click();
   await expect(page.locator("[data-upgrade]")).toHaveCount(124);
-  await page.locator("#upgrade-search").fill("goblins");
+  const search = page.locator("#upgrade-search");
+  await page.getByRole("dialog").evaluate(panel => { panel.scrollTop = panel.scrollHeight; });
+  await page.getByRole("button", { name: "Jump to search" }).click();
+  await expect(search).toBeFocused();
+  await expect(search).toBeInViewport({ ratio: 1 });
+  await search.fill("missing card");
+  await expect(page.locator(".search-status")).toContainText("No cards found");
+  await expect(page.locator("[data-upgrade]:visible")).toHaveCount(0);
+  await search.fill("mini pekka");
+  await expect(page.locator('[data-upgrade="mini-pekka"]')).toBeVisible();
+  await search.clear();
+  await expect(page.locator("[data-upgrade]:visible")).toHaveCount(124);
+  await search.fill("goblins");
+  const mastery = page.locator('[data-upgrade="goblins"] details');
+  await expect(mastery.locator("p")).toHaveCount(0);
+  await mastery.locator("summary").click();
+  await expect(mastery.locator("p").first()).toBeVisible();
   await page.screenshot({
     path: info.outputPath("upgrades.png"),
     animations: "disabled",
@@ -146,6 +162,7 @@ test("a Trophy Road choice funds a collection upgrade once across reloads", asyn
   await page.locator("#cancel-upgrade").click();
   await expect(page.locator("#upgrade-search")).toHaveValue("goblins");
   await expect(page.locator('[data-buy="goblins"]')).toBeFocused();
+  await expect(mastery.locator("p").first()).toBeVisible();
   await page.locator('[data-buy="goblins"]').click();
   await page.locator("#confirm-upgrade").click();
   await expect(page.locator("#upgrade-search")).toHaveValue("goblins");
@@ -257,6 +274,8 @@ test("daily shop confirms purchases and persists claimed slots across reloads", 
   await expect(gift).toBeDisabled();
   await card.click();
   await expect(card).toContainText("Confirm");
+  await expect(card).toBeFocused();
+  await expect(card).toBeInViewport({ ratio: 1 });
   await card.click();
   await expect(card).toBeDisabled();
   await page.reload();

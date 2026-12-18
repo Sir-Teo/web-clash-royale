@@ -80,6 +80,7 @@ import { NativeBattleHud } from "./ui/hud";
 import "./ui/elixir.css";
 import { NativeCards, nativeCardArt } from "./ui/cards";
 import "./ui/cards.css";
+import "./ui/dialogs.css";
 import {
   createElement,
   Crown,
@@ -316,7 +317,7 @@ const esc = (s: string) =>
         c
       ]!,
   );
-const fmt = (n: number) => n.toLocaleString();
+const fmt = new Intl.NumberFormat().format;
 const clock = (seconds: number) =>
   `${Math.floor(Math.max(0, seconds) / 60)}:${Math.floor(
     Math.max(0, seconds) % 60,
@@ -821,7 +822,7 @@ function modal(
     key,
     () => {
       root.innerHTML =
-        `<div class="modal-backdrop"><section class="modal ${wide ? "wide" : ""}" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-heading"><div><span class="eyebrow">BROWSER ARENA</span><h2 id="modal-title">${title}</h2></div><button class="icon-button close-modal" aria-label="Close dialog">${icon("x")}</button></div>${body}</section></div>`;
+        `<div class="modal-backdrop"><section class="modal ${wide ? "wide" : ""}" data-view="${esc(key)}" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-heading"><div><span class="eyebrow">BROWSER ARENA</span><h2 id="modal-title">${title}</h2></div><button class="icon-button close-modal" aria-label="Close dialog">${icon("x")}</button></div>${body}</section></div>`;
     },
     opener,
   );
@@ -1037,12 +1038,14 @@ function showRoad(receipt = "", offset = 0) {
     <div class="bag-balances"><b>${icon("coins")} ${fmt(profile.gold)} gold</b><b>${fmt(bag.gems)} gems</b></div>
     ${receipt ? `<p class="road-receipt" role="status">${esc(receipt)}</p>` : ""}
     ${bag.bank ? `<button class="primary-button" id="bank-claim" ${profile.gold >= goldCap ? "disabled" : ""}>Collect ${fmt(bag.bank)} banked gold</button><small>Includes mastery rewards and overflow. Wallet limit ${fmt(goldCap)}.</small>` : ""}
+    <div class="road-actions">
     <button class="secondary-button" id="open-inventory">Card upgrades &amp; inventory${collectionRewardReady() ? " · Claim reward" : ""}</button>
     <button class="secondary-button" id="open-lessons">Training Camp · ${bag.lessonChests?.length ?? 0}/${lessons.length}</button>
     <button class="secondary-button" id="open-shop">Daily shop</button>
     <button class="secondary-button" id="hero-picker">Hero · ${profile.hero ? CARD_MAP[profile.hero].name : "None"}</button>
     <button class="secondary-button" id="evolution-picker">Evolution · ${profile.evolution ? CARD_MAP[profile.evolution].name : "None"}</button>
     <button class="secondary-button" id="tower-picker">Tower troop · ${towers[profile.towerTroop??"princess"].name}</button>
+    </div>
     ${
       pending.length
         ? `<h3>Ready to claim · ${pending.length}</h3>
@@ -1113,6 +1116,49 @@ function abilityIcon(id: CardId) {
   return `<img class="ability-icon" src="${import.meta.env.BASE_URL}assets/ui/abilities/${id}.png" alt="" draggable="false">`;
 }
 
+function wireCardSearch(selector: string, entries: string, names: (node: HTMLElement) => string[], initial = "") {
+  const input = $<HTMLInputElement>(selector);
+  const panel = input.closest(".road-details")!;
+  const jump = document.createElement("button");
+  jump.className = "icon-button jump-to-search";
+  jump.setAttribute("aria-label", "Jump to search");
+  jump.setAttribute("aria-controls", input.id);
+  jump.innerHTML = icon("search");
+  jump.onclick = () => {
+    input.focus({ preventScroll: true });
+    input.scrollIntoView({ block: "start" });
+    input.select();
+  };
+  $(".close-modal").before(jump);
+  const normalize = (s: string) => s.toLowerCase().replace(/[\s.·’'\-]+/g,"");
+  const rows = Array.from(panel.querySelectorAll<HTMLElement>(entries), node => ({
+    row: node.closest<HTMLElement>(".upgrade-entry")!,
+    keys: names(node).map(normalize),
+  }));
+  const status = document.createElement("p");
+  status.className = "search-status";
+  status.setAttribute("role","status");
+  input.after(status);
+  let previous: string | undefined;
+  const filter = () => {
+    const query = normalize(input.value);
+    if (query === previous) return;
+    previous = query;
+    let count = 0;
+    for (const {row,keys} of rows) {
+      const match = !query || keys.some(key=>key.includes(query));
+      if (match) count++;
+      if (row.hidden === match) row.hidden = !match;
+    }
+    panel.classList.toggle("filtering", !!query);
+    status.textContent = !query ? "" : count ? count+" of "+rows.length+" cards" : "No cards found. Try a different search.";
+  };
+  input.value = initial;
+  input.oninput = filter;
+  if (initial) filter();
+  return input;
+}
+
 function showHeroes() {
   modal("Heroes", `<section class="road-details">
     <p>Equip one Hero and include its base card in your solo deck. Tap the ability beside the battle controls after deployment. A card can have only one form. Daily and friendly battles use base cards.</p>
@@ -1129,14 +1175,10 @@ function showHeroes() {
     }).join("")}
     <button class="secondary-button" id="hero-back">Trophy Road</button>
   </section>`, "heroes", false, wallet);
-  const search = $<HTMLInputElement>("#form-search");
-  search.oninput = () => {
-    const query = search.value.trim().toLowerCase();
-    for (const button of document.querySelectorAll<HTMLButtonElement>("[data-hero]")) {
-      const id = button.dataset.hero as Hero;
-      button.parentElement!.hidden = ![CARD_MAP[id].name, heroes[id].name].some(name => name.toLowerCase().includes(query));
-    }
-  };
+  wireCardSearch("#form-search", "[data-hero]", button => {
+    const id = button.dataset.hero as Hero;
+    return [CARD_MAP[id].name, heroes[id].name];
+  });
   $("#hero-back").onclick=()=>showRoad();
   for(const button of document.querySelectorAll<HTMLButtonElement>("[data-hero]"))
     button.onclick=()=>{
@@ -1162,11 +1204,8 @@ function showEvolutions() {
     }).join("")}
     <button class="secondary-button" id="evolution-back">Trophy Road</button>
   </section>`, "evolutions", false, wallet);
-  const search=$<HTMLInputElement>("#form-search");
-  search.oninput=()=>{
-    for(const button of document.querySelectorAll<HTMLButtonElement>("[data-evolution]"))
-      button.parentElement!.hidden=!CARD_MAP[button.dataset.evolution as CardId].name.toLowerCase().includes(search.value.trim().toLowerCase());
-  };
+  wireCardSearch("#form-search", "[data-evolution]", button =>
+    [CARD_MAP[button.dataset.evolution as CardId].name]);
   $("#evolution-back").onclick = () => showRoad();
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-evolution]"))
     button.onclick = () => {
@@ -1198,8 +1237,12 @@ function showShop(receipt="",confirm=""){
   </section>`,"shop",false,wallet);
   $("#shop-back").onclick=()=>showRoad();
   for(const o of offers) $(`[data-offer="${o.slot}"]`).onclick=()=>{
-    if((o.gold||o.gems)&&confirm!==o.token)showShop("",o.token);
-    else showShop(spend({type:"shop",token:o.token}));
+    if ((o.gold || o.gems) && confirm !== o.token) {
+      showShop("", o.token);
+      const button = $<HTMLButtonElement>(`[data-offer="${o.slot}"]`);
+      button.scrollIntoView({ block: "nearest" });
+      button.focus({ preventScroll: true });
+    } else showShop(spend({type:"shop",token:o.token}));
   };
 }
 
@@ -1314,7 +1357,7 @@ function confirmCardUpgrade(id: CardId, back: (message: string) => void) {
     back(spend({ type: "upgrade", id, level: u.level, gems: u.gems, quote }));
 }
 
-function showInventory(receipt = "", selected?: CardId) {
+function showInventory(receipt = "", query = "") {
   const bag = profile.inventory ?? emptyInventory();
   const points = collectionScore(bag);
   const cursor = bag.collectionClaimed ?? 0;
@@ -1341,6 +1384,8 @@ function showInventory(receipt = "", selected?: CardId) {
  <div class="bag-balances"><b>${fmt(profile.gold)} gold</b><b>${fmt(bag.gems)} gems</b><b>${fmt(bag.prestige)} prestige</b>${crystalBalance(bag.crystals)}</div>
  <button class="secondary-button" id="inventory-back">Trophy Road</button>
  ${receipt ? `<p role="status" class="road-receipt">${esc(receipt)}</p>` : ""}
+ <input id="upgrade-search" class="name-input" type="search" aria-label="Search upgrades" placeholder="Search ${cards.length} cards" autocomplete="off">
+ <div class="inventory-info">
  <div class="collection-prize">
  <strong>Collection · ${fmt(points)} points</strong>
  ${prize ? `<progress aria-label="Next collection reward" value="${Math.min(prize.at,points)}" max="${prize.at}"></progress>
@@ -1365,20 +1410,14 @@ function showInventory(receipt = "", selected?: CardId) {
  ${list(bag.shards) ? `<p>Evolution shards · ${list(bag.shards, true)}</p>` : ""}
  ${bag.tower.Princess ? `<p>Tower Princess · ${fmt(bag.tower.Princess)} copies</p>` : ""}
  ${owned.length ? `<p>Emotes · ${owned.map((r) => esc(r.key)).join(" · ")}</p>` : ""}
- <input id="upgrade-search" class="name-input" type="search" aria-label="Search upgrades" placeholder="Search 124 cards" autocomplete="off">
+ </div>
  <div class="upgrade-list">${cards
    .map(
      (c) => `<div class="upgrade-entry" data-upgrade="${c.id}">
  <img src="${cardArt(c.id)}" alt="" loading="lazy">
  <div><strong>${esc(c.name)} · Lv. ${c.level}</strong>
  <small>${fmt(c.owned)}${c.required ? "/" + fmt(c.required) : ""} copies · ${bag.wins[c.id] ?? 0}/3 wins</small>
- <details class="mastery-list"><summary>Mastery</summary>
- ${objectives(c.id).map(task=>{
-   const progress=bag.mastery?.[c.id+"/"+task.kind]??0;
-   const tier=task.tiers.find(([goal])=>goal>progress);
-   const locked=(bag.wins[c.id]??0)<3 || c.level<task.level;
-   return `<p><b>${esc(objectiveName(task))}</b><small>${locked?"Requires 3 wins and level "+task.level:tier?fmt(progress)+" / "+fmt(tier[0])+" · "+fmt(tier[1])+" gold":"Complete"}</small></p>`;
- }).join("")}</details></div>
+ <details class="mastery-list"><summary>Mastery</summary></details></div>
  ${c.required ? `<button class="secondary-button" data-buy="${c.id}" ${profile.gold < c.cost || bag.gems < c.gems ? "disabled" : ""}>Upgrade · ${fmt(c.cost)} gold${c.wild ? " + " + fmt(c.wild) + " wild" : ""}${c.gems ? " + " + fmt(c.gems) + " gems" : ""}</button>` : "<b>Max level</b>"}
  </div>`,
    )
@@ -1401,25 +1440,32 @@ function showInventory(receipt = "", selected?: CardId) {
   if(prize) $("#claim-collection").onclick=()=>showInventory(spend({type:"collection",at:prize.at}));
   $("#level-toggle").onclick=()=>showInventory(spend({type:"levels",enabled:!profile.useLevels}));
   $("#inventory-back").onclick = () => showRoad();
-  const search = $<HTMLInputElement>("#upgrade-search");
-  search.oninput = () => {
-    for (const el of document.querySelectorAll<HTMLElement>("[data-upgrade]"))
-      el.hidden = !CARD_MAP[el.dataset.upgrade as CardId].name
-        .toLowerCase()
-        .includes(search.value.trim().toLowerCase());
-  };
-  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-buy]")) {
-    const id = b.dataset.buy as CardId;
-    b.onclick = () => confirmCardUpgrade(id, (message) => {
-      showInventory(message, id);
-      const input = $<HTMLInputElement>("#upgrade-search");
-      input.value = search.value;
-      input.dispatchEvent(new Event("input"));
-      if (!message) $(`[data-buy="${id}"]`).focus();
+  const search = wireCardSearch("#upgrade-search", "[data-upgrade]", row =>
+    [CARD_MAP[row.dataset.upgrade as CardId].name], query);
+  const listRoot = $(".upgrade-list");
+  listRoot.addEventListener("toggle", event => {
+    const details = event.target;
+    if (!(details instanceof HTMLDetailsElement) || !details.open || details.childElementCount > 1) return;
+    const id = details.closest<HTMLElement>("[data-upgrade]")!.dataset.upgrade as CardId;
+    const {level} = upgradeInfo(bag,id);
+    details.insertAdjacentHTML("beforeend", objectives(id).map(task => {
+      const progress = bag.mastery?.[id+"/"+task.kind] ?? 0;
+      const tier = task.tiers.find(([goal])=>goal>progress);
+      const locked = (bag.wins[id]??0)<3 || level<task.level;
+      const label = locked ? "Requires 3 wins and level "+task.level
+        : tier ? fmt(progress)+" / "+fmt(tier[0])+" · "+fmt(tier[1])+" gold" : "Complete";
+      return `<p><b>${esc(objectiveName(task))}</b><small>${label}</small></p>`;
+    }).join(""));
+  }, true);
+  listRoot.onclick = event => {
+    const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-buy]") : null;
+    if (!button || button.disabled) return;
+    const restore = returnToModal(button);
+    confirmCardUpgrade(button.dataset.buy as CardId, message => {
+      if (!message) restore();
+      else showInventory(message, search.value);
     });
-  }
-  if (selected && !receipt)
-    $(`[data-upgrade="${selected}"]`).scrollIntoView({ block: "center" });
+  };
 }
 function refreshBattlefieldHeading() {
   const id = screen === "lobby" || !battle

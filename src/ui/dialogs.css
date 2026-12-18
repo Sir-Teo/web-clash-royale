@@ -1,0 +1,88 @@
+/* Keep the dialog itself as the scroll owner for focus and view restoration. */
+#modal-root .modal {
+  padding-top: 0;
+  scroll-padding-top: 78px;
+  --dialog-bar: #243850;
+}
+body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
+  --dialog-bar: #284e84;
+}
+.modal > .modal-heading {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  padding-block: 10px;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.modal-heading::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--dialog-bar);
+  box-shadow: 32px 0 var(--dialog-bar), -32px 0 var(--dialog-bar);
+}
+#modal-root .modal-heading .close-modal {
+  min-width: 44px;
+  min-height: 44px;
+}
+@media (max-height: 540px) {
+  #modal-root .modal { scroll-padding-top: 58px; }
+  #modal-root .modal-heading {
+    padding-block: 7px 2px;
+    margin-bottom: 3px;
+  }
+  #modal-root .modal-heading h2 { font-size: 19px; margin: 0; }
+  #modal-root .modal-heading .eyebrow { display: none; }
+}
+@media (max-height: 370px) {
+  #modal-root .modal:has(.chest-cards) .modal-heading {
+    padding-bottom: 0;
+    margin-bottom: 0;
+  }
+}
+.modal-heading .jump-to-search {
+  flex: 0 0 44px;
+  margin-inline-start: auto;
+  color: white;
+  background: #12305a;
+}
+.road-details .name-input::placeholder { color: #acc7df; opacity: 1; }
+.road-details, .inventory-info {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.road-actions {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.road-actions button {
+  padding: 9px 6px;
+  height: auto;
+  font-size: 13px;
+}
+.bag-balances {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
+}
+.bag-balances b { justify-content: center; }
+.road-details .name-input { margin: 0; min-height: 44px; }
+.search-status:empty, .filtering .inventory-info { display: none; }
+.search-status { color: #bce7ff; }
+.road-details summary { min-height: 44px; padding-block: 12px; cursor: pointer; }
+.upgrade-entry { grid-template-rows: 1fr auto; }
+.upgrade-entry button { height: auto; padding-block: 10px; }
+@media (min-width: 740px) {
+  .modal:is([data-view="inventory"], [data-view="heroes"], [data-view="evolutions"], [data-view="towers"], [data-view="shop"]) {
+    max-width: 780px;
+  }
+  .upgrade-list, .road-details:has(> .upgrade-entry) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .road-details > :not(.upgrade-entry) { grid-column: 1 / -1; }
+}
