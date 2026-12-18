@@ -2,6 +2,7 @@ import { lessons, validLesson } from "./training";
 import cosmetics from "./apk-cosmetics.json" with { type: "json" };
 import { isTowerTroop, towers, type TowerTroop } from "./tower-troops";
 import { limits, objectives, type MasteryTally } from "./mastery";
+import roadArt from "./apk-road-art.json" with { type: "json" };
 import data from "./apk-collection.json" with { type: "json" };
 import { STARTER_DECK, CARDS, CARD_MAP, type CardId } from "./cards";
 import { isPlayableCard } from "./playable-cards";
@@ -484,7 +485,13 @@ function lucky(p: Profile, r: Pick<Milestone, "key" | "at">, arena: number) {
   return stackLabel(grantCard(bag,card.id,n));
 }
 
+export function roadChest(key: string) {
+  return Object.hasOwn(roadArt, key) ? roadArt[key as keyof typeof roadArt] : undefined;
+}
+
 export function milestoneLabel(r: Omit<Milestone, "alt">, key = r.key) {
+  const chest = roadChest(key);
+  if (chest && (r.kind === "box" || r.kind === "chest")) return chest.title;
   switch (r.kind) {
     case "card":
       return r.amount + " × " + CARD_MAP[key as CardId].name;

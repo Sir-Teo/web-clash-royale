@@ -1,0 +1,86 @@
+{
+  "Basic_Lucky_Chest": {
+    "art": "2025_October_Basic_Lucky_Chest",
+    "title": "Standard Lucky Chest"
+  },
+  "ChampionChest": {
+    "art": "new_champion_chest_static",
+    "title": "Champion Chest"
+  },
+  "EVO_Shard_5Star": {
+    "art": "2025_Evo_Shards_Chest",
+    "title": "Evolution Box"
+  },
+  "Giant": {
+    "art": "chest_giant_closed",
+    "title": "Giant Chest"
+  },
+  "Gold": {
+    "art": "Chest_gold",
+    "title": "Golden Chest"
+  },
+  "Legendary_Arena14": {
+    "art": "chest_legendary_closed",
+    "title": "Legendary Chest"
+  },
+  "Legendary_Arena_Electric": {
+    "art": "chest_legendary_closed",
+    "title": "Legendary Chest"
+  },
+  "Magic": {
+    "art": "Chest_magical",
+    "title": "Magical Chest"
+  },
+  "Max_Level_Lucky_Chest_1Star": {
+    "art": "2025_Legendary_Magic_Lucky_Chest",
+    "title": "1-Star Magic Lucky Chest"
+  },
+  "Max_Level_Lucky_Chest_3Star": {
+    "art": "2025_Legendary_Magic_Lucky_Chest",
+    "title": "3-Star Magic Lucky Chest"
+  },
+  "Max_Level_Lucky_Chest_5Star": {
+    "art": "2025_Legendary_Magic_Lucky_Chest",
+    "title": "5-Star Magic Lucky Chest"
+  },
+  "Non_Max_Level_Lucky_Chest_1Star": {
+    "art": "2025_October_Magic_Lucky_Chest",
+    "title": "1-Star Magic Lucky Chest"
+  },
+  "Non_Max_Level_Lucky_Chest_3Star": {
+    "art": "2025_October_Magic_Lucky_Chest",
+    "title": "3-Star Magic Lucky Chest"
+  },
+  "Shop_Large_Legendary_Arena_T": {
+    "art": "chest_legendary_king_open",
+    "title": "Legendary King's Chest"
+  },
+  "Shop_Small_1_Arena13": {
+    "art": "chest_lightning_open",
+    "title": "Lightning Chest"
+  },
+  "Shop_Small_1_Arena_L": {
+    "art": "chest_lightning_open",
+    "title": "Lightning Chest"
+  },
+  "Shop_Small_1_Arena_L10": {
+    "art": "chest_lightning_open",
+    "title": "Lightning Chest"
+  },
+  "Shop_Small_1_Arena_L5": {
+    "art": "chest_lightning_open",
+    "title": "Lightning Chest"
+  },
+  "Shop_Small_1_Arena_L9": {
+    "art": "chest_lightning_open",
+    "title": "Lightning Chest"
+  },
+  "Super": {
+    "art": "chest_mega_closed",
+    "title": "Super Magical Chest"
+  },
+  "SuperLightning": {
+    "art": "chest_lightmega_closed",
+    "title": "Mega Lightning Chest"
+  }
+}
