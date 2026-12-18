@@ -97,7 +97,7 @@ For Heal Spirit the art importer reads the pinned SC5 display list and two ASTC 
 
 ```sh
 # Use a virtual environment with the project's Node dependencies installed.
-python3 -m pip install zstandard==0.25.0 texture2ddecoder==1.0.6
+python3 -m pip install zstandard==0.25.0 texture2ddecoder==1.0.6 flatbuffers==26.12.11
 npm run assets:apk-sprites -- "/path/to/Clash Royale 17.456.261206.xapk" --check
 ```
 
@@ -353,3 +353,7 @@ Checked-in manifests (`public/assets/manifest.json` and `public/assets/animation
 ## Rules 97 base cards
 
 Run `python3 scripts/import-apk-roster.py /path/to/game.xapk --check` with the same dependencies as the sprite importer. Omit `--check` to regenerate the additional portraits, card IDs, level 11 stats and combat profiles. The importer excludes hidden and unused rows and skips IDs covered by the original 74-card index. It also generates profiles for summoned units that have no deck slot. The arena uses these cards’ portraits for new bodies, including their summoned forms. Giant Snowball uses the available evolution portrait as a fallback.
+
+### Skeletal unit animations
+
+Run `python3 scripts/import-apk-rigs.py /path/to/game.xapk --check` with the sprite dependencies and the repository's Node dependencies installed. Omit `--check` to regenerate the Ronin, Minion Giant and Barbarian King atlases. The importer reads mesh weights, bones and keyframes. The [renderer](../scripts/render-apk-rig.mjs) samples twelve poses per idle, movement and attack clip in nine directions for both teams. Shading and frame sampling approximate the Android renderer.
