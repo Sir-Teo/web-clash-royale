@@ -1224,14 +1224,6 @@ kbd {
 .in-battle .arena-stage {
   height: clamp(410px, calc(100vh - 355px), 650px);
 }
-.pause-actions {
-  display: grid;
-  gap: 12px;
-  padding-top: 8px;
-}
-.pause-actions > button {
-  min-height: 44px;
-}
 .in-replay .battle-tray {
   pointer-events: none;
 }

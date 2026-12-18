@@ -370,3 +370,64 @@
     color: #ffdb78;
   }
 }
+
+#modal-root .modal[data-view="pause"] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0 12px 6px;
+}
+.modal[data-view="pause"] .modal-heading { flex: none; margin-bottom: 6px; }
+.pause-actions {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 6px;
+}
+.pause-actions button { min-height: 44px; }
+.pause-actions #resume-button { flex: none; margin: 0 4px; }
+.pause-scroll {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 8px;
+  padding: 6px 4px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 6px;
+  scrollbar-width: thin;
+}
+.pause-scroll .room-note { margin: 0; font-size: 12px; line-height: 1.35; }
+.pause-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 7px;
+}
+.pause-pair button {
+  padding: 6px;
+  white-space: normal;
+  gap: 5px;
+  line-height: 1.25;
+  font-size: 12px;
+}
+.pause-pair svg { flex: none; width: 16px; }
+.pause-options { display: grid; gap: 6px; align-content: start; }
+.pause-options .practice-choice > span { margin-top: 5px; }
+.pause-options select { outline-offset: 1px; }
+.pause-scroll .practice-rewind { margin: 0; padding: 8px; }
+.pause-scroll .rewind-heading { margin-bottom: 6px; }
+.pause-scroll #practice-rewind-note { margin-top: 6px; }
+.pause-scroll #surrender-button { color: #ffc6be; border-top: 1px solid #ffffff24; }
+@media (min-width: 520px) {
+  #modal-root .modal[data-view="pause"]:has(.pause-options) { max-width: 680px; }
+  .pause-scroll:has(.pause-options) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .pause-scroll > :is(.pause-pair, .room-note, #surrender-button) { grid-column: 1 / -1; }
+  .pause-options:first-child { grid-column: 1 / -1; }
+  .pause-options select { font-size: 13px; }
+  .pause-options #practice-speed-note { order: 1; }
+}
+@media (max-height: 400px) {
+  .pause-actions #resume-button { height: 44px; padding-block: 5px; }
+  .pause-scroll .rewind-heading b { font-size: 14px; }
+  .pause-scroll .practice-choice { font-size: 12px; }
+  .pause-options .practice-choice > span { margin-top: 3px; }
+}

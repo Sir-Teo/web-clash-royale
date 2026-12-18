@@ -926,7 +926,7 @@ function returnToModal(opener: HTMLElement, nestedScroller?: HTMLElement) {
   const key = modalKey;
   const view = $("#modal-root").firstElementChild!;
   const panel = view.querySelector<HTMLElement>(".modal")!;
-  nestedScroller ??= panel.querySelector<HTMLElement>(".recording-scroll, .battle-deck-scroll") ?? undefined;
+  nestedScroller ??= panel.querySelector<HTMLElement>(".recording-scroll, .battle-deck-scroll, .pause-scroll") ?? undefined;
   const scroll = panel.scrollTop;
   const nestedScroll = nestedScroller?.scrollTop ?? 0;
   const viewport = modalViewport();
@@ -2970,13 +2970,13 @@ function togglePause() {
     wakeFrame();
   }
 }
-function practiceSpeedHTML() {
+function practiceSpeedHTML(compact = false) {
   const options = [
     [0.5, "0.5× · Slow motion"],
     [1, "1× · Normal speed"],
     [2, "2× · Fast practice"],
   ] as const;
-  return `<label class="practice-choice" for="practice-speed">Practice speed<span><select id="practice-speed" aria-describedby="practice-speed-note">${options.map(([value, label]) => `<option value="${value}" ${practiceSpeed === value ? "selected" : ""}>${label}</option>`).join("")}</select>${icon("chevron-down")}</span></label><p class="room-note" id="practice-speed-note">Slow down to study placements or speed up a retry. Your choice stays selected for this session.</p>`;
+  return `<label class="practice-choice" for="practice-speed">Practice speed<span><select id="practice-speed" aria-describedby="practice-speed-note">${options.map(([value, label]) => `<option value="${value}" ${practiceSpeed === value ? "selected" : ""}>${label}</option>`).join("")}</select>${icon("chevron-down")}</span></label><p class="room-note" id="practice-speed-note">${compact ? "Speed is kept for this session." : "Slow down to study placements or speed up a retry. Your choice stays selected for this session."}</p>`;
 }
 function bindPracticeSpeed() {
   const select = document.querySelector<HTMLSelectElement>("#practice-speed");
@@ -3027,7 +3027,32 @@ function showBattlePause() {
   modalPausedBattle = true;
   modal(
     "Battle paused",
-    `<div class="pause-actions"><button class="primary-button" id="resume-button">${icon("play")} Resume battle</button>${rewind ? rewindControls(icon) : ""}${practiceMatch ? `${practiceSpeedHTML()}<label class="practice-choice" for="practice-opening">Opening shuffle<span><select id="practice-opening" aria-describedby="practice-restart-note"><option value="repeat" ${repeatPracticeOpening ? "selected" : ""}>Repeat opening shuffle</option><option value="fresh" ${repeatPracticeOpening ? "" : "selected"}>Fresh opening shuffle</option></select>${icon("chevron-down")}</span></label><button class="secondary-button" id="restart-practice" aria-describedby="practice-restart-note">${icon("rotate-ccw")} Restart practice</button><button class="secondary-button" id="change-paused-practice" aria-describedby="practice-restart-note">${icon("target")} Change practice matchup</button><p class="room-note" id="practice-restart-note">Restart with the same decks and pace, or change the matchup. This attempt won’t be saved.</p>` : ""}<button class="secondary-button" id="pause-help">${icon("scroll-text")} How to play</button><button class="secondary-button" id="inspect-battle-deck">${icon("layers-2")} Inspect battle deck</button><button class="text-button" id="surrender-button">Leave battle</button></div>`,
+    `<div class="pause-actions">
+      <button class="primary-button" id="resume-button">${icon("play")} Resume battle</button>
+      <div class="pause-scroll">
+        ${rewind ? rewindControls(icon) : ""}
+        ${practiceMatch ? `
+          <div class="pause-options">
+            ${practiceSpeedHTML(true)}
+            <label class="practice-choice" for="practice-opening">Opening shuffle
+              <span><select id="practice-opening" aria-describedby="practice-restart-note">
+                <option value="repeat" ${repeatPracticeOpening ? "selected" : ""}>Repeat opening shuffle</option>
+                <option value="fresh" ${repeatPracticeOpening ? "" : "selected"}>Fresh opening shuffle</option>
+              </select>${icon("chevron-down")}</span>
+            </label>
+          </div>
+          <div class="pause-pair">
+            <button class="secondary-button" id="restart-practice" aria-describedby="practice-restart-note">${icon("rotate-ccw")} Restart practice</button>
+            <button class="secondary-button" id="change-paused-practice" aria-describedby="practice-restart-note">${icon("target")} Change practice matchup</button>
+          </div>
+          <p class="room-note" id="practice-restart-note">Restart or change decks. This attempt won’t be saved.</p>` : ""}
+        <div class="pause-pair">
+          <button class="secondary-button" id="pause-help">${icon("scroll-text")} How to play</button>
+          <button class="secondary-button" id="inspect-battle-deck">${icon("layers-2")} Inspect battle deck</button>
+        </div>
+        <button class="text-button" id="surrender-button">Leave battle</button>
+      </div>
+    </div>`,
     "pause",
   );
   $(".modal-backdrop").classList.add("pause-cover");
