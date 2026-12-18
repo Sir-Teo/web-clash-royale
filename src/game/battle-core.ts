@@ -13,6 +13,7 @@ import wizards from "./apk-wizard-settings.json" with { type: "json" };
 import { advanceDeploy, decayDamage } from "./building-clock";
 import defense from "./apk-defense-settings.json" with { type: "json" };
 import { spiritHealing, spiritPulseDue } from "./spirit-healing";
+import effects from "./apk-card-effects.json" with { type: "json" };
 import mountedData from "./apk-mounted.json" with { type: "json" };
 import { nativeCrownAmount, minerCrownDamage, projectileCrownDamage, splashDamage } from "./crown-damage";
 import { poisonTickDamage } from "./poison-damage";
@@ -69,7 +70,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES, FIELD_RULES, TUNNEL_RULES, OPPONENT_EVOLUTION_RULES, MOUNTED_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES, FIELD_RULES, TUNNEL_RULES, OPPONENT_EVOLUTION_RULES, MOUNTED_RULES, CARD_EFFECT_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -233,6 +234,20 @@ export interface Entity extends Point {
   formAttacks?: number;
   shots?: number;
   leader?: number;
+  spectral?: true;
+  runner?: true;
+  connected?: true;
+  beamHits?: number;
+  veilUntil?: number;
+  emberUntil?: number;
+  windUntil?: number;
+  windFactor?: number;
+  gustUntil?: number;
+  quickSpawn?: number;
+  snowball?: number;
+  heals?: { at: number; amount: number }[];
+  captive?: number;
+  capturedBy?: number;
   witchId?: number;
   fadeAt?: number;
   tank?: number;
@@ -416,6 +431,13 @@ export interface Entity extends Point {
   };
 }
 export interface Projectile extends Point {
+  fireVortex?: true;
+  net?: true;
+  previousChain?: number;
+  followBlast?: number;
+  burst?: true;
+  pellet?: true;
+  snowRoll?: true;
   evolved?: true;
   decoy?: true;
   arrowRadius?: number;
@@ -470,6 +492,7 @@ export interface AreaEffect extends Point {
     | "graveyard"
     | "clone"
     | "ice-golem"
+    | "firecracker"
     | ExtraSpell;
   radius: number;
   duration: number;
@@ -489,7 +512,9 @@ export interface AreaEffect extends Point {
   heroBarrel?: true;
   fieldContacts?: Record<number,{until:number;next:number}>;
   roll?: { owner: Team; launch: number; originY: number; turnY?: number };
+  sparks?: { damage:number; towerDamage:number };
   vortexOwner?: number;
+  fireVortex?: true;
   /** Ice Golem fields before rules 76 retain their original slow and expiry. */
   slowDuration?: number;
   storm?: Readonly<{ owner: number; damage: number; towerDamage: number }>;
@@ -1405,6 +1430,29 @@ export class Battle {
       return copiedAmount(amount,copyLevel(this.battleLevel(team,"mirror")));
     return levelAmount(id, this.battleLevel(team,id), amount);
   }
+  private get cardEffects() { return this.rulesVersion >= CARD_EFFECT_RULES; }
+
+  private effectAmount(e: Entity, base: number) {
+    return this.secondaryAmount(e, Math.floor(base * 256 / 100));
+  }
+
+  private queueHeal(ally: Entity, amount: number, delay: number) {
+    const heals = ally.heals ??= [];
+    heals.push({ at: this.time + delay, amount });
+    heals.sort((a,b) => a.at - b.at);
+  }
+
+  private healerBurst(e: Entity, arrival: boolean) {
+    const { Radius, HitFrequency, BuffTime } = effects.healer;
+    const amount = this.effectAmount(e, (arrival ? effects.arrival : effects.healing).BaseHealing);
+    for (const ally of this.entities) {
+      if (ally.team !== e.team || ally.kind !== "troop" || ally.hp <= 0 ||
+          ally.card === "battle-healer" || dist(e, ally) > Radius / 1000 + ally.radius) continue;
+      for (let ms = HitFrequency; ms <= BuffTime; ms += HitFrequency)
+        this.queueHeal(ally, amount, ms / 1000);
+    }
+  }
+
   private secondaryAmount(e: Entity, base: number) {
     const hit = mirrorAmount(base,e.mirrorBoost);
     return e.levelSource && this.rulesVersion >= MIRROR_LEVEL_RULES
@@ -1657,7 +1705,7 @@ export class Battle {
     const forward = team === "blue" ? -1 : 1;
     switch (card) {
       case "archer-queen":
-        actor.invisibleUntil = this.time + 3.5;
+        actor.invisibleUntil = this.time + (this.cardEffects ? effects.queen.BuffTime/1000 : 3.5);
         actor.cooldown = 0;
         break;
       case "monk": actor.protectedUntil = this.time + interaction.protection / 1000; break;
@@ -1857,7 +1905,8 @@ export class Battle {
         a.hp = 0; this.markStepEntityDead(a);
         break;
       case "berserker":
-        a.heroUntil = a.invincibleUntil = a.frenzyUntil = now + heroStats.rage.SpawnTime / 1000;
+        a.heroUntil = a.frenzyUntil = now + heroStats.rage.SpawnTime / 1000;
+        if (!this.cardEffects) a.invincibleUntil = a.heroUntil;
         break;
       case "bowler":
         a.heroUntil = now + heroStats.siege.SpawnTime / 1000;
@@ -2656,6 +2705,9 @@ export class Battle {
         this.nativeGroundDeployment ? deploymentYBounds(id, this.entities, team, x, undefined, this.rulesVersion) : undefined,
       );
       const deploy = deploymentTime(id, this.rulesVersion);
+      // The General is listed separately from the regular fifteen soldiers.
+      const general = this.cardEffects && evolved && id === "skeleton-army" ? 1 : 0;
+      if (general) positions.unshift({x, y:clamp(y + (team === "blue" ? 1 : -1),0.8,31.2)});
       const stagger = positions.length > 1 && this.rulesVersion >= 18;
       const squadId = this.nextId;
       let monster: Entity | undefined;
@@ -2674,7 +2726,8 @@ export class Battle {
           true,
           deploy,
           {
-            visualDelay: stagger ? deploymentVisualDelay(id, index, positions.length, this.rulesVersion) : 0,
+            visualDelay: general && !index ? effects.general.DeployDelay/1000 :
+              stagger ? deploymentVisualDelay(id, index - general, positions.length - general, this.rulesVersion) : 0,
             laneHintX: x,
             boosted,
             squadSlot: unitId === "three-musketeers" ? index : undefined,
@@ -2692,14 +2745,30 @@ export class Battle {
           deployed.evolved = true;
           if(id==="minion-horde") deployed.veil=true;
           if(id==="royal-hogs") deployed.air=true;
-          if(id==="witch") deployed.healingLimit=Math.floor(deployed.maxHp*1.73);
+          if(id==="witch") deployed.healingLimit=Math.floor(deployed.maxHp*(this.cardEffects ? effects.witch.MaxHealPercent/100 : 1.73));
+          if (this.cardEffects) {
+            if (id === "mortar") deployed.interval = effects.mortarInterval/1000;
+            if (id === "skeleton-barrel") deployed.hp = deployed.maxHp = this.effectAmount(deployed, effects.skeletonBarrel.Hitpoints);
+            const initial = id === "elite-barbarians" ? effects.spearClock.StartCounterAt :
+              id === "hunter" ? effects.net.InitialCooldown :
+              id === "electro-giant" ? effects.pulse.StartCounterAt : undefined;
+            if (initial !== undefined) deployed.formAt = this.time + deploy + initial/1000;
+          }
           if(id==="skeleton-army") {
-            if(index===0) {
+            if(this.cardEffects && index === 0) {
+              const g = effects.general;
+              deployed.hp = deployed.maxHp = this.effectAmount(deployed,g.Hitpoints);
+              deployed.shield = deployed.maxShield = this.effectAmount(deployed,g.ShieldHitpoints);
+              deployed.damage = this.effectAmount(deployed,g.Damage);
+              deployed.range = g.Range/1000;
+              deployed.interval = g.HitSpeed/1000;
+              deployed.radius = g.CollisionRadius/1000;
+            } else if(index===0) {
               deployed.hp=deployed.maxHp=deployed.hp*4;
               deployed.shield=deployed.maxShield=this.rulesVersion >= UPGRADE_RULES ? this.scaled(team,id,180) : 180;
             } else {
               deployed.leader=squadId;
-              deployed.invincibleUntil=deployed.invisibleUntil=1e6;
+              if (!this.cardEffects) deployed.invincibleUntil=deployed.invisibleUntil=1e6;
             }
           }
           if (id === "skeletons") deployed.evolutionGroup = squadId;
@@ -2742,6 +2811,7 @@ export class Battle {
     });
     if (id === "skeletons" && (parent.hero === "tombstone" || parent.heroQueen !== undefined))
       child.heroAppearance = "tombstone-skeleton";
+    if (id === "goblin-brawler" && parent.evolved) child.evolved = true;
     this.mastery?.bind(child,parent);
     if (parent.levelSource) this.scaleBody(child, parent.levelSource);
     return child;
@@ -2780,7 +2850,7 @@ export class Battle {
       if (meta.decayStep !== undefined) unit.decayStep = (hp / c.lifetime!) * STEP;
     }
     if (id === "royal-ghost" || id === "suspicious-bush") unit.invisibleUntil = 1e6;
-    if (id === "goblin-drill") unit.spawnTimer = 1;
+    if (id === "goblin-drill") unit.spawnTimer = this.cardEffects ? effects.drill.SpawnStartTime/1000 : 1;
     if (squadSlot !== undefined) unit.squadSlot = squadSlot;
     const entity = this.rulesVersion < 64 ? replayEntity(unit, this.rulesVersion, c.count) : unit;
     // Keep death children out of every targeting, area and impact list for
@@ -3597,6 +3667,19 @@ export class Battle {
       const age = area.duration - remaining;
       advanceAreaClock(area);
       if (!area.remaining && firstExpired < 0) firstExpired = i;
+      if (area.sparks) {
+        if ((area.hitAt ?? 0) <= age + 1e-8) {
+          const {damage,towerDamage} = area.sparks;
+          area.hitAt = (area.hitAt ?? 0) + effects.fire.HitFrequency/1000;
+          for (const v of this.entities.slice()) {
+            if (v.hp <= 0 || v.team === area.team || this.isHidden(v) || v.dash ||
+                dist(area,v) > area.radius + v.radius || (v.emberUntil??0) > this.time+1e-8) continue;
+            v.emberUntil = this.time + effects.fire.HitFrequency/1000;
+            this.hitFrom("firecracker",v,v.kind === "tower" ? towerDamage : damage);
+          }
+        }
+        continue;
+      }
       if (isExtraSpell(area.card)) {
         this.extraSpellTick(area, area.card);
         continue;
@@ -3811,7 +3894,7 @@ export class Battle {
         }
         const pull = pullDue(area, age);
         const due = area.damageAt;
-        const damage = tornadoHitDue(area, age);
+        const damage = !area.fireVortex && tornadoHitDue(area, age);
         if (damage && vortex) area.damageAt = due! + evo.windInterval / 1000;
         if (pull || damage) {
           const targets = this.stepActive
@@ -3832,7 +3915,7 @@ export class Battle {
             if (pull && entity.kind === "troop") {
               if (entity.nativeBanditStartup) entity.dashAttraction = tornadoForRules(this.rulesVersion).buffDuration;
               const position = tornadoPull(entity, area, !!area.nativeTornado,
-                vortex ? evo.pull / 100 : undefined);
+                area.fireVortex ? effects.wizard.AttractPercentage / 100 : vortex ? evo.pull / 100 : undefined);
               if (position) {
                 entity.x = position.x;
                 entity.y = position.y;
@@ -4732,6 +4815,11 @@ export class Battle {
       if (state.exposure < 1) {
         if (state.phase !== "rising")
           this.emitAudio("appear", e.team, audioProfile(e), e.id);
+        if (this.cardEffects && e.evolved && state.phase === "hidden") {
+          const t = effects.tesla;
+          this.evolutionHit(e.team,e,"tesla",this.effectAmount(e,t.BaseDamage),t.MaxRadius/1000,rise,
+            {stun:t.SpawnTime/1000,towerDamage:this.effectAmount(e,t.TowerDamage)});
+        }
         state.phase = "rising";
         state.exposure = Math.min(1, state.exposure + STEP / rise);
         if (state.exposure >= 1 - 1e-8) state.exposure = 1;
@@ -5073,14 +5161,26 @@ export class Battle {
     });
   }
 
+  private landHog(e: Entity) {
+    e.air = false;
+    if (!this.cardEffects) return this.extraBlast(e,84,1.6);
+    const damage = this.effectAmount(e,effects.hog.BaseDamage);
+    for (const v of this.entities.slice())
+      if (v.team !== e.team && v.kind === "troop" && v.hp > 0 && !v.air &&
+          dist(e,v) <= effects.hog.Radius/1000 + v.radius) this.hitFrom(e,v,damage);
+  }
+
   private formAttack(e: Entity, aim: Point, target: Entity | undefined, damage: number) {
     const count = e.formAttacks = (e.formAttacks??0)+1;
     const now = this.time;
     switch(e.card) {
       case "royal-giant":
-        this.extraBlast(e,81,3,1);
+        if (this.cardEffects) this.extraBlast(e, Math.floor(effects.recoil.BaseDamage*2.56),3,
+          effects.recoil.Pushback/1000,false,effects.recoil.TowerDamage);
+        else this.extraBlast(e,81,3,1);
         break;
       case "bomber": {
+        if (this.cardEffects) break; // Bounce from the impact, after the original flight.
         const length=Math.max(0.1,dist(e,aim));
         for(let i=1;i<=2;i++) {
           const x=aim.x+(aim.x-e.x)*2.6*i/length, y=aim.y+(aim.y-e.y)*2.6*i/length;
@@ -5090,16 +5190,20 @@ export class Battle {
         break;
       }
       case "baby-dragon":
+        if (this.cardEffects) {
+          e.gustUntil=now+effects.wind.LifeDuration/1000;
+          break;
+        }
         for(const v of this.entities) if (v.kind==="troop" && v.hp>0 && dist(e,v)<=4) {
           if(v.team===e.team) v.frenzyUntil=now+1.8;
           else this.chill(v,1.8);
         }
         break;
       case "princess":
-        if(count%2===0) this.evolutionHit(e.team,aim,"ice-wizard",0,2,0.45,{slow:2});
+        if(!this.cardEffects && count%2===0) this.evolutionHit(e.team,aim,"ice-wizard",0,2,0.45,{slow:2});
         break;
       case "hunter":
-        if(target?.kind==="troop" && (e.formAt??0)<=now && dist(e,target)<=4+target.radius) {
+        if(!this.cardEffects && target?.kind==="troop" && (e.formAt??0)<=now && dist(e,target)<=4+target.radius) {
           this.shock(target,3);
           if(target.air) { target.air=false; target.groundedUntil=now+3; }
           e.formAt=now+5;
@@ -5109,12 +5213,26 @@ export class Battle {
         if(count%2===0 && target?.kind==="troop") {
           const crown=this.entities.filter(v=>v.team===target.team && v.kind==="tower" && v.hp>0)
             .sort((a,b)=>dist(target,a)-dist(target,b))[0];
-          if(crown) this.displace(target,crown,-Math.min(4,dist(target,crown)));
-          this.shock(target,0.6);
+          const range = this.cardEffects ? effects.uppercut.PushBackStrength/1000 : 4;
+          if(crown) this.displace(target,crown,-Math.min(range,dist(target,crown)));
+          this.shock(target,this.cardEffects ? effects.uppercut.Duration/1000 : 0.6);
         }
         break;
       case "royal-ghost":
-        if((e.invisibleUntil??0)>now) {
+        if (this.cardEffects && (e.invisibleUntil ?? 0) > now) {
+          const {ghost,ghostSpawn,ghostArea} = effects;
+          for (const side of [-1,1]) {
+            const x = clamp(e.x+side*ghostSpawn.SummonDistance/1000,0.6,17.4);
+            const guard = this.spawnChild(e,"royal-ghost",x,e.y,true,ghost.DeployTime/1000);
+            guard.invisibleUntil = undefined;
+            guard.specialAt = this.time + 2;
+            guard.hp = guard.maxHp = guard.clone ? 1 : this.effectAmount(e,ghost.Hitpoints);
+            guard.damage = this.effectAmount(e,ghost.Damage);
+            guard.interval = ghost.HitSpeed/1000;
+            this.evolutionHit(e.team,guard,"royal-ghost",this.effectAmount(e,ghostArea.BaseDamage),
+              ghostArea.Radius/1000,ghostSpawn.DamageAEOSpawnDelay/1000,{source:e.id,air:false});
+          }
+        } else if((e.invisibleUntil??0)>now) {
           this.extraBlast(e,95,1.8);
           for(const dx of [-1,1]) {
             const guard=this.spawnChild(e,"guards",clamp(e.x+dx,0.6,17.4),e.y,true,0.2);
@@ -5123,13 +5241,14 @@ export class Battle {
         }
         break;
       case "firecracker":
+        if (this.cardEffects) break;
         for(let i=0;i<5;i++) this.evolutionHit(e.team,aim,"firecracker",35,2.5,0.4+i*0.4,{slow:0.5});
         break;
       case "royal-hogs":
-        if(e.air) { e.air=false; this.extraBlast(e,84,1.6); }
+        if(e.air) this.landHog(e);
         break;
       case "royal-recruits":
-        if(e.recruitCharge) {e.speed/=1.7;e.recruitCharge=false; return damage*2;}
+        if(!this.cardEffects && e.recruitCharge) {e.speed/=1.7;e.recruitCharge=false; return damage*2;}
         break;
     }
     return damage;
@@ -5138,32 +5257,53 @@ export class Battle {
   private advanceForm(e: Entity) {
     const now=this.time;
     if(e.leader !== undefined && !this.entities.some(v=>v.id===e.leader && v.hp>0)) {
+      if (e.spectral) {
+        this.hurt(e,e.hp,true);
+        return;
+      }
       e.leader=e.invincibleUntil=e.invisibleUntil=undefined;
     }
-    if(e.deploy>0 || e.stun>0 || (e.formAt??0)>now) return;
+    if ((e.gustUntil ?? 0) > now) {
+      const wind = effects.wind;
+      const center = e.y + (e.team === "blue" ? -1 : 1)*wind.OffsetY/1000;
+      for (const v of this.entities) {
+        if (v.kind !== "troop" || v.hp<=0 || Math.abs(v.x-e.x)>wind.Width/2000+v.radius ||
+            Math.abs(v.y-center)>wind.Height/2000+v.radius) continue;
+        v.windFactor = v.team === e.team ? effects.tailwind.SpeedMultiplier/100 :
+          1+effects.headwind.SpeedMultiplier/100;
+        v.windUntil = now + wind.SpawnTime/1000;
+      }
+    }
+    if(e.deploy>0 || e.stun>0 || (e.formAt??0)>(this.cardEffects ? now+1e-8 : now)) return;
     switch(e.card) {
       case "giant":
-        if(e.hp<=e.maxHp/2) {
-          const radius=Math.min(3.5,2+(e.formAttacks??0)*0.5);
+        if(e.hp<=e.maxHp*effects.giant.HealthPercentages[0]/100) {
+          const radius=this.cardEffects ? effects.giantRadii[Math.min(3,e.formAttacks??0)]/1000 :
+            Math.min(3.5,2+(e.formAttacks??0)*0.5);
           this.areas.push({id:this.nextId++,team:e.team,x:e.x,y:e.y,card:"rage",
             radius,duration:1.5,remaining:1.5,rageAffectsStructures:true});
-          e.formAt=now+0.5;
+          e.formAt=now+(this.cardEffects ? effects.giantClock.Interval/1000 : 0.5);
         }
         break;
       case "goblin-giant":
         if(e.hp<=e.maxHp/2) {
           this.spawnChild(e,"goblins",e.x,e.y,true,0.3);
-          e.formAt=now+1.5;
+          e.formAt=now+(this.cardEffects ? effects.goblins.Interval/1000 : 1.5);
         }
         break;
       case "musketeer": {
-        if((e.shots??0)>=3) break;
+        const sniper = effects.musketeer;
+        if((e.shots??0)>=(this.cardEffects ? sniper.AmmoCount : 3)) break;
         const forward = e.team === "blue" ? -1 : 1;
         const v=this.entities.filter(v=>v.hp>0 && v.team!==e.team && v.kind!=="tower" &&
-          Math.abs(v.x-e.x)<1.1+v.radius && forward*v.y>forward*e.y+e.range && !this.isHidden(v))
+          Math.abs(v.x-e.x)<(this.cardEffects ? sniper.SnipeSideClip/1000 : 1.1)+v.radius &&
+          forward*(v.y-e.y)>(this.cardEffects ? sniper.SnipeMinRange/1000 : e.range) && !this.isHidden(v) &&
+          (!this.cardEffects || (dist(e,v)<=sniper.SnipeMaxRange/1000 && !v.dash && (v.invisibleUntil??0)<=now)))
           .sort((a,b)=>forward*(a.y-b.y))[0];
         if(v) {
-          this.releaseProjectileAttack(e,v,v,Math.floor(e.damage*1.8));
+          const traits = combatTraits(e,this.rulesVersion);
+          this.releaseProjectileAttack(e,v,v,Math.floor(e.damage*1.8),this.cardEffects && traits.projectile
+            ? {...traits,projectile:{...traits.projectile,speed:sniper.Speed/60}} : traits);
           e.shots=(e.shots??0)+1;
           e.formAt=now+1.1;
           e.cooldown=e.interval;
@@ -5171,38 +5311,93 @@ export class Battle {
         break;
       }
       case "elite-barbarians": {
-        const v=this.entities.find(v=>v.team!==e.team && v.hp>0 && !v.air && dist(e,v)>2 && dist(e,v)<7);
+        const v=this.entities.find(v=>v.team!==e.team && v.hp>0 && !v.air && dist(e,v)>(this.cardEffects ? 3 : 2) && dist(e,v)<(this.cardEffects ? effects.spear.CustomRange/1000+v.radius : 7));
         if(!v) break;
         for(let i=0;i<=3;i++) this.areas.push({id:this.nextId++,team:e.team,
-          x:e.x+(v.x-e.x)*i/3,y:e.y+(v.y-e.y)*i/3,card:"rage",radius:1.4,
-          duration:2,remaining:2,rageAffectsStructures:true});
-        this.hitFrom(e, v,Math.floor(e.damage/2));
-        e.formAt=now+5;
+          x:e.x+(v.x-e.x)*i/3,y:e.y+(v.y-e.y)*i/3,card:"rage",
+          radius:this.cardEffects ? effects.spear.Radius/1000 : 1.4,
+          duration:effects.spear.LifeDuration/1000,remaining:effects.spear.LifeDuration/1000,rageAffectsStructures:true});
+        this.hitFrom(e, v,this.cardEffects ? this.effectAmount(e,effects.spearHit.Damage) : Math.floor(e.damage/2));
+        e.formAt=now+effects.spearClock.Interval/1000;
         break;
       }
       case "cannon":
+        if (this.cardEffects) {
+          const c = effects.cannon, direction = e.team === "blue" ? -1 : 1;
+          c.BombAbsoluteHorizontalOffsets.forEach((x,i) => {
+            const y = clamp(e.y + direction*c.BombVerticalOffsets[i]/2,0.5,31.5);
+            this.evolutionHit(e.team,{x:x/2,y},"cannon",this.effectAmount(e,c.BaseDamage),
+              effects.cannonShot.Radius/1000,effects.cannonDelays[i]/1000,
+              {knockback:c.Pushback/1000,towerDamage:this.effectAmount(e,c.TowerDamage)});
+          });
+          e.formAt=Infinity;
+          break;
+        }
         for(const offset of [-3,0,3]) for(const lane of [4,9,14])
           this.evolutionHit(e.team,{x:lane,y:clamp(e.y+(e.team==="blue" ? -5+offset : 5-offset),1,31)},"cannon",160,2,
             0.2+lane/24+offset/20,{knockback:1,air:false});
         e.formAt=Infinity;
         break;
       case "tesla":
+        if (this.cardEffects) break;
         if(this.entities.some(v=>v.team!==e.team && v.hp>0 && dist(e,v)<5)) {
           this.evolutionHit(e.team,e,"tesla",148,5,0.1,{stun:0.5});
           e.formAt=now+3;
         }
         break;
       case "battle-ram":
-        if((e.chargeDistance??0)>1.5) {
+        if((e.chargeDistance??0)>(this.cardEffects ? chargeRange("battle-ram",this.rulesVersion) : 1.5)) {
           for(const v of this.entities) if(v.team!==e.team && v.kind==="troop" &&
               !v.air && v.hp>0 && dist(v,e)<1+v.radius) {
-            this.hitFrom(e, v,212);
-            this.knockback(v,e,1.5);
+            this.hitFrom(e, v,this.cardEffects ? this.effectAmount(e,effects.ram.BaseDamage) : 212);
+            this.knockback(v,e,this.cardEffects ? effects.ram.PushBackStrength/1000 : 1.5);
             e.formAt=now+0.4;
           }
         }
         break;
+      case "hunter": {
+        if (!this.cardEffects) break;
+        const net = effects.net;
+        const prey = this.entities.filter(v => v.team !== e.team && v.kind === "troop" &&
+          this.validTarget(e,v) && !v.dash && dist(e,v) <= net.Range/1000 + v.radius)
+          .sort((a,b) => dist(e,a)-dist(e,b) || a.id-b.id)[0];
+        if (!prey) break;
+        const speed = net.Speed/60, duration = Math.max(STEP,dist(e,prey)/speed);
+        this.projectiles.push({id:this.nextId++,team:e.team,source:e.id,style:"hunter",net:true,
+          target:prey.id,x:e.x,y:e.y,tx:prey.x,ty:prey.y,flight:{x:e.x,y:e.y},speed,homing:true,
+          damage:0,stun:net.TotalDuration/1000,splash:0,air:true,duration,remaining:duration,
+          delay:net.TrapCastTime/1000,elapsed:0});
+        e.formAt=now+net.Cooldown/1000;
+        break;
+      }
       case "goblin-cage": {
+        if (this.cardEffects) {
+          const c = effects.cage;
+          if (e.captive === undefined) {
+            const prey = this.entities.filter(v=>v.team!==e.team && v.kind==="troop" && v.hp>0 &&
+              !v.air && !v.dash && !v.capturedBy && !this.isHidden(v) && (v.invisibleUntil??0)<=now &&
+              dist(e,v) <= c.CaptureRadius/1000 + v.radius)
+              .sort((a,b)=>dist(e,a)-dist(e,b) || a.id-b.id)[0];
+            if (!prey) break;
+            e.captive = prey.id;
+            prey.capturedBy = e.id;
+            this.cancelAttack(prey);
+            e.formAt = now + c.CaptureDragTime/1000;
+            break;
+          }
+          const prey = this.findEntity(e.captive);
+          if (prey && prey.hp > 0) {
+            prey.x=e.x; prey.y=e.y;
+            this.stepPositionsDirty=true;
+            this.hitFrom(e,prey,this.effectAmount(e,c.DamagePerHit));
+            e.formAt=now+c.HitFrequency/1000;
+          }
+          if (!prey || prey.hp <= 0) {
+            e.captive=undefined;
+            e.formAt=now+c.CaptureCooldown/1000;
+          }
+          break;
+        }
         const v=this.entities.find(v=>v.hp>0 && v.team!==e.team && v.kind==="troop" &&
           !v.air && !v.dash && dist(e,v)<3+v.radius && !this.isHidden(v));
         if(v) {
@@ -5216,13 +5411,16 @@ export class Battle {
       }
       case "goblin-drill": {
         const digs=e.shots??0;
-        if(digs>=2 || e.hp>e.maxHp*(2-digs)/3) break;
+        if(digs>=2 || e.hp>e.maxHp*(this.cardEffects ? effects.drillEvo.HideHpThresholds[digs]/100 : (2-digs)/3)) break;
         const crown=this.entities.find(v=>v.hp>0 && v.team!==e.team && v.kind==="tower" && dist(v,e)<5);
         if(crown) {
-          this.spawnChild(e,"goblins",e.x,e.y,true,0.2);
+          if (this.cardEffects) {
+            for (const spawn of digs ? effects.drillGuards.slice(2) : effects.drillGuards.slice(0,2))
+              this.spawnChild(e,"goblins",clamp(e.x+spawn.RelativeX/2,0.6,17.4),e.y,true,spawn.DeployTime/1000);
+          } else this.spawnChild(e,"goblins",e.x,e.y,true,0.2);
           e.x=clamp(crown.x+(digs?2.5:-2.5),0.6,17.4);
           e.y=crown.y;
-          e.deploy=0.6;
+          e.deploy=this.cardEffects ? effects.drillEvo.HideTime/1000 : 0.6;
           e.shots=digs+1;
           this.stepPositionsDirty=true;
         }
@@ -5230,14 +5428,16 @@ export class Battle {
       }
       case "electro-giant":
         for(const v of this.entities) if(v.team!==e.team && v.kind==="troop" && v.hp>0 &&
-          dist(e,v)<=5 && !v.deleveled) {
+          dist(e,v)<=(this.cardEffects ? effects.pulse.MaxRadius/1000 : 5) && !v.deleveled) {
           v.deleveled=true;
           v.damage=Math.floor(v.damage/1.1);
           v.maxHp=Math.max(1,Math.floor(v.maxHp/1.1));
           v.hp=Math.min(v.hp,v.maxHp);
-          this.shock(v);
+          if (this.cardEffects) {
+            if (v.battleLevel) v.battleLevel=Math.max(1,v.battleLevel-1);
+          } else this.shock(v);
         }
-        e.formAt=now+3;
+        e.formAt=now+(this.cardEffects ? effects.pulse.Interval/1000 : 3);
         break;
     }
   }
@@ -5277,6 +5477,20 @@ export class Battle {
     for (let entityIdx = 0; entityIdx < entityCount; entityIdx++) {
       const e = entities[entityIdx];
       if (e.hp <= 0) continue;
+      if (e.heals) {
+        while (e.heals.length && e.heals[0].at <= now + 1e-8) {
+          const before = e.hp;
+          e.hp = Math.min(e.healingLimit ?? e.maxHp, e.hp + e.heals.shift()!.amount);
+          e.maxHp = Math.max(e.maxHp, e.hp);
+          if (e.team === "blue") this.mastery?.heal(e.id, now, e.hp - before);
+        }
+        if (!e.heals.length) e.heals = undefined;
+      }
+      if (e.capturedBy !== undefined) {
+        const cage = this.findEntity(e.capturedBy);
+        if (cage && cage.hp > 0) { resetMovement(e); continue; }
+        e.capturedBy = undefined;
+      }
       if (e.vineStarted !== undefined && now+1e-8 >= e.vineStarted+fields.vines.duration/1000) e.vineStarted = undefined;
       if (e.vineHits) {
         while (e.vineHits.length && now+1e-8 >= e.vineHits[0].due && e.hp>0)
@@ -5300,11 +5514,20 @@ export class Battle {
         this.hurt(e,e.hp,true);
         continue;
       }
-      if (e.poisonAt!==undefined && e.poisonAt<=now && e.poisonEnd!>=now) {
+      if (this.cardEffects && e.poisonAt !== undefined && e.poisonAt <= now+1e-8 && e.poisonEnd!+1e-8 >= now) {
+        const tier = effects.poison.StackAmountChecks.filter(n=>n<=e.poisonStacks!).length-1;
+        const damage = this.scaled(e.poisonTeam!,"dart-goblin",Math.floor(effects.poison.DamageList[tier]*2.56));
+        this.evolutionHit(e.poisonTeam!,e,"dart-goblin",damage,1.5,0,
+          {towerDamage:Math.floor(damage*effects.poison.CrownDamageDamageMultiplier/100)});
+        e.poisonAt += effects.poisonClock.SpawnInterval/1000;
+      } else if (!this.cardEffects && e.poisonAt!==undefined && e.poisonAt<=now && e.poisonEnd!>=now) {
         this.evolutionHit(e.poisonTeam!,e,"dart-goblin",20*e.poisonStacks!,1.5,0);
         e.poisonAt=now+0.5;
       }
-      if (e.evolved) this.tickEvolution(e);
+      if (e.evolved) {
+        this.tickEvolution(e);
+        if (e.hp <= 0) continue;
+      }
       if (e.towerTroop === "duchess") tickDaggers(e);
       if (e.king && (e.team==="blue"?this.towerTroop:this.opponentTower)==="chef") {
         const boosted = cook(e, entities, now, this.rulesVersion);
@@ -5381,8 +5604,10 @@ export class Battle {
           : isInferno && !e.nativeAttackClock && rulesVersion >= 23
             ? nativeAttackRate(raged, slowed, rulesVersion)
             : attackClockRate(e, raged, slowed, rulesVersion)) *
-              ((e.frenzyUntil ?? 0) > this.time ? evo.attack / 100 : 1) *
-              (e.card === "archer-queen" && (e.invisibleUntil ?? 0) > this.time ? 3.8 : 1);
+              ((e.frenzyUntil ?? 0) > this.time ?
+                (this.cardEffects && e.hero === "berserker" ? effects.bear.HitSpeedMultiplier : evo.attack) / 100 : 1) *
+              ((e.veilUntil ?? 0) > now ? 1 + effects.veil.HitSpeedMultiplier/100 : 1) *
+              (e.card === "archer-queen" && (e.invisibleUntil ?? 0) > this.time ? (this.cardEffects ? effects.queen.HitSpeedMultiplier/100 : 3.8) : 1);
       const nextStun = e.stun > 0 ? Math.max(0, e.stun - STEP) : e.stun;
       const paused = nextStun > 0 && canPauseAttack(e);
       e.age += STEP;
@@ -5428,7 +5653,13 @@ export class Battle {
               0,false,Math.floor(landing.TowerDamage*256/100));
           }
           if (e.card === "mega-knight") this.extraBlast(e, 430, 2.2, 1);
-          if (e.card === "goblin-drill") this.extraBlast(e, 84, 2, 0.5);
+          if (this.cardEffects && e.card === "battle-healer") this.healerBurst(e, true);
+          if (e.card === "goblin-drill") {
+            const d = effects.drill;
+            if (this.cardEffects) this.extraBlast(e, Math.floor(d.BaseDamage*2.56), d.Radius/1000,
+              d.Pushback/1000, false, Math.floor(d.TowerDamage*2.56));
+            else this.extraBlast(e, 84, 2, 0.5);
+          }
         }
         // The native summoner guard can continue on deployment's expiry frame.
         if (summoner && e.deploy <= 1e-8) e.deploy = 0;
@@ -5518,7 +5749,7 @@ export class Battle {
       if (e.card === "goblin-drill") {
         e.spawnTimer -= STEP * hitSpeed;
         if (e.spawnTimer <= 1e-8) {
-          e.spawnTimer += 3;
+          e.spawnTimer += this.cardEffects ? effects.drill.SpawnPauseTime/1000 : 3;
           this.spawnChild(e, "goblins", e.x, e.y + (e.team === "blue" ? -0.6 : 0.6), true, 0.5);
         }
         continue;
@@ -5526,7 +5757,7 @@ export class Battle {
       if (e.card === "phoenix-egg") {
         if (e.age >= 3.8 - 1e-8) {
           this.hurt(e, e.hp, true);
-          this.spawnChild(e, "phoenix-no-respawn", e.x, e.y, true, 0.5);
+          this.spawnChild(e, "phoenix-no-respawn", e.x, e.y, true, this.cardEffects ? effects.hatch.DeployTime/1000 : 0.5);
         }
         continue;
       }
@@ -5566,12 +5797,27 @@ export class Battle {
       if (summoner) {
         // Freeze the clock while idle so a quiet lane never banks a burst.
         if (summoner.reach && !this.hasNearbyTroop(e, summoner.reach)) continue;
-        const spawn = advanceSummonClock(
-          e,
-          summoner,
-          this.#rage.spawnStep(raged, slowed) * (e.evolved && e.card==="furnace" && e.attack>0 ? 2 : 1),
-        );
-        if (spawn) this.emitSummon(e, summoner, spawn);
+        if (this.cardEffects && e.evolved && e.card === "furnace") {
+          const delta = this.#rage.spawnStep(raged,slowed);
+          if (e.pendingAttack || e.attack>0) {
+            e.quickSpawn = (e.quickSpawn ?? 0) - delta;
+            if (e.quickSpawn <= 1e-8) {
+              e.quickSpawn += effects.furnace.Interval/1000;
+              this.emitSummon(e,summoner,{index:0,count:1,startsWave:true});
+            }
+          } else {
+            if (e.move>0) e.quickSpawn=undefined;
+            const wave = advanceSummonClock(e,summoner,delta);
+            if (wave) this.emitSummon(e,summoner,wave);
+          }
+        } else {
+          const spawn = advanceSummonClock(
+            e,
+            summoner,
+            this.#rage.spawnStep(raged, slowed) * (e.evolved && e.card==="furnace" && e.attack>0 ? 2 : 1),
+          );
+          if (spawn) this.emitSummon(e, summoner, spawn);
+        }
         if (e.kind === "building") continue;
       }
       if (
@@ -5737,6 +5983,9 @@ export class Battle {
             : e.evolved && e.card === "archers" && dist(e, target) >= evo.distance / 1000
             ? Math.floor(e.damage * evo.power / 100)
             : e.squadSlot !== undefined ? beginSquadAttack(e, target) :
+            this.cardEffects && e.card === "royal-recruits" && e.evolved &&
+              (e.chargeDistance ?? 0) >= effects.charge.OverrideChargeRange/100 ?
+              this.effectAmount(e,effects.charge.DamageSpecial) :
             meta && meta.isCharger ? chargedAttackDamage(e, this.rulesVersion) : e.damage;
           if (e.move !== 0 || e.chargeDistance !== undefined) resetMovement(e);
           e.cooldown = e.interval;
@@ -5968,9 +6217,9 @@ export class Battle {
   private updateInferno(e: Entity, meta: CardHotMeta, hitSpeed: number) {
     const card = e.card === "inferno-tower" ? "inferno-tower" : "inferno-dragon";
     const target = this.acquireForAttack(e, meta);
-    if(e.evolved && e.inferno && e.stun<=0) {
+    if(!this.cardEffects && e.evolved && e.inferno && e.stun<=0) {
       e.tank=e.inferno.elapsed;
-      e.tankUntil=this.time+3;
+      e.tankUntil=this.time+(this.cardEffects ? effects.tank.DefaultValue/1000 : 3);
     }
     if (!target || !this.lastAcquiredInRange) {
       this.cancelAttack(e);
@@ -5992,7 +6241,14 @@ export class Battle {
     resetMovement(e);
     if (!advanceInfernoClock(lock, STEP, STEP * hitSpeed, e.interval, this.rulesVersion)) return;
     e.attack = e.interval;
-    const damage = this.secondaryAmount(e,infernoDamage(card, lock.stage, this.rulesVersion));
+    let damage = this.secondaryAmount(e,infernoDamage(card, lock.stage, this.rulesVersion));
+    if (this.cardEffects && e.evolved && card === "inferno-dragon") {
+      const hits = (e.tankUntil ?? 0) > this.time ? e.beamHits ?? 0 : 0;
+      const stage = effects.beamThresholds.filter(threshold => hits >= threshold).length;
+      damage = this.effectAmount(e,effects.beamDamage[stage]);
+      e.beamHits = hits + 1;
+      e.tankUntil = this.time + effects.tank.DefaultValue/1000;
+    }
     this.hitFrom(e, target, damage);
     this.emit("hit", e.team, target.x, target.y, e.card, damage, {
       height: projectileHitHeight(target, this.rulesVersion),
@@ -6045,6 +6301,24 @@ export class Battle {
   }
 
   private chainHit(p: Projectile, first: Entity) {
+    if (this.cardEffects && p.evolved && p.style === "electro-dragon") {
+      const hit = p.chainCount ?? 0;
+      this.hitFrom(p,first,p.damage);
+      if (hit < 3) this.shock(first,effects.lightning.BuffTime/1000);
+      const next = this.entities.filter(v => v !== first && v.hp > 0 && v.team !== p.team &&
+        !v.dash && !this.isHidden(v) && (hit < 2 || v.kind !== "tower") &&
+        dist(v,first) <= effects.dragon.ChainRange/1000)
+        .sort((a,b) => Number(a.id === p.previousChain)-Number(b.id === p.previousChain) ||
+          dist(first,a)-dist(first,b) || a.id-b.id)[0];
+      if (!next) return;
+      const speed = (hit >= 2 ? effects.chain.Speed : effects.lightning.Speed)/60;
+      const duration = Math.max(STEP,dist(first,next)/speed);
+      const damage = hit === 2 ? Math.floor(p.damage * effects.chain.Damage / effects.lightning.Damage) : p.damage;
+      this.projectiles.push({...p,id:this.nextId++,target:next.id,tx:next.x,ty:next.y,
+        x:first.x,y:first.y,flight:{x:first.x,y:first.y},damage,chainCount:hit+1,previousChain:first.id,
+        remaining:duration,duration,speed,elapsed:0,homing:true});
+      return;
+    }
     if(p.evolved && p.style==="electro-dragon") {
       this.hitFrom(p, first,p.damage);
       this.shock(first);
@@ -6111,6 +6385,36 @@ export class Battle {
 
   // Resolve each ray against the front of the nearest eligible body. A piercing
   // arrow can cross several bodies. Hunter pellets stop at the first one.
+  private launchPellets(team: Team, source: number, origin: Point, aim: Point, damage: number,
+    style: "hunter" | "firecracker", evolved = false) {
+    const hunter = style === "hunter";
+    const profile = hunter ? effects.trap : effects.fragments;
+    const count = hunter ? effects.trap.MultipleProjectiles : effects.fragments.SpawnCount;
+    const speed = (hunter ? effects.pellet : effects.fragments).Speed/60;
+    const range = profile.ProjectileRange/1000, duration = range/speed;
+    const facing = Math.atan2(aim.y-origin.y,aim.x-origin.x);
+    for (let i=0;i<count;i++) {
+      // Keep the fan symmetric and stagger pellets without consuming the match RNG.
+      const a = facing+(i-(count-1)/2)*(hunter ? 0.105 : 0.22);
+      const x=origin.x, y=origin.y;
+      this.projectiles.push({id:this.nextId++,team,source,style,damage,air:true,
+        x,y,tx:x+range*Math.cos(a),ty:y+range*Math.sin(a),flight:{x,y},elapsed:0,
+        delay:hunter ? i*effects.trap.RandomDelay/(count-1)/1000 : 0,
+        target:null,speed,homing:false,remaining:duration,duration,stun:0,splash:0,
+        arrowRadius:profile.ProjectileRadius/1000,rollHits:[],pellet:true,
+        ...(evolved && {evolved:true as const})});
+    }
+  }
+
+  private leaveSparks(p: Projectile, at: Point) {
+    const field = p.burst ? effects.sparks : effects.sparkEnds;
+    const duration = field.LifeDuration/1000;
+    const amount = (value: number) => this.scaled(p.team,"firecracker",Math.floor(value*2.56),p.mirrorBoost);
+    this.areas.push({ id:this.nextId++,team:p.team,card:"firecracker",x:at.x,y:at.y,
+      radius:field.Radius/1000,duration,remaining:duration,
+      sparks:{damage:amount(effects.fire.BaseDamage),towerDamage:amount(effects.fire.TowerDamage)} });
+  }
+
   private fanAttack(e: Entity, aim: Point, damage: number, pellets: number, reach: number, width: number) {
     const facing = Math.atan2(aim.y - e.y, aim.x - e.x);
     for (let i = 0; i < pellets; i++) {
@@ -6231,7 +6535,13 @@ export class Battle {
     if(e.evolved && this.rulesVersion>=FORM_RULES) damage=this.formAttack(e,aim,target,damage);
     if (e.hero === "mini-pekka" && (this.rulesVersion < BREAKFAST_RULES ||
         (!e.abilityUses && target && target.hp > 0))) e.cooked = (e.cooked ?? 0) + 1;
-    if(e.hero==="wizard" && e.air && target) {
+    if (this.cardEffects && e.hero === "berserker" && (e.heroUntil ?? 0) > this.time) {
+      damage = Math.floor(damage * effects.bear.DamageMultiplier / 100);
+      if (target?.kind === "tower") damage = Math.floor(damage * effects.bear.CharacterCrownTowerDamagePercent / 100);
+    }
+    if (this.cardEffects && e.hero === "wizard" && e.air)
+      damage = this.heroStat(e.team, "wizard", effects.airShot.Damage);
+    if(!this.cardEffects && e.hero==="wizard" && e.air && target) {
       for(const v of this.entities) if(v.team!==e.team && v.hp>0 && dist(target,v)<4) {
         this.hitFrom(e, v,this.rulesVersion >= HERO_COMBAT_RULES ? this.heroStat(e.team,"wizard",heroStats.tornado.BaseDamage) : 44);
         if(v.kind==="troop") this.displace(v,target,-Math.min(1,dist(v,target)));
@@ -6325,6 +6635,16 @@ export class Battle {
       e.invisibleUntil = this.time;
       e.specialAt = this.time + 2;
     }
+    if (this.cardEffects && e.card === "hunter") {
+      this.launchPellets(e.team,e.id,e,target,damage,"hunter");
+      return;
+    }
+    if (this.cardEffects && e.card === "firecracker") {
+      this.releaseProjectileAttack(e,target,target,damage);
+      this.projectiles.at(-1)!.burst=true;
+      this.displace(e,target,effects.rocket.AttackPushBack/1000);
+      return;
+    }
     if (e.card === "hunter" || e.card === "magic-archer" || e.card === "firecracker") {
       if (e.card === "hunter") this.fanAttack(e, target, damage, 10, 6.5, 0.3);
       if (e.card === "magic-archer") { this.fanAttack(e, target, damage, e.triple ? 3 : 1, 11, 0.25); e.triple=undefined; }
@@ -6335,7 +6655,8 @@ export class Battle {
       return;
     }
     if (e.card === "zappies") this.shock(target);
-    if (e.card === "battle-healer") {
+    if (this.cardEffects && e.card === "battle-healer") this.healerBurst(e, false);
+    else if (e.card === "battle-healer") {
       for (const ally of this.entities)
         if (ally.team === e.team && ally.kind === "troop" && ally.hp > 0 && dist(e, ally) <= 3)
         {
@@ -6363,7 +6684,13 @@ export class Battle {
       if (e.card === "little-prince") e.interval = e.combo >= 6 ? 0.4 : e.combo >= 3 ? 0.6 : 1.2;
     }
     if (e.card === "skeleton-barrel" || e.card === "suspicious-bush" || e.card === "wall-breakers") {
-      if (e.card === "wall-breakers") this.extraBlast(e, 302, 1.5);
+      if (e.card === "wall-breakers") {
+        if (this.cardEffects) {
+          e.connected = true;
+          const blast = e.runner ? effects.runnerHit : effects.breaker;
+          this.extraBlast(e,Math.floor(blast.Damage*2.56),blast.Radius/1000,0,true);
+        } else this.extraBlast(e, 302, 1.5);
+      }
       this.hurt(e, e.hp, true);
       return;
     }
@@ -6399,7 +6726,7 @@ export class Battle {
         return;
       }
       if(e.evolved && e.card==="battle-ram") {
-        this.displace(e,target,3);
+        this.displace(e,target,this.cardEffects ? effects.ram.AttackPushBack/1000 : 3);
         resetMovement(e);
         e.cooldown=e.interval;
         return;
@@ -6520,7 +6847,8 @@ export class Battle {
     traits = combatTraits(e, this.rulesVersion),
   ) {
     const card = e.card === "tower" ? null : this.cards[e.card];
-    const splash = this.attackSplash(e.card);
+    const special = this.cardEffects && e.evolved;
+    const splash = special && e.card === "ice-spirit" ? effects.ice.Radius/1000 : this.attackSplash(e.card);
     const p = traits.projectile;
     const {
       start: { x: launchX, y: launchY },
@@ -6562,10 +6890,12 @@ export class Battle {
       splash,
       air: e.kind === "tower" || !!card?.hitsAir || this.turretHitsAir(e),
       style: e.kind === "tower" ? (e.king || e.towerTroop === "cannoneer" ? "cannonball" : "arrow") : e.card,
-      stun: e.card === "ice-spirit" ? deathEffects(this.rulesVersion).freeze : 0,
-      ...(e.card === "heal" && e.mirrorBoost && { mirrorBoost: true as const }),
+      stun: e.card === "ice-spirit" ? (special ? effects.ice.BuffTime/1000 : deathEffects(this.rulesVersion).freeze) : 0,
+      ...(special && e.card === "princess" && e.formAttacks! % 2 === 0 && { slow:effects.princess.BuffTime/1000 }),
+      ...((e.card === "heal" || (this.cardEffects && e.evolved)) && e.mirrorBoost && { mirrorBoost: true as const }),
       source: e.id,
       ...(e.evolved && {evolved:true as const}),
+      ...(this.cardEffects && e.hero === "wizard" && e.air && { fireVortex: true as const }),
       ...(e.card === "ice-wizard" ? { slow: this.rulesVersion >= WIZARD_RULES ? wizards.slowDuration : iceWizard.slowDuration } : {}),
       flight: { x: launchX, y: launchY },
       speed,
@@ -6702,7 +7032,7 @@ export class Battle {
   }
 
   private tryDeflect(p: Projectile, point: Point) {
-    if (p.reflected || p.decorative || !p.speed || p.style === "rage-bottle" ||
+    if (p.snowRoll || p.reflected || p.decorative || !p.speed || p.style === "rage-bottle" ||
         p.style === "miner-travel" || p.style === "log-launch") return false;
     const monk = this.deflectingMonk(p.team,point.x,point.y);
     if (!monk) return false;
@@ -6722,6 +7052,28 @@ export class Battle {
     return true;
   }
 
+  private rollSnowball(p: Projectile, point: Point) {
+    for (const v of this.entities.slice()) {
+      if (v.team===p.team || v.hp<=0 || v.dash || this.isHidden(v)) continue;
+      if (!p.rollHits!.includes(v.id) && dist(v,point)<=effects.rolls.Radius/1000+v.radius) {
+        p.rollHits!.push(v.id);
+        this.hitFrom(p,v,splashDamage(p,v));
+        if (v.hp<=0) continue;
+        if (v.kind==="troop") {
+          this.shock(v,p.remaining);
+          v.snowball=p.id;
+        } else this.chill(v,effects.rolls.BuffTime/1000);
+      }
+      if (v.snowball!==p.id) continue;
+      v.x=point.x; v.y=point.y;
+      this.stepPositionsDirty=true;
+      if (p.remaining<=1e-8) {
+        v.snowball=undefined;
+        this.chill(v,effects.rolls.BuffTime/1000);
+      }
+    }
+  }
+
   private updateProjectiles(projectileLimit = this.projectiles.length) {
     if (projectileLimit === 0) return;
     const projectiles = this.projectiles;
@@ -6729,6 +7081,10 @@ export class Battle {
     let hasExpired = false;
     for (let projIdx = 0; projIdx < projectileLimit; projIdx++) {
       const p = projectiles[projIdx];
+      if (p.followBlast !== undefined) {
+        const victim = this.findEntity(p.followBlast);
+        if (victim && victim.hp > 0) { p.tx=victim.x; p.ty=victim.y; }
+      }
       if (p.delay && p.delay > 1e-8) {
         p.delay = Math.max(0, p.delay - STEP);
         continue;
@@ -6782,6 +7138,31 @@ export class Battle {
       }
       if (this.rulesVersion >= INTERACTION_RULES && flight &&
           (!isSpecial || style === "goblin-barrel") && this.tryDeflect(p, flight)) continue;
+      if (p.snowRoll && flight) {
+        this.rollSnowball(p,flight);
+        if (p.remaining <= 1e-8) { p.remaining=0; hasExpired=true; }
+        continue;
+      }
+      if (p.pellet && flight) {
+        const dx=flight.x-prevFx,dy=flight.y-prevFy,segment=dx*dx+dy*dy;
+        let first: Entity | undefined, nearest=Infinity;
+        for (const v of this.entities) {
+          if (v.hp<=0 || v.team===p.team || this.isHidden(v) || v.dash ||
+              !touchesSegment(prevFx,prevFy,dx,dy,segment,v.x,v.y,p.arrowRadius!+v.radius)) continue;
+          const gap=Math.hypot(v.x-prevFx,v.y-prevFy)-v.radius;
+          if (gap<nearest) { first=v; nearest=gap; }
+        }
+        if (first) {
+          this.hitFrom(p,first,p.damage);
+          this.emit("hit",p.team,first.x,first.y,style==="hunter" ? "hunter" : "firecracker",p.damage);
+        }
+        if (first || p.remaining<=1e-8) {
+          if (style==="firecracker" && p.evolved) this.leaveSparks(p,flight);
+          p.remaining=0;
+          hasExpired=true;
+        }
+        continue;
+      }
       if (p.arrowRadius !== undefined && flight) {
         const dx = flight.x-prevFx, dy = flight.y-prevFy;
         const segment = dx*dx+dy*dy;
@@ -6900,10 +7281,12 @@ export class Battle {
                 !touchesSegment(prevFx, prevFy, dx, dy, segment, victim.x, victim.y, profile.radius + victim.radius) ||
                 this.isHidden(victim) || hits.includes(victim.id)) continue;
             hits.push(victim.id);
-            const close=axe && p.evolved && dist(victim,p)<=3.5;
-            this.hitFrom(p, victim, close ? Math.floor(p.damage*1.5) : p.damage);
-            if(close && victim.kind==="troop" && victim.hp>0) this.knockback(victim,p,1.5);
-            this.emit("hit", p.team, victim.x, victim.y, style, p.damage);
+            const close=axe && p.evolved && dist(victim,p)<=(this.cardEffects ? effects.axe.StrongDamageRange/1000 : 3.5);
+            const damage = close ? Math.floor(p.damage*(this.cardEffects ? effects.axe.StrongDamage/effects.axe.Damage : 1.5)) : p.damage;
+            this.hitFrom(p, victim, damage);
+            if(close && victim.kind==="troop" && victim.hp>0 && (!this.cardEffects || !p.returning))
+              this.knockback(victim,p,this.cardEffects ? effects.axe.FirstStrongHitPushback/1000 : 1.5);
+            this.emit("hit", p.team, victim.x, victim.y, style, this.cardEffects ? damage : p.damage);
             this.emitAudio("impact", p.team, style, p.source);
             if (!axe && victim.hp > 0 && victim.kind === "troop")
               this.knockback(victim, {
@@ -6965,8 +7348,57 @@ export class Battle {
         if (attacker && attacker.team !== target.team) this.hurt(attacker, p.damage);
         continue;
       }
-      if(p.evolved && style==="mortar") this.scaledSpawn("mortar","goblins",p.team,ptx,pty,true,0.4);
-      if(p.evolved && style==="ice-spirit")
+      if (p.burst) {
+        this.launchPellets(p.team,p.source,{x:ptx,y:pty},{x:2*ptx-p.x,y:2*pty-p.y},p.damage,"firecracker",p.evolved);
+        if (p.evolved) this.leaveSparks(p,{x:ptx,y:pty});
+        continue;
+      }
+      if (this.cardEffects && p.evolved && style === "giant-snowball") {
+        const speed=effects.rolls.Speed/60;
+        const ty=clamp(pty+(p.team==="blue"?-1:1)*effects.rolls.DistanceY/1000,0.8,31.2);
+        const duration=Math.max(STEP,Math.abs(ty-pty)/speed);
+        const roll: Projectile={...p,id:this.nextId++,snowRoll:true,rollHits:[],target:null,homing:false,
+          x:ptx,y:pty,tx:ptx,ty,flight:{x:ptx,y:pty},elapsed:0,remaining:duration,duration,speed,
+          fromHeight:1,toHeight:1,arc:0};
+        this.rollSnowball(roll,roll);
+        this.projectiles.push(roll);
+        continue;
+      }
+      if (p.net) {
+        if (target && !target.dash && target.kind === "troop") {
+          this.shock(target,p.stun);
+          if (target.air || target.groundedUntil !== undefined) {
+            target.air=false;
+            target.groundedUntil=Math.max(target.groundedUntil ?? 0,this.time+p.stun);
+          }
+        }
+        continue;
+      }
+      if (p.fireVortex) {
+        const duration = effects.vortex.LifeDuration / 1000, radius = effects.wizard.Radius / 1000;
+        this.areas.push({id:this.nextId++, team:p.team, card:"tornado", x:ptx, y:pty,
+          radius, duration, remaining:duration, fireVortex:true, ...tornadoClocks(this.rulesVersion)});
+        const damage = this.heroStat(p.team, "wizard", effects.wizard.BaseDamage);
+        for (const v of this.entities.slice()) if (v.team !== p.team && v.hp > 0 &&
+            distLe(v.x,v.y,ptx,pty,radius+v.radius)) this.hitFrom(p,v,damage);
+      }
+      if (this.cardEffects && p.evolved && style === "bomber") {
+        const b = effects.bomber, d = Math.max(0.1,dist(p,{x:ptx,y:pty}));
+        const step = b.ProjectileRange/1000, duration = step*60/b.Speed;
+        for (let i=1;i<=b.SpawnChain;i++) {
+          const x=ptx+(ptx-p.x)*step*i/d, y=pty+(pty-p.y)*step*i/d;
+          if (x<0 || x>=18 || y<0 || y>=32) break;
+          this.evolutionHit(p.team,{x,y},"bomber",p.damage,b.Radius/1000,(i-1)*duration,
+            {x:x-(ptx-p.x)*step/d,y:y-(pty-p.y)*step/d,source:p.source,air:false,duration,remaining:duration,arc:1});
+        }
+      }
+      if(p.evolved && style==="mortar") this.scaledSpawn("mortar","goblins",p.team,ptx,pty,true,
+        this.cardEffects ? effects.mortar.SpawnCharacterDeployTime/1000 : 0.4, {boosted:p.mirrorBoost});
+      if (this.cardEffects && p.evolved && style==="ice-spirit") {
+        const ice = effects.ice;
+        this.evolutionHit(p.team,{x:ptx,y:pty},"ice-spirit",p.damage,ice.Radius/1000,ice.HitSpeedOffset/1000,
+          {source:p.source,stun:ice.BuffTime/1000,followBlast:p.target ?? undefined});
+      } else if(p.evolved && style==="ice-spirit")
         for(const delay of [1.5,3]) this.evolutionHit(p.team,{x:ptx,y:pty},"ice-spirit",110,2,delay,{stun:1});
       if (p.splash > 0) {
         // A death-triggered spawn begins after this impact. Do not include
@@ -7024,7 +7456,16 @@ export class Battle {
             target = candidate;
         }
         if (target) {
-          if(p.evolved && style==="dart-goblin") {
+          if (this.cardEffects && p.evolved && style==="dart-goblin") {
+            const clock = effects.poisonClock;
+            if ((target.poisonEnd??0) <= this.time || target.poisonTeam !== p.team) {
+              target.poisonAt = this.time + clock.SpawnInterval/1000;
+              target.poisonStacks = 0;
+            }
+            target.poisonStacks = (target.poisonStacks ?? 0) + 1;
+            target.poisonEnd = this.time + (target.kind==="tower" ? clock.CrownTowerDuration : clock.Duration)/1000;
+            target.poisonTeam = p.team;
+          } else if(p.evolved && style==="dart-goblin") {
             target.poisonStacks=Math.min(4,(target.poisonEnd??0)>this.time ? target.poisonStacks!+1 : 1);
             target.poisonAt=this.time+0.25;
             target.poisonEnd=this.time+3;
@@ -7124,10 +7565,15 @@ export class Battle {
     else if (e.whirlwindPaidAt !== undefined && (this.tick-e.whirlwindPaidAt)*STEP*1000 >= heroStats.spinStart.delay)
       multiplier *= 1 + heroStats.spinCharge.SpeedMultiplier / 100;
     if (e.chain && !e.chain.visited.length) multiplier *= 1 + interaction.golden.speed / 100;
-    if ((e.frenzyUntil ?? 0) > this.time) multiplier *= evo.movement / 100;
+    if ((e.frenzyUntil ?? 0) > this.time) multiplier *=
+      (this.cardEffects && e.hero === "berserker" ? effects.bear.SpeedMultiplier : evo.movement) / 100;
+    if ((e.veilUntil ?? 0) > this.time) multiplier *= 1 + effects.veil.SpeedMultiplier/100;
+    if ((e.windUntil ?? 0) > this.time) multiplier *= e.windFactor!;
+    if ((e.emberUntil ?? 0) > this.time) multiplier *= 1 + effects.fire.SpeedMultiplier/100;
+    if (this.cardEffects && e.hero === "wizard" && e.air) multiplier *= effects.wizard.SpeedMultiplier/100;
     if ((e.quakeUntil ?? 0) > this.time) multiplier *= 1 + interaction.earthquake / 100;
     if ((e.goblinCurseUntil ?? 0) > this.time) multiplier *= 1+fields.curse.slow/100;
-    if (e.card === "archer-queen" && (e.invisibleUntil ?? 0) > this.time) multiplier *= 0.75;
+    if (e.card === "archer-queen" && (e.invisibleUntil ?? 0) > this.time) multiplier *= this.cardEffects ? 1 + effects.queen.SpeedMultiplier/100 : 0.75;
     advanceMovement(e, target, this.rulesVersion, undefined, multiplier);
   }
   private separate() {
@@ -7409,6 +7855,16 @@ export class Battle {
     this.emit("hit", e.team, e.x, e.y, e.card, damage);
   }
 
+  private dropSkeletons(e: Entity) {
+    const b = effects.barrel;
+    this.extraBlast(e,Math.floor(b.BaseDamage*2.56),b.Radius/1000,b.Pushback/1000);
+    for (let i=0; i<b.Count; i++) {
+      const a = 2*Math.PI*i/b.Count;
+      this.spawnChild(e,"skeletons",clamp(e.x+b.SpawnRadius/1000*Math.cos(a),0.6,17.4),
+        clamp(e.y+b.SpawnRadius/1000*Math.sin(a),0.8,31.2),true,0.5);
+    }
+  }
+
   private extraDeath(e: Entity) {
     const split = (id: CardId, count: number, radius: number, delay = 0.5) => {
       for (let i = 0; i < count; i++) {
@@ -7422,13 +7878,22 @@ export class Battle {
       case "goblin-drill": split("goblins", 2, 0.5); break;
       case "goblin-giant": split("spear-goblins", 2, 0.5, 0.7); break;
       case "skeleton-barrel":
+        if (this.cardEffects) { this.dropSkeletons(e); break; }
         this.extraBlast(e, 163, 2, 0.5);
         split("skeletons", 7, 1.48);
         break;
       case "suspicious-bush": split("bush-goblin", 2, 0.5); break;
-      case "goblin-demolisher": this.extraBlast(e, 404, 2.5); break;
+      case "goblin-demolisher":
+        if (this.cardEffects) {
+          const d = effects.demolisher;
+          this.extraBlast(e, Math.floor(d.Damage*2.56), d.Radius/1000, d.Pushback/1000, true);
+        } else this.extraBlast(e, 404, 2.5);
+        break;
       case "phoenix":
-        this.extraBlast(e, 163, 2, 0.5, true);
+        if (this.cardEffects) {
+          const d = effects.phoenix;
+          this.extraBlast(e, Math.floor(d.Damage*2.56), d.Radius/1000, d.Pushback/1000, true);
+        } else this.extraBlast(e, 163, 2, 0.5, true);
         split("phoenix-egg", 1, 0, 0);
         break;
       case "elixir-golem":
@@ -7450,12 +7915,12 @@ export class Battle {
     if (!decay && (e.invincibleUntil??0)>this.time) return;
     if(!decay && amount>0 && e.veil) {
       e.veil=undefined;
-      e.invincibleUntil=this.time+3;
+      e.invincibleUntil=this.time+(this.cardEffects ? effects.veilLife.SpawnTime/1000 : 3);
+      if (this.cardEffects) e.veilUntil = e.invisibleUntil = e.invincibleUntil;
       return;
     }
     if(e.evolved && !decay && amount>0 && e.card==="royal-hogs" && e.air) {
-      e.air=false;
-      this.extraBlast(e,84,1.6);
+      this.landHog(e);
     }
     if (!decay && !e.pendingAttack && e.fortifyAt !== undefined && e.fortifyAt <= this.time)
       amount = Math.ceil(amount * (100 - evo.reduction) / 100);
@@ -7483,8 +7948,8 @@ export class Battle {
           effect: e.card === "guards" ? "shield:guards" : "shield:dark-prince",
         });
         if(e.evolved && e.card==="royal-recruits") {
-          e.speed*=1.7;
-          e.recruitCharge=true;
+          if (this.cardEffects) e.chargeDistance = 0;
+          else { e.speed*=1.7; e.recruitCharge=true; }
         }
         if (e.evolved && e.card === "wizard")
           this.extraBlast(e, evo.burst, evo.burstRadius / 1000, evo.push / 1000, true);
@@ -7494,10 +7959,16 @@ export class Battle {
       return;
     }
     e.hp -= amount;
+    if (this.cardEffects && e.hero === "berserker" && (e.heroUntil ?? 0) > this.time)
+      e.hp = Math.max(1, e.hp);
     if (e.heroAppearance === "magic-archer-decoy" && amount > 0 &&
         this.time - (e.decoyHitAt ?? -Infinity) >= heroStats.decoyReaction.TimeThreshold/1000)
       e.decoyHitAt = this.time;
-    if(e.evolved && e.card==="skeleton-barrel" && !e.shots && e.hp<=e.maxHp/2) {
+    if (this.cardEffects && e.evolved && e.card === "skeleton-barrel" && !e.shots &&
+        e.hp <= e.maxHp*effects.skeletonBarrel.HealthPercentages[0]/100) {
+      e.shots = 1;
+      this.dropSkeletons(e);
+    } else if(!this.cardEffects && e.evolved && e.card==="skeleton-barrel" && !e.shots && e.hp<=e.maxHp/2) {
       e.shots=1;
       this.extraBlast(e,163,2,0.5);
       for(let i=0;i<7;i++) this.spawnChild(e,"skeletons",e.x+0.5*Math.cos(i),e.y+0.5*Math.sin(i),true,0.4);
@@ -7582,25 +8053,60 @@ export class Battle {
       } else banner.bannerUntil=this.time+5;
       banner.hp=banner.maxHp=1000;
     }
+    if (this.cardEffects && e.leader !== undefined && !e.spectral && !e.clone &&
+        this.entities.some(v => v.id === e.leader && v.hp > 0)) {
+      const ghost = this.spawnChild(e,"skeleton-army",e.x,e.y,false,0);
+      ghost.evolved = ghost.spectral = true;
+      ghost.leader = e.leader;
+      ghost.hp = ghost.maxHp = effects.spectral.Hitpoints;
+      ghost.speed = effects.spectral.Speed/60;
+      ghost.invincibleUntil = ghost.invisibleUntil = 1e6;
+    }
     if(e.witchId!==undefined) {
       const witch=this.findEntity(e.witchId);
-      if(witch && witch.hp>0) {
+      if (this.cardEffects && witch && witch.hp > 0) {
+        this.queueHeal(witch,this.effectAmount(witch,effects.witch.BaseHealing),effects.witch.ConstantFlightDuration/1000);
+      } else if(witch && witch.hp>0) {
         witch.hp=Math.min(witch.healingLimit!,witch.hp+153);
         witch.maxHp=Math.max(witch.maxHp,witch.hp);
       }
     }
     if(e.evolved) {
-      if(e.card==="wall-breakers") {
+      if (this.cardEffects && e.card === "wall-breakers" && !e.connected) {
+        const { brokenBarrel,runner } = effects;
+        const damage = Math.floor(brokenBarrel.Damage*2.56);
+        this.extraBlast(e,damage,brokenBarrel.Radius/1000,0,true,
+          nativeCrownAmount(damage,brokenBarrel.CrownTowerDamagePercent));
+        const unit = this.spawnChild(e,"wall-breakers",e.x,e.y,true,runner.DeployTime/1000);
+        unit.runner = true;
+        unit.hp = unit.maxHp = unit.clone ? 1 : this.effectAmount(e,runner.Hitpoints);
+        unit.speed = runner.Speed/60;
+      } else if(!this.cardEffects && e.card==="wall-breakers") {
         const runner=this.spawnChild(e,"wall-breakers",e.x,e.y,true,0.2);
         runner.hp=runner.maxHp=Math.floor(runner.hp/2);
         runner.speed*=1.3;
       }
-      if(e.card==="princess") for(let i=0;i<5;i++)
+      if (this.cardEffects && e.card === "princess") {
+        const f = effects.princess;
+        for (let ms=0; ms<f.LifeDuration; ms+=f.HitSpeed)
+          this.evolutionHit(e.team,e,"ice-wizard",ms ? 0 : this.effectAmount(e,effects.frost.BaseDamage),
+            f.Radius/1000,ms/1000,{source:e.id,slow:Math.min(f.BuffTime,f.LifeDuration-ms)/1000});
+      } else if(e.card==="princess") for(let i=0;i<5;i++)
         this.evolutionHit(e.team,e,"ice-wizard",40,3,i*0.5,{slow:1});
       if(e.card==="lumberjack") {
         const ghost=this.spawnChild(e,"lumberjack",e.x,e.y,true,0.2);
-        ghost.fadeAt=ghost.invisibleUntil=ghost.invincibleUntil=this.time+6;
+        ghost.fadeAt=ghost.invisibleUntil=ghost.invincibleUntil=this.time+
+          (this.cardEffects ? effects.ghostLife.SpawnTime/1000 : 6);
       }
+    }
+    if (e.captive !== undefined) {
+      const prey = this.findEntity(e.captive);
+      if (prey) prey.capturedBy = undefined;
+    }
+    if (this.cardEffects && e.heroQueen !== undefined) {
+      for (const pos of effects.tombGuard)
+        this.spawnChild(e,"skeletons",clamp(e.x + pos.RelativeX/2,0.6,17.4),
+          clamp(e.y + (e.team === "blue" ? 1 : -1)*pos.RelativeY/2,0.8,31.2),true,pos.DeployTime/1000);
     }
     this.extraDeath(e);
     if (e.goblinCurseUntil && e.goblinCurseUntil >= this.time)
@@ -7694,11 +8200,12 @@ export class Battle {
       const split = ramBreakup(this.rulesVersion);
       for (let i = 0; i < split.count; i++) {
         const side = i === 0 ? -1 : 1;
-        this.spawnChild(
+        const barbarian = this.spawnChild(
           e, "barbarians",
           clamp(e.x + side * split.radius, 0.6, 17.4),
           clamp(e.y, 0.8, 31.2), false, split.deploy,
         );
+        if (this.cardEffects && e.evolved) barbarian.evolved = true;
       }
     }
     if (e.card === "lumberjack" && !e.fadeAt) {

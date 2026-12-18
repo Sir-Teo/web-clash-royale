@@ -15,6 +15,7 @@ import heroCatalog from "../reference/client/apk-hero-units.json";
 import { heroes, type Hero } from "../src/game/heroes";
 import { heroSprite } from "../src/render/sprites";
 import catalog from "../reference/client/apk-form-units.json";
+import structures from "../reference/client/apk-form-buildings.json";
 import units from "../src/render/apk-form-units.json";
 import { stageCard } from "./fixtures/hand";
 
@@ -23,7 +24,7 @@ const hash = (bytes: Buffer) =>
 
 it("loads each evolved squad on demand and preserves ordinary bodies and shield transitions", () => {
   expect(units).toEqual(Object.keys(catalog));
-  expect(units).toHaveLength(35);
+  expect(units).toHaveLength(41);
   const base = new Battle({ ai: false });
   expect(
     [...MatchArt.forBattle(base, "roster").sprites].some((id) =>
@@ -34,7 +35,7 @@ it("loads each evolved squad on demand and preserves ordinary bodies and shield 
   const source = (body: Entity) =>
     SpriteLibrary.prototype.sourceFor.call({ assets } as SpriteLibrary, body);
   for (const name of units) assets.set(name as SpriteId, {} as SpriteAsset);
-  for (const name of units.filter((n) => !n.endsWith("-shield"))) {
+  for (const name of units.filter((n) => !n.endsWith("-shield") && n !== "evo-goblin-brawler")) {
     const evolution = name.slice(4);
     if (!isEvolution(evolution)) throw Error(name);
     const b = new Battle({ ai: false, evolution, seed: 17 });
@@ -116,7 +117,7 @@ it.each(Object.entries({...catalog, ...heroCatalog}))(
     expect(data.textures[0].file).toBe(name + "-0.webp");
     expect(data.bounds[3]).toBeGreaterThan(data.bounds[1]);
     expect(data.frames).toHaveLength("frames" in record ? record.frames : 648);
-    for (const team of ["blue", "red"])
+    if (!("clips" in record && record.clips === 2)) for (const team of ["blue", "red"])
       for (const track of ["run", "idle", "attack"]) {
         for (let i = 1; i <= ("clips" in record && record.clips === 6 ? 1 : 9); i++) {
           const clip = data.clips[team + "-" + track + "-" + i];
@@ -127,3 +128,22 @@ it.each(Object.entries({...catalog, ...heroCatalog}))(
     verifyAnimation(data, name);
   },
 );
+
+it.each(Object.entries(structures))("loads the equipped building and its two team timelines for %s", (name, record) => {
+  const id = name.slice(4);
+  if (!isEvolution(id)) throw Error(name);
+  const art = new MatchArt(new Battle().rulesVersion);
+  expect(art.includeEvolution(id)).toBe(true);
+  expect(art.buildings.has(name)).toBe(true);
+  const path = "public/assets/buildings/" + name;
+  const bytes = readFileSync(path + ".json");
+  expect(hash(bytes)).toBe(record.data);
+  expect(hash(readFileSync(path + "-0.webp"))).toBe(record.atlas);
+  const data = JSON.parse(bytes.toString());
+  for (const team of ["blue", "red"]) {
+    if (id === "cannon") expect(new Set(data.clips[team].frames).size).toBeGreaterThan(1);
+    if (id === "tesla") expect(data.clips[team].labels.appear_end).toBeGreaterThan(0);
+    if (id === "mortar") expect(data.clips[team+"-attack-5"]).toBeDefined();
+  }
+  verifyAnimation(data, name);
+});

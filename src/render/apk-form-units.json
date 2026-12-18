@@ -10,6 +10,9 @@
   "evo-executioner",
   "evo-firecracker",
   "evo-furnace",
+  "evo-goblin-brawler",
+  "evo-goblin-cage",
+  "evo-goblin-drill",
   "evo-goblin-giant",
   "evo-hunter",
   "evo-ice-spirit",
@@ -33,5 +36,8 @@
   "evo-wall-breakers",
   "evo-witch",
   "evo-wizard",
-  "evo-wizard-shield"
+  "evo-wizard-shield",
+  "evo-giant",
+  "evo-elite-barbarians",
+  "evo-electro-giant"
 ]

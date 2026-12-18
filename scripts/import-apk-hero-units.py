@@ -53,14 +53,8 @@ tracks = {
 }
 
 
-def extract(pack):
-    files = {}
-    catalog = {}
-    heroes = json.loads((ROOT/"src/game/apk-heroes.json").read_text())
-    require(heroes.keys() <= tracks.keys(), "Missing Hero battle rig")
-    models = {path.split("/")[-1]:path for path in pack.hashes
-              if path.startswith("sc3d/characters/hero/") and path.endswith(("_lod1_rig.glb","_totem_rig.glb","_decoy_rig.glb"))}
-
+def bake_rigs(pack, tracks, models, evolution=False):
+    """Bake selected Hero or Evolution rigs with their own team materials."""
     def prepare(key, mounted=False):
         inputs = {}
 
@@ -72,13 +66,16 @@ def extract(pack):
         stem, *actions = tracks[key]
         if key == "dark-prince-rhino" and not mounted:
             actions[-1] = "rhino_sep_attack"
-        path = models["hero_"+stem+("_rig.glb" if stem in ("goblins_totem","magicarcher_decoy") else "_lod1_rig.glb")]
+        if evolution:
+            path = models[key]
+        else:
+            path = models["hero_"+stem+("_rig.glb" if stem in ("goblins_totem","magicarcher_decoy") else "_lod1_rig.glb")]
         model = Asset(read(path))
         base = path.rsplit("/",2)[0]
         prefix = base.split("/")[-1][5:].replace("_","")
         clips = {}
         for kind, action in zip(("idle","run","attack"), actions):
-            suffix = "hero_"+prefix+"_"+action+".glb"
+            suffix = (stem if evolution else "hero_"+prefix)+"_"+action+".glb"
             source = next(name for name in pack.hashes if name.startswith(base+"/animat") and name.endswith(suffix))
             clips[kind] = Asset(read(source)).clip(model, allow_inherited=True)
 
@@ -110,7 +107,7 @@ def extract(pack):
             surfaces.append(dict(end=end, face=sampler(slots["diffuseTex"]), color=sampler(slots["teamColorTex"])))
         geometry = model.rig()
         require(len(geometry["indices"])==end, "Unassigned triangles")
-        sprite = "hero-"+key
+        sprite = ("evo-" if evolution else "hero-")+key
         data = dict(card=sprite, clips=clips, surfaces=surfaces, samplers=samplers, **geometry)
         return data, pixels, inputs
 
@@ -131,14 +128,25 @@ def extract(pack):
         raw = json.dumps(data,allow_nan=False,separators=(",",":")).encode()+b"\n"+pixels
         meta, sheet = subprocess.run(["node","scripts/render-apk-rig.mjs"], input=raw, cwd=ROOT,
                                      stdout=subprocess.PIPE,check=True).stdout.split(b"\n",1)
-        require(sheet[:4]==b"RIFF" and len(json.loads(meta)["frames"])==648, "Invalid Hero output")
+        require(sheet[:4]==b"RIFF" and len(json.loads(meta)["frames"])==648, "Invalid rig output")
         return sprite, meta, sheet, dict(inputs=inputs, data=sha256(meta).hexdigest(), atlas=sha256(sheet).hexdigest())
 
     with ThreadPoolExecutor(max_workers=3) as pool:
-        for sprite, meta, sheet, record in pool.map(bake, tracks):
-            files["public/assets/animations/"+sprite+".json"] = meta
-            files["public/assets/animations/"+sprite+"-0.webp"] = sheet
-            catalog[sprite] = record
+        yield from pool.map(bake, tracks)
+
+
+def extract(pack):
+    files = {}
+    catalog = {}
+    heroes = json.loads((ROOT/"src/game/apk-heroes.json").read_text())
+    require(heroes.keys() <= tracks.keys(), "Missing Hero battle rig")
+    models = {path.split("/")[-1]:path for path in pack.hashes
+              if path.startswith("sc3d/characters/hero/") and path.endswith(("_lod1_rig.glb","_totem_rig.glb","_decoy_rig.glb"))}
+
+    for sprite, meta, sheet, record in bake_rigs(pack, tracks, models):
+        files["public/assets/animations/"+sprite+".json"] = meta
+        files["public/assets/animations/"+sprite+"-0.webp"] = sheet
+        catalog[sprite] = record
     files["reference/client/apk-hero-units.json"] = json.dumps(catalog,indent=2)+"\n"
     return files
 

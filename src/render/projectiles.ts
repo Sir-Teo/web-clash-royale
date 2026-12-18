@@ -85,7 +85,7 @@ export function executionerFlightPoint(p: Projectile, seconds: number) {
   return new T.Vector3(p.x + ux * offset - 9,
     p.fromHeight ?? 3, p.y + uy * offset - 16);
 }
-export function projectileArt(p: Pick<Projectile, "style" | "team" | "heroArrow">) {
+export function projectileArt(p: Pick<Projectile, "style" | "team" | "heroArrow" | "evolved" | "net" | "burst" | "pellet">) {
   if (p.style === "magic-archer")
     return p.heroArrow ? "vmc_magicarcher_hero_projectile_arrow" : "magic_arrow_projectile_" + p.team;
   const style = p.style;
@@ -95,6 +95,11 @@ export function projectileArt(p: Pick<Projectile, "style" | "team" | "heroArrow"
       : "projectile_arrow_basic_enemy";
   if (style === "mortar") return "catapult_projectile1";
   if (style === "bomb-tower") return "projectile_bomb";
+  if (style === "hunter") return p.net ? "evo_hunter_net_projectile" : "projectile_cannonball_small";
+  if (style === "firecracker" && p.burst)
+    return p.evolved ? "evofirecracker_projectile" : "firecracker_projectile";
+  if (style === "firecracker" && p.pellet) return "firecracker_projectile2";
+  if (style === "ice-spirit" && p.evolved) return "projectile_icespirit_evo";
   if (style === "ram-rider") return "bola_projectile";
   if (style === "minion-giant") return "vmc_miniongiant_projectile";
   if (style === "goblin-machine") return p.team === "blue" ? "projectile_goblin_rocket" : "projectile_goblin_rocket_enemy";
@@ -265,6 +270,10 @@ export function updateProjectile(
     if (p.style === "magic-archer") {
       // The normal arrow export points slightly below the horizontal.
       sprite.mesh.rotateZ(angle + (p.heroArrow ? 0 : 0.064));
+    } else if (p.net) {
+      sprite.mesh.rotateZ(angle + progress * Math.PI);
+    } else if (p.style === "firecracker") {
+      sprite.mesh.rotateZ(angle);
     } else if (p.style === "ram-rider") {
       sprite.mesh.rotateZ(angle + (p.elapsed ?? progress * p.duration) * 6 * Math.PI);
     } else if (p.style === "goblin-machine") {

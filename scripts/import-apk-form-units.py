@@ -10,13 +10,34 @@ from lib.apk import ROOT, require, run
 fields = runpy.run_path(str(ROOT / "scripts/import-apk-fields.py"))
 sc = fields["sc"]
 # A few EXT records inherit one or both team names from the base character.
+buildings = {"cannon", "tesla", "mortar"}
 variants = {
+    "goblin-cage": ("chr_goblin_cage_evolution", "cage_goblin_evolution_blue", "cage_goblin_evolution_red"),
+    "goblin-brawler": ("chr_goblin_cage_evolution", "evo_goblincage", "evo_goblincage_enemy"),
+    "goblin-drill": ("building_goblin_drill_evolution", "goblin_drill_evolution", "goblin_drill_evolution_enemy"),
+    "cannon": ("building_cannon_evolution", "building_cannon_evolution", "building_cannon_evolution_red"),
+    "tesla": ("building_tesla_evolution", "tesla_evolution", "tesla_enemy_evolution"),
+    "mortar": ("building_mortar_evolution", "mortar_evolution", "enemy_mortar_evolution"),
     "barbarians": ("chr_barbarian_evolution", "barbarian1", "enemy_barbarian1"),
     "wizard": ("chr_wizard_evolution", "wizard1", "wizard1_red"),
     "wizard-shield": ("chr_wizard_evolution", "wizard1_shield", "wizard1_red_shield"),
     "skeleton-army": ("chr_skeleton_army_evolution", "skeleton_general", "skeleton_general_red"),
     "skeleton-army-shield": ("chr_skeleton_army_evolution", "skeleton_general_shield", "skeleton_general_shield_red"),
 }
+
+
+def rig_forms(pack):
+    bake = runpy.run_path(str(ROOT / "scripts/import-apk-hero-units.py"))["bake_rigs"]
+    tracks = {
+        "giant": ("evo_giant", "idle", "walk", "attack01"),
+        "elite-barbarians": ("evolution_elitebarbarians", "idle", "walk", "attack"),
+        "electro-giant": ("evolution_electrogiant", "idle", "walk", "attack"),
+    }
+    models = {}
+    for card, folder in (("giant","giant"), ("elite-barbarians","elite_barbarians"), ("electro-giant","electrogiant")):
+        model, = (k for k in pack.hashes if k.startswith("sc3d/characters/evolution/evo_"+folder+"/model/") and k.endswith("_lod1_rig.glb"))
+        models[card] = model
+    yield from bake(pack, tracks, models, evolution=True)
 
 
 def extract(pack):
@@ -55,7 +76,20 @@ def extract(pack):
         image,w,h = sc["texture"](texture,None,compact=True)
         sprite = "evo-" + key
         data = sc["animation"](metadata,w,h,sprite,teams=(blue,red))
-        require(len(data["clips"]) in (6,54), "Incomplete clips for "+key)
+        if key in buildings:
+            data["anchor"] = [0,0]
+            if key == "cannon":
+                # The base Cannon renderer selects one of 19 yaw samples.
+                tracks = data["clips"]
+                data["clips"] = {
+                    team: dict(tracks[team+"-idle-1"], frames=[
+                        tracks[f"{team}-idle-{1+round(i*17/18)}"]["frames"][0] for i in range(19)])
+                    for team in ("blue","red")}
+            if key == "tesla":
+                data["clips"] = {team: data["clips"][team+"-idle-1"] for team in ("blue","red")}
+            require(len(data["clips"]) == (20 if key == "mortar" else 2), "Incomplete building "+key)
+        else:
+            require(len(data["clips"]) in (2,6,54), "Incomplete clips for "+key)
         for frame in data["frames"]:
             require(frame, "Empty frame for "+key)
             for part in frame:
@@ -66,12 +100,19 @@ def extract(pack):
                       atlas=sha256(image).hexdigest(), clips=len(data["clips"]), frames=len(data["frames"]))
         return sprite, record, encoded, image
 
-    files, catalog = {}, {}
+    files, catalog, structures = {}, {}, {}
     with ThreadPoolExecutor(max_workers=3) as workers:
         for sprite, record, data, image in workers.map(convert, sorted(sources)):
-            files[sc["ANIMATIONS"]+sprite+".json"] = data
-            files[sc["ANIMATIONS"]+sprite+"-0.webp"] = image
-            catalog[sprite] = record
+            building = sprite[4:] in buildings
+            folder = "public/assets/buildings/" if building else sc["ANIMATIONS"]
+            files[folder+sprite+".json"] = data
+            files[folder+sprite+"-0.webp"] = image
+            (structures if building else catalog)[sprite] = record
+    files["reference/client/apk-form-buildings.json"] = json.dumps(structures,indent=2)+"\n"
+    for sprite, data, image, record in rig_forms(pack):
+        files[sc["ANIMATIONS"]+sprite+".json"] = data
+        files[sc["ANIMATIONS"]+sprite+"-0.webp"] = image
+        catalog[sprite] = record
     files["reference/client/apk-form-units.json"] = json.dumps(catalog,indent=2)+"\n"
     files["src/render/apk-form-units.json"] = json.dumps(list(catalog),indent=2)+"\n"
     return files

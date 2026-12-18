@@ -45,6 +45,15 @@ it("registers the mounted and toxin projectile textures for both teams", () => {
       else names.add(name);
     }
   }
+  for (const shot of [
+    {style:"hunter",net:true}, {style:"firecracker",burst:true},
+    {style:"firecracker",burst:true,evolved:true}, {style:"firecracker",pellet:true},
+    {style:"ice-spirit",evolved:true},
+  ] as const) {
+    const name=projectileArt({...shot,team:"blue"})!;
+    expect(data.clips[name]).toBeDefined();
+    names.add(name);
+  }
   expect(names).toEqual(new Set(Object.keys(mounted)));
   for (const [name, entry] of Object.entries(mounted)) {
     const png = readFileSync("public/assets/effects/" + name + ".png");

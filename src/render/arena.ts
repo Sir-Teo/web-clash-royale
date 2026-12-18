@@ -609,7 +609,11 @@ export class Arena {
           shouldReplace = true;
       } else if (e.kind === "building") {
         // Procedural building fallbacks have neither a troop model nor static art.
-        if (!v.sprite && this.sprites.assets.has(this.sprites.sourceFor(e)))
+        if (e.evolved && this.buildings.assets.has("evo-" + e.card) &&
+            v.building?.asset !== this.buildings.assets.get("evo-" + e.card))
+          shouldReplace = true;
+        else if (this.sprites.assets.has(this.sprites.sourceFor(e)) &&
+            v.sprite?.asset !== this.sprites.assets.get(this.sprites.sourceFor(e)))
           shouldReplace = true;
         else if (!v.sprite && !v.building && this.buildings.assets.has(e.card))
           shouldReplace = true;
@@ -2076,7 +2080,8 @@ export class Arena {
           object.add(art);
         } else if (
           e.kind === "building" &&
-          !useHeroBuilding && (buildingSprite = this.buildings.make(e.card, e.team) ?? undefined)
+          !useHeroBuilding && (buildingSprite = this.buildings.make(
+            e.evolved && this.buildings.assets.has("evo-" + e.card) ? "evo-" + e.card : e.card, e.team) ?? undefined)
         ) {
           object = new T.Group();
           object.add(buildingSprite.mesh);

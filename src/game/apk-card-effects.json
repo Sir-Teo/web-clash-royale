@@ -1,0 +1,441 @@
+{
+  "tombGuard": [
+    {
+      "DeployTime": 500,
+      "RelativeX": 1,
+      "RelativeY": 0
+    },
+    {
+      "DeployTime": 500,
+      "RelativeX": -1,
+      "RelativeY": 0
+    },
+    {
+      "DeployTime": 500,
+      "RelativeX": -1,
+      "RelativeY": -2
+    },
+    {
+      "DeployTime": 500,
+      "RelativeX": 1,
+      "RelativeY": -2
+    }
+  ],
+  "spearClock": {
+    "Interval": 5000,
+    "StartCounterAt": 5000
+  },
+  "beamDamage": [
+    14,
+    47,
+    165,
+    330
+  ],
+  "beamThresholds": [
+    4,
+    9,
+    49
+  ],
+  "ghost": {
+    "Damage": 32,
+    "Hitpoints": 32,
+    "DeployTime": 800,
+    "HitSpeed": 1800
+  },
+  "ghostArea": {
+    "BaseDamage": 32,
+    "Radius": 1000
+  },
+  "ghostSpawn": {
+    "SummonDistance": 2000,
+    "DamageAEOSpawnDelay": 200
+  },
+  "ghostLife": {
+    "SpawnTime": 5500
+  },
+  "poisonClock": {
+    "SpawnInterval": 1000,
+    "Duration": 999999,
+    "CrownTowerDuration": 3000
+  },
+  "veilLife": {
+    "SpawnTime": 3000
+  },
+  "mortarInterval": 4700,
+  "rolls": {
+    "Speed": 300,
+    "DistanceY": 4000,
+    "Radius": 2500,
+    "BuffTime": 3000
+  },
+  "giant": {
+    "LifeDuration": 1500,
+    "HealthPercentages": [
+      50
+    ]
+  },
+  "giantClock": {
+    "Interval": 1500
+  },
+  "giantRadii": [
+    2000,
+    2500,
+    3000,
+    3500
+  ],
+  "uppercut": {
+    "PushBackStrength": 4000,
+    "Duration": 900
+  },
+  "wind": {
+    "Height": 9000,
+    "Width": 8000,
+    "LifeDuration": 6000,
+    "OffsetY": 1500,
+    "SpawnTime": 100,
+    "StayAliveAfterParentDiesDuration": 2000
+  },
+  "tailwind": {
+    "SpeedMultiplier": 130
+  },
+  "headwind": {
+    "SpeedMultiplier": -30
+  },
+  "drillGuards": [
+    {
+      "DeployTime": 500,
+      "RelativeX": -1
+    },
+    {
+      "DeployTime": 500,
+      "RelativeX": 1
+    },
+    {
+      "DeployTime": 500,
+      "RelativeX": -1
+    }
+  ],
+  "furnace": {
+    "Interval": 2400
+  },
+  "trap": {
+    "MultipleProjectiles": 10,
+    "ProjectileRange": 6500,
+    "ProjectileRadius": 300,
+    "RandomDelay": 200
+  },
+  "pellet": {
+    "Speed": 550
+  },
+  "rocket": {
+    "AttackPushBack": 1000
+  },
+  "fragments": {
+    "Speed": 550,
+    "SpawnCount": 5,
+    "ProjectileRange": 5000,
+    "ProjectileRadius": 400
+  },
+  "sparkEnds": {
+    "Radius": 1200,
+    "LifeDuration": 2500
+  },
+  "lightning": {
+    "Speed": 2000,
+    "Damage": 75,
+    "BuffTime": 500
+  },
+  "healer": {
+    "Radius": 3000,
+    "BuffTime": 1000,
+    "HitFrequency": 250
+  },
+  "arrival": {
+    "BaseHealing": 20
+  },
+  "healing": {
+    "BaseHealing": 10
+  },
+  "drill": {
+    "BaseDamage": 33,
+    "TowerDamage": 8,
+    "Radius": 2000,
+    "Pushback": 1000,
+    "SpawnPauseTime": 3000,
+    "SpawnStartTime": 1000
+  },
+  "demolisher": {
+    "Damage": 158,
+    "Radius": 2500,
+    "Pushback": 2000
+  },
+  "phoenix": {
+    "Damage": 64,
+    "Radius": 2500,
+    "Pushback": 2000
+  },
+  "hatch": {
+    "DeployTime": 733
+  },
+  "barrel": {
+    "BaseDamage": 64,
+    "Radius": 2000,
+    "Pushback": 1000,
+    "Count": 7,
+    "SpawnRadius": 1480
+  },
+  "breaker": {
+    "Damage": 118,
+    "Radius": 1500
+  },
+  "queen": {
+    "BuffTime": 3500,
+    "HitSpeedMultiplier": 280,
+    "SpeedMultiplier": -25
+  },
+  "bear": {
+    "HitSpeedMultiplier": 300,
+    "SpeedMultiplier": 150,
+    "DamageMultiplier": 164,
+    "CharacterCrownTowerDamagePercent": 25
+  },
+  "wizard": {
+    "SpeedMultiplier": 150,
+    "Radius": 4000,
+    "BaseDamage": 17,
+    "HitFrequency": 200,
+    "AttractPercentage": 250
+  },
+  "airShot": {
+    "Damage": 102
+  },
+  "vortex": {
+    "LifeDuration": 500
+  },
+  "general": {
+    "Hitpoints": 32,
+    "ShieldHitpoints": 32,
+    "Damage": 32,
+    "Range": 1600,
+    "HitSpeed": 1000,
+    "CollisionRadius": 500,
+    "DeployDelay": 400
+  },
+  "spectral": {
+    "Hitpoints": 1,
+    "Speed": 60
+  },
+  "hog": {
+    "BaseDamage": 17,
+    "Radius": 2000
+  },
+  "skeletonBarrel": {
+    "Hitpoints": 260,
+    "HealthPercentages": [
+      75
+    ]
+  },
+  "runner": {
+    "Hitpoints": 64,
+    "Speed": 120,
+    "DeployTime": 1000
+  },
+  "runnerHit": {
+    "Damage": 72,
+    "Radius": 1500
+  },
+  "brokenBarrel": {
+    "Damage": 75,
+    "Radius": 2000,
+    "CrownTowerDamagePercent": -50
+  },
+  "recoil": {
+    "BaseDamage": 32,
+    "TowerDamage": 0,
+    "Pushback": 1000
+  },
+  "charge": {
+    "ChargeSpeedMultiplier": 200,
+    "DamageSpecial": 104,
+    "OverrideChargeRange": 250
+  },
+  "dragon": {
+    "ChainRange": 4000,
+    "MaximumTargetsToRememberForRepeatChecks": 2
+  },
+  "chain": {
+    "Damage": 25,
+    "Speed": 400,
+    "BuffTime": 0
+  },
+  "tank": {
+    "DefaultValue": 7000
+  },
+  "goblins": {
+    "Interval": 2200
+  },
+  "axe": {
+    "Damage": 70,
+    "StrongDamage": 94,
+    "StrongDamageRange": 2500,
+    "FirstStrongHitPushback": 1000
+  },
+  "mortar": {
+    "SpawnCharacterDeployTime": 500,
+    "Damage": 104,
+    "Speed": 300,
+    "Radius": 2000
+  },
+  "bomber": {
+    "SpawnChain": 2,
+    "ProjectileRange": 3000,
+    "Damage": 83,
+    "Speed": 400,
+    "Radius": 1500
+  },
+  "musketeer": {
+    "AmmoCount": 3,
+    "SnipeSideClip": 1250,
+    "SnipeMaxRange": 30000,
+    "SnipeMinRange": 6000,
+    "Speed": 2650
+  },
+  "net": {
+    "Cooldown": 5000,
+    "InitialCooldown": 1000,
+    "TrapCastTime": 200,
+    "Range": 4000,
+    "TotalDuration": 3000,
+    "Speed": 600
+  },
+  "witch": {
+    "ConstantFlightDuration": 1000,
+    "BaseHealing": 60,
+    "MaxHealPercent": 173
+  },
+  "veil": {
+    "HitSpeedMultiplier": -33,
+    "SpeedMultiplier": -33
+  },
+  "cage": {
+    "CaptureRadius": 3000,
+    "HitFrequency": 1000,
+    "DamagePerHit": 143,
+    "CaptureDragTime": 300,
+    "CaptureCooldown": 300
+  },
+  "drillEvo": {
+    "HideTime": 1000,
+    "HideHpThresholds": [
+      66,
+      33
+    ],
+    "SpawnCharaterRadius": 200
+  },
+  "pulse": {
+    "Interval": 6000,
+    "StartCounterAt": 2500,
+    "MaxRadius": 6000,
+    "LifeDuration": 550
+  },
+  "tesla": {
+    "MaxRadius": 6000,
+    "BaseDamage": 58,
+    "TowerDamage": 21,
+    "SpawnTime": 500,
+    "LifeDuration": 1500
+  },
+  "cannon": {
+    "BombAbsoluteHorizontalOffsets": [
+      3,
+      13,
+      23,
+      33,
+      2,
+      10,
+      18,
+      26,
+      34
+    ],
+    "BombVerticalOffsets": [
+      3,
+      3,
+      3,
+      3,
+      17,
+      17,
+      17,
+      17,
+      17
+    ],
+    "BaseDamage": 102,
+    "TowerDamage": 21,
+    "Pushback": 1000
+  },
+  "cannonShot": {
+    "Radius": 2000
+  },
+  "princess": {
+    "Radius": 3000,
+    "BuffTime": 1000,
+    "HitSpeed": 300,
+    "LifeDuration": 3500
+  },
+  "frost": {
+    "BaseDamage": 66
+  },
+  "ice": {
+    "HitSpeedOffset": 3000,
+    "BuffTime": 1100,
+    "BaseDamage": 43,
+    "Radius": 2000
+  },
+  "poison": {
+    "DamageList": [
+      25,
+      50,
+      120
+    ],
+    "StackAmountChecks": [
+      1,
+      4,
+      7
+    ],
+    "CrownDamageDamageMultiplier": 25
+  },
+  "fire": {
+    "BaseDamage": 5,
+    "TowerDamage": 1,
+    "HitFrequency": 250,
+    "SpeedMultiplier": -15
+  },
+  "sparks": {
+    "Radius": 2500,
+    "LifeDuration": 3000
+  },
+  "ram": {
+    "AttackPushBack": 2000,
+    "BaseDamage": 83,
+    "PushBackStrength": 2000,
+    "PushBackRadius": 1000
+  },
+  "spear": {
+    "CustomRange": 4500,
+    "Radius": 1000,
+    "LifeDuration": 2000
+  },
+  "spearHit": {
+    "Damage": 86
+  },
+  "cannonDelays": [
+    1300,
+    1100,
+    1100,
+    1300,
+    1300,
+    1200,
+    1100,
+    1200,
+    1300
+  ]
+}

@@ -115,6 +115,11 @@ export class NativeSpellAreas {
         const ground = groundName ? this.effects.make(groundName) : null;
         const radius = this.effects.make(radiusName);
         if ((groundName && !ground) || !radius) continue;
+        if (area.sparks) {
+          const scale = area.radius / 3.5;
+          ground?.mesh.scale.setScalar(scale);
+          radius.mesh.scale.setScalar(scale);
+        }
         if (area.card === "graveyard" || area.storm) {
           const scale = area.radius / (area.storm ? freezeArt.radius : graveyardArt.radius);
           ground?.mesh.scale.setScalar(scale);

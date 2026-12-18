@@ -98,6 +98,33 @@
     "clips": 54,
     "frames": 1336
   },
+  "evo-goblin-brawler": {
+    "source": "chr_goblin_cage_evolution",
+    "metadata": "bd4f65529e20a03a84e43e6d7545e50a6e6160529d7506174a737ed9bcce9ae9",
+    "texture": "1bca92835ad9a1de71dfd848f35ddd70224e29d3cbe109dd584d209026524c67",
+    "data": "dca3f542a87627e59b5771ca9edff956fdf0a48625b6416e01559eeb0b2728c7",
+    "atlas": "d944e6e148bcde219d6de2477923fbf098f1bf7c6b1af8fe0c0273882d031ca2",
+    "clips": 54,
+    "frames": 1097
+  },
+  "evo-goblin-cage": {
+    "source": "chr_goblin_cage_evolution",
+    "metadata": "bd4f65529e20a03a84e43e6d7545e50a6e6160529d7506174a737ed9bcce9ae9",
+    "texture": "1bca92835ad9a1de71dfd848f35ddd70224e29d3cbe109dd584d209026524c67",
+    "data": "645e32b8fd86808c180267a591a30975082a7bd35765e7607642949e59978c46",
+    "atlas": "d944e6e148bcde219d6de2477923fbf098f1bf7c6b1af8fe0c0273882d031ca2",
+    "clips": 2,
+    "frames": 2
+  },
+  "evo-goblin-drill": {
+    "source": "building_goblin_drill_evolution",
+    "metadata": "92fc72245cf0eb9924579abffd3262eaa12606f68708bdf3d4f6c0af867cb060",
+    "texture": "cf506e54c612fba2eb5638367de6a9519e53e6ed36043df1ea65bfc855d9e000",
+    "data": "6c466f43c24f490c779a456d4c4f19cb2649b47e9e445ecd05013f0ebb120f87",
+    "atlas": "495fa20e1640a1f9c00e7eeb85832f8f4a2cdaa3cedffe08427ee846c8dc9b11",
+    "clips": 2,
+    "frames": 96
+  },
   "evo-goblin-giant": {
     "source": "chr_goblin_giant_evolution",
     "metadata": "a6c7affdbc36f7f161bce023712c1d6b7b4268fb273986696f98492c3b4626ea",
@@ -313,5 +340,41 @@
     "atlas": "ba5562646eff8e0be9f7fb0a7bcf7ade684813c79310a9bfed2c4b068f9934b8",
     "clips": 54,
     "frames": 1854
+  },
+  "evo-giant": {
+    "inputs": {
+      "sc3d/characters/evolution/evo_giant/model/evo_giant_lod1_rig.glb": "3be89afee3a2d79d75a6e6c7578e0b25b4b4b9bac918de36ec1d4ef1e7c8bba7",
+      "sc3d/characters/evolution/evo_giant/animation/evo_giant_idle.glb": "673b5773aa720797171f373c6484df033372a1542492de367d2558c63c63ce19",
+      "sc3d/characters/evolution/evo_giant/animation/evo_giant_walk.glb": "ef95d05bb6557a85ecad80be59f20307e157323ac17ffad40d8b0c09dd69f122",
+      "sc3d/characters/evolution/evo_giant/animation/evo_giant_attack01.glb": "12d776a7c34d4e855475634f597db67d68a28a86246a722168fd51f3acd1e5c3",
+      "sc3d/characters/evolution/evo_giant/material/evo_giant_lod1_main_diff.sctx": "0efbe21d2480951a9ee87ae55723ad0056934dfcdb90d7c1997421803a25b686",
+      "sc3d/characters/evolution/evo_giant/material/evo_giant_lod1_main_spec.sctx": "0a9878cb15fea08c96b25501872b26a8b738f86f2797c5e497d086bd41a0593d"
+    },
+    "data": "9c75ba587db9def48d6e83cb902772f4d584b1de9e331a13e1915a13d2630dbb",
+    "atlas": "fa3f5b484c318314353b961f2297dafead716094fb4c561fc0bb9195897f2e28"
+  },
+  "evo-elite-barbarians": {
+    "inputs": {
+      "sc3d/characters/evolution/evo_elite_barbarians/model/evo_elitebarbarians_lod1_rig.glb": "dc325bac208fcca8ae6c8b21023394b4b9b70490be8e0be649abc056c7ebc6cd",
+      "sc3d/characters/evolution/evo_elite_barbarians/animation/evolution_elitebarbarians_idle.glb": "9b4f299cab339e4aee60b70c5b0543a19c94471efe2f265f7b5002d0d190799f",
+      "sc3d/characters/evolution/evo_elite_barbarians/animation/evolution_elitebarbarians_walk.glb": "57f5936ac62251404144049b98a6a8f133b8140475cbb7fe1481901430e99b73",
+      "sc3d/characters/evolution/evo_elite_barbarians/animation/evolution_elitebarbarians_attack.glb": "d07f2d450985f2e15cd030bbaeb59ffb185b5f0fb6a7274aa537f99e02328756",
+      "sc3d/characters/evolution/evo_elite_barbarians/material/evo_elitebarbarians_lod1_main_diff.sctx": "8cc9b8b60f6b174ba5425f8b7eb39d687d3bf7730f3d2973fb9a87b60aaa2f57",
+      "sc3d/characters/evolution/evo_elite_barbarians/material/evo_elitebarbarians_lod1_main_spec.sctx": "07c3af21f3c71367ff643f128728431a92a3a5350066b349395bc1e4df5c937f"
+    },
+    "data": "63586aa423d84a5a0cfbfea0efa9d90c45d4f922d60ef916a4e3cbd984fd1672",
+    "atlas": "10aea3f3a1ff9fe9a525b73364d9cf2a4f71abfd8b6da5fa08cb912c090fbdbb"
+  },
+  "evo-electro-giant": {
+    "inputs": {
+      "sc3d/characters/evolution/evo_electrogiant/model/evolution_electrogiant_lod1_rig.glb": "505d505f370dc8bab4a1604395c07bdf503da56835c8a428b318782a4d0424e2",
+      "sc3d/characters/evolution/evo_electrogiant/animation/evolution_electrogiant_idle.glb": "fcb90f005a8830224fc3c0b070aa1c75324044ed6979f577588e0664a89a09fa",
+      "sc3d/characters/evolution/evo_electrogiant/animation/evolution_electrogiant_walk.glb": "9511e2e6fb4b756f4cd52a1f8183cdb7b50e1ea5957f83e5848e36c7bbc4ebc2",
+      "sc3d/characters/evolution/evo_electrogiant/animation/evolution_electrogiant_attack.glb": "765b9fa3b4edc019d5761ecb45ec771c6ad8b1014378727b0086a5e7d2631aca",
+      "sc3d/characters/evolution/evo_electrogiant/material/evo_electrogiant_lod1_main_diff.sctx": "02289cf1470bdeca1bfff62792ac6ecf4a028512301a6c8507c4f9689cfa23ba",
+      "sc3d/characters/evolution/evo_electrogiant/material/evo_electrogiant_lod1_main_spec.sctx": "14504b5739723150622f5533e545ffc0b874f7f63ea2df57089fe4a08e14efcb"
+    },
+    "data": "444b3afa5555e1a6f8c99835b2f3db1544be4e37e9d581517444f08dd5338772",
+    "atlas": "9a499fb3557f894add6f77c17332934cfa12fe7ff43172ccf2219822db781e67"
   }
 }

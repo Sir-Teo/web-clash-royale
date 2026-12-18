@@ -5,6 +5,8 @@ const { outputFiles } = await build({
   stdin: {
     contents: `export {Battle} from "./src/game/engine";
     export {CARDS} from "./src/game/cards";
+    export {evo} from "./src/game/evolutions";
+    export {heroes} from "./src/game/heroes";
     export {isChampion} from "./src/game/champions";`,
     resolveDir: process.cwd(),
   },
@@ -13,7 +15,7 @@ const { outputFiles } = await build({
   format: "esm",
   platform: "node",
 });
-const { Battle, CARDS, isChampion } = await import(
+const { Battle, CARDS, isChampion, evo, heroes } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`
 );
 
@@ -39,14 +41,36 @@ function deploy(battle, team, card) {
 }
 
 const errors = [];
-for (const blue of CARDS)
+const includeForms = process.argv.includes("--forms");
+const variants = CARDS.map(blue => ({blue}));
+if (includeForms) {
+  for (const blue of CARDS) {
+    if (blue.id in evo.cycles) variants.push({blue,evolution:blue.id});
+    if (blue.id in heroes) variants.push({blue,hero:blue.id});
+  }
+}
+const activated = new Set();
+for (const {blue, evolution, hero} of variants)
   for (const red of CARDS) {
     try {
-      const battle = new Battle({ seed: 42, ai: false });
+      const battle = new Battle({ seed: 42, ai: false, evolution, hero });
+      if (evolution) battle.players.blue.evolutionCharge = evo.cycles[evolution];
       deploy(battle, "blue", blue);
+      if (evolution && battle.players.blue.evolutionCharge !== 0)
+        throw new Error("Evolution cycle did not reset");
       deploy(battle, "red", red);
+      let cast = false;
       for (let tick = 1; tick <= 240; tick++) {
         battle.step();
+        if (hero && !cast && tick % 10 === 0 && battle.abilityActor("blue",hero)) {
+          battle.players.blue.elixir = 10;
+          cast = battle.activateAbility("blue",hero).ok;
+          if (cast) activated.add(hero);
+        }
+        if (tick % 15 === 0)
+          for (const shot of battle.projectiles)
+            if (!Number.isFinite(shot.x + shot.y + shot.tx + shot.ty + shot.damage + shot.remaining))
+              throw new Error("Non-finite projectile " + shot.style + " at " + tick);
         if (tick === 60)
           for (const [team, card] of [
             ["blue", blue],
@@ -65,9 +89,13 @@ for (const blue of CARDS)
               );
       }
     } catch (error) {
-      errors.push({ blue: blue.id, red: red.id, error: error.message });
+      errors.push({ blue: blue.id, red: red.id, evolution, hero, error: error.message });
     }
   }
+
+if (includeForms)
+  for (const hero of Object.keys(heroes))
+    if (!activated.has(hero)) errors.push({ hero, error: "Ability never activated" });
 
 function probe(id, spell) {
   const battle = new Battle({ seed: 42, ai: false });
@@ -99,7 +127,9 @@ const knightForwardTravel = {
 };
 console.log(
   JSON.stringify(
-    { pairs: CARDS.length ** 2, errors, champions, knightForwardTravel },
+    { pairs: variants.length * CARDS.length,
+      ...(includeForms && {base:CARDS.length, evolutions:Object.keys(evo.cycles).length, heroes:activated.size}),
+      errors, champions, knightForwardTravel },
     null,
     2,
   ),

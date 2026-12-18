@@ -17,7 +17,9 @@ export function addProjectileArt(data: SpriteData) {
     magic_arrow_projectile_blue: 23, magic_arrow_projectile_red: 23,
     vmc_magicarcher_hero_projectile_arrow: 30, bola_projectile: 15,
     vmc_miniongiant_projectile: 12, projectile_goblin_rocket: 22,
-    projectile_goblin_rocket_enemy: 22,
+    projectile_goblin_rocket_enemy: 22, evo_hunter_net_projectile: 20,
+    firecracker_projectile: 14, evofirecracker_projectile: 15,
+    firecracker_projectile2: 7, projectile_icespirit_evo: 18,
   })) {
     const sheet = data.textures.length;
     data.textures.push({file:source+".png",width:512,height:512});

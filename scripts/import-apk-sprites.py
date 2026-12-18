@@ -223,7 +223,9 @@ def animation(data, width, height, card, still=None, sequence=False, teams=None,
             side = "blue" if name == teams[0] else "red"
             clip = f"{side}-idle-1"
         elif teams:
-            action = re.fullmatch(r"(.+)_(idle|run|attack)1_([1-9])", name)
+            action = re.fullmatch(r"(.+)_(idle|run|attack)1_([1-9][0-9]?)", name)
+            if card == "evo-cannon" and action and action[2] != "idle":
+                continue
             if not action or action[1] not in teams:
                 continue
             side = "blue" if action[1] == teams[0] else "red"
@@ -251,8 +253,12 @@ def animation(data, width, height, card, still=None, sequence=False, teams=None,
             continue
         sequence = []
         clips[clip] = {"source": name, "fps": fps, "frames": sequence}
+        if card == "evo-tesla":
+            clips[clip]["labels"] = labels[name]
         for tick in range(start, length):
             parts_in_frame = tuple(expand(key, tick))
+            if card == "evo-goblin-cage":
+                parts_in_frame += tuple(expand(exports[name+"_top"], tick))
             if card == "tower-chef":
                 lower = exports[name.replace("Chef_top", "Chef_bot")]
                 parts_in_frame = tuple(expand(lower,tick)) + parts_in_frame

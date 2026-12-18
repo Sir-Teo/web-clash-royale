@@ -1,0 +1,29 @@
+{
+  "evo-cannon": {
+    "source": "building_cannon_evolution",
+    "metadata": "e5f69d76cf192ff1c978e0bac8ff779f40679a1a9d5878ab49c42a68e600ecbb",
+    "texture": "fe2aba1d34878648bdc4ac52bc017fefbdd95db673d93251c1499b96a5bcc5cd",
+    "data": "46ea2ac4fbaecd4d923bf9f82b63780749dca710edd3c1c73b72bf1790816897",
+    "atlas": "a6f0ef5c2d820c5ec55f58dc27a300bf9c1ccef6b9502a1436a43b1d4f3b714b",
+    "clips": 2,
+    "frames": 35
+  },
+  "evo-mortar": {
+    "source": "building_mortar_evolution",
+    "metadata": "1840e410d10cc4719807ced9e76aba8dadeb502adb8992b07034ec123d53e5ac",
+    "texture": "0f529bebfe5eb78152c8d45a5c0acd01a6f3c03c1017a8839782260028f0c51f",
+    "data": "8439a2769cdf03e498a2f313e24e9ed7d0e7018f68266de55ffe8ced1d9407e8",
+    "atlas": "f319ba3de0951dbf8036d8919e827cf1aebb62db9400b5ddf8e752abe27a3522",
+    "clips": 20,
+    "frames": 151
+  },
+  "evo-tesla": {
+    "source": "building_tesla_evolution",
+    "metadata": "e833cda23e4f4260715398045e74f2ead6237225d1a78b54916267e684322265",
+    "texture": "6672e4af0b9647a1da69764249736f2915c9f281c7011b050e084bc1c7cb9391",
+    "data": "cb8df95233c9670540c9eafd7350454dfc2d25b52e6e943796eeff8a17cae372",
+    "atlas": "799a0fa498edd3a8d589245cdb84a397177ea42eb78fcd760f4bdcc59db278fa",
+    "clips": 2,
+    "frames": 69
+  }
+}

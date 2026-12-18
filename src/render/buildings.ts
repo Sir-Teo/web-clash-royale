@@ -131,7 +131,7 @@ export class BuildingLibrary {
         scale:
           (id === "king"
             ? 3.5
-            : id === "mortar"
+            : id === "mortar" || id === "evo-mortar"
               ? 2.8
               : id === "bomb-tower"
                 ? 2.5
@@ -192,7 +192,7 @@ export class BuildingLibrary {
     const key =
       id === "princess"
         ? `princess-${team}`
-        : id === "mortar"
+        : id === "mortar" || id === "evo-mortar"
           ? `${team}-idle-1`
           : team;
     const clip = asset.data.clips[key] as BuildingSprite["clip"],

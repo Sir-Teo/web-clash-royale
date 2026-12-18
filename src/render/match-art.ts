@@ -33,11 +33,15 @@ export class MatchArt {
   }
 
   includeEvolution(card: CardId) {
-    const before = this.sprites.size;
+    const before = this.sprites.size + this.buildings.size;
+    if (card === "battle-ram") this.includeEvolution("barbarians");
+    if (card === "goblin-cage") this.includeEvolution("goblin-brawler");
+    if (card === "cannon" || card === "mortar" || card === "tesla")
+      this.buildings.add("evo-" + card);
     for (const form of [evolutionSprite(card), evolutionSprite(card, 1)]) {
       if (form) this.sprites.add(form);
     }
-    return this.sprites.size !== before;
+    return this.sprites.size + this.buildings.size !== before;
   }
 
   static forBattle(battle: Battle, scope: ArtScope) {

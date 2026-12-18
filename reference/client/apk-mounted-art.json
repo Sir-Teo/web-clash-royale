@@ -1,4 +1,29 @@
 {
+  "evo_hunter_net_projectile": {
+    "library": "sc/chr_hunter_evolution.sc",
+    "layers": 1,
+    "sha256": "c47744df3e0f84d709640f3e1acc813d9e8541302259eb4847a7b5b5bfeaa7ec"
+  },
+  "firecracker_projectile": {
+    "library": "sc/chr_firecracker_dl.sc",
+    "layers": 1,
+    "sha256": "4b18831c46cb66b88151e347e0109b9605bfcfc02f248e9e1becca60cca9bbb1"
+  },
+  "firecracker_projectile2": {
+    "library": "sc/chr_firecracker_dl.sc",
+    "layers": 1,
+    "sha256": "c8470a721a9e3e28b07a910aaabc0eea3057fa710fdbab2994744407644f5b5e"
+  },
+  "evofirecracker_projectile": {
+    "library": "sc/chr_firecracker_evolution.sc",
+    "layers": 1,
+    "sha256": "c0547f4faa88baab2d21830ab11645feec63a3b967dd5492d9e9ad414c497cd9"
+  },
+  "projectile_icespirit_evo": {
+    "library": "sc/chr_ice_spirit_evolution.sc",
+    "layers": 2,
+    "sha256": "2f34cdbdcc1a6f9a46ff96bdc8ba88ee7c454eca01f4b39843d0c95d0af1a6bb"
+  },
   "bola_projectile": {
     "library": "sc/chr_ram_rider_dl.sc",
     "layers": 1,

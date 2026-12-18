@@ -1,6 +1,7 @@
 import type { Entity, Point } from "./engine";
 import { COMBAT_STEP, CHARGE_RULES, CURRENT_RULES, RIVER_JUMP_RULES } from "./match-pacing";
 import { bridgeCenter, canJumpRiver, needsBridge, NORTH_BANK, overWater, riverJump, SOUTH_BANK } from "./river";
+import effects from "./apk-card-effects.json" with { type: "json" };
 import motion from "./apk-movement-settings.json" with { type: "json" };
 
 export type MovingBody = Pick<Entity, "x" | "y" | "air" | "card" | "speed" | "move" | "chargeDistance" | "jumpGoal">;
@@ -61,7 +62,9 @@ export function advancePosition(e: MovingBody, target: Point, speed = e.speed, v
     d = dx === 0 ? Math.abs(dy) : dy === 0 ? Math.abs(dx) : Math.hypot(dx, dy);
     if (d < 0.001) return;
   }
-  const charge = e.chargeDistance === undefined ? undefined : chargeProfile(e.card, version);
+  const charge = e.chargeDistance === undefined ? undefined : e.card === "royal-recruits"
+    ? { range: effects.charge.OverrideChargeRange/100, multiplier:effects.charge.ChargeSpeedMultiplier/100 }
+    : chargeProfile(e.card, version);
   // Inside the river band the only ground bodies exempt from bridge
   // routing are jumpers. Keep status multipliers but don't double the leap
   // speed for a charge. Distance still accumulates toward the next hit.
