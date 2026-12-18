@@ -92,6 +92,10 @@
   .card-trial-footer {
     margin-top: 8px;
   }
+  /* The composition wraps to three lines beside Back on a 320px phone. */
+  .card-trial-footer .deck-composition {
+    line-height: 1.25;
+  }
   #card-trial-back {
     padding-block: 10px;
   }
