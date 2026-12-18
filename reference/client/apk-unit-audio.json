@@ -1,0 +1,1024 @@
+{
+  "version": "17.456.261206",
+  "fingerprintSha256": "d932955e24f2f9693abddc7864c2a4ebe5b932c47b0335982f11b95ad76b1e69",
+  "inputs": {
+    "soundbanks/card_epic_hunter.bank": "9cbcb993f95d34a559b1b2bcab6a3f00d5970b394969b70e7397e8ec112013d2",
+    "soundbanks/card_common_recruit.bank": "f457280d6568e38449a6103b1c396ccb85eaf888f24eb7aecb0b9ebd1c106873",
+    "soundbanks/card_legendary_ghost.bank": "0858bc634be978b2c72d5009b61d7fe4bdaf54fa983fad6a6fc15c5808a8c4f0",
+    "soundbanks/card_legendary_ramrider.bank": "6c5ae96af7d3033d1e2c0c592520f41fb30ed3df53da5e3b7548fc7c8e169662",
+    "soundbanks/card_rare_minizapmachine.bank": "25188727dabad4052fdde9c9d3a3620d096326591a5a87e7aae47027a8ef607b",
+    "soundbanks/card_common_rascal.bank": "8f1d440373fdecd8ce49115700542e885ed76a00654d3341c2eec9094bf29782",
+    "soundbanks/card_epic_moving_cannon.bank": "9f9d7a885cf36378add23d9c7690a8393e02bf72ec398bcae1ad57e5804e17c1",
+    "soundbanks/card_legendary_mega_knight.bank": "dd5929e82c27b56e60079d1539f029ea41ed81e92b317bfe8075594d9e9d789c",
+    "soundbanks/card_common_skeleton_balloon.bank": "0385160533d326c18ba2b38e9c86b0770394b184022dfb6d9dbf2e4918384feb",
+    "soundbanks/card_rare_flying_machine.bank": "b0e18a49aa7476b657d4c68cf0f1a815bced87cdd9aaebc1efe9af452d1da5ad",
+    "soundbanks/card_epic_wallbreaker.bank": "246c8318890df750a76bb7b386d8f4519abcfc5f8fb17f0f23f1bf3ff14e3f0e",
+    "soundbanks/card_rare_royal_hog.bank": "36c238561b1a850a0f36ea49d8b665334d49322d2be2b264be47c68704e7fce8",
+    "soundbanks/card_epic_goblin_giant.bank": "3b031fba0e3946c9bf8ffc5de907e0093852ed6dd08eed5f04c444ccb77d9d09",
+    "soundbanks/card_legendary_fisherman.bank": "efdd56b7a85a49e9812a71db2d2c7d29ae61bb3815e73ccb87146da5c2571d17",
+    "soundbanks/card_legendary_magic_archer.bank": "eed28510d59236bb9d1f0561a5831e34ef51ec65a5525ac291162b63c8cdb129",
+    "soundbanks/card_epic_electro_dragon.bank": "a9d478124d09a785ca4a0af7a3f436f7f71970ec88d402b432d49cb4937ab48d",
+    "soundbanks/card_common_firecracker.bank": "db2770dd918a0eaa851e3ccdbc8cae34c93c62db257f9ffc1b2ca81ca157d07d",
+    "soundbanks/card_champion_mighty_miner.bank": "a2cfc00a351ce3259270391840a8465e26e94b6d9bb7024788c00b6ba6dbdff3",
+    "soundbanks/card_rare_elixir_golem.bank": "2370c75eceea2a69e98cf261151e63473ed4e31cb1f421fc6799862de4018ab2",
+    "soundbanks/card_rare_battle_healer.bank": "624d053b5b3b77e1e01dfe8fa9449ad23ef446ca1eefd773d3171c7fce431f96",
+    "soundbanks/card_champion_skeleton_king.bank": "c04ce58e7b738aa55aabcc6080a00e4bb7feb552f297fdd4b780a1486e6bb523",
+    "soundbanks/card_champion_archer_queen.bank": "38ff9058c18add3a54c28daf09aa89233cd00b65bf3eea18b044b2044676bdf0",
+    "soundbanks/card_champion_golden_knight.bank": "6cc939bdaa7df453d7a43b76b9061ef825a99fe9e4a7d042e9b67d0651488f50",
+    "soundbanks/card_champion_monk.bank": "1bdc5bb51b80e9711e4f06cda818eba6607c0616d0d227726f41e7290f239b44",
+    "soundbanks/card_common_skeleton_dragon.bank": "aa53652e4baf3ad31d34ba248f8bf3026324d7bde2cf41a9eb3b445db74c54fc",
+    "soundbanks/card_legendary_motherwitch.bank": "7eac4a53aed5a6beed12ed13a5ba725cd61c43e6262b72e5410cd78a0ec3c62e",
+    "soundbanks/card_common_electro_spirit.bank": "30f0c6896fa2b35bc47a90541e04177be8f2439671116ef5074247c4bda2408c",
+    "soundbanks/card_epic_electro_giant.bank": "e3d02babf503f423ee5422ceba1043f3c2d9601688ea743fdd074c0dc2c7a8ed",
+    "soundbanks/card_legendary_phoenix.bank": "19ae1b9e39b1738af2ab1ca6825b746e149abc64453aece25d9b0527b2152f3c",
+    "soundbanks/card_champion_little_prince.bank": "fb74071ea441c42f9df5b6ef1e23727ab99fa765f3c98d6063555705481ae0e5",
+    "soundbanks/card_rare_goblin_demolisher.bank": "16543379cd4106eccf03e35c2f83482c9cabf3440b4abc2ae7a50b196fddeb40",
+    "soundbanks/card_legendary_goblin_machine.bank": "8a6d1c99a8d9623faecbde8c8e711f62fb2a62a7151b12633a405385585a7163",
+    "soundbanks/card_rare_gob_bush.bank": "20cd3b8afb60ed51be3cedaa4c9a83a156fd57204b5b04c4ae264620102b5c6c",
+    "soundbanks/card_champion_goblin_science.bank": "debc904ffcef418280a7ebf2dd51110ec02d45f0debadf714f0bc0ba4c446a9e",
+    "soundbanks/card_epic_rune_giant.bank": "5f44a9d353bdf47ce50d33d234e6bebabfb331545d70ddd0e8244e0c813b8a52",
+    "soundbanks/card_common_berserker.bank": "7611ad6a944f880816423738fdf65ba336b417f697d9eef2089adad938b09e9e",
+    "soundbanks/card_champion_boss_bandit.bank": "c9fd75ec341af39a27b3d4f14962955c066cb4a962e7176e7f6a7c50a6c171d1",
+    "soundbanks/card_legendary_ronin.bank": "2757507977a8b07005b5b09138cc3007994d7f0c168c66c420fa310db40d34d5",
+    "soundbanks/card_rare_minion_giant.bank": "634281904a0ca52b88ec633064c5604b0dae0552e07695af8b34dcd904af7cfd",
+    "soundbanks/card_champion_barbarian_king.bank": "565646f3933a61aed200c7b8ba2af1f8c8288c4876763983be83b09644516428",
+    "soundbanks/card_rare_goblin_brawler.bank": "12fd06e01ef0bc629f67c354f6e2f5c0e84415a8b54d833332f5f4bf513e3e32",
+    "soundbanks/card_epic_goblin_drill.bank": "fffdea8f4cf40ed306bc03fcbf289e4997b25b27a2c985779c48b6846097997b",
+    "soundbanks/card_rare_earthquake.bank": "2601e4f449ff0921451876b7b483f70db1ee0f4d92329cfd7e098e3c0e8d756a",
+    "soundbanks/card_epic_barbarian_barrel.bank": "2cfcce64d654a03044da56f2111c1d958a0f2083397a0c73f9b1bd65b3232bfd",
+    "soundbanks/card_common_snowball.bank": "a9fa105068b9b5361e236fde34a5ea7cc2652e38b3bb9b6dcb7af38c6548162d",
+    "soundbanks/card_common_royal_delivery.bank": "361b5bdeffecc8bcf45361ed9bf9bdca0526cddf3ef5e2e6e4eafd074f68d4fd",
+    "soundbanks/card_epic_dark_magic.bank": "ba51f16b5a0ce2cc2efcb8ac4fbae58a3c6548947ee458a6fb29c46c4d067575",
+    "soundbanks/card_epic_goblin_curse.bank": "5b1e54ad8933f0d318b5f35a040e582379224c9d4a3f26dd7ca1dd934565f8b3",
+    "soundbanks/card_legendary_spirit_empress.bank": "86aa5632b0d97cefd27d5314487a7ec475fae568282cc5db558eef741f1a883e",
+    "soundbanks/card_epic_vines.bank": "c4e045865541b59a366254190782010b9ece63f72215bb0c0a65a27935d13c57"
+  },
+  "samples": {
+    "unit_hunter_spawn": {
+      "bank": "soundbanks/card_epic_hunter.bank",
+      "sample": "hunter_deploy_02",
+      "frames": 44299,
+      "channels": 1,
+      "sha256": "f68824c6bcde93fbaf6a34d8e16e51239e1a4897f1f2dc69f4e5f8d58b0d5bc0"
+    },
+    "unit_hunter_attack": {
+      "bank": "soundbanks/card_epic_hunter.bank",
+      "sample": "hunter_atk_01",
+      "frames": 26566,
+      "channels": 1,
+      "sha256": "acb523474a88cd02b5ac5076aa46d9238f9747f94a90d34f9951d047f8d3d8b9"
+    },
+    "unit_hunter_impact": {
+      "bank": "soundbanks/card_epic_hunter.bank",
+      "sample": "musket_impact_01",
+      "frames": 15242,
+      "channels": 1,
+      "sha256": "1705b5148509c8ef3475e170d61654c7076a1557a6deb549de1da3a68bc9c360"
+    },
+    "unit_hunter_death": {
+      "bank": "soundbanks/card_epic_hunter.bank",
+      "sample": "npc_die_02",
+      "frames": 61505,
+      "channels": 1,
+      "sha256": "7bbbe10854d59f091c98126ff14ac9c58c02d8f6e0b0cfdd5c96f853f70ff1ff"
+    },
+    "unit_royal-recruits_spawn": {
+      "bank": "soundbanks/card_common_recruit.bank",
+      "sample": "rr_dep_01v2",
+      "frames": 115463,
+      "channels": 1,
+      "sha256": "d7dcc5bd42093cef73f3016b60e1c345cb88c3d1cb315f351ff0b6a6f1fe30f0"
+    },
+    "unit_royal-recruits_attack": {
+      "bank": "soundbanks/card_common_recruit.bank",
+      "sample": "rr_atk_01",
+      "frames": 31568,
+      "channels": 1,
+      "sha256": "cb5e13c573a3657a4230f2e972758f0a4b3fb496ca64c460e5efb7dccd31eba7"
+    },
+    "unit_royal-recruits_impact": {
+      "bank": "soundbanks/card_common_recruit.bank",
+      "sample": "knight_hit_01",
+      "frames": 18605,
+      "channels": 1,
+      "sha256": "a7bcab7024a800debfbc3ac4f8961e5dbaddaa35178ce58c9ae7e3b16a247607"
+    },
+    "unit_royal-ghost_spawn": {
+      "bank": "soundbanks/card_legendary_ghost.bank",
+      "sample": "groy_dep_01",
+      "frames": 159771,
+      "channels": 1,
+      "sha256": "69094cf0d28245ded82f64a5314d12f15554ed3007bfeedbc6404b427ec61b7b"
+    },
+    "unit_royal-ghost_attack": {
+      "bank": "soundbanks/card_legendary_ghost.bank",
+      "sample": "roysword_01",
+      "frames": 43206,
+      "channels": 1,
+      "sha256": "9a87c85524235dda2241758755e2813cf8f9a250a0b8009f76c00e56a148911a"
+    },
+    "unit_ram-rider_spawn": {
+      "bank": "soundbanks/card_legendary_ramrider.bank",
+      "sample": "ramrider_deploy_01",
+      "frames": 68819,
+      "channels": 1,
+      "sha256": "1b4c9c5269dc3e53fbbc90cd429f1032d1163d54f739587131413dd0b3ca43bf"
+    },
+    "unit_ram-rider_attack": {
+      "bank": "soundbanks/card_legendary_ramrider.bank",
+      "sample": "bola_atk_01",
+      "frames": 31092,
+      "channels": 1,
+      "sha256": "148ea62d17e18ed62e15d0265038d69d2a4ca1e8ac2a00617c2a7dc2ac4f0d9f"
+    },
+    "unit_ram-rider_impact": {
+      "bank": "soundbanks/card_legendary_ramrider.bank",
+      "sample": "blowdart_hit_01",
+      "frames": 51820,
+      "channels": 1,
+      "sha256": "d213e2c1967898a94bbeefddf762aa4f4119ba02f228158bc0995e46a7637685"
+    },
+    "unit_zappies_spawn": {
+      "bank": "soundbanks/card_rare_minizapmachine.bank",
+      "sample": "card_rare_zappies_deploy",
+      "frames": 70288,
+      "channels": 2,
+      "sha256": "bfaba9a088a58759a4c88d90aa98a6d8c38017a3ead6072647fc33a6f12ba347"
+    },
+    "unit_zappies_attack": {
+      "bank": "soundbanks/card_rare_minizapmachine.bank",
+      "sample": "zap_02",
+      "frames": 73105,
+      "channels": 1,
+      "sha256": "d9c8b209fe840f91d2f5bc3deb203e3ee800c39a6952ead44dd6f41ae1f9cd50"
+    },
+    "unit_zappies_death": {
+      "bank": "soundbanks/card_rare_minizapmachine.bank",
+      "sample": "npc_die_02",
+      "frames": 61505,
+      "channels": 1,
+      "sha256": "7bbbe10854d59f091c98126ff14ac9c58c02d8f6e0b0cfdd5c96f853f70ff1ff"
+    },
+    "unit_rascals_spawn": {
+      "bank": "soundbanks/card_common_rascal.bank",
+      "sample": "fem_ras_dep_01",
+      "frames": 36804,
+      "channels": 1,
+      "sha256": "db9732cb32e27e350f783f2f864a9af9604cd7d5e97d4f3617dab3a8a61c521c"
+    },
+    "unit_rascals_attack": {
+      "bank": "soundbanks/card_common_rascal.bank",
+      "sample": "fem_ras_fire_01",
+      "frames": 22894,
+      "channels": 1,
+      "sha256": "451c5a9c50f802f13eef573d6ad5b154fe0b40824170ff3ab6a7d48d77e6e3e7"
+    },
+    "unit_cannon-cart_spawn": {
+      "bank": "soundbanks/card_epic_moving_cannon.bank",
+      "sample": "rolling_cannon_deploy_01",
+      "frames": 34168,
+      "channels": 1,
+      "sha256": "8ad933835f17d7666bb0d38ac26255a90332657e9eec95909216852cd222a90c"
+    },
+    "unit_cannon-cart_attack": {
+      "bank": "soundbanks/card_epic_moving_cannon.bank",
+      "sample": "cannon_fire_03",
+      "frames": 54752,
+      "channels": 1,
+      "sha256": "90f4379ef47dd842920ec12c0aac9dde08a4b0e5848792c272aec4077f4c2b13"
+    },
+    "unit_cannon-cart_death": {
+      "bank": "soundbanks/card_epic_moving_cannon.bank",
+      "sample": "npc_die_02",
+      "frames": 61505,
+      "channels": 1,
+      "sha256": "7bbbe10854d59f091c98126ff14ac9c58c02d8f6e0b0cfdd5c96f853f70ff1ff"
+    },
+    "unit_mega-knight_spawn": {
+      "bank": "soundbanks/card_legendary_mega_knight.bank",
+      "sample": "megaknight_dep_sfx_01",
+      "frames": 65053,
+      "channels": 1,
+      "sha256": "b9b86310397705a6a81a34f4f498a6004f6fc32abb9faa42913da5d92d6b55c1"
+    },
+    "unit_mega-knight_attack": {
+      "bank": "soundbanks/card_legendary_mega_knight.bank",
+      "sample": "megaknight_atk_01",
+      "frames": 20762,
+      "channels": 1,
+      "sha256": "1366265ac4eeb7902240ec05e61373c715ede0690ff9ca552b24a25af331e291"
+    },
+    "unit_mega-knight_impact": {
+      "bank": "soundbanks/card_legendary_mega_knight.bank",
+      "sample": "megaknight_big_hit_01",
+      "frames": 80718,
+      "channels": 1,
+      "sha256": "745eb473270b91654bf9e41fa2d74fcacf13c427ba06915e0b64fe5f42e10248"
+    },
+    "unit_mega-knight_death": {
+      "bank": "soundbanks/card_legendary_mega_knight.bank",
+      "sample": "npc_die_02",
+      "frames": 61505,
+      "channels": 1,
+      "sha256": "7bbbe10854d59f091c98126ff14ac9c58c02d8f6e0b0cfdd5c96f853f70ff1ff"
+    },
+    "unit_skeleton-barrel_spawn": {
+      "bank": "soundbanks/card_common_skeleton_balloon.bank",
+      "sample": "deploy_balloon_06",
+      "frames": 135888,
+      "channels": 1,
+      "sha256": "bbb71f4fe8af6e9a6c6e2fb3563f2cdb3a305901276c72853a35181f0ddc6bb2"
+    },
+    "unit_skeleton-barrel_impact": {
+      "bank": "soundbanks/card_common_skeleton_balloon.bank",
+      "sample": "boulder_impact_01",
+      "frames": 69270,
+      "channels": 1,
+      "sha256": "b8d8a81d1b6be854549adade4b7fc9743eae4478b6a3930984831294eba97d97"
+    },
+    "unit_skeleton-barrel_death": {
+      "bank": "soundbanks/card_common_skeleton_balloon.bank",
+      "sample": "skeleballoon_pop_01",
+      "frames": 24232,
+      "channels": 1,
+      "sha256": "21127ef0d14ac2c614e693dc93b2d5327427b2f7b29983cde3a1b7e40a1b4ffc"
+    },
+    "unit_flying-machine_spawn": {
+      "bank": "soundbanks/card_rare_flying_machine.bank",
+      "sample": "cannon_deploy_01",
+      "frames": 22706,
+      "channels": 1,
+      "sha256": "e4339e4de14179e0472429d034a99149b081d6b4f0dcf51e8417c22339d15849"
+    },
+    "unit_flying-machine_attack": {
+      "bank": "soundbanks/card_rare_flying_machine.bank",
+      "sample": "musket_fire_02",
+      "frames": 48801,
+      "channels": 1,
+      "sha256": "f438e1c2f48ea98dbddda726e52d1ea4581f3203c3ea96134f0d3484cbbf4e23"
+    },
+    "unit_flying-machine_impact": {
+      "bank": "soundbanks/card_rare_flying_machine.bank",
+      "sample": "musket_impact_01",
+      "frames": 15242,
+      "channels": 1,
+      "sha256": "1705b5148509c8ef3475e170d61654c7076a1557a6deb549de1da3a68bc9c360"
+    },
+    "unit_wall-breakers_spawn": {
+      "bank": "soundbanks/card_epic_wallbreaker.bank",
+      "sample": "dep_wallbreaker_01",
+      "frames": 129523,
+      "channels": 1,
+      "sha256": "f6f0873936db0280e37c0ea8ee8188ff810a37185fb7d8bcd87bd9dde40f0b36"
+    },
+    "unit_wall-breakers_attack": {
+      "bank": "soundbanks/card_epic_wallbreaker.bank",
+      "sample": "wallbreaker_atk_01",
+      "frames": 29678,
+      "channels": 1,
+      "sha256": "c8c08088729c0e6b54a26c1c4d16e63f92901cf9f7c9c5de0d69ebd128f6a763"
+    },
+    "unit_wall-breakers_death": {
+      "bank": "soundbanks/card_epic_wallbreaker.bank",
+      "sample": "wallbreaker_explo_01",
+      "frames": 46225,
+      "channels": 1,
+      "sha256": "137f1a5588daf5e10691fe01b1af0aeec12b646f72711b29574dd5f11f913d12"
+    },
+    "unit_royal-hogs_spawn": {
+      "bank": "soundbanks/card_rare_royal_hog.bank",
+      "sample": "deploy_hogs_01",
+      "frames": 69357,
+      "channels": 1,
+      "sha256": "58645155013bd98c17b209a6812eb0ea5c632a3ddadb70d7699c46bfaa60013e"
+    },
+    "unit_royal-hogs_attack": {
+      "bank": "soundbanks/card_rare_royal_hog.bank",
+      "sample": "hog_atk_01",
+      "frames": 18372,
+      "channels": 1,
+      "sha256": "7d566a4e7c33cab7100d8a88413c5eae13956c4c429b99866e431fbd72f834ed"
+    },
+    "unit_royal-hogs_impact": {
+      "bank": "soundbanks/card_rare_royal_hog.bank",
+      "sample": "boulder_impact_01",
+      "frames": 69270,
+      "channels": 1,
+      "sha256": "b8d8a81d1b6be854549adade4b7fc9743eae4478b6a3930984831294eba97d97"
+    },
+    "unit_royal-hogs_death": {
+      "bank": "soundbanks/card_rare_royal_hog.bank",
+      "sample": "npc_die_02",
+      "frames": 61505,
+      "channels": 1,
+      "sha256": "7bbbe10854d59f091c98126ff14ac9c58c02d8f6e0b0cfdd5c96f853f70ff1ff"
+    },
+    "unit_goblin-giant_spawn": {
+      "bank": "soundbanks/card_epic_goblin_giant.bank",
+      "sample": "gobgiant_dep_01",
+      "frames": 77337,
+      "channels": 1,
+      "sha256": "55c7ff7dea84de65cb588500133f0635265c698f787d62ea891619181edc69a0"
+    },
+    "unit_goblin-giant_attack": {
+      "bank": "soundbanks/card_epic_goblin_giant.bank",
+      "sample": "giantgobswing01",
+      "frames": 41721,
+      "channels": 1,
+      "sha256": "facb1a6732dbc811da24605bbe6f93fba4609185525f987fe61884bb4e7912b6"
+    },
+    "unit_goblin-giant_impact": {
+      "bank": "soundbanks/card_epic_goblin_giant.bank",
+      "sample": "giant_hit_01",
+      "frames": 39719,
+      "channels": 1,
+      "sha256": "d3f31be5525473781dcfaa655414b176fc5b192ef1ddcdc66414aa20af828d43"
+    },
+    "unit_goblin-giant_death": {
+      "bank": "soundbanks/card_epic_goblin_giant.bank",
+      "sample": "npc_die_02",
+      "frames": 61505,
+      "channels": 1,
+      "sha256": "7bbbe10854d59f091c98126ff14ac9c58c02d8f6e0b0cfdd5c96f853f70ff1ff"
+    },
+    "unit_fisherman_spawn": {
+      "bank": "soundbanks/card_legendary_fisherman.bank",
+      "sample": "fm_dep_01",
+      "frames": 39558,
+      "channels": 1,
+      "sha256": "a19a08f8c13f6eef78a5e2bfd160ef946b7649e44cb02ea5fc5b9a653a82a099"
+    },
+    "unit_fisherman_attack": {
+      "bank": "soundbanks/card_legendary_fisherman.bank",
+      "sample": "fm_anchor_atk_01",
+      "frames": 33583,
+      "channels": 1,
+      "sha256": "cdafcb1d8d80d3bf405acabde52577bd83b6d9eebd72c051ae2dd975a6f2786d"
+    },
+    "unit_fisherman_impact": {
+      "bank": "soundbanks/card_legendary_fisherman.bank",
+      "sample": "fm_atk_hit_01",
+      "frames": 23890,
+      "channels": 1,
+      "sha256": "a1fb0a52ea9ca6115271887b64d2d054a46699602da4d57c001312affd1a3c49"
+    },
+    "unit_magic-archer_spawn": {
+      "bank": "soundbanks/card_legendary_magic_archer.bank",
+      "sample": "magic_archer_dep_02",
+      "frames": 87945,
+      "channels": 1,
+      "sha256": "5d4261a2d2b8f91e1abc125cf901d5023ab8d52f3d85dd6a25beed3998de6388"
+    },
+    "unit_magic-archer_attack": {
+      "bank": "soundbanks/card_legendary_magic_archer.bank",
+      "sample": "magic_archer_fire_01",
+      "frames": 43023,
+      "channels": 1,
+      "sha256": "cf66181edbe69ea4ce893329175af7134c5e5c3523d93a75f6b31f8317b0dedd"
+    },
+    "unit_electro-dragon_spawn": {
+      "bank": "soundbanks/card_epic_electro_dragon.bank",
+      "sample": "be_deploy_01",
+      "frames": 48230,
+      "channels": 1,
+      "sha256": "f364ea052e4aa26c373f1b074a6bcdf3c035e15b18316963938fb981d9592411"
+    },
+    "unit_electro-dragon_attack": {
+      "bank": "soundbanks/card_epic_electro_dragon.bank",
+      "sample": "electro_dragon_charge",
+      "frames": 18910,
+      "channels": 1,
+      "sha256": "b9bc9ef557f1e7dbb869f3352bf12596b25cdbd81cfddcf95dc111149299d002"
+    },
+    "unit_firecracker_spawn": {
+      "bank": "soundbanks/card_common_firecracker.bank",
+      "sample": "firecracker_dep_01",
+      "frames": 121025,
+      "channels": 1,
+      "sha256": "0501d8a83cabf74bf3e8d643a3c0ce47e46dd752517e0cdc2041162ee8e8761b"
+    },
+    "unit_firecracker_attack": {
+      "bank": "soundbanks/card_common_firecracker.bank",
+      "sample": "firecracker_atk_01",
+      "frames": 56006,
+      "channels": 1,
+      "sha256": "c272e8e2c743acff0e77e69377d3233296552a9fa811f74af9b467d8559208b3"
+    },
+    "unit_firecracker_impact": {
+      "bank": "soundbanks/card_common_firecracker.bank",
+      "sample": "firecracker_atk_hit_01",
+      "frames": 61805,
+      "channels": 1,
+      "sha256": "8ca25ec86b1752b2c93b1e174de8bb2bca85c6a92fad442d99fdbc92d37611dd"
+    },
+    "unit_mighty-miner_spawn": {
+      "bank": "soundbanks/card_champion_mighty_miner.bank",
+      "sample": "mighty_miner_deploy_01",
+      "frames": 138612,
+      "channels": 1,
+      "sha256": "ff4c85e087c5f989fa80491797b4c8ea833e75dab2cddc7865c450ef8756c161"
+    },
+    "unit_mighty-miner_attack": {
+      "bank": "soundbanks/card_champion_mighty_miner.bank",
+      "sample": "mighty_miner_atk_vo_01",
+      "frames": 43695,
+      "channels": 1,
+      "sha256": "6db92939ef5c3098287f09072c7a0c8624ac9d2652a0014f93b2efec47f53d56"
+    },
+    "unit_mighty-miner_impact": {
+      "bank": "soundbanks/card_champion_mighty_miner.bank",
+      "sample": "might_miner_atk_1_hit",
+      "frames": 52251,
+      "channels": 1,
+      "sha256": "b7ed86a76b6bd4e28cda88c84013d8702092c67b26ed6ea79bd8273133ecb519"
+    },
+    "unit_mighty-miner_death": {
+      "bank": "soundbanks/card_champion_mighty_miner.bank",
+      "sample": "mighty_miner_die_sfx_02",
+      "frames": 63278,
+      "channels": 1,
+      "sha256": "48a260fa2e9b8e67061e0505a9d6599b0de7f4f8aae1f77a3466d8b3b4876bf3"
+    },
+    "unit_elixir-golem_spawn": {
+      "bank": "soundbanks/card_rare_elixir_golem.bank",
+      "sample": "bigslime_dep_01",
+      "frames": 40702,
+      "channels": 1,
+      "sha256": "409c50b7237f7bfa938c6e0f5223ea724f880553cdfadb7131adb77c93cf93af"
+    },
+    "unit_elixir-golem_attack": {
+      "bank": "soundbanks/card_rare_elixir_golem.bank",
+      "sample": "bigslime_atk_01",
+      "frames": 62590,
+      "channels": 1,
+      "sha256": "efd3eef55ccf29cafb4b7c1929b0747789d9d6b1f5abce8493663aeb53464b9a"
+    },
+    "unit_battle-healer_spawn": {
+      "bank": "soundbanks/card_rare_battle_healer.bank",
+      "sample": "bh_deploy_01_dl",
+      "frames": 139014,
+      "channels": 1,
+      "sha256": "4c16433e58275baa4362e150154433b5c4786ef8bb5453ddb59cd13cfe185d68"
+    },
+    "unit_battle-healer_attack": {
+      "bank": "soundbanks/card_rare_battle_healer.bank",
+      "sample": "bh_atk_01_dl",
+      "frames": 73967,
+      "channels": 1,
+      "sha256": "b23a42abd6d833a3985a72768b03da7817911086b6c70726696b7d46ce6a37f7"
+    },
+    "unit_battle-healer_impact": {
+      "bank": "soundbanks/card_rare_battle_healer.bank",
+      "sample": "knight_hit_01",
+      "frames": 18605,
+      "channels": 1,
+      "sha256": "a7bcab7024a800debfbc3ac4f8961e5dbaddaa35178ce58c9ae7e3b16a247607"
+    },
+    "unit_battle-healer_death": {
+      "bank": "soundbanks/card_rare_battle_healer.bank",
+      "sample": "bh_die_01_dl",
+      "frames": 57811,
+      "channels": 1,
+      "sha256": "2c12cc8562f84687a320a6d12b5dc392464543e6b459e67c6db911a2422509a5"
+    },
+    "unit_skeleton-king_spawn": {
+      "bank": "soundbanks/card_champion_skeleton_king.bank",
+      "sample": "skele_king_deploy_01",
+      "frames": 123474,
+      "channels": 1,
+      "sha256": "6bc4ad8d48b41e48582e7d03709af80506097f0361dd02dde8f94e0af3169546"
+    },
+    "unit_skeleton-king_attack": {
+      "bank": "soundbanks/card_champion_skeleton_king.bank",
+      "sample": "skele_king_atk_01",
+      "frames": 35374,
+      "channels": 1,
+      "sha256": "b17d284175204b9f19bd34c11650a98bd27baff4cb548245fcd67fc8e25f6eb5"
+    },
+    "unit_skeleton-king_impact": {
+      "bank": "soundbanks/card_champion_skeleton_king.bank",
+      "sample": "skele_king_atk_hit_01",
+      "frames": 48513,
+      "channels": 1,
+      "sha256": "b879e3f9cfbe09e70f54096aa401bc7a145d9a589c62261334fc1da153d896af"
+    },
+    "unit_skeleton-king_death": {
+      "bank": "soundbanks/card_champion_skeleton_king.bank",
+      "sample": "skele_king_die_01",
+      "frames": 70401,
+      "channels": 1,
+      "sha256": "7f781267d730815ecfd649eea7dfa7192e89bcef7aafac241060d8493d2574b8"
+    },
+    "unit_archer-queen_spawn": {
+      "bank": "soundbanks/card_champion_archer_queen.bank",
+      "sample": "aq_dep_sfx_02",
+      "frames": 93349,
+      "channels": 1,
+      "sha256": "bb00a2cb65d4e71339a5ac0247f3729430975aa9d7c10689bce6897615210465"
+    },
+    "unit_archer-queen_attack": {
+      "bank": "soundbanks/card_champion_archer_queen.bank",
+      "sample": "aq_fire_01",
+      "frames": 45401,
+      "channels": 1,
+      "sha256": "66be32bdc031c568afcb2ecca175944a3490552336e5958d0d50884eba742081"
+    },
+    "unit_archer-queen_impact": {
+      "bank": "soundbanks/card_champion_archer_queen.bank",
+      "sample": "archer_queen_impact_01",
+      "frames": 34507,
+      "channels": 1,
+      "sha256": "ca4e9a7b944b04a5bd9ccc7b2379d7bbdae2a252387930d05cf4c0b37d56b4ff"
+    },
+    "unit_archer-queen_death": {
+      "bank": "soundbanks/card_champion_archer_queen.bank",
+      "sample": "archer_queen_die_01",
+      "frames": 100519,
+      "channels": 1,
+      "sha256": "247c7fe63e0cab0cb4da59e2804b09ebbf7f008ccd08172df5a1fe0c50429fa4"
+    },
+    "unit_golden-knight_spawn": {
+      "bank": "soundbanks/card_champion_golden_knight.bank",
+      "sample": "golden_knight_deploy_01",
+      "frames": 98322,
+      "channels": 1,
+      "sha256": "35c51bb82ba0181b35195534a30356e9ca75272800929b09df4fcfffe579ff36"
+    },
+    "unit_golden-knight_attack": {
+      "bank": "soundbanks/card_champion_golden_knight.bank",
+      "sample": "goldenknight_atk_01",
+      "frames": 49632,
+      "channels": 1,
+      "sha256": "83bc3e82b521b1bc1ef415f5413b9d27127984e9da1d909b15f54b342245ab8f"
+    },
+    "unit_golden-knight_impact": {
+      "bank": "soundbanks/card_champion_golden_knight.bank",
+      "sample": "golden_knight_atk_hit_01",
+      "frames": 34442,
+      "channels": 1,
+      "sha256": "de836144bda4a75d667492e8f5b41b3125be7aeff13dfbf15a85fbab6cdb5e73"
+    },
+    "unit_golden-knight_death": {
+      "bank": "soundbanks/card_champion_golden_knight.bank",
+      "sample": "golden_knight_die_01",
+      "frames": 97684,
+      "channels": 1,
+      "sha256": "1c78ce505126580a836f8d7ce0143f1ef4c500657a1c0cad6e2b61a1b92b9be4"
+    },
+    "unit_monk_spawn": {
+      "bank": "soundbanks/card_champion_monk.bank",
+      "sample": "monk_deploy_sfx_01",
+      "frames": 165268,
+      "channels": 1,
+      "sha256": "4f87e4a1d112b8388158477e74db4925fff5efc76a784cd507ad5e5dd62ee953"
+    },
+    "unit_monk_attack": {
+      "bank": "soundbanks/card_champion_monk.bank",
+      "sample": "monk_atk_swing_01",
+      "frames": 50773,
+      "channels": 1,
+      "sha256": "422873bd9e762081f4605630920191568980268b7c4aef06b2f97a247a51814a"
+    },
+    "unit_monk_impact": {
+      "bank": "soundbanks/card_champion_monk.bank",
+      "sample": "monk_atk_hit_01",
+      "frames": 98938,
+      "channels": 1,
+      "sha256": "122b057c924dbcd78d15e8c4f2bee2ed1b0a43b1864650899e9537acfa09da4a"
+    },
+    "unit_monk_death": {
+      "bank": "soundbanks/card_champion_monk.bank",
+      "sample": "monk_die_01",
+      "frames": 124320,
+      "channels": 1,
+      "sha256": "d3d708eb810ead464c17d4618d1c0adb537b074f220d15d9e7dbc18e554802a2"
+    },
+    "unit_skeleton-dragons_spawn": {
+      "bank": "soundbanks/card_common_skeleton_dragon.bank",
+      "sample": "skele_dragons_deploy_01",
+      "frames": 48681,
+      "channels": 1,
+      "sha256": "e9b8132580e6c1426c632a90a9dbf09153fc399721c1fae4a3618338f5d5e2e0"
+    },
+    "unit_skeleton-dragons_attack": {
+      "bank": "soundbanks/card_common_skeleton_dragon.bank",
+      "sample": "skele_dragons_atk_01",
+      "frames": 40781,
+      "channels": 1,
+      "sha256": "36ec08c7bace105cf9294c2f7dc574b7984595d36817e08e5c50115afd21c8e7"
+    },
+    "unit_skeleton-dragons_impact": {
+      "bank": "soundbanks/card_common_skeleton_dragon.bank",
+      "sample": "sound_fireball_hit_01",
+      "frames": 35635,
+      "channels": 1,
+      "sha256": "f063f7a55ead295d066c5a9ed9ed2a26be21bac6843eadb306ebf84eceb5a9e3"
+    },
+    "unit_mother-witch_spawn": {
+      "bank": "soundbanks/card_legendary_motherwitch.bank",
+      "sample": "swamphag_dep_vo_01",
+      "frames": 108163,
+      "channels": 1,
+      "sha256": "60021892738ade3717531620e68eaac5ef0fdfce07da5222a49ba42a179d472c"
+    },
+    "unit_mother-witch_attack": {
+      "bank": "soundbanks/card_legendary_motherwitch.bank",
+      "sample": "knight_attack_hack_01",
+      "frames": 39986,
+      "channels": 1,
+      "sha256": "bae2c05e85c721559fadac4f20efa6b7e480051817a74f7a29703b96abc3b1f8"
+    },
+    "unit_mother-witch_impact": {
+      "bank": "soundbanks/card_legendary_motherwitch.bank",
+      "sample": "boulder_impact_01",
+      "frames": 69270,
+      "channels": 1,
+      "sha256": "b8d8a81d1b6be854549adade4b7fc9743eae4478b6a3930984831294eba97d97"
+    },
+    "unit_mother-witch_death": {
+      "bank": "soundbanks/card_legendary_motherwitch.bank",
+      "sample": "npc_die_02",
+      "frames": 61505,
+      "channels": 1,
+      "sha256": "7bbbe10854d59f091c98126ff14ac9c58c02d8f6e0b0cfdd5c96f853f70ff1ff"
+    },
+    "unit_electro-spirit_spawn": {
+      "bank": "soundbanks/card_common_electro_spirit.bank",
+      "sample": "electro_spirit_dep_01",
+      "frames": 76227,
+      "channels": 1,
+      "sha256": "688b792b47d9a12947191b6db0346a247b36d6bcb7bf09db33b406a8b34fa183"
+    },
+    "unit_electro-spirit_attack": {
+      "bank": "soundbanks/card_common_electro_spirit.bank",
+      "sample": "zap_02",
+      "frames": 73105,
+      "channels": 1,
+      "sha256": "d9c8b209fe840f91d2f5bc3deb203e3ee800c39a6952ead44dd6f41ae1f9cd50"
+    },
+    "unit_electro-giant_spawn": {
+      "bank": "soundbanks/card_epic_electro_giant.bank",
+      "sample": "elec_giant_dep_01",
+      "frames": 160067,
+      "channels": 1,
+      "sha256": "8e81d737744605c8e7940b5e7ef2b5673e7ca61079d435c5306f6e775cd0a7db"
+    },
+    "unit_electro-giant_attack": {
+      "bank": "soundbanks/card_epic_electro_giant.bank",
+      "sample": "elec_giant_atk_01",
+      "frames": 49951,
+      "channels": 1,
+      "sha256": "99910dcd122c83cb02bc020139d21cf6f9d6f770c700bd74271c9b87c92e493d"
+    },
+    "unit_electro-giant_impact": {
+      "bank": "soundbanks/card_epic_electro_giant.bank",
+      "sample": "elec_giant_hit_01",
+      "frames": 60538,
+      "channels": 1,
+      "sha256": "ae262f915d1ec87a8edbf21bfdd79e333037ce7bf0ff8804d424cd242d588909"
+    },
+    "unit_electro-giant_death": {
+      "bank": "soundbanks/card_epic_electro_giant.bank",
+      "sample": "npc_die_02",
+      "frames": 61505,
+      "channels": 1,
+      "sha256": "7bbbe10854d59f091c98126ff14ac9c58c02d8f6e0b0cfdd5c96f853f70ff1ff"
+    },
+    "unit_phoenix_spawn": {
+      "bank": "soundbanks/card_legendary_phoenix.bank",
+      "sample": "phoenix_deploy_01",
+      "frames": 124721,
+      "channels": 1,
+      "sha256": "f3b9f876da3ac1f78510c59ff7d003dc660279f39388a80e094e031a2439361e"
+    },
+    "unit_phoenix_attack": {
+      "bank": "soundbanks/card_legendary_phoenix.bank",
+      "sample": "phoenix_atk_01",
+      "frames": 67415,
+      "channels": 1,
+      "sha256": "ee0e2a8f4ee09392e38871bb3c5e276cd3dfa0849400f82aa283fcdd8c77b75b"
+    },
+    "unit_phoenix_death": {
+      "bank": "soundbanks/card_legendary_phoenix.bank",
+      "sample": "phoenix_die_01",
+      "frames": 61694,
+      "channels": 1,
+      "sha256": "b68a25d8f3f49e518d27eedb775fd49bfdef560516735b63a006eed999a3115f"
+    },
+    "unit_little-prince_spawn": {
+      "bank": "soundbanks/card_champion_little_prince.bank",
+      "sample": "prince_dep_sfx_01",
+      "frames": 74118,
+      "channels": 2,
+      "sha256": "f016b4ba916b323f4a61a5c4e0816aaf818de8e00f9c0e142b87cc4e79356048"
+    },
+    "unit_little-prince_attack": {
+      "bank": "soundbanks/card_champion_little_prince.bank",
+      "sample": "lprince_atk_01",
+      "frames": 22204,
+      "channels": 1,
+      "sha256": "f165676ad4e8df2b15dab1ce5eb91969447495f402c94a7486e80aa8154552d8"
+    },
+    "unit_little-prince_death": {
+      "bank": "soundbanks/card_champion_little_prince.bank",
+      "sample": "lprince_die_01",
+      "frames": 55559,
+      "channels": 1,
+      "sha256": "dc525556eb664b5cc9833564b24d42e1da22214fa3c4516c77442690e70e918d"
+    },
+    "unit_goblin-demolisher_spawn": {
+      "bank": "soundbanks/card_rare_goblin_demolisher.bank",
+      "sample": "gob_demo_dep_01",
+      "frames": 93996,
+      "channels": 1,
+      "sha256": "43bb99d23db02ea6b97c655aa9219b240c6368200c708eb37f91ff233c6a053c"
+    },
+    "unit_goblin-demolisher_attack": {
+      "bank": "soundbanks/card_rare_goblin_demolisher.bank",
+      "sample": "gob_demo_atk_01",
+      "frames": 72531,
+      "channels": 1,
+      "sha256": "10c7829f15fd838bc9ca01ed70ee7c4aaa8984c8f8619b47b95e0b7f8257813c"
+    },
+    "unit_goblin-machine_spawn": {
+      "bank": "soundbanks/card_legendary_goblin_machine.bank",
+      "sample": "gob_machine_dep_01",
+      "frames": 100640,
+      "channels": 1,
+      "sha256": "c733a0f44b24a68c4a76f301836eb0d24a2fc53868e3cbc4b006d7354970de1e"
+    },
+    "unit_goblin-machine_attack": {
+      "bank": "soundbanks/card_legendary_goblin_machine.bank",
+      "sample": "gob_machine_melee_atk_01",
+      "frames": 54913,
+      "channels": 1,
+      "sha256": "a4ca5b92e8a3fdd3efa5d472b1dca6c1ab2083d03823bfeaede455ebd40119ad"
+    },
+    "unit_suspicious-bush_spawn": {
+      "bank": "soundbanks/card_rare_gob_bush.bank",
+      "sample": "gob_bush_deploy_01",
+      "frames": 72619,
+      "channels": 1,
+      "sha256": "2e5aad634ede4d4729824dfc3d81437bad8a23eed206b296f6ab42f5afb09e4d"
+    },
+    "unit_goblinstein_spawn": {
+      "bank": "soundbanks/card_champion_goblin_science.bank",
+      "sample": "gobstein_dep_sfx_01",
+      "frames": 106283,
+      "channels": 2,
+      "sha256": "5fdd564c7103717b432acb21baf36f16ad19311ad4667fa027aec75385e5d1e1"
+    },
+    "unit_goblinstein_attack": {
+      "bank": "soundbanks/card_champion_goblin_science.bank",
+      "sample": "gobstein_atk_sfx_01",
+      "frames": 72963,
+      "channels": 1,
+      "sha256": "3e23537f27a8f408a03b9a26c732c73c91b7e272fc716c071686c3db3797842b"
+    },
+    "unit_rune-giant_spawn": {
+      "bank": "soundbanks/card_epic_rune_giant.bank",
+      "sample": "rune_giant_dep_01",
+      "frames": 94933,
+      "channels": 1,
+      "sha256": "4fcd9b47dada52d485790750657efe373e56cb40779bec5bd244277a8f4debe5"
+    },
+    "unit_rune-giant_attack": {
+      "bank": "soundbanks/card_epic_rune_giant.bank",
+      "sample": "rune_giant_swing_atk_01",
+      "frames": 69159,
+      "channels": 1,
+      "sha256": "f9ffbe41609ddb7d49a3e239fd246d5147a39e02955b66fbce9356170cf9d59e"
+    },
+    "unit_rune-giant_impact": {
+      "bank": "soundbanks/card_epic_rune_giant.bank",
+      "sample": "runegiant_atk_hit_01",
+      "frames": 54665,
+      "channels": 1,
+      "sha256": "48b4b91a874a86e0ce42460717760267554918953169f8328dd10b49c02e01c0"
+    },
+    "unit_berserker_spawn": {
+      "bank": "soundbanks/card_common_berserker.bank",
+      "sample": "card_common_berserker_deploy_sfx_01",
+      "frames": 45960,
+      "channels": 2,
+      "sha256": "f21990033c5dad6df761f3dfe990e8d48127cb707d5f6f9c17eefe4197247c2c"
+    },
+    "unit_berserker_attack": {
+      "bank": "soundbanks/card_common_berserker.bank",
+      "sample": "card_common_berserker_atk_01",
+      "frames": 35090,
+      "channels": 2,
+      "sha256": "e409a8d7d5be54c050f8a8285c4e8a8bff3afc7dd62024cae2235acc79b1f2cd"
+    },
+    "unit_berserker_death": {
+      "bank": "soundbanks/card_common_berserker.bank",
+      "sample": "card_common_berserker_die_vo",
+      "frames": 80205,
+      "channels": 2,
+      "sha256": "12f2fd98cd0f368e4d4914337ccf09155f0a633b795bbe7126e700341276c7ed"
+    },
+    "unit_boss-bandit_spawn": {
+      "bank": "soundbanks/card_champion_boss_bandit.bank",
+      "sample": "card_champion_boss_bandit_deploy_sfx",
+      "frames": 148320,
+      "channels": 2,
+      "sha256": "fdf40be1b5efce17975a99337ead522652c9e900db397cbb1781123b1cea67e1"
+    },
+    "unit_boss-bandit_attack": {
+      "bank": "soundbanks/card_champion_boss_bandit.bank",
+      "sample": "card_champion_boss_bandit_attack_cast",
+      "frames": 23762,
+      "channels": 2,
+      "sha256": "5aaad056c8823f2b21773717123e9f9114f69d8fc65834965850a5d7290f59bd"
+    },
+    "unit_boss-bandit_impact": {
+      "bank": "soundbanks/card_champion_boss_bandit.bank",
+      "sample": "card_champion_boss_bandit_attack_hit",
+      "frames": 16962,
+      "channels": 2,
+      "sha256": "252a7637cb9c2a4f167d5303fb4e6a34eb56620676dcc6d793f17ec1ca57dfcc"
+    },
+    "unit_boss-bandit_death": {
+      "bank": "soundbanks/card_champion_boss_bandit.bank",
+      "sample": "npc_die_04",
+      "frames": 45322,
+      "channels": 1,
+      "sha256": "45ad7250a8ae17bad599d5126533d9e0479aa947b2d0f8f56dcf2582bc534957"
+    },
+    "unit_ronin_spawn": {
+      "bank": "soundbanks/card_legendary_ronin.bank",
+      "sample": "card_legendary_ronin_deploy_sfx",
+      "frames": 143291,
+      "channels": 2,
+      "sha256": "7738396a0924436bcb2e11044ba7274557f6d388f624ae38a657085b14584ddb"
+    },
+    "unit_ronin_attack": {
+      "bank": "soundbanks/card_legendary_ronin.bank",
+      "sample": "card_legendary_ronin_atk_cast_a",
+      "frames": 41224,
+      "channels": 2,
+      "sha256": "a241fa7e3cfb0ff76fc9103998ad8e01a368bd395ed6d5faa79802390dadfbdc"
+    },
+    "unit_ronin_impact": {
+      "bank": "soundbanks/card_legendary_ronin.bank",
+      "sample": "card_legendary_ronin_atk_hit_a",
+      "frames": 53332,
+      "channels": 2,
+      "sha256": "aada8d8c95328d1155db15128af011eac81fa4c2bcf7b67416afe1b72256b187"
+    },
+    "unit_ronin_death": {
+      "bank": "soundbanks/card_legendary_ronin.bank",
+      "sample": "card_legendary_ronin_die_vo",
+      "frames": 79249,
+      "channels": 2,
+      "sha256": "2f4525d64f7311b9a73d5f41c24e79df5b1b0bdb1d9ef5b1b1e3484876d63def"
+    },
+    "unit_minion-giant_spawn": {
+      "bank": "soundbanks/card_rare_minion_giant.bank",
+      "sample": "card_rare_minion_giant_deploy",
+      "frames": 202183,
+      "channels": 2,
+      "sha256": "39283d11216372143c45e27b996fe91ce674192cefdb6bf87ba809dc09cd0f3c"
+    },
+    "unit_minion-giant_attack": {
+      "bank": "soundbanks/card_rare_minion_giant.bank",
+      "sample": "card_rare_minion_giant_atk_cast_a",
+      "frames": 54965,
+      "channels": 2,
+      "sha256": "314a35553925711336587972db5be915b33ce4b853836e33a903e11b0890201c"
+    },
+    "unit_minion-giant_impact": {
+      "bank": "soundbanks/card_rare_minion_giant.bank",
+      "sample": "card_rare_minion_giant_atk_hit_a",
+      "frames": 73179,
+      "channels": 2,
+      "sha256": "35151f8471302fd9bc61e57079804676a678a5290172ef2d09fb16e11ccacaaf"
+    },
+    "unit_barbarian-king_spawn": {
+      "bank": "soundbanks/card_champion_barbarian_king.bank",
+      "sample": "card_champion_barbarian_king_deploy_sfx",
+      "frames": 240914,
+      "channels": 2,
+      "sha256": "cc4db523f0094abfb10f4cfbecb439dee13c8c1194158eec93290b3c5855a40b"
+    },
+    "unit_barbarian-king_attack": {
+      "bank": "soundbanks/card_champion_barbarian_king.bank",
+      "sample": "card_champion_barbarian_king_atk_sfx_a",
+      "frames": 85597,
+      "channels": 2,
+      "sha256": "3b44eeecfc1c0d2ecca271341ff78c6e69a36ac69a99e67b7554dae175301941"
+    },
+    "unit_barbarian-king_impact": {
+      "bank": "soundbanks/card_champion_barbarian_king.bank",
+      "sample": "card_champion_barbarian_king_ability_hit",
+      "frames": 145455,
+      "channels": 2,
+      "sha256": "fbebe5a2d784fa346daae09d7b239bd4e901735486881486544863296dae05e6"
+    },
+    "unit_goblin-cage_spawn": {
+      "bank": "soundbanks/card_rare_goblin_brawler.bank",
+      "sample": "building_place_01",
+      "frames": 31190,
+      "channels": 1,
+      "sha256": "57ac6e7bd2704d434e49d5395d66b5e7f730f160ebdd7a5991f411df44327266"
+    },
+    "unit_goblin-cage_attack": {
+      "bank": "soundbanks/card_rare_goblin_brawler.bank",
+      "sample": "cage_gob_atk_01",
+      "frames": 25793,
+      "channels": 1,
+      "sha256": "3e80f6be9a82fb774eb31e63918783a0bf5486229044dc0559701e5289e36698"
+    },
+    "unit_goblin-cage_impact": {
+      "bank": "soundbanks/card_rare_goblin_brawler.bank",
+      "sample": "cage_gob_hit_01",
+      "frames": 17991,
+      "channels": 1,
+      "sha256": "b06bef58725fc342e8cd695f2a42f9a4e8d367f69f30be33dd347752dc683557"
+    },
+    "unit_goblin-cage_death": {
+      "bank": "soundbanks/card_rare_goblin_brawler.bank",
+      "sample": "npc_die_02",
+      "frames": 61505,
+      "channels": 1,
+      "sha256": "7bbbe10854d59f091c98126ff14ac9c58c02d8f6e0b0cfdd5c96f853f70ff1ff"
+    },
+    "unit_goblin-drill_spawn": {
+      "bank": "soundbanks/card_epic_goblin_drill.bank",
+      "sample": "gob_drill_up_02",
+      "frames": 58802,
+      "channels": 1,
+      "sha256": "2a0fe71ed998b0a4f3ae945cb591729a01115e9a3a7c88a8a69f120a9ca958cf"
+    },
+    "unit_goblin-drill_impact": {
+      "bank": "soundbanks/card_epic_goblin_drill.bank",
+      "sample": "boulder_impact_01",
+      "frames": 69270,
+      "channels": 1,
+      "sha256": "b8d8a81d1b6be854549adade4b7fc9743eae4478b6a3930984831294eba97d97"
+    },
+    "unit_earthquake_cast": {
+      "bank": "soundbanks/card_rare_earthquake.bank",
+      "sample": "scrollearthquake01",
+      "frames": 233273,
+      "channels": 1,
+      "sha256": "2b0fad7cd8a5ffff176d48a6cee9e50b9ba57b2700dda25409d14cfebf48b9df"
+    },
+    "unit_barbarian-barrel_cast": {
+      "bank": "soundbanks/card_epic_barbarian_barrel.bank",
+      "sample": "barbarrel_01",
+      "frames": 83346,
+      "channels": 1,
+      "sha256": "c0ef2ef19f53138f6c6e951dd6ce5f1f1f2cd3bcfc2c1672599bba78669e57e4"
+    },
+    "unit_giant-snowball_cast": {
+      "bank": "soundbanks/card_common_snowball.bank",
+      "sample": "throw_snowball_01",
+      "frames": 102191,
+      "channels": 1,
+      "sha256": "357e72a535481b21236ea88cd1db51538c67e6c32ed80db974df337f814a9e4c"
+    },
+    "unit_royal-delivery_cast": {
+      "bank": "soundbanks/card_common_royal_delivery.bank",
+      "sample": "royal_recruit_whistle_01",
+      "frames": 105012,
+      "channels": 1,
+      "sha256": "3dfed94181c149aa35f0106de71109b13c2dfde4fde847acf12a8a01c5f9e77b"
+    },
+    "unit_void_cast": {
+      "bank": "soundbanks/card_epic_dark_magic.bank",
+      "sample": "dark_void_spell_01",
+      "frames": 290063,
+      "channels": 2,
+      "sha256": "e3542f13ab6cab39b6d5b17ee590c1b09b773025c86e20ae531c966b0edd66ff"
+    },
+    "unit_goblin-curse_cast": {
+      "bank": "soundbanks/card_epic_goblin_curse.bank",
+      "sample": "goblin_curse_spell_02",
+      "frames": 235650,
+      "channels": 1,
+      "sha256": "9f39b6b9ffcf1ec454c56cb75ce2a7122e6c545da8890c7280f333a11c57cba3"
+    },
+    "unit_spirit-empress_spawn": {
+      "bank": "soundbanks/card_legendary_spirit_empress.bank",
+      "sample": "card_legendary_spirit_empress_3elixir_deploy",
+      "frames": 145848,
+      "channels": 2,
+      "sha256": "7e01d6f47b026cfbca7bfb8d37b079e3d7c2ec9948f2f477d6a8a3d0b6cbf7fa"
+    },
+    "unit_spirit-empress_attack": {
+      "bank": "soundbanks/card_legendary_spirit_empress.bank",
+      "sample": "card_legendary_spirit_empress_3elixir_atk_01",
+      "frames": 99358,
+      "channels": 2,
+      "sha256": "be91741aee4b7b6c739eadcf8bb7fde2ca7d7fc35ec6416fac332b2d175a31d5"
+    },
+    "unit_vines_cast": {
+      "bank": "soundbanks/card_epic_vines.bank",
+      "sample": "card_epic_vines_cast",
+      "frames": 271059,
+      "channels": 2,
+      "sha256": "bfd5e17c2c53da66fdce0ed4c3fdc79238c550aa2a5fa0f56ec69c975c324899"
+    }
+  }
+}

@@ -29,6 +29,9 @@ if (!gameUrl.pathname.endsWith("/")) gameUrl.pathname += "/";
 const packageAudio = JSON.parse(
   await readFile("reference/client/apk-audio-manifest.json", "utf8"),
 );
+const unitAudio = JSON.parse(
+  await readFile("reference/client/apk-unit-audio.json", "utf8"),
+);
 const deathAudioManifest = JSON.parse(
   await readFile("reference/client/death-audio-manifest.json", "utf8"),
 );
@@ -88,7 +91,7 @@ const nativeAudioPaths = [
       ...deathAudioManifest.audioFiles,
       ...combatAudioManifest.audioFiles,
     ].map((file) => file.path.replace(/^public/, "")),
-    ...Object.keys(packageAudio.samples).map(file => `/assets/audio/${file}.ogg`),
+    ...Object.keys({ ...packageAudio.samples, ...unitAudio.samples }).map(file => `/assets/audio/${file}.ogg`),
     ...assetManifest.files
       .filter((file) => file.source.startsWith("music/"))
       .map((file) => `/assets/${file.path}`),

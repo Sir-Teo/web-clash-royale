@@ -1,0 +1,516 @@
+{
+  "hunter": {
+    "spawn": [
+      "unit_hunter_spawn"
+    ],
+    "attack": [
+      "unit_hunter_attack"
+    ],
+    "impact": [
+      "unit_hunter_impact"
+    ],
+    "death": [
+      "unit_hunter_death"
+    ]
+  },
+  "royal-recruits": {
+    "spawn": [
+      "unit_royal-recruits_spawn"
+    ],
+    "attack": [
+      "unit_royal-recruits_attack"
+    ],
+    "impact": [
+      "unit_royal-recruits_impact"
+    ]
+  },
+  "royal-ghost": {
+    "spawn": [
+      "unit_royal-ghost_spawn"
+    ],
+    "attack": [
+      "unit_royal-ghost_attack"
+    ]
+  },
+  "ram-rider": {
+    "spawn": [
+      "unit_ram-rider_spawn"
+    ],
+    "attack": [
+      "unit_ram-rider_attack"
+    ],
+    "impact": [
+      "unit_ram-rider_impact"
+    ]
+  },
+  "zappies": {
+    "spawn": [
+      "unit_zappies_spawn"
+    ],
+    "attack": [
+      "unit_zappies_attack"
+    ],
+    "death": [
+      "unit_zappies_death"
+    ]
+  },
+  "rascals": {
+    "spawn": [
+      "unit_rascals_spawn"
+    ],
+    "attack": [
+      "unit_rascals_attack"
+    ]
+  },
+  "cannon-cart": {
+    "spawn": [
+      "unit_cannon-cart_spawn"
+    ],
+    "attack": [
+      "unit_cannon-cart_attack"
+    ],
+    "death": [
+      "unit_cannon-cart_death"
+    ]
+  },
+  "mega-knight": {
+    "spawn": [
+      "unit_mega-knight_spawn"
+    ],
+    "attack": [
+      "unit_mega-knight_attack"
+    ],
+    "impact": [
+      "unit_mega-knight_impact"
+    ],
+    "death": [
+      "unit_mega-knight_death"
+    ]
+  },
+  "skeleton-barrel": {
+    "spawn": [
+      "unit_skeleton-barrel_spawn"
+    ],
+    "impact": [
+      "unit_skeleton-barrel_impact"
+    ],
+    "death": [
+      "unit_skeleton-barrel_death"
+    ]
+  },
+  "flying-machine": {
+    "spawn": [
+      "unit_flying-machine_spawn"
+    ],
+    "attack": [
+      "unit_flying-machine_attack"
+    ],
+    "impact": [
+      "unit_flying-machine_impact"
+    ]
+  },
+  "wall-breakers": {
+    "spawn": [
+      "unit_wall-breakers_spawn"
+    ],
+    "attack": [
+      "unit_wall-breakers_attack"
+    ],
+    "death": [
+      "unit_wall-breakers_death"
+    ]
+  },
+  "royal-hogs": {
+    "spawn": [
+      "unit_royal-hogs_spawn"
+    ],
+    "attack": [
+      "unit_royal-hogs_attack"
+    ],
+    "impact": [
+      "unit_royal-hogs_impact"
+    ],
+    "death": [
+      "unit_royal-hogs_death"
+    ]
+  },
+  "goblin-giant": {
+    "spawn": [
+      "unit_goblin-giant_spawn"
+    ],
+    "attack": [
+      "unit_goblin-giant_attack"
+    ],
+    "impact": [
+      "unit_goblin-giant_impact"
+    ],
+    "death": [
+      "unit_goblin-giant_death"
+    ]
+  },
+  "fisherman": {
+    "spawn": [
+      "unit_fisherman_spawn"
+    ],
+    "attack": [
+      "unit_fisherman_attack"
+    ],
+    "impact": [
+      "unit_fisherman_impact"
+    ]
+  },
+  "magic-archer": {
+    "spawn": [
+      "unit_magic-archer_spawn"
+    ],
+    "attack": [
+      "unit_magic-archer_attack"
+    ]
+  },
+  "electro-dragon": {
+    "spawn": [
+      "unit_electro-dragon_spawn"
+    ],
+    "attack": [
+      "unit_electro-dragon_attack"
+    ]
+  },
+  "firecracker": {
+    "spawn": [
+      "unit_firecracker_spawn"
+    ],
+    "attack": [
+      "unit_firecracker_attack"
+    ],
+    "impact": [
+      "unit_firecracker_impact"
+    ]
+  },
+  "mighty-miner": {
+    "spawn": [
+      "unit_mighty-miner_spawn"
+    ],
+    "attack": [
+      "unit_mighty-miner_attack"
+    ],
+    "impact": [
+      "unit_mighty-miner_impact"
+    ],
+    "death": [
+      "unit_mighty-miner_death"
+    ]
+  },
+  "elixir-golem": {
+    "spawn": [
+      "unit_elixir-golem_spawn"
+    ],
+    "attack": [
+      "unit_elixir-golem_attack"
+    ]
+  },
+  "battle-healer": {
+    "spawn": [
+      "unit_battle-healer_spawn"
+    ],
+    "attack": [
+      "unit_battle-healer_attack"
+    ],
+    "impact": [
+      "unit_battle-healer_impact"
+    ],
+    "death": [
+      "unit_battle-healer_death"
+    ]
+  },
+  "skeleton-king": {
+    "spawn": [
+      "unit_skeleton-king_spawn"
+    ],
+    "attack": [
+      "unit_skeleton-king_attack"
+    ],
+    "impact": [
+      "unit_skeleton-king_impact"
+    ],
+    "death": [
+      "unit_skeleton-king_death"
+    ]
+  },
+  "archer-queen": {
+    "spawn": [
+      "unit_archer-queen_spawn"
+    ],
+    "attack": [
+      "unit_archer-queen_attack"
+    ],
+    "impact": [
+      "unit_archer-queen_impact"
+    ],
+    "death": [
+      "unit_archer-queen_death"
+    ]
+  },
+  "golden-knight": {
+    "spawn": [
+      "unit_golden-knight_spawn"
+    ],
+    "attack": [
+      "unit_golden-knight_attack"
+    ],
+    "impact": [
+      "unit_golden-knight_impact"
+    ],
+    "death": [
+      "unit_golden-knight_death"
+    ]
+  },
+  "monk": {
+    "spawn": [
+      "unit_monk_spawn"
+    ],
+    "attack": [
+      "unit_monk_attack"
+    ],
+    "impact": [
+      "unit_monk_impact"
+    ],
+    "death": [
+      "unit_monk_death"
+    ]
+  },
+  "skeleton-dragons": {
+    "spawn": [
+      "unit_skeleton-dragons_spawn"
+    ],
+    "attack": [
+      "unit_skeleton-dragons_attack"
+    ],
+    "impact": [
+      "unit_skeleton-dragons_impact"
+    ]
+  },
+  "mother-witch": {
+    "spawn": [
+      "unit_mother-witch_spawn"
+    ],
+    "attack": [
+      "unit_mother-witch_attack"
+    ],
+    "impact": [
+      "unit_mother-witch_impact"
+    ],
+    "death": [
+      "unit_mother-witch_death"
+    ]
+  },
+  "electro-spirit": {
+    "spawn": [
+      "unit_electro-spirit_spawn"
+    ],
+    "attack": [
+      "unit_electro-spirit_attack"
+    ]
+  },
+  "electro-giant": {
+    "spawn": [
+      "unit_electro-giant_spawn"
+    ],
+    "attack": [
+      "unit_electro-giant_attack"
+    ],
+    "impact": [
+      "unit_electro-giant_impact"
+    ],
+    "death": [
+      "unit_electro-giant_death"
+    ]
+  },
+  "phoenix": {
+    "spawn": [
+      "unit_phoenix_spawn"
+    ],
+    "attack": [
+      "unit_phoenix_attack"
+    ],
+    "death": [
+      "unit_phoenix_death"
+    ]
+  },
+  "little-prince": {
+    "spawn": [
+      "unit_little-prince_spawn"
+    ],
+    "attack": [
+      "unit_little-prince_attack"
+    ],
+    "death": [
+      "unit_little-prince_death"
+    ]
+  },
+  "goblin-demolisher": {
+    "spawn": [
+      "unit_goblin-demolisher_spawn"
+    ],
+    "attack": [
+      "unit_goblin-demolisher_attack"
+    ]
+  },
+  "goblin-machine": {
+    "spawn": [
+      "unit_goblin-machine_spawn"
+    ],
+    "attack": [
+      "unit_goblin-machine_attack"
+    ]
+  },
+  "suspicious-bush": {
+    "spawn": [
+      "unit_suspicious-bush_spawn"
+    ]
+  },
+  "goblinstein": {
+    "spawn": [
+      "unit_goblinstein_spawn"
+    ],
+    "attack": [
+      "unit_goblinstein_attack"
+    ]
+  },
+  "rune-giant": {
+    "spawn": [
+      "unit_rune-giant_spawn"
+    ],
+    "attack": [
+      "unit_rune-giant_attack"
+    ],
+    "impact": [
+      "unit_rune-giant_impact"
+    ]
+  },
+  "berserker": {
+    "spawn": [
+      "unit_berserker_spawn"
+    ],
+    "attack": [
+      "unit_berserker_attack"
+    ],
+    "death": [
+      "unit_berserker_death"
+    ]
+  },
+  "boss-bandit": {
+    "spawn": [
+      "unit_boss-bandit_spawn"
+    ],
+    "attack": [
+      "unit_boss-bandit_attack"
+    ],
+    "impact": [
+      "unit_boss-bandit_impact"
+    ],
+    "death": [
+      "unit_boss-bandit_death"
+    ]
+  },
+  "ronin": {
+    "spawn": [
+      "unit_ronin_spawn"
+    ],
+    "attack": [
+      "unit_ronin_attack"
+    ],
+    "impact": [
+      "unit_ronin_impact"
+    ],
+    "death": [
+      "unit_ronin_death"
+    ]
+  },
+  "minion-giant": {
+    "spawn": [
+      "unit_minion-giant_spawn"
+    ],
+    "attack": [
+      "unit_minion-giant_attack"
+    ],
+    "impact": [
+      "unit_minion-giant_impact"
+    ]
+  },
+  "barbarian-king": {
+    "spawn": [
+      "unit_barbarian-king_spawn"
+    ],
+    "attack": [
+      "unit_barbarian-king_attack"
+    ],
+    "impact": [
+      "unit_barbarian-king_impact"
+    ]
+  },
+  "goblin-cage": {
+    "spawn": [
+      "unit_goblin-cage_spawn"
+    ],
+    "attack": [
+      "unit_goblin-cage_attack"
+    ],
+    "impact": [
+      "unit_goblin-cage_impact"
+    ],
+    "death": [
+      "unit_goblin-cage_death"
+    ]
+  },
+  "goblin-drill": {
+    "spawn": [
+      "unit_goblin-drill_spawn"
+    ],
+    "impact": [
+      "unit_goblin-drill_impact"
+    ]
+  },
+  "earthquake": {
+    "cast": [
+      "unit_earthquake_cast"
+    ]
+  },
+  "barbarian-barrel": {
+    "cast": [
+      "unit_barbarian-barrel_cast"
+    ]
+  },
+  "giant-snowball": {
+    "cast": [
+      "unit_giant-snowball_cast"
+    ]
+  },
+  "royal-delivery": {
+    "cast": [
+      "unit_royal-delivery_cast"
+    ]
+  },
+  "void": {
+    "cast": [
+      "unit_void_cast"
+    ]
+  },
+  "goblin-curse": {
+    "cast": [
+      "unit_goblin-curse_cast"
+    ]
+  },
+  "spirit-empress": {
+    "spawn": [
+      "unit_spirit-empress_spawn"
+    ],
+    "attack": [
+      "unit_spirit-empress_attack"
+    ]
+  },
+  "vines": {
+    "cast": [
+      "unit_vines_cast"
+    ]
+  }
+}

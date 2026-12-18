@@ -766,3 +766,21 @@ describe("native deployment and summoning audio", () => {
     },
   );
 });
+
+it("routes every expanded card to its pinned battle samples", async () => {
+  const { default: profiles } = await import("../src/game/apk-unit-audio.json");
+  const { default: roster } = await import("../src/game/apk-extra-roster.json");
+  const { deathAudioPlan } = await import("../src/game/death-audio");
+  const { samples } = JSON.parse(readFileSync("reference/client/apk-unit-audio.json", "utf8"));
+  expect(Object.keys(profiles).sort()).toEqual(Object.keys(roster.mapping).sort());
+  for (const [id, phases] of Object.entries(profiles)) {
+    expect("cast" in phases || "spawn" in phases).toBe(true);
+    for (const [phase, [file]] of Object.entries(phases)) {
+      const plan = phase === "death" ? deathAudioPlan(id, 0)
+        : combatAudioPlan(id, phase as CombatAudioEvent["phase"], 0);
+      expect(plan[0]?.file).toBe(file);
+      const bytes = readFileSync("public/assets/audio/" + file + ".ogg");
+      expect(createHash("sha256").update(bytes).digest("hex")).toBe(samples[file].sha256);
+    }
+  }
+});
