@@ -202,6 +202,7 @@ test("ranked victory fits all three rewards and result actions on compact phones
   await expect(page.locator("#gold")).toHaveText("980");
   await page.locator('[data-nav="history"]').click();
   await page.locator("#expand-history").click();
+  await page.locator("#confirm-history").click();
   await expect(page.locator("#gold")).toHaveText("480");
   expect(
     await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key),

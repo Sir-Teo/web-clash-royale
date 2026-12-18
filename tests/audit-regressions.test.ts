@@ -218,3 +218,16 @@ it("validates an entire shared game in either view and rejects a forged result",
     /disagrees/,
   );
 });
+
+it("rejects a stale battle log price even when the newer wallet could cover it", () => {
+  const p = profile();
+  p.gold = 1000;
+  saveProfile(p);
+  const pending = loadProfile();
+  p.gold = 750;
+  saveProfile(p);
+  expect(expandHistory(pending, 1000)).toBe(false);
+  expect(pending.gold).toBe(750);
+  expect(loadProfile().gold).toBe(750);
+  expect(loadProfile().expandedHistory).toBeFalsy();
+});

@@ -7567,6 +7567,50 @@ function historyRenderer() {
     list.replaceChildren(...visible);
   };
 }
+function historyCapacityHTML() {
+  const reason = !storageAvailable ? "Storage unavailable. Export a backup in Settings." :
+    profile.gold < HISTORY_UPGRADE_COST ? `Need ${fmt(HISTORY_UPGRADE_COST - profile.gold)} more gold.` : "";
+  return `<section id="history-capacity" tabindex="-1">
+    <p>Your latest ${historyCapacity(profile)} battles are kept locally, with playable replays.</p>
+    ${screen === "lobby" && !profile.expandedHistory ? `<button class="secondary-button" id="expand-history" aria-haspopup="dialog"
+      ${reason ? 'disabled aria-describedby="history-limit"' : 'data-payment="gold"'}>Keep 30 battles · ${fmt(HISTORY_UPGRADE_COST)} gold</button>
+      ${reason ? `<small id="history-limit">${reason}</small>` : ""}` : ""}
+  </section>`;
+}
+
+function confirmHistoryUpgrade(opener: HTMLButtonElement) {
+  const gold = profile.gold;
+  const restore = returnToModal(opener, $(".history-list"));
+  rememberHistoryPosition("#history-capacity");
+  modal("Expand battle log?", `<section class="history-quote">
+    <p>Keep the latest 30 battles on this device instead of 10. Older battles already removed won’t return.</p>
+    <div id="history-balance">${lobbyIcon("gold")} ${fmt(gold)} → ${fmt(gold - HISTORY_UPGRADE_COST)} gold</div>
+    <div class="road-actions">
+      <button class="primary-button" id="confirm-history" data-payment="gold" aria-describedby="history-balance">Spend ${fmt(HISTORY_UPGRADE_COST)} gold</button>
+      <button class="secondary-button" id="cancel-history" data-dismiss-back>Cancel</button>
+    </div>
+  </section>`, "history-quote");
+  $("#cancel-history").onclick = () => {
+    historyReturn = null;
+    restore();
+  };
+  $("#confirm-history").onclick = () => {
+    const purchased = expandHistory(profile, gold);
+    refreshProfile();
+    showHistory();
+    const panel = $("#history-capacity");
+    const notice = document.createElement("p");
+    notice.setAttribute("role", "status");
+    notice.textContent = purchased ? `Battle log expanded · ${fmt(profile.gold)} gold left` :
+      !storageAvailable ? "Could not save. No gold spent." :
+      profile.expandedHistory ? "Already expanded. No extra gold spent." :
+      `Balance changed to ${fmt(profile.gold)} gold. No gold spent.`;
+    panel.prepend(notice);
+    panel.focus({preventScroll:true});
+    panel.scrollIntoView({block:"nearest"});
+  };
+}
+
 function showHistory() {
   const modeOptions = Object.entries(modeNames)
     .map(([value, label]) => `<option value="${value}">${label}</option>`)
@@ -7597,24 +7641,12 @@ function showHistory() {
        <div class="history-list">${profile.history.length ? "" : `<div class="empty-history">${icon("swords")}<h3>${resultText.BATTLE_LOG_EMPTY_TITLE}</h3><p>Play a battle to see your results and replays here.</p><button class="primary-button" id="history-battle">Let's battle ${icon("arrow-right")}</button></div>`}</div>
      </div>
      ${screen === "lobby" ? `<div class="replay-file-toolbar"><button class="secondary-button" id="open-replay-file">${icon("upload")} Open replay file</button><input id="replay-file" type="file" accept=".json,application/json" aria-label="Choose replay file" hidden/><p>Open or drop one replay file to watch it. Your progress stays the same.</p><p class="replay-file-error" role="alert" hidden></p></div>` : ""}
-     <p class="modal-footnote">Your latest ${historyCapacity(profile)} battles are kept locally, with playable replays.</p>${screen === "lobby" && !profile.expandedHistory ? `<button class="secondary-button" id="expand-history" ${!storageAvailable || profile.gold < HISTORY_UPGRADE_COST ? "disabled" : ""}>Keep 30 battles · ${HISTORY_UPGRADE_COST} gold</button>` : ""}`,
+     ${historyCapacityHTML()}`,
     "history",
     true,
   );
   const upgrade = document.querySelector<HTMLButtonElement>("#expand-history");
-  if (upgrade)
-    upgrade.onclick = () => {
-      const purchased = expandHistory(profile);
-      refreshProfile();
-      showHistory();
-      toast(
-        !storageAvailable
-          ? "Storage unavailable. Export a backup in settings."
-          : purchased
-            ? "Battle log expanded to 30 battles."
-            : "Progress refreshed.",
-      );
-    };
+  if (upgrade) upgrade.onclick = () => confirmHistoryUpgrade(upgrade);
   if (profile.history.length) {
     const toggle = $("#history-toggle");
     const options = $("#history-options");

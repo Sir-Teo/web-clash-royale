@@ -495,3 +495,45 @@ test("collapsed filters show active criteria and clearing restores the full log"
   await expect(toggle).toHaveText("Filters");
   await expect(page.locator(".history-entry")).toHaveCount(10);
 });
+
+test("the capacity quote keeps the filtered log, cancels safely and spends once", async ({page}) => {
+  await page.evaluate(key => {
+    localStorage.setItem(key, JSON.stringify({...JSON.parse(localStorage.getItem(key)!),gold:980}));
+  },key);
+  await page.reload();
+  await page.setViewportSize({width:320,height:568});
+  await open(page);
+  await page.locator("#history-search").fill("royal");
+  const list = page.locator(".history-list");
+  const rows = await list.elementHandle();
+  await list.evaluate(el => el.scrollTop = el.scrollHeight);
+  const scroll = await list.evaluate(el => el.scrollTop);
+  const expand = page.locator("#expand-history");
+  const before = await saved(page);
+  await page.locator(".modal").evaluate(el => el.scrollTop = el.scrollHeight);
+  await expect(expand).toBeInViewport({ratio:1});
+  await expand.click();
+  const confirm = page.locator("#confirm-history");
+  await expect(confirm).toHaveAccessibleDescription("980 → 480 gold");
+  for (const [width,height] of [[320,300],[568,320],[320,568]]) {
+    await page.setViewportSize({width,height});
+    for (const target of ["#history-balance", "#cancel-history", "#confirm-history"])
+      await expect(page.locator(target)).toBeInViewport({ratio:1});
+  }
+  await page.keyboard.press("Escape");
+  await expect(expand).toBeFocused();
+  expect(await rows!.evaluate(el => el.isConnected)).toBe(true);
+  expect(await list.evaluate(el => el.scrollTop)).toBe(scroll);
+  expect(await saved(page)).toEqual(before);
+  await expand.click();
+  await confirm.click();
+  await expect(page.locator("#history-capacity")).toBeFocused();
+  await expect(page.locator("#history-capacity [role=status]")).toContainText("480 gold left");
+  await expect(page.locator("#history-search")).toHaveValue("royal");
+  await expect(expand).toHaveCount(0);
+  expect(JSON.parse((await saved(page))!)).toMatchObject({gold:480,expandedHistory:true});
+  await page.reload();
+  await open(page);
+  await expect(expand).toHaveCount(0);
+  await expect(page.locator("#history-capacity")).toContainText("30 battles");
+});

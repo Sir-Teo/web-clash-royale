@@ -181,10 +181,10 @@ export function applySettingsDraft(
 export const HISTORY_UPGRADE_COST = 500;
 export const historyCapacity = (p: Profile) => (p.expandedHistory ? 30 : 10);
 
-export function expandHistory(p: Profile) {
+export function expandHistory(p: Profile, quotedGold = p.gold) {
   const saved = storageAvailable ? readSavedProfile() : null;
   if (saved) Object.assign(p, saved);
-  if (!storageAvailable || p.expandedHistory || p.gold < HISTORY_UPGRADE_COST)
+  if (!storageAvailable || p.expandedHistory || p.gold !== quotedGold || p.gold < HISTORY_UPGRADE_COST)
     return false;
   const next = {
     ...p,

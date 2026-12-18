@@ -154,6 +154,7 @@ test("reports storage failure and never claims an unsaved upgrade", async ({
   await page.goto("/");
   await page.getByRole("button", { name: "Battle log", exact: true }).click();
   await page.locator("#expand-history").click();
+  await page.locator("#confirm-history").click();
   await expect(page.locator(".local-save b")).toHaveText("SESSION ONLY");
   await expect(page.locator("#gold")).toHaveText("1,000");
   await expect(page.locator("#expand-history")).toBeDisabled();
