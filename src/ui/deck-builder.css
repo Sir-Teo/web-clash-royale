@@ -610,6 +610,11 @@ body:not(.in-battle) .modal[data-view="deck"] {
   outline: 3px solid #ffdf75;
   box-shadow: 0 8px 12px #07193199;
 }
+.builder-deck.dragging .game-card.outside-deck {
+  opacity: 0.55;
+  outline-color: #ffb09e;
+  cursor: no-drop;
+}
 @media (prefers-reduced-motion: reduce) {
   .builder-deck.dragging .game-card { transition: none; }
   .builder-deck.dragging .game-card.lifted { transform: none; }

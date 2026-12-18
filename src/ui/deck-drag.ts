@@ -1,3 +1,24 @@
+// Include the gutters between cards without turning the rest of the dialog
+// into a drop target. Slot geometry stays fixed while the artwork moves.
+function closestSlot(slots: DOMRect[], x: number, y: number) {
+  const first = slots[0];
+  const last = slots[slots.length - 1];
+  if (x < first.left || x > last.right || y < first.top || y > last.bottom)
+    return -1;
+  let best = Infinity;
+  let nearest = -1;
+  for (const [index, slot] of slots.entries()) {
+    const dx = x - (slot.left + slot.width / 2);
+    const dy = y - (slot.top + slot.height / 2);
+    const distance = dx * dx + dy * dy;
+    if (distance < best) {
+      best = distance;
+      nearest = index;
+    }
+  }
+  return nearest;
+}
+
 /** Preview an insertion using the existing card canvases. Only a valid drop saves. */
 export function bindDeckDrag(
   cards: HTMLButtonElement[],
@@ -45,14 +66,15 @@ export function bindDeckDrag(
       const pointer = down.pointerId;
       let slots: DOMRect[];
       let active = false;
-      let to = -1;
+      let to = from;
       let timer: number | undefined;
 
       function lift() {
         if (!card.isConnected) return finish();
-        slots = cards.map((c) => c.getBoundingClientRect());
         active = suppressClick = true;
         row.classList.add("dragging");
+        // Measure before lifting, with hover and selection offsets removed.
+        slots = cards.map((c) => c.getBoundingClientRect());
         card.classList.add("lifted");
       }
       function preview(event: PointerEvent) {
@@ -75,15 +97,10 @@ export function bindDeckDrag(
           Math.min(dy, last.bottom - origin.bottom),
         );
         card.style.translate = x + "px " + y + "px";
-        const destination = slots.findIndex(
-          (r) =>
-            event.clientX >= r.left &&
-            event.clientX <= r.right &&
-            event.clientY >= r.top &&
-            event.clientY <= r.bottom,
-        );
+        const destination = closestSlot(slots, event.clientX, event.clientY);
         if (destination === to) return;
         to = destination;
+        card.classList.toggle("outside-deck", to < 0);
         cards.forEach((item, index) => {
           if (index === from) return;
           const shift =
@@ -108,7 +125,7 @@ export function bindDeckDrag(
           card.releasePointerCapture(pointer);
         if (!active) return;
         row.classList.remove("dragging");
-        card.classList.remove("lifted");
+        card.classList.remove("lifted", "outside-deck");
         for (const item of cards) item.style.translate = "";
       }
       cancel = finish;

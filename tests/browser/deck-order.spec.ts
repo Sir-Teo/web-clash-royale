@@ -593,3 +593,21 @@ test("slot Info keeps selection, search, equipped form and edit history", async 
   expect(await order(page)).toEqual(STARTER_DECK);
   expect((await saved(page)).evolution).toBe("knight");
 });
+
+test("dragging through a gutter keeps the nearest slot as the drop target", async ({ page }) => {
+  await open(page);
+  const slots = await centers(page);
+  const first = await page.locator('[data-edit-slot="0"]').boundingBox();
+  const second = await page.locator('[data-edit-slot="1"]').boundingBox();
+  const gap = second!.x - first!.x - first!.width;
+  expect(gap).toBeGreaterThan(4);
+  await page.mouse.move(slots[3].x, slots[3].y);
+  await page.mouse.down();
+  await page.mouse.move(second!.x - 2, slots[1].y, { steps: 5 });
+  await expect(page.locator(".lifted")).toHaveCount(1);
+  await expect(page.locator(".outside-deck")).toHaveCount(0);
+  await page.mouse.up();
+  const expected = [...STARTER_DECK];
+  expected.splice(1, 0, ...expected.splice(3, 1));
+  expect(await order(page)).toEqual(expected);
+});
