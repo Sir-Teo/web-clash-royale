@@ -9,7 +9,7 @@ import {heroes, heroStats, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution, type Evolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
 import {masteryProgress, masteryText} from "./game/mastery";
-import {type Inventory,type MasteryChange,type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopDay,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,roadChest,milestones,upgradeInfo} from "./game/collection";
+import {towerChances, victoryCardInfo, type Inventory,type MasteryChange,type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopDay,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,roadChest,milestones,upgradeInfo} from "./game/collection";
 import {updateInventory,type InventoryAction} from "./game/profile";
 import {
   arenaAt,
@@ -20,6 +20,7 @@ import {
   chestSpeedUp, type ChestQuote,
   unlockRemaining,
   cycleLength,
+  victoryCycle,
   goldCap,
   road,
   trophyCap,
@@ -6291,6 +6292,60 @@ function showMatchDetails(index: number, view: LocalMatchDeckView = {}) {
   };
   bindRecordingActions("match", decks);
 }
+function showRewardChances(back: () => void) {
+  const current = arenaAt(profile.trophies).number;
+  const cursor = profile.chestCursor ?? (profile.rankedWins ?? profile.wins) % cycleLength;
+  modal(
+    "Reward Drop Chances",
+    `<div class="reward-guide">
+      <label class="practice-choice" for="reward-arena">Victory chests
+        <span><select id="reward-arena">${arenas.map(a =>
+          `<option value="${a.number}" ${a.number === current ? "selected" : ""}>Arena ${a.number} · ${esc(a.name)}</option>`).join("")}
+        </select>${icon("chevron-down")}</span>
+      </label>
+      <div class="reward-scroll" tabindex="0" role="region" aria-label="Victory chest rewards">
+        <p>Ranked wins follow a fixed cycle of ${cycleLength} chests. ${profile.chests.length === CHEST_SLOTS
+          ? "Your slots are full. Open a chest to advance on your next win."
+          : "The cycle pauses when all slots are full."}</p>
+        <div id="reward-list"></div>
+      </div>
+      <button class="secondary-button" id="reward-back" data-dismiss-back>Back to settings</button>
+    </div>`,
+    "reward-chances",
+  );
+  const select = $<HTMLSelectElement>("#reward-arena");
+  const range = (low: number, high: number) => low === high ? low : `${low}–${high}`;
+  const render = () => {
+    const arena = Number(select.value);
+    const rows = victoryCycle(arena, cursor);
+    const rates = victoryCardInfo("wooden", arena)?.rates;
+    $("#reward-list").innerHTML = `<div class="reward-cycle">${rows.map(({name, gold, seconds, count, distance}) =>
+      `<section data-reward-chest="${name}">
+        <img src="${import.meta.env.BASE_URL}assets/chests/${chestArt(name)}.png" alt="">
+        <div>
+          <h3>${chestTitle(name)}</h3>
+          <p>${range(...gold)} gold${name === "tower" ? "" : " · " + victoryCardInfo(name, arena)!.count + " cards"} · ${seconds ? seconds / 3600 + "h" : "Instant"}</p>
+          <p>${count} per cycle · ${distance ? "Chest #" + (distance + 1) : "<strong>Next chest</strong>"}</p>
+        </div>
+      </section>`).join("")}</div>
+      <h3>Tower Troop Chest</h3>
+      <p>One troop per chest. The arena where you earn it determines the chances and number of cards.</p>
+      ${towerChances(arena).map(({id, min, max, percent}) =>
+        `<div class="reward-tower" data-reward-tower="${id}">
+          <img src="${import.meta.env.BASE_URL}assets/ui/cards/portrait-tower-${id}.webp" alt="">
+          <span>${towers[id].name}<small>${range(min, max)} ${max === 1 ? "card" : "cards"}</small></span>
+          <strong>${Number(percent.toFixed(2))}%</strong>
+        </div>`).join("")}
+      <h3>Wild Cards</h3>
+      <p>${rates ? `Wooden and Silver Chests can replace each stack with Wild Cards of the same rarity. Chances per eligible stack are ${Object.entries(rates).filter(([,rate]) => rate > 0).map(([rarity,rate]) => rarity + " " + rate / 100 + "%").join(", ")}.` : "Victory chests in this arena do not roll Wild Cards."}</p>
+      <p>Max-level card copies convert to Crystals.</p>`;
+    $(".reward-scroll").scrollTop = 0;
+  };
+  select.onchange = render;
+  $("#reward-back").onclick = back;
+  render();
+}
+
 function showSettings(opener: HTMLElement) {
   const recordedReplay = screen === "replay" ? replayRecord : null;
   const recordedName = replayRecordedName ?? profile.name;
@@ -6301,7 +6356,7 @@ function showSettings(opener: HTMLElement) {
   };
   const backups =
     screen === "lobby"
-      ? `<section class="progress-backup" aria-labelledby="backup-heading"><h3 id="backup-heading">Your progress, to go</h3><p>Save your decks, rewards and battle log to a file, or restore a backup from another browser.</p><div class="backup-actions"><button type="button" class="secondary-button" id="export-progress">${icon("hard-drive-download")} Export progress</button><button type="button" class="secondary-button" id="import-progress">Restore backup ${icon("rotate-ccw")}</button></div><input type="file" id="progress-file" accept=".json,application/json" aria-label="Choose progress backup" hidden/><p class="backup-error" role="alert" hidden></p></section>`
+      ? `<button id="settings-rewards" class="secondary-button">View Reward Drop Chances</button><section class="progress-backup" aria-labelledby="backup-heading"><h3 id="backup-heading">Your progress, to go</h3><p>Save your decks, rewards and battle log to a file, or restore a backup from another browser.</p><div class="backup-actions"><button type="button" class="secondary-button" id="export-progress">${icon("hard-drive-download")} Export progress</button><button type="button" class="secondary-button" id="import-progress">Restore backup ${icon("rotate-ccw")}</button></div><input type="file" id="progress-file" accept=".json,application/json" aria-label="Choose progress backup" hidden/><p class="backup-error" role="alert" hidden></p></section>`
       : "";
   const saveNote = storageAvailable
     ? "Progress saves automatically on this browser."
@@ -6322,7 +6377,7 @@ function showSettings(opener: HTMLElement) {
       <label class="field-label" for="player-name">PLAYER NAME</label>
       <input class="name-input" id="player-name" maxlength="18" value="${esc(profile.name)}" required/>
       <div class="settings-audio">
-        ${audioSetting("sound", "Sound effects", "Sfx", "Sound effects")}
+        ${audioSetting("sound", "Sound effects", "SFX", "Sound effects")}
         ${audioSetting("music", "Battle music", "Music", "Battle soundtrack")}
       </div>
       <div class="fullscreen-setting">
@@ -6388,6 +6443,8 @@ function showSettings(opener: HTMLElement) {
     $("#replay-frame-next").onclick = () => stepReplayFrame(1);
   }
   if (backups) {
+    const rewards = $("#settings-rewards");
+    rewards.onclick = () => showRewardChances(returnToSettings(rewards));
     const error = $(".backup-error");
     $("#export-progress").onclick = () => {
       error.hidden = true;

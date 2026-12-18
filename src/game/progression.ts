@@ -119,11 +119,35 @@ export function chestGold(slot: Chest) {
   // Preserve the amount promised by saves created before the package migration.
   if (typeof slot === "string")
     return { silver: 150, gold: 350, magical: 750 }[slot];
+  const [minimum, maximum] = chestGoldRange(slot);
+  return minimum + (slot.roll % (maximum - minimum + 1));
+}
+
+function chestGoldRange(slot: Exclude<Chest, string>) {
   const arena = arenas[slot.arena - 1];
   const reward = tables.chests[source(slot.index)];
-  const count = reward.fixed
-    ? arena.supportMin + (slot.roll % (arena.supportMax - arena.supportMin + 1))
-    : Math.floor((reward.cards * arena.multiplier) / 100);
-  const minimum = count * reward.low;
-  return minimum + (slot.roll % (count * reward.high - minimum + 1));
+  // Tower chest gold is a single roll over the arena's support range.
+  if (reward.fixed) return [arena.supportMin, arena.supportMax] as const;
+  const count = Math.floor((reward.cards * arena.multiplier) / 100);
+  return [count * reward.low, count * reward.high] as const;
+}
+
+// The cycle advances only when a ranked victory actually awards a chest.
+export function victoryCycle(arena: number, cursor: number) {
+  const types = new Map<ReturnType<typeof chestName>, { index: number; count: number; distance: number }>();
+  for (let distance = 0; distance < cycleLength; distance++) {
+    const index = (cursor + distance) % cycleLength;
+    const name = chestName({ arena, index, roll: 0 });
+    const known = types.get(name);
+    if (known) known.count++;
+    else types.set(name, { index, count: 1, distance });
+  }
+  return Array.from(types, ([name, { index, count, distance }]) => {
+    const slot = { arena, index, roll: 0 };
+    return {
+      name, count, distance,
+      gold: chestGoldRange(slot),
+      seconds: unlockSeconds(slot),
+    };
+  });
 }

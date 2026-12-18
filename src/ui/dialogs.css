@@ -513,3 +513,69 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
     align-self: center;
   }
 }
+
+#settings-rewards { margin-top: 8px; min-height: 44px; white-space: normal; }
+#modal-root .modal[data-view="reward-chances"] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0 12px 10px;
+}
+.modal[data-view="reward-chances"] .modal-heading { flex: none; margin-bottom: 5px; }
+.modal[data-view="reward-chances"] #modal-title { font-size: 19px; }
+.reward-guide {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 7px;
+}
+.reward-guide .practice-choice { margin: 0; }
+.reward-guide .practice-choice > span { margin-top: 5px; }
+.reward-guide select { font-size: 13px; }
+.reward-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 4px;
+}
+.reward-scroll p, .reward-tower small {
+  color: #c7dfff;
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 0;
+}
+.reward-cycle { display: grid; margin: 8px 0 12px; gap: 5px; }
+.reward-cycle section, .reward-tower {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 9px;
+  background: #103461;
+  border: 1px solid #477cb0;
+}
+.reward-cycle section:first-child { border-color: #fed474; }
+.reward-cycle img { width: 46px; height: 46px; object-fit: contain; }
+.reward-scroll h3 { font-size: 14px; color: white; margin: 0 0 2px; }
+.reward-scroll strong { color: #ffe090; }
+.reward-tower { margin-top: 6px; font-size: 13px; }
+.reward-tower img { width: 29px; height: 35px; }
+.reward-tower small { display: block; }
+.reward-tower strong { margin-left: auto; }
+#reward-back { flex: none; min-height: 44px; }
+@media (max-height: 440px) and (min-width: 500px) {
+  .modal[data-view="reward-chances"] { max-width: 740px; }
+  .reward-guide .practice-choice { display: flex; align-items: center; gap: 10px; }
+  .reward-guide .practice-choice > span { flex: 1; min-width: 0; margin: 0; }
+  .reward-cycle { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  #reward-back { padding-block: 5px; }
+}
+.reward-tower + h3 { margin-top: 12px; }
+.reward-scroll p + p { margin-top: 4px; }
+.reward-scroll:focus-visible { outline-offset: -2px; }
+@media (max-height: 370px) and (max-width: 499px) {
+  #modal-root .modal[data-view="reward-chances"] { overflow: auto; }
+  .reward-guide { flex: none; }
+  .reward-guide .reward-scroll { overflow: visible; }
+  #reward-back { position: sticky; bottom: 0; }
+}

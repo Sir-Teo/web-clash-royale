@@ -346,6 +346,21 @@ function grantCard(bag: Inventory, id: CardId, count: number): ChestStack {
 
 const stackLabel = (s:ChestStack) => s.count + " × " + s.name;
 type Drop = keyof typeof data.drops;
+function chestCardCount(key: Drop, arena: number): number {
+  const drop = data.drops[key];
+  if (key === "ChampionChest") return 1;
+  return Math.floor(drop.count * (drop.fixed ? 1 : arenas[arena - 1].multiplier / 100));
+}
+
+const victoryDrops = { wooden: "FreeNoUnlock", silver: "SilverNoUnlock", star: "Star" } as const;
+
+export function victoryCardInfo(name: ReturnType<typeof chestName>, arena: number) {
+  if (name !== "wooden" && name !== "silver" && name !== "star") return;
+  const key = victoryDrops[name];
+  const rates = data.drops[key].arenaWild && data.wildRates[String(arena) as keyof typeof data.wildRates];
+  return { count: chestCardCount(key, arena), rates };
+}
+
 function chestContents(
   p: Profile,
   key: Drop,
@@ -357,12 +372,7 @@ function chestContents(
   const bag = inventory(p),
     drop = data.drops[key],
     roll = roller(seed);
-  const count =
-    key === "ChampionChest"
-      ? 1
-      : Math.floor(
-          drop.count * (drop.fixed ? 1 : arenas[arena - 1].multiplier / 100),
-        );
+  const count = chestCardCount(key, arena);
   const items: Counts = {};
   if (includeGold && drop.gold) {
     const gold = count * drop.gold + roll(count * (drop.high - drop.gold) + 1);
@@ -436,6 +446,22 @@ function chestContents(
   stacksOut?.push(...rewards);
   return [...Object.entries(items).map(([name, n]) => n + " × " + name), ...rewards.map(stackLabel)];
 }
+function towerPool(arena: number, rarity: string) {
+  return towerIds.filter(id => towers[id].rarity === rarity && data.towerArena[id] <= arena);
+}
+
+export function towerChances(arena: number) {
+  const weights = data.towerDrops[String(arena) as keyof typeof data.towerDrops];
+  const entries = Object.entries<number[]>(weights);
+  const total = entries.reduce((sum, [, [weight]]) => sum + weight, 0);
+  return entries.flatMap(([rarity, [weight, min, max]]) => {
+    const pool = towerPool(arena, rarity);
+    return pool.map(id => ({
+      id, min, max, percent: 100 * weight / total / pool.length,
+    }));
+  });
+}
+
 export function victoryCards(p: Profile, chest: Chest, stacksOut?: ChestStack[]) {
   if (typeof chest === "string") return [];
   const { arena, index, roll } = chest,
@@ -450,9 +476,7 @@ export function victoryCards(p: Profile, chest: Chest, stacksOut?: ChestStack[])
     const [rarity, [, min, max]] = Object.entries(options).find(
       ([, [weight]]) => (ticket -= weight) < 0,
     )!;
-    const pool = towerIds.filter(
-      (id) => towers[id].rarity === rarity && data.towerArena[id] <= arena,
-    );
+    const pool = towerPool(arena, rarity);
     const id = pool[random(pool.length)];
     const n = min + random(max - min + 1);
     const bag = inventory(p);
@@ -464,11 +488,7 @@ export function victoryCards(p: Profile, chest: Chest, stacksOut?: ChestStack[])
   }
   return chestContents(
     p,
-    name === "wooden"
-      ? "FreeNoUnlock"
-      : name === "silver"
-        ? "SilverNoUnlock"
-        : "Star",
+    name === "wooden" || name === "silver" ? victoryDrops[name] : victoryDrops.star,
     arena,
     roll ^ Math.imul(index + 1, 2654435761),
     false, stacksOut,
