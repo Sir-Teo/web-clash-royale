@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import * as T from "three";
 import { addMagicArrows, addSpellClips, EffectLibrary, type SpellClips } from "../src/render/effects";
 import { effectMaterials, type SpriteData } from "../src/render/sprites";
+import { VineWraps, vineSize } from "../src/render/vine-wraps";
 import { NativeSpellAreas } from "../src/render/spell-areas";
 import { projectileArt } from "../src/render/projectiles";
 import { Battle, type AreaEffect } from "../src/game/engine";
@@ -22,7 +23,7 @@ function library() {
 
 it("builds every package frame with finite vertices on the additional sheets",()=>{
   const {effects,extra}=library();
-  expect(Object.keys(extra.clips)).toHaveLength(18);
+  expect(Object.keys(extra.clips)).toHaveLength(47);
   for (const sheet of extra.textures)
     expect(readFileSync("public/assets/effects/"+sheet.file).toString("ascii",8,12)).toBe("WEBP");
   for(const [name,clip] of Object.entries(extra.clips)) {
@@ -84,4 +85,32 @@ it("records Void targets at impact so its beams survive a lethal pulse",()=>{
   const pulses=b.events.flatMap(e=>e.voidPulse?[e.voidPulse]:[]);
   expect(pulses.map(p=>p.targets.length)).toEqual([5,4,4]);
   expect(pulses.map(p=>p.last)).toEqual([false,false,true]);
+});
+
+it("selects wrap size by type before radius, follows movement and cleans up after death",()=>{
+  const {effects}=library();
+  const scene=new T.Scene(),camera=new T.Camera();
+  const wraps=new VineWraps(scene,effects);
+  expect(vineSize({card:"tower",king:true,radius:1})).toBe("XXL");
+  expect(vineSize({card:"barbarian-hut",radius:1})).toBe("XL");
+  expect(vineSize({card:"inferno-dragon",radius:0.4})).toBe("L");
+  expect(vineSize({card:"mini-pekka",radius:0.5})).toBe("M");
+  expect(vineSize({card:"skeletons",radius:0.5})).toBe("S");
+  const b=new Battle({ai:false,seed:99});
+  const king=b.entities.find(e=>e.king)!;
+  king.vineStarted=1;
+  wraps.update(b.entities,1,camera);
+  expect(wraps.state[0].phase).toBe("start");
+  expect(scene.children).toHaveLength(2);
+  king.x+=0.25;
+  wraps.update(b.entities,1.75,camera);
+  expect(wraps.state[0].clips).toEqual(["vine2_XL_back_loop","vine2_XXL_front_loop"]);
+  expect(scene.children.every(m=>m.position.x===king.x-9)).toBe(true);
+  king.hp=0;
+  wraps.update(b.entities,2,camera);
+  expect(wraps.state[0].phase).toBe("end");
+  wraps.update([],7,camera);
+  expect(wraps.active).toBe(false);
+  expect(scene.children).toHaveLength(0);
+  effects.destroy();
 });

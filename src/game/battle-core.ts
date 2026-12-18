@@ -153,6 +153,7 @@ export interface Entity extends Point {
   cursedHogUntil?: number;
   goblinCurseUntil?: number;
   curseBoost?: true;
+  vineStarted?: number;
   vineHits?: { due: number; damage: number }[];
   groundedUntil?: number;
   specialAt?: number;
@@ -3508,6 +3509,7 @@ export class Battle {
       this.hitFrom(id,e,scaled,false,id==="earthquake");
       if (e.hp <= 0) continue;
       if (id === "vines") {
+        e.vineStarted = this.time;
         const duration = fields.vines.duration/1000;
         if (current) {
           for (let ms=fields.vines.tick; ms<fields.vines.duration; ms+=fields.vines.tick)
@@ -5247,6 +5249,7 @@ export class Battle {
     for (let entityIdx = 0; entityIdx < entityCount; entityIdx++) {
       const e = entities[entityIdx];
       if (e.hp <= 0) continue;
+      if (e.vineStarted !== undefined && now+1e-8 >= e.vineStarted+fields.vines.duration/1000) e.vineStarted = undefined;
       if (e.vineHits) {
         while (e.vineHits.length && now+1e-8 >= e.vineHits[0].due && e.hp>0)
           this.hitFrom("vines",e,e.vineHits.shift()!.damage);

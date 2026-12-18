@@ -78,6 +78,7 @@ import { NativeCloneFilter } from "./clone-filter";
 import type { ColdStructurePart } from "./cold-filter";
 import { SpriteFilterStack, filteredSpriteMaterials } from "./sprite-filter";
 import spellLayers from "./apk-spell-layers.json" with {type:"json"};
+import { VineWraps } from "./vine-wraps";
 import { NativeSpellAreas } from "./spell-areas";
 import { arrowOffsets } from "./arrow-volley";
 import { CrownEffects } from "./crowns";
@@ -238,6 +239,7 @@ export class Arena {
   private coldStructures = new NativeColdStructures();
   private infernoBeams = new NativeInfernoBeams(this.scene, this.effects);
   private minerTrails = new NativeMinerTrails(this.scene, this.effects);
+  private vineWraps = new VineWraps(this.scene,this.effects);
   private spellAreas = new NativeSpellAreas(this.scene, this.effects);
   private crowns = new CrownEffects(this.scene, this.effects);
   private rubble = new Map<string, T.Mesh>();
@@ -1397,6 +1399,7 @@ export class Arena {
     this.infernoBeams.clear();
     this.minerTrails.clear();
     this.spriteFilters.clear();
+    this.vineWraps.clear();
     this.spellAreas.clear();
     this.warpMarker?.remove();
     this.warpMarker = undefined;
@@ -1637,6 +1640,7 @@ export class Arena {
       });
     return parts;
   }
+  get vineWrapState() { return this.vineWraps.state; }
   get extraSpellState() {
     return this.spellAreas.state.filter(area=>area.clip);
   }
@@ -1903,6 +1907,7 @@ export class Arena {
       if (entity.stun > 0 || entity.slow?.remaining) entityFlags |= 32;
       if (entity.poison?.remaining) entityFlags |= 64;
       if (entity.rage?.remaining) entityFlags |= 128;
+      if (entity.vineStarted !== undefined) entityFlags |= 4096;
       if (kind !== "tower") {
         if (movementEffect(card)) entityFlags |= 1024;
         if (continuousEffect(card)) entityFlags |= 2048;
@@ -2915,6 +2920,7 @@ export class Arena {
     if ((entityFlags & 16) !== 0 || this.cloneFilter.hasActive)
       this.cloneFilter.update(entities, this.getUnitSprite);
     this.spellAreas.update(b.areas,this.camera);
+    if ((entityFlags & 4096) || this.vineWraps.active) this.vineWraps.update(entities,b.time,this.camera);
     if (b.hero === "mega-minion" || this.warpMarker) this.updateWarpMarker(b);
     this.chargeFilter.update(
       entities,
@@ -2926,6 +2932,7 @@ export class Arena {
         entities,
         this.destruction.time,
         this.getUnitSprite,
+        b.tick,
       );
     if ((entityFlags & 64) !== 0 || this.poisonFilter.hasActive)
       this.poisonFilter.update(
@@ -2944,6 +2951,7 @@ export class Arena {
         entities,
         this.destruction.time,
         this.getColdStructureParts,
+        b.tick,
       );
     this.spriteFilters.syncMatrices(this.camRot);
     this.destruction.update(0, this.camera);
@@ -3355,6 +3363,7 @@ export class Arena {
     this.infernoBeams.clear();
     this.minerTrails.clear();
     this.spriteFilters.clear();
+    this.vineWraps.clear();
     this.spellAreas.clear();
     this.placementFeedback.remove();
     this.sprites.destroy();

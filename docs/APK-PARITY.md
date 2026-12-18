@@ -35,7 +35,7 @@ Rules 124 use the [field importer](../scripts/import-apk-area-spells.py) for the
 
 ### Spell artwork
 
-The [spell importer](../scripts/import-apk-spell-effects.py) extracts 18 clips from the pinned SC libraries. Earthquake shares Poison’s radius ring in the package and adds timed cracks. Curse and Void use separate introductions and ground loops. Void records target positions for its three beam sizes. Royal Delivery uses the shadow and falling box emitters, Vines uses two deployment layers, and the first Barbarian Barrel and Giant Snowball use team-specific projectiles. The Hero barrel uses the standard projectile for the first roll. Additional particles, native 3D prefabs, precise orientation, fading and post-expiration effects still need comparison.
+The [spell importer](../scripts/import-apk-spell-effects.py) extracts 47 clips from the pinned SC libraries. Earthquake shares Poison’s radius ring in the package and adds timed cracks. Curse and Void use separate introductions and ground loops. Void records target positions for its three beam sizes. Royal Delivery uses the shadow and falling box emitters, Vines uses two deployment layers and five sizes of front and back wraps, and the first Barbarian Barrel and Giant Snowball use team-specific projectiles. The Vines intro lasts 750 ms, the loop follows the snared unit and the release plays at its last location. A Vines snare alone does not apply the cold filter. The Hero barrel uses the standard projectile for the first roll. Additional particles, native 3D prefabs, precise orientation, fading and post-expiration effects still need comparison.
 
 ### Hero combat
 

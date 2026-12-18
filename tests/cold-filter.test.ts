@@ -124,7 +124,16 @@ describe("native cold character filter", () => {
     expect(cold.state).toEqual([]);
     for (const part of parts) expect(part.mesh.material).toBe(part.originals);
     tower.stun = 1;
-    cold.update([tower], 2, () => parts);
+    tower.vineStarted = 2;
+    cold.update([tower], 2, () => parts,60);
+    expect(cold.state).toEqual([]);
+    tower.freezeTick = 61;
+    cold.update([tower], 2.03, () => parts,61);
+    expect(cold.state).toHaveLength(1);
+    cold.update([tower], 2.06, () => parts,62);
+    expect(cold.state).toEqual([]);
+    tower.vineStarted = undefined;
+    cold.update([tower], 2.1, () => parts);
     cold.clear();
     for (const part of parts) expect(part.mesh.material).toBe(part.originals);
     base.mesh.geometry.dispose();

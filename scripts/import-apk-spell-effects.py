@@ -65,6 +65,19 @@ def extract(pack):
         layers[key] = dict(clip=clip,delay=component.get("Time",0)/1000,life=p["ParticleMaxLife"]/1000,
                            start=p["StartScale"]/100,end=p["EndScale"]/100)
         add(p["ParticleResource"][0],clip,p["ParticleMaxLife"]/1000)
+    traps = {}
+    for size in ("S","M","L","XL","XXL"):
+        traps[size] = {}
+        for phase in ("start","loop","end"):
+            row = vfx["vine_spell_"+size+"_trap_"+phase]
+            pair = [c for c in row["RenderableComponents"] if c.get("ExportName")]
+            require(len(pair)==2 and row["Scale"]==50 and all(c["RenderableScale"]==200 for c in pair),
+                    "Review vine wrap scale")
+            for c in pair:
+                add(c["FileName"],c["ExportName"])
+            traps[size][phase] = [next(c["ExportName"] for c in pair if c["Layer"]==layer)
+                                  for layer in ("Ground","Object")]
+    layers["traps"] = traps
     require(any(c.get("ExportName")=="spell_poison_radius_blue" for c in
                 vfx["Spell_earthquake_loop"]["RenderableComponents"]), "Review earthquake ring")
     files["public/assets/effects/apk-spells.json"] = json.dumps(dict(

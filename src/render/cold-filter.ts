@@ -12,6 +12,14 @@ import { rageFilterFrame } from "./rage-filter";
 import poisonSource from "./poison-filter-data.json" with { type: "json" };
 import { poisonFilterFrame } from "./poison-filter";
 
+// The simulator also uses stun to stop a snared unit. Only independent
+// cold effects should tint its normal artwork beneath the vine layers.
+function icy(entity: Entity, tick?: number) {
+  return !!entity.slow?.remaining || (entity.stun > 0 &&
+    (entity.vineStarted === undefined || entity.frozenBy !== undefined ||
+     (tick !== undefined && entity.freezeTick === tick)));
+}
+
 interface ColdActor {
   start: number;
   frame: number;
@@ -48,12 +56,13 @@ export class NativeColdFilter {
     entities: readonly Entity[],
     time: number,
     spriteFor: (id: number) => AnimatedSprite | undefined,
+    tick?: number,
   ) {
     const active = this.active;
     active.clear();
     for (let i = 0; i < entities.length; i++) {
       const entity = entities[i];
-      if (entity.hp <= 0 || (entity.stun <= 0 && !entity.slow?.remaining)) continue;
+      if (entity.hp <= 0 || !icy(entity,tick)) continue;
       const sprite = spriteFor(entity.id);
       if (!sprite) continue;
       active.add(entity.id);
@@ -140,6 +149,7 @@ export class NativeColdStructures {
     entities: readonly Entity[],
     time: number,
     partsFor: (id: number) => readonly ColdStructurePart[],
+    tick?: number,
   ) {
     const active = this.active;
     active.clear();
@@ -148,8 +158,7 @@ export class NativeColdStructures {
       if (
         entity.hp <= 0 ||
         (entity.kind !== "tower" && entity.kind !== "building") ||
-        (entity.stun <= 0 &&
-          !entity.slow?.remaining &&
+        (!icy(entity,tick) &&
           !entity.poison?.remaining &&
           !entity.rage?.remaining)
       )
@@ -180,7 +189,7 @@ export class NativeColdStructures {
         });
         this.actors.set(entity.id, actor);
       }
-      if (entity.stun > 0 || entity.slow?.remaining) {
+      if (icy(entity,tick)) {
         actor.cold ??= { start: time, frame: 0 };
         actor.cold.frame = coldFilterFrame(time - actor.cold.start);
       } else actor.cold = undefined;

@@ -72,5 +72,77 @@
     "life": 0.35,
     "start": 0.7,
     "end": 0.7
+  },
+  "traps": {
+    "S": {
+      "start": [
+        "vine_S_back_start",
+        "vine_S_front_start"
+      ],
+      "loop": [
+        "vine_S_back_loop",
+        "vine_S_front_loop"
+      ],
+      "end": [
+        "vine_S_back_end",
+        "vine_S_front_end"
+      ]
+    },
+    "M": {
+      "start": [
+        "vine_M_back_start",
+        "vine_M_front_start"
+      ],
+      "loop": [
+        "vine_M_back_loop",
+        "vine_M_front_loop"
+      ],
+      "end": [
+        "vine_M_back_end",
+        "vine_M_front_end"
+      ]
+    },
+    "L": {
+      "start": [
+        "vine_L_back_start",
+        "vine_L_front_start"
+      ],
+      "loop": [
+        "vine_L_back_loop",
+        "vine_L_front_loop"
+      ],
+      "end": [
+        "vine_L_back_end",
+        "vine_L_front_end"
+      ]
+    },
+    "XL": {
+      "start": [
+        "vine2_XL_back_start",
+        "vine2_XL_front_start"
+      ],
+      "loop": [
+        "vine2_XL_back_loop",
+        "vine2_XL_front_loop"
+      ],
+      "end": [
+        "vine2_XL_back_end",
+        "vine2_XL_front_end"
+      ]
+    },
+    "XXL": {
+      "start": [
+        "vine2_XXL_back_start",
+        "vine2_XXL_front_start"
+      ],
+      "loop": [
+        "vine2_XL_back_loop",
+        "vine2_XXL_front_loop"
+      ],
+      "end": [
+        "vine2_XXL_back_end",
+        "vine2_XXL_front_end"
+      ]
+    }
   }
 }

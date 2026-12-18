@@ -28,6 +28,8 @@
     "life": 1400,
     "duration": 2000,
     "tick": 1000,
+    "intro": 750,
+    "scale": 70,
     "BaseDamage": 153,
     "TowerDamage": 35
   },

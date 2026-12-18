@@ -6887,6 +6887,7 @@ Object.defineProperty(window, "__arena", {
         deployFilter: arena.deployFilterState,
         coldFilter: arena.coldFilterState,
         coldStructures: arena.coldStructureState,
+        vineWraps: arena.vineWrapState,
         extraSpellAreas: arena.extraSpellState,
         snowstormAreas: arena.snowstormAreaState,
         freezeAreas: arena.freezeAreaState,

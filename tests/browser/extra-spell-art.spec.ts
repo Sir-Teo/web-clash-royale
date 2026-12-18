@@ -21,7 +21,8 @@ for (const [card,clip] of Object.entries({
     await page.locator("#battle-button").click();
     await waitForOpening(page);
     await page.locator(`#hand [data-native-card="${card}"]`).click();
-    const point=await page.evaluate((id)=>(window as any).__arena.project(6,id==="royal-delivery"?20:12),card);
+    const point=await page.evaluate((id)=>id==="vines" ? (window as any).__arena.project(3.5,6.5) :
+      (window as any).__arena.project(6,id==="royal-delivery"?20:12),card);
     await page.mouse.click(point.x,point.y);
     const visible=()=>page.evaluate((clip)=>{
       const state=(window as any).__arena.state;
@@ -29,7 +30,16 @@ for (const [card,clip] of Object.entries({
         state.projectileArtwork.some((p:any)=>p.visible && p.sprites.some((s:any)=>s.name===clip));
     },clip);
     await expect.poll(visible,{intervals:[50]}).toBe(true);
-    await page.screenshot({path:info.outputPath(card+".png")});
+    if (card==="vines") {
+      const phase=()=>page.evaluate(()=>(window as any).__arena.state.vineWraps
+        .find((w:any)=>w.size==="XL" && w.clips.length===2)?.phase);
+      await expect.poll(phase,{intervals:[50]}).toBe("start");
+      await expect.poll(phase,{intervals:[50]}).toBe("loop");
+      expect(await visible()).toBe(false);
+      await page.screenshot({path:info.outputPath("vines-wrapped.png")});
+      await expect.poll(phase,{intervals:[50]}).toBe("end");
+      await expect.poll(phase).toBeUndefined();
+    } else await page.screenshot({path:info.outputPath(card+".png")});
     await expect.poll(visible,{timeout:12000}).toBe(false);
   });
 }
