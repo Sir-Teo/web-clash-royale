@@ -283,6 +283,8 @@ test("log and deck details fit small phones and landscape with keyboard focus co
   await expect(page.locator("[data-match-card]").first()).toBeFocused();
   await destination.focus();
   await page.keyboard.press("Shift+Tab");
+  await expect(page.locator('[data-match-side="opponent"] [data-deck-tower]')).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
   await expect(page.locator("[data-match-card]").last()).toBeFocused();
   for (const card of await page.locator("[data-match-card]").all()) {
     const box = (await card.boundingBox())!;
