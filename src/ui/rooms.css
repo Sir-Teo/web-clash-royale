@@ -269,3 +269,11 @@ body.in-battle {
   font-size: 12px;
   line-height: 1.5;
 }
+
+@media (max-height: 400px) {
+  .peer-sharing .field-label { margin-bottom: 4px; }
+  .peer-sharing .peer-code { margin: 0 0 7px; height: 66px; padding: 7px; }
+  .peer-sharing .peer-share-actions { grid-template-columns: repeat(auto-fit, minmax(114px, 1fr)); }
+  .peer-share-actions button { min-height: 44px; padding: 6px; font-size: 12px; }
+  #peer-share-status:not(:empty) { margin-top: 5px; line-height: 1.35; }
+}
