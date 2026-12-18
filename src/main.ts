@@ -1236,6 +1236,12 @@ const crystalArt = `${import.meta.env.BASE_URL}assets/ui/cards/crystals.png`;
 function crystalBalance(count = 0) {
   return `<b title="Earn Crystals from copies of max-level cards"><img width="19" height="19" src="${crystalArt}" alt="">${fmt(count)} Crystals</b>`;
 }
+// A change in column count can move the selected offer several rows.
+window.addEventListener("resize", () => {
+  if (modalKey !== "shop") return;
+  document.activeElement?.closest(".shop-offer.quoting")?.scrollIntoView({ block: "nearest" });
+});
+
 function showShop(receipt="", confirm="", opener = wallet) {
   const day = shopDay();
   const offers = shopOffers(profile, day);

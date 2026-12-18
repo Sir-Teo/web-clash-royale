@@ -634,8 +634,12 @@ test("a shop quote keeps both choices and the remaining balance above the fold",
     const quote = page.locator(".shop-offer.quoting");
     await expect(quote).toContainText("After purchase");
     await expect(quote).toBeInViewport({ratio: 1});
-    const heading = (await page.locator(".modal-heading").boundingBox())!;
-    expect((await quote.boundingBox())!.y).toBeGreaterThanOrEqual(heading.y + heading.height);
+    await page.setViewportSize({ width: height, height: width });
+    await expect(quote).toBeInViewport({ratio: 1});
+    await expect.poll(async () => {
+      const heading = (await page.locator(".modal-heading").boundingBox())!;
+      return (await quote.boundingBox())!.y - heading.y - heading.height;
+    }).toBeGreaterThanOrEqual(0);
     await page.locator("#cancel-offer").click();
     await expect(offer).toBeFocused();
     await expect(offer).toBeInViewport({ratio: 1});
@@ -643,11 +647,11 @@ test("a shop quote keeps both choices and the remaining balance above the fold",
   await expect(page.locator("#gems")).toHaveText("100");
 });
 
-test("upgrade filters combine with search and update after spending the last copies", async ({ page }) => {
+test("upgrade filters combine with search and update after spending a shared Wild Card", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.addInitScript(() => localStorage.setItem("browser-royale.profile.v1", JSON.stringify({
     version: 1, seenTutorial: true, music: false, sound: false, gold: 100,
-    inventory: { copies: { knight: 2 }, gems: 100, levels: {}, wild: {}, shards: {},
+    inventory: { copies: { knight: 1, archers: 1 }, gems: 100, levels: {}, wild: { Common: 1 }, shards: {},
       bank: 0, prestige: 0, claimed: [], tower: {}, wins: {} },
   })));
   await page.goto("/");
@@ -658,10 +662,10 @@ test("upgrade filters combine with search and update after spending the last cop
   const y = (await ready.boundingBox())!.y;
   await page.locator('[data-upgrade-filter="deck"]').click();
   await expect(visible).toHaveCount(8);
-  await expect(ready).toHaveText("Ready · 1");
+  await expect(ready).toHaveText("Ready · 2");
   await ready.click();
-  await expect(visible).toHaveCount(1);
-  await expect(visible).toHaveAttribute("data-upgrade", "knight");
+  await expect(visible).toHaveCount(2);
+  await expect(page.locator('[data-buy="knight"]')).toContainText("1 wild");
   expect((await ready.boundingBox())!.y).toEqual(y);
   await search.fill("arrows");
   await expect(visible).toHaveCount(0);

@@ -31,6 +31,12 @@ The lobby shows gold and gems together. Shop highlights unclaimed free offers, i
 
 Players can switch among all three saved decks in Cards. A card outside the current deck has a Use card action with eight possible replacements and their projected average elixir costs. Cancel returns to the inspected card. Undo and redo work across deck switches and replacements within the builder visit. The slot previews and toolbar arrangement are browser UI choices.
 
+### Shop and upgrade windows
+
+The web shop shows two offers per row on compact phones and three on wider screens. Selecting a price expands the offer to show the resulting balance and both actions. Rotating the screen keeps the focused quote visible. Unaffordable offers show the shortfall.
+
+The upgrade window combines name search with **My deck** and **Ready**. Ready counts upgrades affordable with current gold, copies and Wild Cards without spending gems. Recalculating the list after each purchase accounts for resources shared by multiple cards. These filters and responsive layouts are browser design choices.
+
 ### Daily shop quantities
 
 An open shop refreshes at the local UTC day boundary and drops unconfirmed purchases. Confirmations show the projected balance. If another tab changes the quoted currency, the purchase is rejected and the updated wallet is shown. The countdown and cancellation controls are local UI choices.
