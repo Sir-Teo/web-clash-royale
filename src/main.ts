@@ -1708,7 +1708,7 @@ function confirmCardUpgrade(id: CardId, back: (message: string) => void, form = 
 }
 
 type UpgradeFilter = "all" | "deck" | "ready";
-function showInventory(receipt = "", query = "", opener = wallet, scope: UpgradeFilter = "all") {
+function showInventory(receipt = "", query = "", opener = wallet, scope: UpgradeFilter = "all", expanded = false) {
   const bag = profile.inventory ?? emptyInventory();
   const points = collectionScore(bag);
   const cursor = bag.collectionClaimed ?? 0;
@@ -1744,7 +1744,11 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
  ${filters.map(([value,label]) => `<button class="secondary-button" data-upgrade-filter="${value}" aria-pressed="${value === scope}">${label}</button>`).join("")}
  </div>
  <small class="ready-hint">Ready upgrades use gold, copies and available Wild Cards. No gems required.</small>
- <div class="inventory-info">
+ <div class="upgrade-tools">
+ <button class="secondary-button" id="show-inventory" aria-controls="inventory-info" aria-expanded="${expanded}">${expanded ? "Hide inventory" : "Show inventory"}</button>
+ <button class="secondary-button" id="reset-upgrades">Clear filters</button>
+ </div>
+ <div class="inventory-info" id="inventory-info">
  <div class="collection-prize">
  <strong>Collection · ${fmt(points)} points</strong>
  ${prize ? `<progress aria-label="Next collection reward" value="${Math.min(prize.at,points)}" max="${prize.at}"></progress>
@@ -1790,19 +1794,26 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
     false,
     opener,
   );
+  const disclosure = $("#show-inventory");
+  disclosure.onclick = () => {
+    expanded = !expanded;
+    disclosure.setAttribute("aria-expanded", String(expanded));
+    setText(disclosure, expanded ? "Hide inventory" : "Show inventory");
+  };
+  const redraw = (message: string) => showInventory(message, search.input.value, opener, scope, expanded);
   if (cosmetics.length) {
     $(".collector-preview").style.backgroundImage = bannerLayers();
     for (const button of document.querySelectorAll<HTMLButtonElement>("[data-cosmetic]")) {
       button.onclick = () => {
         const id = button.dataset.cosmetic!;
         const receipt = spend({ type:"cosmetic", id, enabled: button.getAttribute("aria-pressed") !== "true" });
-        showInventory(receipt);
+        redraw(receipt);
         $(`[data-cosmetic="${id}"]`).focus();
       };
     }
   }
-  if(prize) $("#claim-collection").onclick=()=>showInventory(spend({type:"collection",at:prize.at}));
-  $("#level-toggle").onclick=()=>showInventory(spend({type:"levels",enabled:!profile.useLevels}));
+  if(prize) $("#claim-collection").onclick=()=>redraw(spend({type:"collection",at:prize.at}));
+  $("#level-toggle").onclick=()=>redraw(spend({type:"levels",enabled:!profile.useLevels}));
   $("#inventory-back").onclick = () => showRoad();
   const search = wireCardSearch("#upgrade-search", "[data-upgrade]", row =>
     [CARD_MAP[row.dataset.upgrade as CardId].name], query, row => {
@@ -1810,14 +1821,23 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
       return scope === "all" || (scope === "deck" ? profile.deck.includes(id) : ready.has(id));
     });
   const buttons = document.querySelectorAll<HTMLButtonElement>("[data-upgrade-filter]");
-  for (const button of buttons) button.onclick = () => {
-    scope = button.dataset.upgradeFilter as UpgradeFilter;
-    for (const item of buttons) item.setAttribute("aria-pressed", String(item === button));
+  const selectScope = (value: UpgradeFilter) => {
+    scope = value;
+    for (const item of buttons) item.setAttribute("aria-pressed", String(item.dataset.upgradeFilter === scope));
     search.refresh();
+  };
+  for (const button of buttons) button.onclick = () => {
+    selectScope(button.dataset.upgradeFilter as UpgradeFilter);
     button.scrollIntoView({ block: "nearest" });
   };
+  $("#reset-upgrades").onclick = () => {
+    search.input.value = "";
+    selectScope("all");
+    search.input.focus({ preventScroll: true });
+    search.input.scrollIntoView({ block: "nearest" });
+  };
   const bank = document.getElementById("mastery-bank");
-  if (bank) bank.onclick = () => showInventory(spend({type:"bank"}), search.input.value, opener, scope);
+  if (bank) bank.onclick = () => redraw(spend({type:"bank"}));
   const listRoot = $(".upgrade-list");
   listRoot.addEventListener("toggle", event => {
     const details = event.target;
@@ -1833,7 +1853,7 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
     const restore = returnToModal(button);
     confirmCardUpgrade(button.dataset.buy as CardId, message => {
       if (!message) restore();
-      else showInventory(message, search.input.value, opener, scope);
+      else redraw(message);
     });
   };
 }

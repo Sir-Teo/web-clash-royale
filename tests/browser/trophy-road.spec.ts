@@ -156,3 +156,35 @@ test("returning from each road window preserves the browsed arena and control th
   await page.locator("#open-road").click();
   await expect(picker).toHaveValue("14");
 });
+
+test("ranked level changes keep the upgrade query and selected deck filter", async ({page}) => {
+  await page.locator("#open-inventory").click();
+  const search = page.locator("#upgrade-search");
+  await search.fill("knight");
+  const deck = page.locator('[data-upgrade-filter="deck"]');
+  await deck.click();
+  await expect(page.locator('[data-buy="knight"]')).toBeInViewport({ratio: 1});
+  const inventory = page.locator("#show-inventory");
+  for (const button of [inventory, page.locator("#reset-upgrades")]) {
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  await inventory.click();
+  const toggle = page.locator("#level-toggle");
+  const before = await toggle.getAttribute("aria-pressed");
+  await toggle.click();
+  await expect(toggle).not.toHaveAttribute("aria-pressed", before!);
+  await expect(search).toHaveValue("knight");
+  await expect(deck).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-upgrade]:visible")).toHaveCount(1);
+  await expect(page.locator('[data-upgrade="knight"]')).toBeVisible();
+  await expect(inventory).toHaveAttribute("aria-expanded", "true");
+  await expect(toggle).toBeVisible();
+  await inventory.click();
+  await expect(toggle).toBeHidden();
+  await page.locator("#reset-upgrades").click();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("");
+  await expect(page.locator("[data-upgrade]:visible")).toHaveCount(124);
+  await expect(inventory).toBeHidden();
+  await expect(toggle).toBeVisible();
+});
