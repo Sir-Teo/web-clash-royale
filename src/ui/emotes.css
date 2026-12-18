@@ -151,7 +151,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  border-radius: 7px;
+  border-radius: 3px;
   color: #fff9de;
   cursor: pointer;
 }
@@ -171,6 +171,20 @@
   display: block;
   width: 100%;
   height: var(--emote-option-height);
+}
+.emote-option-art:has(img), .reward-reactions button {
+  display: grid;
+  place-items: center;
+  max-width: 100%;
+  margin-inline: auto;
+  width: calc(var(--emote-option-height) * 1.22);
+  background: url("/assets/ui/emotes/cell.webp") center / 100% 129% no-repeat;
+}
+.emote-option-art img, .reward-reactions button > span {
+  display: block;
+  width: min(90%, calc(var(--emote-option-height) - 6px));
+  aspect-ratio: 1;
+  pointer-events: none;
 }
 .emote-option-art svg {
   width: 100%;
@@ -267,7 +281,7 @@
   gap:6px;
   margin:6px 0;
 }
-.reward-reactions button, .reward-reaction {
+.reward-reaction {
   width:var(--emote-option-height,56px);
   aspect-ratio:1;
   background-color:#fff9e9;
@@ -276,7 +290,16 @@
   border:2px solid #23233b;
   background-origin:border-box;
 }
-.reward-reactions button { cursor:pointer; flex:none; min-width:44px; min-height:44px; }
+.reward-reactions button {
+  cursor: pointer;
+  flex: none;
+  width: var(--emote-option-height);
+  height: var(--emote-option-height);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+}
 .reward-reactions button:focus-visible { outline:2px solid #ffd15c; outline-offset:1px; }
 @media (max-height: 620px) {
   .emote-selector:has(.reward-reactions) { --emote-option-height: 46px; }

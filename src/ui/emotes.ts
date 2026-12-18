@@ -39,6 +39,11 @@ function rewardFrame(frames: number, index: number) {
 
 export function rewardEmotePreview(name: string) {
   const clip = rewards[name as keyof typeof rewards];
+  return `background-image:url("${path}/${clip.file}-thumb.webp");background-size:contain;background-position:center;background-repeat:no-repeat`;
+}
+
+function rewardAnimation(name: RewardEmote) {
+  const clip = rewards[name as keyof typeof rewards];
   const rows = Math.ceil(clip.frames / 12);
   return `background-image:url("${path}/${clip.file}.webp");background-size:1200% ${rows * 100}%;background-position:${rewardFrame(clip.frames, 36)}`;
 }
@@ -131,14 +136,19 @@ export class NativeEmotes {
       else {
         // Different screen widths and unlocks change the number of columns.
         // Pick the closest button in the adjacent visual row.
+        // The pinned mute button follows the entire list, including rows
+        // scrolled below it. Treat it as the last row at every scroll offset.
         const origin = current.getBoundingClientRect();
         const direction = event.key === "ArrowUp" ? -1 : 1;
         let bestRow = Infinity;
         let bestDistance = Infinity;
+        const fromMute = current === this.muteButton;
+        if (fromMute && direction > 0) return;
         for (const button of buttons) {
+          if (button === this.muteButton) continue;
           const rect = button.getBoundingClientRect();
-          const row = direction * (rect.top - origin.top);
-          if (row < 1 || row > bestRow) continue;
+          const row = fromMute ? -rect.top : direction * (rect.top - origin.top);
+          if ((!fromMute && row < 1) || row > bestRow) continue;
           const distance = Math.abs(rect.left + rect.right - origin.left - origin.right);
           if (row < bestRow || distance < bestDistance) {
             next = button;
@@ -146,6 +156,7 @@ export class NativeEmotes {
             bestDistance = distance;
           }
         }
+        if (!next && direction > 0) next = this.muteButton;
       }
       next?.focus({ preventScroll: true });
       next?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -216,14 +227,18 @@ export class NativeEmotes {
         const art = this.menu.querySelector<HTMLElement>(
           `[data-emote="${kind}"] .emote-option-art`,
         )!;
-        renderNativeFrame(
+        const portrait = new Image();
+        portrait.alt = "";
+        portrait.onload = () => art.replaceChildren(portrait);
+        portrait.onerror = () => renderNativeFrame(
           art,
           emoteCell(data, kind),
           "display",
           0,
           {},
-          { path, viewBox: "-58 -73 116 95", prefix: `emote-option-${kind}` },
+          { path, viewBox: "-58 -58 116 116", prefix: `emote-option-${kind}` },
         );
+        portrait.src = `${path}/king-${kind}.webp`;
         art.setAttribute("aria-hidden", "true");
       }
       const panel = this.menu.querySelector<HTMLElement>(".emote-panel-art")!;
@@ -342,12 +357,14 @@ export class NativeEmotes {
         backgroundPosition: rewardFrame(clip.frames, Math.min(index, clip.frames - 1)),
         easing: "steps(1, end)",
       }));
+      target.style.cssText = rewardAnimation(name);
       const animation = target.animate(frames, 1000 * clip.frames / clip.fps);
       const stopSound = this.muted ? undefined : this.onCue(clip.file, 0.65);
       button.textContent = "Stop";
       this.cancelPreview = () => {
         animation.onfinish = null;
         animation.cancel();
+        target.style.cssText = rewardEmotePreview(name);
         stopSound?.();
         button.textContent = "Replay";
       };
@@ -369,7 +386,9 @@ export class NativeEmotes {
       button.type = "button";
       button.dataset.reward = String(clip.at);
       button.setAttribute("aria-label", "Send " + name);
-      button.style.cssText = rewardEmotePreview(name);
+      const portrait = document.createElement("span");
+      portrait.style.cssText = rewardEmotePreview(name);
+      button.append(portrait);
       button.disabled = !!this.reactionsDisabled;
       button.onclick = () => this.send(name);
       this.rewardButtons.push(button);
@@ -418,7 +437,7 @@ export class NativeEmotes {
       bubble.className = "reward-reaction " + team;
       bubble.setAttribute("role", "img");
       bubble.setAttribute("aria-label", team === "blue" ? kind : "Opponent: " + kind);
-      bubble.style.cssText = rewardEmotePreview(kind);
+      bubble.style.cssText = rewardAnimation(kind);
       this.host.append(bubble);
       this.rewards[team] = { ...clip, elapsed: 0, frame: -1, bubble };
       this.updateReward(team, 0);

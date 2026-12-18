@@ -30,10 +30,11 @@ test("road emotes can be played before claiming and sent from battle after reloa
     const art = page.locator(".emote-preview .road-emote");
     const play = page.locator("#emote-preview-play");
     await expect(play).toHaveText("Play");
-    await expect(art).toHaveCSS("background-image", new RegExp(clip.file));
+    await expect(art).toHaveCSS("background-image", new RegExp(clip.file + "-thumb.webp"));
     expect(await art.evaluate(el => el.getAnimations().length)).toBe(0);
     await play.click();
     await expect(play).toHaveText("Stop");
+    await expect(art).toHaveCSS("background-image", new RegExp(clip.file + ".webp"));
     const animation = await art.evaluate(el => {
       const effect = el.getAnimations()[0].effect as KeyframeEffect;
       return { duration: effect.getTiming().duration, frames: effect.getKeyframes().length };
@@ -42,6 +43,7 @@ test("road emotes can be played before claiming and sent from battle after reloa
     expect(animation.frames).toBe(clip.frames + 1);
     await play.click();
     await expect(play).toHaveText("Replay");
+    await expect(art).toHaveCSS("background-image", new RegExp(clip.file + "-thumb.webp"));
     await page.keyboard.press("Escape");
     await expect(preview).toBeFocused();
     expect(await save()).toBe(before);

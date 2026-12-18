@@ -19,8 +19,9 @@ starters = {
 }
 
 
-def thumbnail(pack, library, clip, block):
-    layers = sc["animation"](pack.read(library), 0, 0, None, still={clip})[clip]
+def thumbnail(pack, library, clip, block, tick=0):
+    layers = sc["animation"](pack.read(library), 0, 0, None, still={clip},
+                             still_frames={"portrait": (clip, tick)})["portrait"]
     sheets = sorted({shape["sheet"] for shape, _, _ in layers})
     parts = [(dict(shape, sheet=sheets.index(shape["sheet"])), matrix, color)
              for shape, matrix, color in layers]
@@ -65,6 +66,7 @@ def extract(pack):
         files[f"public/assets/ui/emotes/{key}.webp"]=subprocess.run(
             ["node","scripts/render-apk-icon.mjs"],cwd=ROOT,input=payload,
             stdout=subprocess.PIPE,check=True).stdout
+        files[f"public/assets/ui/emotes/{key}-thumb.webp"] = thumbnail(pack, file, name, 8, 36)
         files[f"public/assets/audio/{key}.ogg"]=pack.read(row["SfxFile"])
         meta[label]=dict(at=milestone,file=key,frames=len(frames),fps=fps)
     require(owned == set(starters), "Missing starter emote")

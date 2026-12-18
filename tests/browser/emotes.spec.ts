@@ -90,7 +90,11 @@ test("native emotes preserve both bubbles, four expressions, manual frames and r
     fullPage: true,
   });
   await page.getByRole("button", { name: "King emotes", exact: true }).click();
-  await expect(page.locator("[data-emote] svg")).toHaveCount(4);
+  const portraits = page.locator("[data-emote] img");
+  await expect(portraits).toHaveCount(4);
+  expect(await portraits.evaluateAll(images => images.every(img =>
+    img instanceof HTMLImageElement && img.naturalWidth === 160 &&
+    img.src.endsWith("/king-" + img.closest("button")!.dataset.emote + ".webp")))).toBe(true);
   await expect(page.locator("[data-quick-chat] svg text")).toHaveCount(6);
   await page.screenshot({
     path: `test-results/${info.project.name}-native-emote-selector.png`,
@@ -388,6 +392,17 @@ test("battle emotes have touch controls, cooldown, mute persistence and lifecycl
     .poll(async () => (await state(page))?.emotes.muted, { timeout: 30000 })
     .toBe(true);
 });
+test("a missing King portrait falls back without disabling the other reactions", async ({ page }) => {
+  await page.route("**/assets/ui/emotes/king-cry.webp", route => route.abort());
+  await page.goto("/tests/fixtures/emotes.html");
+  await page.locator("#toggle").click();
+  const cry = page.locator('[data-emote="cry"]');
+  await expect(cry.locator("svg")).toBeVisible();
+  await expect(page.locator("[data-emote] img")).toHaveCount(3);
+  await cry.click();
+  await expect(page.locator(".native-emote-bubble.blue")).toHaveAttribute("data-kind", "cry");
+});
+
 test("missing native emote assets retain working text reactions", async ({
   page,
 }) => {
@@ -520,6 +535,7 @@ test("earned reactions stay tappable across rotation and keyboard navigation fol
   await page.setViewportSize({width:320,height:568});
   await toggle.press("Enter");
   await expect(page.locator('[data-emote="laugh"]')).toBeFocused();
+  await expect(page.locator('[data-reward="2200"] span')).toHaveCSS("background-image", /road-2200-thumb\.webp/);
   await page.keyboard.press("ArrowDown");
   await expect(page.locator('[data-reward="2200"]')).toBeFocused();
   await page.keyboard.press("ArrowRight");
@@ -547,6 +563,13 @@ test("earned reactions stay tappable across rotation and keyboard navigation fol
   await page.keyboard.press("Escape");
   await toggle.click();
   await expect.poll(() => panel.evaluate(el => el.scrollTop)).toBe(0);
+  await mute.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(mute).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  const last = page.locator("[data-quick-chat]:focus");
+  await expect(last).toHaveAttribute("data-quick-chat", /^(good-game|oops)$/);
+  await expect(last).toBeInViewport({ ratio: 1 });
 });
 
 test("dismissing the picker on a legal tile keeps the selected card until the next tap", async ({page}, info) => {
