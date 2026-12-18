@@ -733,6 +733,7 @@ export function shopOffers(p: Profile, day = shopDay()) {
       day,
       label: crystals ? label + " → " + crystals + " Crystals" : label,
       banked,
+      crystals,
       // A changed payout (max-level copies or a full wallet) needs a new quote.
       token: [day, arena, o.slot, o.kind, o.card, o.count, o.gold, o.gems, crystals, banked].join("-"),
       sold: !!saved &&

@@ -982,17 +982,22 @@ const milestone = $(".next-arena");
 const wallet = $("#open-road");
 wallet.onclick = () => showRoad();
 
-function spend(action: InventoryAction) {
+function applyInventoryAction(action: InventoryAction) {
   const receipt = updateInventory(profile, action);
   applyProfilePreferences();
   refreshProfile();
   if (receipt) audio.play("gold_chest_open_01");
-  return (
-    receipt ??
-    (storageAvailable
-      ? "Progress changed. Check the updated amounts."
-      : "Could not save. No purchase was made.")
-  );
+  return receipt;
+}
+
+function purchaseError() {
+  return storageAvailable
+    ? "Progress changed. Check the updated amounts."
+    : "Could not save. No purchase was made.";
+}
+
+function spend(action: InventoryAction) {
+  return applyInventoryAction(action) ?? purchaseError();
 }
 
 function collectionRewardReady() {
@@ -1129,7 +1134,7 @@ function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, cla
     <div class="road-actions">
     <button class="secondary-button" id="open-inventory">Card upgrades &amp; inventory${collectionRewardReady() ? " · Claim reward" : ""}</button>
     <button class="secondary-button" id="open-lessons">Training Camp · ${bag.lessonChests?.length ?? 0}/${lessons.length}</button>
-    <button class="secondary-button" id="open-shop">Daily shop</button>
+    <button class="secondary-button" id="open-shop">Daily Deals</button>
     <button class="secondary-button" id="hero-picker">Hero · ${profile.hero ? CARD_MAP[profile.hero].name : "None"}</button>
     <button class="secondary-button" id="evolution-picker">Evolution · ${profile.evolution ? CARD_MAP[profile.evolution].name : "None"}</button>
     <button class="secondary-button" id="tower-picker">Tower troop · ${towers[profile.towerTroop??"princess"].name}</button>
@@ -1405,40 +1410,45 @@ function crystalBalance(count = 0) {
 window.addEventListener("resize", () => {
   if (modalKey === "towers") document.querySelector(".tower-quote")?.scrollIntoView({block:"center"});
   if (modalKey !== "shop") return;
-  document.activeElement?.closest(".shop-offer.quoting")?.scrollIntoView({ block: "nearest" });
+  document.activeElement?.closest(".shop-offer:is(.quoting, .settled)")?.scrollIntoView({ block: "nearest" });
 });
 
-function showShop(receipt="", confirm="", opener = wallet) {
+function showShop(opener = wallet, receipt = "", purchasedSlot?: number) {
   const day = shopDay();
   const offers = shopOffers(profile, day);
   const gold = profile.gold;
   const gems = profile.inventory?.gems ?? emptyInventory().gems;
-  modal("Daily shop",`<section class="road-details shop-details">
+  const settled = offers.find(o => o.slot === purchasedSlot && o.sold);
+  modal("Daily Deals",`<section class="road-details shop-details">
     <div class="bag-balances"><b>${lobbyIcon("gold")}${fmt(gold)} gold</b><b>${lobbyIcon("gems")}${fmt(gems)} gems</b>${crystalBalance(profile.inventory?.crystals)}</div>
     <div class="shop-refresh">New offers in <b id="shop-countdown"></b> · Midnight UTC</div>
-    ${receipt ? `<p class="road-receipt" role="status">${esc(receipt)}</p>` : ""}
+    ${receipt && !settled ? `<p class="road-receipt" tabindex="-1" role="status">${esc(receipt)}</p>` : ""}
     <div class="shop-grid">${offers.map(o => {
       const currency = o.gold ? "gold" : o.gems ? "gems" : null;
       const price = currency ? fmt(o.gold || o.gems) + " " + currency : "Free";
-      const pending = confirm === o.token && !o.sold;
       const remaining = o.gold ? gold - o.gold : gems - o.gems;
       const art = o.kind === "gold" || o.kind === "gems" ? lobbyIcon(o.kind)
         : `<img alt="" src="${o.card ? cardArt(o.card) : import.meta.env.BASE_URL + "assets/chests/" + chestArt("wooden") + ".png"}">`;
-      const detail = pending ? `After purchase · ${fmt(remaining)} ${currency}`
-        : !o.sold && remaining < 0 ? `Need ${fmt(-remaining)} more ${currency}`
+      const detail = !o.sold && remaining < 0 ? `Need ${fmt(-remaining)} more ${currency}`
         : o.slot === 6 ? "Epic Sunday" : o.card ? CARD_MAP[o.card].rarity : "";
-      return `<div class="shop-offer ${pending ? "quoting" : o.sold ? "sold" : currency ? "" : "gift"}">
+      const split = !o.sold && o.banked ? `${fmt(o.count - o.banked)} to wallet · ${fmt(o.banked)} to bank` : "";
+      const state = o === settled ? "settled" : o.sold ? "sold" : currency ? "" : "gift";
+      return `<div class="shop-offer ${state}">
         ${art}
-        <div id="offer-label-${o.slot}"><strong>${esc(o.label)}</strong>${detail ? `<small>${detail}</small>` : ""}</div>
-        <button class="${pending || !currency ? "primary" : "secondary"}-button" data-offer="${o.slot}" aria-describedby="offer-label-${o.slot}" ${o.sold || remaining < 0 ? "disabled" : ""}>${o.sold ? "Collected" : (pending ? "Confirm " : "") + price}</button>
-        ${pending ? '<button class="secondary-button" id="cancel-offer">Cancel purchase</button>' : ""}
+        <div id="offer-label-${o.slot}"><strong>${esc(o.label)}</strong>
+          ${detail ? `<small class="offer-detail">${detail}</small>` : ""}
+          ${split ? `<small>${split}</small>` : ""}
+          ${currency && !o.sold && remaining >= 0 ? `<small class="offer-balance">After purchase · ${fmt(remaining)} ${currency}</small>` : ""}
+        </div>
+        <button class="${currency ? "secondary" : "primary"}-button" data-offer="${o.slot}" aria-describedby="offer-label-${o.slot}" ${o.sold || remaining < 0 ? "disabled" : ""}>${o.sold ? currency ? "Purchased!" : "Collected!" : price}</button>
+        ${o === settled ? `<p class="road-receipt" tabindex="-1" role="status">${esc(receipt)}</p>` : ""}
       </div>`;
     }).join("")}</div>
     <small>One purchase per offer.</small>
     <button class="secondary-button" id="shop-back">Trophy Road</button>
   </section>`, "shop", false, opener);
   const countdown = $("#shop-countdown");
-  const renew = () => showShop("New daily offers are available.");
+  const renew = () => showShop(opener, "New daily offers are available.");
   const update = () => {
     if (!countdown.isConnected) return;
     const now = Date.now();
@@ -1451,29 +1461,72 @@ function showShop(receipt="", confirm="", opener = wallet) {
     const delay = interval === 60000 ? remaining % interval + 1 : remaining % interval || interval;
     shopTimer = window.setTimeout(update, delay);
   };
-  const focusOffer = (slot: number) => {
-    const button = document.querySelector<HTMLButtonElement>(`[data-offer="${slot}"]`);
-    if (!button || button.disabled) return;
-    button.closest(".shop-offer")!.scrollIntoView({ block: "nearest" });
-    button.focus({ preventScroll: true });
-  };
-  const cancel = document.getElementById("cancel-offer");
-  const pending = offers.find(o => o.token === confirm);
-  if (cancel && pending) cancel.onclick = () => {
-    showShop();
-    focusOffer(pending.slot);
-  };
-  $("#shop-back").onclick=()=>showRoad();
-  for(const o of offers) $(`[data-offer="${o.slot}"]`).onclick=()=>{
-    if (shopDay() !== day) return renew();
-    if ((o.gold || o.gems) && confirm !== o.token) {
-      showShop("", o.token);
-      focusOffer(o.slot);
-    } else {
+  const panel = $(".modal");
+  if (receipt) {
+    const status = $(".shop-details .road-receipt");
+    status.focus({ preventScroll: true });
+    (status.closest(".settled") ?? status).scrollIntoView({ block: "nearest" });
+  }
+  // Quote in place so opening a price never restarts the countdown or
+  // detaches the other offers, and Cancel can return to the same row.
+  let clearQuote: (() => void) | undefined;
+  $("#shop-back").onclick = () => showRoad();
+  for (const o of offers) {
+    const button = $<HTMLButtonElement>(`[data-offer="${o.slot}"]`);
+    const tile = button.closest<HTMLElement>(".shop-offer")!;
+    const price = button.textContent!;
+    button.onkeydown = event => {
+      if (event.key === "Enter" && event.repeat) event.preventDefault();
+    };
+    button.onclick = () => {
+      if (!button.isConnected || button.disabled) return;
+      if (shopDay() !== day) return renew();
+      if ((o.gold || o.gems) && !tile.classList.contains("quoting")) {
+        clearQuote?.();
+        const scroll = panel.scrollTop;
+        const viewport = modalViewport();
+        tile.classList.add("quoting");
+        button.className = "primary-button";
+        button.textContent = "Confirm " + price;
+        const cancel = document.createElement("button");
+        cancel.id = "cancel-offer";
+        cancel.className = "secondary-button";
+        cancel.textContent = "Cancel purchase";
+        cancel.setAttribute("data-dismiss-back", "");
+        tile.append(cancel);
+        clearQuote = () => {
+          cancel.remove();
+          tile.classList.remove("quoting");
+          button.className = "secondary-button";
+          button.textContent = price;
+          clearQuote = undefined;
+        };
+        cancel.onclick = () => {
+          clearQuote?.();
+          if (viewport === modalViewport()) panel.scrollTop = scroll;
+          button.focus({ preventScroll: true });
+          button.scrollIntoView({ block: "nearest" });
+        };
+        button.focus({ preventScroll: true });
+        tile.scrollIntoView({ block: "nearest" });
+        return;
+      }
       const quotedBalance = o.gold ? gold : o.gems ? gems : undefined;
-      showShop(spend({ type: "shop", token: o.token, quotedBalance }));
-    }
-  };
+      const result = applyInventoryAction({ type: "shop", token: o.token, quotedBalance });
+      if (!result) {
+        showShop(opener, purchaseError());
+        return;
+      }
+      const balance = o.gold ? `${fmt(profile.gold)} gold left`
+        : o.gems ? `${fmt(profile.inventory!.gems)} gems left`
+        : o.kind === "gold" ? `${fmt(profile.gold)} gold in wallet`
+        : o.kind === "gems" ? `${fmt(profile.inventory!.gems)} gems in wallet` : "";
+      const payout = o.banked ? `${fmt(o.count - o.banked)} to wallet · ${fmt(o.banked)} banked`
+        : o.crystals ? `${fmt(o.crystals)} Crystals received`
+        : o.kind === "chest" ? result : "";
+      showShop(opener, [payout, balance].filter(Boolean).join(" · ") || result, o.slot);
+    };
+  }
   update();
 }
 
@@ -7240,7 +7293,7 @@ document.querySelectorAll<HTMLButtonElement>("[data-nav]").forEach(
   (e) =>
     (e.onclick = () => {
       const nav = e.dataset.nav;
-      if (screen === "lobby" && nav === "shop") showShop("", "", e);
+      if (screen === "lobby" && nav === "shop") showShop(e);
       if (screen === "lobby" && nav === "upgrades") showInventory("", "", e);
       if (nav === "cards") showDeckBuilder(e);
       if (nav === "history") {

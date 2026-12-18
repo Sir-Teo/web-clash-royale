@@ -145,25 +145,34 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   padding: 6px 2px;
   font-size: 13px;
 }
-.shop-offer.quoting {
+.shop-offer:not(.quoting) .offer-balance,
+.shop-offer.quoting .offer-detail { display: none; }
+.shop-offer:is(.quoting, .settled) {
   grid-column: 1 / -1;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-rows: auto auto;
   border: 2px solid #ffce52;
   gap: 8px;
 }
-.shop-offer.quoting > :is(img, svg) {
+.shop-offer:is(.quoting, .settled) > :is(img, svg) {
   grid-column: 1 / -1;
   grid-row: 1;
   justify-self: start;
 }
-.shop-offer.quoting > div {
+.shop-offer:is(.quoting, .settled) > div {
   grid-column: 1 / -1;
   grid-row: 1;
   padding-left: 62px;
   text-align: left;
 }
-.shop-offer.quoting small { font-size: 14px; margin-top: 3px; }
+.shop-offer.quoting .offer-balance { font-size: 14px; margin-top: 3px; color: #ffe08e; }
+.shop-offer.settled { border-color: #59dca9; grid-template-columns: auto minmax(0, 1fr); }
+.shop-offer.settled .road-receipt { margin: 0; padding: 7px; text-align: left; }
+.shop-offer.settled button:disabled { padding-inline: 6px; opacity: 1; background: transparent; box-shadow: none; border: none; color: #81ffd2; }
+@media (max-width: 380px) {
+  .shop-offer:is(.quoting, .settled) { font-size: 13px; gap: 5px; }
+  .shop-offer.settled button { font-size: 12px; }
+}
 
 [data-view="inventory"] .bag-balances b {
   font-size: 13px;

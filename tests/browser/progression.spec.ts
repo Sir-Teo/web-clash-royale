@@ -701,3 +701,87 @@ test("upgrade filters combine with search and update after spending a shared Wil
   await expect(visible).toHaveCount(124);
   await expect(page.locator('[data-upgrade="knight"]')).toContainText("0/4 copies");
 });
+
+test("Daily Deals keeps quotes in place and explains gold overflow before and after payment", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 300 });
+  const key = "browser-royale.profile.v1";
+  await page.addInitScript(key => localStorage.setItem(key, JSON.stringify({
+    version: 1, seenTutorial: true, music: false, sound: false,
+    gold: 4999990, best: 4900, trophies: 4900,
+  })), key);
+  await page.goto("/");
+  const shop = page.locator('[data-nav="shop"]');
+  await shop.click();
+  const offer = page.locator('[data-offer="5"]');
+  const panel = page.locator('[data-view="shop"]');
+  const other = await page.locator('[data-offer="1"]').elementHandle();
+  const clock = await page.locator("#shop-countdown").elementHandle();
+  await offer.scrollIntoViewIfNeeded();
+  const top = await panel.evaluate(el => el.scrollTop);
+  const before = await page.evaluate(key => localStorage.getItem(key), key);
+  await offer.focus();
+  await page.keyboard.down("Enter");
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  const quote = page.locator(".shop-offer.quoting");
+  await expect(quote).toContainText("10 to wallet · 590 to bank");
+  await expect(quote).toContainText("After purchase · 80 gems");
+  await expect(quote).toBeInViewport({ratio:1});
+  await page.keyboard.press("Escape");
+  await expect(offer).toBeFocused();
+  await expect(page.locator("#cancel-offer")).toHaveCount(0);
+  expect(await panel.evaluate(el => el.scrollTop)).toBeCloseTo(top, 0);
+  expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(before);
+  await offer.click();
+  expect(await other!.evaluate(el => el.isConnected)).toBe(true);
+  expect(await clock!.evaluate(el => el.isConnected)).toBe(true);
+  await offer.click();
+  await expect(offer).toBeDisabled();
+  const receipt = page.locator(".shop-offer .road-receipt");
+  await expect(receipt).toBeFocused();
+  await expect(receipt).toContainText("10 to wallet · 590 banked · 80 gems left");
+  await page.setViewportSize({width:568,height:320});
+  await expect(page.locator(".shop-offer.settled")).toBeInViewport({ratio:1});
+  await expect(receipt).toBeInViewport({ratio:1});
+  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), key);
+  expect(saved).toMatchObject({gold:5000000,inventory:{bank:590,gems:80}});
+  await page.keyboard.press("Escape");
+  await expect(shop).toBeFocused();
+});
+
+test("a stale gold payout returns to the revised deal without charging gems", async ({page}) => {
+  const key = "browser-royale.profile.v1";
+  await page.setViewportSize({width:320,height:568});
+  await page.addInitScript(key => { if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({
+    version: 1, seenTutorial: true, music: false, sound: false,
+    gold: 5000000, best: 4900, trophies: 4900,
+  })); }, key);
+  await page.goto("/");
+  await page.locator('[data-nav="shop"]').click();
+  const offer = page.locator('[data-offer="5"]');
+  await offer.click();
+  await expect(page.locator(".quoting")).toContainText("600 to bank");
+  const other = await page.context().newPage();
+  await other.goto("/");
+  await other.locator('[data-nav="shop"]').click();
+  const card = other.locator('[data-offer="3"]');
+  const cost = parseInt((await card.innerText()).replaceAll(",", ""), 10);
+  expect(cost).toBeGreaterThanOrEqual(600);
+  await card.click();
+  await card.click();
+  await expect(card).toBeDisabled();
+  await other.close();
+  await offer.click();
+  const message = page.locator(".shop-details .road-receipt");
+  await expect(message).toBeFocused();
+  await expect(message).toContainText("Progress changed");
+  await expect(page.locator(".settled, .quoting")).toHaveCount(0);
+  await expect(offer).toHaveText("20 gems");
+  await expect(page.locator(".shop-details .bag-balances")).toContainText("100 gems");
+  await expect(offer.locator("..")).not.toContainText("to bank");
+  await offer.click();
+  await expect(offer).toHaveText("Confirm 20 gems");
+  await offer.click();
+  await expect(offer).toBeDisabled();
+  await expect(message).toContainText("80 gems left");
+});
