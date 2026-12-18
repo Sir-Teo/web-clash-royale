@@ -2,7 +2,7 @@ import { beforeEach, it, expect, vi } from "vitest";
 import { Battle } from "../src/game/engine";
 import { CARDS } from "../src/game/cards";
 import {
-  inventory,
+  inventory, shopOffers,
   milestones,
   claimMilestone,
   validInventory,
@@ -203,7 +203,6 @@ it("resolves every reachable collection track drop, including fixed chest arenas
 });
 
 it("deals all 30 daily gifts with arena stacks, Sunday epics and five legendary offers", async () => {
-  const { shopOffers } = await import("../src/game/collection");
   const p = loadProfile();
   for (const best of [0, 14000]) {
     p.best = best;
@@ -221,8 +220,46 @@ it("deals all 30 daily gifts with arena stacks, Sunday epics and five legendary 
     }
   }
 });
+it("applies each trophy breakpoint once to paid Epics without changing Sunday gifts", () => {
+  const p = loadProfile();
+  for (const [threshold, increase] of [[4000, 2], [4300, 1], [4900, 1]]) {
+    for (let day = 0; day < 30; day++) {
+      p.best = threshold - 1;
+      const before = shopOffers(p, day);
+      p.best = threshold;
+      const after = shopOffers(p, day);
+      const original = before.find(o => o.slot === 3)!;
+      const epic = after.find(o => o.slot === 3)!;
+      expect(epic.card).toBe(original.card);
+      expect(epic.count).toBe(original.count + increase);
+      expect(epic.gold).toBe(epic.count * 200);
+      expect(after.filter(o => o.slot !== 3)).toEqual(before.filter(o => o.slot !== 3));
+    }
+  }
+});
+
+it("rejects expired Epic amounts within an arena and converts the full purchased stack", () => {
+  const p = loadProfile();
+  p.best = 4899;
+  p.gold = 10000;
+  const old = shopOffers(p).find(o => o.slot === 3)!;
+  p.best = 4900;
+  saveProfile(p);
+  expect(updateInventory(p, { type: "shop", token: old.token })).toBeNull();
+  const offer = shopOffers(p).find(o => o.slot === 3)!;
+  expect([5, 7, 9]).toContain(offer.count);
+  inventory(p).levels[offer.card!] = table.upgrades.Epic.steps.length;
+  saveProfile(p);
+  const converted = shopOffers(p).find(o => o.slot === 3)!;
+  expect(updateInventory(p, { type: "shop", token: converted.token })).toBe(converted.label);
+  const saved = loadProfile();
+  expect(saved.gold).toBe(10000 - offer.count * 200);
+  expect(saved.inventory?.crystals).toBe(offer.count * 60);
+  expect(shopOffers(saved).find(o => o.slot === 3)?.sold).toBe(true);
+});
+
 it("rechecks the shop day, price, balance and slot before saving", async () => {
-  const { shopOffers, shopDay } = await import("../src/game/collection");
+  const { shopDay } = await import("../src/game/collection");
   const p = loadProfile();
   p.gold = 0;
   saveProfile(p);
@@ -382,7 +419,6 @@ it("converts only max-level drops at each package rarity rate, including towers"
 });
 
 it("rejects an old shop quote if the card reached max level in another tab", async()=>{
-  const { shopOffers } = await import("../src/game/collection");
   const p=loadProfile();
   p.gold=100000;
   const before=shopOffers(p).find(o=>o.slot===2)!;

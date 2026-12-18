@@ -21,6 +21,10 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 | Battlefields | Solo play uses the current ladder field or Training Camp. All 33 field IDs survive replay file export and import. Reversing the view keeps collector towers on the recorded owner’s side. | Scenery is static. Ten layouts reference unresolved decorative clips. Older recordings without a field ID use Goblin Stadium or Training Camp. Private 1v1 uses Goblin Stadium. |
 | Modes | Local solo, practice, replays, private 1v1 (protocol 72), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
 
+### Daily shop quantities
+
+The collection importer reads `Epic_Stack_Offset_By_Trophies` from `shop_cycle.csv`. Paid Epic stacks gain two copies at 4,000 trophies, three at 4,300 and four at 4,900. The local shop applies the highest reached offset once to the selected arena stack and uses the resulting quantity for the price, receipt and Crystal conversion. Using peak trophies and adding the offset to the paid stack are inferred. Epic Sunday uses the separate gift table. The package provides 90 account levels in `exp_levels.csv`, but the upgrade rows in `rarities.csv` give zero `UpgradeExp`. Prestige awards remain separate from account XP.
+
 ### Chest contents
 
 The [collection importer](../scripts/import-apk-collection.py) reads distinct card counts, fixed Wild Cards, arena Wild Card rates and per-chest opt-outs. Cycle chests use the arena saved when earned. The local draw samples unlocked cards without replacement and reserves space for any remaining common copies. From arena 4 onward eligible stacks have a 5% Wild Card roll for Common through Legendary. Crown Chests disable that roll. The 4,150-trophy reward reserves 64 Common, 18 Rare, six Epic and one Legendary Wild Card. Counting those 89 toward the 350 total and rolling a whole stack at a time are inferred. Server roll order, Wild Card limits and overflow conversion await comparison.

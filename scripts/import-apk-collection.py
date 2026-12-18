@@ -164,7 +164,11 @@ def extract(pack):
         return cycle[key][0][0]
     free = {k:first("Cycle_Free_"+k) for k in ("Gold","Chest","Gems","Common_Stacks","Rare_Stacks")}
     require(sum(free.values())==first("Cycle_Duration"), "Incomplete free rotation")
-    shop = dict(free=free, legendary=first("Cycle_Legendary"),
+    offsets = cycle["Epic_Stack_Offset_By_Trophies"]
+    require(offsets[0] == [0, 0] and all(len(pair) == 2 for pair in offsets)
+            and all(a[0] < b[0] for a, b in zip(offsets, offsets[1:])),
+            "Unexpected Epic stack breakpoints")
+    shop = dict(free=free, legendary=first("Cycle_Legendary"), epicOffsets=offsets,
                 prices={k:first(k+"_Cost") for k in ("Common","Rare","Epic","Legendary")},
                 arenas=[{key:cycle[key][i] for key in
                          ("Common_Stack_Size","Rare_Stack_Size","Epic_Stack_Size","Epic_Sunday_Stack_Size",

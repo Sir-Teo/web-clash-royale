@@ -607,8 +607,15 @@ const rotation = Object.entries(data.shop.free).flatMap(([key, n]) =>
 export function shopOffers(p: Profile, day = shopDay()) {
   const cycle = day % rotation.length,
     free = rotation[(cycle * 7) % rotation.length];
-  const arena = arenaAt(Math.max(p.best, p.trophies)).number;
+  const trophies = Math.max(p.best, p.trophies);
+  const arena = arenaAt(trophies).number;
   const config = data.shop.arenas[arena];
+  // Use the highest reached breakpoint once. Sunday gifts have a separate table.
+  let epicOffset = 0;
+  for (const [threshold, offset] of data.shop.epicOffsets) {
+    if (trophies < threshold) break;
+    epicOffset = offset;
+  }
   const roll = roller(Math.imul(day + 1, 2654435761));
   const offers: Offer[] = [];
   const add = (
@@ -650,7 +657,8 @@ export function shopOffers(p: Profile, day = shopDay()) {
     ["Common", "Rare", "Epic"] as const
   ).entries()) {
     const sizes = config[`${rarity}_Stack_Size`];
-    stack(index + 1, rarity, sizes[roll(sizes.length)]);
+    const count = sizes[roll(sizes.length)] + (rarity === "Epic" ? epicOffset : 0);
+    stack(index + 1, rarity, count);
   }
   if (cycle % (rotation.length / data.shop.legendary) === 0)
     stack(4, "Legendary", 1);
