@@ -14,7 +14,7 @@ import {updateInventory,type InventoryAction} from "./game/profile";
 import {
   arenaAt,
   arenas,
-  chestArt,
+  chestArt, chestGoldRange, unlockSeconds,
   chestName,
   chestTitle,
   chestSpeedUp, nextChestPriceChange, type ChestQuote,
@@ -2825,15 +2825,24 @@ function showChestTimer(index: number, opener: HTMLElement, refreshed = false) {
   const readyAt = slot.readyAt;
   const name = chestName(slot);
   const balance = profile.inventory?.gems ?? emptyInventory().gems;
+  const duration = unlockSeconds(slot);
+  const [low, high] = chestGoldRange(slot);
+  const gold = low === high ? fmt(low) : fmt(low) + "–" + fmt(high);
+  const cards = victoryCardInfo(name, slot.arena)?.count;
   modal(chestTitle(name), `<section class="road-details">
     <div class="upgrade-card-heading"><img src="${import.meta.env.BASE_URL}assets/chests/${chestArt(name)}.png" alt="">
-      <h3 id="chest-countdown"></h3></div>
+      <div class="chest-unlock-info">
+        <small>Arena ${slot.arena} · <span>${gold} gold</span>${cards ? ` · <span>${fmt(cards)} cards</span>` : ""}</small>
+        <h3 id="chest-countdown"></h3>
+        <progress aria-label="Chest unlock progress" max="${duration}"></progress>
+      </div></div>
     <p id="chest-price" role="status"></p>
     <button id="finish-chest" aria-describedby="chest-price" class="primary-button"></button>
     <button id="wait-chest" class="secondary-button">Keep unlocking</button>
     </section>`, "chest-timer", false, opener);
   const finish = $<HTMLButtonElement>("#finish-chest");
   const countdown = $("#chest-countdown");
+  const progress = $<HTMLProgressElement>(".chest-unlock-info progress");
   const priceLabel = $("#chest-price");
   let price = chestSpeedUp(slot)!;
   finish.onclick = () => {
@@ -2845,6 +2854,7 @@ function showChestTimer(index: number, opener: HTMLElement, refreshed = false) {
     if (!finish.isConnected) return;
     price = chestSpeedUp(slot)!;
     const remaining = balance - price.gems;
+    progress.value = Math.max(0, duration - price.seconds);
     setText(countdown, price.seconds ? unlockClock(price.seconds) + " left" : "Ready to open");
     setText(priceLabel, !price.gems ? "No gems needed." : remaining < 0
       ? `You have ${fmt(balance)} gems. You need ${fmt(-remaining)} more to open now.`

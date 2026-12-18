@@ -872,10 +872,18 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
 
 [data-view="chest-timer"] .upgrade-card-heading { justify-content: center; }
 [data-view="chest-timer"] #chest-price { text-align: center; }
+.chest-unlock-info { display: grid; gap: 5px; min-width: 0; }
+.chest-unlock-info small { color: #bfdfff; font-size: 13px; line-height: 1.4; text-wrap: balance; }
+.chest-unlock-info span { white-space: nowrap; }
+.chest-unlock-info h3 { font-variant-numeric: tabular-nums; margin: 0; }
+.chest-unlock-info progress { width: 100%; height: 10px; accent-color: #82e451; }
 @media (max-height: 370px) {
   [data-view="chest-timer"].modal { padding: 6px 12px 10px; }
   [data-view="chest-timer"] .modal-heading { margin-bottom: 4px; }
-  [data-view="chest-timer"] .road-details { gap: 7px; }
+  [data-view="chest-timer"] .road-details { gap: 6px; }
+  .chest-unlock-info { gap: 2px; }
+  .chest-unlock-info small { font-size: 11px; }
+  .chest-unlock-info h3 { font-size: 16px; }
   [data-view="chest-timer"] .upgrade-card-heading img { width: 36px; }
   [data-view="chest-timer"] #chest-price { font-size: 14px; }
 }

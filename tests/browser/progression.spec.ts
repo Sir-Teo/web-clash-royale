@@ -846,14 +846,40 @@ test("an open chest timer updates the price and enables free opening", async ({p
   await page.goto("/");
   await page.locator('[data-chest="0"]').click();
   const finish = page.locator("#finish-chest");
+  const progress = page.locator(".chest-unlock-info progress");
+  await expect(page.locator(".chest-unlock-info")).toContainText("Arena 1 · 480 gold · 32 cards");
+  await expect(progress).toHaveAttribute("max", "86400");
+  const elapsed = await progress.evaluate(el => (el as HTMLProgressElement).value);
   await expect(finish).toHaveText("Open now · 8 gems");
   await expect(finish).toBeDisabled();
   await page.clock.fastForward(31000);
   await expect(finish).toHaveText("Open now · 7 gems");
+  expect(await progress.evaluate(el => (el as HTMLProgressElement).value)).toBeGreaterThan(elapsed);
   await page.clock.fastForward(4200000);
   await expect(finish).toHaveText("Open free");
+  await expect(progress).toHaveJSProperty("value", 86400);
   await expect(page.locator("#chest-price")).toHaveText("No gems needed.");
   await finish.click();
   await page.locator("#claim-done").click();
   await expect(page.locator("#chest-title")).toBeFocused();
+});
+
+test("chest timer uses the earned arena and keeps both choices visible on short screens", async ({page}) => {
+  await page.setViewportSize({width:320,height:300});
+  await page.addInitScript(inventory => {
+    localStorage.setItem("browser-royale.profile.v1", JSON.stringify({
+      version:1, seenTutorial:true, music:false, sound:false, inventory,
+      trophies:0, chests:[{index:7,arena:32,roll:5,readyAt:Date.now()+86300000}],
+    }));
+  }, {...emptyInventory(), gems:0});
+  await page.goto("/");
+  await page.locator('[data-chest="0"]').click();
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator(".chest-unlock-info")).toContainText("Arena 32 · 3,300 gold · 220 cards");
+  await expect(page.locator("#finish-chest")).toBeDisabled();
+  for (const [width,height] of [[320,300],[568,320],[320,568]]) {
+    await page.setViewportSize({width,height});
+    for (const selector of [".chest-unlock-info", "#finish-chest", "#wait-chest"])
+      await expect(page.locator(selector)).toBeInViewport({ratio:1});
+  }
 });

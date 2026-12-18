@@ -127,7 +127,7 @@ export function chestGold(slot: Chest) {
   return minimum + (slot.roll % (maximum - minimum + 1));
 }
 
-function chestGoldRange(slot: Exclude<Chest, string>) {
+export function chestGoldRange(slot: Exclude<Chest, string>) {
   const arena = arenas[slot.arena - 1];
   const reward = tables.chests[source(slot.index)];
   // Tower chest gold is a single roll over the arena's support range.
