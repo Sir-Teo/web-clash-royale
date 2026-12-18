@@ -8,7 +8,7 @@ import { lightningDamage } from "../game/strike-spells";
 import { tornadoRules } from "../game/tornado-clock";
 import { poisonRules } from "../game/poison-clock";
 import { logTowerDamage } from "../game/log-roll";
-import { isExtraSpell } from "../game/extra-spells";
+import { fields, isExtraSpell } from "../game/extra-spells";
 import bottle from "../game/apk-rage-settings.json" with { type: "json" };
 import { directShot } from "../game/direct-spells";
 import { heroStats as stats, isHero, type Hero } from "../game/heroes";
@@ -134,7 +134,10 @@ export function collectionStats(id: CardId, level: number, hero: boolean): Value
     const profile = id === "tornado" ? tornadoRules : poisonRules;
     rows.push(["Damage per hit", profile.damage], ["Tower damage per hit", profile.towerDamage]);
   } else if (id === "void") {
-    rows.push(["One target",696],["2–4 targets",307],["5+ targets",153]);
+    fields.void.tiers.forEach((tier,i)=>{
+      const group = ["One target","2–4 targets","5+ targets"][i];
+      rows.push([group,tier.BaseDamage],[group+" · Tower",tier.TowerDamage]);
+    });
   } else if (id === "goblin-gang") {
     body("goblins", "Goblin · ");
     body("spear-goblins", "Spear Goblin · ");
@@ -150,6 +153,12 @@ export function collectionStats(id: CardId, level: number, hero: boolean): Value
   else if (CARD_MAP[id].kind !== "spell") body(id === "minion-horde" ? "minions" : id);
   if (id === "royal-delivery") body("royal-recruits","Recruit · ");
   if (isExtraSpell(id) && id !== "void") rows.push(["Damage per hit", CARD_MAP[id].damage]);
+  if (id==="earthquake") rows.push(["Building damage per hit",fields.quake.BuildingDamage],["Tower damage per hit",fields.quake.TowerDamage]);
+  if (id==="goblin-curse") {
+    rows.push(["Tower damage per hit",fields.curse.TowerDamage]);
+    body("goblins","Goblin · ");
+  }
+  if (id==="vines") rows.push(["Tower damage per hit",fields.vines.TowerDamage]);
   if (hero && isHero(id)) rows.push(...heroAmounts(id));
   return rows.filter(([, amount]) => amount > 0)
     .map(([label, amount]) => [label, levelAmount(id, level, amount)]);

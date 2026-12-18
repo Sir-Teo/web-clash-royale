@@ -249,7 +249,7 @@ it("Rune Giant enchants two allies for every third attack until it falls", () =>
   expect(allies.every((e) => e.runeSource === undefined)).toBe(true);
 });
 
-it("Vines grounds three different flying troops on successive pulses, then releases them", () => {
+it.each([false,true])("Vines selects three flyers and releases surviving targets (reinforced %s)", (reinforced) => {
   const b = new Battle({ ai: false, seed: 7 });
   for (const [team, card] of [
     ["red", "minion-horde"],
@@ -260,8 +260,11 @@ it("Vines grounds three different flying troops on successive pulses, then relea
   }
   const units = b.entities.filter((e) => e.team === "red" && e.air);
   expect(units).toHaveLength(6);
-  for (const unit of units) unit.speed = 0;
-  const grounded = () => units.filter((e) => !e.air);
+  for (const unit of units) {
+    unit.speed = 0;
+    if (reinforced) unit.hp = unit.maxHp = 600;
+  }
+  const grounded = () => units.filter((e) => !e.air && e.hp > 0);
   for (let i = 1; i <= 104; i++) {
     b.step();
     if (i === 28) expect(grounded()).toHaveLength(1);
@@ -269,4 +272,7 @@ it("Vines grounds three different flying troops on successive pulses, then relea
     if (i === 43) expect(grounded()).toHaveLength(3);
   }
   expect(grounded()).toHaveLength(0);
+  expect(units.filter(e=>e.hp<=0)).toHaveLength(reinforced ? 0 : 3);
+  expect(units.filter(e=>e.hp===e.maxHp)).toHaveLength(3);
+  if (reinforced) expect(units.filter(e=>e.hp===600-306 && e.air)).toHaveLength(3);
 });

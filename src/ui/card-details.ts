@@ -1,4 +1,6 @@
-import { durations, isExtraSpell, pulses } from "../game/extra-spells";
+import interactions from "../game/apk-interactions.json" with {type:"json"};
+import { heroStats } from "../game/heroes";
+import { durations, fields, fieldPulses, isExtraSpell, pulses } from "../game/extra-spells";
 import wizards from "../game/apk-wizard-settings.json" with { type: "json" };
 import { specialAttacks } from "../game/special-attacks";
 import squad from "../game/apk-musketeers-settings.json" with { type: "json" };
@@ -12,7 +14,7 @@ import { poisonTickDamage } from "../game/poison-damage";
 import { collectorProfile, summonProfile, summonCycle } from "../game/summon-clock";
 import { deathBombFor, deathEffects } from "../game/death-effects";
 import { canJumpRiver, riverJump } from "../game/river";
-import { RIVER_JUMP_RULES, CURRENT_RULES, SQUAD_RULES, RAGE_RULES, DIRECT_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES, WIZARD_RULES, MIRROR_RULES } from "../game/match-pacing";
+import { ROLL_RULES, FIELD_RULES, INTERACTION_RULES, RIVER_JUMP_RULES, CURRENT_RULES, SQUAD_RULES, RAGE_RULES, DIRECT_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES, WIZARD_RULES, MIRROR_RULES } from "../game/match-pacing";
 import { cardsForRules, type Card, type CardId } from "../game/cards";
 import {
   attackWindup,
@@ -430,12 +432,55 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
         : "Damage lingers briefly after leaving the cloud. Buried Tesla blocks new Poison applications.",
     };
   }
+  if (id==="barbarian-barrel" && version>=ROLL_RULES) {
+    const {barrel,barrelLaunch}=heroStats;
+    return {stats:[
+      stat("Damage",c.damage,"swords"),
+      stat("Launch distance",tiles(barrelLaunch.distance/1000),"scan"),
+      stat("Rolling range",tiles(barrel.ProjectileRange/1000),"scan"),
+      stat("Width",tiles(2*barrel.ProjectileRadius/1000),"scan"),
+      stat("Deploy time",seconds(barrel.SpawnCharacterDeployTime/1000),"timer"),
+      targets,cost,
+    ],note:"A protected Monk can turn the rolling barrel back toward you."};
+  }
+  if (version>=FIELD_RULES && id==="void") {
+    return {stats:[
+      ...fields.void.tiers.map((tier,i)=>stat(["One target","2–4 targets","5+ targets"][i],
+        tier.BaseDamage+" / "+tier.TowerDamage,"swords")),
+      stat("Strikes",fieldPulses.void.length,"swords"),
+      stat("First strike",seconds(fields.void.first/1000),"timer"),
+      stat("Strike interval",seconds(fields.void.period/1000),"timer"),
+      stat("Duration",seconds(fields.void.life/1000),"timer"),radius,targets,cost,
+    ],note:"Each pair shows damage per strike to troops or buildings, then Crown Towers. Targets are counted again on every strike."};
+  }
+  if (version>=FIELD_RULES && id==="vines") {
+    const v=fields.vines;
+    return {stats:[
+      stat("Damage per hit",v.BaseDamage,"swords"),stat("Crown Tower damage per hit",v.TowerDamage,"swords"),
+      stat("Maximum targets",fieldPulses.vines.length,"scan"),
+      stat("Hits per target",v.duration/v.tick,"swords"),
+      stat("First snare",seconds(v.first/1000),"timer"),
+      stat("Snare duration",seconds(v.duration/1000),"timer"),
+      radius,targets,cost,
+    ],note:"Each snare follows its target after the casting area disappears."};
+  }
+  if (version>=FIELD_RULES && (id==="earthquake" || id==="goblin-curse")) {
+    const effect=id==="earthquake"?fields.quake:fields.curse;
+    return {stats:[
+      stat("Damage per hit",effect.BaseDamage,"swords"),
+      ...(id==="earthquake"?[stat("Building damage per hit",fields.quake.BuildingDamage,"swords")]:[]),
+      stat("Crown Tower damage per hit",effect.TowerDamage,"swords"),
+      stat("Movement slow",-effect.slow+"%","timer"),
+      stat("Hit interval",seconds(effect.tick/1000),"timer"),
+      stat("Duration",seconds(effect.life/1000),"timer"),radius,targets,cost,
+    ]};
+  }
   if (isExtraSpell(id)) {
     return { stats: [
       stat(id === "void" ? "Maximum damage per strike" : "Damage per hit", c.damage, "swords"),
       ...(id === "earthquake" ? [stat("Building damage per hit", 286, "swords")] : []),
       ...(id !== "barbarian-barrel" && pulses[id].length > 1 ? [stat("Hits", pulses[id].length, "swords")] : []),
-      stat("Duration", seconds(durations[id]), "timer"), radius, targets, cost,
+      stat("Duration", seconds(id==="royal-delivery" && version >= INTERACTION_RULES ? interactions.delivery/1000 : durations[id]), "timer"), radius, targets, cost,
     ] };
   }
   if (c.kind === "spell") {

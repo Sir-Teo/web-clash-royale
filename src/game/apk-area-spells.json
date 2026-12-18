@@ -1,0 +1,53 @@
+{
+  "void": {
+    "first": 1500,
+    "period": 1000,
+    "life": 4000,
+    "limits": [
+      1,
+      4
+    ],
+    "tiers": [
+      {
+        "BaseDamage": 696,
+        "TowerDamage": 97
+      },
+      {
+        "BaseDamage": 307,
+        "TowerDamage": 51
+      },
+      {
+        "BaseDamage": 153,
+        "TowerDamage": 35
+      }
+    ]
+  },
+  "vines": {
+    "first": 900,
+    "period": 250,
+    "life": 1400,
+    "duration": 2000,
+    "tick": 1000,
+    "BaseDamage": 153,
+    "TowerDamage": 35
+  },
+  "curse": {
+    "scan": 50,
+    "linger": 100,
+    "life": 6000,
+    "slow": -15,
+    "tick": 1000,
+    "BaseDamage": 35,
+    "TowerDamage": 10
+  },
+  "quake": {
+    "scan": 100,
+    "linger": 1000,
+    "life": 3000,
+    "slow": -50,
+    "tick": 1000,
+    "BaseDamage": 81,
+    "TowerDamage": 48,
+    "BuildingDamage": 286
+  }
+}

@@ -1,3 +1,5 @@
+import fields from "./apk-area-spells.json" with {type:"json"};
+export { fields };
 import type { CardId } from "./playable-cards";
 
 // Elapsed seconds from cast to each effect. The battle samples on its 30 Hz clock.
@@ -10,6 +12,11 @@ export const pulses = {
   vines: [0.9, 1.15, 1.4],
   "goblin-curse": [0, 1, 2, 3, 4, 5],
 };
+function times({first,period,life}: typeof fields.vines | typeof fields.void) {
+  return Array.from({length:1+Math.floor((life-first)/period)},(_,i)=>(first+i*period)/1000);
+}
+export const fieldPulses = {void:times(fields.void),vines:times(fields.vines)};
+
 export type ExtraSpell = keyof typeof pulses;
 export function isExtraSpell(id: CardId): id is ExtraSpell {
   return Object.hasOwn(pulses, id);

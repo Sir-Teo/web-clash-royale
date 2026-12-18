@@ -1,6 +1,6 @@
 # APK comparison · 17.456.261206
 
-## Current status · rules 123
+## Current status · rules 124
 
 The sections under **Original audit** preserve the findings from rules 97. Use this update for the current build.
 
@@ -19,7 +19,7 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 | Levels | Opt-in ranked solo levels use rarity power curves for primary health, shields, damage, summons, death effects and Clone damage. Rules 108 include The Log, Rage, Lumberjack bottles, charge damage and Evolution shields. Mirror uses its own level plus one, through level 17. Pause, replay, battle log and shared deck windows use the recorded levels and forms. Archived matches show the recorded level and the archived tournament comparison. | Tournament 11 remains the default. Opponent and King levels use deck averages. Some secondary effects retain fixed stats. |
 | UI and art | Six package fonts, 19 dialog paths checked at eight viewport sizes, all 124 card details checked in desktop Chromium and mobile WebKit, compact dialogs, searchable forms, 32 ladder icons, 110 base animation families and 35 Evolution sets, 39 Hero sets and 138 selected cues for the 50 added cards. | Three base units and the Hero rigs use sampled poses. Native window layouts, localization, animation layers, scale and sound mixing need comparison. |
 | Battlefields | Solo play uses the current ladder field or Training Camp. All 33 field IDs survive replay file export and import. Reversing the view keeps collector towers on the recorded owner’s side. | Scenery is static. Ten layouts reference unresolved decorative clips. Older recordings without a field ID use Goblin Stadium or Training Camp. Private 1v1 uses Goblin Stadium. |
-| Modes | Local solo, practice, replays, private 1v1 (protocol 71), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
+| Modes | Local solo, practice, replays, private 1v1 (protocol 72), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
 
 ### Chest contents
 
@@ -28,6 +28,10 @@ The [collection importer](../scripts/import-apk-collection.py) reads distinct ca
 ### Collection upgrade previews
 
 With collection levels enabled, the lobby, builder and collection grid use saved levels. Inspection shows ranked values separately from tournament stats. The confirmation shows stat increases for all 124 cards, the gold and gem cost, any Wild Cards consumed and the balances remaining after purchase. Card and tower previews show prestige and surplus conversions. Cancel returns to the filtered list or the selected tower. The browser rejects a stale confirmation if another tab changes the quoted resources, even when the gem cost is unchanged. The [preview tests](../tests/upgrade-stats.test.ts) check every rarity step. The [combat tests](../tests/upgrade-combat.test.ts) compare copied units, delayed barrel spawns and individual Arrows waves at levels 7, 12 and 17. Reduced Crown damage on mirrored spells can involve an additional rounding step. Card inspection still uses the level 11 reference sheet.
+
+### Timed spell effects
+
+Rules 124 use the [field importer](../scripts/import-apk-area-spells.py) for the area and buff clocks, target bands and level 11 damage. Void checks its targets at 1.5, 2.5 and 3.5 seconds. Vines checks at 0.9, 1.15 and 1.4 seconds and applies two separate hits per snare. Goblin Curse checks for entrants every 50 ms with a 100 ms buff and independent damage times. Earthquake checks every 100 ms and ends movement slow by the end of its three-second field. Earlier replay rules retain the previous hit schedules. The [timing tests](../tests/field-clocks.test.ts) cover moving in and out of range, lethal hits, tower values and the inspection window. Immediate first buff hits, the ordering of simultaneous casts, the 50 ms air-to-ground transition and exact control of already charging troops need Android comparison.
 
 ### Spell artwork
 

@@ -2624,7 +2624,7 @@ export class Arena {
           beam?.mesh.scale.setScalar(layer.scale);
         }
         if (last) {
-          const exit = this.impact(spellLayers.exit.clip,this.scratchVec3.set(ex,0.22,ez),12/30,eventAge);
+          const exit = this.impact(spellLayers.exit.clip,this.scratchVec3.set(ex,0.22,ez),12/30,eventAge-event.voidPulse.exitDelay);
           if (exit) {
             exit.mesh.rotation.set(-Math.PI/2,0,0);
             exit.mesh.scale.setScalar(spellLayers.exit.scale);
@@ -2814,7 +2814,8 @@ export class Arena {
           this.scene.remove(impact.sprite.mesh);
           continue;
         }
-        this.effects.animate(impact.sprite, age);
+        impact.sprite.mesh.visible = age >= 0;
+        if (age >= 0) this.effects.animate(impact.sprite, age);
         this.impacts[keep++] = impact;
       }
       this.impacts.length = keep;

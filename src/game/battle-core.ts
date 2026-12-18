@@ -6,7 +6,7 @@ import { firstForms, evo, isEvolution, type Evolution } from "./evolutions";
 import {cook,towers,tickDaggers,isTowerTroop,type TowerTroop} from "./tower-troops";
 import interaction from "./apk-interactions.json" with { type: "json" };
 import { abilities, abilityCharges, isChampion, type Champion } from "./champions";
-import { durations, isExtraSpell, pulses, type ExtraSpell } from "./extra-spells";
+import { durations, fields, fieldPulses, isExtraSpell, pulses, type ExtraSpell } from "./extra-spells";
 import { TroopSeparation } from "./troop-separation";
 import { TeamSpatialIndex } from "./team-spatial-index";
 import wizards from "./apk-wizard-settings.json" with { type: "json" };
@@ -68,7 +68,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES, FIELD_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -152,6 +152,8 @@ export interface Point {
 export interface Entity extends Point {
   cursedHogUntil?: number;
   goblinCurseUntil?: number;
+  curseBoost?: true;
+  vineHits?: { due: number; damage: number }[];
   groundedUntil?: number;
   specialAt?: number;
   specialTarget?: number;
@@ -480,6 +482,7 @@ export interface AreaEffect extends Point {
   queuedBarrel?: true;
   refundUntilTick?: number;
   heroBarrel?: true;
+  fieldContacts?: Record<number,{until:number;next:number}>;
   roll?: { owner: Team; launch: number; originY: number; turnY?: number };
   vortexOwner?: number;
   /** Ice Golem fields before rules 76 retain their original slow and expiry. */
@@ -504,7 +507,7 @@ export interface BattleEvent extends Point {
   origin?: Point & { height: number };
   height?: number;
   effect?: "hit:squad-melee" | "balloon-bomb" | "giant-skeleton-bomb" | "log-die" | "graveyard-appear" | "clone-appear" | "miner-travel" | "hit:bowler" | "shield:dark-prince" | "shield:guards" | "axe-die" | "bottle:lumberjack" | "summon:night-witch" | "dash-start:bandit" | "dash-charge:bandit" | "dash-launch:bandit" | "dash-end:bandit" | "hit-special:bandit" | "ice-golem-slow";
-  voidPulse?: { targets: Point[]; last: boolean };
+  voidPulse?: { targets: Point[]; last: boolean; exitDelay: number };
   arrowVolley?: { projectileId: number; staggered: boolean };
 }
 export interface Action extends Point {
@@ -3409,14 +3412,57 @@ export class Battle {
     return true;
   }
 
+  // Earthquake takes its damage clock from the field. Curse starts a separate
+  // damage clock on each affected body, refreshed by the faster area scan.
+  private sampleField(area: AreaEffect, id: "goblin-curse" | "earthquake", age: number) {
+    const quake = id === "earthquake";
+    const profile = quake ? fields.quake : fields.curse;
+    const index = area.spawnIndex ?? 0;
+    if (age*1000 + 1e-6 < index*profile.scan || index*profile.scan >= profile.life) return;
+    area.spawnIndex = index+1;
+    const contacts = area.fieldContacts ??= {};
+    const end = this.time+area.remaining;
+    const limit = this.entities.length;
+    let hit = false;
+    for (let i=0; i<limit; i++) {
+      const e = this.entities[i];
+      if (e.team === area.team || e.hp <= 0 || e.dash || e.rerollStart !== undefined ||
+          e.banner || (quake ? e.air : this.isHidden(e))) continue;
+      let contact = contacts[e.id];
+      if (distLe(e.x,e.y,area.x,area.y,area.radius+e.radius)) {
+        if (!contact || contact.until + 1e-8 < this.time)
+          contact = contacts[e.id] = {until:0,next:index*profile.scan};
+        contact.until = this.time + profile.linger/1000;
+        if (quake) {
+          contact.until = Math.min(contact.until,end);
+          if (e.kind==="troop") e.quakeUntil = Math.max(e.quakeUntil ?? 0,contact.until);
+        } else if (e.kind==="troop") {
+          e.goblinCurseUntil = contact.until;
+          e.curseBoost = area.mirrorBoost;
+        }
+      }
+      if (!contact || contact.until <= this.time+1e-8) continue;
+      if (quake ? (index*profile.scan)%profile.tick !== 0 : contact.next > index*profile.scan) continue;
+      contact.next += profile.tick;
+      const damage = e.kind==="tower" ? profile.TowerDamage :
+        quake && e.kind==="building" ? fields.quake.BuildingDamage : profile.BaseDamage;
+      this.hitFrom(id,e,this.scaled(area.team,id,mirrorAmount(damage,area.mirrorBoost),area.mirrorBoost),false,quake);
+      hit = true;
+    }
+    if (hit) this.emit("hit",area.team,area.x,area.y,id,profile.BaseDamage);
+  }
+
   private extraSpellTick(area: AreaEffect, id: ExtraSpell) {
     const age = area.duration - area.remaining;
+    const current = this.rulesVersion >= FIELD_RULES;
+    if (current && (id==="goblin-curse" || id==="earthquake")) return this.sampleField(area,id,age);
     const rider = area.rider === undefined ? undefined : this.findEntity(area.rider);
     if (area.rider !== undefined && (!rider || age + 1e-8 < heroStats.reroll.SpawnDelay/1000)) return;
     const index = area.spawnIndex ?? 0;
     if (area.roll && !this.advanceBarrel(area,age)) return;
+    const times = current && (id==="void" || id==="vines") ? fieldPulses[id] : pulses[id];
     const at = rider || area.roll ? age : this.rulesVersion >= INTERACTION_RULES && index === 0 &&
-      id === "royal-delivery" ? area.duration : pulses[id][index];
+      id === "royal-delivery" ? area.duration : times[index];
     if (at === undefined || age + 1e-8 < at) return;
     area.spawnIndex = index + 1;
     const card = this.cards[id];
@@ -3447,24 +3493,31 @@ export class Battle {
       if (barrel || id === "vines") (area.struck ??= []).push(e.id);
       if (id === "earthquake") damage = tower ? 48 : e.kind === "building" ? 286 : damage;
       if (id === "void") {
-        const tier = targets.length === 1 ? 0 : targets.length <= 4 ? 1 : 2;
-        damage = (tower ? [97, 51, 35] : [696, 307, 153])[tier];
+        const tier = fields.void.tiers[targets.length <= fields.void.limits[0] ? 0 :
+          targets.length <= fields.void.limits[1] ? 1 : 2];
+        damage = tower ? tier.TowerDamage : tier.BaseDamage;
       }
       if (id === "giant-snowball" && tower) damage = 45;
-      if (id === "vines" && tower) damage = 35;
+      if (id === "vines") damage = tower ? fields.vines.TowerDamage : fields.vines.BaseDamage;
       if (id === "goblin-curse") {
         if (tower) damage = 10;
         if (e.kind === "troop") e.goblinCurseUntil = this.time + 1;
       }
       if(id==="royal-delivery"&&area.team==="blue"&&e.kind==="troop")this.mastery?.add(id,"HitUnitsWithSpawn");
-      this.hitFrom(id, e, this.scaled(area.roll?.owner ?? area.team,id,mirrorAmount(damage, area.mirrorBoost),area.mirrorBoost), false, id === "earthquake");
+      const scaled = this.scaled(area.roll?.owner ?? area.team,id,mirrorAmount(damage, area.mirrorBoost),area.mirrorBoost);
+      this.hitFrom(id,e,scaled,false,id==="earthquake");
       if (e.hp <= 0) continue;
       if (id === "vines") {
+        const duration = fields.vines.duration/1000;
+        if (current) {
+          for (let ms=fields.vines.tick; ms<fields.vines.duration; ms+=fields.vines.tick)
+            (e.vineHits ??= []).push({due:this.time+ms/1000,damage:scaled});
+        }
         if (e.air || e.groundedUntil !== undefined) {
           e.air = false;
-          e.groundedUntil = this.time + 2;
+          e.groundedUntil = Math.max(current ? e.groundedUntil ?? 0 : 0,this.time+duration);
         }
-        e.stun = Math.max(e.stun, 2);
+        e.stun = Math.max(e.stun, duration);
         this.interruptAttackForStun(e);
       }
       if (id === "earthquake" && e.kind === "troop") {
@@ -3488,7 +3541,7 @@ export class Battle {
       return;
     }
     if (!area.roll || targets.length) this.emit("hit", area.team, area.x, y, id, card.damage,
-      id === "void" ? {voidPulse:{targets:targets.map(({x,y})=>({x,y})),last:!area.remaining}} : undefined);
+      id === "void" ? {voidPulse:{targets:targets.map(({x,y})=>({x,y})),last:index===times.length-1,exitDelay:area.remaining}} : undefined);
     if (id === "royal-delivery" || (barrel && (area.roll ? !area.remaining : index === pulses[id].length - 1))) {
       const body=this.spawn(barrel ? "barbarians" : "royal-recruits", area.team, area.x,
         clamp(y, 0.8, 31.2), true, area.roll || (area.heroBarrel && this.rulesVersion >= REROLL_RULES) ?
@@ -5194,6 +5247,12 @@ export class Battle {
     for (let entityIdx = 0; entityIdx < entityCount; entityIdx++) {
       const e = entities[entityIdx];
       if (e.hp <= 0) continue;
+      if (e.vineHits) {
+        while (e.vineHits.length && now+1e-8 >= e.vineHits[0].due && e.hp>0)
+          this.hitFrom("vines",e,e.vineHits.shift()!.damage);
+        if (!e.vineHits.length) e.vineHits = undefined;
+        if (e.hp<=0) continue;
+      }
       if (e.groundedUntil !== undefined && now + 1e-8 >= e.groundedUntil) {
         e.air = true;
         e.groundedUntil = undefined;
@@ -6966,7 +7025,7 @@ export class Battle {
     if (e.chain && !e.chain.visited.length) multiplier *= 1 + interaction.golden.speed / 100;
     if ((e.frenzyUntil ?? 0) > this.time) multiplier *= evo.movement / 100;
     if ((e.quakeUntil ?? 0) > this.time) multiplier *= 1 + interaction.earthquake / 100;
-    if ((e.goblinCurseUntil ?? 0) > this.time) multiplier *= 0.85;
+    if ((e.goblinCurseUntil ?? 0) > this.time) multiplier *= 1+fields.curse.slow/100;
     if (e.card === "archer-queen" && (e.invisibleUntil ?? 0) > this.time) multiplier *= 0.75;
     advanceMovement(e, target, this.rulesVersion, undefined, multiplier);
   }
@@ -7444,7 +7503,7 @@ export class Battle {
     }
     this.extraDeath(e);
     if (e.goblinCurseUntil && e.goblinCurseUntil >= this.time)
-      this.scaledSpawn("goblin-curse","goblins", e.team === "blue" ? "red" : "blue", e.x, e.y, true, 0.5, { onDeath: true });
+      this.scaledSpawn("goblin-curse","goblins", e.team === "blue" ? "red" : "blue", e.x, e.y, true, 0.5, { onDeath: true, boosted:e.curseBoost });
     this.cancelAudio(e);
     this.emitAudio("death", e.team, audioProfile(e), e.id);
     this.emit("death", e.team, e.x, e.y, e.card);
