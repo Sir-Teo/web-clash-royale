@@ -158,6 +158,7 @@
   margin: 0;
   text-align: right;
   color: #832f45;
+  text-wrap: balance;
   font-size: 12px;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -169,7 +170,8 @@
   font-size: 12px;
   line-height: 1.5;
 }
-.history-record-meta > span { display: block; }
+.history-record-meta > span { display: block; text-wrap: balance; }
+.history-record-meta .history-duration { display: inline-block; }
 .history-entry::before {
   content: "";
   grid-area: 2 / 2;
