@@ -37,6 +37,7 @@ test("comparing forms leaves the deck alone until equipped and refreshes filtere
   await expect(search).toHaveValue("knight");
   for (const button of [knight,slot]) {
     await expect(button).toHaveAccessibleName(/Knight, Hero/);
+    await expect(button).toHaveClass(/native-card-ready/, { timeout: 30000 });
     await expect(button.locator('image[href$="portrait-hero-knight.webp"]')).toHaveCount(1);
   }
   await search.clear();
