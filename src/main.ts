@@ -437,6 +437,11 @@ let historyReturn: {
   viewport: string;
 } | null = null;
 // Rows belong to their builder grid, including during a read-only inspection.
+const collectionProgress = new WeakMap<HTMLElement, Pick<Profile, "inventory" | "gold" | "hero" | "evolution" | "useLevels">>();
+function rememberCollectionProgress(grid: HTMLElement) {
+  const { inventory, gold, hero, evolution, useLevels } = profile;
+  collectionProgress.set(grid, { inventory, gold, hero, evolution, useLevels });
+}
 const collectionRows = new WeakMap<HTMLElement, Map<CardId, HTMLDivElement>>();
 const deckEdits = new DeckEditHistory();
 let deckEditNotice = "";
@@ -5230,9 +5235,7 @@ function renderDeckBuilder(opener?: HTMLElement) {
       ),
     )
     .join("");
-  modal(
-    "Build your winning eight",
-    `<div class="builder-deck">${deckCards}</div>${slotDescriptions}
+  const editor = `<div class="builder-deck">${deckCards}</div>${slotDescriptions}
     <div class="builder-top"><p class="deck-composition">${deckCompositionParts(profile.deck).map(part => `<span>${part}</span>`).join('<i> · </i>')}</p><span><i class="tiny-drop"></i> ${deckAverageCostLabel(profile.deck)} average</span>
       <button id="builder-tower" aria-haspopup="dialog" aria-description="Change the Tower Troop for all solo decks">${builderTowerHTML()}</button>
       <button id="builder-hero" aria-haspopup="dialog">${builderFormHTML("hero")}</button>
@@ -5247,7 +5250,19 @@ function renderDeckBuilder(opener?: HTMLElement) {
     <div class="builder-tools"><div class="builder-notice"><p class="${deckEditNotice ? "" : "sr-only"}" id="deck-edit-status" role="status" aria-live="polite">${esc(deckEditNotice || "Undo and redo deck edits made during this visit.")}</p><small class="sr-only">Undo: Ctrl/Cmd + Z · Redo: Ctrl/Cmd + Shift + Z</small></div>
     <div class="builder-history" role="group" aria-label="Deck edit history"><div class="builder-history-actions"><button class="secondary-button" id="deck-undo" aria-describedby="deck-edit-status" aria-keyshortcuts="Control+z Meta+z" title="${esc(deckEdits.undoLabel ? `Undo: ${deckEdits.undoLabel}` : "No deck edit to undo")}" ${deckEdits.undoLabel ? "" : "disabled"}>Undo</button><button class="secondary-button" id="deck-redo" aria-describedby="deck-edit-status" aria-keyshortcuts="Control+Shift+z Meta+Shift+z Control+y" title="${esc(deckEdits.redoLabel ? `Redo: ${deckEdits.redoLabel}` : "No deck edit to redo")}" ${deckEdits.redoLabel ? "" : "disabled"}>Redo</button></div></div>
     <div class="builder-sharing"><button class="secondary-button" id="deck-codes" aria-describedby="sharing-help">Deck codes</button><p id="sharing-help" class="sr-only">Copy your deck or preview a shared code.</p></div>
-    </div>
+    </div>`;
+  const retained = modalKey === "deck" && document.getElementById("builder-editor");
+  if (retained) {
+    // Only the eight slots and deck-specific actions change on an edit.
+    // Leave the full collection, its native artwork and search input mounted.
+    modalRevision++;
+    retained.innerHTML = editor;
+    nativeCards.hydrate(retained);
+    setText($("#builder-hint"), selection.hint);
+    setAttribute($("#collection-grid"), "data-collection-mode", selection.mode);
+  } else modal(
+    "Build your winning eight",
+    `<div id="builder-editor">${editor}</div>
     <div class="builder-controls"><div class="collection-label"><div><h3>Card collection</h3><span>${CARDS.length} / ${CARDS.length} unlocked</span></div></div><label class="search-input">${icon("search")}<input id="card-search" placeholder="Find a card…" value="${esc(search)}" aria-label="Search cards"/></label><div class="filter-row" role="group" aria-label="Card type">${["all", "troop", "spell", "building"].map((f) => `<button class="${filter === f ? "active" : ""}" data-filter="${f}" aria-pressed="${filter === f}">${f === "all" ? "All cards" : f === "troop" ? "Troops" : f === "spell" ? "Spells" : "Buildings"}</button>`).join("")}</div><div class="collection-options"><div><label for="collection-cost">Elixir cost</label><div class="match-deck-choice"><select id="collection-cost"><option value="all" ${collectionCost === "all" ? "selected" : ""}>Any elixir</option>${[
       ...new Set(CARDS.map((c) => c.cost)),
     ]
@@ -5476,7 +5491,26 @@ function renderDeckBuilder(opener?: HTMLElement) {
     refreshDeck();
     closeModal();
   };
-  renderCollection();
+  if (retained) {
+    for (const [id, row] of collectionRows.get(grid) ?? []) {
+      const card = row.firstElementChild!;
+      const inDeck = profile.deck.includes(id);
+      if (inDeck === card.classList.contains("in-deck")) continue;
+      card.classList.toggle("in-deck", inDeck);
+      const label = row.querySelector(".collection-card-label")!;
+      if (inDeck) {
+        const badge = document.createElement("b");
+        badge.textContent = "IN DECK";
+        label.append(badge);
+      } else label.querySelector("b")?.remove();
+    }
+    const previous = collectionProgress.get(grid);
+    if (!previous || previous.inventory !== profile.inventory || previous.gold !== profile.gold ||
+        previous.hero !== profile.hero || previous.evolution !== profile.evolution || previous.useLevels !== profile.useLevels) {
+      syncBuilderCards(grid);
+      renderCollection();
+    }
+  } else renderCollection();
 }
 interface DeckCodeView {
   code: string;
@@ -5648,6 +5682,7 @@ function updateCopyProgress(row: HTMLElement, bag: Inventory, id: CardId) {
 
 // The detached builder keeps filtered-out rows too. Update only changed portraits.
 function syncBuilderCards(grid: HTMLElement) {
+  rememberCollectionProgress(grid);
   const update = (card: HTMLElement) => {
     const id = card.dataset.nativeCard as CardId;
     const form = equippedForm(profile, id);
@@ -5723,6 +5758,7 @@ function replaceDeckCard(id: CardId, slot: number) {
   audio.play("button_click_02");
   editSlot = -1;
   renderDeckBuilder();
+  $(`[data-edit-slot="${slot}"]`).focus();
 }
 
 function renderCollection() {
@@ -5744,6 +5780,7 @@ function renderCollection() {
   let rows = collectionRows.get(grid);
   if (!rows) {
     collectionRows.set(grid, (rows = new Map()));
+    rememberCollectionProgress(grid);
     grid.onclick = ({ target }) => {
       if (!(target instanceof Element)) return;
       const e = target.closest<HTMLButtonElement>("[data-collection]");

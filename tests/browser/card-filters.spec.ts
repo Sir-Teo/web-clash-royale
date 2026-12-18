@@ -74,3 +74,50 @@ test("spending the last Wild Card refreshes all upgrade matches on return", asyn
   await page.locator("#collection-order").selectOption("level");
   await expect(page.locator('[data-collection="knight"] ~ .sort-label')).toHaveText("Owned Lv. 2");
 });
+
+test("deck edits retain collection artwork, input and scroll while updating hidden membership badges", async ({page}) => {
+  // Compact portrait uses a single scrolling dialog. Wider layouts scroll
+  // the collection separately, so exercise both layouts in the same edit.
+  await page.setViewportSize({width:844,height:390});
+  const grid = page.locator("#collection-grid");
+  await expect(grid.locator(".native-card-ready")).toHaveCount(CARDS.length, {timeout:30000});
+  const original = await grid.evaluateHandle(el => ({
+    grid: el,
+    search: document.querySelector("#card-search"),
+    art: [...el.querySelectorAll(".native-card-art svg")],
+  }));
+  const scroll = await grid.evaluate(el => {
+    el.scrollTop = 96;
+    return el.scrollTop;
+  });
+  expect(scroll).toBeGreaterThan(0);
+  const retained = async () => {
+    expect(await original.evaluate(({grid,search,art}) =>
+      grid.isConnected && search?.isConnected && art.length > 0 && art.every(svg => svg.isConnected),
+    )).toBe(true);
+    expect(await grid.evaluate(el => el.scrollTop)).toBe(scroll);
+    const decks = await page.evaluate(() => {
+      const ids = (query:string) => [...document.querySelectorAll<HTMLElement>(query)].map(el => el.dataset.nativeCard).sort();
+      return [ids("[data-edit-slot]"), ids("[data-collection].in-deck")];
+    });
+    expect(decks[0]).toEqual(decks[1]);
+  };
+  await page.locator('[data-builder-deck="1"]').click();
+  await retained();
+  await page.locator('[data-edit-slot="0"]').press("Alt+ArrowRight");
+  await retained();
+  await page.locator("#deck-undo").click();
+  await retained();
+  await page.locator("#deck-redo").click();
+  await retained();
+  await page.setViewportSize({width:320,height:568});
+  await page.locator("#card-search").fill("knight");
+  await page.locator('[data-builder-deck="0"]').click();
+  await page.locator('[data-edit-slot="0"]').click();
+  await page.locator("#card-search").fill("freeze");
+  await page.locator('[data-collection="freeze"]').click();
+  await expect(page.locator('[data-edit-slot="0"]')).toBeFocused();
+  await page.locator("#clear-collection-filters").click();
+  await expect(page.locator('[data-collection="freeze"] ~ .collection-card-label b')).toHaveText("IN DECK");
+  await expect(page.locator('[data-collection="knight"] ~ .collection-card-label b')).toHaveCount(0);
+});
