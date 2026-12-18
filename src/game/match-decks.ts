@@ -57,6 +57,19 @@ export function recordedCard(replay: RecordEntry["replay"], side: "yours" | "vie
   return { version: replay.version, level, form } as const;
 }
 
+type TowerSetup = Pick<RecordEntry["replay"],
+  "towerTroop" | "opponentTower" | "perspective" | "deck" | "levels" | "towerLevel" | "lesson">;
+
+export function recordedTower(game: TowerSetup, side: "yours" | "viewed" | "opponent") {
+  const blue = (side !== "opponent") === (game.perspective !== "red");
+  const id = (blue ? game.towerTroop : game.opponentTower) ?? "princess";
+  const levels = game.levels;
+  if (!levels) return { id, level: 11 };
+  if (game.lesson) return { id, level: 1 };
+  const average = Math.round(game.deck.reduce((sum, card) => sum + levels[card]!, 0) / game.deck.length);
+  return { id, level: blue ? game.towerLevel ?? average : average };
+}
+
 export function recordedDecks(record: RecordEntry) {
   const red = record.replay.perspective === "red";
   return {

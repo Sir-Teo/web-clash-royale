@@ -105,6 +105,7 @@ for (const perspective of ["blue", "red"] as const)
       ] as const) {
         const section = page.locator(`[data-replay-deck-side="${side}"]`);
         await expect(section.locator("h3")).toHaveText(name);
+        await expect(section.locator(".deck-tower")).toHaveText("Tower Princess · Lv. 11");
         expect(
           await section
             .locator("[data-replay-deck-card]")

@@ -9,6 +9,7 @@ const key = "browser-royale.profile.v1";
 const initial: Profile = {
   version: 1,
   name: "Deck Inspector",
+  towerTroop: "duchess",
   trophies: 321,
   best: 400,
   gold: 4567,
@@ -58,6 +59,8 @@ for (const practice of [false, true])
       await page
         .getByRole("combobox", { name: "Your practice deck", exact: true })
         .selectOption("0");
+      await expect(page.locator('[data-practice-side="yours"] .deck-tower')).toHaveText("Dagger Duchess · Lv. 11");
+      await expect(page.locator('[data-practice-side="opponent"] .deck-tower')).toHaveText("Tower Princess · Lv. 11");
       await page
         .getByRole("button", { name: "Start practice", exact: true })
         .click();
@@ -84,6 +87,7 @@ for (const practice of [false, true])
       await inspect.press("Enter");
     } else await inspect.tap();
     await expect(page.locator("#modal-title")).toHaveText("Your battle deck");
+    await expect(page.locator(".deck-tower")).toHaveText("Dagger Duchess · Lv. 11");
     await expect(
       page.getByRole("combobox", { name: "Deck to inspect", exact: true }),
     ).toHaveCount(practice ? 1 : 0);

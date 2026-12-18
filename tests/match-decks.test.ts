@@ -4,7 +4,7 @@ import { PRESETS, STARTER_DECK } from "../src/game/cards";
 import { loadProfile, saveProfile } from "../src/game/profile";
 import type { RecordEntry } from "../src/game/profile";
 import {
-  recordedDecks, recordedCard,
+  recordedDecks, recordedCard, recordedTower,
   restoreDeckSelection,
   useRecordedDeck,
 } from "../src/game/match-decks";
@@ -18,6 +18,17 @@ it("inspects the recorded owner's level and form from either replay perspective"
   expect(recordedCard(guest,"viewed","knight")).toMatchObject({level:2,form:""});
   expect(recordedCard(guest,"opponent","knight")).toMatchObject({level:9,form:"hero"});
   expect(recordedCard(record().replay,"yours","knight").level).toBeUndefined();
+});
+
+it("shows the actual side tower and level when changing replay perspective", () => {
+  const levels = Object.fromEntries(STARTER_DECK.map(id => [id,id === "knight" ? 9 : 1]));
+  const replay = {...record().replay, deck:[...STARTER_DECK], levels, towerLevel: 10,
+    towerTroop:"cannoneer" as const, opponentTower:"chef" as const};
+  const guest = {...replay, perspective:"red" as const};
+  expect(recordedTower(replay,"yours")).toEqual({id:"cannoneer",level:10});
+  expect(recordedTower(guest,"viewed")).toEqual({id:"chef",level:2});
+  expect(recordedTower(guest,"opponent")).toEqual(recordedTower(replay,"yours"));
+  expect(recordedTower(record().replay,"viewed")).toEqual({id:"princess",level:11});
 });
 
 const saved = new Map<string, string>();

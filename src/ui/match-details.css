@@ -263,3 +263,12 @@
   font-size: 12px;
   line-height: 1.6;
 }
+.deck-tower {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #e6f4ff;
+  margin: 4px 0;
+}
+.deck-tower img { object-fit: contain; border-radius: 4px; }
