@@ -2961,7 +2961,7 @@ export class Arena {
     time: number,
   ) {
     const o = v.object;
-    const y = e.air ? entityVisualHeight(e, this.battle?.rulesVersion) : 0.2;
+    const y = entityVisualHeight(e, this.battle?.rulesVersion) + (e.hurlHeight ?? 0);
     const jump = v.crossing?.height ?? 0;
     const oldX = o.position.x,
       oldZ = o.position.z;

@@ -92,6 +92,23 @@
   "freezeArea": {
     "Radius": 2500
   },
+  "hurlFlight": {
+    "Duration": 1500,
+    "Height": 9000
+  },
+  "hurlImpact": {
+    "Radius": 1000
+  },
+  "hurlLock": {
+    "ActionDuration": 800
+  },
+  "hurlPush": {
+    "PushbackDelay": 400,
+    "PushbackStrength": 23000
+  },
+  "hurlRange": {
+    "Radius": 2500
+  },
   "landing": {
     "BaseDamage": 90,
     "TowerDamage": 10
@@ -117,6 +134,12 @@
   },
   "rage": {
     "SpawnTime": 3500
+  },
+  "refundMs": {
+    "barbarian-barrel": 400,
+    "berserker": 150,
+    "electro-wizard": 400,
+    "ice-golem": 50
   },
   "rhino": {
     "Damage": 70,

@@ -18,6 +18,7 @@ tracks = {
     "bowler": ("bowler", "basicidle", "walk01", "normalattack"),
     "dark-prince": ("darkprince", "prince_idle", "prince_walk", "prince_attack"),
     "electro-wizard": ("electrowizard", "idle", "walk", "attack"),
+    "giant-hurl": ("giant", "basic_idle", "walk", "ability"),
     "giant": ("giant", "basic_idle", "walk", "attack01"),
     "goblins": ("goblins", "lowpoly_basic_idle", "lowpoly_walk", "lowpoly_attack01"),
     "ice-golem": ("icegolem", "basic_idle", "walk", "attack01"),

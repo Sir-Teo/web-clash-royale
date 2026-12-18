@@ -101,6 +101,20 @@
     "data": "ea4fc1d75adb8bcafcb5dc775b15ead6006063da6b4bd7b62867f23fc0b179f7",
     "atlas": "c12ec32b91b93696620f706a07bdf2a15e13db0b7cd39b5b3a1c9af6fb7a5179"
   },
+  "hero-giant-hurl": {
+    "inputs": {
+      "sc3d/characters/hero/hero_giant/model/hero_giant_lod1_rig.glb": "1421878d2251094186472657d6a78383e91cda9da6bb771dd747ea962cce1bc3",
+      "sc3d/characters/hero/hero_giant/animation/hero_giant_basic_idle.glb": "55780f51010b29f5edaa034232e6135cbd591d83a613958fade8eef4d491628c",
+      "sc3d/characters/hero/hero_giant/animation/hero_giant_walk.glb": "a1871831bf990f35b4336574650299c4bed225344dcc213a3b723386b1eb3bd1",
+      "sc3d/characters/hero/hero_giant/animation/hero_giant_ability.glb": "2f015df51e908275d0858387b71278c4a40008e018d00577b8088e3c71e353e5",
+      "sc3d/characters/hero/hero_giant/material/chr_giant_hero_main_diff.sctx": "794e61bdd2754dbd1b6cfdc6bea7f4b9ac36f426115465535b882cd0e0571ef0",
+      "sc3d/characters/hero/hero_giant/material/chr_giant_hero_main_spec.sctx": "ae413d77aff809c2a7372e9630b585290a37995594b30f691c03a8d82e03da8b",
+      "sc3d/shared/eyes/basic/texture/chr_hero_basic_eye_diff.sctx": "80e36cb0cc67262f8bf70506126305fc7b8169cfb395f57c5ce0b59e3a59f6b9",
+      "sc3d/shared/eyes/basic/texture/chr_basic_eye_spec.sctx": "ee9161c75f32a38c53eeaf2e5cfadc3990a1b8c418e3f900de212f738c2772e3"
+    },
+    "data": "61eff0013f9044f95df1ff7fe1d1d843886b957edf4b36056aea17383cafd38a",
+    "atlas": "2859e3edbfb0d20c7eb091dcc405e220fe524d3979a8893ef9546ff0b9fdb994"
+  },
   "hero-giant": {
     "inputs": {
       "sc3d/characters/hero/hero_giant/model/hero_giant_lod1_rig.glb": "1421878d2251094186472657d6a78383e91cda9da6bb771dd747ea962cce1bc3",

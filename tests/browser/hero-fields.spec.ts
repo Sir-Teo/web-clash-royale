@@ -1,12 +1,12 @@
 import { test, expect } from "@playwright/test";
 import { waitForOpening } from "./battle-ready";
 
-for (const hero of ["ice-golem","valkyrie","electro-wizard"]) {
+for (const hero of ["ice-golem","valkyrie","electro-wizard","giant"]) {
   test(`${hero} shows its active Hero effect and returns to normal`, async ({page})=>{
     await page.addInitScript((hero)=>{
       localStorage.setItem("browser-royale.profile.v1",JSON.stringify({
         version:1, seenTutorial:true, sound:false, music:false, hero,
-        deck:[hero,"archers","giant","musketeer","mini-pekka","fireball","arrows","goblins"],
+        deck:[hero,"archers",hero==="giant"?"knight":"giant","musketeer","mini-pekka","fireball","arrows","goblins"],
       }));
     },hero);
     await page.goto("/");
@@ -23,6 +23,13 @@ for (const hero of ["ice-golem","valkyrie","electro-wizard"]) {
       const scale=()=>page.evaluate(()=>(window as any).__arena.state.snowstormAreas[0]?.scale);
       await expect.poll(scale,{intervals:[80]}).toBeCloseTo(4/3);
       await expect.poll(scale,{timeout:10000}).toBeUndefined();
+    } else if (hero==="giant") {
+      await expect(button).toBeDisabled();
+      await expect(button).toHaveAttribute("aria-label",/waiting for an enemy troop/);
+      const atlas=()=>page.evaluate(()=>(window as any).__arena.state.matchArt.heroUnits[0]?.atlas);
+      await expect.poll(atlas,{intervals:[80],timeout:18000}).toBe("hero-giant-hurl-0.webp");
+      await expect(button).toHaveCount(0);
+      await expect.poll(atlas).toBe("hero-giant-0.webp");
     } else if (hero==="electro-wizard") {
       const atlas=()=>page.evaluate(()=>(window as any).__arena.state.matchArt.heroUnits[0]?.atlas);
       await expect(button).toBeDisabled();

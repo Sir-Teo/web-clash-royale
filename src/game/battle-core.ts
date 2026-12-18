@@ -68,7 +68,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -176,6 +176,12 @@ export interface Entity extends Point {
   instantBeam?: true;
   siege?: { start: number; ready: number; range: number; sight?: number; interval: number; speed: number };
   heroPulse?: number;
+  refundUntilTick?: number;
+  hurlPending?: true;
+  hurlStart?: number;
+  // Immutable so a replay checkpoint can share a launch without sharing its progress.
+  hurl?: Readonly<{ caster:number; team:Team; launch:number; direction:number; damage:number; from?:number }>;
+  hurlHeight?: number;
   whirlwindPaidAt?: number;
   spinTicks?: number;
   spinStops?: number;
@@ -977,7 +983,7 @@ function cloneModernUnitEntity(
     damage: entity.damage,
     range: entity.range,
     cooldown: resetSparky ? initialSparkyCooldown(clone.buffDuration, version) : 0.4,
-    interval: entity.interval,
+    interval: version >= HURL_RULES ? entity.normalInterval ?? entity.interval : entity.interval,
     speed: entity.speed,
     target: null,
     age: 0,
@@ -1566,6 +1572,10 @@ export class Battle {
     this.emit("spell", team, actor.x, actor.y, card, cost);
     if (isHero(card)) {
       const timing = heroes[card];
+      if (this.rulesVersion >= HURL_RULES && Object.hasOwn(heroStats.refundMs,card)) {
+        const ms = heroStats.refundMs[card as keyof typeof heroStats.refundMs];
+        actor.refundUntilTick = this.tick + Math.ceil(ms/(STEP*1000));
+      }
       // The cooking quest stops on payment, before the delayed trigger.
       if (card === "mini-pekka" && this.rulesVersion >= BREAKFAST_RULES)
         actor.breakfastLevels = this.breakfastBoost(actor);
@@ -1728,6 +1738,11 @@ export class Battle {
         break;
       }
       case "giant": {
+        if (this.rulesVersion >= HURL_RULES) {
+          a.hurlPending = true;
+          this.seekHurl(a);
+          break;
+        }
         const victim = troops.filter(v=>!v.air && dist(a,v)<=2.5+v.radius)
           .sort((x,y)=>y.hp-x.hp)[0];
         if(victim) {
@@ -1939,7 +1954,69 @@ export class Battle {
     troop.heroAppearance = "goblins";
   }
 
+  private seekHurl(giant: Entity) {
+    if (giant.stun > 0 || (giant.castUntil ?? 0) > this.tick) return;
+    let target: Entity | undefined;
+    let highest = -1;
+    for (const v of this.entities) {
+      if (v.team === giant.team || v.kind !== "troop" || v.hp <= 0 || v.hurl ||
+          v.dash || v.jumpGoal || this.isHidden(v) || (v.invisibleUntil ?? 0) > this.time ||
+          dist(giant,v) > heroStats.hurlRange.Radius / 1000 + v.radius) continue;
+      const health = v.hp + (v.shield ?? 0);
+      if (health > highest || (health === highest && target && v.id < target.id)) {
+        target = v;
+        highest = health;
+      }
+    }
+    if (!target) return;
+    giant.hurlPending = undefined;
+    giant.hurlStart = this.time;
+    giant.castUntil = this.tick + Math.ceil(heroStats.hurlLock.ActionDuration/(STEP*1000));
+    this.cancelAttack(giant);
+    resetMovement(giant);
+    target.hurl = {
+      caster:giant.id, team:giant.team, direction:giant.x < 9 ? 1 : -1,
+      launch:this.tick + Math.ceil(heroStats.hurlPush.PushbackDelay/(STEP*1000)),
+      damage:this.heroStat(giant.team,"giant",heroStats.slap.BaseDamage),
+    };
+  }
+
+  private advanceHurl(v: Entity) {
+    const h = v.hurl!;
+    if (this.tick < h.launch) return;
+    if (h.from === undefined) {
+      if (v.dash || v.jumpGoal || this.isHidden(v)) {
+        const giant = this.findEntity(h.caster);
+        if (giant && giant.hp > 0) giant.hurlPending = true;
+        v.hurl = undefined;
+        return;
+      }
+      this.cancelAttack(v);
+      this.shock(v,heroStats.stun.SpawnTime/1000);
+      v.hurl = {...h,from:v.x};
+    }
+    const from = h.from ?? v.x;
+    const end = clamp(from + h.direction * heroStats.hurlPush.PushbackStrength/1000,0.5,17.5);
+    const t = Math.min(1,(this.tick-h.launch)*STEP*1000/heroStats.hurlFlight.Duration);
+    v.x = from + (end-from)*t;
+    v.hurlHeight = 4*t*(1-t)*heroStats.hurlFlight.Height/1000;
+    if (t < 1) return;
+    v.hurl = v.hurlHeight = undefined;
+    v.y = displacedY(v,v.x,v.y,this.rulesVersion);
+    const source = this.findEntity(h.caster) ?? "giant";
+    const limit = this.entities.length;
+    for (let i=0;i<limit;i++) {
+      const enemy = this.entities[i];
+      if (enemy.hp <= 0 || enemy.team === h.team || enemy.air || enemy.dash || enemy.jumpGoal ||
+          this.isHidden(enemy) || dist(v,enemy)>heroStats.hurlImpact.Radius/1000+enemy.radius) continue;
+      this.hitFrom(source,enemy,h.damage);
+      this.emit("hit",h.team,enemy.x,enemy.y,"giant",h.damage);
+    }
+  }
+
   private advanceHero(e: Entity) {
+    if (e.hurlStart !== undefined && (e.castUntil ?? 0) <= this.tick) e.hurlStart = undefined;
+    if (e.hurlPending) this.seekHurl(e);
     if (e.banner) {
       // A payment inside the window protects both waves through cast recovery.
       if (e.triggerTick !== undefined) return;
@@ -4769,6 +4846,11 @@ export class Battle {
         e.air = true;
         e.groundedUntil = undefined;
       }
+      if (e.hurl) {
+        this.advanceHurl(e);
+        if (e.hp <= 0) continue;
+        this.syncStepPosition(e,entityIdx);
+      }
       if (e.hero || e.heroQueen !== undefined || e.frozenBy !== undefined) this.advanceHero(e);
       if (e.bannerUntil !== undefined) continue;
       if(e.fadeAt!==undefined && e.fadeAt<=now) {
@@ -6529,7 +6611,7 @@ export class Battle {
       if (e.hp <= 0 || e.banner) continue;
       if (e.kind === "troop") {
         if (e.deploy > 0) continue;
-        if (e.jumpGoal) continue;
+        if (e.jumpGoal || e.hurlHeight !== undefined) continue;
         const isDashingBandit = hasBandit && e.card === "bandit" && !!e.dash;
         if (!e.air && !isDashingBandit) units[unitCount++] = e;
         // Rams need a clear path to their building even when a defender
@@ -6893,9 +6975,15 @@ export class Battle {
     if (e.hp > 0) return;
     e.hp = 0;
     this.markStepEntityDead(e);
-    if (e.whirlwindPaidAt !== undefined) {
+    if (e.hurl && e.hurl.from === undefined) {
+      const giant = this.findEntity(e.hurl.caster);
+      if (giant && giant.hp > 0) giant.hurlPending = true;
+    }
+    if (e.hero && (e.whirlwindPaidAt !== undefined || e.hurlPending ||
+        this.tick < (e.refundUntilTick ?? 0))) {
       const player = this.players[e.team];
-      player.elixir = Math.min(MAX_ELIXIR, player.elixir + heroes.valkyrie.cost);
+      player.elixir = Math.min(MAX_ELIXIR, player.elixir + heroes[e.hero].cost);
+      e.refundUntilTick = e.hurlPending = undefined;
       e.whirlwindPaidAt = undefined;
     }
     if (e.hero === "ice-golem") {

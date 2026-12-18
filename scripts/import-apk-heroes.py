@@ -57,6 +57,11 @@ combat = {
     "tripleWindow": ("ACTION.EliteArcherHero_Enable_Triple_Shot", "ActionDuration"),
     "warp": ("EXT.MegaMinionSpit_DoubleDamage", "Damage"),
     "stun": ("ACTION.GiantHero_Slap_Apply_Stun", "SpawnTime"),
+    "hurlRange": ("SHAPE.GiantHero_Slap_Shape", "Radius"),
+    "hurlImpact": ("SHAPE.GiantHero_LandingAEO_Shape", "Radius"),
+    "hurlPush": ("ACTION.GiantHero_Slap_Pushback", "PushbackDelay PushbackStrength"),
+    "hurlFlight": ("ACTION.GiantHero_Slap_Knockback", "Duration Height"),
+    "hurlLock": ("ACTION.GiantHero_Slap_Stop_Moving_And_Attacking", "ActionDuration"),
     "slap": ("AEO.GiantHero_LandingAEO.Damage", "BaseDamage"),
     "siegeShot": ("EXT.BowlerHero_SiegeProjectile", "Damage CrownTowerDamagePercent Speed Radius Gravity"),
     "siegeClose": ("EXT.BowlerHero_SiegeProjectile_CloseRange", "Gravity ConstantHeight"),
@@ -80,7 +85,7 @@ def extract(pack):
     texts = {r["Name"]:r["EN"].replace("\\n"," ") for r in
              csv.DictReader(io.StringIO(read("csv_client/texts.csv")))}
     heroes = {}
-    stats = {}
+    stats = {"refundMs":{}}
     files = {}
     sc = runpy.run_path(str(ROOT / "scripts/import-apk-sprites.py"))
     for path in sorted(pack.hashes):
@@ -100,6 +105,10 @@ def extract(pack):
         require((w,h) == (197,250), "Unexpected Hero card dimensions")
         files["public/assets/ui/cards/portrait-hero-"+key+".webp"] = face
         unit = read(path.replace("_spell.toml",".toml"))
+        if key == "giant":
+            require("TargetSelectionMode='HighestCurrentHpIncludeShields'" in unit and
+                    "WaitForTarget=true" in unit and "RefundUntilDelivered=true" in unit and
+                    "DirectionMode='ToHorizontalCenterFromInstigator'" in unit, "Review Heroic Hurl")
         if key == "electro-wizard":
             attacks = re.findall(r"\[\[CHARACTER\.ElectroWizardHero\.AttackSequenceList\]\]([^\[]+)",unit)
             normal, first, repeat = [dict((k,int(v)) for k,v in re.findall(r"^ +(\w+)=(\d+)$",s,re.M))
@@ -182,10 +191,12 @@ def extract(pack):
                 stats[name] = {key:json.loads(values[key]) for key in keys.split()}
         section = re.search(r"\[ABILITY\.[^\]]+\]([^\[]+)",unit,re.I)[1]
         fields = dict(re.findall(r"^ *(\w+)='?([^'\n]+)",section,re.M))
+        if "RefundWindow" in fields:
+            stats["refundMs"][key] = int(fields["RefundWindow"])
         heroes[key] = dict(name=texts[fields["TID"]], description=texts[fields["TID_INFO"]],
                            cost=int(fields["ManaCost"]), cast=int(fields["CastTime"]),
                            trigger=int(fields["TriggerDelay"]), charges=int(fields["MaxCharges"]))
-    expected = combat.keys() | {"siegeAttack","breakfast","banner","magicArrow","stormSlow","spinStart","surge"}
+    expected = combat.keys() | {"siegeAttack","breakfast","banner","magicArrow","stormSlow","spinStart","surge","refundMs"}
     require(stats.keys() == expected, "Missing Hero combat section: "+str(expected-stats.keys()))
     files["src/game/apk-hero-combat.json"] = json.dumps(stats, indent=2, sort_keys=True)+"\n"
     require(len(heroes)==18,"Hero spell count changed")

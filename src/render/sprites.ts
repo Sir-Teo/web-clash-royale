@@ -1,4 +1,4 @@
-import { heroes, type Hero } from "../game/heroes";
+import { heroes, heroStats, type Hero } from "../game/heroes";
 import formUnits from "./apk-form-units.json" with {type:"json"};
 import extraHeights from "./apk-unit-heights.json" with {type:"json"};
 import { summonedCards } from "../game/match-assets";
@@ -33,6 +33,7 @@ export type TowerSprite = `tower-${import("../game/tower-troops").TowerTroop}`;
 type EvolutionSprite = `evo-${CardId}` | "evo-wizard-shield" | "evo-skeleton-army-shield";
 export const heroVariants = {
   balloon: ["balloon-skydiver"],
+  giant: ["giant-hurl"],
   valkyrie: ["valkyrie-whirlwind"],
   bowler: ["bowler-siege"],
   "magic-archer": ["magic-archer-decoy"],
@@ -298,7 +299,7 @@ export interface AnimatedSprite {
 }
 export type SpriteState = Pick<
   Entity,
-  "id" | "card" | "team" | "x" | "y" | "attack" | "interval" | "move" | "chargeDistance" | "deploy" | "dash" | "dashCharge" | "squadSlot" | "melee" | "siege" | "spinTicks" | "heroAppearance" | "decoyHitAt"
+  "id" | "card" | "team" | "x" | "y" | "attack" | "interval" | "move" | "chargeDistance" | "deploy" | "dash" | "dashCharge" | "squadSlot" | "melee" | "siege" | "hurlStart" | "spinTicks" | "heroAppearance" | "decoyHitAt"
 > & { animationTime?: number };
 const heights: Partial<Record<SpriteId, number>> = {
   ...extraHeights,
@@ -363,6 +364,7 @@ export const SPRITE_IDS = Object.keys(heights) as readonly SpriteId[];
 // Keep optional form assets out of the eager base roster. Scale against
 // the corresponding troop, including aliases used by squad deployments.
 const variantHeight: Record<Variant, number> = {
+  "giant-hurl": heights.giant!,
   "valkyrie-whirlwind": heights.valkyrie!,
   "bowler-siege": heights.bowler!,
   "magic-archer-decoy": heights["magic-archer"]!,
@@ -378,6 +380,7 @@ for (const id of Object.keys(variantHeight) as Variant[])
   heights[`hero-${id}`] = variantHeight[id];
 
 export function heroSprite(e: Entity): HeroSprite | undefined {
+  if (e.hurlStart !== undefined) return "hero-giant-hurl";
   if (e.spinTicks !== undefined || e.whirlwindPaidAt !== undefined) return "hero-valkyrie-whirlwind";
   if (e.siege) return "hero-bowler-siege";
   if (e.heroAppearance) return `hero-${e.heroAppearance}`;
@@ -1039,7 +1042,8 @@ export class SpriteLibrary {
     const deploying = dummy && e.deploy > 0;
     const reacting = dummy && e.decoyHitAt !== undefined && time - e.decoyHitAt < 1;
     const spinning = e.spinTicks !== undefined;
-    if (spinning) {
+    const throwing = e.hurlStart !== undefined;
+    if (spinning || throwing) {
       kind = "attack";
       kindIdx = 2;
     } else if (casting || deploying) {
@@ -1091,7 +1095,7 @@ export class SpriteLibrary {
       sprite.cachedClip = clip;
       sprite.cachedClipKey = clipKey;
     }
-    const elapsed = spinning ? e.spinTicks! / 30 : deploying ? 1 - e.deploy : reacting ? time - e.decoyHitAt! : casting ? time - e.siege!.start :
+    const elapsed = throwing ? time - e.hurlStart! : spinning ? e.spinTicks! / 30 : deploying ? 1 - e.deploy : reacting ? time - e.decoyHitAt! : casting ? time - e.siege!.start :
       kindIdx === 6
         ? e.dash!.elapsed
         : kindIdx === 5
@@ -1115,7 +1119,8 @@ export class SpriteLibrary {
               ? specialAttacks(version).axeVisualTime
               : e.interval;
       const needed = clipLen / interval;
-      if (deploying || reacting) fps = clipLen;
+      if (throwing) fps = clipLen * 1000 / heroStats.hurlLock.ActionDuration;
+      else if (deploying || reacting) fps = clipLen;
       else if (casting) fps = clipLen / (e.siege!.ready - e.siege!.start);
       else if (needed > fps) fps = needed;
     }

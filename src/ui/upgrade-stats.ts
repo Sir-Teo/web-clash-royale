@@ -1,4 +1,4 @@
-import { SURGE_RULES, WHIRLWIND_RULES, STORM_RULES, ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
+import { HURL_RULES, SURGE_RULES, WHIRLWIND_RULES, STORM_RULES, ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
 import { copyLevel } from "../game/mirror";
 import { levelAmount } from "../game/battle-levels";
 import { CARD_MAP, type CardId } from "../game/cards";
@@ -62,6 +62,11 @@ export function heroDetails(id: Hero, version: number = CURRENT_RULES) {
   };
   const clock = clocks[id];
   const rows = heroAmounts(id).map(([label, amount]) => label + " · " + amount);
+  if (id === "giant" && version >= HURL_RULES) rows.push(
+    `Target range · ${stats.hurlRange.Radius/1000} tiles`,
+    "Highest hitpoints including shields",
+    `Flight · ${stats.hurlFlight.Duration/1000} s · Landing radius · ${stats.hurlImpact.Radius/1000} tile`,
+    "Elixir refunded if defeated before finding a troop");
   if (id === "electro-wizard") rows.push(
     `Surging Strikes · ${stats.surgeTime.SpawnTime/1000} s · ${stats.surge.CustomMultipleTargets} beams`,
     `Attack speed · ${stats.surge.HitSpeedMultiplier/100}×`,

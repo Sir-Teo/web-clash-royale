@@ -424,3 +424,85 @@ it("applies the deployment Zap once and opens immediately only on close targets"
     expect(!!actor.pendingAttack).toBe(distance!==2);
   }
 });
+
+it("holds Heroic Hurl until a troop arrives and returns the payment if Giant falls first",()=>{
+  const {b,actor}=deploy("giant");
+  b.players.blue.elixir=5;
+  b["spawn"]("cannon","red",actor.x,actor.y-2,false,0);
+  b.activateAbility("blue","giant");
+  for(let i=0;i<10;i++) b.step();
+  expect(actor.hurlPending).toBe(true);
+  const after=b.players.blue.elixir;
+  b["hurt"](actor,10000);
+  expect(b.players.blue.elixir).toBeCloseTo(after+2);
+});
+
+it("prioritizes shielded health and finishes Heroic Hurl after Giant dies",()=>{
+  const {b,actor}=deploy("giant");
+  for(const tower of b.entities) if (tower.kind==="tower") tower.cooldown=100;
+  actor.speed=0;
+  b.activateAbility("blue","giant");
+  const flyer=b["spawn"]("mega-minion","red",actor.x,actor.y-2,false,0);
+  const target=b["spawn"]("knight","red",actor.x+2,actor.y,false,0);
+  const splash=b["spawn"]("knight","red",16.3,actor.y,false,0);
+  const flying=b["spawn"]("mega-minion","red",16,actor.y,false,0);
+  for(const v of [flyer,target,splash,flying]) { v.speed=0; v.cooldown=100; }
+  target.hp=500;
+  target.shield=400;
+  flyer.hp=800;
+  b.step();
+  expect(actor.hurlPending).toBeUndefined();
+  expect(target.hurl?.caster).toBe(actor.id);
+  expect(flyer.hurl).toBeUndefined();
+  const balance=b.players.blue.elixir;
+  b["hurt"](actor,10000);
+  expect(b.players.blue.elixir).toBe(balance);
+  for(let i=0;i<11;i++) b.step();
+  expect(target.stun).toBe(0);
+  b.step();
+  expect(target.stun).toBeCloseTo(2-1/30);
+  for(let i=0;i<22;i++) b.step();
+  expect(target.hurlHeight).toBeGreaterThan(8.9);
+  expect(target.x).toBeGreaterThan(10);
+  expect(target.shield).toBe(400);
+  for(let i=0;i<23;i++) b.step();
+  expect(target.hurl).toBeUndefined();
+  expect(target.shield).toBe(265);
+  expect(splash.hp).toBe(splash.maxHp-135);
+  expect(flying.hp).toBe(flying.maxHp);
+});
+
+it("hurls flyers, retries a lost target and refunds only inside timed death windows",()=>{
+  const {b,actor}=deploy("giant");
+  const lost=b["spawn"]("knight","red",actor.x,actor.y-2,false,0);
+  b.activateAbility("blue","giant");
+  b["hurt"](lost,10000);
+  const air=b["spawn"]("mega-minion","red",actor.x,actor.y-2,false,0);
+  air.speed=0;
+  for(let i=0;i<24;i++) b.step();
+  expect(air.hurl?.caster).toBe(actor.id);
+  for(const [hero,deadline] of [["electro-wizard",12],["ice-golem",2]] as const) {
+    for(const ticks of [deadline-1,deadline]) {
+      const game=deploy(hero);
+      game.b.players.blue.elixir=5;
+      game.b.activateAbility("blue",hero);
+      for(let i=0;i<ticks;i++) game.b.step();
+      const balance=game.b.players.blue.elixir;
+      game.b["hurt"](game.actor,10000);
+      expect(game.b.players.blue.elixir).toBeCloseTo(balance+(ticks<deadline?2:0));
+    }
+  }
+});
+
+it("does not turn a temporary Hero surge into a permanent Clone speed boost",()=>{
+  const {b,actor,cast}=deploy("electro-wizard");
+  cast();
+  b.players.blue.hand[0]="clone";
+  b.players.blue.elixir=10;
+  expect(b.play("blue",0,actor.x,actor.y).ok).toBe(true);
+  b.step();
+  const copy=b.entities.find(e=>e.clone && e.card==="electro-wizard")!;
+  expect(actor.interval).toBe(0.5);
+  expect(copy.interval).toBe(1.8);
+  expect(copy.hero).toBeUndefined();
+});

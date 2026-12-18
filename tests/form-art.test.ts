@@ -86,6 +86,10 @@ it("streams only the equipped Hero family and selects the summoned and ability b
       b.step();
       collect();
     }
+    if (hero === "giant") {
+      const giant = b.abilityActor("blue",hero)!;
+      b["spawn"]("knight","red",giant.x,giant.y-2,false,0);
+    }
     if (hero === "dark-prince") {
       b.abilityActor("blue",hero)!.shield = 0;
       collect();
