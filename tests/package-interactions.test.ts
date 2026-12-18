@@ -146,3 +146,60 @@ it("times Mighty Miner's bomb from the paid trigger and leaves it in the origina
   step(b, 31);
   expect(b.projectiles).not.toContain(bomb);
 });
+
+for (const team of ["blue","red"] as const) {
+  it("deflects only the rolling portion of the "+team+" barrel and reverses its remaining path",()=>{
+    const b=new Battle({ai:false,seed:42});
+    const opposing=team==="blue"?"red":"blue";
+    const forward=team==="blue"?-1:1;
+    const start=team==="blue"?22:10;
+    const monk=b["spawn"]("monk",opposing,9,start+4*forward,false,0);
+    const ally=b["spawn"]("knight",team,9,start+forward,false,0);
+    const flyer=b["spawn"]("mega-minion",team,9,start+forward,false,0);
+    for(const e of b.entities) {e.speed=0;e.cooldown=100;}
+    monk.protectedUntil=4;
+    b.players[team].elixir=10;
+    expect(b.play(team,stageCard(b,team,"barbarian-barrel"),9,start).ok).toBe(true);
+    const barrel=b.areas[0];
+    step(b,14);
+    expect(barrel.team).toBe(team);
+    expect(barrel.y).toBeCloseTo(start+2.8*forward);
+    b.step();
+    expect(barrel.team).toBe(opposing);
+    expect(barrel.roll?.turnY).toBeCloseTo(start+3*forward);
+    expect(monk.hp).toBe(monk.maxHp);
+    step(b,40);
+    expect(b.entities.some(e=>e.card==="barbarians")).toBe(false);
+    b.step();
+    expect(b.areas).toHaveLength(0);
+    const child=b.entities.find(e=>e.card==="barbarians")!;
+    expect(child.team).toBe(opposing);
+    expect(child.y).toBeCloseTo(start-1.5*forward);
+    expect(child.deploy).toBeCloseTo(1);
+    expect(ally.maxHp-ally.hp).toBe(215);
+    expect(flyer.hp).toBe(flyer.maxHp);
+  });
+}
+
+it("strips the Hero barrel and cancels its paid queue on deflection",()=>{
+  const hero="barbarian-barrel";
+  const b=new Battle({hero,ai:false,seed:84});
+  const monk=b["spawn"]("monk","red",9,18,false,0);
+  monk.speed=0;
+  monk.protectedUntil=4;
+  b.players.blue.elixir=10;
+  b.play("blue",stageCard(b,"blue",hero),9,22);
+  step(b,12);
+  expect(b.activateAbility("blue",hero).ok).toBe(true);
+  const paid=b.players.blue.elixir;
+  step(b,3);
+  expect(b.players.blue.elixir).toBeGreaterThanOrEqual(paid+1);
+  expect(b.precastBarrel("blue")).toBeUndefined();
+  step(b,41);
+  const child=b.entities.find(e=>e.card==="barbarians")!;
+  expect(child).toMatchObject({team:"red",rerolled:true});
+  expect(child.hero).toBeUndefined();
+  expect(child.queuedBarrel).toBeUndefined();
+  step(b,35);
+  expect(child.rerollStart).toBeUndefined();
+});

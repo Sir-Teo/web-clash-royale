@@ -124,9 +124,18 @@ def extract(pack):
             require("CanBePreCasted=true" in unit and "StateToSet='Ready'" in unit and
                     "(max_hp - hp) * BarbLog_hero_heal_percent / 100" in unit and
                     "NO_CLONE, NO_ATTACK, UNTARGETABLE" in unit, "Review Rowdy Reroll")
-            base = read("csv_logic/characters/barblogprojectile.toml").split("[PROJECTILE.BarbLogProjectileRolling]")[1]
+            launch,base = read("csv_logic/characters/barblogprojectile.toml").split("[PROJECTILE.BarbLogProjectileRolling]")
+            require("DeflectBehaviour='NoDeflect'" in launch and
+                    "DeflectBehaviour='InvertDirection,UseSpellsTowerDamageMul'" in base and
+                    "DeflectedCharacterSpawn='BarbLogBarbarianHeroNaked'" in unit and
+                    "OnDeflectedAction='barblog_hero_change_data'" in unit, "Review barrel deflection")
+            globals_rows = csv.DictReader(io.StringIO(read("csv_logic/globals.csv")))
+            stats["barrelLaunch"] = dict(distance=int(re.search(r"MinDistance=(\d+)",launch)[1]),
+                speed=int(re.search(r"Speed=(\d+)",launch)[1]),
+                reflectedTowerPercent=next(int(r["NumberValue"]) for r in globals_rows
+                                           if r["Name"]=="DEFLECTED_SPELL_TOWERS_DMG_MUL"))
             stats["barrel"] = {field:int(re.search(r"^ +"+field+"=(\d+)$",base,re.M)[1])
-                               for field in ("Speed","ProjectileRadius","ProjectileRadiusY","SpawnCharacterDeployTime")}
+                               for field in ("Speed","ProjectileRange","ProjectileRadius","ProjectileRadiusY","SpawnCharacterDeployTime")}
         if key == "mega-minion":
             require("Filter='default_targets_no_towers'" in unit and
                     "StrategyList=['RESOLVER_STRATEGY_LOWEST_MAX_HP','RESOLVER_STRATEGY_FURTHEST_TARGET']" in unit
@@ -250,7 +259,7 @@ def extract(pack):
         heroes[key] = dict(name=texts[fields["TID"]], description=texts[fields["TID_INFO"]],
                            cost=int(fields["ManaCost"]), cast=int(fields["CastTime"]),
                            trigger=int(fields["TriggerDelay"]), charges=int(fields["MaxCharges"]))
-    expected = combat.keys() | {"siegeAttack","breakfast","banner","magicArrow","stormSlow","spinStart","surge","refundMs","cube","warpMark","barrel"}
+    expected = combat.keys() | {"siegeAttack","breakfast","banner","magicArrow","stormSlow","spinStart","surge","refundMs","cube","warpMark","barrel","barrelLaunch"}
     require(stats.keys() == expected, "Missing Hero combat section: "+str(expected-stats.keys()))
     files["src/game/apk-hero-combat.json"] = json.dumps(stats, indent=2, sort_keys=True)+"\n"
     require(len(heroes)==18,"Hero spell count changed")

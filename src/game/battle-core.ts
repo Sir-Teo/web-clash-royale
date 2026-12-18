@@ -68,7 +68,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -480,6 +480,7 @@ export interface AreaEffect extends Point {
   queuedBarrel?: true;
   refundUntilTick?: number;
   heroBarrel?: true;
+  roll?: { owner: Team; launch: number; originY: number; turnY?: number };
   vortexOwner?: number;
   /** Ice Golem fields before rules 76 retain their original slow and expiry. */
   slowDuration?: number;
@@ -1581,7 +1582,7 @@ export class Battle {
 
   precastBarrel(team: Team) {
     if (this.rulesVersion < BARREL_QUEUE_RULES || this.hero !== "barbarian-barrel") return;
-    return this.areas.find(a=>a.team===team && a.heroBarrel && !a.queuedBarrel) ??
+    return this.areas.find(a=>a.team===team && a.roll?.turnY === undefined && a.heroBarrel && !a.queuedBarrel) ??
       this.entities.find(e=>e.team===team && e.hero==="barbarian-barrel" && e.hp>0 &&
         e.deploy>0 && !e.clone && !e.abilityUses && !e.queuedBarrel);
   }
@@ -1817,6 +1818,7 @@ export class Battle {
           resetMovement(a);
           const duration = reroll.SpawnDelay/1000 + rerollShot.ProjectileRange/1000 * 60/barrel.Speed;
           this.areas.push({id:this.nextId++,card:id,team:a.team,x:a.x,y:a.y,rider:a.id,
+            ...(this.rulesVersion >= ROLL_RULES && {roll:{owner:a.team,launch:reroll.SpawnDelay/1000,originY:a.y}}),
             radius:barrel.ProjectileRadius/1000,duration,remaining:duration});
           break;
         }
@@ -2460,9 +2462,14 @@ export class Battle {
           });
           return {ok:true,reason:""};
         }
-        const duration = this.rulesVersion >= INTERACTION_RULES && id === "royal-delivery"
+        const {barrelLaunch,barrel} = heroStats;
+        const roll = id==="barbarian-barrel" && this.rulesVersion>=ROLL_RULES ?
+          {owner:team,launch:barrelLaunch.distance/1000*60/barrelLaunch.speed,originY:y} : undefined;
+        const duration = roll ? roll.launch + barrel.ProjectileRange/1000*60/barrel.Speed :
+          this.rulesVersion >= INTERACTION_RULES && id === "royal-delivery"
           ? interaction.delivery / 1000 : durations[id];
         this.areas.push({ id: this.nextId++, team, card: id, x, y, duration, remaining: duration,
+          ...(roll && {roll}),
           ...(team==="blue" && played==="barbarian-barrel" && this.hero===played && {heroBarrel:true as const}),
           radius: c.radius!, ...(boosted && { mirrorBoost: true as const }) });
         return { ok: true, reason: "" };
@@ -2685,15 +2692,15 @@ export class Battle {
     }
     return { ok: true, reason: "" };
   }
-  private scaleBody(e:Entity,card:CardId) {
+  private scaleBody(e:Entity,card:CardId,levelTeam = e.team) {
     if (this.rulesVersion >= SUMMON_LEVEL_RULES) e.levelSource = card;
     // Health badges and Chef store the source level and apply Mirror once.
-    e.battleLevel = this.battleLevel(e.team,
+    e.battleLevel = this.battleLevel(levelTeam,
       e.mirrorBoost && this.rulesVersion >= MIRROR_LEVEL_RULES ? "mirror" : card);
-    e.damage=this.scaled(e.team,card,e.damage,e.mirrorBoost);
+    e.damage=this.scaled(levelTeam,card,e.damage,e.mirrorBoost);
     if (e.clone && this.rulesVersion >= SUMMON_LEVEL_RULES) return;
-    e.hp=e.maxHp=this.scaled(e.team,card,e.maxHp,e.mirrorBoost);
-    if(e.shield) e.shield=e.maxShield=this.scaled(e.team,card,e.shield,e.mirrorBoost);
+    e.hp=e.maxHp=this.scaled(levelTeam,card,e.maxHp,e.mirrorBoost);
+    if(e.shield) e.shield=e.maxShield=this.scaled(levelTeam,card,e.shield,e.mirrorBoost);
     if(e.lifetime) e.decayStep=e.maxHp/e.lifetime*STEP;
   }
   private spawnChild(parent: Entity, id: CardId, x: number, y: number, audio: boolean, deploy: number) {
@@ -3375,19 +3382,45 @@ export class Battle {
     if (this.tick === this.replayDuration) this.applyReplayActions();
   }
   readonly #poisonLevels: boolean[] = [];
+  private advanceBarrel(area: AreaEffect, age: number) {
+    const roll = area.roll!;
+    const {barrelLaunch,barrel,reroll,rerollShot} = heroStats;
+    const direction = roll.owner === "blue" ? -1 : 1;
+    const offset = (area.rider ? reroll.OffsetY : barrelLaunch.distance)/1000;
+    if (age + 1e-8 < roll.launch) {
+      if (!area.rider) area.y = roll.originY + direction * offset * age/roll.launch;
+      return false;
+    }
+    const range = (area.rider ? rerollShot.ProjectileRange : barrel.ProjectileRange)/1000;
+    const travel = area.remaining ? (age-roll.launch)*barrel.Speed/60 : range;
+    const forwardY = roll.originY + direction*(offset+travel);
+    if (roll.turnY === undefined && this.deflectingMonk(area.team,area.x,forwardY)) {
+      roll.turnY = forwardY;
+      area.team = area.team==="blue" ? "red" : "blue";
+      if (area.queuedBarrel && this.tick < (area.refundUntilTick ?? 0)) {
+        const p = this.players[roll.owner];
+        p.elixir = Math.min(MAX_ELIXIR,p.elixir + heroes["barbarian-barrel"].cost);
+      }
+      area.queuedBarrel = undefined;
+    }
+    area.y = clamp(roll.turnY === undefined ? forwardY : 2*roll.turnY-forwardY,0.8,31.2);
+    return true;
+  }
+
   private extraSpellTick(area: AreaEffect, id: ExtraSpell) {
     const age = area.duration - area.remaining;
     const rider = area.rider === undefined ? undefined : this.findEntity(area.rider);
     if (area.rider !== undefined && (!rider || age + 1e-8 < heroStats.reroll.SpawnDelay/1000)) return;
     const index = area.spawnIndex ?? 0;
-    const at = rider ? age : this.rulesVersion >= INTERACTION_RULES && index === 0 &&
+    if (area.roll && !this.advanceBarrel(area,age)) return;
+    const at = rider || area.roll ? age : this.rulesVersion >= INTERACTION_RULES && index === 0 &&
       id === "royal-delivery" ? area.duration : pulses[id][index];
     if (at === undefined || age + 1e-8 < at) return;
     area.spawnIndex = index + 1;
     const card = this.cards[id];
     const barrel = id === "barbarian-barrel";
     const direction = area.team === "blue" ? -1 : 1;
-    const y = rider ? clamp(area.y + direction * (heroStats.reroll.OffsetY/1000 +
+    const y = area.roll ? area.y : rider ? clamp(area.y + direction * (heroStats.reroll.OffsetY/1000 +
       (area.remaining ? (age - heroStats.reroll.SpawnDelay/1000)*heroStats.barrel.Speed/60 :
           heroStats.rerollShot.ProjectileRange/1000)),0.8,31.2) :
       area.y + (barrel ? direction * 4.5 * at : 0);
@@ -3396,7 +3429,7 @@ export class Battle {
     const targets = this.entities.filter(e => e.team !== area.team && e.hp > 0 &&
       (!e.air || card.hitsAir) && !e.dash && (!this.isHidden(e) || id === "earthquake") &&
       !area.struck?.includes(e.id) &&
-      (rider ? ((e.x-area.x)/(area.radius+e.radius))**2 +
+      (rider || area.roll ? ((e.x-area.x)/(area.radius+e.radius))**2 +
         ((e.y-y)/(heroStats.barrel.ProjectileRadiusY/1000+e.radius))**2 <= 1 :
         distLe(e.x, e.y, area.x, y, area.radius + e.radius)));
     if (id === "vines") {
@@ -3407,6 +3440,8 @@ export class Battle {
       const tower = e.kind === "tower";
       let damage = card.damage;
       if (rider && tower) damage = Math.floor(damage * (100+heroStats.rerollShot.CrownTowerDamagePercent)/100);
+      if (tower && area.roll?.turnY !== undefined)
+        damage = Math.floor(damage*heroStats.barrelLaunch.reflectedTowerPercent/100);
       if (barrel || id === "vines") (area.struck ??= []).push(e.id);
       if (id === "earthquake") damage = tower ? 48 : e.kind === "building" ? 286 : damage;
       if (id === "void") {
@@ -3420,7 +3455,7 @@ export class Battle {
         if (e.kind === "troop") e.goblinCurseUntil = this.time + 1;
       }
       if(id==="royal-delivery"&&area.team==="blue"&&e.kind==="troop")this.mastery?.add(id,"HitUnitsWithSpawn");
-      this.hitFrom(id, e, this.scaled(area.team,id,mirrorAmount(damage, area.mirrorBoost),area.mirrorBoost), false, id === "earthquake");
+      this.hitFrom(id, e, this.scaled(area.roll?.owner ?? area.team,id,mirrorAmount(damage, area.mirrorBoost),area.mirrorBoost), false, id === "earthquake");
       if (e.hp <= 0) continue;
       if (id === "vines") {
         if (e.air || e.groundedUntil !== undefined) {
@@ -3450,12 +3485,15 @@ export class Battle {
       }
       return;
     }
-    this.emit("hit", area.team, area.x, y, id, card.damage);
-    if (id === "royal-delivery" || (barrel && index === pulses[id].length - 1)) {
-      const body=this.scaledSpawn(id,barrel ? "barbarians" : "royal-recruits", area.team, area.x,
-        clamp(y, 0.8, 31.2), true, area.heroBarrel && this.rulesVersion >= REROLL_RULES ?
+    if (!area.roll || targets.length) this.emit("hit", area.team, area.x, y, id, card.damage);
+    if (id === "royal-delivery" || (barrel && (area.roll ? !area.remaining : index === pulses[id].length - 1))) {
+      const body=this.spawn(barrel ? "barbarians" : "royal-recruits", area.team, area.x,
+        clamp(y, 0.8, 31.2), true, area.roll || (area.heroBarrel && this.rulesVersion >= REROLL_RULES) ?
           heroStats.barrel.SpawnCharacterDeployTime/1000 : 0.25, { boosted: area.mirrorBoost });
-      if (barrel && area.heroBarrel) {
+      this.mastery?.bind(body,id);
+      if (this.levels && this.rulesVersion >= SUMMON_LEVEL_RULES) this.scaleBody(body,id,area.roll?.owner);
+      if (area.heroBarrel && area.roll?.turnY !== undefined) body.rerolled = true;
+      else if (barrel && area.heroBarrel) {
         body.hero="barbarian-barrel";
         if (area.queuedBarrel) {
           body.queuedBarrel = true;
@@ -6508,12 +6546,16 @@ export class Battle {
     this.projectileAudio(p);
   }
 
+  private deflectingMonk(team: Team, x: number, y: number) {
+    return this.entities.find(e => e.team !== team && e.card === "monk" &&
+      e.hp > 0 && (e.protectedUntil ?? 0) > this.time &&
+      distLe(e.x, e.y, x, y, interaction.monkRadius / 1000));
+  }
+
   private tryDeflect(p: Projectile, point: Point) {
     if (p.reflected || p.decorative || !p.speed || p.style === "rage-bottle" ||
         p.style === "miner-travel" || p.style === "log-launch") return false;
-    const monk = this.entities.find(e => e.team !== p.team && e.card === "monk" &&
-      e.hp > 0 && (e.protectedUntil ?? 0) > this.time &&
-      distLe(e.x, e.y, point.x, point.y, interaction.monkRadius / 1000));
+    const monk = this.deflectingMonk(p.team,point.x,point.y);
     if (!monk) return false;
     const source = this.findEntity(p.source);
     // Return the flight, preserving splash, spell tower damage and on-hit behavior.

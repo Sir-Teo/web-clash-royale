@@ -719,7 +719,7 @@ for(const early of [true,false]) it("flies to the mark, boosts one attack and fl
 it("keeps the injured Barbarian, restores half the deficit and rolls once through ground targets",()=>{
   const {b}=deploy("barbarian-barrel");
   const step=(n:number)=>{for(let i=0;i<n;i++) b.step();};
-  step(25);
+  step(50);
   const hero=b.abilityActor("blue","barbarian-barrel")!;
   const tower=b.entities.find(e=>e.team==="red" && e.kind==="tower")!;
   hero.x=tower.x;
@@ -752,11 +752,12 @@ it("keeps the injured Barbarian, restores half the deficit and rolls once throug
   expect(air.hp).toBe(air.maxHp);
   step(32);
   expect(b.abilityActor("blue","barbarian-barrel")).toBeUndefined();
+  const beforeHit=hero.hp;
   b["hurt"](hero,50);
-  expect(hero.hp).toBe(hero.maxHp-201);
+  expect(hero.hp).toBe(beforeHit-50);
 });
 
-for (const delay of [0,35]) it("queues Rowdy Reroll once during "+(delay?"deployment":"the first roll"),()=>{
+for (const delay of [0,65]) it("queues Rowdy Reroll once during "+(delay?"deployment":"the first roll"),()=>{
   const hero="barbarian-barrel";
   const b=new Battle({hero,seed:123,ai:false});
   b.players.blue.elixir=10;
@@ -768,7 +769,7 @@ for (const delay of [0,35]) it("queues Rowdy Reroll once during "+(delay?"deploy
   expect(b.activateAbility("blue",hero).ok).toBe(true);
   expect(b.activateAbility("blue",hero).ok).toBe(false);
   expect(b.players.blue.elixir).toBeCloseTo(funds-1);
-  for(let i=delay;i<58;i++) b.step();
+  for(let i=delay;i<84;i++) b.step();
   const unit=b.entities.find(e=>e.hero===hero)!;
   expect(unit.queuedBarrel).toBe(true);
   expect(unit.rerollStart).toBeUndefined();
@@ -790,13 +791,30 @@ it("replays a paid barrel queue from the opening hand and preserves the earlier 
   while(!b.players.blue.hand.includes(hero) && seed<40) b=new Battle({hero,deck,seed:++seed,ai:false});
   expect(b.play("blue",b.players.blue.hand.indexOf(hero),4,22).ok).toBe(true);
   expect(b.activateAbility("blue",hero).ok).toBe(true);
-  for(let i=0;i<110;i++) b.step();
+  for(let i=0;i<140;i++) b.step();
   const replay=b.exportReplay();
-  for(const version of [121,122]) {
+  for(const version of [121,122,123]) {
     const playback=new Battle({replay:{...replay,version}});
-    for(let i=0;i<110;i++) playback.step();
+    for(let i=0;i<140;i++) playback.step();
     const body=playback.entities.find(e=>e.hero===hero)!;
-    expect(!!body.rerolled).toBe(version===122);
+    expect(!!body.rerolled).toBe(version>=122);
     expect(playback.players.blue.elixir).toBeCloseTo(b.players.blue.elixir+(version===121?1:0));
   }
+});
+
+it("reverses a Hero reroll once without converting its rider or granting another charge",()=>{
+  const {b}=deploy("barbarian-barrel");
+  for(let i=0;i<50;i++) b.step();
+  const rider=b.abilityActor("blue","barbarian-barrel")!;
+  rider.x=9;
+  rider.y=18;
+  const monk=b["spawn"]("monk","red",9,18,false,0);
+  monk.speed=0;
+  monk.protectedUntil=b.time+3;
+  expect(b.activateAbility("blue","barbarian-barrel").ok).toBe(true);
+  for(let i=0;i<41;i++) b.step();
+  expect(rider).toMatchObject({team:"blue",rerolled:true,abilityUses:1});
+  expect(rider.y).toBeGreaterThan(21);
+  expect(monk.hp).toBe(monk.maxHp);
+  expect(b.entities.filter(e=>e.card==="barbarians")).toHaveLength(1);
 });

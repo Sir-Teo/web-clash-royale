@@ -80,7 +80,7 @@ it("streams only the equipped Hero family and selects the summoned and ability b
     b.players.blue.elixir = 10;
     b.play("blue",stageCard(b,"blue",hero),4,22);
     if (hero === "mega-minion") b["spawn"]("giant","red",4,10,false,0);
-    for (let i = 0; i < 65; i++) b.step();
+    for (let i = 0; i < (hero === "barbarian-barrel" ? 90 : 65); i++) b.step();
     collect();
     if (hero === "goblins") {
       for (const e of b.entities.filter(e => e.hero)) b["hurt"](e,10000);

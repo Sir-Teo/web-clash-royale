@@ -26,8 +26,14 @@
   "barrel": {
     "ProjectileRadius": 1300,
     "ProjectileRadiusY": 600,
+    "ProjectileRange": 4500,
     "SpawnCharacterDeployTime": 1000,
     "Speed": 200
+  },
+  "barrelLaunch": {
+    "distance": 3000,
+    "reflectedTowerPercent": 100,
+    "speed": 360
   },
   "breakfast": {
     "boosts": [

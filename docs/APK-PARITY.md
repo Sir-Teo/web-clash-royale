@@ -1,6 +1,6 @@
 # APK comparison · 17.456.261206
 
-## Current status · rules 122
+## Current status · rules 123
 
 The sections under **Original audit** preserve the findings from rules 97. Use this update for the current build.
 
@@ -19,7 +19,7 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 | Levels | Opt-in ranked solo levels use rarity power curves for primary health, shields, damage, summons, death effects and Clone damage. Rules 108 include The Log, Rage, Lumberjack bottles, charge damage and Evolution shields. Mirror uses its own level plus one, through level 17. Pause, replay, battle log and shared deck windows use the recorded levels and forms. Archived matches show the recorded level and the archived tournament comparison. | Tournament 11 remains the default. Opponent and King levels use deck averages. Some secondary effects retain fixed stats. |
 | UI and art | Six package fonts, 19 dialog paths checked at eight viewport sizes, all 124 card details checked in desktop Chromium and mobile WebKit, compact dialogs, searchable forms, 32 ladder icons, 110 base animation families and 35 Evolution sets, 39 Hero sets and 138 selected cues for the 50 added cards. | Three base units and the Hero rigs use sampled poses. Native window layouts, localization, animation layers, scale and sound mixing need comparison. |
 | Battlefields | Solo play uses the current ladder field or Training Camp. All 33 field IDs survive replay file export and import. Reversing the view keeps collector towers on the recorded owner’s side. | Scenery is static. Ten layouts reference unresolved decorative clips. Older recordings without a field ID use Goblin Stadium or Training Camp. Private 1v1 uses Goblin Stadium. |
-| Modes | Local solo, practice, replays, private 1v1 (protocol 70), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
+| Modes | Local solo, practice, replays, private 1v1 (protocol 71), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
 
 ### Chest contents
 
@@ -31,9 +31,11 @@ With collection levels enabled, the lobby, builder and collection grid use saved
 
 ### Hero combat
 
+Rules 123 separate the first barrel’s three-tile launch and 4.5-tile ground roll. A protected Monk reverses the rolling projectile and redirects its ground damage. A reflected first barrel deploys a Barbarian for the defending team without a Hero ability. The second roll reverses without changing the existing rider’s allegiance. Remaining range after reflection, the collision ellipse, team conversion and early payment refunds need Android comparison.
+
 Rules 122 accept a single paid Rowdy Reroll during the original rolling projectile or Barbarian deployment. The pending action transfers to the Barbarian, then the trigger clock starts after deploy and stun clear. Payment time and the refund window starting on tap are local interpretations. The replay test covers a same-tick launch and early activation as well as rules 121 playback.
 
-Rules 121 keep the Barbarian alive during Rowdy Reroll, restore half the missing health, apply one ground hit per target and halve tower damage. The barrel-on, rolling and barrel-off animations reflect the same unit and spent charge. Speed conversion, the direction of the one-tile offset and rounding need Android comparison. Monk deflection remains open.
+Rules 121 keep the Barbarian alive during Rowdy Reroll, restore half the missing health, apply one ground hit per target and halve tower damage. The barrel-on, rolling and barrel-off animations reflect the same unit and spent charge. Speed conversion, the direction of the one-tile offset and rounding need Android comparison. See rules 123 for deflection.
 
 Rules 120 gate Wounding Warp on a visible non-tower enemy. A static package marker follows the lowest maximum HP target (furthest on ties), then the return point. The flight follows a moving mark, boosts the landing attack and returns on target loss or after 3.5 seconds. Speed conversion, marker placement, target retention and landing timing need device comparison.
 
