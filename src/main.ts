@@ -5364,33 +5364,121 @@ function changePracticeMatchup(practice: PracticeOpponent) {
   showPracticeOpponents();
 }
 const draftIcons = { draft: "draft", picks: "picks", classic: "decks" } as const;
-function showDraft(format:Format, draft=new Draft(format, Math.floor(Math.random()*2147483646)+1)) {
-  const pair=format==="draft";
-  const title=formats[format];
-  const summary=(side:string,deck:CardId[])=>`<section class="draft-side">
-    <strong>${side} · ${deck.length}/8</strong>
-    <div>${deck.map(id=>`<img src="${cardArt(id)}" title="${esc(CARD_MAP[id].name)}" alt="${esc(CARD_MAP[id].name)}">`).join("")}</div>
-    </section>`;
-  const instructions=draft.complete?"Both decks are ready. Practice only, no rewards.":pair?
-    "Keep one card and give the other to your opponent. They pick the next pair.":
-    "Choose from the shared pool. After your first pick, each side picks two at a time.";
-  modal(title,`<section class="draft-panel">
-    <p>${instructions}</p>
-    ${summary("Your deck",draft.player)}
-    ${summary("Opponent",draft.rival)}
-    ${draft.complete?`<button class="primary-button" id="start-draft">Battle</button>`:
-    `<div class="draft-grid ${pair?"draft-pair":""}">${draft.choices.map(id=>cardHTML(id,`data-pick="${id}"`)).join("")}</div>`}
-    <button class="secondary-button" id="draft-again">New deal</button>
-    <button class="text-button" id="draft-back">Back to practice</button>
-  </section>`,"draft",true);
-  for(const el of document.querySelectorAll<HTMLButtonElement>("[data-pick]")) {
-    el.onclick=()=>{if(el.isConnected && draft.pick(el.dataset.pick as CardId)) showDraft(format,draft);};
+function showDraft(format: Format, back: () => void) {
+  const pair = format === "draft";
+  const title = modeTitles[draftIcons[format]];
+  let draft: Draft;
+  modal(esc(title), `<section class="draft-panel">
+    <div class="draft-status">
+      <div id="draft-turn" role="status"></div>
+      <button class="secondary-button" id="draft-review" aria-pressed="false">Decks</button>
+    </div>
+    <div class="draft-scroll">
+      <div id="draft-pool">
+        <p>${pair ? "Keep one card and give the other to your opponent. They pick the next pair." :
+          "Choose from the shared pool. After your first pick, each side picks two at a time."}</p>
+        <div class="draft-grid ${pair ? "draft-pair" : ""}"></div>
+      </div>
+      <div id="draft-decks" hidden></div>
+    </div>
+    <div class="draft-actions">
+      <button class="secondary-button" id="draft-back" data-dismiss-back>Back to practice</button>
+      <button class="secondary-button" id="draft-again">New deal</button>
+      <button class="primary-button" id="start-draft" hidden>Battle</button>
+    </div>
+  </section>`, "draft", true);
+  const scroll = $(".draft-scroll"), pool = $("#draft-pool"), grid = $(".draft-grid");
+  const decks = $("#draft-decks"), review = $<HTMLButtonElement>("#draft-review");
+  const start = $("#start-draft");
+  let poolScroll = 0;
+
+  function deckHTML(side: string, cards: CardId[]) {
+    const average = cards.length ? `<span><i class="tiny-drop"></i> ${deckAverageCostLabel(cards)} avg</span>` : "";
+    return `<section class="draft-side"><h3>${side} · ${cards.length}/8 ${average}</h3>
+      <div>${cards.map(id => cardHTML(id, 'data-drafted="' + id + '" aria-haspopup="dialog"')).join("")}</div>
+      ${cards.length ? deckCompositionHTML(cards) : "<p>No cards yet</p>"}</section>`;
   }
-  if(draft.complete) $("#start-draft").onclick=()=>startBattle(false,{
-    name:title+" AI",style:title,mode:practiceMode,deck:draft.rival,playerDeck:draft.player,format,
-  });
-  $("#draft-back").onclick=showPracticeOpponents;
-  $("#draft-again").onclick=()=>showDraft(format);
+  function showDecks(open: boolean) {
+    if (open && !pool.hidden) poolScroll = scroll.scrollTop;
+    pool.hidden = open;
+    decks.hidden = !open;
+    review.setAttribute("aria-pressed", String(open));
+    setText(review, open ? "Picks" : "Decks");
+    if (open && !decks.childElementCount) {
+      decks.innerHTML = deckHTML("Your deck", draft.player) + deckHTML("Opponent", draft.rival);
+      nativeCards.hydrate(decks);
+      decks.querySelectorAll<HTMLButtonElement>("[data-drafted]").forEach(button => {
+        button.onclick = () => showCard(button.dataset.drafted as CardId, returnToModal(button, scroll),
+          "Back to draft", {afterRender: () => $("#card-back").setAttribute("data-dismiss-back", "")});
+      });
+    }
+    scroll.scrollTop = open ? 0 : poolScroll;
+  }
+  function update(initial: boolean) {
+    decks.replaceChildren();
+    const done = draft.complete;
+    start.hidden = !done;
+    review.hidden = done;
+    review.disabled = !draft.player.length;
+    const turn = pair ? draft.player.length / 2 + 1 : draft.player.length + 1;
+    $("#draft-turn").innerHTML = done ? "Decks ready · Practice only" :
+      `Pick ${turn} of ${pair ? 4 : 8}<small>You · ${draft.player.length}/8 &nbsp; Opponent · ${draft.rival.length}/8</small>`;
+    if (done) {
+      grid.replaceChildren();
+      showDecks(true);
+      if (!initial) start.focus({preventScroll:true});
+      return;
+    }
+    if (initial || pair) {
+      grid.innerHTML = draft.choices.map(id => cardHTML(id, `data-pick="${id}"`)).join("");
+      nativeCards.hydrate(grid);
+    } else {
+      // Keep the shared pool in its original order as both sides claim cards.
+      for (const button of grid.querySelectorAll<HTMLButtonElement>("[data-pick]")) {
+        const id = button.dataset.pick as CardId;
+        const owner = draft.player.includes(id) ? "You" : draft.rival.includes(id) ? "AI" : "";
+        if (!owner) continue;
+        delete button.dataset.pick;
+        button.disabled = true;
+        button.dataset.pickedBy = owner;
+        button.setAttribute("aria-label", owner + " · " + CARD_MAP[id].name);
+      }
+    }
+  }
+  function deal() {
+    draft = new Draft(format, Math.floor(Math.random() * 2147483646) + 1);
+    poolScroll = 0;
+    showDecks(false);
+    update(true);
+  }
+  grid.onclick = event => {
+    const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-pick]") : null;
+    if (!button || pool.hidden || !grid.isConnected || !draft.pick(button.dataset.pick as CardId)) return;
+    const nextSlot = button.nextElementSibling;
+    update(false);
+    if (!draft.complete && !event.detail) {
+      let next = pair ? null : nextSlot;
+      while (next && !next.hasAttribute("data-pick")) next = next.nextElementSibling;
+      (next as HTMLElement | null ?? grid.querySelector<HTMLElement>("[data-pick]"))?.focus();
+    }
+  };
+  review.onclick = () => {
+    // A deferred card detail belongs only to the deck that opened it.
+    modalRevision++;
+    showDecks(!pool.hidden);
+  };
+  start.onclick = () => {
+    if (draft.complete) startBattle(false, {
+      name: formats[format] + " AI", style: formats[format], mode: practiceMode,
+      deck: draft.rival, playerDeck: draft.player, format,
+    });
+  };
+  $("#draft-back").onclick = back;
+  $("#draft-again").onclick = () => {
+    modalRevision++;
+    deal();
+  };
+  deal();
 }
 
 function showPracticeOpponents() {
@@ -5462,10 +5550,11 @@ function showPracticeOpponents() {
     "practice-opponents",
     true,
   );
-  for(const id of Object.keys(formats) as Format[]) {
-    $(`[data-format="${id}"]`).onclick=()=>showDraft(id);
-  $("#practice-lessons").onclick = () => showLessons("", true);
+  for (const id of Object.keys(formats) as Format[]) {
+    const button = $(`[data-format="${id}"]`);
+    button.onclick = () => showDraft(id, returnToModal(button));
   }
+  $("#practice-lessons").onclick = () => showLessons("", true);
   const recordSummary = $("#practice-record");
   const review = $<HTMLButtonElement>("#review-practice");
   const playerSelect = $<HTMLSelectElement>("#practice-deck");
