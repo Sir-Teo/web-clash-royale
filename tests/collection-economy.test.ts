@@ -8,7 +8,7 @@ import {
   claimMilestone,
   validInventory,
   upgradeInfo, upgradeQuote,
-  victoryCards,
+  victoryCards, type ChestStack,
 } from "../src/game/collection";
 import {
   loadProfile,
@@ -458,8 +458,17 @@ it("converts only max-level drops at each package rarity rate, including towers"
   expect(table.crystals).toEqual({Common:1,Rare:6,Epic:60,Legendary:600,Champion:1200});
   for(let index=0; index<cycleLength; index++) {
     const chest = {index,roll:index+1,arena:1};
-    victoryCards(p,chest);
-    victoryCards(full,chest);
+    const original: ChestStack[] = [], converted: ChestStack[] = [];
+    victoryCards(p,chest,original);
+    victoryCards(full,chest,converted);
+    const sources = original.filter(stack => stack.kind !== "wild");
+    const currency = converted.filter(stack => stack.kind === "crystals");
+    expect(currency).toHaveLength(sources.length ? 1 : 0);
+    if (currency.length) {
+      expect(currency[0].sources.map(({kind,id,copies}) => [kind,id,copies]))
+        .toEqual(sources.map(({kind,id,count}) => [kind,id,count]));
+      expect(currency[0].sources.reduce((sum,s) => sum+s.crystals,0)).toBe(currency[0].count);
+    }
   }
   const baseline = inventory(p);
   const expected = CARDS.reduce((sum,c)=>sum+(baseline.copies[c.id]??0)*table.crystals[c.rarity],baseline.tower.Princess);

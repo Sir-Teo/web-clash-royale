@@ -327,22 +327,30 @@ function randomCard(
   const pool = unlocked.length ? unlocked : same;
   return pool[roll(pool.length)];
 }
+type CrystalSource = { copies: number; crystals: number } & (
+  { kind: "card"; id: CardId } | { kind: "tower"; id: TowerTroop }
+);
 export type ChestStack = { count: number; name: string } & (
-  { kind: "crystals"; id: "crystals" } | { kind: "card"; id: CardId } | { kind: "wild"; id: Rarity } | { kind: "tower"; id: TowerTroop }
+  { kind: "crystals"; id: "crystals"; sources: CrystalSource[] } | { kind: "card"; id: CardId } | { kind: "wild"; id: Rarity } | { kind: "tower"; id: TowerTroop }
 );
 function conversion(rarity: Rarity, upgrades: number, copies: number) {
   return upgrades >= data.upgrades[rarity].steps.length ? data.crystals[rarity] * copies : 0;
 }
 
-function grantCrystals(bag: Inventory, count: number): ChestStack {
+function grantCrystals(bag: Inventory, count: number) {
   bag.crystals = (bag.crystals ?? 0) + count;
-  return {kind:"crystals",id:"crystals",name:"Crystals",count};
+}
+
+// Keep the conversion breakdown on the receipt only. The save stores the total.
+function convertStack(bag: Inventory, source: CrystalSource): ChestStack {
+  grantCrystals(bag, source.crystals);
+  return {kind:"crystals",id:"crystals",name:"Crystals",count:source.crystals,sources:[source]};
 }
 
 function grantCard(bag: Inventory, id: CardId, count: number): ChestStack {
   const card = CARD_MAP[id];
   const crystals = conversion(card.rarity,bag.levels[id] ?? 0,count);
-  if (crystals) return grantCrystals(bag,crystals);
+  if (crystals) return convertStack(bag, {kind:"card", id, copies:count, crystals});
   increment(bag.copies,id,count);
   return {kind:"card",id,name:card.name,count};
 }
@@ -442,9 +450,15 @@ function chestContents(
     const pool = pools.get(rarity)!;
     const [card] = pool.splice(roll(pool.length),1);
     const stack = grantCard(bag,card.id,copies);
-    const currency = stack.kind === "crystals" && rewards.find(s=>s.kind==="crystals");
-    if (currency) currency.count += stack.count;
-    else rewards.push(stack);
+    if (stack.kind === "crystals") {
+      const currency = rewards.find(s => s.kind === "crystals");
+      if (currency) {
+        currency.count += stack.count;
+        currency.sources.push(...stack.sources);
+        continue;
+      }
+    }
+    rewards.push(stack);
   }
   stacksOut?.push(...rewards);
   return [...Object.entries(items).map(([name, n]) => n + " × " + name), ...rewards.map(stackLabel)];
@@ -485,7 +499,7 @@ export function victoryCards(p: Profile, chest: Chest, stacksOut?: ChestStack[])
     const bag = inventory(p);
     const crystals = conversion(towers[id].rarity as Rarity,bag.towerLevels?.[id] ?? 0,n);
     if (!crystals) increment(bag.tower, towerKey(id), n);
-    const stack: ChestStack = crystals ? grantCrystals(bag,crystals) : {kind:"tower",id,count:n,name:towers[id].name};
+    const stack: ChestStack = crystals ? convertStack(bag, {kind:"tower", id, copies:n, crystals}) : {kind:"tower",id,count:n,name:towers[id].name};
     stacksOut?.push(stack);
     return [stackLabel(stack)];
   }
