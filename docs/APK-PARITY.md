@@ -10,7 +10,9 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 | Special actions | Separate trigger and cast clocks, Monk reflection, Mighty Miner bomb and damage ramp, Golden Knight target wait and successive hits, Boss Bandit travel and cooldown, Goblinstein partner selection, Skeleton King summon timing, Snowball flight and Royal Delivery delay. | Miner fuse, Golden Knight chaining, Champion return order, deck limits and some spell interactions still need validation. |
 | Tower troops | Four choices for solo play. The loadout survives reloads and replays. Dagger Duchess reloads individual charges and Royal Chef uses the level power curve. Solo replays retain the selected opponent troop and player side tower level. All four occupants have directional idle and attack tracks. | Tower drop weights are inferred. Secondary animation variants, projectile art and exact mounting offsets need comparison. |
 | Forms | All 45 enabled Evolution cycles have playable local effects. Mirror uses the two-cycle override. All 18 Hero spells have solo actions with package prices and clocks. Form choices and actions persist in replays. | The conflicting Archer Queen Evolution entry remains excluded. Summon substitutions, secondary hits, pushes and other special effects are approximations. Forms share base animations. |
-| Trophy Road | 56 automatic gold awards plus 161 claimable entries. Claims, choices, inventory, bank, mastery, prestige and upgrades persist. All 262 victory chest positions are tested. Three earned emotes have animation and audio in solo play. | Account XP, scripted Training Camp progression, seasonal leagues and live rewards remain open. |
+| Trophy Road | 56 automatic gold awards plus 161 claimable entries. Claims, choices, inventory, bank, mastery, prestige and upgrades persist. All 262 victory chest positions are tested. Three earned emotes have animation and audio in solo play. | Account XP, seasonal leagues and live rewards remain open. |
+| Training Camp | Three lessons, seven required placements, trainer dialogue, movement holds, timed waves, first-win chests and replay files. | Voice, hand animations, onboarding order, movement during dialogue and precise tick alignment need device comparison. |
+| Victory chests | Four package images and English titles. All 16 Crown Chest positions use a 24-hour unlock. Other cycle rewards open immediately. | One active Crown Chest timer is a local rule. Opening animations, acceleration and service-side queue behavior remain open. |
 | Collection | All 349 ordered milestones imported. Claims persist and include gems, wild cards, boxes and cosmetic ownership. Players can mix three foregrounds and three backgrounds and equip the collector tower skin. | Synthetic inventory exercises the entire table. Normal local progression cannot reach every threshold. Banner layers are still images. |
 | Mastery | Three wins per card unlock further tasks subject to level requirements. Tests exercise reward tiers for all 274 objectives across 124 cards. | Event attribution needs game captures, particularly for overlapping effects and multi-stage deployments. |
 | Shop | Daily offers use a 30-day UTC cycle and package data for 33 arenas. Purchases use local balances and persist across reloads. | Offer selection is local. Paid offers and account synchronization are unavailable. |
@@ -18,6 +20,12 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 | UI and art | Six package fonts, compact dialogs, searchable forms, 32 ladder icons, 110 animated character families and 138 selected cues for the 50 added cards. | Three skeletal units use sampled poses. Native window layouts, localization, animation layers, scale and sound mixing need comparison. |
 | Battlefields | Solo play uses the current ladder field or Training Camp. All 33 field IDs survive replay file export and import. Reversing the view keeps collector towers on the recorded owner’s side. | Scenery is static. Ten layouts reference unresolved decorative clips. Older recordings without a field ID use Goblin Stadium or Training Camp. Private 1v1 uses Goblin Stadium. |
 | Modes | Local solo, practice, replays, private 1v1 (protocol 54), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
+
+### Training Camp assumptions
+
+The [training importer](../scripts/import-apk-training.py) interprets default tutorial group 4 as a zero-based index into the chest order. It selects `Wins1_MUTE_SPELLS`. The [battle tests](../tests/training.test.ts) play all three stages to victory and check replay state. The [browser test](../tests/browser/training-camp.spec.ts) plays the first stage, opens the reward and reloads.
+
+The browser offers these lessons from the wallet and practice menus. It uses a starter deck with required cards first, half-tile coordinates, one squad per spawn, consecutive wave delays and the wizard health multiplier on enemy towers. Text gets at least two seconds of reading time. The simulation clock continues during instructions. The first two chests use guaranteed drops. The silver chest uses a local seeded starter pool. These choices still need comparison with a recorded fresh account.
 
 ### Evolution examples
 
@@ -41,7 +49,7 @@ The solo slot, six-shard ranked gate and open practice access are browser rules.
 Run the importers with the pinned package and the asset dependencies described in [Assets](ASSETS.md).
 
 ```sh
-for part in progression interactions collection towers evolutions heroes drafts arenas fields cosmetics units rigs reactions unit-audio; do
+for part in progression training chests interactions collection towers evolutions heroes drafts arenas fields cosmetics units rigs reactions unit-audio; do
   python3 "scripts/import-apk-$part.py" /path/to/game.xapk --check || exit 1
 done
 node scripts/audit-card-interactions.mjs
