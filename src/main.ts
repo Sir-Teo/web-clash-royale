@@ -4693,9 +4693,10 @@ function showCardTrial(id: CardId, opener: HTMLElement, form: CardForm, backLabe
   if (screen !== "lobby") return;
   const card = CARD_MAP[id];
   const deck = [...profile.deck];
+  const forms = trialForms(id, form);
   const source = (cards: CardId[]): PracticeSourceDeck => ({
     name: `${card.name} trial${form === "hero" ? " · Hero" : form === "evo" ? " · Evolution" : ""}`,
-    trialForms: trialForms(id, form),
+    trialForms: forms,
     style: "Card trial",
     category: "Card trial",
     deck: cards,
@@ -4707,7 +4708,7 @@ function showCardTrial(id: CardId, opener: HTMLElement, form: CardForm, backLabe
   const back = returnToModal(opener);
   modal(
     `Try ${esc(card.name)}`,
-    `<div class="card-trial"><p class="room-note" id="card-trial-note">Pick a card to replace for practice only.</p><div class="match-deck-grid" role="group" aria-label="Cards you can replace">${deck.map((card, slot) => cardHTML(card, `data-trial-slot="${slot}" aria-describedby="card-trial-note"`)).join("")}</div><div class="card-trial-footer">${deckCompositionHTML(deck)}<button class="secondary-button" id="card-trial-back">${esc(backLabel)}</button></div></div>`,
+    `<div class="card-trial"><p class="room-note" id="card-trial-note">${form ? formName(form) + " trial · Pick a card to replace." : "Pick a card to replace for practice only."}</p><div class="match-deck-grid" role="group" aria-label="Cards you can replace">${deck.map((card, slot) => cardHTML(card, `data-trial-slot="${slot}" aria-describedby="card-trial-note"`, "", CURRENT_RULES, equippedForm(forms, card))).join("")}</div><div class="card-trial-footer">${deckCompositionHTML(deck)}<button class="secondary-button" id="card-trial-back">${esc(backLabel)}</button></div></div>`,
     "card-trial",
   );
   $("#card-trial-back").onclick = back;
