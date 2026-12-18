@@ -734,8 +734,10 @@ export function shopOffers(p: Profile, day = shopDay()) {
       label: crystals ? label + " → " + crystals + " Crystals" : label,
       banked,
       crystals,
-      // A changed payout (max-level copies or a full wallet) needs a new quote.
-      token: [day, arena, o.slot, o.kind, o.card, o.count, o.gold, o.gems, crystals, banked].join("-"),
+      // The purchase preview also quotes the destination level and copy balance.
+      token: [day, arena, o.slot, o.kind, o.card, o.count, o.gold, o.gems, crystals, banked,
+        ...(o.card && o.gold ? [p.inventory?.levels[o.card] ?? 0, p.inventory?.copies[o.card] ?? 0] : []),
+      ].join("-"),
       sold: !!saved &&
         (saved.day > day || (saved.day === day && saved.slots.includes(o.slot))),
     };

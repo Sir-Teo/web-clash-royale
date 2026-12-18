@@ -552,3 +552,23 @@ it("keeps the selected reward across backups and accepts older threshold-only cl
   expect(claimMilestone(p, 125, "goblin-cage")).toBeTruthy();
   expect(bag.roadChoices).toEqual({125: "goblin-cage"});
 });
+
+it("refreshes a card deal when another tab changes the projected copy balance or level", () => {
+  const p = loadProfile();
+  p.gold = 10000;
+  const offer = () => shopOffers(p).find(o => o.slot === 1)!;
+  const first = offer();
+  const id = first.card!;
+  inventory(p).copies[id] = 1;
+  saveProfile(p);
+  expect(updateInventory(p, { type: "shop", token: first.token })).toBeNull();
+  const second = offer();
+  inventory(p).levels[id] = 1;
+  saveProfile(p);
+  expect(updateInventory(p, { type: "shop", token: second.token })).toBeNull();
+  expect(loadProfile().gold).toBe(10000);
+  const current = offer();
+  expect(updateInventory(p, { type: "shop", token: current.token })).toBeTruthy();
+  expect(loadProfile().inventory?.copies[id]).toBe(1 + current.count);
+  expect(loadProfile().gold).toBe(10000 - current.gold);
+});
