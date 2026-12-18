@@ -385,6 +385,38 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
 .road-overview h3, .road-destination h3 { font-size: 15px; }
 .road-overview svg, #road-track strong svg { fill: #e7990b; color: #ffdc60; vertical-align: middle; width: 16px; height: 16px; }
 .road-overview progress { display: block; margin-top: 5px; }
+#road-upcoming {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  background: linear-gradient(#214e81, #143359);
+  border: 1px solid #68bafb;
+  border-radius: 10px;
+  text-align: left;
+  color: #ffdc7e;
+  font-size: 14px;
+}
+#road-upcoming small { display: block; color: white; }
+.road-preview-art { display: flex; align-items: center; justify-content: center; height: 40px; }
+.road-preview-art > * { width: 36px; height: 36px; object-fit: contain; flex: none; }
+.road-preview-art > :not(:only-child) { width: 25px; transform: rotate(-9deg); }
+.road-preview-art > :nth-child(2) { margin-left: -8px; transform: rotate(9deg); }
+#road-upcoming > svg:last-child { width: 20px; }
+#road-track li[aria-current="step"] { border-color: #68bafb; background: #163763; }
+@media (min-height: 541px) {
+  .road-selector {
+    position: sticky;
+    top: var(--heading-height, 64px);
+    z-index: 5;
+    padding-block: 5px 7px;
+    background: var(--dialog-bar);
+    box-shadow: 24px 0 var(--dialog-bar), -24px 0 var(--dialog-bar), 0 3px 5px #081b354d;
+  }
+  /* Executioner’s Kitchen wraps to three lines at 320px. */
+  #road-track :is(li, button, [tabindex]) { scroll-margin-top: 84px; }
+}
 .road-selector {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 44px;
@@ -479,6 +511,9 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
 .road-card:not(:only-child) .offer-inspect { justify-content: flex-start; }
 .road-card .offer-inspect b { position: relative; display: flex; }
 .road-card:only-child .offer-inspect { flex-direction: row; gap: 12px; }
+@media (min-width: 500px) {
+  .road-card:not(:only-child) .offer-inspect { flex-direction: row; gap: 12px; justify-content: center; }
+}
 .road-card .primary-button { font-size: 14px; padding: 4px; height: auto; }
 .road-card.road-receipt { text-align: center; }
 .road-prizes :is(img, svg) { width: 36px; height: 43px; object-fit: contain; flex-shrink: 0; }

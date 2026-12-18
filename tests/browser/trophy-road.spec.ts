@@ -30,6 +30,9 @@ test("the arena browser covers every automatic and claimable threshold exactly o
     await expect(page.locator("#road-selected")).toHaveText(`${arena.number} · ${arena.name}`);
     expect(await page.locator(".road-picker").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await expect(page.locator(".road-destination h3")).toHaveText(arena.name);
+    const room = await page.locator("#road-track li").first().evaluate(row =>
+      parseFloat(getComputedStyle(row).scrollMarginTop) - document.querySelector<HTMLElement>(".road-selector")!.offsetHeight);
+    expect(room, arena.name).toBeGreaterThanOrEqual(0);
     const rows = await page.locator("#road-track").evaluate(async track => {
       await Promise.all(Array.from(track.querySelectorAll("img"), image => image.decode()));
       return Array.from(track.querySelectorAll<HTMLElement>("[data-threshold]"), row => ({
@@ -61,6 +64,51 @@ test("the arena browser covers every automatic and claimable threshold exactly o
   await page.locator("#road-current").click();
   await expect(picker).toHaveValue("14");
   await expect(page.locator("#gold")).toHaveText("10,000");
+});
+
+test("reward jumps show the complete milestone below the controls without spending", async ({page}) => {
+  const save = () => page.evaluate(() => localStorage.getItem("browser-royale.profile.v1"));
+  const before = await save();
+  const shortcut = page.locator("#road-upcoming");
+  await expect(shortcut).toContainText("4,950");
+  await expect(shortcut).toContainText("50 more trophies");
+  for (const [width,height] of [[320,568],[568,320],[320,300]]) {
+    await page.setViewportSize({width,height});
+    for (const [button,at] of [["#road-upcoming",4950],["#road-ready",50]] as const) {
+      await page.locator(button).click();
+      const row = page.locator(`[data-threshold="${at}"]`);
+      await expect(row).toBeInViewport({ratio:1});
+      const controls = page.locator(height > 540 ? ".road-selector" : ".modal-heading");
+      const bottom = await controls.evaluate(el => el.getBoundingClientRect().bottom);
+      expect(await row.evaluate(el => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(bottom);
+      if (at === 4950) {
+        await expect(row).toBeFocused();
+        await expect(row).toHaveAttribute("aria-current","step");
+      } else await expect(row.locator("[data-claim]").first()).toBeFocused();
+    }
+  }
+  expect(await save()).toEqual(before);
+});
+
+test("the next milestone follows the best score across arenas and includes automatic gold", async ({page}) => {
+  for (const [best,at,arena] of [[4950,5025,15],[50,75,1]]) {
+    await page.evaluate(best => {
+      const key = "browser-royale.profile.v1";
+      localStorage.setItem(key, JSON.stringify({...JSON.parse(localStorage.getItem(key)!),best,trophies:best-10}));
+    },best);
+    await page.reload();
+    await page.locator("#open-road").click();
+    if (at === 5025) {
+      await expect(page.locator(".road-preview-art img")).toHaveCount(2);
+      await expect(page.locator("#road-upcoming")).toHaveAccessibleName(/Rage or .*Goblin Curse/);
+    }
+    await page.locator("#road-upcoming").click();
+    await expect(page.locator("#road-arena")).toHaveValue(String(arena));
+    const row = page.locator('[aria-current="step"]');
+    await expect(row).toHaveAttribute("data-threshold",String(at));
+    await expect(row).toContainText((at-best+10) + " more trophies");
+    if (at === 75) await expect(row).toContainText("400 gold");
+  }
 });
 
 test("claiming out of order preserves the arena, receipt and earlier choices", async ({ page }) => {
@@ -101,6 +149,7 @@ test("every Trophy Road reward can be claimed from the arena browser and stays c
   }, ladder.trophyCap);
   await page.reload();
   await page.locator("#open-road").click();
+  await expect(page.locator("#road-upcoming")).toHaveCount(0);
   await expect(page.locator("#road-ready")).toContainText("161");
   // Walk backwards to exercise claims independently of the oldest-ready shortcut.
   for (let arena = 32; arena > 0; arena--) {

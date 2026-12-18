@@ -1128,6 +1128,20 @@ function roadRewardArt(reward: Pick<RoadReward, "kind">, key: string) {
   return icon("crown");
 }
 
+function roadShortcut(entry: (typeof roadEntries)[number]) {
+  const reward = "reward" in entry ? entry.reward : undefined;
+  const keys = reward ? [reward.key, reward.alt].filter(Boolean) : [];
+  const label = "gold" in entry ? fmt(entry.gold) + " gold"
+    : keys.map(key => milestoneLabel(entry.reward, key)).join(" or ");
+  const remaining = fmt(entry.at - profile.trophies) + " more trophies";
+  return `<button id="road-upcoming" aria-controls="road-track"
+    aria-label="Next reward at ${fmt(entry.at)} trophies · ${esc(label)} · ${remaining}">
+    <span class="road-preview-art">${reward ? keys.map(key => roadRewardArt(reward, key)).join("") : lobbyIcon("gold")}</span>
+    <span>Next reward · ${fmt(entry.at)}<small>${remaining}</small></span>
+    ${icon("chevron-down")}
+  </button>`;
+}
+
 function showEmotePreview(button: HTMLElement, reward: RoadReward) {
   const { key, at } = reward;
   if (!isRewardEmote(key)) return;
@@ -1168,6 +1182,7 @@ function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, cla
   const peak = Math.max(profile.trophies, profile.best);
   const bag = profile.inventory ?? emptyInventory();
   const claimed = new Set(bag.claimed);
+  const upcoming = roadEntries.find(entry => entry.at > peak);
   const pending = milestones.filter(r => r.at <= peak && !claimed.has(r.at));
   const ready = new Map<number, number>();
   for (const r of pending) {
@@ -1187,6 +1202,7 @@ function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, cla
       <progress aria-label="Arena progress" max="${arena.upper - arena.floor}" value="${Math.min(arena.upper, profile.trophies) - arena.floor}"></progress></div>
       <small>${next ? `${esc(next.name)} unlocks at ${fmt(next.floor)} trophies.` : `Trophy limit · ${fmt(trophyCap)}.`} Ranked losses stop at ${fmt(arena.demotion)} trophies.</small>
     </div>
+    ${upcoming ? roadShortcut(upcoming) : ""}
     <div class="bag-balances"><b>${lobbyIcon("gold")} ${fmt(profile.gold)} gold</b><b>${lobbyIcon("gems")} ${fmt(bag.gems)} gems</b></div>
     ${receipt && !claimedAt ? `<p class="road-receipt" role="status">${esc(receipt)}</p>` : ""}
     <div class="road-actions road-jumps">
@@ -1254,7 +1270,7 @@ function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, cla
       const locked = at > peak;
       const done = claimed.has(at);
       const state = locked ? "locked" : "gold" in entry ? "automatic" : done ? "claimed" : "ready";
-      const status = locked ? icon("lock-keyhole") + " Locked" : "gold" in entry ? "Automatic"
+      const status = locked ? icon("lock-keyhole") + (entry === upcoming ? ` ${fmt(at - profile.trophies)} more trophies` : " Locked") : "gold" in entry ? "Automatic"
         : done ? icon("check") + (entry.reward.alt ? " Choice claimed" : " Claimed")
         : entry.reward.alt ? "Choose one" : "Claim";
       const chosen = bag.roadChoices?.[at];
@@ -1292,7 +1308,7 @@ function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, cla
           return `<span>${label}</span>`;
         }).join("");
       }
-      return `<li data-threshold="${at}" class="${state}">
+      return `<li data-threshold="${at}" class="${state}"${entry === upcoming ? ' tabindex="-1" aria-current="step"' : ""}>
         <div id="reward-${at}"><strong>${lobbyIcon("trophy")} ${fmt(at)}</strong><small>${status}</small></div>
         <div class="road-prizes">${prizes}</div>
         ${message && (!done || ("reward" in entry && entry.reward.alt && !chosen)) ? `<p tabindex="-1" class="road-receipt" role="status">${esc(message)}</p>` : ""}
@@ -1340,18 +1356,24 @@ function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, cla
   };
   const reveal = (element: HTMLElement) => {
     element.focus({ preventScroll: true });
-    element.scrollIntoView({ block: "center" });
+    const row = element.closest<HTMLElement>("[data-threshold]");
+    (row ?? element).scrollIntoView({ block: "center" });
+    element.scrollIntoView({ block: "nearest" });
   };
   const browse = (number: number, control: HTMLButtonElement | HTMLSelectElement) => {
     renderTrack(number);
     const focus = control.disabled ? picker : control;
     focus.focus({ preventScroll: true });
-    $(".road-selector").scrollIntoView({ block: "start" });
+    $(".road-browser").scrollIntoView({ block: "start" });
   };
   picker.onchange = () => browse(Number(picker.value), picker);
   prev.onclick = () => browse(Number(picker.value) - 1, prev);
   later.onclick = () => browse(Number(picker.value) + 1, later);
   $("#road-current").onclick = () => browse(arena.number, picker);
+  if (upcoming) $("#road-upcoming").onclick = () => {
+    renderTrack(arenaAt(upcoming.at).number);
+    reveal($(`[data-threshold="${upcoming.at}"]`));
+  };
   if (pending.length) $("#road-ready").onclick = () => {
     renderTrack(arenaAt(pending[0].at).number);
     reveal($("[data-claim]"));
