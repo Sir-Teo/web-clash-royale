@@ -5,7 +5,8 @@
 Pick 8 cards from a roster of 124. Take on 29 AI opponents or send a friend a link for a 1v1.
 
 <p align="center">
-  <img src="docs/screenshots/phone-minion-horde-battle.png" width="280" alt="Troops advance across both bridges in a Double Elixir battle at Goblin Stadium">
+  <img src="docs/screenshots/lobby.png" width="72%" alt="Desktop main menu with Goblin Stadium, Trophy Road and the battle deck">
+  <img src="docs/screenshots/phone-minion-horde-battle.png" width="26.4%" alt="Troops advance across both bridges in a Double Elixir battle at Goblin Stadium">
 </p>
 
 - **Try that defense again.** Rewind a practice battle and test a different placement against the same push.
