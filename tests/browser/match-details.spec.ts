@@ -1,5 +1,6 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { levelAmount } from "../../src/game/battle-levels";
 import { PRESETS } from "../../src/game/cards";
 import { expectedCards } from "./native-assets";
 
@@ -447,4 +448,46 @@ test("compact battle details show both starting decks and keep replay actions re
       }
     }
   }
+});
+
+test("recorded towers compare the selected perspective and retain deck choices after rotation", async ({page}) => {
+  await page.setViewportSize({width:320,height:568});
+  await page.evaluate(() => {
+    const key = "browser-royale.profile.v1";
+    const profile = JSON.parse(localStorage.getItem(key)!);
+    const recording = profile.history[1].replay;
+    Object.assign(recording, {
+      version:104, rulesFamily:"origin", actions:[], towerTroop:"cannoneer", opponentTower:"chef",
+      towerLevel:10, levels:Object.fromEntries(recording.deck.map((id:string) => [id, 11])),
+    });
+    localStorage.setItem(key, JSON.stringify(profile));
+  });
+  await page.reload();
+  const before = await saved(page);
+  await open(page,1);
+  await page.locator("#match-deck-slot").selectOption("2");
+  const tower = page.locator('[data-match-side="opponent"] .deck-tower');
+  await expect(tower).toHaveText("Cannoneer · Lv. 10");
+  await activate(page, tower);
+  const sides = page.locator("[data-tower-side]");
+  await expect(sides.last()).toHaveAttribute("aria-pressed","true");
+  await expect(sides.last()).toContainText(levelAmount("tower",10,2616).toLocaleString("en-US")+" HP");
+  await expect(sides.first()).toContainText("Royal Chef");
+  await expect(sides.first()).toContainText("2,703 HP");
+  await expect(page.locator("#tower-ability")).toContainText("Cannoneer");
+  await page.setViewportSize({width:320,height:300});
+  await expect(page.locator("#deck-tower-back")).toBeInViewport({ratio:1});
+  await expect.poll(async () => sides.evaluateAll(rows => {
+    const stats = rows.map(row => row.lastElementChild!.getBoundingClientRect().top);
+    return Math.abs(stats[0]-stats[1]);
+  })).toBeLessThanOrEqual(1);
+  await sides.first().click();
+  await expect(page.locator("#tower-ability")).toContainText("Pancake");
+  await page.setViewportSize({width:568,height:320});
+  await expect(page.locator("#deck-tower-back")).toBeInViewport({ratio:1});
+  await page.keyboard.press("Escape");
+  await expect(tower).toBeFocused();
+  await expect(tower).toBeInViewport();
+  await expect(page.locator("#match-deck-slot")).toHaveValue("2");
+  expect(await saved(page)).toEqual(before);
 });

@@ -3941,6 +3941,7 @@ function showBattleDeck(back: () => void) {
     </div>`,
     "battle-deck",
   );
+  bindDeckTowers($("#battle-deck-panel"), "Back to battle deck");
   $("#battle-deck-back").onclick = back;
   const share = $("#battle-deck-code");
   const panels = new Map<string, HTMLElement>();
@@ -4032,8 +4033,54 @@ function deckCompositionParts(deck: readonly CardId[]) {
 function deckCompositionLabel(deck: readonly CardId[]) {
   return deckCompositionParts(deck).join(" · ");
 }
-function deckTowerHTML({id="princess",level=11}: {id?:TowerTroop,level?:number} = {}) {
-  return `<div class="deck-tower" data-deck-tower="${id}"><img width="26" height="31" alt="" src="${import.meta.env.BASE_URL}assets/ui/cards/portrait-tower-${id}.webp">${towers[id].name} · Lv. ${level}</div>`;
+function deckTowerHTML({id="princess", level=11, hpPercent=100}: {id?:TowerTroop, level?:number, hpPercent?:number} = {}) {
+  return `<button class="deck-tower" data-deck-tower="${id}" data-level="${level}" data-hp-percent="${hpPercent}"
+    aria-haspopup="dialog" aria-label="Inspect ${towers[id].name} · Level ${level}">
+    <img width="26" height="31" alt="" src="${towerPortrait(id)}">${towers[id].name} · Lv. ${level}${icon("arrow-right")}</button>`;
+}
+
+// Practice redraws individual panels, so resolve both sides from the visible decks at tap time.
+function bindDeckTowers(root: HTMLElement, backLabel: string) {
+  root.addEventListener("click", event => {
+    const opener = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-deck-tower]") : null;
+    if (!opener) return;
+    const back = returnToModal(opener);
+    const rows = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-deck-tower]"));
+    const selected = rows.indexOf(opener);
+    const sides = rows.map(row => {
+      const id = row.dataset.deckTower as TowerTroop;
+      const level = Number(row.dataset.level);
+      const t = towers[id];
+      const hp = Math.round(levelAmount("tower", level, t.hp) * Number(row.dataset.hpPercent) / 100);
+      const damage = levelAmount("tower", level, t.damage);
+      const label = row.closest(".match-deck-panel")!.querySelector("h3")!.textContent!;
+      return {id, level, t, hp, damage, label};
+    });
+    modal("Tower troops", `<section class="deck-tower-detail">
+      <div class="tower-matchup" aria-label="Starting tower stats">
+        ${sides.map(({id, level, t, hp, damage, label}, i) => `
+          <button data-tower-side="${i}" ${sides.length === 1 ? "disabled" : `aria-pressed="${i === selected}" aria-controls="tower-ability"`}>
+            <small>${esc(label)}</small><img src="${towerPortrait(id)}" alt="">
+            <strong>${t.name}</strong><small>Lv. ${level} · ${fmt(hp)} HP</small>
+            <small>${fmt(damage)} damage</small>
+          </button>`).join("")}
+      </div>
+      <div id="tower-ability" aria-live="polite"></div>
+    </section>
+    <div class="card-detail-footer"><button class="secondary-button" id="deck-tower-back" data-dismiss-back>${icon("arrow-left")} ${esc(backLabel)}</button></div>`, "deck-tower");
+    $("#deck-tower-back").onclick = back;
+    const tabs = document.querySelectorAll<HTMLButtonElement>("[data-tower-side]");
+    function select(index: number) {
+      const {id, t} = sides[index];
+      if (tabs.length > 1) tabs.forEach((tab, i) => tab.setAttribute("aria-pressed", String(i === index)));
+      $("#tower-ability").innerHTML = `<strong>${t.name} · ${t.rarity}</strong>
+        <small>${t.range} tiles · ${t.interval}s per hit</small>
+        ${id === "duchess" ? `<small>${towers.duchess.charges} daggers · ${towers.duchess.recharge}s per refill charge</small>` : ""}
+        <p>${esc(t.description)}</p>`;
+    }
+    tabs.forEach((tab, i) => tab.onclick = () => select(i));
+    select(selected);
+  });
 }
 function deckCompositionHTML(deck: readonly CardId[]) {
   return `<p class="deck-composition">${deckCompositionLabel(deck)}</p>`;
@@ -4487,6 +4534,7 @@ function showReplayDecks(back: () => void) {
     "replay-decks",
     true,
   );
+  bindDeckTowers($(".recording-scroll"), "Back to replay decks");
   $("#replay-decks-back").onclick = back;
   document
     .querySelectorAll<HTMLButtonElement>("[data-replay-deck-card]")
@@ -5173,6 +5221,7 @@ function showDailyPractice(
     true,
   );
   bindPracticeSpeed();
+  bindDeckTowers($("#daily-practice-decks"), "Back to daily practice");
   const dateField = $<HTMLInputElement>("#daily-practice-day");
   const start = $<HTMLButtonElement>("#start-daily-practice");
   const review = $<HTMLButtonElement>("#review-daily-practice");
@@ -5504,6 +5553,7 @@ function showPracticeOpponents() {
       },
     });
   };
+  bindDeckTowers($("#practice-decks"), "Back to practice decks");
   $("#practice-decks").onclick = ({ target }) => {
     if (!(target instanceof Element)) return;
     const card = target.closest<HTMLButtonElement>("[data-practice-card]");
@@ -7352,6 +7402,7 @@ function showSharedReplay(shared: SharedReplay) {
       '<p class="shared-replay-meta">The recording ends early. The winner comes from the file.</p>',
     );
   bindDailyRecordButton(dailyDay, "Back to shared replay");
+  bindDeckTowers($(".recording-scroll"), "Back to shared replay");
   bindDeckCodeButtons(decks, "Back to shared replay");
   $("#shared-replay-back").onclick = showHistory;
   bindRecordingActions("shared", decks);
@@ -7437,6 +7488,7 @@ function showMatchDetails(index: number, view: LocalMatchDeckView = {}) {
     true,
   );
   bindDailyRecordButton(dailyDay, "Back to battle details");
+  bindDeckTowers($(".recording-scroll"), "Back to battle details");
   bindDeckCodeButtons(decks, "Back to battle details");
   if (view.backToResult) $("#match-result-back").onclick = view.backToResult;
   $("#match-log").onclick = view.backToLog ?? showHistory;

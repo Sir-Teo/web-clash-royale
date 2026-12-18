@@ -283,6 +283,11 @@ test("daily date selection retains speed and focus, validates empty dates and st
     await ids(page, '[data-daily-side="opponent"] [data-daily-card]'),
   ).toEqual(selected.practice.deck);
   await expect(page.locator("#practice-speed")).toHaveValue("0.5");
+  const tower = page.locator('[data-daily-side="opponent"] .deck-tower');
+  await tower.click();
+  await expect(page.locator("#tower-ability")).toContainText("Tower Princess");
+  await page.locator("#deck-tower-back").click();
+  await expect(tower).toBeFocused();
   const card = page.locator('[data-daily-card="opponent-0"]');
   await card.click();
   await page.locator("#card-back").click();

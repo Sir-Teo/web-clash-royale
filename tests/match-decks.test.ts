@@ -25,6 +25,10 @@ it("shows Training Camp wave levels even when the player has upgrades", () => {
   const battle = new Battle(lessonOptions(1, { knight: 8 }));
   const replay = battle.exportReplay();
   const enemy = replay.enemyDeck[0];
+  const red = recordedTower(replay,"opponent");
+  expect(red.hpPercent).toBe(20);
+  expect(recordedTower({...replay,perspective:"red"},"viewed")).toEqual(red);
+  expect(recordedTower(replay,"yours").hpPercent).toBe(100);
   expect(battle.battleLevel("blue", "knight")).toBeGreaterThan(1);
   expect(recordedCard(replay, "viewed", "knight").level).toBe(battle.battleLevel("blue", "knight"));
   expect(recordedCard(replay, "opponent", enemy).level).toBe(battle.battleLevel("red", enemy));

@@ -104,6 +104,12 @@ for (const red of [false, true])
       });
       await expect(destination).toHaveValue("2");
       await destination.selectOption("0");
+      const tower = page.locator(`[data-shared-side="${side}"] .deck-tower`);
+      await tower.click();
+      await expect(page.locator("[data-tower-side]")).toHaveCount(2);
+      await page.locator("#deck-tower-back").click();
+      await expect(tower).toBeFocused();
+      await expect(destination).toHaveValue("0");
       await expect(page.locator("#shared-copy-note")).toHaveText(
         "Replaces battle deck 1 and selects it.",
       );

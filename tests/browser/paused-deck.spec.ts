@@ -61,6 +61,12 @@ for (const practice of [false, true])
         .selectOption("0");
       await expect(page.locator('[data-practice-side="yours"] .deck-tower')).toHaveText("Dagger Duchess · Lv. 11");
       await expect(page.locator('[data-practice-side="opponent"] .deck-tower')).toHaveText("Tower Princess · Lv. 11");
+      await page.locator('[data-practice-side="opponent"] .deck-tower').click();
+      await expect(page.locator('[data-tower-side="1"]')).toHaveAttribute("aria-pressed","true");
+      await page.locator('[data-tower-side="0"]').click();
+      await expect(page.locator("#tower-ability")).toContainText("8 daggers");
+      await page.locator("#deck-tower-back").click();
+      await expect(page.locator("#practice-deck")).toHaveValue("0");
       await page
         .getByRole("button", { name: "Start practice", exact: true })
         .click();
@@ -79,7 +85,7 @@ for (const practice of [false, true])
     await inspect.scrollIntoViewIfNeeded();
     const dialog = page.getByRole("dialog");
     const originalPause = await dialog.elementHandle();
-    const pauseScroll = await dialog.evaluate((element) => element.scrollTop);
+    const pauseScroll = await dialog.locator(".pause-scroll").evaluate((element) => element.scrollTop);
     if (practice && info.project.name !== "desktop")
       expect(pauseScroll).toBeGreaterThan(0);
     if (info.project.name === "desktop") {
@@ -127,6 +133,12 @@ for (const practice of [false, true])
       path: info.outputPath("paused-starting-deck.png"),
       animations: "disabled",
     });
+    await page.locator(".deck-tower").click();
+    await expect(page.locator("[data-tower-side]")).toHaveCount(1);
+    await expect(page.locator("#tower-ability")).toContainText("8 daggers");
+    await page.locator(".close-modal").click();
+    await expect(page.locator(".deck-tower")).toBeFocused();
+    expect(await state()).toMatchObject({paused:true, time:held.time});
     const card = page.locator('[data-battle-card="0"]');
     const original = await card.elementHandle();
     if (info.project.name === "desktop") await card.click();
@@ -187,7 +199,7 @@ for (const practice of [false, true])
       await dialog.evaluate(
         (element, original) => ({
           retained: element === original,
-          scroll: element.scrollTop,
+          scroll: element.querySelector(".pause-scroll")!.scrollTop,
         }),
         originalPause,
       ),

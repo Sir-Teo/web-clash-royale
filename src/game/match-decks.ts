@@ -1,4 +1,5 @@
 import type { CardId } from "./cards";
+import { lessons } from "./training";
 import type { Mode } from "./engine";
 import { validDeck } from "./playable-cards";
 import type { Profile, RecordEntry } from "./profile";
@@ -64,7 +65,7 @@ export function recordedTower(game: TowerSetup, side: "yours" | "viewed" | "oppo
   const blue = (side !== "opponent") === (game.perspective !== "red");
   const id = (blue ? game.towerTroop : game.opponentTower) ?? "princess";
   const levels = game.levels;
-  if (game.lesson) return { id, level: 1 };
+  if (game.lesson) return { id, level: 1, hpPercent: blue ? 100 : lessons[game.lesson - 1].hp };
   if (!levels) return { id, level: 11 };
   const average = Math.round(game.deck.reduce((sum, card) => sum + levels[card]!, 0) / game.deck.length);
   return { id, level: blue ? game.towerLevel ?? average : average };

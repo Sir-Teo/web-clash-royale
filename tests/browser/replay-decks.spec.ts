@@ -123,6 +123,11 @@ for (const perspective of ["blue", "red"] as const)
           "#try-card-practice,[data-use-match-deck],#match-deck-slot",
         ),
       ).toHaveCount(0);
+      const tower = page.locator('[data-replay-deck-side="opponent"] .deck-tower');
+      await tower.click();
+      await expect(page.locator('[data-tower-side="1"]')).toHaveAttribute("aria-pressed","true");
+      await page.locator("#deck-tower-back").click();
+      await expect(tower).toBeFocused();
       const id = redView ? "bomber" : "giant";
       const card = page.locator(`[data-replay-deck-side="viewed"] [data-replay-deck-card][data-native-card="${id}"]`);
       await card.focus();
