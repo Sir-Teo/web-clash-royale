@@ -18,6 +18,8 @@ import {
   exportProgress,
   openChest,
 } from "../src/game/profile";
+import table from "../src/game/apk-collection.json" with {type:"json"};
+import progression from "../src/game/apk-progression.json" with {type:"json"};
 import { goldCap, road, cycleLength } from "../src/game/progression";
 beforeEach(() => {
   const data = new Map<string, string>();
@@ -112,6 +114,42 @@ it("awards reproducible cards or tower copies in every cycle slot", () => {
   expect(inventory(p).tower.Princess).toBeGreaterThan(0);
   expect(inventory(p)).toEqual(inventory(q));
 });
+it("honors arena unlocks, distinct cards and the full copy budget across all victory arenas", () => {
+  const sum = (items: Record<string, number>) => Object.values(items).reduce((a,b)=>a+b,0);
+  for (const name of ["FreeNoUnlock","SilverNoUnlock","Star"] as const) {
+    const index = progression.cycle.indexOf(name);
+    const {count,stacks} = table.drops[name];
+    for (const {number:arena,multiplier} of progression.arenas) {
+      let wildcardChests = 0;
+      for (let seed=0; seed<64; seed++) {
+        const p = loadProfile();
+        victoryCards(p,{index,arena,roll:seed*8191});
+        const {copies,wild} = inventory(p);
+        expect(sum(copies)+sum(wild)).toBe(Math.floor(count*multiplier/100));
+        for (const id of Object.keys(copies))
+          expect(table.unlock[id as keyof typeof table.unlock]).toBeLessThanOrEqual(arena);
+        if (sum(wild)) wildcardChests++;
+        else expect(Object.keys(copies)).toHaveLength(stacks);
+      }
+      expect(wildcardChests > 0).toBe(arena>=4 && name!=="Star");
+    }
+  }
+});
+
+it("credits the fixed Trophy Road Wild Cards once and keeps them through save and restore", () => {
+  const p=loadProfile();
+  p.best=4150;
+  const reward=milestones.find(r=>r.at===4150)!;
+  const receipt=claimMilestone(p,4150,reward.key);
+  expect(receipt).toContain("64 × Common Wild Card");
+  const {copies,wild}=inventory(p);
+  expect(wild).toEqual({Common:64,Rare:18,Epic:6,Legendary:1});
+  expect(Object.values(copies).reduce((a,b)=>a+b,0)).toBe(261);
+  expect(Object.keys(copies)).toHaveLength(8);
+  expect(claimMilestone(p,4150,reward.key)).toBeNull();
+  expect(importProgress(exportProgress(p)).inventory?.wild).toEqual(wild);
+});
+
 it("never promotes a whole victory stack to Champion", () => {
   const champions = CARDS.filter((c) => c.rarity === "Champion");
   for (let index = 0; index < cycleLength; index++) {

@@ -47,6 +47,15 @@ def extract(pack):
                                                ("UpgradeMaterialCount", "UpgradeCost", "UpgradePrestige", "GemCostPerCard100000th")])
     chests = {x["Name"]: x for x in rows("treasure_chests") if x["Name"]}
     drops = {}
+    chest_rarities = ("Common","Rare","Epic","Legendary","Champion")
+    wild_rates = {}
+    for row in rows("arenas"):
+        if row["Name"] not in arenas or not row["ChestWildcardsEnabled"]:
+            continue
+        wild_rates[arenas[row["Name"]]] = {
+            r:int(row["ChestWildcardPercent100"+r] or 0) for r in chest_rarities
+        }
+    require(len(wild_rates)==29, "Review arena Wild Card rates")
 
     def chest(name):
         item = chests[name]
@@ -56,6 +65,9 @@ def extract(pack):
                            fixed=bool(source["UseFixedSpellCount"]), gold=int(source["MinGoldPerCard"] or 0),
                            high=int(source["MaxGoldPerCard"] or 0),
                            chances=[int(source[r+"Chance"] or 0) for r in ("Champion","Legendary","Epic","Rare")])
+        drops[base]["arenaWild"] = source["DisableArenaWildcards"] != "TRUE"
+        drops[base]["fixedWild"] = {r:int(source["FixedWildcards"+r]) for r in chest_rarities
+                                    if int(source["FixedWildcards"+r] or 0)}
         return base
     for name in ("Star", "SilverNoUnlock", "FreeNoUnlock"):
         chest(name)
@@ -165,7 +177,7 @@ def extract(pack):
                 for k in ("Chance","QuantityMin","QuantityMax")] for r in ("Common","Epic","Legendary")
                 if int(row["SupportCards"+r+"Chance"] or 0)}
     require(len(towerDrops)>=32, "Missing tower troop drops")
-    data = dict(mastery=mastery, towerArena=towerArena, towerDrops=towerDrops, shop=shop, track=track, evoPoints=evoPoints, gems=gems, tasks=tasks, unlock=unlock, rewards=rewards, upgrades=upgrades, drops=drops,
+    data = dict(wildRates=wild_rates, mastery=mastery, towerArena=towerArena, towerDrops=towerDrops, shop=shop, track=track, evoPoints=evoPoints, gems=gems, tasks=tasks, unlock=unlock, rewards=rewards, upgrades=upgrades, drops=drops,
                 rolls=rolls, amounts=amounts, shardPool=pool)
     return {"src/game/apk-collection.json": json.dumps(data, sort_keys=True, ensure_ascii=False, indent=2)+"\n"}
 

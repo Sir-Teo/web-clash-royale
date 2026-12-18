@@ -582,6 +582,7 @@
   },
   "drops": {
     "ChampionChest": {
+      "arenaWild": false,
       "chances": [
         0,
         0,
@@ -590,11 +591,13 @@
       ],
       "count": 0,
       "fixed": true,
+      "fixedWild": {},
       "gold": 0,
       "high": 0,
       "stacks": 0
     },
     "FreeNoUnlock": {
+      "arenaWild": true,
       "chances": [
         12000,
         7500,
@@ -603,11 +606,13 @@
       ],
       "count": 3,
       "fixed": false,
+      "fixedWild": {},
       "gold": 7,
       "high": 8,
       "stacks": 3
     },
     "Giant": {
+      "arenaWild": false,
       "chances": [
         4000,
         2400,
@@ -616,11 +621,13 @@
       ],
       "count": 65,
       "fixed": false,
+      "fixedWild": {},
       "gold": 20,
       "high": 20,
       "stacks": 5
     },
     "Gold": {
+      "arenaWild": false,
       "chances": [
         2600,
         1300,
@@ -629,11 +636,13 @@
       ],
       "count": 14,
       "fixed": false,
+      "fixedWild": {},
       "gold": 15,
       "high": 20,
       "stacks": 4
     },
     "Legendary_Arena14": {
+      "arenaWild": true,
       "chances": [
         0,
         1,
@@ -642,11 +651,13 @@
       ],
       "count": 1,
       "fixed": true,
+      "fixedWild": {},
       "gold": 0,
       "high": 0,
       "stacks": 1
     },
     "Legendary_Arena_Electric": {
+      "arenaWild": true,
       "chances": [
         0,
         1,
@@ -655,11 +666,13 @@
       ],
       "count": 1,
       "fixed": true,
+      "fixedWild": {},
       "gold": 0,
       "high": 0,
       "stacks": 1
     },
     "Magic": {
+      "arenaWild": true,
       "chances": [
         1400,
         700,
@@ -668,11 +681,13 @@
       ],
       "count": 42,
       "fixed": false,
+      "fixedWild": {},
       "gold": 20,
       "high": 20,
       "stacks": 8
     },
     "Shop_Large_Legendary_Arena_T": {
+      "arenaWild": false,
       "chances": [
         0,
         400,
@@ -681,11 +696,18 @@
       ],
       "count": 350,
       "fixed": true,
+      "fixedWild": {
+        "Common": 64,
+        "Epic": 6,
+        "Legendary": 1,
+        "Rare": 18
+      },
       "gold": 36,
       "high": 36,
       "stacks": 8
     },
     "Shop_Small_1_Arena13": {
+      "arenaWild": false,
       "chances": [
         2000,
         1000,
@@ -694,11 +716,13 @@
       ],
       "count": 235,
       "fixed": true,
+      "fixedWild": {},
       "gold": 15,
       "high": 15,
       "stacks": 4
     },
     "Shop_Small_1_Arena_L": {
+      "arenaWild": false,
       "chances": [
         2000,
         1000,
@@ -707,11 +731,13 @@
       ],
       "count": 190,
       "fixed": true,
+      "fixedWild": {},
       "gold": 15,
       "high": 15,
       "stacks": 4
     },
     "Shop_Small_1_Arena_L10": {
+      "arenaWild": false,
       "chances": [
         2000,
         1000,
@@ -720,11 +746,13 @@
       ],
       "count": 310,
       "fixed": true,
+      "fixedWild": {},
       "gold": 15,
       "high": 15,
       "stacks": 4
     },
     "Shop_Small_1_Arena_L5": {
+      "arenaWild": false,
       "chances": [
         2000,
         1000,
@@ -733,11 +761,13 @@
       ],
       "count": 285,
       "fixed": true,
+      "fixedWild": {},
       "gold": 15,
       "high": 15,
       "stacks": 4
     },
     "Shop_Small_1_Arena_L9": {
+      "arenaWild": false,
       "chances": [
         2000,
         1000,
@@ -746,11 +776,13 @@
       ],
       "count": 305,
       "fixed": true,
+      "fixedWild": {},
       "gold": 15,
       "high": 15,
       "stacks": 4
     },
     "SilverNoUnlock": {
+      "arenaWild": true,
       "chances": [
         15000,
         10000,
@@ -759,11 +791,13 @@
       ],
       "count": 4,
       "fixed": false,
+      "fixedWild": {},
       "gold": 21,
       "high": 24,
       "stacks": 3
     },
     "Star": {
+      "arenaWild": false,
       "chances": [
         2000,
         1000,
@@ -772,11 +806,13 @@
       ],
       "count": 32,
       "fixed": false,
+      "fixedWild": {},
       "gold": 15,
       "high": 15,
       "stacks": 5
     },
     "Super": {
+      "arenaWild": true,
       "chances": [
         1400,
         700,
@@ -785,11 +821,13 @@
       ],
       "count": 90,
       "fixed": false,
+      "fixedWild": {},
       "gold": 15,
       "high": 15,
       "stacks": 8
     },
     "SuperLightning": {
+      "arenaWild": false,
       "chances": [
         2000,
         1000,
@@ -798,6 +836,7 @@
       ],
       "count": 90,
       "fixed": false,
+      "fixedWild": {},
       "gold": 15,
       "high": 15,
       "stacks": 8
@@ -12685,6 +12724,211 @@
           214286
         ]
       ]
+    }
+  },
+  "wildRates": {
+    "4": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "5": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "6": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "7": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "8": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "9": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "10": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "11": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "12": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "13": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "14": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "15": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "16": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "17": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "18": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "19": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "20": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "21": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "22": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "23": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "24": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "25": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "26": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "27": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "28": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "29": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "30": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "31": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
+    },
+    "32": {
+      "Champion": 0,
+      "Common": 500,
+      "Epic": 500,
+      "Legendary": 500,
+      "Rare": 500
     }
   }
 }

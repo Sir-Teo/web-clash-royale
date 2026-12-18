@@ -21,6 +21,10 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 | Battlefields | Solo play uses the current ladder field or Training Camp. All 33 field IDs survive replay file export and import. Reversing the view keeps collector towers on the recorded owner’s side. | Scenery is static. Ten layouts reference unresolved decorative clips. Older recordings without a field ID use Goblin Stadium or Training Camp. Private 1v1 uses Goblin Stadium. |
 | Modes | Local solo, practice, replays, private 1v1 (protocol 61), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
 
+### Chest contents
+
+The [collection importer](../scripts/import-apk-collection.py) reads distinct card counts, fixed Wild Cards, arena Wild Card rates and per-chest opt-outs. Cycle chests use the arena saved when earned. The local draw samples unlocked cards without replacement and reserves space for any remaining common copies. From arena 4 onward eligible stacks have a 5% Wild Card roll for Common through Legendary. Crown Chests disable that roll. The 4,150-trophy reward reserves 64 Common, 18 Rare, six Epic and one Legendary Wild Card. Counting those 89 toward the 350 total and rolling a whole stack at a time are inferred. Server roll order, Wild Card limits and overflow conversion await comparison.
+
 ### Collection upgrade previews
 
 With collection levels enabled, the lobby, builder and collection grid use saved levels. Inspection shows ranked values separately from tournament stats. The confirmation shows stat increases for all 124 cards, the gold and gem cost, any Wild Cards consumed and the balances remaining after purchase. Cancel returns to the filtered list. The [preview tests](../tests/upgrade-stats.test.ts) check every rarity step. The [combat tests](../tests/upgrade-combat.test.ts) compare copied units, delayed barrel spawns and individual Arrows waves at levels 7, 12 and 17. Reduced Crown damage on mirrored spells can involve an additional rounding step. Card inspection still uses the level 11 reference sheet.

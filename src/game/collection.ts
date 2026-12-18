@@ -296,42 +296,70 @@ function chestContents(
       : Math.floor(
           drop.count * (drop.fixed ? 1 : arenas[arena - 1].multiplier / 100),
         );
-  const stacks = Math.min(count, Math.max(1, drop.stacks));
   const items: Counts = {};
   if (includeGold && drop.gold) {
     const gold = count * drop.gold + roll(count * (drop.high - drop.gold) + 1);
     rewardGold(p, gold);
     items.gold = gold;
   }
-  // Chance denominators apply to copies. Split the resulting counts into
-  // stacks afterwards so a rare roll never upgrades a whole common stack.
-  let left = count;
-  const groups: { rarity: string; copies: number }[] = [];
+  const wild = (rarity: string, copies: number) => {
+    increment(bag.wild, rarity, copies);
+    increment(items, rarity + " Wild Card", copies);
+  };
+  // Reserve guaranteed Wild Cards before rolling the remaining copies.
+  let randomCount = count;
+  for (const [rarity, copies] of Object.entries<number>(drop.fixedWild)) {
+    wild(rarity, copies);
+    randomCount -= copies;
+  }
+  const stacks = Math.min(randomCount, Math.max(1, drop.stacks));
+  const pools = new Map<Rarity, typeof CARDS[number][]>();
+  for (const card of CARDS) {
+    if (data.unlock[card.id as BaseId] > arena) continue;
+    const pool = pools.get(card.rarity);
+    if (pool) pool.push(card);
+    else pools.set(card.rarity,[card]);
+  }
+  const tiers = ["Champion","Legendary","Epic","Rare","Common"] as const;
+  const groups: { rarity: Rarity; copies: number }[] = [];
+  let left = randomCount;
   for (const [j, chance] of drop.chances.entries()) {
-    if (!chance || !left) continue;
-    const copies = Math.min(left, Math.floor((count + roll(chance)) / chance));
-    if (!copies) continue;
-    groups.push({
-      rarity: ["Champion", "Legendary", "Epic", "Rare"][j],
-      copies,
-    });
+    const rarity = tiers[j];
+    if (!chance || !left || !pools.has(rarity)) continue;
+    const copies = Math.min(left, Math.floor((randomCount + roll(chance)) / chance));
+    // Leave a slot for the remaining copies when the rarity rolls fill the chest.
+    if (!copies || (groups.length + 1 === stacks && copies < left)) continue;
+    groups.push({rarity, copies});
     left -= copies;
   }
-  if (left)
-    groups.push({
-      rarity: key === "ChampionChest" ? "Champion" : "Common",
-      copies: left,
-    });
+  if (left) groups.push({
+    rarity: key === "ChampionChest" ? tiers.find(r=>pools.has(r))! : "Common",
+    copies:left,
+  });
+  // DifferentSpells counts distinct cards. Only split groups that can
+  // supply another unlocked card, then draw without replacement.
   while (groups.length < stacks) {
-    const largest = groups.reduce((a, b) => (a.copies >= b.copies ? a : b));
+    let largest: typeof groups[number] | undefined;
+    for (const group of groups) {
+      if (group.copies <= (largest?.copies ?? 1)) continue;
+      if (groups.filter(g=>g.rarity === group.rarity).length < pools.get(group.rarity)!.length)
+        largest = group;
+    }
+    if (!largest) break;
     const copies = Math.floor(largest.copies / 2);
     largest.copies -= copies;
     groups.push({ rarity: largest.rarity, copies });
   }
+  const rates = drop.arenaWild && data.wildRates[String(arena) as keyof typeof data.wildRates];
   for (const { rarity, copies } of groups) {
-    const c = randomCard(arena, rarity, roll);
-    increment(bag.copies, c.id, copies);
-    increment(items, c.name, copies);
+    if (rates && rates[rarity] && roll(10000) < rates[rarity]) {
+      wild(rarity, copies);
+      continue;
+    }
+    const pool = pools.get(rarity)!;
+    const [card] = pool.splice(roll(pool.length),1);
+    increment(bag.copies, card.id, copies);
+    increment(items, card.name, copies);
   }
   return Object.entries(items).map(([name, n]) => n + " × " + name);
 }
