@@ -131,14 +131,16 @@ test("previews all curated player decks with stable opponent choices and read-on
       retained,
     ),
   ).toBe(true);
+  // The roster walk leaves the final curated deck selected.
+  const last = SOLO_OPPONENTS.length - 1;
   for (const side of ["yours", "opponent"] as const) {
     await inspectDeckCode(
       page,
       page.locator(`[data-share-deck-code="${side}"]`),
-      side === "yours" ? SOLO_OPPONENTS[16].deck : initial.decks[2],
+      side === "yours" ? SOLO_OPPONENTS[last].deck : initial.decks[2],
       "Back to practice setup",
     );
-    await expect(own(page)).toHaveValue("curated:16");
+    await expect(own(page)).toHaveValue(`curated:${last}`);
     await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 2));
     await expect(pace(page)).toHaveValue("double");
   }
@@ -157,7 +159,7 @@ test("previews all curated player decks with stable opponent choices and read-on
     .getByRole("button", { name: "Back to practice decks", exact: true })
     .click();
   await expect(card).toBeFocused();
-  await expect(own(page)).toHaveValue("curated:16");
+  await expect(own(page)).toHaveValue(`curated:${last}`);
   await expect(enemy(page)).toHaveValue(String(SOLO_OPPONENTS.length + 2));
   expect(await saved(page)).toEqual(before);
   await own(page).scrollIntoViewIfNeeded();
