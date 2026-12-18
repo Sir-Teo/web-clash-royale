@@ -33,7 +33,9 @@ The lobby shows gold and gems together. Shop highlights unclaimed free offers, i
 
 ### Card form previews and practice
 
-The collection and lobby deck inspectors let players compare the base card with its available Hero and Evolution forms. The check mark identifies the saved form. Changing the preview leaves the profile untouched. **Equip** shows which other forms the change will displace, and the Evolution panel reports the six-shard requirement for ranked battles.
+The collection, lobby deck, Hero and Evolution portraits let players compare the base card with its available forms. The check mark identifies the saved form. Changing the preview leaves the profile untouched. **Equip** shows which other forms the change will displace, and the Evolution panel reports the six-shard requirement for ranked battles.
+
+The shard inventory opens the same comparison for enabled Evolutions. It shows the full balance even above six shards and keeps the selected form first. The package’s five-star shard pool includes Archer Queen, whose Evolution has conflicting enablement flags. Her shards remain visible without an equip button. Returning from a comparison preserves the search and filter in the originating window.
 
 **Try in practice** gives the temporary player deck the previewed form. Changing to a saved deck restores its normal loadout, even if all eight card IDs match. The practice replay records the forms used in the match. The Hero and Evolution pickers also support direct trials and deck filtering. These controls are browser-specific. The portraits, ability text and Evolution cycles come from the package.
 

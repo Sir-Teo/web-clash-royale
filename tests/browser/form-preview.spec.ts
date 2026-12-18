@@ -262,3 +262,67 @@ test("all 63 picker portraits open the selected form and return without changing
   }
   expect(await saved()).toBe(before);
 });
+
+test("shard inventory distinguishes ranked and practice forms and keeps search through equipping", async ({page}) => {
+  await page.evaluate(key => {
+    const profile = JSON.parse(localStorage.getItem(key)!);
+    profile.inventory = {
+      bank: 0, gems: 100, prestige: 0, claimed: [], tower: {}, wins: {}, copies: {}, levels: {}, wild: {},
+      shards: { archers: 6, knight: 3, barbarians: 12, "archer-queen": 6 },
+    };
+    localStorage.setItem(key, JSON.stringify(profile));
+  }, key);
+  await page.reload();
+  await page.locator('[data-nav="upgrades"]').click();
+  const search = page.locator("#upgrade-search");
+  await search.fill("knight");
+  await page.locator("#show-inventory").click();
+  const shards = page.locator(".inventory-shards");
+  await shards.locator("summary").click();
+  await expect(shards.locator("button")).toHaveCount(3);
+  await expect(shards).toContainText("Evolution unavailable");
+  await expect(shards.locator('[data-shard-card="archer-queen"]')).toHaveCount(0);
+  await expect(shards.locator("button").first()).toContainText("Archers · Equipped");
+  await expect(shards.locator('[data-shard-card="archers"]')).toContainText("Ranked unlocked");
+  await expect(shards.locator('[data-shard-card="barbarians"]')).toContainText("12 shards");
+  const knight = shards.locator('[data-shard-card="knight"]');
+  await expect(knight.locator("progress")).toHaveAttribute("value","3");
+  await knight.click();
+  await expect(page.locator("#form-notes")).toContainText("3/6 shards");
+  await expect(page.locator("#form-notes")).toContainText("Replaces Archers");
+  await page.locator("#equip-preview").click();
+  await page.locator("#card-back").click();
+  await expect(knight).toBeFocused();
+  await expect(knight).toBeInViewport();
+  await expect(shards.locator("button").first()).toContainText("Knight · Equipped");
+  await expect(search).toHaveValue("knight");
+  await expect(page.locator('[data-inspect-upgrade="knight"] img')).toHaveAttribute("src", /portrait-evo-knight/);
+  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!),key);
+  expect(saved.evolution).toBe("knight");
+  expect(saved.inventory.shards.knight).toBe(3);
+});
+
+test("a stale comparison keeps a newer Hero and refreshes the original filtered picker", async ({page,context}) => {
+  await page.locator("#builder-hero").click();
+  await page.locator("#form-search").fill("taunt");
+  const portrait = page.locator('[data-inspect-form="knight"]');
+  await portrait.click();
+  await expect(page.locator("#form-notes")).toContainText("Replaces Giant");
+  const newer = await context.newPage();
+  await newer.goto("/");
+  await newer.locator("#open-road").click();
+  await newer.locator("#hero-picker").click();
+  await newer.locator('[data-hero="bowler"]').click();
+  await expect(newer.locator("#hero-picker")).toContainText("Bowler");
+  await page.bringToFront();
+  await page.locator("#equip-preview").click();
+  await expect(page.locator(".form-preview [role=status]")).toContainText("Forms changed in another tab");
+  await expect(page.locator("#form-notes")).toContainText("Replaces Bowler");
+  await page.locator("#card-back").click();
+  await expect(portrait).toBeFocused();
+  await expect(page.locator("#form-search")).toHaveValue("taunt");
+  await expect(page.locator(".form-summary")).toContainText("Bowler");
+  await page.locator("#hero-back").click();
+  await expect(page.locator("#builder-hero")).toContainText("Bowler");
+  expect(await page.evaluate(k => JSON.parse(localStorage.getItem(k)!).hero,key)).toBe("bowler");
+});

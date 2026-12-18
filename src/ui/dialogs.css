@@ -415,6 +415,30 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   background-repeat: no-repeat;
   border-radius: 10px;
 }
+.inventory-shards summary { color: #dfc7ff; }
+.inventory-shards > div {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+}
+.inventory-shards > div > * {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 16px;
+  gap: 9px;
+  align-items: center;
+  border: 1px solid #7656ae;
+  border-radius: 10px;
+  padding: 8px;
+  background: #26204c;
+  color: white;
+  font-size: 14px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.inventory-shards img { width: 44px; height: 54px; object-fit: contain; }
+.inventory-shards svg { width: 16px; color: #dfc7ff; }
+.inventory-shards small { display: block; margin-top: 3px; }
+.inventory-shards progress { display: block; height: 9px; margin-top: 5px; accent-color: #d396ff; }
 .inventory-emotes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));

@@ -1395,6 +1395,27 @@ function wireCardSearch(
   return { input, refresh: () => filter(true) };
 }
 
+function inspectForm(id: CardId, form: "hero" | "evo", portrait: HTMLElement, label: string, refresh: () => void) {
+  const restore = returnToModal(portrait);
+  const { hero, evolution, inventory, deck } = profile;
+  const back = () => {
+    const changed = refreshProfileForDeckEdit(profile);
+    if (changed !== "none") {
+      applyProfilePreferences();
+      refreshProfile();
+    }
+    if (changed !== "none" || profile.hero !== hero || profile.evolution !== evolution ||
+        profile.inventory !== inventory || deck !== profile.deck) refresh();
+    else restore();
+  };
+  showCard(id, back, label, {
+    form,
+    level: rankedLevel(id),
+    compareForms: true,
+    afterRender: () => $("#card-back").setAttribute("data-dismiss-back", ""),
+  });
+}
+
 function showForms(
   kind: "hero" | "evolution",
   backToBuilder?: () => void,
@@ -1479,32 +1500,13 @@ function showForms(
     target.focus({ preventScroll: true });
     target.scrollIntoView({ block: "center" });
   }
+  const help = $<HTMLDetailsElement>(".form-help");
   const refresh = (origin: CardId, notice = "") => showForms(kind, backToBuilder, notice, {
     origin, filter: active.key, query: search.input.value, help: help.open,
   });
-  const help = $<HTMLDetailsElement>(".form-help");
   for (const id of cards) {
     const portrait = $(`[data-inspect-form="${id}"]`);
-    portrait.onclick = () => {
-      const restore = returnToModal(portrait);
-      const { hero: savedHero, evolution, inventory, deck } = profile;
-      const back = () => {
-        const changed = refreshProfileForDeckEdit(profile);
-        if (changed !== "none") {
-          applyProfilePreferences();
-          refreshProfile();
-        }
-        if (changed !== "none" || profile.hero !== savedHero || profile.evolution !== evolution ||
-            profile.inventory !== inventory || deck !== profile.deck) refresh(id);
-        else restore();
-      };
-      showCard(id, back, "Back to " + title, {
-        form: hero ? "hero" : "evo",
-        level: rankedLevel(id),
-        compareForms: true,
-        afterRender: () => $("#card-back").setAttribute("data-dismiss-back", ""),
-      });
-    };
+    portrait.onclick = () => inspectForm(id, hero ? "hero" : "evo", portrait, "Back to " + title, () => refresh(id));
     const trial = $(`[data-form-trial="${id}"]`);
     trial.onclick = () => showCardTrial(id, trial, hero ? "hero" : "evo", "Back to " + title);
     $(`[data-${kind}="${id}"]`).onclick = () => {
@@ -2199,10 +2201,10 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
   const filters: [UpgradeFilter, string][] = [
     ["all", "All"], ["deck", "My deck"], ["ready", "Ready · " + ready.size],
   ];
-  const shards = Object.entries(bag.shards)
-    .filter(([, n]) => n)
-    .map(([id, n]) => `${fmt(n)} × ${esc(CARD_MAP[id as CardId].name)}`)
-    .join(" · ");
+  const shards = CARDS.filter(c => bag.shards[c.id])
+    .sort((a, b) => Number(profile.evolution === b.id) - Number(profile.evolution === a.id)
+      || Number(isEvolution(b.id)) - Number(isEvolution(a.id))
+      || bag.shards[b.id] - bag.shards[a.id] || a.name.localeCompare(b.name));
   modal(
     "Card upgrades",
     `<section class="road-details">
@@ -2262,7 +2264,20 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
  <details><summary>Ranked levels and mastery</summary>
  <p>Tap Ranked levels to switch. Collection levels scale your main units and spells. Side towers use their own levels. The King and AI use your average deck level. Practice, Training and friendlies stay at 11.</p>
  <p>Play a card in three ranked wins to bank 1,000 gold and unlock mastery. Further goals use collection levels. Rewards go to the bank.</p></details>
- ${shards ? `<p>Evolution shards · ${shards}</p>` : ""}
+ ${shards.length ? `<details class="inventory-shards" ${shards.length <= 3 ? "open" : ""}>
+ <summary>Evolution shards · ${shards.length} ${shards.length === 1 ? "card" : "cards"}</summary>
+ <div>${shards.map(({id, name}) => {
+   const count = bag.shards[id];
+   const enabled = isEvolution(id);
+   const status = !enabled ? "Evolution unavailable" : count >= 6 ? "Ranked unlocked" : "Training and practice";
+   const body = `<img alt="" loading="lazy" src="${formArt(id, CURRENT_RULES, enabled ? "evo" : "")}">
+     <span>${esc(name)}${profile.evolution === id ? " · Equipped" : ""}
+       <small>${fmt(count)}${enabled && count <= 6 ? "/6" : " shards"} · ${status}</small>
+       ${enabled ? `<progress aria-label="${esc(name)} Evolution shards" max="6" value="${Math.min(6, count)}"></progress>` : ""}
+     </span>`;
+   return enabled ? `<button data-shard-card="${id}" aria-haspopup="dialog">${body}${icon("arrow-right")}</button>`
+     : `<div>${body}</div>`;
+ }).join("")}</div></details>` : ""}
  ${bag.tower.Princess ? `<p>Tower Princess · ${fmt(bag.tower.Princess)} copies</p>` : ""}
  ${owned.length ? `<section class="inventory-emotes" aria-label="Unlocked emotes">
  <strong>Emotes</strong>
@@ -2297,7 +2312,23 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
     setText(disclosure, expanded ? "Hide inventory" : "Show inventory");
   };
   const rewardView = wireCollectionRewards(points, cursor, rewardPage);
-  const redraw = (message: string) => showInventory(message, search.input.value, opener, scope, expanded, rewardView(), wild);
+  const shardList = document.querySelector<HTMLDetailsElement>(".inventory-shards");
+  const redraw = (message: string) => {
+    showInventory(message, search.input.value, opener, scope, expanded, rewardView(), wild);
+    const updated = document.querySelector<HTMLDetailsElement>(".inventory-shards");
+    if (updated && shardList) updated.open = shardList.open;
+  };
+  if (shardList) shardList.onclick = event => {
+    const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-shard-card]") : null;
+    const id = button?.dataset.shardCard;
+    if (!button || !isEvolution(id)) return;
+    inspectForm(id, "evo", button, "Back to upgrades", () => {
+      redraw("");
+      const target = document.querySelector<HTMLElement>(`[data-shard-card="${id}"]`) ?? $("#upgrade-search");
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "center" });
+    });
+  };
   const updateBanner = () => {
     const preview = $("#equipped-banner");
     const layers = bannerLayers();
