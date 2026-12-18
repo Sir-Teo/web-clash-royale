@@ -6348,6 +6348,51 @@ function showRewardChances(back: () => void) {
   render();
 }
 
+const audioChannels = ["sound", "music"] as const;
+type MixerLevels = Record<typeof audioChannels[number], number>;
+
+function showAudioSettings(levels: MixerLevels, apply: (levels: MixerLevels) => void, back: () => void) {
+  modal(
+    "Audio Settings",
+    `<div class="volume-settings">
+      <div class="volume-channels">
+        ${audioChannels.map(channel => `
+          <div class="volume-channel">
+            <div>
+              <label for="${channel}-volume">${icon(channel === "sound" ? "volume-2" : "music-2")}${channel === "sound" ? "SFX" : "Music"} Volume</label>
+              <output for="${channel}-volume" aria-hidden="true"></output>
+            </div>
+            <input type="range" id="${channel}-volume" min="0" max="100" step="1" value="${levels[channel]}"/>
+          </div>`).join("")}
+      </div>
+      <p>Zero mutes a channel. Choose Save settings on the next screen to apply changes.</p>
+    </div>
+    <div class="volume-actions">
+      <button id="volume-cancel" class="secondary-button" data-dismiss-back>Cancel</button>
+      <button id="volume-done" class="primary-button">Done ${icon("check")}</button>
+    </div>`,
+    "audio-settings",
+  );
+  for (const channel of audioChannels) {
+    const slider = $<HTMLInputElement>(`#${channel}-volume`);
+    const output = $(`output[for="${slider.id}"]`);
+    const update = () => {
+      const value = levels[channel] = slider.valueAsNumber;
+      const text = value ? value + "%" : "Off";
+      slider.style.setProperty("--volume", value + "%");
+      slider.setAttribute("aria-valuetext", text);
+      setText(output, text);
+    };
+    slider.oninput = update;
+    update();
+  }
+  $("#volume-cancel").onclick = back;
+  $("#volume-done").onclick = () => {
+    apply(levels);
+    back();
+  };
+}
+
 function showSettings(opener: HTMLElement) {
   const recordedReplay = screen === "replay" ? replayRecord : null;
   const recordedName = replayRecordedName ?? profile.name;
@@ -6355,7 +6400,10 @@ function showSettings(opener: HTMLElement) {
     name: profile.name,
     sound: profile.sound,
     music: profile.music,
+    soundVolume: profile.soundVolume ?? 100,
+    musicVolume: profile.musicVolume ?? 100,
   };
+  const volumes = { sound: original.soundVolume, music: original.musicVolume };
   const backups =
     screen === "lobby"
       ? `<button id="settings-rewards" class="secondary-button">View Reward Drop Chances</button><section class="progress-backup" aria-labelledby="backup-heading"><h3 id="backup-heading">Your progress, to go</h3><p>Save your decks, rewards and battle log to a file, or restore a backup from another browser.</p><div class="backup-actions"><button type="button" class="secondary-button" id="export-progress">${icon("hard-drive-download")} Export progress</button><button type="button" class="secondary-button" id="import-progress">Restore backup ${icon("rotate-ccw")}</button></div><input type="file" id="progress-file" accept=".json,application/json" aria-label="Choose progress backup" hidden/><p class="backup-error" role="alert" hidden></p></section>`
@@ -6367,7 +6415,7 @@ function showSettings(opener: HTMLElement) {
       : "Browser storage is unavailable. Progress lasts for this session.";
   const audioSetting = (id: "sound" | "music", name: string, label: string, note: string) =>
     `<label class="setting-row audio-setting">
-      <span>${icon(id === "sound" ? "volume-2" : "music-2")}<span><b>${label}</b><small id="${id}-setting-note">${note}</small></span></span>
+      <span>${icon(id === "sound" ? "volume-2" : "music-2")}<span><b>${label} <span id="${id}-level"></span></b><small id="${id}-setting-note">${note}</small></span></span>
       <span class="switch">
         <input type="checkbox" aria-describedby="${id}-setting-note" id="${id}-setting" aria-label="${name}" ${profile[id] ? "checked" : ""}/>
         <span aria-hidden="true"></span>
@@ -6382,6 +6430,9 @@ function showSettings(opener: HTMLElement) {
         ${audioSetting("sound", "Sound effects", "SFX", "Sound effects")}
         ${audioSetting("music", "Battle music", "Music", "Battle soundtrack")}
       </div>
+      <button type="button" class="secondary-button" id="open-audio-settings" aria-haspopup="dialog">
+        Audio Settings ${icon("arrow-right")}
+      </button>
       <div class="fullscreen-setting">
         <div class="setting-row"><div>${icon("maximize")}<span><b>Fullscreen</b><small>Use the whole screen</small></span></div>
           <button type="button" class="icon-button" id="fullscreen" aria-label="Toggle fullscreen" aria-describedby="fullscreen-error">${icon("expand")}</button>
@@ -6419,6 +6470,28 @@ function showSettings(opener: HTMLElement) {
       syncFullscreenControl();
     };
   };
+  const mixer = $("#open-audio-settings");
+  const checks = {
+    sound: $<HTMLInputElement>("#sound-setting"),
+    music: $<HTMLInputElement>("#music-setting"),
+  };
+  const levelLabels = { sound: $("#sound-level"), music: $("#music-level") };
+  const syncAudioLabels = () => {
+    for (const channel of audioChannels)
+      setText(levelLabels[channel], checks[channel].checked ? volumes[channel] + "%" : "");
+  };
+  checks.sound.onchange = checks.music.onchange = syncAudioLabels;
+  syncAudioLabels();
+  mixer.onclick = () => showAudioSettings({
+    sound: checks.sound.checked ? volumes.sound : 0,
+    music: checks.music.checked ? volumes.music : 0,
+  }, levels => {
+    for (const channel of audioChannels) {
+      checks[channel].checked = levels[channel] > 0;
+      if (levels[channel]) volumes[channel] = levels[channel];
+    }
+    syncAudioLabels();
+  }, returnToSettings(mixer));
   $("#settings-help").onclick = () =>
     showHelp(returnToSettings($("#settings-help")));
   const replayDecks = document.querySelector<HTMLElement>("#settings-replay-decks");
@@ -6512,8 +6585,10 @@ function showSettings(opener: HTMLElement) {
       original,
       {
         name: $<HTMLInputElement>("#player-name").value,
-        sound: $<HTMLInputElement>("#sound-setting").checked,
-        music: $<HTMLInputElement>("#music-setting").checked,
+        sound: checks.sound.checked,
+        music: checks.music.checked,
+        soundVolume: volumes.sound,
+        musicVolume: volumes.music,
       },
       readProfileUpdate(profile),
     );

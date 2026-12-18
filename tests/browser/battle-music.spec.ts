@@ -39,10 +39,16 @@ test("native battle music follows live replay phases on desktop and phone", asyn
   await expect.poll(async () => (await music())?.paused).toBe(false);
   await page.getByRole("button", { name: "Battle settings" }).click();
   await page.locator("#sound-setting").uncheck();
+  await page.locator("#open-audio-settings").click();
+  await page.locator("#music-volume").fill("25");
+  await page.locator("#volume-done").click();
+  expect((await music()).paused).toBe(true);
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect.poll(async () => (await music())?.paused).toBe(false);
+  await expect.poll(async () => (await music()).volume).toBeCloseTo(0.03);
   await seek.fill("75");
   await expect.poll(async () => (await music())?.file).toBe("battle-final-30");
   await expect.poll(async () => (await music())?.paused).toBe(false);
+  expect((await music()).volume).toBeCloseTo(0.03);
   expect(errors).toEqual([]);
 });

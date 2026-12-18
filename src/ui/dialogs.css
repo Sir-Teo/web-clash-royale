@@ -579,3 +579,76 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   .reward-guide .reward-scroll { overflow: visible; }
   #reward-back { position: sticky; bottom: 0; }
 }
+
+#open-audio-settings {
+  width: 100%;
+  min-height: 44px;
+  margin: 4px 0;
+  font-size: 14px;
+}
+#modal-root .modal[data-view="audio-settings"] { padding: 0 14px 12px; }
+.volume-channels, .volume-actions { display: grid; gap: 10px; }
+.volume-channel {
+  background: #102c50;
+  border-radius: 11px;
+  border: 1px solid #5074a1;
+  padding: 12px 12px 4px;
+  min-width: 0;
+}
+.volume-channel > div, .volume-channel label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.volume-channel > div { justify-content: space-between; font-size: 14px; }
+.volume-channel label svg { width: 18px; height: 18px; color: #94c6ff; }
+.volume-channel output { color: #ffda78; font-variant-numeric: tabular-nums; }
+.volume-channel input {
+  display: block;
+  appearance: none;
+  height: 44px;
+  width: 100%;
+  margin: 2px 0;
+  cursor: pointer;
+  background: transparent;
+  --track: linear-gradient(to right, #54d2ff var(--volume), #071931 var(--volume));
+}
+.volume-channel input::-webkit-slider-runnable-track {
+  height: 12px;
+  background: var(--track);
+  border-radius: 7px;
+}
+.volume-channel input::-moz-range-track {
+  height: 12px;
+  background: var(--track);
+  border-radius: 7px;
+}
+.volume-channel input::-webkit-slider-thumb {
+  appearance: none;
+  margin-top: -8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid #fff5bd;
+  background: #ffcb4a;
+  box-shadow: 0 3px #99611e;
+}
+.volume-channel input::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 3px solid #fff5bd;
+  background: #ffcb4a;
+  box-shadow: 0 3px #99611e;
+}
+.volume-settings p { margin: 12px 0; font-size: 12px; line-height: 1.5; color: #c8ddff; }
+.volume-actions { grid-template-columns: 1fr 1fr; }
+.volume-actions button { min-height: 44px; padding: 6px; font-size: 14px; }
+@media (min-width: 500px) and (max-height: 440px) {
+  .volume-channels { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .volume-settings p { margin: 7px 0; }
+}
+.audio-setting b > span { color: #ffda78; font-size: 12px; }
+@media (max-height: 400px) {
+  #open-audio-settings { margin-block: 0; height: 44px; padding-block: 6px; }
+}
