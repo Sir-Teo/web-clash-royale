@@ -84,6 +84,7 @@ import { NativeCards, nativeCardArt } from "./ui/cards";
 import "./ui/cards.css";
 import "./ui/dialogs.css";
 import "./ui/deck-builder.css";
+import { bindDeckDrag } from "./ui/deck-drag";
 import {
   createElement,
   Crown,
@@ -5275,11 +5276,13 @@ function prepareDeckEdit() {
     $('[data-edit-slot="0"]').focus();
   });
 }
-function moveDeckCard(step: -1 | 1, focusCard = false, source = editSlot) {
+function moveDeckCard(step: number, focusCard = false, source = editSlot) {
   const destination = source + step;
   if (
     screen !== "lobby" ||
     source < 0 ||
+    source >= profile.deck.length ||
+    !step ||
     destination < 0 ||
     destination >= profile.deck.length
   )
@@ -5287,10 +5290,8 @@ function moveDeckCard(step: -1 | 1, focusCard = false, source = editSlot) {
   if (!prepareDeckEdit()) return;
   const id = profile.deck[source];
   const before = copyDeckSelection(profile);
-  [profile.deck[source], profile.deck[destination]] = [
-    profile.deck[destination],
-    id,
-  ];
+  profile.deck.splice(source, 1);
+  profile.deck.splice(destination, 0, id);
   profile.decks[profile.activeDeck] = [...profile.deck];
   deckEditNotice = `Moved ${CARD_MAP[id].name} to slot ${destination + 1}.`;
   deckEdits.record(before, profile, {
@@ -5368,7 +5369,7 @@ function deckBuilderSelection() {
       : "Arrange your deck",
     help: card
       ? "Choose a replacement below or tap again to cancel."
-      : "Select a card to move or replace.",
+      : "Hold and drag to reorder. Select a card to move or replace.",
     hint: card
       ? `Replace ${card.name}`
       : "Find a card",
@@ -5572,6 +5573,7 @@ function renderDeckBuilder(opener?: HTMLElement) {
   const earlier = $<HTMLButtonElement>("#deck-move-earlier");
   const later = $<HTMLButtonElement>("#deck-move-later");
   const grid = $("#collection-grid");
+  bindDeckDrag(slotButtons, (from, to) => moveDeckCard(to - from, true, from));
   slotButtons.forEach((e, slot) => {
     e.onclick = () => {
       const previous = editSlot;

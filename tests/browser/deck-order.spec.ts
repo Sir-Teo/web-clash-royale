@@ -438,3 +438,120 @@ test("switch decks inside Cards, preview a replacement, cancel and undo across d
   expect(await order(page)).toEqual(changed);
   expect((await saved(page)).decks).toEqual([original.deck, changed, original.decks[2]]);
 });
+
+async function centers(page: Page) {
+  return page.locator("[data-edit-slot]").evaluateAll((cards) =>
+    cards.map((card) => {
+      const rect = card.getBoundingClientRect();
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    }),
+  );
+}
+
+test("drag previews a multi-slot move, cancels cleanly and records a single edit", async ({
+  page,
+}) => {
+  await open(page);
+  const before = await saved(page);
+  const positions = await centers(page);
+  const start = positions[7],
+    end = positions[1];
+  const drag = async () => {
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 6 });
+    await expect(page.locator(".builder-deck .lifted")).toHaveAttribute(
+      "data-edit-slot",
+      "7",
+    );
+    expect(await saved(page)).toEqual(before);
+  };
+  await drag();
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(page.locator(".builder-deck")).toBeVisible();
+  await expect(page.locator(".builder-deck .lifted")).toHaveCount(0);
+  await drag();
+  await page.mouse.move(2, 2);
+  await page.mouse.up();
+  await expect(page.locator("[data-edit-slot][aria-pressed=true]")).toHaveCount(
+    0,
+  );
+  await drag();
+  await page.mouse.up();
+  const expected = [...before.deck];
+  expected.splice(1, 0, expected.pop());
+  expect(await order(page)).toEqual(expected);
+  await expect(page.locator('[data-edit-slot="1"]')).toBeFocused();
+  expect((await saved(page)).decks).toEqual([
+    expected,
+    ...before.decks.slice(1),
+  ]);
+  await activate(page, page.locator("#deck-undo"));
+  expect(await saved(page)).toEqual(before);
+  await expect(page.locator("#deck-undo")).toBeDisabled();
+  await activate(page, page.locator("#deck-redo"));
+  expect(await order(page)).toEqual(expected);
+  await page.reload();
+  await open(page);
+  expect(await order(page)).toEqual(expected);
+});
+
+test("a drag cannot overwrite a newer saved deck", async ({ page }) => {
+  await open(page);
+  const before = await saved(page);
+  const positions = await centers(page);
+  await page.mouse.move(positions[1].x, positions[1].y);
+  await page.mouse.down();
+  await page.mouse.move(positions[4].x, positions[4].y, { steps: 4 });
+  const next = { ...before, activeDeck: 1, deck: before.decks[1] };
+  await page.evaluate(
+    ({ key, next }) => localStorage.setItem(key, JSON.stringify(next)),
+    { key, next },
+  );
+  await page.mouse.up();
+  await expect(page.locator("#deck-edit-status")).toContainText(
+    "changed in another tab",
+  );
+  expect(await order(page)).toEqual(next.deck);
+  expect(await saved(page)).toEqual(next);
+});
+
+test("a touch hold moves between rows and a quick swipe scrolls without editing", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "mobile", "Chromium touch dispatch");
+  await open(page);
+  const before = await saved(page);
+  const slots = await centers(page);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (
+    type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
+    slot?: number,
+  ) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: slot === undefined ? [] : [slots[slot]],
+    });
+  await touch("touchStart", 0);
+  await expect(page.locator(".lifted")).toBeVisible();
+  await touch("touchMove", 6);
+  await touch("touchCancel");
+  await expect(page.locator(".lifted")).toHaveCount(0);
+  expect(await saved(page)).toEqual(before);
+  await touch("touchStart", 0);
+  await expect(page.locator(".lifted")).toBeVisible();
+  await touch("touchMove", 6);
+  expect(await saved(page)).toEqual(before);
+  await touch("touchEnd");
+  const expected = [...before.deck];
+  expected.splice(6, 0, expected.shift());
+  await expect.poll(() => order(page)).toEqual(expected);
+  await touch("touchStart", 6);
+  await touch("touchMove", 2);
+  await touch("touchEnd");
+  await expect
+    .poll(() => page.locator(".modal").evaluate((e) => e.scrollTop))
+    .toBeGreaterThan(0);
+  expect((await saved(page)).deck).toEqual(expected);
+});

@@ -583,3 +583,24 @@ body:not(.in-battle) .modal[data-view="deck"] {
   #copy-leaving { display: none; }
   #copy-existing, .copy-actions { grid-column: 1 / -1; }
 }
+
+.builder-deck .game-card {
+  cursor: grab;
+  -webkit-touch-callout: none;
+}
+.builder-deck.dragging .game-card {
+  transform: none;
+  transition: translate 110ms ease-out;
+  cursor: grabbing;
+}
+.builder-deck.dragging .game-card.lifted {
+  z-index: 6;
+  transition: none;
+  transform: scale(1.08);
+  outline: 3px solid #ffdf75;
+  box-shadow: 0 8px 12px #07193199;
+}
+@media (prefers-reduced-motion: reduce) {
+  .builder-deck.dragging .game-card { transition: none; }
+  .builder-deck.dragging .game-card.lifted { transform: none; }
+}
