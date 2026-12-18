@@ -21,6 +21,7 @@ clips = {
     "trophy": "UI_icon_trophy",
     "crown": "icon_crowns",
     "gems": "icon_gems",
+    "ability-button": "hero_btn_ingame",
     "hero-ability": "card_ability_type_hero",
     "evolution-top": "card_item_evolution_top",
     "cycle-0-1": "card_item_evolution_cycle",
@@ -59,6 +60,11 @@ def extract(pack):
     for key, clip in art.items():
         layers = frames.get(key if key == "audio-off" else clip)
         require(layers, "Missing lobby icon " + clip)
+        if key == "ability-button":
+            # The runtime substitutes each ability icon for the sample sword.
+            # Keep the gold frame and the bottom elixir drop in place.
+            require(len(layers) == 18, "Unexpected ability button layers")
+            layers = layers[:16] + layers[17:]
         if key == "volume-thumb":
             # The two mirrored halves move together over the 100-frame track.
             require(len(layers) == 24, "Unexpected volume slider layers")

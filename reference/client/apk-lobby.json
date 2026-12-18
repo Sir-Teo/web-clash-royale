@@ -111,6 +111,16 @@
     ],
     "sha256": "94952fc8e14513ca2fd6310dc935fb997758dc664d6e2166d66f7d98447598fa"
   },
+  "ability-button": {
+    "library": "sc/ui.sc",
+    "clip": "hero_btn_ingame",
+    "sheets": [
+      0,
+      4,
+      5
+    ],
+    "sha256": "eebfe789ff1436499fcb16a28ad4075d7a72bdcf7048abf3037025f5aee0ba01"
+  },
   "hero-ability": {
     "library": "sc/ui.sc",
     "clip": "card_ability_type_hero",
