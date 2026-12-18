@@ -278,3 +278,6 @@
   pointer-events:none;
   box-shadow:0 3px 0 #16243799;
 }
+.reward-reaction.red {
+  inset: 58px 12px auto auto;
+}

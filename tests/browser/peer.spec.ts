@@ -7,6 +7,7 @@ import {
   devices,
   type Page,
 } from "@playwright/test";
+import { emptyInventory } from "../../src/game/collection";
 import { CARD_MAP, CARDS, STARTER_DECK } from "../../src/game/cards";
 import { readFileSync } from "node:fs";
 import { observeCombatAudio, playedCombatAudio } from "./audio-helpers";
@@ -19,18 +20,19 @@ const state = (page: Page) =>
   page.evaluate(() => (window as any).__arena?.state ?? {});
 async function init(page: Page, name: string, sound = false) {
   await page.addInitScript(
-    ({ name, sound }) =>
+    ({ name, sound, inventory }) =>
       localStorage.setItem(
         "browser-royale.profile.v1",
         JSON.stringify({
           version: 1,
+          best: 4800, trophies: 4800, inventory,
           name,
           sound,
           music: false,
           seenTutorial: true,
         }),
       ),
-    { name, sound },
+    { name, sound, inventory: { ...emptyInventory(), claimed: name === "Blue King" ? [4000] : [] } },
   );
   await page.goto("/");
   // The lobby markup arrives before asynchronous native asset construction.
@@ -236,6 +238,7 @@ test("static browsers exchange invites, fight, pause together and replay without
     await friend
       .getByRole("button", { name: "King emotes", exact: true })
       .click();
+    await expect(friend.locator("[data-reward]")).toHaveCount(0);
     await friend
       .getByRole("button", { name: "Send Good luck!", exact: true })
       .click();
@@ -245,6 +248,14 @@ test("static browsers exchange invites, fight, pause together and replay without
     await expect
       .poll(async () => (await state(friend)).emotes.blue?.kind)
       .toBe("good-luck");
+    await page.locator("#emote-button").click();
+    await expect(page.locator("[data-reward]")).toHaveCount(1);
+    await page.getByRole("button", { name: "Send Clap", exact: true }).click();
+    await Promise.all([
+      expect(page.locator(".reward-reaction.blue")).toHaveAttribute("aria-label", "Clap"),
+      expect(friend.locator(".reward-reaction.red")).toHaveAttribute("aria-label", "Opponent: Clap"),
+    ]);
+    await expect(friend.locator("[data-reward]")).toHaveCount(0);
     await page.screenshot({
       path: info.outputPath("peer-battle.png"),
     });

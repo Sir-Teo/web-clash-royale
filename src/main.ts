@@ -71,7 +71,7 @@ import "./ui/ending.css";
 import { crownSound, handSounds } from "./game/apk-audio";
 import { NativeEnding } from "./ui/ending";
 import { NativeEmotes, rewardEmotePreview } from "./ui/emotes";
-import { isEmote } from "./game/emotes";
+import { isEmote, isRewardEmote } from "./game/emotes";
 import { endResult } from "./ui/ending-data";
 import { network, signalLink } from "./network/session";
 import { applySnapshot } from "./network/perspective";
@@ -673,8 +673,8 @@ emotes.onSend = (kind) => {
     return (
       network.connected &&
       network.send(
-        isEmote(kind)
-          ? { type: "emote", kind }
+        isRewardEmote(kind) ? { type: "reward-emote", name: kind }
+          : isEmote(kind) ? { type: "emote", kind }
           : { type: "quick-chat", phrase: kind },
       )
     );
@@ -2354,7 +2354,7 @@ function startBattle(
   resetEnding();
   if (!online) network.leave();
   multiplayer = online;
-  emotes.setRewards(online ? [] : profile.inventory?.claimed ?? []);
+  emotes.setRewards(profile.inventory?.claimed ?? []);
   networkReplay = undefined;
   replayTimeline = null;
   closeModal();
@@ -4309,6 +4309,14 @@ network.onMessage = (message) => {
       } else toast(message.message);
     } else if (modalKey === "room") showMultiplayer();
   }
+  if (
+    message.type === "reward-emote" &&
+    isRewardEmote(message.name) &&
+    graphicsAvailable &&
+    screen === "battle" &&
+    !battle.winner
+  )
+    emotes.show(message.team === network.team ? "blue" : "red", message.name);
   if (
     message.type === "emote" &&
     graphicsAvailable &&
