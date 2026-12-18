@@ -1931,7 +1931,8 @@ function inspectTower(id: TowerTroop) {
   if (entry.clientHeight <= available) entry.scrollIntoView({block:"center"});
   else info.scrollIntoView({block:"start"});
 }
-function showTowers(receipt="",pending?:TowerTroop,onBack?:()=>void,fromInventory=false){
+function showTowers(receipt="",target?:TowerTroop,onBack?:()=>void,fromInventory=false){
+  const pending = receipt ? undefined : target;
   const redraw = (message="",id?:TowerTroop) => {
     const opened = Array.from(document.querySelectorAll<HTMLDetailsElement>(".tower-details details[open]"), d => d.id);
     showTowers(message,id,onBack,fromInventory);
@@ -1958,7 +1959,7 @@ function showTowers(receipt="",pending?:TowerTroop,onBack?:()=>void,fromInventor
     <details id="tower-rules"><summary>Ranked · ${profile.useLevels?"Collection levels":"Tournament level 11"}</summary>
       <p>${profile.useLevels?"Opponent towers use your average deck level. ":""}Training and open practice use level 11. Daily practice, drafts and friendlies use Tower Princess.</p></details>
     <div class="bag-balances"><b>${fmt(profile.gold)} gold</b><b>${fmt(bag.prestige)} prestige</b>${crystalBalance(bag.crystals)}</div>
-    ${receipt?`<p class="road-receipt" role="status" tabindex="-1">${esc(receipt)}</p>`:""}
+    ${receipt && !target?`<p class="road-receipt" role="status" tabindex="-1">${esc(receipt)}</p>`:""}
     ${[selected,...ids.filter(id=>id!==selected)].map(id=>{
       const t=towers[id],u=towerUpgradeInfo(bag,id);
       const stats=(level:number)=>`${fmt(levelAmount("tower",level,t.hp))} HP · ${fmt(levelAmount("tower",level,t.damage))} damage`;
@@ -1973,13 +1974,15 @@ function showTowers(receipt="",pending?:TowerTroop,onBack?:()=>void,fromInventor
         </button>
         <div><strong>${t.name} · Lv. ${u.level}</strong>
           <small>${t.rarity} · ${u.required?fmt(u.owned)+"/"+fmt(u.required)+" copies":"Max level"}</small>
+          ${u.required ? `<progress aria-label="${t.name} copies" max="${u.required}" value="${Math.min(u.required,u.owned)}"></progress>` : ""}
           <small>${t.range} tiles · ${t.interval}s per hit</small>
         </div>
         <div class="tower-actions ${quoting?"tower-quote":""}">
-          ${quoting?`<div><strong>${t.name} · Lv. ${u.level+1} · ${stats(u.level+1)}</strong>
+          ${receipt && target===id ? `<div class="road-receipt" role="status" tabindex="-1">${esc(receipt)}<small>${stats(u.level)} · ${fmt(profile.gold)} gold</small></div>` : ""}
+          ${quoting?`<div id="tower-price"><strong>${t.name} · Lv. ${u.level+1} · ${stats(u.level+1)}</strong>
             <small>After upgrade · ${fmt(profile.gold-u.cost)} gold · ${fmt(u.crystals ? 0 : u.owned-u.required)} copies · ${fmt(bag.prestige+u.prestige)} prestige${u.crystals ? " · "+fmt((bag.crystals??0)+u.crystals)+" Crystals" : ""}</small></div>`:""}
-          ${u.required?`<button class="${quoting?"primary":"secondary"}-button" data-tower-upgrade="${id}" ${u.owned<u.required||profile.gold<u.cost?"disabled":""}>${quoting?"Confirm":"Upgrade"} · ${fmt(u.cost)} gold</button>`:""}
-          ${quoting?'<button class="secondary-button" id="cancel-tower-upgrade">Cancel upgrade</button>':
+          ${u.required?`<button class="${quoting?"primary":"secondary"}-button" data-tower-upgrade="${id}" ${missing.length ? "disabled" : 'data-payment="gold"'} ${quoting ? 'aria-describedby="tower-price"' : ""}><span>${quoting?"Confirm":"Upgrade"} · ${fmt(u.cost)} gold</span></button>`:""}
+          ${quoting?'<button class="secondary-button" id="cancel-tower-upgrade" data-dismiss-back>Cancel upgrade</button>':
           `<button class="${id===selected?"secondary-button":"primary-button"}" data-tower="${id}" ${id===selected?"disabled":""}>${id===selected?"Equipped":"Equip "+t.name}</button>`}
         </div>
         <details id="tower-info-${id}"><summary>Stats &amp; abilities · ${t.name}</summary><div class="tower-stats">
@@ -1993,7 +1996,7 @@ function showTowers(receipt="",pending?:TowerTroop,onBack?:()=>void,fromInventor
           ${id==="duchess"?`<small>${towers.duchess.charges} daggers · ${towers.duchess.recharge}s per refill charge</small>`:""}
         </details></div>`
     }).join("")}
-    <button class="secondary-button" id="tower-back" ${onBack?"data-dismiss-back":""}>${fromInventory?"Back to upgrades":onBack?"Back to deck":"Trophy Road"}</button>
+    <button class="secondary-button" id="tower-back" ${onBack && !pending?"data-dismiss-back":""}>${fromInventory?"Back to upgrades":onBack?"Back to deck":"Trophy Road"}</button>
   </section>`,"towers",false,wallet);
   if (onBack) setText($(".modal-heading .eyebrow"), "ALL SOLO DECKS");
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-inspect-tower]"))
@@ -2010,12 +2013,18 @@ function showTowers(receipt="",pending?:TowerTroop,onBack?:()=>void,fromInventor
     const cancel=document.getElementById("cancel-tower-upgrade");
     if (pending===id && cancel) cancel.onclick=()=>{
       redraw();
-      $<HTMLButtonElement>(`[data-tower-upgrade="${id}"]`).focus();
+      const restored = $<HTMLButtonElement>(`[data-tower-upgrade="${id}"]`);
+      restored.focus({preventScroll:true});
+      restored.scrollIntoView({block:"center"});
     };
     button.onclick=()=>{
       if (pending===id) {
-        redraw(spend({type:"towerUpgrade",id,level,quote}));
-        $(".tower-details .road-receipt").focus();
+        const result = applyInventoryAction({type:"towerUpgrade",id,level,quote});
+        redraw(result ?? purchaseError(),id);
+        const receipt = $(".tower-actions .road-receipt");
+        if (!result) receipt.classList.add("upgrade-warning");
+        receipt.focus({preventScroll:true});
+        receipt.scrollIntoView({block:"center"});
       } else {
         redraw("",id);
         $(".tower-quote").scrollIntoView({block:"center"});

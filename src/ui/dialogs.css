@@ -649,7 +649,8 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
 .tower-details .bag-balances b { flex-wrap: wrap; gap: 2px; font-size: 12px; padding: 4px 1px; }
 .tower-entry.upgrade-entry {
   grid-template-columns: 54px minmax(0,1fr);
-  grid-template-rows: auto 1fr auto auto;
+  grid-template-rows: auto auto 1fr;
+  align-items: start;
   gap: 4px 10px;
 }
 .tower-entry.equipped { border-color: #ffdb70; }
@@ -657,17 +658,23 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
 .tower-entry > :is(details,.tower-stats,.tower-actions), .tower-actions > div { grid-column: 1/-1; }
 .tower-entry details { font-size: 13px; }
 .tower-entry details p { white-space: pre-line; margin-top: 8px; }
-.tower-actions button { grid-column: auto; padding: 5px; font-size: 13px; }
+.tower-actions button { grid-column: auto; min-height: 44px; padding: 5px; font-size: 13px; }
 .tower-actions button:only-child { grid-column: 1/-1; }
 .tower-quote { border-top: 1px solid #5796c5; padding-top: 6px; font-size: 13px; }
 @media (min-width: 440px), (max-height: 400px) {
   .tower-matchup img { float: left; width: 42px; }
 }
-.tower-actions .secondary-button[data-tower-upgrade]:enabled {
-  background: linear-gradient(#69cc44,#29843a);
-  color: white;
-  text-shadow: 0 1px 2px #154322;
+.tower-entry progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin-top: 4px;
+  accent-color: #54b8ff;
 }
+.tower-entry:has([data-payment="gold"]) progress { accent-color: #83e64c; }
+.tower-actions .road-receipt { margin: 0; padding: 8px; font-size: 13px; }
+.tower-actions .road-receipt small { color: #bcffe1; }
+.tower-actions [data-tower-upgrade] span { text-wrap: balance; }
 
 .card-upgrade {
   display: grid;
