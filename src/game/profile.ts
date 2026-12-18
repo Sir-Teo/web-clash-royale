@@ -1,3 +1,4 @@
+import { lessons, validLesson } from "./training";
 import { validBattlefield } from "./battle-core";
 import {validTowerLevel,validLevels} from "./battle-levels";
 import { isHero, type Hero } from "./heroes";
@@ -211,6 +212,9 @@ export function validRecordEntry(value: unknown): value is RecordEntry {
     Number.isInteger(r.replay?.version) &&
     r.replay.version >= 1 &&
     r.replay.version <= CURRENT_RULES &&
+    (r.replay.lesson === undefined || (validLesson(r.replay.lesson) &&
+      r.mode === "training" && !!r.replay.levels && Array.isArray(r.replay.deck) &&
+      lessons[r.replay.lesson-1].prompts.every(p => r.replay.deck.includes(p.card)))) &&
     (r.replay.collectorSkin === undefined || r.replay.collectorSkin === true) &&
     (r.replay.battlefield === undefined || validBattlefield(r.replay.battlefield)) &&
     (r.replay.towerLevel===undefined || (r.replay.version>=TOWER_LEVEL_RULES && !!r.replay.levels && validTowerLevel(r.replay.towerTroop,r.replay.towerLevel))) &&

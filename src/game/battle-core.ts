@@ -1,4 +1,5 @@
 import {MasteryTally} from "./mastery";
+import { lessons, validLesson, waveAt } from "./training";
 import { validTowerLevel, powerRatio, validLevels, type DeckLevels } from "./battle-levels";
 import { heroes, isHero, type Hero } from "./heroes";
 import { firstForms, evo, isEvolution, type Evolution } from "./evolutions";
@@ -473,6 +474,7 @@ export function validBattlefield(id: number) {
 }
 
 export interface Replay {
+  lesson?: number;
   collectorSkin?: true;
   battlefield?: number;
   towerLevel?:number;
@@ -509,6 +511,7 @@ export interface PlayResult {
 }
 
 export interface EngineOptions {
+  lesson?: number;
   collectorSkin?: true;
   battlefield?: number;
   trackMastery?:boolean;
@@ -1099,6 +1102,7 @@ export class Battle {
   readonly evolution?: Evolution;
   readonly towerTroop?: TowerTroop;
   readonly collectorSkin?: true;
+  readonly lesson?: number;
   readonly battlefield?: number;
   readonly opponentTower?:TowerTroop;
   readonly towerLevel?:number;
@@ -1264,7 +1268,14 @@ export class Battle {
       this.levels=Object.freeze({...levels});
     }
     this.averageLevel = levels ? Math.round(this.deck.reduce((sum,id)=>sum+levels[id]!,0)/8) : 11;
-    this.ai = !r && (options.ai ?? true);
+    const lesson = r ? r.lesson : options.lesson;
+    if (lesson !== undefined) {
+      if (!validLesson(lesson) || this.mode !== "training" || !levels ||
+          !lessons[lesson-1].prompts.every(p => this.deck.includes(p.card)))
+        throw new Error("Invalid Training Camp lesson.");
+      this.lesson = lesson;
+    }
+    this.ai = !lesson && !r && (options.ai ?? true);
     this.replayActions = r?.actions ?? null;
     this.replayDuration = r?.duration;
     const { start, legacy } = this.timeline;
@@ -1273,6 +1284,14 @@ export class Battle {
       blue: deal(this.deck, random, start, legacy),
       red: deal(this.enemyDeck, random, start, legacy),
     };
+    if (lesson) {
+      const stage = lessons[lesson-1];
+      this.players.red.elixir = stage.mana;
+      const player = this.players.blue;
+      const order = [...new Set([...stage.prompts.map(p=>p.card), ...player.hand, ...player.queue])];
+      player.hand = order.slice(0,4);
+      player.queue = order.slice(4);
+    }
     for (const site of towerSites(this.nativeTowerLayout))
       this.makeTower(site.team, site.x, site.y, site.king, site.lane);
     if (this.replayDuration === 0) this.applyReplayActions();
@@ -1305,6 +1324,7 @@ export class Battle {
     return Math.max(0, (time >= REGULATION_SECONDS ? this.timeline.end : REGULATION_SECONDS) - time);
   }
   battleLevel(team:Team,id:CardId|"tower") {
+    if (this.lesson && (team === "red" || id === "tower")) return 1;
     if (!this.levels) return 11;
     return team==="blue" && id!=="tower" ? this.levels[id]??this.averageLevel : this.averageLevel;
   }
@@ -1326,17 +1346,37 @@ export class Battle {
       this.nextId++, team, x, y, profile, king ? KING_PROFILE_META : PRINCESS_PROFILE_META, king, lane,
     );
     if (this.levels) {
-      tower.battleLevel = !king && team==="blue" ? this.towerLevel??this.averageLevel : this.averageLevel;
+      tower.battleLevel = this.lesson ? 1 : !king && team==="blue" ? this.towerLevel??this.averageLevel : this.averageLevel;
       const ratio=powerRatio("tower",tower.battleLevel);
       tower.hp=tower.maxHp=Math.max(1,Math.round(tower.hp*ratio));
       tower.damage=Math.max(1,Math.round(tower.damage*ratio));
     }
+    if (this.lesson && team === "red")
+      tower.hp = tower.maxHp = Math.round(tower.hp * lessons[this.lesson-1].hp / 100);
     if (equipped) {
       tower.towerTroop = equipped;
       if (equipped === "duchess") tower.daggers = towers.duchess.charges;
     }
     this.addEntity(this.rulesVersion < 64 ? replayEntity(tower, this.rulesVersion) : tower);
   }
+  get prompt() {
+    return this.lesson ? lessons[this.lesson-1].prompts[this.actions.length] : undefined;
+  }
+
+  private trainingWave(lesson: number) {
+    for (const {card, x, y} of waveAt(this.tick, lesson)) {
+      const positions = deploymentPositions(card, {x,y}, "red", undefined, this.rulesVersion);
+      this.emit("deploy", "red", x, y, card);
+      this.emitAudio("cast", "red", card);
+      for (const [i, point] of positions.entries()) {
+        const body = this.spawn(card, "red", point.x, point.y, true, deploymentTime(card, this.rulesVersion), {
+          visualDelay: deploymentVisualDelay(card,i,positions.length,this.rulesVersion), laneHintX:x,
+        });
+        this.scaleBody(body, card);
+      }
+    }
+  }
+
   canPlace(
     team: Team,
     id: CardId,
@@ -1353,6 +1393,13 @@ export class Battle {
       y > 31.3
     )
       return { ok: false, reason: "Place your card inside the arena." };
+    if (this.lesson && team === "red") return { ok:false, reason:"The trainer uses scripted waves." };
+    const prompt = this.prompt;
+    if (prompt) {
+      if (prompt.card !== id) return { ok:false, reason:"Select " + this.cards[prompt.card].name + "." };
+      if (Math.hypot(x-prompt.x,y-prompt.y) > 1.5) return { ok:false, reason:"Aim at the highlighted tile." };
+      return { ok:true, reason:"" };
+    }
     const resolved = this.cardForPlay(team, id);
     if (!resolved)
       return { ok: false, reason: "Play another card before Mirror." };
@@ -1774,6 +1821,8 @@ export class Battle {
       return { ok: false, unaffordable: true, reason: `You need ${cost} elixir.` };
     const allowed = this.canPlace(team, played, x, y);
     if (!allowed.ok) return allowed;
+    const prompt = this.prompt;
+    if (prompt) { x = prompt.x; y = prompt.y; }
     let teamTroops = 0;
     for (let i = 0; i < this.entities.length; i++) {
       const e = this.entities[i];
@@ -2636,13 +2685,14 @@ export class Battle {
     const timeline = this.timeline;
     const phase = timeline.phaseAt(this.tick);
     this.tick++;
+    if (this.lesson) this.trainingWave(this.lesson);
     const now = this.time;
     const transition = this.tick === phase.until;
     const elixirGain = transition && timeline.legacy ? timeline.phaseAt(this.tick).gain : phase.gain;
     const bluePlayer = this.players.blue;
     const redPlayer = this.players.red;
     bluePlayer.elixir = Math.min(MAX_ELIXIR, bluePlayer.elixir + elixirGain);
-    redPlayer.elixir = Math.min(MAX_ELIXIR, redPlayer.elixir + elixirGain);
+    redPlayer.elixir = Math.min(MAX_ELIXIR, redPlayer.elixir + (this.lesson ? STEP * 1000 / lessons[this.lesson-1].regen : elixirGain));
     // The native manager admits objects before any component can spawn one.
     const snapshotBeforeAreas = this.rulesVersion >= 57;
     const entityCount = snapshotBeforeAreas ? this.entities.length : undefined;
@@ -6587,6 +6637,7 @@ export class Battle {
       ...(this.hero ? {hero:this.hero} : {}),
       ...(this.evolution ? {evolution:this.evolution} : {}),
       ...(this.collectorSkin && { collectorSkin: true as const }),
+      ...(this.lesson && { lesson:this.lesson }),
       ...(this.battlefield !== undefined && { battlefield: this.battlefield }),
       ...(this.towerLevel!==undefined?{towerLevel:this.towerLevel}:{}),
       ...(this.opponentTower?{opponentTower:this.opponentTower}:{}),

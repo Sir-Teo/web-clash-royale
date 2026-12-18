@@ -1,0 +1,181 @@
+[
+  {
+    "npc": "TutorialNPC_1_1_MUTE_SPELLS",
+    "seed": 2,
+    "mana": 1,
+    "regen": 120000,
+    "hp": 20,
+    "deck": [
+      "goblins",
+      "knight"
+    ],
+    "prompts": [
+      {
+        "card": "knight",
+        "x": 6.5,
+        "y": 24.0
+      },
+      {
+        "card": "archers",
+        "x": 6.5,
+        "y": 26.0
+      },
+      {
+        "card": "giant",
+        "x": 4.0,
+        "y": 17.5
+      }
+    ],
+    "period": 46550,
+    "spawns": [
+      {
+        "ms": 1500,
+        "card": "skeletons",
+        "x": 3.5,
+        "y": 7.5
+      },
+      {
+        "ms": 1550,
+        "card": "goblins",
+        "x": 6.0,
+        "y": 6.0
+      }
+    ],
+    "reward": {
+      "id": "TutorialChest_1_1",
+      "seconds": 1,
+      "count": 3,
+      "stacks": 3,
+      "min": 6,
+      "max": 6,
+      "rare": 0,
+      "cards": [
+        "knight",
+        "musketeer",
+        "mini-pekka"
+      ]
+    }
+  },
+  {
+    "npc": "TutorialNPC_1_2_MUTE_SPELLS",
+    "seed": 1,
+    "mana": 1,
+    "regen": 100000,
+    "hp": 30,
+    "deck": [
+      "knight",
+      "goblins",
+      "archers"
+    ],
+    "prompts": [
+      {
+        "card": "giant",
+        "x": 3.5,
+        "y": 20.0
+      },
+      {
+        "card": "archers",
+        "x": 3.5,
+        "y": 22.0
+      },
+      {
+        "card": "fireball",
+        "x": 6.0,
+        "y": 7.0
+      }
+    ],
+    "period": 55000,
+    "spawns": [
+      {
+        "ms": 2000,
+        "card": "goblins",
+        "x": 4.0,
+        "y": 7.0
+      },
+      {
+        "ms": 10000,
+        "card": "knight",
+        "x": 6.0,
+        "y": 8.0
+      },
+      {
+        "ms": 10000,
+        "card": "archers",
+        "x": 6.0,
+        "y": 8.0
+      },
+      {
+        "ms": 25000,
+        "card": "goblins",
+        "x": 4.0,
+        "y": 7.0
+      }
+    ],
+    "reward": {
+      "id": "TutorialChest_1_2",
+      "seconds": 1,
+      "count": 4,
+      "stacks": 4,
+      "min": 6,
+      "max": 6,
+      "rare": 0,
+      "cards": [
+        "mini-pekka",
+        "knight",
+        "arrows",
+        "archers"
+      ]
+    }
+  },
+  {
+    "npc": "TutorialNPC_1_3_MUTE_SPELLS",
+    "seed": 4,
+    "mana": 1,
+    "regen": 100000,
+    "hp": 40,
+    "deck": [
+      "giant",
+      "goblins",
+      "archers",
+      "knight"
+    ],
+    "prompts": [
+      {
+        "card": "mini-pekka",
+        "x": 12.5,
+        "y": 22.0
+      }
+    ],
+    "period": 81000,
+    "spawns": [
+      {
+        "ms": 1000,
+        "card": "giant",
+        "x": 15.0,
+        "y": 12.0
+      },
+      {
+        "ms": 16000,
+        "card": "knight",
+        "x": 15.0,
+        "y": 8.0
+      },
+      {
+        "ms": 36000,
+        "card": "goblins",
+        "x": 15.0,
+        "y": 7.0
+      }
+    ],
+    "reward": {
+      "id": "TutorialChest_1_3",
+      "seconds": 10800,
+      "count": 4,
+      "stacks": 3,
+      "min": 7,
+      "max": 8,
+      "rare": 9,
+      "cards": []
+    }
+  }
+]
