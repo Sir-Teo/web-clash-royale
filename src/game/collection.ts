@@ -191,6 +191,20 @@ export function upgradeInfo(bag: Inventory, id: CardId) {
     gems,
   };
 }
+// Capture the exact balances shown in the confirmation. A second tab can change
+// the split between copies and Wild Cards without changing the gem cost.
+export function upgradeQuote(p: Profile, order:
+  {type:"upgrade";id:CardId} | {type:"towerUpgrade";id:TowerTroop}) {
+  const bag = p.inventory ?? emptyInventory();
+  const wallet = [p.gold, bag.prestige, bag.crystals ?? 0];
+  if (order.type === "towerUpgrade") {
+    const u = towerUpgradeInfo(bag,order.id);
+    return JSON.stringify([order.type,order.id,...wallet,u.level,u.owned]);
+  }
+  const u = upgradeInfo(bag,order.id);
+  return JSON.stringify([order.type,order.id,...wallet,u.level,u.owned,bag.gems,bag.wild[u.rarity] ?? 0]);
+}
+
 export function upgrade(p: Profile, id: CardId, level: number, gems: number) {
   if (!isPlayableCard(id)) return false;
   const bag = inventory(p),

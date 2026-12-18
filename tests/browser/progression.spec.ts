@@ -310,7 +310,12 @@ test("tower copies upgrade the player independently of the selected opponent", a
   await button.click();
   await expect(button).toContainText("Confirm");
   await expect(row).toContainText("Lv. 2 · 1,311 HP · 47 damage");
-  await expect(row).toContainText("After upgrade · 495 gold · 0 copies");
+  await expect(row).toContainText("After upgrade · 495 gold · 0 copies · 4 prestige");
+  await row.getByRole("button",{name:"Cancel upgrade"}).click();
+  await expect(button).toBeFocused();
+  await expect(row).toContainText("2/2 copies");
+  await expect(row).not.toContainText("After upgrade");
+  await button.click();
   await button.click();
   await expect(button).toBeDisabled();
   await page.reload();
@@ -318,6 +323,7 @@ test("tower copies upgrade the player independently of the selected opponent", a
   await expect(page.locator("#opponent-tower")).toHaveValue("chef");
   await expect(row).toContainText("Collection Lv. 2 · 1,311 HP · 47 damage");
   await expect(row).toContainText("0/4 copies");
+  await expect(page.locator(".bag-balances")).toContainText("4 prestige");
 });
 
 test("collection claims clear the lobby indicator and preserve mastery details on compact phones", async ({

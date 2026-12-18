@@ -6,7 +6,7 @@ import {
   milestones,
   claimMilestone,
   validInventory,
-  upgradeInfo,
+  upgradeInfo, upgradeQuote,
   victoryCards,
 } from "../src/game/collection";
 import {
@@ -412,4 +412,38 @@ it("keeps copies until the final upgrade, converting only the remainder",()=>{
   expect(updateInventory(p,order)).toBeNull();
   expect(loadProfile().inventory?.copies.knight).toBe(0);
   expect(loadProfile().inventory?.crystals).toBe(5);
+});
+
+it("requires a fresh confirmation when the gem price stays zero but Wild Card use changes",()=>{
+  const p=loadProfile();
+  inventory(p).copies.knight=2;
+  inventory(p).wild.Common=2;
+  saveProfile(p);
+  const order={type:"upgrade",id:"knight",level:1,gems:0} as const;
+  const quote=upgradeQuote(p,order);
+  const other=loadProfile();
+  inventory(other).copies.knight=1;
+  saveProfile(other);
+  expect(updateInventory(p,{...order,quote})).toBeNull();
+  expect(inventory(loadProfile()).wild.Common).toBe(2);
+  expect(updateInventory(p,{...order,quote:upgradeQuote(p,order)})).toBeTruthy();
+  expect(inventory(loadProfile()).wild.Common).toBe(1);
+});
+
+it("refreshes a tower preview if the final surplus changed in another tab",()=>{
+  const p=loadProfile();
+  p.gold=goldCap;
+  const steps=table.upgrades.Common.steps;
+  const bag=inventory(p);
+  bag.towerLevels={princess:steps.length-1};
+  bag.tower.Princess=steps.at(-1)![0]+4;
+  saveProfile(p);
+  const order={type:"towerUpgrade",id:"princess",level:steps.length} as const;
+  const quote=upgradeQuote(p,order);
+  const other=loadProfile();
+  inventory(other).tower.Princess++;
+  saveProfile(other);
+  expect(updateInventory(p,{...order,quote})).toBeNull();
+  expect(loadProfile().gold).toBe(goldCap);
+  expect(updateInventory(p,{...order,quote:upgradeQuote(p,order)})).toContain("+5 Crystals");
 });

@@ -8,7 +8,7 @@ import {heroes, heroStats, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution, type Evolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
 import {objectives,objectiveName} from "./game/mastery";
-import {type ChestStack,lessonRequirement,cosmetic,towerUpgradeInfo,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,milestones,upgradeInfo} from "./game/collection";
+import {type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,milestones,upgradeInfo} from "./game/collection";
 import {updateInventory,type InventoryAction} from "./game/profile";
 import {
   arenaAt,
@@ -1224,7 +1224,7 @@ function showTowers(receipt="",pending?:TowerTroop){
   modal("Tower troops", `<section class="road-details">
     <p>Choose both side towers for solo battles. Daily practice, drafts and friendlies use Tower Princess.</p>
     <p>${profile.useLevels ? "Ranked battles use your collection levels." : "Ranked battles currently use tournament level 11."}</p>
-    <div class="bag-balances"><b>${fmt(profile.gold)} gold</b>${crystalBalance(bag.crystals)}</div>
+    <div class="bag-balances"><b>${fmt(profile.gold)} gold</b><b>${fmt(bag.prestige)} prestige</b>${crystalBalance(bag.crystals)}</div>
     ${receipt?`<p class="road-receipt" role="status">${esc(receipt)}</p>`:""}
     <label>Opponent towers
       <select class="name-input" id="opponent-tower">${(Object.keys(towers) as TowerTroop[]).map(id=>`<option value="${id}" ${opponent===id?"selected":""}>${towers[id].name}</option>`).join("")}</select>
@@ -1237,13 +1237,14 @@ function showTowers(receipt="",pending?:TowerTroop){
         <div><strong>${t.name}</strong>
         <small>Collection Lv. ${u.level} · ${stats(u.level)}</small>
         ${pending===id && u.required ? `<small><strong>Lv. ${u.level+1} · ${stats(u.level+1)}</strong></small>
-          <small>After upgrade · ${fmt(profile.gold-u.cost)} gold · ${fmt(u.crystals ? 0 : u.owned-u.required)} copies</small>` : ""}
+          <small>After upgrade · ${fmt(profile.gold-u.cost)} gold · ${fmt(u.crystals ? 0 : u.owned-u.required)} copies · ${fmt(bag.prestige+u.prestige)} prestige${u.crystals ? " · "+fmt((bag.crystals??0)+u.crystals)+" Crystals" : ""}</small>` : ""}
         <small>Tournament Lv. 11 · ${stats(11)}</small>
         <small>${t.range} tiles · ${t.interval}s per hit</small>
         <small>${descriptions[id]}</small>
         <small>${u.required?fmt(u.owned)+"/"+fmt(u.required)+" copies":"Max level"}</small>
         ${u.crystals ? `<small>Extra copies convert to ${fmt(u.crystals)} Crystals.</small>` : ""}</div>
         ${u.required?`<button class="secondary-button" data-tower-upgrade="${id}" ${u.owned<u.required||profile.gold<u.cost?"disabled":""}>${pending===id?"Confirm":"Upgrade"} · ${fmt(u.cost)} gold</button>`:""}
+        ${pending===id ? '<button class="secondary-button" id="cancel-tower-upgrade">Cancel upgrade</button>' : ""}
         <button class="${id===selected?"secondary-button":"primary-button"}" data-tower="${id}" ${id===selected?"disabled":""}>${id===selected?"Equipped":"Equip "+t.name}</button></div>`
     }).join("")}
     <button class="secondary-button" id="tower-back">Trophy Road</button>
@@ -1253,8 +1254,14 @@ function showTowers(receipt="",pending?:TowerTroop){
   for(const button of document.querySelectorAll<HTMLButtonElement>("[data-tower-upgrade]")){
     const id=button.dataset.towerUpgrade as TowerTroop;
     const level=towerUpgradeInfo(bag,id).level;
+    const quote=upgradeQuote(profile,{type:"towerUpgrade",id});
+    const cancel=document.getElementById("cancel-tower-upgrade");
+    if (pending===id && cancel) cancel.onclick=()=>{
+      showTowers();
+      $<HTMLButtonElement>(`[data-tower-upgrade="${id}"]`).focus();
+    };
     button.onclick=()=>{
-      if (pending===id) showTowers(spend({type:"towerUpgrade",id,level}));
+      if (pending===id) showTowers(spend({type:"towerUpgrade",id,level,quote}));
       else showTowers("",id);
       const row = $(`[data-tower-stats="${id}"]`);
       row.scrollIntoView({block:"nearest"});
@@ -1275,11 +1282,13 @@ function bannerLayers() {
 function confirmCardUpgrade(id: CardId, back: (message: string) => void) {
   const bag = profile.inventory ?? emptyInventory();
   const u = upgradeInfo(bag, id);
+  const quote = upgradeQuote(profile,{type:"upgrade",id});
   const changes = upgradeStats(id, u.level, profile.hero === id);
   const remaining = [
     fmt(profile.gold - u.cost) + " gold",
     fmt(bag.gems - u.gems) + " gems",
     fmt(u.crystals ? 0 : Math.max(0, u.owned - u.required)) + " copies",
+    fmt(bag.prestige + u.prestige) + " prestige",
     ...(u.crystals ? [fmt((bag.crystals ?? 0) + u.crystals) + " Crystals"] : []),
     ...(u.wild ? [fmt(bag.wild[u.rarity] - u.wild) + " " + u.rarity + " Wild Cards"] : []),
   ];
@@ -1302,7 +1311,7 @@ function confirmCardUpgrade(id: CardId, back: (message: string) => void) {
   );
   $("#cancel-upgrade").onclick = () => back("");
   $("#confirm-upgrade").onclick = () =>
-    back(spend({ type: "upgrade", id, level: u.level, gems: u.gems }));
+    back(spend({ type: "upgrade", id, level: u.level, gems: u.gems, quote }));
 }
 
 function showInventory(receipt = "", selected?: CardId) {

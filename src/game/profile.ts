@@ -13,7 +13,7 @@ import {
   victoryCards, type ChestStack,
   takeBank,
   inventory,
-  upgradeTower,
+  upgradeTower, upgradeQuote,
   buyOffer,
   claimCollection,
   finishLesson,
@@ -665,7 +665,7 @@ export type InventoryAction =
   | { type: "evolution"; id?: Evolution }
   | { type: "tower"; id: TowerTroop }
   | { type: "claim"; at: number; choice: string }
-  | {type:"towerUpgrade"; id:TowerTroop; level:number}
+  | {type:"towerUpgrade"; id:TowerTroop; level:number; quote?:string}
   | {type:"opponentTower";id:TowerTroop}
   | {type:"shop"; token:string}
   | { type: "cosmetic"; id: string; enabled: boolean }
@@ -673,7 +673,7 @@ export type InventoryAction =
   | { type: "lessonChest"; id: number }
   | { type: "collection"; at: number }
   | { type: "bank" }
-  | { type: "upgrade"; id: CardId; level: number; gems: number };
+  | { type: "upgrade"; id: CardId; level: number; gems: number; quote?: string };
 
 /** Re-read before spending and only publish a successful durable transaction. */
 export function updateInventory(p: Profile, action: InventoryAction) {
@@ -682,6 +682,8 @@ export function updateInventory(p: Profile, action: InventoryAction) {
     ...p,
     inventory: p.inventory ? structuredClone(p.inventory) : undefined,
   };
+  if ((action.type === "upgrade" || action.type === "towerUpgrade") &&
+      action.quote !== undefined && action.quote !== upgradeQuote(next,action)) return null;
   let receipt: string | null = null;
   if(action.type==="levels") {
     next.useLevels=action.enabled;
