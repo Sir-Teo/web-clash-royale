@@ -420,6 +420,7 @@ let search = "";
 let collectionCost: number | "all" = "all";
 let collectionOrder: CollectionOrder = "collection";
 let deckCurveOpen = false;
+let historyFiltersOpen = false;
 const historyQuery: HistoryQuery = {
   search: "",
   result: "all",
@@ -5672,7 +5673,7 @@ function historyRow(r: RecordEntry, i: number) {
   const row = document.createElement("div");
   row.className = "history-entry";
   row.dataset.historyIndex = String(i);
-  row.innerHTML = `<span class="history-outcome ${r.winner === "blue" ? "win" : r.winner === "draw" ? "draw" : "loss"}">${r.winner === "blue" ? lobbyIcon("trophy") : icon(r.winner === "draw" ? "equal" : "swords")}</span><div><b>${r.winner === "blue" ? "Victory" : r.winner === "draw" ? "Draw" : "Defeat"} <small>vs ${esc(r.opponent ?? "Royal Trainer")}</small></b><span class="history-record-meta"><span>${recordModeName(r)}</span><span><time datetime="${esc(r.date)}">${new Date(r.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time> · <span class="history-duration">${clock(r.replay.duration * STEP)} played</span></span></span></div><strong aria-label="Your crowns ${r.crowns[0]}, opponent crowns ${r.crowns[1]}">${r.crowns[0]} – ${r.crowns[1]}</strong><div class="history-actions"><button class="secondary-button" data-match-details="${i}" aria-label="View battle details against ${esc(r.opponent ?? "Royal Trainer")}">${icon("layers-2")} Details</button><button class="secondary-button" data-replay="${i}" aria-label="Replay battle against ${esc(r.opponent ?? "Royal Trainer")}">${icon("play")} Replay</button></div>`;
+  row.innerHTML = `<span class="history-outcome ${r.winner === "blue" ? "win" : r.winner === "draw" ? "draw" : "loss"}">${r.winner === "blue" ? lobbyIcon("trophy") : icon(r.winner === "draw" ? "equal" : "swords")}</span><div><b>${r.winner === "blue" ? "Victory" : r.winner === "draw" ? "Draw" : "Defeat"} <small>vs ${esc(r.opponent ?? "Royal Trainer")}</small></b><span class="history-record-meta"><span>${recordModeName(r)}</span><span><time datetime="${esc(r.date)}">${new Date(r.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time> · <span class="history-duration">${clock(r.replay.duration * STEP)} played</span></span></span></div><strong aria-label="Your crowns ${r.crowns[0]}, opponent crowns ${r.crowns[1]}">${r.crowns[0]} – ${r.crowns[1]}</strong><div class="history-actions"><button class="secondary-button" data-match-details="${i}" aria-label="View battle details against ${esc(r.opponent ?? "Royal Trainer")}">${icon("layers-2")} Details</button><button class="secondary-button" data-replay="${i}" aria-label="Replay battle against ${esc(r.opponent ?? "Royal Trainer")}">${icon("play")} ${resultText.REPLAY}</button></div>`;
   row.querySelector<HTMLButtonElement>("[data-replay]")!.onclick = () => {
     rememberHistoryPosition(`[data-replay="${i}"]`);
     playReplay(r);
@@ -5695,11 +5696,9 @@ function historyRenderer() {
   empty.innerHTML = "<h3>No battles match these filters.</h3><p>Try another opponent or card, or clear the filters.</p>";
   return () => {
     const matches = historyMatches(profile.history, historyQuery, index);
-    clear.disabled =
-      !historyQuery.search &&
-      historyQuery.result === "all" &&
-      historyQuery.mode === "all" &&
-      historyQuery.type === "all";
+    const applied = [historyQuery.result, historyQuery.mode, historyQuery.type].filter(value => value !== "all").length;
+    setText($("#history-toggle"), applied ? "Filters · " + applied : "Filters");
+    clear.disabled = !historyQuery.search && !applied;
     const visible = matches.length
       ? matches.map(({ record, index: i }) => rows[i] ??= historyRow(record, i))
       : [empty];
@@ -5716,11 +5715,32 @@ function showHistory() {
     .map(([value, label]) => `<option value="${value}">${label}</option>`)
     .join("");
   const filters = profile.history.length
-    ? `<div class="history-filters"><label>Search battles<input type="search" id="history-search" placeholder="Player, opponent or card" maxlength="100" autocomplete="off" aria-describedby="history-search-help" value="${esc(historyQuery.search)}"/></label><label>Result<span class="history-select"><select id="history-result"><option value="all">All results</option><option value="blue">Victory</option><option value="red">Defeat</option><option value="draw">Draw</option></select>${icon("chevron-down")}</span></label><label>Mode<span class="history-select"><select id="history-mode"><option value="all">All modes</option>${modeOptions}</select>${icon("chevron-down")}</span></label><label>Battle type<span class="history-select"><select id="history-type"><option value="all">All battles</option><option value="practice">Practice</option><option value="ai">AI battles</option><option value="friend">Friends</option></select>${icon("chevron-down")}</span></label><p class="history-search-help" id="history-search-help">Search recorded player names, opponents and cards in either starting deck.</p></div><div class="history-filter-status"><p id="history-count" role="status" aria-live="polite" aria-atomic="true"></p><button class="text-button" id="clear-history-filters">Clear filters</button></div>`
+    ? `<div class="history-filters">
+        <input type="search" id="history-search" aria-label="Search battles" placeholder="Find a battle" maxlength="100" autocomplete="off" aria-describedby="history-search-help" value="${esc(historyQuery.search)}"/>
+        <button id="history-toggle" class="secondary-button" aria-controls="history-options" aria-expanded="${historyFiltersOpen}">Filters</button>
+        <div id="history-options" ${historyFiltersOpen ? "" : "hidden"}>
+          <label>Result<span class="history-select"><select id="history-result"><option value="all">All results</option><option value="blue">Victory</option><option value="red">Defeat</option><option value="draw">Draw</option></select>${icon("chevron-down")}</span></label>
+          <label>Mode<span class="history-select"><select id="history-mode"><option value="all">All modes</option>${modeOptions}</select>${icon("chevron-down")}</span></label>
+          <label>Battle type<span class="history-select"><select id="history-type"><option value="all">All battles</option><option value="practice">Practice</option><option value="ai">AI battles</option><option value="friend">Friends</option></select>${icon("chevron-down")}</span></label>
+          <p class="history-search-help" id="history-search-help">Search recorded player names, opponents and cards in either starting deck.</p>
+        </div>
+      </div>
+      <div class="history-filter-status">
+        <p id="history-count" role="status" aria-live="polite" aria-atomic="true"></p>
+        <button class="text-button" id="clear-history-filters">Clear filters</button>
+      </div>`
     : "";
   modal(
-    "Your battle log",
-    `${screen === "lobby" ? `<div class="replay-file-toolbar"><button class="secondary-button" id="open-replay-file">${icon("upload")} Open replay file</button><input id="replay-file" type="file" accept=".json,application/json" aria-label="Choose replay file" hidden/><p>Open or drop one replay file to watch it. Your progress stays the same.</p><p class="replay-file-error" role="alert" hidden></p></div>` : ""}<div class="history-summary"><div>${icon("swords")}<b>${profile.battles}</b><span>BATTLES</span></div><div>${lobbyIcon("trophy")}<b>${profile.wins}</b><span>VICTORIES</span></div><div>${icon("crown")}<b>${profile.crowns}</b><span>CROWNS</span></div></div>${filters}<div class="history-list">${profile.history.length ? "" : `<div class="empty-history">${icon("swords")}<h3>Your story starts in the arena.</h3><p>Play a battle to see your results and replays here.</p><button class="primary-button" id="history-battle">Let's battle ${icon("arrow-right")}</button></div>`}</div><p class="modal-footnote">Your latest ${historyCapacity(profile)} battles are kept locally, with playable replays.</p>${screen === "lobby" && !profile.expandedHistory ? `<button class="secondary-button" id="expand-history" ${!storageAvailable || profile.gold < HISTORY_UPGRADE_COST ? "disabled" : ""}>Keep 30 battles · ${HISTORY_UPGRADE_COST} gold</button>` : ""}`,
+    resultText.BATTLE_LOG,
+    `<div class="history-browser">
+       <div class="history-tools">
+         <div class="history-summary"><div>${icon("swords")}<b>${profile.battles}</b><span>BATTLES</span></div><div>${lobbyIcon("trophy")}<b>${profile.wins}</b><span>VICTORIES</span></div><div>${lobbyIcon("crown")}<b>${profile.crowns}</b><span>CROWNS</span></div></div>
+         ${filters}
+       </div>
+       <div class="history-list">${profile.history.length ? "" : `<div class="empty-history">${icon("swords")}<h3>${resultText.BATTLE_LOG_EMPTY_TITLE}</h3><p>Play a battle to see your results and replays here.</p><button class="primary-button" id="history-battle">Let's battle ${icon("arrow-right")}</button></div>`}</div>
+     </div>
+     ${screen === "lobby" ? `<div class="replay-file-toolbar"><button class="secondary-button" id="open-replay-file">${icon("upload")} Open replay file</button><input id="replay-file" type="file" accept=".json,application/json" aria-label="Choose replay file" hidden/><p>Open or drop one replay file to watch it. Your progress stays the same.</p><p class="replay-file-error" role="alert" hidden></p></div>` : ""}
+     <p class="modal-footnote">Your latest ${historyCapacity(profile)} battles are kept locally, with playable replays.</p>${screen === "lobby" && !profile.expandedHistory ? `<button class="secondary-button" id="expand-history" ${!storageAvailable || profile.gold < HISTORY_UPGRADE_COST ? "disabled" : ""}>Keep 30 battles · ${HISTORY_UPGRADE_COST} gold</button>` : ""}`,
     "history",
     true,
   );
@@ -5739,6 +5759,13 @@ function showHistory() {
       );
     };
   if (profile.history.length) {
+    const toggle = $("#history-toggle");
+    const options = $("#history-options");
+    toggle.onclick = () => {
+      historyFiltersOpen = !historyFiltersOpen;
+      options.hidden = !historyFiltersOpen;
+      toggle.setAttribute("aria-expanded", String(historyFiltersOpen));
+    };
     const renderHistoryMatches = historyRenderer();
     const search = $<HTMLInputElement>("#history-search");
     const result = $<HTMLSelectElement>("#history-result");

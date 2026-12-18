@@ -39,7 +39,8 @@ def extract(pack):
         index[key] = dict(library=library, clip=clip, sheets=sheets, sha256=sha256(data).hexdigest())
     files["reference/client/apk-lobby.json"] = json.dumps(index, indent=2) + "\n"
     labels = {row[0]: row[1] for row in fields["rows"](pack, "csv_client/texts.csv") if len(row) > 1}
-    keys = ("VICTORY", "DEFEAT", "DRAW", "BUTTON_PLAY_AGAIN", "TROPHIES", "GOLD")
+    keys = ("VICTORY", "DEFEAT", "DRAW", "BUTTON_PLAY_AGAIN", "TROPHIES", "GOLD",
+            "BATTLE_LOG", "BATTLE_LOG_EMPTY_TITLE", "REPLAY")
     files["src/ui/apk-result-text.json"] = json.dumps(
         {key: labels["TID_" + key] for key in keys}, indent=2) + "\n"
     return files

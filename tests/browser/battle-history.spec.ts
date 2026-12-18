@@ -68,7 +68,7 @@ const positions = (page: Page) =>
 const open = async (page: Page) => {
   await page.getByRole("button", { name: "Battle log", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Your battle log", exact: true }),
+    page.getByRole("heading", { name: "Battle Log", exact: true }),
   ).toBeVisible();
 };
 
@@ -91,6 +91,7 @@ test("combines live search and filters, shows opponents and clears an empty resu
   page.on("pageerror", (error) => errors.push(error.message));
   const before = await saved(page);
   await open(page);
+  await page.locator("#history-toggle").click();
   await expect(page.locator("#history-count")).toHaveText(
     "Showing 10 of 10 saved battles.",
   );
@@ -177,6 +178,7 @@ test("returns from nested details to the same filtered row, focus and scroll pos
 }) => {
   const before = await saved(page);
   await open(page);
+  await page.locator("#history-toggle").click();
   await page
     .getByRole("combobox", { name: "Result", exact: true })
     .selectOption("draw");
@@ -247,6 +249,7 @@ test("plays the filtered recording and keeps the search when the log reopens", a
 test("preserves filters through a shared replay preview", async ({ page }) => {
   const { id: _id, ...match } = history[1];
   await open(page);
+  await page.locator("#history-toggle").click();
   await page
     .getByRole("searchbox", { name: "Search battles", exact: true })
     .fill("王小明");
@@ -294,7 +297,7 @@ test("keeps the first-battle prompt when there are no saved recordings", async (
   await page.reload();
   await open(page);
   await expect(
-    page.getByRole("heading", { name: "Your story starts in the arena." }),
+    page.getByRole("heading", { name: "No battle events" }),
   ).toBeVisible();
   await expect(page.getByRole("searchbox")).toHaveCount(0);
   await expect(page.locator("#open-replay-file")).toBeVisible();
@@ -309,6 +312,7 @@ test("filters battle types with other criteria and clears a type-only selection"
   page.on("pageerror", (error) => errors.push(error.message));
   const before = await saved(page);
   await open(page);
+  await page.locator("#history-toggle").click();
   const type = page.getByRole("combobox", { name: "Battle type", exact: true });
   const clear = page.getByRole("button", {
     name: "Clear filters",
@@ -373,6 +377,7 @@ test("retains battle type through details, cards, playback and a shared preview"
 }) => {
   const before = await saved(page);
   await open(page);
+  await page.locator("#history-toggle").click();
   await page.locator("#history-type").selectOption("ai");
   await page.locator("#history-search").fill("Royal Guard");
   await page.locator("#history-result").selectOption("draw");
@@ -445,6 +450,7 @@ test("fits battle-type controls on narrow and rotated screens", async ({
   page,
 }, info) => {
   await open(page);
+  await page.locator("#history-toggle").click();
   await page.locator("#history-type").selectOption("practice");
   for (const viewport of [
     { width: 320, height: 740 },

@@ -69,6 +69,7 @@ for (const change of ["unchanged", "prepended", "removed"] as const) {
       .toBe(expectedCards);
     await page.getByRole("button", { name: "Battle log", exact: true }).click();
     await page.locator("#history-search").fill("Focus Rival");
+    await page.locator("#history-toggle").click();
     await page.locator("#history-result").selectOption("draw");
     const details = page.locator('[data-match-details="6"]');
     await details.scrollIntoViewIfNeeded();
@@ -211,6 +212,7 @@ test("returning to the battle log after rotation keeps the selected recording vi
   await page.goto("/");
   await page.getByRole("button", { name: "Battle log", exact: true }).click();
   await page.locator("#history-search").fill("Focus Rival");
+  await page.locator("#history-toggle").click();
   await page.locator("#history-result").selectOption("draw");
   const saved = await page.evaluate((key) => localStorage.getItem(key), key);
   const opener = page.getByRole("button", {

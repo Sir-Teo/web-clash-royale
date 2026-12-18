@@ -4,5 +4,8 @@
   "DRAW": "DRAW",
   "BUTTON_PLAY_AGAIN": "Play Again",
   "TROPHIES": "TROPHIES",
-  "GOLD": "Gold"
+  "GOLD": "Gold",
+  "BATTLE_LOG": "Battle Log",
+  "BATTLE_LOG_EMPTY_TITLE": "No battle events",
+  "REPLAY": "Replay"
 }

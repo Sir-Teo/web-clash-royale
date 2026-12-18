@@ -1,8 +1,22 @@
 .history-filters {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+#history-options:not([hidden]) {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: 8px;
+}
+#history-toggle {
+  font-size: 13px;
+  padding: 6px 12px;
+  min-height: 44px;
+}
+#history-toggle[aria-expanded="true"] {
+  background: #225b96;
+  border-color: #ffd37a;
 }
 .history-filters label {
   display: flex;
@@ -60,7 +74,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 4px;
   color: #a9bdd3;
   font-size: 12px;
 }
@@ -111,13 +125,7 @@
   color: #a9bdd3;
 }
 @media (max-width: 600px) {
-  .history-filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .history-filters > label:first-child,
-  .history-filters > label:last-of-type {
-    grid-column: 1 / -1;
-  }
+  #history-options:not([hidden]) { grid-template-columns: 1fr; }
   .history-filters input,
   .history-filters select {
     font-size: 16px;
@@ -127,4 +135,27 @@
     margin: 4px 0 0;
     line-height: 1.5;
   }
+}
+#modal-root .modal[data-view="history"] { padding-inline: clamp(10px, 3vw, 24px); }
+.history-browser .history-summary { margin: 0 0 10px; gap: 6px; }
+.history-browser .history-summary > div { padding: 8px 3px; gap: 5px; flex-wrap: wrap; }
+.history-browser .history-summary b { font-size: 17px; }
+.history-browser .history-summary span { color: #c1ddff; font-size: 10px; letter-spacing: 0; }
+.history-browser .history-summary svg { width: 20px; height: 20px; }
+.history-filter-status button { font-size: 12px; }
+.history-browser + .replay-file-toolbar { margin: 16px 0 0; }
+.history-browser + .replay-file-toolbar p { margin: 6px 0; }
+@media (min-width: 540px) and (max-height: 480px) {
+  .history-browser:has(.history-filters) {
+    display: grid;
+    grid-template-columns: 40% minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+  .history-tools .history-summary span { width: 100%; text-align: center; font-size: 9px; }
+  .history-tools #history-options:not([hidden]) { grid-template-columns: minmax(0,1fr); }
+  .history-tools #history-search { padding-inline: 5px; font-size: 14px; }
+  .history-tools #history-toggle { padding-inline: 6px; }
+  .history-tools .history-filter-status { flex-wrap: wrap; gap: 0; }
+  .history-browser .history-list { max-height: max(214px, calc(100dvh - 92px)); }
 }

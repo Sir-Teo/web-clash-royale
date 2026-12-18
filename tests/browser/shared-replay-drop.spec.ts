@@ -142,7 +142,7 @@ test("rejects multiple, malformed and oversized drops and discards a busy read a
     await expect(error).toHaveText(message);
     await expect(button).toBeEnabled();
     await expect(
-      page.getByRole("heading", { name: "Your battle log", exact: true }),
+      page.getByRole("heading", { name: "Battle Log", exact: true }),
     ).toBeVisible();
   }
   await page.evaluate((text) => {

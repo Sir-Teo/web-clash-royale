@@ -96,6 +96,7 @@ test("finds captured player names with card and battle filters while preserving 
     "data-history-index",
     "0",
   );
+  await page.locator("#history-toggle").click();
   await page.locator("#history-type").selectOption("practice");
   await page.locator("#history-result").selectOption("blue");
   await page.locator("#history-mode").selectOption("classic");
