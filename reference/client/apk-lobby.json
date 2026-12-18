@@ -47,6 +47,14 @@
     ],
     "sha256": "c7cfcf82f814681401fdda25b0f34a03914a1e8463883d5c618afb1dee4db74b"
   },
+  "upgrade-button": {
+    "library": "sc/ui.sc",
+    "clip": "button_confirm_card_upgrade",
+    "sheets": [
+      4
+    ],
+    "sha256": "4f0e6a9ada9821cc2357f52e09342b5d1dd375ce5a36abb16f4e01dbc0dd3b1c"
+  },
   "shop-purchased": {
     "library": "sc/ui.sc",
     "clip": "item_shop_cards_stack/tick_icon",

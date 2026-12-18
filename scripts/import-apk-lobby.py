@@ -13,6 +13,7 @@ clips = {
     "volume-thumb": "popup_audio_settings/volume_music",
     "close": "popup_card_hero_form_info/button_close",
     "shop": "icon_menu_shop",
+    "upgrade-button": "button_confirm_card_upgrade",
     "shop-purchased": "item_shop_cards_stack/tick_icon",
     "cards": "icon_menu_cards",
     "battle": "icon_menu_battle",
@@ -61,6 +62,11 @@ def extract(pack):
     for key, clip in art.items():
         layers = frames.get(key if key == "audio-off" else clip)
         require(layers, "Missing lobby icon " + clip)
+        if key == "upgrade-button":
+            # Keep the nine frame slices. The coin is placed alongside the
+            # actual price so it cannot overlap longer labels.
+            require(len(layers) == 10, "Unexpected upgrade button layers")
+            layers = layers[:9]
         if key == "ability-button":
             # The runtime substitutes each ability icon for the sample sword.
             # Keep the gold frame and the bottom elixir drop in place.
@@ -99,8 +105,10 @@ def extract(pack):
         data = subprocess.run(["node", "--input-type=module", "-e", """
           import sharp from 'sharp';
           import { readFileSync } from 'node:fs';
-          process.stdout.write(await sharp(readFileSync(0)).resize(144).webp({quality: 95}).toBuffer());
-        """], cwd=ROOT, input=png, capture_output=True, check=True).stdout
+          const image = sharp(readFileSync(0));
+          if (process.argv[1] === "upgrade-button") image.trim();
+          process.stdout.write(await image.resize(144).webp({quality: 95}).toBuffer());
+        """, key], cwd=ROOT, input=png, capture_output=True, check=True).stdout
         asset = "mode-elixir" if key in ("mode-double", "mode-triple", "mode-seven") else key
         path = "public/assets/ui/lobby/" + asset + ".webp"
         require(path not in files or files[path] == data, "Distinct art for " + key)
