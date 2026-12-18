@@ -36,6 +36,8 @@ export interface Inventory {
   towerLevels?: Counts;
   opponentTower?: TowerTroop;
   claimed: number[];
+  // Older saves record the threshold but not which card the player chose.
+  roadChoices?: Record<number, string>;
   collectionClaimed?: number;
   // Ordered by lesson. A zero marks an opened chest, otherwise store the unlock time.
   lessonChests?: number[];
@@ -138,7 +140,14 @@ export function validInventory(value: unknown): value is Inventory {
       )) &&
     Array.isArray(bag.claimed) &&
     new Set(bag.claimed).size === bag.claimed.length &&
-    bag.claimed.every((t) => milestones.some((m) => m.at === t))
+    bag.claimed.every((t) => milestones.some((m) => m.at === t)) &&
+    (bag.roadChoices === undefined ||
+      (!!bag.roadChoices && typeof bag.roadChoices === "object" && !Array.isArray(bag.roadChoices) &&
+        Object.entries(bag.roadChoices).every(([at, choice]) => {
+          const reward = milestones.find(r => String(r.at) === at);
+          return !!reward?.alt && bag.claimed.includes(reward.at) &&
+            (choice === reward.key || choice === reward.alt);
+        })))
   );
 }
 export function inventory(p: Profile) {
@@ -561,6 +570,7 @@ export function claimMilestone(p: Profile, at: number, choice: string) {
     default:
       return null;
   }
+  if (r.alt) (bag.roadChoices ??= {})[at] = choice;
   bag.claimed.push(at);
   return receipt;
 }

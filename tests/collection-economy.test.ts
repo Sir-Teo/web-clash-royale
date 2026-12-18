@@ -500,3 +500,19 @@ it("refreshes a tower preview if the final surplus changed in another tab",()=>{
   expect(loadProfile().gold).toBe(goldCap);
   expect(updateInventory(p,{...order,quote:upgradeQuote(p,order)})).toContain("+5 Crystals");
 });
+
+it("keeps the selected reward across backups and accepts older threshold-only claims", () => {
+  const p = loadProfile();
+  p.best = 125;
+  claimMilestone(p, 50, "spear-goblins");
+  const bag = inventory(p);
+  expect(importProgress(exportProgress(p)).inventory?.roadChoices).toEqual({50: "spear-goblins"});
+  expect(validInventory({...bag, roadChoices: {50: "knight"}})).toBe(false);
+  expect(validInventory({...bag, roadChoices: {125: "goblin-hut"}})).toBe(false);
+  expect(validInventory({...bag, roadChoices: []})).toBe(false);
+  delete bag.roadChoices;
+  expect(validInventory(bag)).toBe(true);
+  expect(claimMilestone(p, 50, "goblins")).toBeNull();
+  expect(claimMilestone(p, 125, "goblin-cage")).toBeTruthy();
+  expect(bag.roadChoices).toEqual({125: "goblin-cage"});
+});
