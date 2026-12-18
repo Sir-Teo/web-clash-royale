@@ -871,6 +871,7 @@ function modal(
     audio.stopMusic();
     audio.stopEffects();
   }
+  emotes.stopPreview();
   clearTimeout(shopTimer);
   modalKey = key;
   modalRevision++;
@@ -897,6 +898,7 @@ function dismissModal() {
   else closeModal();
 }
 function closeModal() {
+  emotes.stopPreview();
   clearTimeout(shopTimer);
   modalRevision++;
   const revealDeck = screen === "lobby" && !!modalKey;
@@ -1098,6 +1100,32 @@ function roadRewardArt(reward: Pick<RoadReward, "kind">, key: string) {
   return icon("crown");
 }
 
+function showEmotePreview(button: HTMLElement, reward: RoadReward) {
+  const { key, at } = reward;
+  if (!isRewardEmote(key)) return;
+  const restore = returnToModal(button);
+  const owned = profile.inventory?.claimed.includes(at);
+  const remaining = at - Math.max(profile.best, profile.trophies);
+  const status = owned ? "Available in battle" : remaining > 0
+    ? `${fmt(remaining)} more trophies to unlock` : "Ready to claim on Trophy Road";
+  const muted = profile.emotesMuted || !profile.sound || profile.soundVolume === 0;
+  modal(esc(key), `<section class="emote-preview">
+    <strong>Emote · ${fmt(at)} trophies</strong>
+    ${roadRewardArt(reward, key)}
+    <p>${status}</p>
+    ${muted ? `<small>${icon("volume-x")} ${profile.emotesMuted ? "Emotes muted" : "Sound off"}</small>` : ""}
+    </section>
+    <div class="card-detail-footer">
+      <button class="secondary-button" id="emote-preview-back" data-dismiss-back>${icon("arrow-left")} Back</button>
+      <button class="primary-button" id="emote-preview-play">Play</button>
+    </div>`, "emote-preview");
+  $("#emote-preview-back").onclick = () => {
+    emotes.stopPreview();
+    restore();
+  };
+  emotes.previewReward(key, $(".emote-preview .road-emote"), $<HTMLButtonElement>("#emote-preview-play"));
+}
+
 // Child windows can change balances and equipped cards. Rebuild the road
 // from the current profile and keep only the navigation state across visits.
 let roadReturn: { arena: number; control: string; scroll: number } | null = null;
@@ -1211,16 +1239,17 @@ function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, cla
         const keys = chosen ? [chosen] : reward.alt ? [reward.key, reward.alt] : [reward.key];
         prizes = keys.map(key => {
           const name = esc(milestoneLabel(reward, key));
-          if (reward.kind === "card" || reward.kind === "shards") {
+          const emote = reward.kind === "emote";
+          if (emote || reward.kind === "card" || reward.kind === "shards") {
             previews.set(at, reward);
             const received = done && message && keys.length === 1;
             const extra = done && message && message !== milestoneLabel(reward, key) ? esc(message) : "";
             return `<div class="road-card${received ? " road-receipt" : ""}"${received ? ' tabindex="-1" role="status"' : ""}>
-              <button class="offer-inspect" data-road-card="${key}" data-preview-at="${at}"
-                aria-label="Inspect ${name}" aria-describedby="reward-${at}" aria-haspopup="dialog">
-                <b>${roadRewardArt(reward, key)}<span aria-hidden="true">i</span></b>${name}
+              <button class="offer-inspect" ${emote ? "data-road-emote" : "data-road-card"}="${esc(key)}" data-preview-at="${at}"
+                aria-label="${emote ? "Preview" : "Inspect"} ${name}" aria-describedby="reward-${at}" aria-haspopup="dialog">
+                <b>${roadRewardArt(reward, key)}<span aria-hidden="true">${emote ? "▶" : "i"}</span></b>${name}
               </button>
-              ${state === "ready" ? `<button class="primary-button" data-claim="${at}" data-choice="${key}"
+              ${state === "ready" ? `<button class="primary-button" data-claim="${at}" data-choice="${esc(key)}"
                 aria-label="Claim ${name}" aria-describedby="reward-${at}">Claim</button>` : ""}
               ${received && extra ? `<small>${extra}</small>` : ""}
             </div>`;
@@ -1246,6 +1275,9 @@ function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, cla
       <div><h3>${esc(target.name)}</h3><strong>${fmt(target.floor)} – ${fmt(target.upper)} trophies</strong>
       <small>${peak < target.floor ? fmt(target.floor - profile.trophies) + " more to unlock" : number === arena.number ? "Current arena" : "Unlocked"} · ${ready.get(number) ?? 0} ready</small></div>
       </div><ol>${rows.join("")}</ol>`;
+    for (const button of track.querySelectorAll<HTMLButtonElement>("[data-road-emote]")) {
+      button.onclick = () => showEmotePreview(button, previews.get(Number(button.dataset.previewAt))!);
+    }
     for (const button of track.querySelectorAll<HTMLButtonElement>("[data-road-card]")) {
       button.onclick = () => {
         const id = button.dataset.roadCard as CardId;
@@ -2185,7 +2217,10 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
     `<span><img src="${wildArt(key)}" alt="${esc(key)} Wild Cards">×${fmt(n)}</span>`).join("")}</div>` : ""}
  ${list(bag.shards) ? `<p>Evolution shards · ${list(bag.shards, true)}</p>` : ""}
  ${bag.tower.Princess ? `<p>Tower Princess · ${fmt(bag.tower.Princess)} copies</p>` : ""}
- ${owned.length ? `<p>Emotes · ${owned.map((r) => esc(r.key)).join(" · ")}</p>` : ""}
+ ${owned.length ? `<section class="inventory-emotes" aria-label="Unlocked emotes">
+ <strong>Emotes</strong>
+ ${owned.map(r => `<button data-inventory-emote="${r.at}" aria-haspopup="dialog" aria-label="Preview ${esc(r.key)} emote">
+   ${roadRewardArt(r, r.key)}${esc(r.key)}</button>`).join("")}</section>` : ""}
  </div>
  <div class="upgrade-list">${cards
    .map(
@@ -2203,6 +2238,10 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
     false,
     opener,
   );
+  for (const reward of owned) {
+    const button = $(`[data-inventory-emote="${reward.at}"]`);
+    button.onclick = () => showEmotePreview(button, reward);
+  }
   const disclosure = $("#show-inventory");
   disclosure.onclick = () => {
     expanded = !expanded;

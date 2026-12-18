@@ -33,10 +33,14 @@ import "./emotes.css";
 
 const path = `${import.meta.env.BASE_URL}assets/ui/emotes`;
 
+function rewardFrame(frames: number, index: number) {
+  return `${(100 * (index % 12)) / 11}% ${(100 * Math.floor(index / 12)) / (Math.ceil(frames / 12) - 1)}%`;
+}
+
 export function rewardEmotePreview(name: string) {
   const clip = rewards[name as keyof typeof rewards];
   const rows = Math.ceil(clip.frames / 12);
-  return `background-image:url("${path}/${clip.file}.webp");background-size:1200% ${rows * 100}%;background-position:0% ${300 / (rows - 1)}%`;
+  return `background-image:url("${path}/${clip.file}.webp");background-size:1200% ${rows * 100}%;background-position:${rewardFrame(clip.frames, 36)}`;
 }
 const chatFont = '"SC CCBackBeat",sans-serif';
 const fallback: Record<EmoteKind, string> = {
@@ -76,6 +80,7 @@ export class NativeEmotes {
   ) {
     this.reduced.addEventListener?.("change", (e) => {
       this.reducedValue = e.matches;
+      if (e.matches) this.stopPreview();
       this.invalidate();
     });
     this.muted = muted;
@@ -320,6 +325,39 @@ export class NativeEmotes {
   }>> = {};
   private rewardButtons: HTMLButtonElement[] = [];
 
+  private cancelPreview?: () => void;
+
+  stopPreview() {
+    this.cancelPreview?.();
+    this.cancelPreview = undefined;
+  }
+
+  // Lobby playback never sends a reaction or starts the battle cooldown.
+  previewReward(name: RewardEmote, target: HTMLElement, button: HTMLButtonElement) {
+    const clip = rewards[name];
+    const play = () => {
+      if (document.hidden || !target.isConnected) return;
+      if (this.cancelPreview) return this.stopPreview();
+      const frames = Array.from({ length: clip.frames + 1 }, (_, index) => ({
+        backgroundPosition: rewardFrame(clip.frames, Math.min(index, clip.frames - 1)),
+        easing: "steps(1, end)",
+      }));
+      const animation = target.animate(frames, 1000 * clip.frames / clip.fps);
+      const stopSound = this.muted ? undefined : this.onCue(clip.file, 0.65);
+      button.textContent = "Stop";
+      this.cancelPreview = () => {
+        animation.onfinish = null;
+        animation.cancel();
+        stopSound?.();
+        button.textContent = "Replay";
+      };
+      animation.onfinish = () => this.stopPreview();
+    };
+    this.stopPreview();
+    button.onclick = play;
+    if (!this.reducedValue) play();
+  }
+
   setRewards(claims: readonly number[]) {
     this.menu.querySelector(".reward-reactions")?.remove();
     this.rewardButtons = [];
@@ -353,7 +391,7 @@ export class NativeEmotes {
     const i = this.reducedValue ? 36 : index;
     if (clip.frame === i) return;
     clip.frame = i;
-    clip.bubble.style.backgroundPosition = `${(100 * (i % 12)) / 11}% ${(100 * Math.floor(i / 12)) / (Math.ceil(clip.frames / 12) - 1)}%`;
+    clip.bubble.style.backgroundPosition = rewardFrame(clip.frames, i);
   }
   private clearReward(team: Team) {
     this.rewards[team]?.bubble.remove();
@@ -425,6 +463,7 @@ export class NativeEmotes {
     this.nextVoice.blue = this.nextVoice.red = 0;
   }
   suspend() {
+    this.stopPreview();
     this.clear();
     this.setOpen(false);
   }

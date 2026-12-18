@@ -159,7 +159,7 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   object-fit: contain;
   transition: transform 120ms ease-out;
 }
-.offer-inspect span {
+.offer-inspect span:not(.road-emote) {
   position: absolute;
   bottom: 0;
   right: -5px;
@@ -397,7 +397,50 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
 .road-prizes :is(img, svg) { width: 36px; height: 43px; object-fit: contain; flex-shrink: 0; }
 .road-chest { display: flex; gap: 8px; align-items: center; }
 .road-chest img { width: 48px; }
-.road-emote { width: 44px; height: 44px; flex-shrink: 0; }
+.road-emote {
+  display: block;
+  width: 48px;
+  aspect-ratio: 1;
+  flex: none;
+  background-color: #fff9e9;
+  background-repeat: no-repeat;
+  border-radius: 10px;
+}
+.inventory-emotes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 6px;
+}
+.inventory-emotes strong { grid-column: 1 / -1; }
+.inventory-emotes button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: #132f54;
+  color: white;
+  border: 1px solid #548dcd;
+  border-radius: 9px;
+  font-size: 12px;
+  padding: 8px 3px;
+  overflow-wrap: anywhere;
+}
+.inventory-emotes button:is(:hover, :focus-visible) { border-color: #ffdc7e; }
+.emote-preview {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 10px;
+  padding-bottom: 12px;
+}
+.emote-preview strong { color: #ffdc7e; }
+.emote-preview p { margin: 0; }
+.emote-preview .road-emote { width: min(160px, 42dvh); border-radius: 20%; }
+.emote-preview svg { vertical-align: middle; width: 16px; height: 16px; }
+@media (max-height: 420px) and (min-width: 440px) {
+  .emote-preview { grid-template-columns: 120px 1fr; align-items: center; gap: 4px 10px; font-size: 14px; }
+  .emote-preview .road-emote { grid-area: 1 / 1 / 4 / 2; width: min(120px, 36dvh); }
+}
 .road-award { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
 .road-award small { flex-basis: 100%; }
 

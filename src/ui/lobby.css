@@ -1195,13 +1195,13 @@ body:not(.in-battle) .modal:has(> .chest-reward) {
   font-size: 12px;
 }
 .style-preview { text-align: center; padding-bottom: 12px; }
-.style-preview + .card-detail-footer {
+:is(.style-preview, .emote-preview) + .card-detail-footer {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   gap: 8px;
 }
-.style-preview + .card-detail-footer button { min-height: 44px; padding: 6px; font-size: 14px; }
+:is(.style-preview, .emote-preview) + .card-detail-footer button { min-height: 44px; padding: 6px; font-size: 14px; }
 .style-preview > strong { color: #ffdc7e; }
 .style-preview > img { width: min(100%, 260px); margin: auto; }
 .style-preview p { margin: 0; color: #bfdbef; }
