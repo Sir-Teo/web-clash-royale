@@ -269,7 +269,7 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
 .upgrade-filters:has([data-upgrade-filter="ready"][aria-pressed="true"]) ~ .ready-hint { display: block; }
 .upgrade-list .upgrade-entry { grid-template-columns: 55px minmax(0, 1fr); }
 .upgrade-list .upgrade-entry img { width: 55px; }
-.upgrade-entry [data-inspect-upgrade] {
+.upgrade-entry > .offer-inspect {
   grid-column: 1;
   position: relative;
   padding: 0;
@@ -277,7 +277,7 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   border: none;
   border-radius: 8px;
 }
-.upgrade-entry [data-inspect-upgrade] img { display: block; height: auto; }
+.upgrade-entry > .offer-inspect img { display: block; height: auto; }
 .upgrade-list progress {
   margin-top: 5px;
   width: 100%;
@@ -473,7 +473,7 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
 }
 .form-entry.upgrade-entry.equipped { border-color: #ffdb70; box-shadow: inset 0 0 10px #ffce4229; }
 .form-entry.equipped strong { color: #ffda60; }
-.form-entry.upgrade-entry > img { width: 65px; }
+.form-entry.upgrade-entry > .offer-inspect img { width: 65px; }
 .form-entry > :is(p, .form-actions, .form-conflict) { grid-column: 1 / -1; }
 .form-entry progress { height: 9px; display: block; margin-top: 6px; accent-color: #d396ff; }
 .form-entry p { font-size: 13px; align-self: start; }

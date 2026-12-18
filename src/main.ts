@@ -1395,7 +1395,12 @@ function wireCardSearch(
   return { input, refresh: () => filter(true) };
 }
 
-function showForms(kind: "hero" | "evolution", backToBuilder?: () => void, notice = "") {
+function showForms(
+  kind: "hero" | "evolution",
+  backToBuilder?: () => void,
+  notice = "",
+  view?: { query: string; filter: string; origin: CardId; help: boolean },
+) {
   const hero = kind === "hero";
   const title = hero ? "Heroes" : "Evolutions";
   const prompt = hero ? "Find a Hero or ability" : "Find an Evolution";
@@ -1411,6 +1416,7 @@ function showForms(kind: "hero" | "evolution", backToBuilder?: () => void, notic
     { key: "deck", label: "My deck", matches: inDeck },
     ...(hero ? [] : [{ key: "ranked", label: "Ranked", matches: (id: CardId) => shards(id) >= 6 }]),
   ];
+  const activeFilter = view?.filter ?? "all";
   const entries = cards.map(id => {
     const name = esc(CARD_MAP[id].name);
     const selected = equipped === id;
@@ -1421,7 +1427,10 @@ function showForms(kind: "hero" | "evolution", backToBuilder?: () => void, notic
     const displaced = equipped && !selected ? `Replaces ${CARD_MAP[equipped].name}.` : "";
     const warning = [displaced, conflict].filter(Boolean).join(" ");
     return `<div class="upgrade-entry form-entry${selected ? " equipped" : ""}" data-form-card="${id}">
-      <img alt="" src="${import.meta.env.BASE_URL}assets/ui/cards/portrait-${hero ? "hero" : "evo"}-${id}.webp">
+      <button class="offer-inspect" data-inspect-form="${id}" aria-haspopup="dialog"
+        aria-label="Inspect ${name} ${hero ? "Hero" : "Evolution"}">
+        <img alt="" src="${formArt(id, CURRENT_RULES, hero ? "hero" : "evo")}"><span aria-hidden="true">i</span>
+      </button>
       <div><strong>${name} · ${ability ? CARD_MAP[id].cost + " elixir" : cycles + (cycles === 1 ? " cycle" : " cycles")}</strong>
         <small>${selected ? "Equipped · " : ""}${inDeck(id) ? "In deck" : "Outside deck"}</small>
         ${ability ? `<small class="hero-skill">${abilityIcon(id)}${esc(ability.name)} · ${ability.cost} elixir</small>`
@@ -1442,18 +1451,18 @@ function showForms(kind: "hero" | "evolution", backToBuilder?: () => void, notic
     ${notice ? `<p class="road-receipt" role="status">${esc(notice)}</p>` : ""}
     <input type="search" class="name-input" id="form-search" placeholder="${prompt}" aria-label="${prompt}">
     <div class="form-filters" role="group" aria-label="Filter ${title}">${filters.map(filter =>
-      `<button class="secondary-button" data-form-filter="${filter.key}" aria-pressed="${filter.key === "all"}">${filter.label}</button>`
+      `<button class="secondary-button" data-form-filter="${filter.key}" aria-pressed="${filter.key === activeFilter}">${filter.label}</button>`
     ).join("")}</div>
-    <details class="form-help"><summary>How ${title} work</summary>
+    <details class="form-help" ${view?.help ? "open" : ""}><summary>How ${title} work</summary>
       <p>${hero ? "Equip one Hero and include its base card in your solo deck. Tap the ability beside the battle controls after deployment." : "Equip one Evolution and include its base card in your deck. Six shards unlock ranked play. Training and open practice need no shards."} A card can have only one form. Daily and friendly battles use base cards. Trials leave your saved deck unchanged.</p>
     </details>
     ${entries.join("")}
   </section>`, hero ? "heroes" : "evolutions", false, wallet);
-  let active = filters[0];
+  let active = filters.find(f => f.key === activeFilter)!;
   const search = wireCardSearch("#form-search", "[data-form-card]", row => {
     const id = row.dataset.formCard as CardId;
     return hero && isHero(id) ? [CARD_MAP[id].name, heroes[id].name] : [CARD_MAP[id].name];
-  }, "", row => active.matches(row.dataset.formCard as CardId),
+  }, view?.query, row => active.matches(row.dataset.formCard as CardId),
     () => active.key === "ranked" ? "No ranked Evolutions yet. Collect six shards for one card." : "No matching cards in your active deck.");
   const buttons = document.querySelectorAll<HTMLButtonElement>("[data-form-filter]");
   buttons.forEach((button, i) => button.onclick = () => {
@@ -1462,7 +1471,40 @@ function showForms(kind: "hero" | "evolution", backToBuilder?: () => void, notic
     search.refresh();
   });
   $(`#${kind}-back`).onclick = backToBuilder ?? (() => showRoad());
+  if (view) {
+    const portrait = $(`[data-inspect-form="${view.origin}"]`);
+    const target = notice ? $(".form-picker .road-receipt") :
+      portrait.closest("[hidden]") ? $(`[data-form-filter="${activeFilter}"]`) : portrait;
+    if (notice) target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "center" });
+  }
+  const refresh = (origin: CardId, notice = "") => showForms(kind, backToBuilder, notice, {
+    origin, filter: active.key, query: search.input.value, help: help.open,
+  });
+  const help = $<HTMLDetailsElement>(".form-help");
   for (const id of cards) {
+    const portrait = $(`[data-inspect-form="${id}"]`);
+    portrait.onclick = () => {
+      const restore = returnToModal(portrait);
+      const { hero: savedHero, evolution, inventory, deck } = profile;
+      const back = () => {
+        const changed = refreshProfileForDeckEdit(profile);
+        if (changed !== "none") {
+          applyProfilePreferences();
+          refreshProfile();
+        }
+        if (changed !== "none" || profile.hero !== savedHero || profile.evolution !== evolution ||
+            profile.inventory !== inventory || deck !== profile.deck) refresh(id);
+        else restore();
+      };
+      showCard(id, back, "Back to " + title, {
+        form: hero ? "hero" : "evo",
+        level: rankedLevel(id),
+        compareForms: true,
+        afterRender: () => $("#card-back").setAttribute("data-dismiss-back", ""),
+      });
+    };
     const trial = $(`[data-form-trial="${id}"]`);
     trial.onclick = () => showCardTrial(id, trial, hero ? "hero" : "evo", "Back to " + title);
     $(`[data-${kind}="${id}"]`).onclick = () => {
@@ -1470,7 +1512,7 @@ function showForms(kind: "hero" | "evolution", backToBuilder?: () => void, notic
         applyProfilePreferences();
         refreshProfile();
         if (equipped !== profile[kind] || other !== (hero ? profile.evolution : profile.hero)) {
-          showForms(kind, backToBuilder, "Forms changed in another tab. Review your selection.");
+          refresh(id, "Forms changed in another tab. Review your selection.");
           return;
         }
       }
@@ -1481,7 +1523,7 @@ function showForms(kind: "hero" | "evolution", backToBuilder?: () => void, notic
       else return;
       if (!backToBuilder) showRoad(message);
       else if (profile[kind] === (remove ? undefined : id)) backToBuilder();
-      else showForms(kind, backToBuilder, message);
+      else refresh(id, message);
     };
   }
 }
@@ -5524,6 +5566,7 @@ function showCard(
     form = "",
     level,
     allowPracticeTrial = false,
+    compareForms = false,
     allowUpgrade = false,
     collectionLevel = false,
     opener,
@@ -5533,6 +5576,7 @@ function showCard(
     form?: CardForm;
     level?: number;
     allowPracticeTrial?: boolean;
+    compareForms?: boolean;
     allowUpgrade?: boolean;
     collectionLevel?: boolean;
     opener?: HTMLElement;
@@ -5557,7 +5601,7 @@ function showCard(
       : isChampion(id)
       ? `<div class="ability-info"><strong>${abilityIcon(id)}${esc(abilities[id].name)}</strong><span>${abilities[id].cost} elixir · ${abilityCharges(id) === 1 ? "1 use" : "2 uses"} per deployment</span><p>${esc(abilities[id].description)}</p></div>`
       : "";
-    const picker = allowPracticeTrial && screen === "lobby" ? formPreview(id, form, notice) : "";
+    const picker = (allowPracticeTrial || compareForms) && screen === "lobby" ? formPreview(id, form, notice) : "";
     const canUse = allowPracticeTrial && screen === "lobby" && !profile.deck.includes(id);
     const action = back
       ? `<button class="secondary-button" id="card-back">${icon("arrow-left")} ${esc(backLabel)}</button>`
@@ -5635,7 +5679,9 @@ function showCard(
       if (apply) apply.onclick = () => {
         if (screen !== "lobby" || !apply.isConnected) return;
         const before = [profile.hero, profile.evolution];
-        if (!prepareDeckEdit()) return;
+        if (compareForms) {
+          if (!prepareDeckChange(() => redraw(form, "Deck changed in another tab. Review your selection."))) return;
+        } else if (!prepareDeckEdit()) return;
         if (before[0] !== profile.hero || before[1] !== profile.evolution) {
           redraw(form, "Forms changed in another tab. Review your selection.");
           return;

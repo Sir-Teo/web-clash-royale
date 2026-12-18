@@ -189,3 +189,76 @@ test("form actions stay clear of the pinned controls while comparing forms", asy
     }
   }
 });
+
+test("compare from the Hero picker and return through search and the active deck edit", async ({ page }) => {
+  await page.locator('[data-edit-slot="2"]').click();
+  await page.locator("#card-search").fill("goblin");
+  await page.locator("#builder-hero").click();
+  const deck = page.locator('[data-form-filter="deck"]');
+  await deck.click();
+  const search = page.locator("#form-search");
+  await search.fill("taunt");
+  const portrait = page.locator('[data-inspect-form="knight"]');
+  await portrait.click();
+  await expect(page.locator("#preview-hero")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".ability-info")).toContainText("Shield · 512");
+  await expect(page.locator("#form-notes")).toContainText("Replaces Giant");
+  await page.locator("#preview-evo").click();
+  await expect(page.locator("#form-notes")).toContainText("Replaces Archers");
+  await expect(page.locator("#use-card")).toHaveCount(0);
+  await page.locator("#try-card-practice").click();
+  await expect(page.locator('[data-practice-side="yours"] [data-native-card="knight"]')).toHaveAttribute("data-card-form", "evo");
+  await page.locator("#practice-back").click();
+  await expect(page.locator("#try-card-practice")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(portrait).toBeFocused();
+  await expect(page.locator(".form-summary")).toContainText("Giant");
+  await portrait.click();
+  await page.locator("#equip-preview").click();
+  await expect(page.locator("#preview-hero")).toHaveAccessibleName("Hero, equipped");
+  await page.setViewportSize({width: 568, height: 320});
+  await page.locator(".close-modal").click();
+  await expect(portrait).toBeFocused();
+  await expect(portrait).toBeInViewport();
+  await expect(search).toHaveValue("taunt");
+  await expect(deck).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".form-summary")).toContainText("Knight");
+  await page.locator("#hero-back").click();
+  await expect(page.locator("#builder-hero")).toContainText("Knight");
+  await expect(page.locator("#card-search")).toHaveValue("goblin");
+  await expect(page.locator('[data-edit-slot="2"]')).toHaveAttribute("aria-pressed", "true");
+});
+
+test("all 63 picker portraits open the selected form and return without changing ownership", async ({ page }) => {
+  await page.keyboard.press("Escape");
+  await page.locator("#open-road").click();
+  const saved = () => page.evaluate(k => localStorage.getItem(k), key);
+  const before = await saved();
+  for (const [kind, form, count] of [["hero","hero",18], ["evolution","evo",45]] as const) {
+    await page.locator("#" + kind + "-picker").click();
+    const buttons = page.locator("[data-inspect-form]");
+    await expect(buttons).toHaveCount(count);
+    await buttons.first().click();
+    await page.locator("#card-back").click();
+    const issues = await page.evaluate(async form => {
+      const errors: string[] = [];
+      for (const portrait of document.querySelectorAll<HTMLButtonElement>("[data-inspect-form]")) {
+        const id = portrait.dataset.inspectForm!;
+        await portrait.querySelector("img")!.decode();
+        portrait.click();
+        const panel = document.querySelector(".modal")!;
+        const art = panel.querySelector<HTMLElement>(".detail-art")!;
+        if (art.dataset.nativeCard !== id || art.dataset.cardForm !== form ||
+            !panel.querySelector(".ability-info") || panel.scrollWidth > panel.clientWidth + 1)
+          errors.push(id + " details");
+        panel.querySelector<HTMLButtonElement>("#card-back")!.click();
+        if (document.activeElement !== portrait) errors.push(id + " focus");
+        await new Promise(requestAnimationFrame);
+      }
+      return errors;
+    }, form);
+    expect(issues).toEqual([]);
+    await page.locator("#" + kind + "-back").click();
+  }
+  expect(await saved()).toBe(before);
+});
