@@ -10,8 +10,7 @@ import { logTowerDamage } from "../game/log-roll";
 import { isExtraSpell } from "../game/extra-spells";
 import bottle from "../game/apk-rage-settings.json" with { type: "json" };
 import { directShot } from "../game/direct-spells";
-import { isHero, type Hero } from "../game/heroes";
-import stats from "../game/apk-hero-combat.json" with { type: "json" };
+import { heroStats as stats, isHero, type Hero } from "../game/heroes";
 
 type Values = [string, number][];
 const heroValues: Partial<Record<Hero, Values>> = {

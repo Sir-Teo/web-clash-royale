@@ -1,0 +1,47 @@
+{
+  "archer-queen": {
+    "name": "Cloaking Cape",
+    "description": "Activates stealth mode and shoots her arrows faster!",
+    "cost": 1
+  },
+  "barbarian-king": {
+    "name": "Gauntlet Grab",
+    "description": "Gathers enemy troops & deals massive splash damage in one fell swoop",
+    "cost": 3
+  },
+  "boss-bandit": {
+    "name": "Getaway Grenade",
+    "description": "Briefly becomes invisible and teleports backwards!",
+    "cost": 1
+  },
+  "goblinstein": {
+    "name": "Lightning Link",
+    "description": "Electrifies the link, damaging any enemies that get near. Shocking!",
+    "cost": 2
+  },
+  "golden-knight": {
+    "name": "Dashing Dash",
+    "description": "Dashes towards his enemies and chain attacks everything in his path!",
+    "cost": 1
+  },
+  "little-prince": {
+    "name": "Royal Rescue",
+    "description": "Guardian charges into battle, dealing Charge Damage and pushing enemies back!",
+    "cost": 3
+  },
+  "mighty-miner": {
+    "name": "Explosive Escape",
+    "description": "Mines underground to the opposite lane, leaving a bomb at the original location. Surprise!",
+    "cost": 1
+  },
+  "monk": {
+    "name": "Pensive Protection",
+    "description": "Takes less Damage while deflecting projectiles back at the opponent!",
+    "cost": 1
+  },
+  "skeleton-king": {
+    "name": "Soul Summoning",
+    "description": "Collect souls of the fallen and bring them back from the dead!",
+    "cost": 2
+  }
+}

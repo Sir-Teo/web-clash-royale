@@ -36,11 +36,21 @@ test("Hero and Evolution pickers persist and allow one form per card", async ({
   expect(
     await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
   ).toBeLessThanOrEqual(1);
+  const skills = panel.locator(".hero-skill .ability-icon");
+  await expect(skills).toHaveCount(18);
+  await skills.evaluateAll(images => Promise.all(images.map(image => (image as HTMLImageElement).decode())));
+  const find = panel.getByRole("searchbox", {name:"Find a Hero or ability"});
+  await find.fill("stone swish");
+  await expect(panel.locator("[data-hero]:visible")).toHaveCount(1);
+  await expect(panel.locator('[data-hero="bowler"]')).toBeVisible();
+  await find.fill("Knight");
+  await expect(panel.locator(".upgrade-entry:visible strong")).toHaveText("Knight · 3 elixir");
   await page.locator('[data-hero="knight"]').click();
   await page.reload();
   await expect(deck.locator('image[href$="portrait-hero-knight.webp"]')).toHaveCount(1);
   await deck.click();
   await expect(page.locator('.detail-art image[href$="portrait-hero-knight.webp"]')).toHaveCount(1);
+  await expect(page.locator(".ability-info img")).toHaveAttribute("src", /abilities\/knight.png$/);
   await expect(page.locator(".ability-info")).toContainText("Hero");
   await expect(page.locator(".ability-info")).toContainText("Shield · 512");
   await expect(page.locator(".ability-info")).toContainText("Taunt · 4 s");
@@ -82,6 +92,7 @@ test("a Hero fires from the match controls", async ({ page }) => {
   await page.mouse.click(point.x, point.y);
   const button = page.locator('[data-ability="knight"]');
   await expect(button).toBeEnabled({ timeout: 15000 });
+  await expect(button.locator("img")).toHaveAttribute("src", /abilities\/knight.png$/);
   const atlas = async () => (await state()).matchArt.heroUnits[0]?.atlas;
   await expect.poll(atlas).toBe("hero-knight-0.webp");
   const before = await state();

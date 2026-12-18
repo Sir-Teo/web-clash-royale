@@ -1562,8 +1562,14 @@ kbd {
   color: #eee2ff;
 }
 .ability-info strong {
+  display:flex;
+  align-items:center;
+  gap:7px;
   font: 12px var(--display);
 }
+.ability-info .ability-icon {width:34px;height:34px;object-fit:contain}
+.upgrade-entry small.hero-skill {display:flex;gap:6px;align-items:center;color:#ffe29a}
+.upgrade-entry .hero-skill .ability-icon {width:26px;height:26px}
 .rarity-label.legendary {
   color: #f4c36a;
 }

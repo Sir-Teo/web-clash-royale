@@ -2,7 +2,7 @@ import { copiedAmount, copyLevel, mirrorAmount } from "./mirror";
 import type { Entity } from "./engine";
 import { CHARGE_RULES, HERO_COMBAT_RULES, MIRROR_LEVEL_RULES, UPGRADE_RULES, CURRENT_RULES } from "./match-pacing";
 import { levelAmount } from "./battle-levels";
-import heroStats from "./apk-hero-combat.json" with { type: "json" };
+import { heroStats } from "./heroes";
 import melee from "./apk-charge-settings.json" with { type: "json" };
 import darkPrince from "./dark-prince-data.json" with { type: "json" };
 import battleRam from "./battle-ram-data.json" with { type: "json" };

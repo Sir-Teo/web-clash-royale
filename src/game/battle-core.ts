@@ -1,8 +1,7 @@
 import {MasteryTally} from "./mastery";
 import { lessons, validLesson, waveAt } from "./training";
 import { validTowerLevel, powerRatio, levelAmount, validLevels, type DeckLevels } from "./battle-levels";
-import heroStats from "./apk-hero-combat.json" with { type: "json" };
-import { heroes, isHero, type Hero } from "./heroes";
+import { heroes, heroStats, isHero, type Hero } from "./heroes";
 import { firstForms, evo, isEvolution, type Evolution } from "./evolutions";
 import {cook,towers,tickDaggers,isTowerTroop,type TowerTroop} from "./tower-troops";
 import interaction from "./apk-interactions.json" with { type: "json" };

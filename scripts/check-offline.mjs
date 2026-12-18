@@ -66,6 +66,9 @@ for (const id of [
   offlineMatchArt.add(new URL(`assets/animations/${id}-0.webp`, gameUrl).href);
 }
 const heroes = JSON.parse(await readFile("src/game/apk-heroes.json", "utf8"));
+const champions = JSON.parse(await readFile("src/game/apk-champions.json", "utf8"));
+for (const id of [...Object.keys(champions), ...Object.keys(heroes)])
+  offlineMatchArt.add(new URL(`assets/ui/abilities/${id}.png`, gameUrl).href);
 const evolutions = JSON.parse(await readFile("src/game/apk-evolutions.json", "utf8"));
 for (const [form, cards] of [["hero", heroes], ["evo", evolutions.cycles]]) {
   for (const id of Object.keys(cards))

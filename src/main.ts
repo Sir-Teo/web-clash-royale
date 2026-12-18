@@ -4,7 +4,7 @@ import { HERO_COMBAT_RULES } from "./game/match-pacing";
 import { playChestOpening } from "./ui/chest-opening";
 import { upgradeStats, heroDetails } from "./ui/upgrade-stats";
 import {deckLevels} from "./game/battle-levels";
-import {heroes, isHero, type Hero} from "./game/heroes";
+import {heroes, heroStats, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution, type Evolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
 import {objectives,objectiveName} from "./game/mastery";
@@ -1106,20 +1106,34 @@ function showRoad(receipt = "", offset = 0) {
   }
 }
 
+function abilityIcon(id: CardId) {
+  return `<img class="ability-icon" src="${import.meta.env.BASE_URL}assets/ui/abilities/${id}.png" alt="" draggable="false">`;
+}
+
 function showHeroes() {
   modal("Heroes", `<section class="road-details">
     <p>Equip one Hero and include its base card in your solo deck. Tap the ability beside the battle controls after deployment. A card can have only one form. Daily and friendly battles use base cards.</p>
+    <input type="search" class="name-input" id="form-search" placeholder="Find a Hero or ability" aria-label="Find a Hero or ability">
     ${(Object.keys(heroes) as Hero[]).sort((a,b)=>Number(profile.deck.includes(b))-Number(profile.deck.includes(a))).map(id=>{
       const h=heroes[id];
       return `<div class="upgrade-entry">
         <img alt="" src="${import.meta.env.BASE_URL}assets/ui/cards/portrait-hero-${id}.webp">
-        <div><strong>${esc(CARD_MAP[id].name)} · ${h.cost} elixir</strong>
-        <small>${esc(h.name)} · ${profile.deck.includes(id) ? "In deck" : "Outside deck"}</small>
+        <div><strong>${esc(CARD_MAP[id].name)} · ${CARD_MAP[id].cost} elixir</strong>
+        <small>${profile.deck.includes(id) ? "In deck" : "Outside deck"}</small>
+        <small class="hero-skill">${abilityIcon(id)}${esc(h.name)} · ${h.cost} elixir</small>
         <small>${esc(h.description)}</small></div>
         <button class="${profile.hero===id?"secondary-button":"primary-button"}" data-hero="${id}">${profile.hero===id?"Remove":"Equip "+esc(CARD_MAP[id].name)}</button></div>`;
     }).join("")}
     <button class="secondary-button" id="hero-back">Trophy Road</button>
   </section>`, "heroes", false, wallet);
+  const search = $<HTMLInputElement>("#form-search");
+  search.oninput = () => {
+    const query = search.value.trim().toLowerCase();
+    for (const button of document.querySelectorAll<HTMLButtonElement>("[data-hero]")) {
+      const id = button.dataset.hero as Hero;
+      button.parentElement!.hidden = ![CARD_MAP[id].name, heroes[id].name].some(name => name.toLowerCase().includes(query));
+    }
+  };
   $("#hero-back").onclick=()=>showRoad();
   for(const button of document.querySelectorAll<HTMLButtonElement>("[data-hero]"))
     button.onclick=()=>{
@@ -2029,7 +2043,7 @@ function updateAbilities() {
       button = document.createElement("button");
       button.dataset.ability = id;
       const { name, cost } = definition;
-      button.innerHTML = `<img src="${cardArt(id)}" alt="" draggable="false"><span>${esc(name)}</span><b>${cost}</b>`;
+      button.innerHTML = `${abilityIcon(id)}<span>${esc(name)}</span><b>${cost}</b>`;
       button.title = `${CARD_MAP[id].name} — ${name}, ${cost} elixir`;
       button.setAttribute("aria-label", button.title);
       button.onclick = () => {
@@ -2042,8 +2056,17 @@ function updateAbilities() {
       };
       abilityBar.append(button);
     }
-    button.disabled = paused || !battle.abilityActor("blue", id) ||
-      battle.players.blue.elixir < definition.cost;
+    const actor = battle.abilityActor("blue", id);
+    const towerInRange = id === "bowler" && !!actor && battle.entities.some(t =>
+      t.team !== "blue" && t.kind === "tower" && t.hp > 0 &&
+      Math.hypot(t.x-actor.x,t.y-actor.y) <= heroStats.siegeAttack.CustomRange / 1000);
+    button.classList.toggle("tower-in-range", towerInRange);
+    const remaining = id === "boss-bandit" ? abilityCharges(id) - (actor?.abilityUses ?? unit.abilityUses ?? 0) : 0;
+    if (remaining) setAttribute(button, "data-charges", String(remaining));
+    const hint = towerInRange ? ", Crown Tower in range" :
+      remaining ? `, ${remaining} ${remaining===1 ? "use" : "uses"} left` : "";
+    setAttribute(button, "aria-label", button.title + hint);
+    button.disabled = paused || !actor || battle.players.blue.elixir < definition.cost;
   }
   for (const button of abilityBar.querySelectorAll<HTMLButtonElement>("button"))
     if (!ready.has(button.dataset.ability!)) button.remove();
@@ -4156,11 +4179,11 @@ function showCard(
     const c = cardsForRules(version)[id];
     const details = resolveDetails(id, version);
     const abilityInfo = form === "hero" && isHero(id)
-      ? `<div class="ability-info"><strong>${esc(heroes[id].name)}</strong><span>Hero · ${heroes[id].cost} elixir</span><p>${esc(heroes[id].description)}</p>${version >= HERO_COMBAT_RULES ? heroDetails(id).map(row => `<span class="hero-detail">${esc(row)}</span>`).join("") : ""}</div>`
+      ? `<div class="ability-info"><strong>${abilityIcon(id)}${esc(heroes[id].name)}</strong><span>Hero · ${heroes[id].cost} elixir</span><p>${esc(heroes[id].description)}</p>${version >= HERO_COMBAT_RULES ? heroDetails(id).map(row => `<span class="hero-detail">${esc(row)}</span>`).join("") : ""}</div>`
       : form === "evo" && isEvolution(id)
       ? `<div class="ability-info"><strong>Evolution</strong><span>${evo.cycles[id]} cycle${evo.cycles[id] === 1 ? "" : "s"}</span><p>${esc(evo.descriptions[id])}</p></div>`
       : isChampion(id)
-      ? `<div class="ability-info"><strong>${esc(abilities[id].name)}</strong><span>${abilities[id].cost} elixir · ${abilityCharges(id) === 1 ? "1 use" : "2 uses"} per deployment</span><p>After deploying, tap the Champion portrait beside the battle controls to activate.</p></div>`
+      ? `<div class="ability-info"><strong>${abilityIcon(id)}${esc(abilities[id].name)}</strong><span>${abilities[id].cost} elixir · ${abilityCharges(id) === 1 ? "1 use" : "2 uses"} per deployment</span><p>${esc(abilities[id].description)}</p></div>`
       : "";
     const action = back
       ? `<button class="secondary-button" id="card-back">${icon("arrow-left")} ${esc(backLabel)}</button>`

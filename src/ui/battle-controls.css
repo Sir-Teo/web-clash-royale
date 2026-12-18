@@ -51,10 +51,26 @@
   outline-offset: -4px;
 }
 #champion-abilities img {
-  width: 28px;
+  width: 34px;
   height: 34px;
   object-fit: contain;
 }
+#champion-abilities button[data-charges],
+#champion-abilities .tower-in-range {position:relative}
+#champion-abilities button[data-charges]::after,
+#champion-abilities .tower-in-range::after {
+  content:attr(data-charges);
+  position:absolute;
+  left:2px;
+  bottom:0;
+  border:1px solid #48254c;
+  background:#27419a;
+  border-radius:50%;
+  width:16px;
+  line-height:16px;
+  font-size:10px;
+}
+#champion-abilities .tower-in-range::after {content:"!";background:#cf352f}
 #champion-abilities span {
   max-width: 74px;
   line-height: 1.25;

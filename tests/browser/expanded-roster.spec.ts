@@ -116,6 +116,8 @@ test("a Champion ability spends elixir without replacing a hand slot", async ({
   );
   await page.mouse.click(point.x, point.y);
   const activate = page.locator(`[data-ability="${hand[slot]}"]`);
+  await expect(activate.locator("img")).toHaveAttribute("src", new RegExp("abilities/" + hand[slot] + "[.]png$"));
+  await activate.locator("img").evaluate((img: HTMLImageElement) => img.decode());
   await expect(activate).toBeEnabled({ timeout: 12000 });
   await page.screenshot({ path: test.info().outputPath("ability.jpg") });
   const initial = page.viewportSize()!;

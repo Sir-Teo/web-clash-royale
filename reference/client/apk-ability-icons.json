@@ -1,0 +1,245 @@
+{
+  "archer-queen": {
+    "source": "csv_logic/characters/archer_queen.toml",
+    "library": "sc/ui_spells.sc",
+    "clip": "icon_ability_archer_queen",
+    "sheets": [
+      1
+    ],
+    "sha256": "bc3e2c977df71fac11b6bb5194650b8dda0e20749541bf2c0bdc8d3da38d77cc"
+  },
+  "balloon": {
+    "source": "csv_logic/characters/hero_form/balloon_hero.toml",
+    "library": "sc/ability_icon_balloon.sc",
+    "clip": "ability_icon_balloon",
+    "sheets": [
+      0
+    ],
+    "sha256": "98e4cedfcb70e9b6e638bbf3eb32b7e4d8d98afd65366889d7f0f58bea612158"
+  },
+  "barbarian-barrel": {
+    "source": "csv_logic/characters/hero_form/barb_log_hero.toml",
+    "library": "sc/ability_icon_barbarian_barrel.sc",
+    "clip": "ability_icon_barbarian_barrel",
+    "sheets": [
+      0
+    ],
+    "sha256": "0cbf1c6c9e0d93a7099b6da82db30d543ae9324cf45ff635ea80b3691af82e70"
+  },
+  "barbarian-king": {
+    "source": "csv_logic/characters/barbarian_king.toml",
+    "library": "sc/ability_icon_barbarianking.sc",
+    "clip": "ability_icon_barbarianking",
+    "sheets": [
+      0
+    ],
+    "sha256": "21ef4acccfc2dde8ace89148f67d997fc4c0608cb38a5c2d931842341cdf976e"
+  },
+  "berserker": {
+    "source": "csv_logic/characters/hero_form/berserker_hero.toml",
+    "library": "sc/ability_icon_berserker.sc",
+    "clip": "ability_icon_berserker",
+    "sheets": [
+      0
+    ],
+    "sha256": "9b89a15b3a889367773f3afe32546b9f0719749d9c55f405b7e0fd8b44337c20"
+  },
+  "boss-bandit": {
+    "source": "csv_logic/characters/boss_bandit.toml",
+    "library": "sc/ui_spells.sc",
+    "clip": "icon_ability_boss_bandit",
+    "sheets": [
+      1
+    ],
+    "sha256": "9c1944443c1d013b7735abbd228f81b73ecfbcc14b63a4d8b6c34a7222345e69"
+  },
+  "bowler": {
+    "source": "csv_logic/characters/hero_form/bowler_hero.toml",
+    "library": "sc/ability_icon_bowler.sc",
+    "clip": "ability_icon_bowler",
+    "sheets": [
+      0
+    ],
+    "sha256": "f457712add11a848c0a6f55ce74c0785fa6661acfb150cb5dbc3cc2087648976"
+  },
+  "dark-prince": {
+    "source": "csv_logic/characters/hero_form/dark_prince_hero.toml",
+    "library": "sc/ability_icon_dark_prince.sc",
+    "clip": "ability_icon_dark_prince",
+    "sheets": [
+      0
+    ],
+    "sha256": "229f1bb963bb37090f5b78afda8c657493c3ffd7429ca09e914e61ef44f5d0a5"
+  },
+  "electro-wizard": {
+    "source": "csv_logic/characters/hero_form/electro_wizard_hero.toml",
+    "library": "sc/ability_icon_electrowizard.sc",
+    "clip": "ability_icon_electrowizard",
+    "sheets": [
+      0
+    ],
+    "sha256": "5313a8be23f1a4793d08b9d2da0ab899adcd549b3aae3c6183979a5112622c37"
+  },
+  "giant": {
+    "source": "csv_logic/characters/hero_form/giant_hero.toml",
+    "library": "sc/ability_icon_giant.sc",
+    "clip": "ability_icon_giant",
+    "sheets": [
+      0
+    ],
+    "sha256": "96e38dfa3d3438bb11afc6ed32ea3d79f36487e40204e368e9d7d7a0369064cf"
+  },
+  "goblins": {
+    "source": "csv_logic/characters/hero_form/goblins_hero.toml",
+    "library": "sc/ability_icon_goblins.sc",
+    "clip": "ability_icon_goblins",
+    "sheets": [
+      0
+    ],
+    "sha256": "512d9efd85558e649aa881bedb76af015bcf6055df8a4e02e8c4ea216b9b5eb4"
+  },
+  "goblinstein": {
+    "source": "csv_logic/characters/goblinstein.toml",
+    "library": "sc/ui_spells.sc",
+    "clip": "icon_ability_goblinstein",
+    "sheets": [
+      0
+    ],
+    "sha256": "5d4f02c026335717983c19ae2d8c340ad74222c84d0c98ff90c81032fe931c85"
+  },
+  "golden-knight": {
+    "source": "csv_logic/characters/golden_knight.toml",
+    "library": "sc/ui_spells.sc",
+    "clip": "icon_ability_golden_knight",
+    "sheets": [
+      1
+    ],
+    "sha256": "fec9e38d76aaab182ad6a3cd1064199d8cc7ad3a801557156b406d4103d7e635"
+  },
+  "ice-golem": {
+    "source": "csv_logic/characters/hero_form/ice_golemite_hero.toml",
+    "library": "sc/ability_icon_ice_golem.sc",
+    "clip": "ability_icon_ice_golem",
+    "sheets": [
+      0
+    ],
+    "sha256": "1cad9cf8cb158c8624a9e6e0838df12569e1c697c3f8e693c54a4944ca43080c"
+  },
+  "ice-wizard": {
+    "source": "csv_logic/characters/hero_form/ice_wizard_hero.toml",
+    "library": "sc/ability_icon_ice_wizard.sc",
+    "clip": "ability_icon_ice_wizard",
+    "sheets": [
+      0
+    ],
+    "sha256": "272a6f5f90adef9cc65b33f1f7de0395aa96fcd11a975456a87e93995951c0fb"
+  },
+  "knight": {
+    "source": "csv_logic/characters/hero_form/knight_hero.toml",
+    "library": "sc/ability_icon_knight.sc",
+    "clip": "ability_icon_knight",
+    "sheets": [
+      0
+    ],
+    "sha256": "4fdded563a0d67006dd04986a2ff9eb446a574235b2fd9b59dc90a08ef75c7f5"
+  },
+  "little-prince": {
+    "source": "csv_logic/characters/little_prince.toml",
+    "library": "sc/ui_spells.sc",
+    "clip": "icon_ability_little_prince",
+    "sheets": [
+      1
+    ],
+    "sha256": "5cdc4c0c356c5edef4a6fe1b7fec33b0a528583ab2fd69d3f682c9ec52c9c2b0"
+  },
+  "magic-archer": {
+    "source": "csv_logic/characters/hero_form/elite_archer_hero.toml",
+    "library": "sc/ability_icon_magic_archer.sc",
+    "clip": "ability_icon_magic_archer",
+    "sheets": [
+      0
+    ],
+    "sha256": "5c161035c33012e157d3740ddc083ac85d04e3929afcabb95f1a6cdf69d8833d"
+  },
+  "mega-minion": {
+    "source": "csv_logic/characters/hero_form/mega_minion_hero.toml",
+    "library": "sc/ability_icon_mega_minion.sc",
+    "clip": "ability_icon_mega_minion",
+    "sheets": [
+      0
+    ],
+    "sha256": "6c80fc0c13e50665edb174854a5f7e30dc6a7dbe3a7b7c62e9ab248b2d440c27"
+  },
+  "mighty-miner": {
+    "source": "csv_logic/characters/mighty_miner.toml",
+    "library": "sc/ui_spells.sc",
+    "clip": "icon_ability_mighty_miner",
+    "sheets": [
+      1
+    ],
+    "sha256": "a4349fdb217f93915189b60f624fcd93ff9cafc27d4b78157fcfa3c2330bebd0"
+  },
+  "mini-pekka": {
+    "source": "csv_logic/characters/hero_form/mini_pekka_hero.toml",
+    "library": "sc/ability_icon_mini_pekka.sc",
+    "clip": "ability_icon_mini_pekka",
+    "sheets": [
+      0
+    ],
+    "sha256": "4e77b2d486d1100bc4d52f2baa1746fde1ff6569f99d1330b20839e6a93d93e7"
+  },
+  "monk": {
+    "source": "csv_logic/characters/monk.toml",
+    "library": "sc/ui_spells.sc",
+    "clip": "icon_ability_monk",
+    "sheets": [
+      1
+    ],
+    "sha256": "519395ba9f5e19990f8d152962eef544891cb2ecb404a32109dd513e0160c13f"
+  },
+  "musketeer": {
+    "source": "csv_logic/characters/hero_form/musketeer_hero.toml",
+    "library": "sc/ability_icon_musketeer.sc",
+    "clip": "ability_icon_musketeer",
+    "sheets": [
+      0
+    ],
+    "sha256": "95b084f2259e5614f796574d3ce2aaf51b8fac93ba7e0d68e4fc810a253816b1"
+  },
+  "skeleton-king": {
+    "source": "csv_logic/characters/skeleton_king.toml",
+    "library": "sc/ui_spells.sc",
+    "clip": "icon_ability_skeleton_king",
+    "sheets": [
+      1
+    ],
+    "sha256": "62539bf90a0c658116e95fbc708dec5e5b70b71b1df8a7ebdd75d23ce85875a6"
+  },
+  "tombstone": {
+    "source": "csv_logic/characters/hero_form/tombstone_hero.toml",
+    "library": "sc/ability_icon_tombstone.sc",
+    "clip": "ability_icon_tombstone",
+    "sheets": [
+      0
+    ],
+    "sha256": "f0c0d64a76200593c5bde2235f8b483f9058385a66a16d13defcc2de73c70361"
+  },
+  "valkyrie": {
+    "source": "csv_logic/characters/hero_form/valkyrie_hero.toml",
+    "library": "sc/ability_icon_valkyrie.sc",
+    "clip": "ability_icon_valkyrie",
+    "sheets": [
+      0
+    ],
+    "sha256": "dd789712dddc64ce108b5e703111dbb69ea9a8f8314f3362fe06e2b24be170ee"
+  },
+  "wizard": {
+    "source": "csv_logic/characters/hero_form/wizard_hero.toml",
+    "library": "sc/ability_icon_wizard.sc",
+    "clip": "ability_icon_wizard",
+    "sheets": [
+      0
+    ],
+    "sha256": "a0214daad616d9b38260cda60b26e95e6b2b2931c591c00e2171bde32280c218"
+  }
+}
