@@ -3086,12 +3086,11 @@ export class Battle {
             entity.heal.remaining = heal.buffDuration;
           }
           if (area.card === "rage") {
-            if(!entity.rage&&entity.team==="blue")this.mastery?.enrage(area.id);
+            const duration = Math.min(this.#rage.buffDuration, remaining);
+            if (entity.team === "blue")
+              this.mastery?.enrage(area.id, entity.id, this.time + duration);
             entity.rage ??= { remaining: 0 };
-            entity.rage.remaining = Math.max(
-              entity.rage.remaining,
-              Math.min(this.#rage.buffDuration, remaining),
-            );
+            entity.rage.remaining = Math.max(entity.rage.remaining, duration);
           }
         }
       }

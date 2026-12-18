@@ -32,7 +32,8 @@ export class MasteryTally {
   private sources = new Map<number, { id: string; group: number }>();
   private groups = new Map<string, number>();
   private casts = new Map<string, number>();
-  private rageOwners = new Map<number, string>();
+  private rageOwners = new Map<number, { id: string; affected: Set<number> }>();
+  private ragedUntil = new Map<number, number>();
   private healed = new Map<number, number>();
   private frozen = new Map<number, number>();
   private deployments = 0;
@@ -72,10 +73,23 @@ export class MasteryTally {
     if (typeof origin !== "string") this.add(id, "SpawnUnits");
   }
   rage(area: number, source?: number) {
-    this.rageOwners.set(area, source ? "lumberjack" : "rage");
+    this.rageOwners.set(area, {
+      id: source ? "lumberjack" : "rage",
+      affected: new Set(),
+    });
   }
-  enrage(area: number) {
-    this.add(this.rageOwners.get(area) ?? "rage", "EnrageUnits");
+  enrage(area: number, entity: number, until: number) {
+    const cast = this.rageOwners.get(area);
+    if (!cast) return; // Hero effects can also create speed zones.
+    if (!cast.affected.has(entity)) {
+      cast.affected.add(entity);
+      this.add(cast.id, "EnrageUnits");
+    }
+    if (cast.id === "rage")
+      this.ragedUntil.set(
+        entity,
+        Math.max(this.ragedUntil.get(entity) ?? 0, until),
+      );
   }
   heal(id: number, time: number, amount: number) {
     this.add("battle-healer", "HealAmount", amount);
@@ -120,7 +134,8 @@ export class MasteryTally {
     const dealt = Math.min(damage, v.shield || v.hp),
       kill = !v.shield && v.hp <= damage;
     this.add(id, "DealDamage", dealt);
-    if (actor?.rage) this.add("rage", "BuffedUnitsDealDamage", dealt);
+    if (attacker && (this.ragedUntil.get(attacker) ?? 0) > time)
+      this.add("rage", "BuffedUnitsDealDamage", dealt);
     if (attacker && (this.healed.get(attacker) ?? 0) > time)
       this.add("battle-healer", "BuffedUnitsDealDamage", dealt);
     if ((this.frozen.get(v.id) ?? 0) > time)

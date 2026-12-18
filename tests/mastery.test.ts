@@ -70,3 +70,48 @@ it("records real melee and projectile hits without changing battle outcomes or p
   recordBattle(p, b);
   expect(bag.mastery?.["knight/DealDamage"]).toBe(Math.floor(n));
 });
+
+it("attributes ranged hits to the active Rage spell separately from Lumberjack and Hero zones", () => {
+  const tracker = new MasteryTally(["rage", "lumberjack"]);
+  const b = new Battle({ ai: false, seed: 1 });
+  const tower = b.entities.find((e) => e.team === "red")!;
+  const ally = b.entities.find((e) => e.team === "blue")!;
+  ally.rage = { remaining: 10 };
+  tracker.rage(21, 12);
+  tracker.enrage(21, ally.id, 10);
+  tracker.enrage(22, ally.id, 10);
+  tracker.hit(tower, 50, ally, 1);
+  expect(tracker.counts.get("lumberjack/EnrageUnits")).toBe(1);
+  expect(tracker.counts.has("rage/BuffedUnitsDealDamage")).toBe(false);
+  tracker.rage(23);
+  tracker.enrage(23, ally.id, 3);
+  tracker.enrage(23, ally.id, 4);
+  const shot = {
+    source: ally.id,
+    style: "arrow",
+  } as import("../src/game/battle-core").Projectile;
+  tracker.hit(tower, 70, shot, 3.5);
+  tracker.hit(tower, 70, shot, 4);
+  expect(tracker.counts.get("rage/EnrageUnits")).toBe(1);
+  expect(tracker.counts.get("rage/BuffedUnitsDealDamage")).toBe(70);
+});
+
+it("credits a live Princess Tower projectile inside a paid Rage area", () => {
+  const b = new Battle({
+    ai: false,
+    seed: 3,
+    trackMastery: true,
+    deck: ["rage", ...STARTER_DECK.slice(1)],
+  });
+  const tower = b.entities.find((e) => e.team === "blue" && !e.king)!;
+  expect(b.play("red", stageCard(b, "red", "giant"), 4, 12).ok).toBe(true);
+  const giant = b.entities.find((e) => e.card === "giant")!;
+  Object.assign(giant, { x: tower.x, y: tower.y - 5, speed: 0 });
+  expect(
+    b.play("blue", stageCard(b, "blue", "rage"), tower.x, tower.y).ok,
+  ).toBe(true);
+  for (let i = 0; i < 120; i++) b.step();
+  expect(b.mastery!.counts.get("rage/BuffedUnitsDealDamage")).toBeGreaterThan(
+    0,
+  );
+});
