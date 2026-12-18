@@ -33,6 +33,7 @@ export type TowerSprite = `tower-${import("../game/tower-troops").TowerTroop}`;
 type EvolutionSprite = `evo-${CardId}` | "evo-wizard-shield" | "evo-skeleton-army-shield";
 export const heroVariants = {
   balloon: ["balloon-skydiver","balloon-drop"],
+  "barbarian-barrel": ["barbarian-barrel-roll","barbarian-barrel-off"],
   "mega-minion": ["mega-minion-warp"],
   giant: ["giant-hurl"],
   valkyrie: ["valkyrie-whirlwind"],
@@ -300,7 +301,7 @@ export interface AnimatedSprite {
 }
 export type SpriteState = Pick<
   Entity,
-  "id" | "card" | "team" | "x" | "y" | "attack" | "interval" | "move" | "chargeDistance" | "deploy" | "dash" | "dashCharge" | "squadSlot" | "melee" | "siege" | "warpLeg" | "warpStarted" | "cadetLanding" | "hurlStart" | "spinTicks" | "heroAppearance" | "decoyHitAt"
+  "id" | "card" | "team" | "x" | "y" | "attack" | "interval" | "move" | "chargeDistance" | "deploy" | "dash" | "dashCharge" | "squadSlot" | "melee" | "siege" | "rerollStart" | "warpLeg" | "warpStarted" | "cadetLanding" | "hurlStart" | "spinTicks" | "heroAppearance" | "decoyHitAt"
 > & { animationTime?: number };
 const heights: Partial<Record<SpriteId, number>> = {
   ...extraHeights,
@@ -365,6 +366,8 @@ export const SPRITE_IDS = Object.keys(heights) as readonly SpriteId[];
 // Keep optional form assets out of the eager base roster. Scale against
 // the corresponding troop, including aliases used by squad deployments.
 const variantHeight: Record<Variant, number> = {
+  "barbarian-barrel-roll": heights.barbarians!,
+  "barbarian-barrel-off": heights.barbarians!,
   "mega-minion-warp": heights["mega-minion"]!,
   "giant-hurl": heights.giant!,
   "valkyrie-whirlwind": heights.valkyrie!,
@@ -382,6 +385,8 @@ for (const id of Object.keys(variantHeight) as Variant[])
   heights[`hero-${id}`] = variantHeight[id];
 
 export function heroSprite(e: Entity): HeroSprite | undefined {
+  if (e.rerollStart !== undefined) return "hero-barbarian-barrel-roll";
+  if (e.rerolled) return "hero-barbarian-barrel-off";
   if (e.warpLeg) return "hero-mega-minion-warp";
   if (e.cadetLanding) return "hero-balloon-drop";
   if (e.hurlStart !== undefined) return "hero-giant-hurl";
@@ -1048,7 +1053,10 @@ export class SpriteLibrary {
     const reacting = dummy && e.decoyHitAt !== undefined && time - e.decoyHitAt < 1;
     const spinning = e.spinTicks !== undefined;
     const throwing = e.hurlStart !== undefined;
-    if (e.warpLeg) {
+    if (e.rerollStart !== undefined) {
+      kindIdx = time-e.rerollStart < heroStats.reroll.SpawnDelay/1000 ? 0 : 1;
+      kind = kindIdx === 0 ? "idle" : "run";
+    } else if (e.warpLeg) {
       kindIdx = e.warpLeg === "back" ? 2 : time - e.warpStarted! < 0.1 ? 0 : 1;
       kind = kindIdx === 2 ? "attack" : kindIdx === 1 ? "run" : "idle";
     } else if (spinning || throwing) {
@@ -1103,7 +1111,7 @@ export class SpriteLibrary {
       sprite.cachedClip = clip;
       sprite.cachedClipKey = clipKey;
     }
-    const elapsed = e.warpLeg ? time - e.warpStarted! : throwing ? time - e.hurlStart! : spinning ? e.spinTicks! / 30 : deploying ? deployTime - e.deploy : reacting ? time - e.decoyHitAt! : casting ? time - e.siege!.start :
+    const elapsed = e.rerollStart !== undefined ? time-e.rerollStart-(kindIdx ? heroStats.reroll.SpawnDelay/1000 : 0) : e.warpLeg ? time - e.warpStarted! : throwing ? time - e.hurlStart! : spinning ? e.spinTicks! / 30 : deploying ? deployTime - e.deploy : reacting ? time - e.decoyHitAt! : casting ? time - e.siege!.start :
       kindIdx === 6
         ? e.dash!.elapsed
         : kindIdx === 5

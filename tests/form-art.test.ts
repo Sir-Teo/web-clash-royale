@@ -97,7 +97,7 @@ it("streams only the equipped Hero family and selects the summoned and ability b
     }
     b.players.blue.elixir = 10;
     expect(b.activateAbility("blue",hero).ok).toBe(true);
-    for (let i = 0; i < (hero==="balloon" ? 100 : 40); i++) {
+    for (let i = 0; i < (hero==="balloon" || hero==="barbarian-barrel" ? 100 : 40); i++) {
       b.step();
       collect();
     }

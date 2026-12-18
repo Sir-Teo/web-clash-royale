@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { waitForOpening } from "./battle-ready";
 
-for (const hero of ["ice-golem","valkyrie","electro-wizard","giant","ice-wizard","balloon","mega-minion"]) {
+for (const hero of ["ice-golem","valkyrie","electro-wizard","giant","ice-wizard","balloon","mega-minion","barbarian-barrel"]) {
   test(`${hero} shows its active Hero effect and returns to normal`, async ({page})=>{
     await page.addInitScript((hero)=>{
       localStorage.setItem("browser-royale.profile.v1",JSON.stringify({
@@ -23,7 +23,11 @@ for (const hero of ["ice-golem","valkyrie","electro-wizard","giant","ice-wizard"
       await expect(page.locator(".warp-marker[data-mark=target]")).toBeVisible();
     }
     await button.click();
-    if(hero==="mega-minion") {
+    if(hero==="barbarian-barrel") {
+      const atlas=()=>page.evaluate(()=>(window as any).__arena.state.matchArt.heroUnits[0]?.atlas);
+      await expect.poll(atlas,{intervals:[80]}).toBe("hero-barbarian-barrel-roll-0.webp");
+      await expect.poll(atlas,{intervals:[80]}).toBe("hero-barbarian-barrel-off-0.webp");
+    } else if(hero==="mega-minion") {
       const origin=page.locator(".warp-marker[data-mark=origin]");
       await expect(origin).toBeVisible();
       await origin.evaluate(img=>(img as HTMLImageElement).decode());

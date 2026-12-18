@@ -68,7 +68,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -205,6 +205,8 @@ export interface Entity extends Point {
   cubeCheckAt?: number;
   taunt?: number;
   tauntUntil?: number;
+  rerollStart?: number;
+  rerolled?: true;
   warpSearchAt?: number;
   warpTarget?: number;
   warpLeg?: "out" | "back";
@@ -473,6 +475,7 @@ export interface AreaEffect extends Point {
   /** Rules 83 retain independent Poison clocks per source. */
   stackingPoison?: true;
   nativeTornado?: true;
+  rider?: number;
   heroBarrel?: true;
   vortexOwner?: number;
   /** Ice Golem fields before rules 76 retain their original slow and expiry. */
@@ -1789,6 +1792,17 @@ export class Battle {
         break;
       }
       case "barbarian-barrel":
+        if (this.rulesVersion >= REROLL_RULES) {
+          const {reroll,rerollHeal,rerollShot,barrel} = heroStats;
+          a.hp += Math.floor((a.maxHp-a.hp)*rerollHeal.DefaultValue/100);
+          a.rerollStart = now;
+          a.target = null;
+          resetMovement(a);
+          const duration = reroll.SpawnDelay/1000 + rerollShot.ProjectileRange/1000 * 60/barrel.Speed;
+          this.areas.push({id:this.nextId++,card:id,team:a.team,x:a.x,y:a.y,rider:a.id,
+            radius:barrel.ProjectileRadius/1000,duration,remaining:duration});
+          break;
+        }
         this.areas.push({id:this.nextId++, card:id, team:a.team, x:a.x,y:a.y,
           radius:this.cards[id].radius!, duration:durations[id],remaining:durations[id]});
         a.hp = 0; this.markStepEntityDead(a);
@@ -2953,7 +2967,7 @@ export class Battle {
       }
       if (!hasBuffed && (entity.rage || entity.slow || entity.heal || entity.poison))
         hasBuffed = true;
-      const alive = entity.hp > 0 && !entity.banner;
+      const alive = entity.hp > 0 && !entity.banner && entity.rerollStart === undefined;
       if (entity.hp <= 0) hasDeaths = true;
       const flags =
         (entity.air ? 1 : 0) | (kind === "tower" ? 2 : 0) | (alive ? 0 : 4);
@@ -3338,19 +3352,28 @@ export class Battle {
   readonly #poisonLevels: boolean[] = [];
   private extraSpellTick(area: AreaEffect, id: ExtraSpell) {
     const age = area.duration - area.remaining;
+    const rider = area.rider === undefined ? undefined : this.findEntity(area.rider);
+    if (area.rider !== undefined && (!rider || age + 1e-8 < heroStats.reroll.SpawnDelay/1000)) return;
     const index = area.spawnIndex ?? 0;
-    const at = this.rulesVersion >= INTERACTION_RULES && index === 0 &&
+    const at = rider ? age : this.rulesVersion >= INTERACTION_RULES && index === 0 &&
       id === "royal-delivery" ? area.duration : pulses[id][index];
     if (at === undefined || age + 1e-8 < at) return;
     area.spawnIndex = index + 1;
     const card = this.cards[id];
     const barrel = id === "barbarian-barrel";
-    const y = area.y + (barrel ? (area.team === "blue" ? -4.5 : 4.5) * at : 0);
+    const direction = area.team === "blue" ? -1 : 1;
+    const y = rider ? clamp(area.y + direction * (heroStats.reroll.OffsetY/1000 +
+      (area.remaining ? (age - heroStats.reroll.SpawnDelay/1000)*heroStats.barrel.Speed/60 :
+          heroStats.rerollShot.ProjectileRange/1000)),0.8,31.2) :
+      area.y + (barrel ? direction * 4.5 * at : 0);
+    if (rider) rider.y = y;
     const point = { x: area.x, y };
     const targets = this.entities.filter(e => e.team !== area.team && e.hp > 0 &&
       (!e.air || card.hitsAir) && !e.dash && (!this.isHidden(e) || id === "earthquake") &&
       !area.struck?.includes(e.id) &&
-      distLe(e.x, e.y, area.x, y, area.radius + e.radius));
+      (rider ? ((e.x-area.x)/(area.radius+e.radius))**2 +
+        ((e.y-y)/(heroStats.barrel.ProjectileRadiusY/1000+e.radius))**2 <= 1 :
+        distLe(e.x, e.y, area.x, y, area.radius + e.radius)));
     if (id === "vines") {
       targets.sort((a, b) => b.hp - a.hp || a.id - b.id);
       targets.splice(1);
@@ -3358,6 +3381,7 @@ export class Battle {
     for (const e of targets) {
       const tower = e.kind === "tower";
       let damage = card.damage;
+      if (rider && tower) damage = Math.floor(damage * (100+heroStats.rerollShot.CrownTowerDamagePercent)/100);
       if (barrel || id === "vines") (area.struck ??= []).push(e.id);
       if (id === "earthquake") damage = tower ? 48 : e.kind === "building" ? 286 : damage;
       if (id === "void") {
@@ -3390,10 +3414,22 @@ export class Battle {
         if (e.kind === "troop") this.knockback(e, point, 1.8);
       }
     }
+    if (rider) {
+      if (targets.length) this.emit("hit",area.team,area.x,y,id,card.damage);
+      if (!area.remaining) {
+        rider.rerollStart = undefined;
+        rider.rerolled = true;
+        rider.deploy = heroStats.reroll.DeployDuration/1000;
+        rider.target = null;
+        resetMovement(rider);
+      }
+      return;
+    }
     this.emit("hit", area.team, area.x, y, id, card.damage);
     if (id === "royal-delivery" || (barrel && index === pulses[id].length - 1)) {
       const body=this.scaledSpawn(id,barrel ? "barbarians" : "royal-recruits", area.team, area.x,
-        clamp(y, 0.8, 31.2), true, 0.25, { boosted: area.mirrorBoost });
+        clamp(y, 0.8, 31.2), true, area.heroBarrel && this.rulesVersion >= REROLL_RULES ?
+          heroStats.barrel.SpawnCharacterDeployTime/1000 : 0.25, { boosted: area.mirrorBoost });
       if (barrel && area.heroBarrel) body.hero="barbarian-barrel";
     }
   }
@@ -3459,7 +3495,7 @@ export class Battle {
             entity.hp <= 0 ||
             entity.team !== area.team ||
             entity.kind !== "troop" ||
-            entity.clone ||
+            entity.rerollStart !== undefined || entity.clone ||
             cloned.includes(entity.id) ||
             !distLt(entity.x, entity.y, area.x, area.y, area.radius + entity.radius)
           )
@@ -3992,7 +4028,7 @@ export class Battle {
     this.projectiles = this.projectiles.filter((p) => p.remaining > 0);
   }
   private validTarget(e: Entity, target: Entity) {
-    if (target.banner || target.hp <= 0 || target.team === e.team || (target.invisibleUntil ?? 0) > this.time) return false;
+    if (target.rerollStart !== undefined || target.banner || target.hp <= 0 || target.team === e.team || (target.invisibleUntil ?? 0) > this.time) return false;
     if ((!this.stepActive || this.stepHasBurrow) && this.isHidden(target))
       return false;
     if (e.card === "tower") return true;
@@ -4503,7 +4539,7 @@ export class Battle {
     }
   }
   private isHidden(e: Entity) {
-    return !!e.banner || (e.deploy <= 0 && e.burrow?.phase === "hidden");
+    return e.rerollStart !== undefined || !!e.banner || (e.deploy <= 0 && e.burrow?.phase === "hidden");
   }
   private outsideEnemyBounds(e: Entity, isBlue: boolean, reach: number) {
     return e.y + reach < (isBlue ? this.redIndex.minY : this.blueIndex.minY) ||
@@ -5248,7 +5284,7 @@ export class Battle {
         this.cancelAttack(e);
         continue;
       }
-      if (e.warpLeg) continue;
+      if (e.warpLeg || e.rerollStart !== undefined) continue;
       if (isBandit && e.dash) {
         if (e.nativeBanditTransitions && e.banditRecovery)
           advanceBanditRecovery(e.banditRecovery, STEP, hitSpeed, false, true);
@@ -6881,7 +6917,7 @@ export class Battle {
     const entities = this.entities;
     for (let i = 0; i < entities.length; i++) {
       const e = entities[i];
-      if (e.hp <= 0 || e.banner) continue;
+      if (e.hp <= 0 || e.banner || e.rerollStart !== undefined) continue;
       if (e.kind === "troop") {
         if (e.deploy > 0) continue;
         if (e.jumpGoal || e.hurlHeight !== undefined || e.warpLeg) continue;
@@ -7174,7 +7210,7 @@ export class Battle {
     this.hurt(target,amount,decay,bypassHidden,bypassDash,source);
   }
   private hurt(e: Entity, amount: number, decay = false, bypassHidden = false, bypassDash = false, source?:Entity|Projectile|string) {
-    if (e.banner || e.hp <= 0 || (!decay && ((!bypassHidden && this.isHidden(e)) || (!bypassDash && e.dash)))) return;
+    if (e.rerollStart !== undefined || e.banner || e.hp <= 0 || (!decay && ((!bypassHidden && this.isHidden(e)) || (!bypassDash && e.dash)))) return;
     if (!decay && (e.invincibleUntil??0)>this.time) return;
     if(!decay && amount>0 && e.veil) {
       e.veil=undefined;

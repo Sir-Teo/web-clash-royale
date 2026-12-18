@@ -23,6 +23,12 @@
     "remove": 450,
     "window": 5000
   },
+  "barrel": {
+    "ProjectileRadius": 1300,
+    "ProjectileRadiusY": 600,
+    "SpawnCharacterDeployTime": 1000,
+    "Speed": 200
+  },
   "breakfast": {
     "boosts": [
       1,
@@ -177,6 +183,18 @@
     "berserker": 150,
     "electro-wizard": 400,
     "ice-golem": 50
+  },
+  "reroll": {
+    "DeployDuration": 1000,
+    "OffsetY": -1000,
+    "SpawnDelay": 350
+  },
+  "rerollHeal": {
+    "DefaultValue": 50
+  },
+  "rerollShot": {
+    "CrownTowerDamagePercent": -50,
+    "ProjectileRange": 3000
   },
   "rhino": {
     "Damage": 70,

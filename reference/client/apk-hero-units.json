@@ -209,6 +209,33 @@
     "data": "4f9800a64fc908cee060168bee52c9449238243733ed0ec0db03d1cdd55ef471",
     "atlas": "7ef66e69e9a2aa385f85bc336396ef5235c09c4ae7fd84211fc7c85e88ecc8a0"
   },
+  "hero-barbarian-barrel-roll": {
+    "inputs": {
+      "sc3d/characters/hero/hero_barbarian_barrel/model/hero_barbarian_barrel_lod1_rig.glb": "139e74fa7636d1de1483a1500cb5fedb6d2d02e2a6b9390abd4108fa3f639cda",
+      "sc3d/characters/hero/hero_barbarian_barrel/animation/hero_barbarianbarrel_withbarrelon_ability.glb": "3c0ff752265e160c6a0cf8df2c359683db6179b435edcf5c5d049dc80257d55a",
+      "sc3d/characters/hero/hero_barbarian_barrel/animation/hero_barbarianbarrel_withbarrelon_roll.glb": "dce2ac2658f7936ae927961dc06a68af6fc1430879a73356466fa48fb23b5a55",
+      "sc3d/characters/hero/hero_barbarian_barrel/material/hero_barbarianbarrel_main_diff.sctx": "1955c0b86d15dadfe6004f6284e1d2d39d695fb5b75ab1571a96611c4b9937a7",
+      "sc3d/characters/hero/hero_barbarian_barrel/material/hero_barbarianbarrel_main_spec.sctx": "ca0e0e644e07b27c93e85eef35b8192fabfe4c6c25acdbb6ac73a7a91e4117ab",
+      "sc3d/shared/eyes/basic/texture/chr_hero_basic_eye_diff.sctx": "80e36cb0cc67262f8bf70506126305fc7b8169cfb395f57c5ce0b59e3a59f6b9",
+      "sc3d/shared/eyes/basic/texture/chr_basic_eye_spec.sctx": "ee9161c75f32a38c53eeaf2e5cfadc3990a1b8c418e3f900de212f738c2772e3"
+    },
+    "data": "5988287f27237c05946de283d207fcc1a96db15b08e3416d4cf80dd28df4388e",
+    "atlas": "2fafad7d93c1e42bfdd30298d2d31cc0e118a8d8cae713bbc414afa51305b9d6"
+  },
+  "hero-barbarian-barrel-off": {
+    "inputs": {
+      "sc3d/characters/hero/hero_barbarian_barrel/model/hero_barbarian_barrel_lod1_rig.glb": "139e74fa7636d1de1483a1500cb5fedb6d2d02e2a6b9390abd4108fa3f639cda",
+      "sc3d/characters/hero/hero_barbarian_barrel/animation/hero_barbarianbarrel_withbarreloff_idle.glb": "ae2f5a0d39e5992dcd1a4ee754abe92cf62948c7eb07dffb0d7749f36aa5a3cc",
+      "sc3d/characters/hero/hero_barbarian_barrel/animation/hero_barbarianbarrel_withbarreloff_walk.glb": "877129add45c0863d0734a73db40ae613e312f0cb4117082991127752ae8e9b3",
+      "sc3d/characters/hero/hero_barbarian_barrel/animation/hero_barbarianbarrel_withbarreloff_attack.glb": "99cb3cc098f430fca4748693e392378cbfda129d78315cb19f8bb1ca4f983c66",
+      "sc3d/characters/hero/hero_barbarian_barrel/material/hero_barbarianbarrel_main_diff.sctx": "1955c0b86d15dadfe6004f6284e1d2d39d695fb5b75ab1571a96611c4b9937a7",
+      "sc3d/characters/hero/hero_barbarian_barrel/material/hero_barbarianbarrel_main_spec.sctx": "ca0e0e644e07b27c93e85eef35b8192fabfe4c6c25acdbb6ac73a7a91e4117ab",
+      "sc3d/shared/eyes/basic/texture/chr_hero_basic_eye_diff.sctx": "80e36cb0cc67262f8bf70506126305fc7b8169cfb395f57c5ce0b59e3a59f6b9",
+      "sc3d/shared/eyes/basic/texture/chr_basic_eye_spec.sctx": "ee9161c75f32a38c53eeaf2e5cfadc3990a1b8c418e3f900de212f738c2772e3"
+    },
+    "data": "179aa7835071fd412c872f151fee258b877aa624bd0c6accfd21ec2b882fca57",
+    "atlas": "646a1670824868319e9e73e75a6465759dba9f5039d2667cf58bf032ec341c9e"
+  },
   "hero-mega-minion-warp": {
     "inputs": {
       "sc3d/characters/hero/hero_megaminion/model/hero_megaminion_lod1_rig.glb": "d9b33c95541c08cb64f0b5aefae4764cd155d07642ac4f9e8e892eda36536595",

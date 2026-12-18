@@ -715,3 +715,43 @@ for(const early of [true,false]) it("flies to the mark, boosts one attack and fl
   expect(actor.returnX).toBeUndefined();
   expect(actor.y).toBeCloseTo(y);
 });
+
+it("keeps the injured Barbarian, restores half the deficit and rolls once through ground targets",()=>{
+  const {b}=deploy("barbarian-barrel");
+  const step=(n:number)=>{for(let i=0;i<n;i++) b.step();};
+  step(25);
+  const hero=b.abilityActor("blue","barbarian-barrel")!;
+  const tower=b.entities.find(e=>e.team==="red" && e.kind==="tower")!;
+  hero.x=tower.x;
+  hero.y=tower.y+2;
+  const ground=b["spawn"]("knight","red",hero.x,hero.y-1,false,0);
+  const air=b["spawn"]("mega-minion","red",hero.x,hero.y-1,false,0);
+  for(const unit of b.entities) {
+    unit.speed=0;
+    unit.cooldown=100;
+  }
+  const y=hero.y;
+  b["hurt"](hero,301);
+  expect(b.activateAbility("blue","barbarian-barrel").ok).toBe(true);
+  step(3);
+  expect(hero.hp).toBe(hero.maxHp-151);
+  expect(b["validTarget"](ground,hero)).toBe(false);
+  b["hurt"](hero,9999);
+  expect(hero.hp).toBe(hero.maxHp-151);
+  b.areas.push({id:9999,card:"clone",team:"blue",x:hero.x,y,radius:3,duration:1,remaining:1});
+  step(10);
+  expect(hero.y).toBeGreaterThan(y);
+  expect(b.entities.some(e=>e.clone)).toBe(false);
+  step(27);
+  expect(hero.rerolled).toBe(true);
+  expect(hero.y).toBeCloseTo(y-2);
+  expect(hero.deploy).toBeGreaterThan(0.8);
+  expect(b.entities.filter(e=>e.card==="barbarians").map(e=>e.id)).toEqual([hero.id]);
+  expect(ground.maxHp-ground.hp).toBe(215);
+  expect(tower.maxHp-tower.hp).toBe(107);
+  expect(air.hp).toBe(air.maxHp);
+  step(32);
+  expect(b.abilityActor("blue","barbarian-barrel")).toBeUndefined();
+  b["hurt"](hero,50);
+  expect(hero.hp).toBe(hero.maxHp-201);
+});

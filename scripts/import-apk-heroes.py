@@ -11,6 +11,9 @@ from lib.apk import ROOT, require, run
 # Explicit fields avoid treating display tags, dummy characters or inactive
 # attack sequences as the combat values for an ability.
 combat = {
+    "reroll": ("ACTION.BarbLogHero_spawn_reroll", "OffsetY DeployDuration SpawnDelay"),
+    "rerollHeal": ("VARIABLE.BarbLog_hero_heal_percent", "DefaultValue"),
+    "rerollShot": ("EXT.BarbLogHeroProjectileReRolling", "ProjectileRange CrownTowerDamagePercent"),
     "surgeBuff": ("BUFF.ElectroWizardHero_Ability_Buff", "SpeedMultiplier CharacterCrownTowerDamagePercent"),
     "surgeTime": ("ACTION.ElectroWizardHero_Apply_Ability_Buff", "SpawnTime"),
     "whirlwind": ("AEO.ValkyrieHero_AEO", "Radius LifeDuration"),
@@ -117,6 +120,12 @@ def extract(pack):
         require((w,h) == (197,250), "Unexpected Hero card dimensions")
         files["public/assets/ui/cards/portrait-hero-"+key+".webp"] = face
         unit = read(path.replace("_spell.toml",".toml"))
+        if key == "barbarian-barrel":
+            require("(max_hp - hp) * BarbLog_hero_heal_percent / 100" in unit and
+                    "NO_CLONE, NO_ATTACK, UNTARGETABLE" in unit, "Review Rowdy Reroll")
+            base = read("csv_logic/characters/barblogprojectile.toml").split("[PROJECTILE.BarbLogProjectileRolling]")[1]
+            stats["barrel"] = {field:int(re.search(r"^ +"+field+"=(\d+)$",base,re.M)[1])
+                               for field in ("Speed","ProjectileRadius","ProjectileRadiusY","SpawnCharacterDeployTime")}
         if key == "mega-minion":
             require("Filter='default_targets_no_towers'" in unit and
                     "StrategyList=['RESOLVER_STRATEGY_LOWEST_MAX_HP','RESOLVER_STRATEGY_FURTHEST_TARGET']" in unit
@@ -240,7 +249,7 @@ def extract(pack):
         heroes[key] = dict(name=texts[fields["TID"]], description=texts[fields["TID_INFO"]],
                            cost=int(fields["ManaCost"]), cast=int(fields["CastTime"]),
                            trigger=int(fields["TriggerDelay"]), charges=int(fields["MaxCharges"]))
-    expected = combat.keys() | {"siegeAttack","breakfast","banner","magicArrow","stormSlow","spinStart","surge","refundMs","cube","warpMark"}
+    expected = combat.keys() | {"siegeAttack","breakfast","banner","magicArrow","stormSlow","spinStart","surge","refundMs","cube","warpMark","barrel"}
     require(stats.keys() == expected, "Missing Hero combat section: "+str(expected-stats.keys()))
     files["src/game/apk-hero-combat.json"] = json.dumps(stats, indent=2, sort_keys=True)+"\n"
     require(len(heroes)==18,"Hero spell count changed")
