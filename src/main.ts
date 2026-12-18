@@ -2,7 +2,7 @@ import { lessons, lessonOptions } from "./game/training";
 import {Draft,formats,type Format} from "./game/draft";
 import {deckLevels} from "./game/battle-levels";
 import {heroes, isHero, type Hero} from "./game/heroes";
-import {evo, evolutions, isEvolution} from "./game/evolutions";
+import {evo, evolutions, isEvolution, type Evolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
 import {objectives,objectiveName} from "./game/mastery";
 import {lessonRequirement,cosmetic,towerUpgradeInfo,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,milestones,upgradeInfo} from "./game/collection";
@@ -455,10 +455,19 @@ function cardPicture(id: CardId, version: number, alt: string) {
   if (nativeCards.hasPortrait(id)) return nativeCardArt;
   return `<img src="${cardArt(id, version)}" alt="${alt}" draggable="false"/>${nativeCardArt}`;
 }
-const cardHTML = (id: CardId, attrs = "", extra = "", version = CURRENT_RULES) => {
+type CardForm = "hero" | "evo" | "";
+function equippedForm(loadout: {hero?: Hero; evolution?: Evolution}, id: CardId): CardForm {
+  return loadout.hero === id ? "hero" : loadout.evolution === id ? "evo" : "";
+}
+function battleForm(id: CardId): CardForm {
+  if (screen === "replay" && replayData?.perspective === "red") return "";
+  if (battle.hero === id) return "hero";
+  return battle.evolution === id && (battle.players.blue.evolutionCharge ?? 0) >= evo.cycles[battle.evolution] ? "evo" : "";
+}
+const cardHTML = (id: CardId, attrs = "", extra = "", version = CURRENT_RULES, form: CardForm = "") => {
   const c = cardsForRules(version)[id];
   const costLabel = id === "mirror" ? "variable elixir cost" : `${c.cost} elixir`;
-  return `<button class="game-card ${c.rarity.toLowerCase()} ${extra}" data-native-card="${id}" data-card-version="${version}" data-card-variant="${extra.includes("hand-card") ? "hand" : "deck"}" ${attrs} aria-label="${c.name}, ${costLabel}"><span class="cost">${c.cost}</span>${cardPicture(id, version, c.name)}<span class="card-level">Level 11</span><span class="card-name">${c.name}</span></button>`;
+  return `<button class="game-card ${c.rarity.toLowerCase()} ${extra}" data-native-card="${id}" data-card-form="${form}" data-card-version="${version}" data-card-variant="${extra.includes("hand-card") ? "hand" : "deck"}" ${attrs} aria-label="${c.name}, ${form === "hero" ? "Hero, " : form ? "Evolution, " : ""}${costLabel}"><span class="cost">${c.cost}</span>${cardPicture(id, version, c.name)}<span class="card-level">Level 11</span><span class="card-name">${c.name}</span></button>`;
 };
 
 $("#app").innerHTML = `
@@ -1099,7 +1108,7 @@ function showHeroes() {
     ${(Object.keys(heroes) as Hero[]).sort((a,b)=>Number(profile.deck.includes(b))-Number(profile.deck.includes(a))).map(id=>{
       const h=heroes[id];
       return `<div class="upgrade-entry">
-        <img alt="" src="${cardArt(id)}">
+        <img alt="" src="${import.meta.env.BASE_URL}assets/ui/cards/portrait-hero-${id}.webp">
         <div><strong>${esc(CARD_MAP[id].name)} · ${h.cost} elixir</strong>
         <small>${esc(h.name)} · ${profile.deck.includes(id) ? "In deck" : "Outside deck"}</small>
         <small>${esc(h.description)}</small></div>
@@ -1502,11 +1511,11 @@ function refreshDeck() {
   });
   setText(tabs.querySelector("span")!, deckName);
   const preview = $("#deck-preview");
-  const deckKey = profile.deck.join(",");
+  const deckKey = [profile.hero, profile.evolution, ...profile.deck].join(",");
   if (preview.dataset.deckCards !== deckKey) {
     preview.dataset.deckCards = deckKey;
     preview.innerHTML = profile.deck
-      .map((id) => cardHTML(id, `data-card-info="${id}"`))
+      .map((id) => cardHTML(id, `data-card-info="${id}"`, "", CURRENT_RULES, equippedForm(profile,id)))
       .join("");
     preview
       .querySelectorAll<HTMLButtonElement>("[data-card-info]")
@@ -1514,6 +1523,7 @@ function refreshDeck() {
         e.onclick = () =>
           showCard(e.dataset.cardInfo as CardId, undefined, undefined, {
             opener: e,
+            form: equippedForm(profile,e.dataset.cardInfo as CardId),
           });
       });
     nativeCards.hydrate(preview);
@@ -1857,6 +1867,7 @@ let nextDrawReady = Infinity;
 let lastDrawTick = -1;
 let uiNextId: CardId | null = null;
 let uiNextCost: number | null | undefined = undefined;
+let uiNextForm: CardForm = "";
 let uiNextMirror: string | null = null;
 let lastKeyboardArenaMode = -1;
 interface HandSlotCache {
@@ -2013,11 +2024,13 @@ function updateBattleUI(force = false) {
   const cards = cardsForRules(battle.rulesVersion);
   const next = cards[p.queue[0]];
   const nextCost = battle.cardCost("blue", next.id);
+  const nextForm = battleForm(next.id);
   const nextMirror = next.id === "mirror" ? (p.lastPlayed ?? "") : "";
   if (
     force ||
     next.id !== uiNextId ||
     nextCost !== uiNextCost ||
+    nextForm !== uiNextForm ||
     nextMirror !== uiNextMirror
   ) {
     if (force || next.id !== uiNextId) {
@@ -2029,12 +2042,14 @@ function updateBattleUI(force = false) {
     if (force || nextCost !== uiNextCost) {
       setText(nextCardCostEl, nextCostStr);
     }
+    uiNextForm = nextForm;
     uiNextId = next.id;
     uiNextCost = nextCost;
     uiNextMirror = nextMirror;
     for (let i = 0; i < nextCardNativeEls.length; i++) {
       const e = nextCardNativeEls[i];
       setAttribute(e, "data-native-card", next.id);
+      setAttribute(e, "data-card-form", nextForm);
       setAttribute(e, "data-card-version", String(battle.rulesVersion));
       setAttribute(e, "data-card-cost", nextCostStr);
       setAttribute(e, "data-mirror-card", nextMirror);
@@ -2077,9 +2092,15 @@ function updateBattleUI(force = false) {
       changedArt |= 1 << i;
     }
     const e = slot.el;
-    const cycle = battle.evolution === id ? evo.cycles[battle.evolution] : 0;
+    const form = battleForm(id);
+    const formChanged = e.dataset.cardForm !== form;
+    if (formChanged) {
+      e.dataset.cardForm = form;
+      changedArt |= 1 << i;
+    }
+    const cycle = !(screen === "replay" && replayData?.perspective === "red") && battle.evolution === id ? evo.cycles[battle.evolution] : 0;
     const charge = p.evolutionCharge ?? 0;
-    const badge = battle.hero === id ? "★" : !cycle ? (battle.levels ? "Lv "+battle.battleLevel("blue",id) : "") : charge >= cycle ? "◆" : charge + "/" + cycle;
+    const badge = form === "hero" ? "★" : !cycle ? (battle.levels ? "Lv "+battle.battleLevel("blue",id) : "") : charge >= cycle ? "◆" : charge + "/" + cycle;
     if (badge) setAttribute(e, "data-cycle", badge);
     else if (e.hasAttribute("data-cycle")) e.removeAttribute("data-cycle");
     const cost = battle.cardCost("blue", id);
@@ -2091,6 +2112,7 @@ function updateBattleUI(force = false) {
     updateDrawClock(slot, i, drawTicks);
     if (
       force ||
+      formChanged ||
       drawingChanged ||
       slot.cost !== cost ||
       slot.mirror !== mirror ||
@@ -2108,7 +2130,7 @@ function updateBattleUI(force = false) {
       setAttribute(
         e,
         "aria-label",
-        `${screen === "replay" ? "Inspect " : ""}${cards[id].name}${battle.hero===id?", Hero":""}${cycle ? charge >= cycle ? ", Evolution ready" : ", Evolution " + badge : ""}, ${cost ?? "unknown"} elixir${id === "mirror" && p.lastPlayed ? `, repeats ${cards[p.lastPlayed].name}` : ""}${drawTicks ? ", drawing" : ""}`,
+        `${screen === "replay" ? "Inspect " : ""}${cards[id].name}${form==="hero"?", Hero":""}${cycle ? charge >= cycle ? ", Evolution ready" : ", Evolution " + badge : ""}, ${cost ?? "unknown"} elixir${id === "mirror" && p.lastPlayed ? `, repeats ${cards[p.lastPlayed].name}` : ""}${drawTicks ? ", drawing" : ""}`,
       );
       slot.cost = cost;
       slot.mirror = mirror;
@@ -2489,7 +2511,7 @@ function showBattleDeck(back: () => void, side: "yours" | "opponent" = "yours") 
   const title = opponent ? "Opponent practice deck" : "Your battle deck";
   modal(
     title,
-    `<p class="room-note">${practiceMatch ? "The starting cards captured for this practice." : "Your starting cards for this battle."} Inspecting them leaves the battle paused.</p>${practiceMatch ? `<label class="practice-choice" for="battle-inspect-side">Deck to inspect<span><select id="battle-inspect-side"><option value="yours" ${opponent ? "" : "selected"}>Your battle deck</option><option value="opponent" ${opponent ? "selected" : ""}>Opponent practice deck</option></select>${icon("chevron-down")}</span></label>` : ""}<section class="match-deck-panel" aria-label="${opponent ? "Opponent starting practice deck" : "Your starting battle deck"}"><div class="match-deck-heading"><h3>${esc(opponent ? opponentName : battlePlayerName)}</h3><span><i class="tiny-drop"></i> ${deckAverageCostLabel(deck)} average</span></div>${deckCompositionHTML(deck)}<div class="match-deck-grid">${deck.map((id, index) => cardHTML(id, `data-battle-card="${index}"`)).join("")}</div></section><div class="match-details-actions"><button class="text-button" id="battle-deck-code">${icon("copy")} Share deck code</button><button class="secondary-button" id="battle-deck-back">${icon("arrow-right")} Back to pause menu</button></div>`,
+    `<p class="room-note">${practiceMatch ? "The starting cards captured for this practice." : "Your starting cards for this battle."} Inspecting them leaves the battle paused.</p>${practiceMatch ? `<label class="practice-choice" for="battle-inspect-side">Deck to inspect<span><select id="battle-inspect-side"><option value="yours" ${opponent ? "" : "selected"}>Your battle deck</option><option value="opponent" ${opponent ? "selected" : ""}>Opponent practice deck</option></select>${icon("chevron-down")}</span></label>` : ""}<section class="match-deck-panel" aria-label="${opponent ? "Opponent starting practice deck" : "Your starting battle deck"}"><div class="match-deck-heading"><h3>${esc(opponent ? opponentName : battlePlayerName)}</h3><span><i class="tiny-drop"></i> ${deckAverageCostLabel(deck)} average</span></div>${deckCompositionHTML(deck)}<div class="match-deck-grid">${deck.map((id, index) => cardHTML(id, `data-battle-card="${index}"`, "", CURRENT_RULES, opponent ? "" : equippedForm(battle,id))).join("")}</div></section><div class="match-details-actions"><button class="text-button" id="battle-deck-code">${icon("copy")} Share deck code</button><button class="secondary-button" id="battle-deck-back">${icon("arrow-right")} Back to pause menu</button></div>`,
     "battle-deck",
   );
   $("#battle-deck-back").onclick = back;
@@ -2511,6 +2533,7 @@ function showBattleDeck(back: () => void, side: "yours" | "opponent" = "yours") 
           deck[Number(button.dataset.battleCard)],
           returnToModal(button),
           "Back to battle deck",
+          { form: opponent ? "" : equippedForm(battle, deck[Number(button.dataset.battleCard)]) },
         );
     });
 }
@@ -2869,6 +2892,7 @@ function showReplayCard(
   };
   showCard(id, back, backLabel, {
     version: replayData.version,
+    form: (side === "viewed") === (replayData.perspective !== "red") ? equippedForm(replayData,id) : "",
     afterRender: () => {
       const footer = document.querySelector<HTMLElement>(".card-detail-footer");
       if (!footer) throw new Error("Replay card details are missing their footer.");
@@ -2922,7 +2946,7 @@ function showReplayDecks(back: () => void) {
   };
   modal(
     "Replay starting decks",
-    `<p class="room-note">The starting cards for the side you are viewing and its opponent. Reading them keeps the replay paused. Badges count cards played so far.</p><div class="match-decks">${(["viewed", "opponent"] as const).map((side) => `<section class="match-deck-panel" data-replay-deck-side="${side}" aria-label="${side === "viewed" ? "Viewed side starting deck" : "Opponent starting deck"}"><div class="match-deck-heading"><div><h3>${esc(names[side])}</h3><p>${side === "viewed" ? "Viewed side" : "Opponent"}</p></div><span><i class="tiny-drop"></i> ${deckAverageCostLabel(decks[side], battle.rulesVersion)} average</span></div><p class="replay-deck-play-total">${usage[side].total} ${usage[side].total === 1 ? "card play" : "card plays"} so far</p>${deckCompositionHTML(decks[side])}<div class="match-deck-grid">${decks[side].map((id, index) => cardHTML(id, `data-replay-deck-card="${index}"`, "", battle.rulesVersion)).join("")}</div><button class="text-button match-deck-code" data-replay-deck-code="${side}">${icon("copy")} Share deck code</button></section>`).join("")}</div><button class="secondary-button" id="replay-decks-back">Back to settings</button>`,
+    `<p class="room-note">The starting cards for the side you are viewing and its opponent. Reading them keeps the replay paused. Badges count cards played so far.</p><div class="match-decks">${(["viewed", "opponent"] as const).map((side) => `<section class="match-deck-panel" data-replay-deck-side="${side}" aria-label="${side === "viewed" ? "Viewed side starting deck" : "Opponent starting deck"}"><div class="match-deck-heading"><div><h3>${esc(names[side])}</h3><p>${side === "viewed" ? "Viewed side" : "Opponent"}</p></div><span><i class="tiny-drop"></i> ${deckAverageCostLabel(decks[side], battle.rulesVersion)} average</span></div><p class="replay-deck-play-total">${usage[side].total} ${usage[side].total === 1 ? "card play" : "card plays"} so far</p>${deckCompositionHTML(decks[side])}<div class="match-deck-grid">${decks[side].map((id, index) => cardHTML(id, `data-replay-deck-card="${index}"`, "", battle.rulesVersion, (side === "viewed") === (replayData?.perspective !== "red") ? equippedForm(battle,id) : "")).join("")}</div><button class="text-button match-deck-code" data-replay-deck-code="${side}">${icon("copy")} Share deck code</button></section>`).join("")}</div><button class="secondary-button" id="replay-decks-back">Back to settings</button>`,
     "replay-decks",
     true,
   );
@@ -4056,11 +4080,13 @@ function showCard(
   backLabel = "Back to battle details",
   {
     version = CURRENT_RULES,
+    form = "",
     allowPracticeTrial = false,
     opener,
     afterRender,
   }: {
     version?: number;
+    form?: CardForm;
     allowPracticeTrial?: boolean;
     opener?: HTMLElement;
     afterRender?: () => void;
@@ -4071,7 +4097,11 @@ function showCard(
   ) => {
     const c = cardsForRules(version)[id];
     const details = resolveDetails(id, version);
-    const abilityInfo = isChampion(id)
+    const abilityInfo = form === "hero" && isHero(id)
+      ? `<div class="ability-info"><strong>${esc(heroes[id].name)}</strong><span>Hero · ${heroes[id].cost} elixir</span><p>${esc(heroes[id].description)}</p></div>`
+      : form === "evo" && isEvolution(id)
+      ? `<div class="ability-info"><strong>Evolution</strong><span>${evo.cycles[id]} cycle${evo.cycles[id] === 1 ? "" : "s"}</span><p>${esc(evo.descriptions[id])}</p></div>`
+      : isChampion(id)
       ? `<div class="ability-info"><strong>${esc(abilities[id].name)}</strong><span>${abilities[id].cost} elixir · ${abilityCharges(id) === 1 ? "1 use" : "2 uses"} per deployment</span><p>After deploying, tap the Champion portrait beside the battle controls to activate.</p></div>`
       : "";
     const action = back
@@ -4081,7 +4111,7 @@ function showCard(
         : "";
     modal(
       c.name,
-      `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-native-card="${id}" data-card-version="${version}" data-card-variant="deck">${cardPicture(id, version, c.name)}<span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${esc(c.description)}</p><span class="level-pill">${version < CURRENT_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span></div></div>${abilityInfo}<div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}</div>` : ""}`,
+      `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-native-card="${id}" data-card-form="${form}" data-card-version="${version}" data-card-variant="deck">${cardPicture(id, version, c.name)}<span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${esc(c.description)}</p><span class="level-pill">${version < CURRENT_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span></div></div>${abilityInfo}<div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}</div>` : ""}`,
       "card",
       false,
       opener,
@@ -4282,6 +4312,7 @@ function renderDeckBuilder(opener?: HTMLElement) {
         id,
         `data-edit-slot="${i}" aria-pressed="${editSlot === i}" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight" aria-describedby="deck-slot-${i}${storageAvailable ? "" : " deck-order-save"}"`,
         editSlot === i ? "selected" : "",
+        CURRENT_RULES, equippedForm(profile,id),
       ),
     )
     .join("");
@@ -4625,6 +4656,7 @@ function renderCollection() {
       if (editSlot < 0) {
         showCard(id, returnToModal(e, grid), "Back to collection", {
           allowPracticeTrial: true,
+          form: equippedForm(profile,id),
         });
         return;
       }
@@ -4666,6 +4698,7 @@ function renderCollection() {
           c.id,
           `data-collection="${c.id}" aria-describedby="builder-hint"`,
           profile.deck.includes(c.id) ? "in-deck" : "",
+          CURRENT_RULES, equippedForm(profile,c.id),
         ) +
         `<span class="collection-card-label">${c.name}${profile.deck.includes(c.id) ? " <b>IN DECK</b>" : ""}</span>`;
       rows.set(c.id, row);

@@ -225,7 +225,8 @@ export class NativeCards {
     const frame = clip === "reveal" ? revealFrame! : 0;
     const cards = cardsForRules(Number(element.dataset.cardVersion ?? CURRENT_RULES));
     const card = cards[id];
-    const artKey = card.portrait ?? id;
+    const form = element.dataset.cardForm;
+    const artKey = form ? `${form}-${id}` : card.portrait ?? id;
     const cost = element.dataset.cardCost ?? String(card.cost);
     const mirrorCard = element.dataset.mirrorCard as CardId | undefined;
     const reflectedArt = mirrorCard ? cards[mirrorCard]?.portrait ?? mirrorCard : "";
@@ -246,7 +247,11 @@ export class NativeCards {
     if (!data) {
       // Every frame uses the same frozen library except its portrait slot.
       const shapes: CardData["shapes"] = Object.create(this.data.shapes);
-      shapes[-1] = this.data.shapes[this.portraitShapes.get(artKey) ?? this.data.portraits[id].shape];
+      const base = this.data.shapes[this.portraitShapes.get(artKey) ?? this.data.portraits[id].shape];
+      shapes[-1] = form ? {
+        ...base,
+        polygons: base.polygons?.map(p => ({...p, file: `portrait-${artKey}.webp`})),
+      } : base;
       data = { ...this.data, shapes };
       this.portraits.set(artKey, data);
     }

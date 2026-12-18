@@ -25,14 +25,24 @@ test("Hero and Evolution pickers persist and allow one form per card", async ({
   await page.locator("#form-search").fill("Knight");
   await expect(page.locator("[data-evolution]:visible")).toHaveCount(2);
   await page.locator('[data-evolution="knight"]').click();
+  const deck = page.locator('#deck-preview [data-native-card="knight"]');
+  await expect(deck.locator('image[href$="portrait-evo-knight.webp"]')).toHaveCount(1);
   await page.locator("#hero-picker").click();
   await expect(page.locator("[data-hero]")).toHaveCount(18);
   const panel = page.getByRole("dialog");
+  const portraits = panel.locator('img[src*="/portrait-hero-"]');
+  await expect(portraits).toHaveCount(18);
+  await portraits.evaluateAll(images => Promise.all(images.map(image => (image as HTMLImageElement).decode())));
   expect(
     await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
   ).toBeLessThanOrEqual(1);
   await page.locator('[data-hero="knight"]').click();
   await page.reload();
+  await expect(deck.locator('image[href$="portrait-hero-knight.webp"]')).toHaveCount(1);
+  await deck.click();
+  await expect(page.locator('.detail-art image[href$="portrait-hero-knight.webp"]')).toHaveCount(1);
+  await expect(page.locator(".ability-info")).toContainText("Hero");
+  await page.locator(".close-modal").click();
   await page.locator("#open-road").click();
   await expect(page.locator("#hero-picker")).toContainText("Knight");
   await expect(page.locator("#evolution-picker")).toContainText("None");
@@ -62,6 +72,7 @@ test("a Hero fires from the match controls", async ({ page }) => {
   expect(hand).toContain("knight");
   const knight = page.locator('#hand [data-native-card="knight"]');
   await expect(knight).toHaveAttribute("data-cycle", "★");
+  await expect(knight.locator('image[href$="portrait-hero-knight.webp"]')).toHaveCount(1);
   await knight.click();
   const point = await page.evaluate(() =>
     (window as any).__arena.project(9, 22),
