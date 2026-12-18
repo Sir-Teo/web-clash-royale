@@ -121,6 +121,7 @@ export function continuedPracticeChoices(
           style: previous.style,
           deck: [...previous.deck],
           ...(previous.category ? { category: previous.category } : {}),
+          ...(previous.trialForms ? { trialForms: previous.trialForms } : {}),
         }
       : undefined,
   };

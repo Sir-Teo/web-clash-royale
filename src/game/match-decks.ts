@@ -10,6 +10,8 @@ export interface DeckSelection {
 }
 
 export interface PracticeSourceDeck {
+  /** Only the player selecting this temporary trial may use these forms. */
+  readonly trialForms?: Readonly<Pick<Profile, "hero" | "evolution">>;
   readonly name: string;
   readonly style: string;
   readonly deck: readonly CardId[];

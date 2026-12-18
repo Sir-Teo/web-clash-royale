@@ -466,6 +466,16 @@ type CardForm = "hero" | "evo" | "";
 function equippedForm(loadout: {hero?: Hero; evolution?: Evolution}, id: CardId): CardForm {
   return loadout.hero === id ? "hero" : loadout.evolution === id ? "evo" : "";
 }
+function trialForms(id: CardId, form: CardForm) {
+  return {
+    hero: form === "hero" && isHero(id) ? id : profile.hero === id ? undefined : profile.hero,
+    evolution: form === "evo" && isEvolution(id) ? id : profile.evolution === id ? undefined : profile.evolution,
+  };
+}
+function practiceForms(choice?: string, source?: PracticeSourceDeck) {
+  return choice === "previous" && source?.category === "Card trial" && source.trialForms
+    ? source.trialForms : profile;
+}
 function battleForm(id: CardId): CardForm {
   if (screen === "replay" && replayData?.perspective === "red") return "";
   if (battle.hero === id) return "hero";
@@ -474,10 +484,14 @@ function battleForm(id: CardId): CardForm {
 function rankedLevel(id: CardId) {
   return profile.useLevels ? deckLevels([id], profile.inventory?.levels ?? {})[id] : undefined;
 }
-const cardHTML = (id: CardId, attrs = "", extra = "", version = CURRENT_RULES, form: CardForm = "", level?: number) => {
+function cardLabel(id: CardId, version: number, form: CardForm, level?: number) {
   const c = cardsForRules(version)[id];
   const costLabel = id === "mirror" ? "variable elixir cost" : `${c.cost} elixir`;
-  return `<button class="game-card ${c.rarity.toLowerCase()} ${extra}" data-native-card="${id}" data-card-level="${level ?? 11}" data-card-form="${form}" data-card-version="${version}" data-card-variant="${extra.includes("hand-card") ? "hand" : "deck"}" ${attrs} aria-label="${c.name}, ${form === "hero" ? "Hero, " : form ? "Evolution, " : ""}${costLabel}${level ? ", level " + level : ""}"><span class="cost">${c.cost}</span>${cardPicture(id, version, c.name)}<span class="card-level">Level ${level ?? 11}</span><span class="card-name">${c.name}</span></button>`;
+  return `${c.name}, ${form === "hero" ? "Hero, " : form ? "Evolution, " : ""}${costLabel}${level ? ", level " + level : ""}`;
+}
+const cardHTML = (id: CardId, attrs = "", extra = "", version = CURRENT_RULES, form: CardForm = "", level?: number) => {
+  const c = cardsForRules(version)[id];
+  return `<button class="game-card ${c.rarity.toLowerCase()} ${extra}" data-native-card="${id}" data-card-level="${level ?? 11}" data-card-form="${form}" data-card-version="${version}" data-card-variant="${extra.includes("hand-card") ? "hand" : "deck"}" ${attrs} aria-label="${cardLabel(id, version, form, level)}"><span class="cost">${c.cost}</span>${cardPicture(id, version, c.name)}<span class="card-level">Level ${level ?? 11}</span><span class="card-name">${c.name}</span></button>`;
 };
 
 function lobbyIcon(key: "shop" | "cards" | "battle" | "upgrades" | "history" | "gold" | "gems") {
@@ -1800,6 +1814,7 @@ function refreshDeck() {
         e.onclick = () =>
           showCard(e.dataset.cardInfo as CardId, undefined, undefined, {
             opener: e,
+            allowPracticeTrial: isHero(e.dataset.cardInfo) || isEvolution(e.dataset.cardInfo),
             form: equippedForm(profile,e.dataset.cardInfo as CardId),
             level: rankedLevel(e.dataset.cardInfo as CardId),
           });
@@ -2080,6 +2095,8 @@ function startBattle(
     ? undefined
     : (practiceMatch ??
       soloOpponent(seed, mode, previousSoloOpponent(profile.history)));
+  const selection = practiceMatch?.selection;
+  const forms = practiceForms(selection?.playerChoice, selection?.previousDeck);
   battle = new Battle(lesson ? { ...lessonOptions(lesson, profile.inventory?.levels), showPayments: true } : {
     collectorSkin: !online && profile.inventory?.equipped?.skin === "1057" ? true : undefined,
     battlefield: online ? undefined : (practiceMatch?.mode ?? mode) === "training"
@@ -2088,10 +2105,10 @@ function startBattle(
     showPayments: true,
     levels: !online && !practiceMatch && mode !== "training" && profile.useLevels
       ? deckLevels(profile.deck,profile.inventory?.levels??{}) : undefined,
-    hero: online || practiceMatch?.format || practiceMatch?.openingSeed !== undefined ? undefined : profile.hero,
-    evolution: !online && !practiceMatch?.format && practiceMatch?.openingSeed === undefined && profile.evolution &&
-      (practiceMatch || mode === "training" || (profile.inventory?.shards[profile.evolution] ?? 0) >= 6)
-      ? profile.evolution : undefined,
+    hero: online || practiceMatch?.format || practiceMatch?.openingSeed !== undefined ? undefined : forms.hero,
+    evolution: !online && !practiceMatch?.format && practiceMatch?.openingSeed === undefined && forms.evolution &&
+      (practiceMatch || mode === "training" || (profile.inventory?.shards[forms.evolution] ?? 0) >= 6)
+      ? forms.evolution : undefined,
     opponentTower: online || practiceMatch?.format || practiceMatch?.openingSeed !== undefined ? undefined : profile.inventory?.opponentTower,
     towerLevel: !online && !practiceMatch && mode!=="training" && profile.useLevels
       ? towerUpgradeInfo(profile.inventory??emptyInventory(),profile.towerTroop??"princess").level : undefined,
@@ -4164,9 +4181,11 @@ function showPracticeOpponents() {
         : "";
     })
     .join("");
+  const playerForms = () => practiceForms(playerChoice.value, practicePreviousDeck);
   const cardStrip = (side: "yours" | "opponent", deck: readonly CardId[]) =>
     deck
-      .map((id, index) => cardHTML(id, `data-practice-card="${side}-${index}"`))
+      .map((id, index) => cardHTML(id, `data-practice-card="${side}-${index}"`, "", CURRENT_RULES,
+        side === "yours" ? equippedForm(playerForms(), id) : ""))
       .join("");
   const average = (deck: readonly CardId[]) =>
     `${deckAverageCostLabel(deck)} average`;
@@ -4302,6 +4321,7 @@ function showPracticeOpponents() {
         card.dataset.nativeCard as CardId,
         returnToModal(card),
         "Back to practice decks",
+        { form: card.dataset.cardForm as CardForm },
       );
       return;
     }
@@ -4326,11 +4346,13 @@ function showPracticeOpponents() {
     const choice = choices.find((entry) => entry.value === value);
     if (!choice || choice === playerChoice) return;
     const previousDeck = playerChoice.deck;
+    const previousForms = playerForms();
     playerChoice = choice;
     practiceDeckChoice = value;
     if (playerSelect.value !== value) playerSelect.value = value;
     setText(playerPreview.querySelector(".match-deck-heading p")!, choice.name);
     if (
+      previousForms.hero === playerForms().hero && previousForms.evolution === playerForms().evolution &&
       choice.deck.length === previousDeck.length &&
       choice.deck.every((id, index) => id === previousDeck[index])
     )
@@ -4434,6 +4456,43 @@ function recordedCardHTML(replay: Replay, side: "yours" | "viewed" | "opponent",
   return cardHTML(id, `${attrs} data-recorded-side="${side}"`, "", version, form, level);
 }
 
+function formName(form: CardForm) {
+  return form === "hero" ? "Hero" : form === "evo" ? "Evolution" : "Base";
+}
+function formPreview(id: CardId, preview: CardForm, notice: string) {
+  const equipped = equippedForm(profile, id);
+  const options: CardForm[] = [""];
+  if (isHero(id)) options.push("hero");
+  if (isEvolution(id)) options.push("evo");
+  if (options.length === 1) return "";
+  const changes = preview !== equipped;
+  const replaces = preview === "hero" ? profile.hero : preview === "evo" ? profile.evolution : undefined;
+  const notes: string[] = [];
+  if (changes && replaces && replaces !== id)
+    notes.push(`Replaces ${CARD_MAP[replaces].name} as your ${formName(preview)}.`);
+  if (changes && equipped && preview) notes.push(`Removes this card’s ${formName(equipped)}.`);
+  if (preview === "evo") {
+    const shards = profile.inventory?.shards[id] ?? 0;
+    notes.push(shards >= 6 ? "Ranked unlocked." : `${shards}/6 shards · Training and open practice only.`);
+  }
+  if (preview && !profile.deck.includes(id)) notes.push("Outside your active deck.");
+  const label = preview ? "Equip " + formName(preview) : "Remove " + formName(equipped);
+  return `<section class="form-preview">
+    <div role="group" aria-label="Preview card form">${options.map(option => {
+      const title = formName(option);
+      const src = option ? `${import.meta.env.BASE_URL}assets/ui/cards/portrait-${option}-${id}.webp` : cardArt(id);
+      return `<button id="preview-${option || "base"}" data-preview-form="${option}" aria-pressed="${preview === option}" aria-label="${title}${equipped === option ? ", equipped" : ""}">
+        <img src="${src}" alt="">${title}${equipped === option ? icon("check") : ""}</button>`;
+    }).join("")}</div>
+    ${notes.length ? `<small id="form-notes">${esc(notes.join(" "))}</small>` : ""}
+    <div class="form-actions">
+      <button class="secondary-button" id="try-card-practice" aria-label="Try ${esc(CARD_MAP[id].name)} in practice">Try in practice</button>
+      ${changes ? `<button class="primary-button" id="equip-preview"${notes.length ? ' aria-describedby="form-notes"' : ""}>${label}</button>` : ""}
+    </div>
+    ${notice ? `<small role="status">${esc(notice)}</small>` : ""}
+  </section>`;
+}
+
 function showCard(
   id: CardId,
   back?: () => void,
@@ -4454,6 +4513,7 @@ function showCard(
     afterRender?: () => void;
   } = {},
 ) {
+  let notice = "";
   const renderCardModal = (
     resolveDetails: typeof import("./ui/card-details").cardDetails,
   ) => {
@@ -4469,6 +4529,7 @@ function showCard(
       : isChampion(id)
       ? `<div class="ability-info"><strong>${abilityIcon(id)}${esc(abilities[id].name)}</strong><span>${abilities[id].cost} elixir · ${abilityCharges(id) === 1 ? "1 use" : "2 uses"} per deployment</span><p>${esc(abilities[id].description)}</p></div>`
       : "";
+    const picker = allowPracticeTrial && screen === "lobby" ? formPreview(id, form, notice) : "";
     const canUse = allowPracticeTrial && screen === "lobby" && !profile.deck.includes(id);
     const action = back
       ? `<button class="secondary-button" id="card-back">${icon("arrow-left")} ${esc(backLabel)}</button>`
@@ -4477,13 +4538,44 @@ function showCard(
         : "";
     modal(
       c.name,
-      `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-card-level="${level ?? 11}" data-native-card="${id}" data-card-form="${form}" data-card-version="${version}" data-card-variant="deck">${cardPicture(id, version, c.name)}<span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${esc(c.description)}</p>${level ? "" : `<span class="level-pill">${version < CURRENT_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span>`}</div></div>${levelStats}${level ? `<div class="level-pill">${version === CURRENT_RULES ? "TOURNAMENT" : "ARCHIVED ARENA"} STATS · LEVEL 11</div>` : ""}${abilityInfo}<div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}${canUse ? '<button class="primary-button" id="use-card">Use card</button>' : ""}</div>` : ""}`,
+      `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-card-level="${level ?? 11}" data-native-card="${id}" data-card-form="${form}" data-card-version="${version}" data-card-variant="deck">${cardPicture(id, version, c.name)}<span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${esc(c.description)}</p>${level ? "" : `<span class="level-pill">${version < CURRENT_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span>`}</div></div>${picker}${levelStats}${level ? `<div class="level-pill">${version === CURRENT_RULES ? "TOURNAMENT" : "ARCHIVED ARENA"} STATS · LEVEL 11</div>` : ""}${abilityInfo}<div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && !picker && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}${canUse ? '<button class="primary-button" id="use-card">Use card</button>' : ""}</div>` : ""}`,
       "card",
       false,
       opener,
     );
+    if (picker) {
+      const redraw = (selected: CardForm, message = "") => {
+        form = selected;
+        notice = message;
+        level = rankedLevel(id);
+        renderCardModal(resolveDetails);
+        const button = $("#preview-" + (form || "base"));
+        button.focus({ preventScroll: true });
+        button.scrollIntoView({ block: "nearest" });
+      };
+      for (const button of document.querySelectorAll<HTMLButtonElement>("[data-preview-form]")) {
+        const value = button.dataset.previewForm as CardForm;
+        if (value !== form) button.onclick = () => redraw(value);
+      }
+      const apply = document.getElementById("equip-preview");
+      if (apply) apply.onclick = () => {
+        if (screen !== "lobby" || !apply.isConnected) return;
+        const before = [profile.hero, profile.evolution];
+        if (!prepareDeckEdit()) return;
+        if (before[0] !== profile.hero || before[1] !== profile.evolution) {
+          redraw(form, "Forms changed in another tab. Review your selection.");
+          return;
+        }
+        const action: InventoryAction = form === "hero" && isHero(id)
+          ? { type: "hero", id }
+          : form === "evo" && isEvolution(id)
+            ? { type: "evolution", id }
+            : { type: profile.hero === id ? "hero" : "evolution" };
+        redraw(form, spend(action));
+      };
+    }
     const trial = document.querySelector<HTMLElement>("#try-card-practice");
-    if (trial) trial.onclick = () => showCardTrial(id, trial);
+    if (trial) trial.onclick = () => showCardTrial(id, trial, form);
     const use = document.getElementById("use-card");
     if (use) use.onclick = () => chooseReplacement(id, use);
     if (back) $("#card-back").onclick = back;
@@ -4497,12 +4589,13 @@ function showCard(
     renderCardModal(cardDetails);
   });
 }
-function showCardTrial(id: CardId, opener: HTMLElement) {
+function showCardTrial(id: CardId, opener: HTMLElement, form: CardForm) {
   if (screen !== "lobby") return;
   const card = CARD_MAP[id];
   const deck = [...profile.deck];
   const source = (cards: CardId[]): PracticeSourceDeck => ({
-    name: `${card.name} trial`,
+    name: `${card.name} trial${form === "hero" ? " · Hero" : form === "evo" ? " · Evolution" : ""}`,
+    trialForms: trialForms(id, form),
     style: "Card trial",
     category: "Card trial",
     deck: cards,
@@ -5037,6 +5130,21 @@ function showDeckCodes(back: () => void, state: Partial<DeckCodeView> = {}) {
     };
   }
 }
+// The detached builder keeps filtered-out rows too. Update only changed portraits.
+function syncBuilderForms(grid: HTMLElement) {
+  const update = (card: HTMLElement) => {
+    const id = card.dataset.nativeCard as CardId;
+    const form = equippedForm(profile, id);
+    if (card.dataset.cardForm === form) return;
+    card.dataset.cardForm = form;
+    card.setAttribute("aria-label", cardLabel(id, CURRENT_RULES, form, rankedLevel(id)));
+    nativeCards.draw(card);
+  };
+  for (const row of collectionRows.get(grid)?.values() ?? [])
+    update(row.firstElementChild as HTMLElement);
+  grid.closest(".modal")?.querySelectorAll<HTMLElement>("[data-edit-slot]").forEach(update);
+}
+
 function chooseReplacement(id: CardId, opener: HTMLElement) {
   const back = returnToModal(opener);
   const card = CARD_MAP[id];
@@ -5099,7 +5207,12 @@ function renderCollection() {
       if (!e || !grid.contains(e)) return;
       const id = e.dataset.collection as CardId;
       if (editSlot < 0) {
-        showCard(id, returnToModal(e, grid), "Back to collection", {
+        const restore = returnToModal(e, grid);
+        const { hero, evolution } = profile;
+        showCard(id, () => {
+          if (hero !== profile.hero || evolution !== profile.evolution) syncBuilderForms(grid);
+          restore();
+        }, "Back to collection", {
           allowPracticeTrial: true,
           level: rankedLevel(id),
           form: equippedForm(profile,id),
