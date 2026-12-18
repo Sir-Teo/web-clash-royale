@@ -20,6 +20,11 @@ clips = {
     "battle": "icon_menu_battle",
     "upgrades": "icon_mastery",
     "history": "icon_menu_royaltv",
+    "log-frame": "item_battle_log/item_bg",
+    "log-score": "item_battle_log/score_strip",
+    "log-swords": "item_battle_log/battle_type_icon",
+    "log-replay": "item_battle_log/watch_button",
+    "log-action": "item_battle_log/share_button",
     "gold": "icon_gold",
     "trophy": "UI_icon_trophy",
     "crown": "icon_crowns",
@@ -107,8 +112,10 @@ def extract(pack):
           import sharp from 'sharp';
           import { readFileSync } from 'node:fs';
           const image = sharp(readFileSync(0));
-          if (process.argv[1] === "upgrade-button") image.trim();
-          process.stdout.write(await image.resize(process.argv[1] === "close-44" ? 44 : 144).webp({quality: 95}).toBuffer());
+          const key = process.argv[1];
+          if (key === "upgrade-button" || key.startsWith("log-")) image.trim();
+          const widths = {"close-44": 44, "log-frame": 512, "log-score": 288, "log-action": 288, "log-replay": 288};
+          process.stdout.write(await image.resize(widths[key] ?? 144).webp({quality: 95}).toBuffer());
         """, key], cwd=ROOT, input=png, capture_output=True, check=True).stdout
         asset = "mode-elixir" if key in ("mode-double", "mode-triple", "mode-seven") else key
         path = "public/assets/ui/lobby/" + asset + ".webp"

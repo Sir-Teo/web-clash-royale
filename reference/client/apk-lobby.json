@@ -105,6 +105,55 @@
     ],
     "sha256": "cd4ce25495c16b08985ebf7822647cd24858539145a2856d802d4edcf609aa30"
   },
+  "log-frame": {
+    "library": "sc/ui.sc",
+    "clip": "item_battle_log/item_bg",
+    "sheets": [
+      1,
+      2,
+      3
+    ],
+    "sha256": "16eec2644f1b271f3fba8e3cd0f745fbfc3c35d558d67002ec200a206cedcf34"
+  },
+  "log-score": {
+    "library": "sc/ui.sc",
+    "clip": "item_battle_log/score_strip",
+    "sheets": [
+      2,
+      3,
+      4
+    ],
+    "sha256": "b09bf0cdb3294653139a5e4c7772358c7d9ccbf4a3c79645a876fd5466db6d10"
+  },
+  "log-swords": {
+    "library": "sc/ui.sc",
+    "clip": "item_battle_log/battle_type_icon",
+    "sheets": [
+      4
+    ],
+    "sha256": "4b38dc544ccd39d14be48b2de165bf859a4b878475a574f2506ef405e5951720"
+  },
+  "log-replay": {
+    "library": "sc/ui.sc",
+    "clip": "item_battle_log/watch_button",
+    "sheets": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "sha256": "52a392790c7182719d3d90a34a4d5d85892fbd36e66a3fa70b981d7f1865be04"
+  },
+  "log-action": {
+    "library": "sc/ui.sc",
+    "clip": "item_battle_log/share_button",
+    "sheets": [
+      1,
+      3,
+      5
+    ],
+    "sha256": "d17fb33dea315868dedd1e9cd0262dcbaa4015fd5916bed25103fc9bdbfe32e6"
+  },
   "gold": {
     "library": "sc/ui.sc",
     "clip": "icon_gold",
