@@ -1,6 +1,7 @@
+import { isHero, type Hero } from "./heroes";
 import { isEvolution, type Evolution } from "./evolutions";
 import { isTowerTroop, type TowerTroop } from "./tower-troops";
-import { EVOLUTION_RULES, SUPPORT_RULES } from "./match-pacing";
+import { HERO_RULES, EVOLUTION_RULES, SUPPORT_RULES } from "./match-pacing";
 import {
   type Inventory,
   validInventory,
@@ -52,6 +53,7 @@ export interface RecordEntry {
 }
 export interface Profile {
   inventory?: Inventory;
+  hero?: Hero;
   evolution?: Evolution;
   towerTroop?: TowerTroop;
   version: 1;
@@ -81,6 +83,7 @@ export const HISTORY_LIMIT = 10;
 const base = (): Profile => ({
   version: 1,
   inventory: undefined,
+  hero: undefined,
   evolution: undefined,
   towerTroop: undefined,
   name: "Sir Teo",
@@ -199,6 +202,7 @@ export function validRecordEntry(value: unknown): value is RecordEntry {
     Number.isInteger(r.replay?.version) &&
     r.replay.version >= 1 &&
     r.replay.version <= CURRENT_RULES &&
+    (r.replay.hero === undefined || (r.replay.version >= HERO_RULES && isHero(r.replay.hero) && r.replay.hero !== r.replay.evolution)) &&
     (r.replay.evolution === undefined ||
       (r.replay.version >= EVOLUTION_RULES && isEvolution(r.replay.evolution))) &&
     (r.replay.towerTroop === undefined ||
@@ -232,7 +236,7 @@ export function validRecordEntry(value: unknown): value is RecordEntry {
         (r.replay.version >= ROSTER_RULES ||
           !EXTRA_CARDS.some((c) => c === a.card)) &&
         (a.ability === undefined ||
-          (a.ability === true && isChampion(a.card))) &&
+          (a.ability === true && (isChampion(a.card) || (a.team === "blue" && r.replay.hero === a.card)))) &&
         Number.isFinite(a.x) &&
         Number.isFinite(a.y),
     )
@@ -350,6 +354,10 @@ function decodeProfile(value: unknown, recover = false): Profile | null {
       saved.chestCursor < cycleLength
     )
       p.chestCursor = saved.chestCursor;
+    else if (!recover) return null;
+  }
+  if (saved.hero !== undefined) {
+    if (isHero(saved.hero) && saved.hero !== saved.evolution) p.hero = saved.hero;
     else if (!recover) return null;
   }
   if (saved.evolution !== undefined) {
@@ -593,6 +601,7 @@ export function openChest(p: Profile, index: number) {
 }
 
 export type InventoryAction =
+  | { type: "hero"; id?: Hero }
   | { type: "evolution"; id?: Evolution }
   | { type: "tower"; id: TowerTroop }
   | { type: "claim"; at: number; choice: string }
@@ -607,7 +616,13 @@ export function updateInventory(p: Profile, action: InventoryAction) {
     inventory: p.inventory ? structuredClone(p.inventory) : undefined,
   };
   let receipt: string | null = null;
-  if (action.type === "evolution") {
+  if (action.type === "hero") {
+    if (action.id !== undefined && !isHero(action.id)) return null;
+    next.hero = action.id;
+    if (next.evolution === action.id) next.evolution = undefined;
+    receipt = action.id ? "Hero equipped" : "Hero removed";
+  } else if (action.type === "evolution") {
+    if (next.hero === action.id) next.hero = undefined;
     if (action.id !== undefined && !isEvolution(action.id)) return null;
     next.evolution = action.id;
     receipt = action.id ? "Evolution selected" : "Evolution removed";

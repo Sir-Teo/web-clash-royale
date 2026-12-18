@@ -1,0 +1,146 @@
+{
+  "balloon": {
+    "name": "Coffin Cadets",
+    "description": "A Skeletrooper soars to the nearest enemy on the ground, dealing landing damage",
+    "cost": 2,
+    "cast": 0,
+    "trigger": 0,
+    "charges": 1
+  },
+  "barbarian-barrel": {
+    "name": "Rowdy Reroll",
+    "description": "Barrels down the lane a second time for maximum impact",
+    "cost": 1,
+    "cast": 950,
+    "trigger": 50,
+    "charges": 1
+  },
+  "berserker": {
+    "name": "Savage Survival",
+    "description": "Goes berserk and becomes unbeatable for a few seconds, unleashing her inner beast",
+    "cost": 3,
+    "cast": 1450,
+    "trigger": 100,
+    "charges": 1
+  },
+  "bowler": {
+    "name": "Stone Swish",
+    "description": "Plants his feet and throws boulders with increased range",
+    "cost": 2,
+    "cast": 2500,
+    "trigger": 200,
+    "charges": 1
+  },
+  "dark-prince": {
+    "name": "Destructive Dismount",
+    "description": "Dismounts doing damage, attacking on foot while Rhino charges buildings",
+    "cost": 3,
+    "cast": 2000,
+    "trigger": 50,
+    "charges": 1
+  },
+  "electro-wizard": {
+    "name": "Surging Strikes",
+    "description": "A surge of energy stuns nearby enemies with twin beams of shocking power",
+    "cost": 2,
+    "cast": 450,
+    "trigger": 250,
+    "charges": 1
+  },
+  "magic-archer": {
+    "name": "Triple Threat",
+    "description": "Summons a decoy while darting back and fires a triple shot on his next attack",
+    "cost": 2,
+    "cast": 950,
+    "trigger": 250,
+    "charges": 1
+  },
+  "giant": {
+    "name": "Heroic Hurl",
+    "description": "Throws the highest-hitpoint enemy troop in reach across the Arena",
+    "cost": 2,
+    "cast": 0,
+    "trigger": 0,
+    "charges": 1
+  },
+  "goblins": {
+    "name": "Banner Brigade",
+    "description": "The last Goblin standing drops a banner that calls in reinforcements",
+    "cost": 1,
+    "cast": 500,
+    "trigger": 500,
+    "charges": 1
+  },
+  "ice-golem": {
+    "name": "Snowstorm",
+    "description": "Conjures a blizzard that damages and slows enemies",
+    "cost": 2,
+    "cast": 0,
+    "trigger": 0,
+    "charges": 1
+  },
+  "ice-wizard": {
+    "name": "Frosty Fella",
+    "description": "Spawns a snowman & freezes nearby enemies who can only be released upon its defeat",
+    "cost": 2,
+    "cast": 0,
+    "trigger": 0,
+    "charges": 1
+  },
+  "knight": {
+    "name": "Triumphant Taunt",
+    "description": "Gains a shield and taunts nearby enemies, forcing them to attack him",
+    "cost": 2,
+    "cast": 1200,
+    "trigger": 150,
+    "charges": 1
+  },
+  "mega-minion": {
+    "name": "Wounding Warp",
+    "description": "Warps to the lowest-hitpoint enemy & deals damage before darting back",
+    "cost": 2,
+    "cast": 250,
+    "trigger": 200,
+    "charges": 1
+  },
+  "mini-pekka": {
+    "name": "Breakfast Boost",
+    "description": "Eats pancakes to level up. The longer you wait, the more pancakes he cooks!",
+    "cost": 1,
+    "cast": 950,
+    "trigger": 200,
+    "charges": 1
+  },
+  "musketeer": {
+    "name": "Trusty Turret",
+    "description": "Spawns a short-range auto-turret in front of Musketeer",
+    "cost": 3,
+    "cast": 950,
+    "trigger": 200,
+    "charges": 1
+  },
+  "tombstone": {
+    "name": "Regal Revival",
+    "description": "Tomb Queen rises from the earth, spawning Skeletons and targeting buildings",
+    "cost": 5,
+    "cast": 0,
+    "trigger": 0,
+    "charges": 1
+  },
+  "valkyrie": {
+    "name": "Wild Whirlwind",
+    "description": "Whirls her way to nearby enemies, spinning and slicing, but still taking damage",
+    "cost": 3,
+    "cast": 0,
+    "trigger": 0,
+    "charges": 1
+  },
+  "wizard": {
+    "name": "Fiery Flight",
+    "description": "Launches into the air and throws fearsome fire tornadoes",
+    "cost": 1,
+    "cast": 950,
+    "trigger": 200,
+    "charges": 1
+  }
+}

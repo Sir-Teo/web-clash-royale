@@ -1,3 +1,4 @@
+import {heroes, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
 import {emptyInventory,milestoneLabel,milestones,upgradeInfo} from "./game/collection";
@@ -943,6 +944,7 @@ function showRoad(receipt = "", offset = 0) {
     ${receipt ? `<p class="road-receipt" role="status">${esc(receipt)}</p>` : ""}
     ${bag.bank ? `<button class="primary-button" id="bank-claim" ${profile.gold >= goldCap ? "disabled" : ""}>Collect ${fmt(bag.bank)} banked gold</button><small>Includes mastery rewards and overflow. Wallet limit ${fmt(goldCap)}.</small>` : ""}
     <button class="secondary-button" id="open-inventory">Card upgrades &amp; inventory</button>
+    <button class="secondary-button" id="hero-picker">Hero · ${profile.hero ? CARD_MAP[profile.hero].name : "None"}</button>
     <button class="secondary-button" id="evolution-picker">Evolution · ${profile.evolution ? CARD_MAP[profile.evolution].name : "None"}</button>
     <button class="secondary-button" id="tower-picker">Tower troop · ${towers[profile.towerTroop??"princess"].name}</button>
     ${
@@ -981,6 +983,7 @@ function showRoad(receipt = "", offset = 0) {
   );
   $("#road-done").onclick = closeModal;
   $("#open-inventory").onclick = () => showInventory();
+  $("#hero-picker").onclick = showHeroes;
   $("#evolution-picker").onclick = showEvolutions;
   $("#tower-picker").onclick = showTowers;
   if (bag.bank)
@@ -1005,6 +1008,28 @@ function showRoad(receipt = "", offset = 0) {
         $(".road-details ul").scrollIntoView({ block: "center" });
       };
   }
+}
+
+function showHeroes() {
+  modal("Heroes", `<section class="road-details">
+    <p>Equip one Hero and include its base card in your solo deck. Tap the ability beside the battle controls after deployment. A card can have only one form. Daily and friendly battles use base cards.</p>
+    ${(Object.keys(heroes) as Hero[]).sort((a,b)=>Number(profile.deck.includes(b))-Number(profile.deck.includes(a))).map(id=>{
+      const h=heroes[id];
+      return `<div class="upgrade-entry">
+        <img alt="" src="${cardArt(id)}">
+        <div><strong>${esc(CARD_MAP[id].name)} · ${h.cost} elixir</strong>
+        <small>${esc(h.name)} · ${profile.deck.includes(id) ? "In deck" : "Outside deck"}</small>
+        <small>${esc(h.description)}</small></div>
+        <button class="${profile.hero===id?"secondary-button":"primary-button"}" data-hero="${id}">${profile.hero===id?"Remove":"Equip "+esc(CARD_MAP[id].name)}</button></div>`;
+    }).join("")}
+    <button class="secondary-button" id="hero-back">Trophy Road</button>
+  </section>`, "heroes", false, wallet);
+  $("#hero-back").onclick=()=>showRoad();
+  for(const button of document.querySelectorAll<HTMLButtonElement>("[data-hero]"))
+    button.onclick=()=>{
+      const id=button.dataset.hero;
+      if(isHero(id)) showRoad(spend({type:"hero",id:id===profile.hero?undefined:id}));
+    };
 }
 
 function showEvolutions() {
@@ -1501,6 +1526,7 @@ function startBattle(
       soloOpponent(seed, mode, previousSoloOpponent(profile.history)));
   battle = new Battle({
     showPayments: true,
+    hero: online || practiceMatch?.openingSeed !== undefined ? undefined : profile.hero,
     evolution: !online && practiceMatch?.openingSeed === undefined && profile.evolution &&
       (practiceMatch || mode === "training" || (profile.inventory?.shards[profile.evolution] ?? 0) >= 6)
       ? profile.evolution : undefined,
@@ -1684,15 +1710,17 @@ const abilityBar = $("#champion-abilities");
 function updateAbilities() {
   const ready = new Set<string>();
   if (screen === "battle" && !battle.winner) for (const unit of battle.entities) {
-    const id = unit.card;
-    if (unit.team !== "blue" || !isChampion(id) || unit.hp <= 0 || unit.clone ||
-        (unit.abilityUses ?? 0) >= abilityCharges(id) || ready.has(id)) continue;
+    const id = unit.hero ?? unit.card;
+    if (unit.team !== "blue" || unit.hp <= 0 || unit.clone || ready.has(id) ||
+        !(isChampion(id) || (unit.hero && isHero(id))) ||
+        (unit.abilityUses ?? 0) >= (isHero(id) ? heroes[id].charges : abilityCharges(id))) continue;
+    const definition = isHero(id) ? heroes[id] : abilities[id];
     ready.add(id);
     let button = abilityBar.querySelector<HTMLButtonElement>(`[data-ability="${id}"]`);
     if (!button) {
       button = document.createElement("button");
       button.dataset.ability = id;
-      const { name, cost } = abilities[id];
+      const { name, cost } = definition;
       button.innerHTML = `<img src="${cardArt(id)}" alt="" draggable="false"><span>${esc(name)}</span><b>${cost}</b>`;
       button.title = `${CARD_MAP[id].name} — ${name}, ${cost} elixir`;
       button.setAttribute("aria-label", button.title);
@@ -1707,7 +1735,7 @@ function updateAbilities() {
       abilityBar.append(button);
     }
     button.disabled = paused || !battle.abilityActor("blue", id) ||
-      battle.players.blue.elixir < abilities[id].cost;
+      battle.players.blue.elixir < definition.cost;
   }
   for (const button of abilityBar.querySelectorAll<HTMLButtonElement>("button"))
     if (!ready.has(button.dataset.ability!)) button.remove();
@@ -1791,7 +1819,7 @@ function updateBattleUI(force = false) {
     const e = slot.el;
     const cycle = battle.evolution === id ? evo.cycles[battle.evolution] : 0;
     const charge = p.evolutionCharge ?? 0;
-    const badge = !cycle ? "" : charge >= cycle ? "◆" : charge + "/" + cycle;
+    const badge = battle.hero === id ? "★" : !cycle ? "" : charge >= cycle ? "◆" : charge + "/" + cycle;
     if (badge) setAttribute(e, "data-cycle", badge);
     else if (e.hasAttribute("data-cycle")) e.removeAttribute("data-cycle");
     const cost = battle.cardCost("blue", id);
@@ -1820,7 +1848,7 @@ function updateBattleUI(force = false) {
       setAttribute(
         e,
         "aria-label",
-        `${screen === "replay" ? "Inspect " : ""}${cards[id].name}${cycle ? charge >= cycle ? ", Evolution ready" : ", Evolution " + badge : ""}, ${cost ?? "unknown"} elixir${id === "mirror" && p.lastPlayed ? `, repeats ${cards[p.lastPlayed].name}` : ""}${drawTicks ? ", drawing" : ""}`,
+        `${screen === "replay" ? "Inspect " : ""}${cards[id].name}${battle.hero===id?", Hero":""}${cycle ? charge >= cycle ? ", Evolution ready" : ", Evolution " + badge : ""}, ${cost ?? "unknown"} elixir${id === "mirror" && p.lastPlayed ? `, repeats ${cards[p.lastPlayed].name}` : ""}${drawTicks ? ", drawing" : ""}`,
       );
       slot.cost = cost;
       slot.mirror = mirror;
