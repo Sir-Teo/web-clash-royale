@@ -68,7 +68,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES, FIELD_RULES, TUNNEL_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES, FIELD_RULES, TUNNEL_RULES, OPPONENT_EVOLUTION_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -537,6 +537,7 @@ export interface Replay {
   levels?: DeckLevels;
   hero?: Hero;
   evolution?: Evolution;
+  opponentEvolution?: Evolution;
   towerTroop?: TowerTroop;
   perspective?: Team;
   rulesFamily?: "origin";
@@ -577,6 +578,7 @@ export interface EngineOptions {
   levels?: DeckLevels;
   hero?: Hero;
   evolution?: Evolution;
+  opponentEvolution?: Evolution;
   towerTroop?: TowerTroop;
   seed?: number;
   mode?: Mode;
@@ -1160,6 +1162,7 @@ export class Battle {
   private readonly averageLevel: number;
   readonly hero?: Hero;
   readonly evolution?: Evolution;
+  readonly opponentEvolution?: Evolution;
   readonly towerTroop?: TowerTroop;
   readonly collectorSkin?: true;
   readonly lesson?: number;
@@ -1313,6 +1316,11 @@ export class Battle {
       throw new Error("Card unavailable in this replay version.");
     if (!validDeck(this.deck) || !validDeck(this.enemyDeck))
       throw new Error("A deck must contain eight unique valid cards.");
+    const opponentForm = r ? r.opponentEvolution : options.opponentEvolution;
+    if (opponentForm !== undefined && (this.rulesVersion < OPPONENT_EVOLUTION_RULES ||
+        !isEvolution(opponentForm) || !this.enemyDeck.includes(opponentForm)))
+      throw new Error("Unavailable opponent Evolution.");
+    this.opponentEvolution = opponentForm;
     const levels = r ? r.levels : options.levels;
     const opponentTower=r?r.opponentTower:options.opponentTower;
     const towerLevel=r?r.towerLevel:options.towerLevel;
@@ -2440,9 +2448,10 @@ export class Battle {
     if (teamTroops > 160)
       return { ok: false, reason: "Too many troops on the field." };
     let evolved = false;
-    if (team === "blue" && this.evolution && this.evolution === played) {
+    const evolution = team === "blue" ? this.evolution : this.opponentEvolution;
+    if (evolution && evolution === played) {
       const charge = p.evolutionCharge ?? 0;
-      evolved = charge >= evo.cycles[this.evolution];
+      evolved = charge >= evo.cycles[evolution];
       p.evolutionCharge = evolved ? 0 : charge + 1;
       if (played === "mirror" && !isEvolution(id)) evolved=false;
     }
@@ -5146,9 +5155,10 @@ export class Battle {
         break;
       case "musketeer": {
         if((e.shots??0)>=3) break;
+        const forward = e.team === "blue" ? -1 : 1;
         const v=this.entities.filter(v=>v.hp>0 && v.team!==e.team && v.kind!=="tower" &&
-          Math.abs(v.x-e.x)<1.1+v.radius && v.y<e.y-e.range && !this.isHidden(v))
-          .sort((a,b)=>b.y-a.y)[0];
+          Math.abs(v.x-e.x)<1.1+v.radius && forward*v.y>forward*e.y+e.range && !this.isHidden(v))
+          .sort((a,b)=>forward*(a.y-b.y))[0];
         if(v) {
           this.releaseProjectileAttack(e,v,v,Math.floor(e.damage*1.8));
           e.shots=(e.shots??0)+1;
@@ -5169,7 +5179,7 @@ export class Battle {
       }
       case "cannon":
         for(const offset of [-3,0,3]) for(const lane of [4,9,14])
-          this.evolutionHit(e.team,{x:lane,y:clamp(e.y-5+offset,1,31)},"cannon",160,2,
+          this.evolutionHit(e.team,{x:lane,y:clamp(e.y+(e.team==="blue" ? -5+offset : 5-offset),1,31)},"cannon",160,2,
             0.2+lane/24+offset/20,{knockback:1,air:false});
         e.formAt=Infinity;
         break;
@@ -7692,6 +7702,7 @@ export class Battle {
       ...(this.levels ? {levels:{...this.levels}} : {}),
       ...(this.hero ? {hero:this.hero} : {}),
       ...(this.evolution ? {evolution:this.evolution} : {}),
+      ...(this.opponentEvolution ? {opponentEvolution:this.opponentEvolution} : {}),
       ...(this.collectorSkin && { collectorSkin: true as const }),
       ...(this.lesson && { lesson:this.lesson }),
       ...(this.battlefield !== undefined && { battlefield: this.battlefield }),

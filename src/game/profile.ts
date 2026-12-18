@@ -4,7 +4,7 @@ import {validTowerLevel,validLevels} from "./battle-levels";
 import { isHero, type Hero } from "./heroes";
 import { firstForms, isEvolution, type Evolution } from "./evolutions";
 import { isTowerTroop, type TowerTroop } from "./tower-troops";
-import { TOWER_LEVEL_RULES, LEVEL_RULES, FORM_RULES, HERO_RULES, EVOLUTION_RULES, SUPPORT_RULES } from "./match-pacing";
+import { OPPONENT_EVOLUTION_RULES, TOWER_LEVEL_RULES, LEVEL_RULES, FORM_RULES, HERO_RULES, EVOLUTION_RULES, SUPPORT_RULES } from "./match-pacing";
 import {
   type Inventory, type MasteryChange,
   validInventory,
@@ -254,6 +254,9 @@ export function validRecordEntry(value: unknown): value is RecordEntry {
       matchTimeline(r.replay.mode, r.replay.pacing, r.replay.version).endTick &&
     validDeck(r.replay.deck) &&
     validDeck(r.replay.enemyDeck) &&
+    (r.replay.opponentEvolution === undefined ||
+      (r.replay.version >= OPPONENT_EVOLUTION_RULES && isEvolution(r.replay.opponentEvolution) &&
+        r.replay.enemyDeck.includes(r.replay.opponentEvolution))) &&
     (r.replay.version >= ROSTER_RULES ||
       ![...r.replay.deck, ...r.replay.enemyDeck].some((id) =>
         EXTRA_CARDS.some((c) => c === id),

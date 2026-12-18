@@ -499,10 +499,15 @@ function practiceForms(choice?: string, source?: PracticeSourceDeck) {
   return choice === "previous" && source?.category === "Card trial" && source.trialForms
     ? source.trialForms : profile;
 }
+// Replay hands are projected onto blue, but loadouts keep their original sides.
+function viewedEvolution() {
+  return screen === "replay" && replayData?.perspective === "red"
+    ? battle.opponentEvolution : battle.evolution;
+}
 function battleForm(id: CardId): CardForm {
-  if (screen === "replay" && replayData?.perspective === "red") return "";
-  if (battle.hero === id) return "hero";
-  return battle.evolution === id && (battle.players.blue.evolutionCharge ?? 0) >= evo.cycles[battle.evolution] ? "evo" : "";
+  if (battle.hero === id && !(screen === "replay" && replayData?.perspective === "red")) return "hero";
+  const form = viewedEvolution();
+  return form === id && (battle.players.blue.evolutionCharge ?? 0) >= evo.cycles[form] ? "evo" : "";
 }
 function rankedLevel(id: CardId) {
   return profile.useLevels ? deckLevels([id], profile.inventory?.levels ?? {})[id] : undefined;
@@ -3497,7 +3502,8 @@ function updateBattleUI(force = false) {
       updateFormPortrait(e, id, form, battle.rulesVersion);
       changedArt |= 1 << i;
     }
-    const cycle = !(screen === "replay" && replayData?.perspective === "red") && battle.evolution === id ? evo.cycles[battle.evolution] : 0;
+    const evolution = viewedEvolution();
+    const cycle = evolution === id ? evo.cycles[evolution] : 0;
     const charge = p.evolutionCharge ?? 0;
     const badge = form === "hero" ? "★" : !cycle ? (battle.levels ? "Lv "+battle.battleLevel(screen === "replay" && replayData?.perspective === "red" ? "red" : "blue", id) : "") : charge >= cycle ? "◆" : charge + "/" + cycle;
     if (badge) setAttribute(e, "data-cycle", badge);
@@ -3976,7 +3982,7 @@ function showBattleDeck(back: () => void) {
     if (!panel) {
       const cards = deck.map(id => ({
         id,
-        form: opponent ? "" as const : equippedForm(battle, id),
+        form: equippedForm(opponent ? {evolution: battle.opponentEvolution} : battle, id),
         level: battle.levels?.[id],
       }));
       panel = document.createElement("section");

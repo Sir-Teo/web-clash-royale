@@ -55,7 +55,8 @@ export function recordedCard(replay: RecordEntry["replay"], side: "yours" | "vie
   const levels = replay.levels;
   const level = replay.lesson && !blue ? 1 : !levels ? undefined : blue ? levels[id] :
     Math.round(replay.deck.reduce((sum, card) => sum + levels[card]!, 0) / replay.deck.length);
-  const form = !blue ? "" : replay.hero === id ? "hero" : replay.evolution === id ? "evo" : "";
+  const evolution = blue ? replay.evolution : replay.opponentEvolution;
+  const form = blue && replay.hero === id ? "hero" : evolution === id ? "evo" : "";
   return { version: replay.version, level, form } as const;
 }
 
