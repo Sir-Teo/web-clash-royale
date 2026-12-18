@@ -167,6 +167,7 @@ def animation(data, width, height, card, still=None, sequence=False, teams=None)
             return records[key][1], [sample(tick) for tick in range(len(records[key][2]))]
         return sample(0)
 
+    exports = {name:key for key,(name,_,_) in records.items() if name}
     used = set()
     for key, (name, fps, timeline) in records.items():
         match = re.fullmatch(r"(?:healspirit|furnace_rework)_(red_)?(idle|run|attack|proyectile)1_([1-9])", name)
@@ -210,6 +211,11 @@ def animation(data, width, height, card, still=None, sequence=False, teams=None)
         clips[clip] = {"source": name, "fps": fps, "frames": sequence}
         for tick in range(start, length):
             parts_in_frame = tuple(expand(key, tick))
+            if card == "tower-chef":
+                lower = exports[name.replace("Chef_top", "Chef_bot")]
+                parts_in_frame = tuple(expand(lower,tick)) + parts_in_frame
+            if card == "tower-cannoneer":
+                parts_in_frame += tuple(expand(exports["Cannoneer_Bottom"],tick))
             # The two one-shot effects end in empty hold frames. End their
             # lifetime at the last visible frame and avoid blank geometry.
             if not parts_in_frame and clip in ("melee-hit", "ranged-hit"):

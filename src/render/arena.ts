@@ -591,7 +591,7 @@ export class Arena {
         else if (
           !e.king &&
           !v.archer &&
-          this.sprites.assets.has("tower-princess")
+          this.sprites.assets.has(`tower-${e.towerTroop ?? "princess"}`)
         )
           shouldReplace = true;
       } else if (e.kind === "building") {
@@ -1425,6 +1425,8 @@ export class Arena {
     this.streamLobby = scope === "lobby" && !this.preloadAll;
     this.art = this.streamLobby ? new MatchArt(battle.rulesVersion)
       : MatchArt.forBattle(battle, this.preloadAll && scope === "lobby" ? "roster" : scope);
+    if (this.streamLobby && battle.towerTroop)
+      this.art.sprites.add(`tower-${battle.towerTroop}`);
     if (this.towersReady) void this.ensureEffects();
     this.trimInactiveArt();
     this.loadMatchArt();
@@ -1456,6 +1458,11 @@ export class Arena {
       reduced: this.reducedMotionValue,
       pixelsPerUnit: this.width / (this.camera.right - this.camera.left) / 30,
     };
+  }
+  get nativeTowerOccupants() {
+    return [...this.units.values()].flatMap(v =>
+      v.building?.princess && v.archer ? [v.archer.asset.data.textures[0].file] : [],
+    );
   }
   get nativeTowerPrincesses() {
     const asset = this.sprites.assets.get("tower-princess");
@@ -2075,7 +2082,7 @@ export class Arena {
             object = model.group;
           }
         }
-        if (e.kind === "tower" && e.towerTroop) {
+        if (e.kind === "tower" && e.towerTroop && !this.sprites.assets.has(`tower-${e.towerTroop}`)) {
           const avatar=this.portraitBody(e,"tower-"+e.towerTroop);
           avatar.position.y=buildingSprite?.princess?.height??1.6;
           avatar.material.transparent=true;
@@ -2085,7 +2092,7 @@ export class Arena {
           object.add(avatar);
         } else if (e.kind === "tower" && !e.king) {
           const archer =
-            this.sprites.make("tower-princess") ?? this.sprites.make("archers");
+            this.sprites.make(`tower-${e.towerTroop ?? "princess"}`) ?? this.sprites.make("archers");
           if (archer) {
             towerArcher = archer;
             archer.mesh.position.set(0, 1.6, -0.15);
@@ -2093,7 +2100,7 @@ export class Arena {
               // Preserve screen placement in the tower's billboard plane, with
               // the character between the native base and front battlements,
               // mounted as a sibling so batching the base never hides the archer.
-              archer.mesh.position.set(0, buildingSprite.princess.height, 0);
+              archer.mesh.position.set(0, e.towerTroop === "duchess" ? 2.6 : buildingSprite.princess.height, 0);
               archer.mesh.position.applyQuaternion(
                 this.scratchQuat.copy(this.camera.quaternion).invert(),
               );
@@ -3177,7 +3184,7 @@ export class Arena {
         v.labelX = e.x;
         v.labelY = e.y;
         v.labelNative = native;
-        const p = this.screen(e.x, e.y, native && e.team === "blue" ? 0.25 : 4);
+        const p = this.screen(e.x, e.y, native && e.team === "blue" ? 0.25 : e.towerTroop ? 5.8 : 4);
         const y = native ? Math.min(this.height - 48, Math.max(18, p.y)) : p.y;
         const transform = `translate(${p.x}px,${y}px) translate(-50%,-50%)`;
         if (v.labelTransform !== transform) {

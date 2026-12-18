@@ -258,5 +258,20 @@
     "source": "chr_merge_maiden",
     "metadata": "236727cbc17daf484edcc0ede97f8a700bf376a8602e5fdfd51d36913c74172f",
     "atlas": "fb5f22c7701b03fea5f2ea19ff2bcf3b7cc6a60807ca2a6b375fca67cbfcc67d"
+  },
+  "tower-cannoneer": {
+    "source": "chr_cannoneer_troop",
+    "metadata": "e92e597903efba10572e6205deeb33f2df7094d10be5c2a0ce4992c9f7b46cdd",
+    "atlas": "19abb7ab19ef301ef4bfdb2dd9b5c39c26562f585cef8271694b34b536bad068"
+  },
+  "tower-duchess": {
+    "source": "chr_knives_thrower_troop",
+    "metadata": "fffc7f0a731a41b37c752d603047e5c8ac8cf19825199dc90ec3d6b63cd49d93",
+    "atlas": "c2b4e3eb601fb23b11d0853c996332f0a1321aa854b78d5e39002ce87b138874"
+  },
+  "tower-chef": {
+    "source": "chr_royal_chef",
+    "metadata": "d6f46e29b877536221aa286c29d00d289b6d72867e83a9d90e91a6cbcd53a404",
+    "atlas": "d4f0eb3490a98409db7bacc29db246ce7f9dc0c1ce702ce05df808fe8bc248fb"
   }
 }

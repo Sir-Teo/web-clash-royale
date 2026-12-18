@@ -6559,6 +6559,7 @@ Object.defineProperty(window, "__arena", {
         placement: arena.placementState,
         loadedAnimations: arena.loadedAnimations,
         spriteGeometry: arena.spriteGeometryCache,
+        nativeTowerOccupants: arena.nativeTowerOccupants,
         nativeTowerPrincesses: arena.nativeTowerPrincesses,
         nativePrincessTowers: arena.nativePrincessTowers,
         nativeBombTowerBombers: arena.nativeBombTowerBombers,

@@ -163,10 +163,10 @@ describe("bundled game artwork", () => {
         readFileSync(`public/assets/animations/${canonical}`),
       ), `${file} must remain byte-identical to ${canonical}`).toBe(true);
     const expanded=json("reference/client/apk-unit-sources.json");
-    expect(Object.keys(expanded)).toHaveLength(52);
+    expect(Object.keys(expanded)).toHaveLength(55);
     const rigs=json("reference/client/apk-rigs.json");
     expect(Object.keys(rigs).sort()).toEqual(["barbarian-king","minion-giant","ronin"]);
-    expect(manifest.files.length).toBe(107);
+    expect(manifest.files.length).toBe(110);
     const conversions = new Map([
       ["heal", ["spirit", "heal-spirit"]],
       ["furnace", ["furnace", "furnace-rework"]],
@@ -239,6 +239,15 @@ describe("bundled game artwork", () => {
       if (stationary[file.id]) {
         for (const team of ["blue","red"])
           expect(data.clips[`${team}-idle-1`].frames).toHaveLength(stationary[file.id]);
+      }
+      if (["tower-cannoneer","tower-chef","tower-duchess"].includes(file.id)) {
+        expect(data.anchor).toEqual([0,0]);
+        for (const side of ["red","blue"])
+          for (let dir=1;dir<=9;dir++) {
+            expect(data.clips[`${side}-idle-${dir}`].frames.length).toBeGreaterThan(0);
+            expect(data.clips[`${side}-attack-${dir}`].frames.length).toBeGreaterThan(4);
+          }
+        continue;
       }
       const directions = stationary[file.id] ? [] : file.id === "broken-cannon" ? [1] :
         file.id === "suspicious-bush" ? [1,2] : file.id === "balloon" || file.id==="skeleton-barrel" ? [1] : [1, 2, 3, 4, 5, 6, 7, 8, 9];

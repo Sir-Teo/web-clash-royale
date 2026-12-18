@@ -1769,6 +1769,57 @@
       "uniqueFrames": 1294
     },
     {
+      "id": "tower-cannoneer",
+      "source": "chr_cannoneer_troop",
+      "metadataSha256": "e92e597903efba10572e6205deeb33f2df7094d10be5c2a0ce4992c9f7b46cdd",
+      "dataSha256": "aa89bc57310125c0e641f383b1c970038531f4ff6c959fa9c098e2e65500d98e",
+      "textures": [
+        {
+          "file": "tower-cannoneer-0.webp",
+          "sha256": "77259df6599db37c0f387901d20e36b75cf78f731271eb4117aa3501662347b8",
+          "originalSha256": "19abb7ab19ef301ef4bfdb2dd9b5c39c26562f585cef8271694b34b536bad068"
+        }
+      ],
+      "shapes": 388,
+      "clips": 45,
+      "frames": 477,
+      "uniqueFrames": 477
+    },
+    {
+      "id": "tower-duchess",
+      "source": "chr_knives_thrower_troop",
+      "metadataSha256": "fffc7f0a731a41b37c752d603047e5c8ac8cf19825199dc90ec3d6b63cd49d93",
+      "dataSha256": "f3c1cc0ac073caec1730dae9f5ac1e8621ff9f6df1698b1f996f2d31f5fac235",
+      "textures": [
+        {
+          "file": "tower-duchess-0.webp",
+          "sha256": "206f186f9f7c2d807b1247bade8e466dd00bee3821f8937d90693123ae61122f",
+          "originalSha256": "c2b4e3eb601fb23b11d0853c996332f0a1321aa854b78d5e39002ce87b138874"
+        }
+      ],
+      "shapes": 324,
+      "clips": 36,
+      "frames": 900,
+      "uniqueFrames": 324
+    },
+    {
+      "id": "tower-chef",
+      "source": "chr_royal_chef",
+      "metadataSha256": "d6f46e29b877536221aa286c29d00d289b6d72867e83a9d90e91a6cbcd53a404",
+      "dataSha256": "2349fbec5565f43b0ee4ab6eae2d3cdad9f3972b837dd31728cde10665cf9a06",
+      "textures": [
+        {
+          "file": "tower-chef-0.webp",
+          "sha256": "968f9d73387eb5e56672fc41b00d5b16772f048e11478afe2b59032a1f5e4ca8",
+          "originalSha256": "d4f0eb3490a98409db7bacc29db246ce7f9dc0c1ce702ce05df808fe8bc248fb"
+        }
+      ],
+      "shapes": 756,
+      "clips": 36,
+      "frames": 972,
+      "uniqueFrames": 414
+    },
+    {
       "id": "heal",
       "source": "chr_heal_spirit_dl",
       "metadataSha256": "e496c8fbfe853e11cbb0358282b316fc380c34a3e1bd0debf65345c9e4b0894e",

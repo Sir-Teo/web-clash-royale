@@ -24,6 +24,8 @@ export class MatchArt {
 
   static forBattle(battle: Battle, scope: ArtScope) {
     const art = new MatchArt(battle.rulesVersion);
+    for (const troop of [battle.towerTroop, battle.opponentTower])
+      if (troop) art.sprites.add(`tower-${troop}`);
     for (const card of visibleCards(battle, scope)) art.include(card);
     if (scope === "roster") {
       for (const id of SPRITE_IDS) art.sprites.add(id);

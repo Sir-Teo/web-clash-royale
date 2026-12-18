@@ -32,12 +32,24 @@ def extract(pack):
         teams = fields["BlueExportName"],fields["RedExportName"]
         tasks.append((card,file,teams))
 
+    towers = {
+        "tower-cannoneer": ("chr_cannoneer_troop", ("cannoneer_top_blue","cannoneer_top"), 0.54),
+        "tower-duchess": ("chr_knives_thrower_troop", ("knives_thrower","knives_thrower_enemy"), 0.42),
+        "tower-chef": ("chr_royal_chef", ("Royal_Chef_top","Royal_Chef_top_red"), 0.7),
+    }
+    for card,(source,teams,_) in towers.items():
+        tasks.append((card,"sc/"+source+".sc",teams))
+
     def convert(task):
         card,file,teams=task
         metadata=pack.read(file)
         original=pack.read(file[:-3]+"_0.sctx")
         sheet,w,h=sc["texture"](original,8,compact=True)
         data=sc["animation"](metadata,w,h,card,teams=teams)
+        if card in towers:
+            data["anchor"] = [0,0]
+            require(all(f"{team}-{kind}-{i}" in data["clips"] for team in ("blue","red")
+                        for kind in ("attack","idle") for i in range(1,10)), "Missing tower direction")
         require(data["bounds"][3]>data["bounds"][1] and all(side+"-idle-1" in data["clips"] or side+"-run-1" in data["clips"] for side in ("blue","red")),"Missing clips "+card)
         for frame in data["frames"]:
             for part in frame:
@@ -60,6 +72,10 @@ def extract(pack):
             output[prefix+card+".json"]=encoded
             output[prefix+card+"-0.webp"]=sheet
             added.append(row)
+            if card in towers:
+                bounds = json.loads(encoded)["bounds"]
+                heights[card] = round((bounds[3]-bounds[1])*towers[card][2]/30, 4)
+                continue
             heights[card]=round(min(3.7,max(1.25,1.1+profiles["bodies"][card]["radius"]*2.25)),2)
     existing = [r for r in catalog["files"] if r["id"] not in heights]
     # Keep the three reworked families last for the base importer.

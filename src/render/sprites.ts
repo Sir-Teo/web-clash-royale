@@ -27,7 +27,8 @@ interface FramePart {
 }
 // SC1 DisplayObjectInstance values: normal, multiply, screen, additive.
 export const SPRITE_BLENDS = [0, 3, 4, 8] as const;
-export type SpriteId = CardId | "tower-princess" | "dark-prince-shield" | "guards-shield";
+export type TowerSprite = `tower-${import("../game/tower-troops").TowerTroop}`;
+export type SpriteId = CardId | TowerSprite | "dark-prince-shield" | "guards-shield";
 export function troopSpriteId(id: SpriteId, shield?: number | boolean): SpriteId {
   if (shield) {
     if (id === "guards") return "guards-shield";

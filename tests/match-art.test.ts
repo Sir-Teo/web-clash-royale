@@ -15,6 +15,12 @@ describe("match artwork", () => {
         .files.map((entry: {id: string}) => entry.id).sort();
     const all = new MatchArt(CURRENT_RULES);
     for (const id of PLAYABLE_CARD_IDS) all.include(id);
+    for (const towerTroop of ["cannoneer", "duchess", "chef"] as const) {
+      const battle = new Battle({ towerTroop, ai: false, seed: 7 });
+      const selected = MatchArt.forBattle(battle, "match");
+      expect(selected.sprites.has(`tower-${towerTroop}`)).toBe(true);
+      for (const sprite of selected.sprites) all.sprites.add(sprite);
+    }
     expect([...all.sprites].sort()).toEqual(families("animations"));
     expect([...all.buildings].sort()).toEqual(families("buildings").filter((id: string) => id !== "furnace"));
   });
