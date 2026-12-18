@@ -1596,7 +1596,7 @@ function revealDialogAction() {
 
 function rewardCardProgress(id: CardId, count: number, sold: boolean) {
   const { level, owned, required } = upgradeInfo(profile.inventory ?? emptyInventory(), id);
-  if (!required) return { level, summary: "Max level", target: "", bar: "" };
+  if (!required) return { level, owned, required, summary: "Max level", target: "", bar: "" };
   const after = sold ? owned : owned + count;
   const summary = sold ? `${fmt(owned)} copies` : `${fmt(owned)} → ${fmt(after)} copies`;
   const target = `${fmt(required)} copies required for Level ${level + 1}`;
@@ -1604,7 +1604,7 @@ function rewardCardProgress(id: CardId, count: number, sold: boolean) {
   const bar = `<div class="offer-progress" aria-hidden="true">
     <span style="width:${percent(after)}%"></span><b style="width:${percent(owned)}%"></b>
   </div>`;
-  return { level, summary, target, bar };
+  return { level, owned, required, summary, target, bar };
 }
 
 function roadCardPreview(reward: RoadReward, id: CardId, claimed: boolean) {
@@ -1627,6 +1627,16 @@ function roadCardPreview(reward: RoadReward, id: CardId, claimed: boolean) {
     <strong>${esc(milestoneLabel(reward, id))} · ${fmt(at)} trophies</strong>
     <small>${claimed ? "Claimed" : "If claimed"}</small>${detail}
   </section>`;
+}
+
+function shopCopyMeter(progress: ReturnType<typeof rewardCardProgress>) {
+  const { level, owned, required } = progress;
+  if (!required) return '<span class="shop-copies complete">Max level</span>';
+  const text = `${fmt(owned)} / ${fmt(required)}`;
+  return `<span class="shop-copies${owned >= required ? " complete" : ""}" role="meter"
+    aria-label="Copies for Level ${level + 1}" aria-valuemin="0" aria-valuemax="${required}"
+    aria-valuenow="${Math.min(owned, required)}" aria-valuetext="${text} copies"
+    style="--owned:${Math.min(100, 100 * owned / required)}%">${text}</span>`;
 }
 
 function showShop(opener = wallet, receipt = "", purchasedSlot?: number) {
@@ -1652,17 +1662,19 @@ function showShop(opener = wallet, receipt = "", purchasedSlot?: number) {
         : o.slot === 6 ? "Epic Sunday" : o.card ? CARD_MAP[o.card].rarity : "";
       const split = !o.sold && o.banked ? `${fmt(o.count - o.banked)} to wallet · ${fmt(o.banked)} to bank` : "";
       const state = o === settled ? "settled" : o.sold ? "sold" : currency ? "" : "gift";
-      return `<div class="shop-offer ${state}">
+      const progress = o.card && projections.get(o.card);
+      return `<div class="shop-slot"><div class="shop-offer ${state}">
         ${o.card ? `<button class="offer-inspect" data-offer-card="${o.card}" aria-label="Inspect ${esc(CARD_MAP[o.card].name)}" aria-haspopup="dialog">${art}<span aria-hidden="true">i</span></button>` : art}
         <div id="offer-label-${o.slot}"><strong>${esc(o.label)}</strong>
           ${detail ? `<small class="offer-detail">${detail}</small>` : ""}
           ${split ? `<small>${split}</small>` : ""}
-          ${o.card && !o.sold ? `<small class="offer-copies">${projections.get(o.card)!.summary}</small>` : ""}
+          ${progress ? shopCopyMeter(progress) : ""}
+          ${progress && !o.sold ? `<small class="offer-copies">${progress.summary}</small>` : ""}
           ${currency && !o.sold && remaining >= 0 ? `<small class="offer-balance">After purchase · ${fmt(remaining)} ${currency}</small>` : ""}
         </div>
-        <button class="${currency ? "secondary" : "primary"}-button" data-offer="${o.slot}" aria-describedby="offer-label-${o.slot}" ${o.sold || remaining < 0 ? "disabled" : ""}>${o.sold ? currency ? "Purchased!" : "Collected!" : price}</button>
+        <button class="${currency ? "secondary" : "primary"}-button" data-offer="${o.slot}" ${currency && !o.sold ? `data-currency="${currency}"` : ""} aria-describedby="offer-label-${o.slot}" ${o.sold || remaining < 0 ? "disabled" : ""}>${o.sold ? currency ? "Purchased!" : "Collected!" : price}</button>
         ${o === settled ? `<p class="road-receipt" tabindex="-1" role="status">${esc(receipt)}</p>` : ""}
-      </div>`;
+      </div></div>`;
     }).join("")}</div>
     <small>One purchase per offer.</small>
     <button class="secondary-button" id="shop-back">Trophy Road</button>

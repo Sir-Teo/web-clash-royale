@@ -110,7 +110,10 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
 }
 
 /* Keep both actions and the balance together when a price is selected. */
-.shop-details { gap: 9px; text-align: center; }
+@media (min-width: 360px) and (max-width: 399px) {
+  #modal-root .modal[data-view="shop"] { padding-inline: 10px; }
+}
+.shop-details { gap: 9px; text-align: center; container: deals / inline-size; }
 .shop-details .bag-balances { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
 .shop-details .bag-balances b {
   padding: 5px 2px;
@@ -121,14 +124,24 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
 .shop-details .bag-balances :is(svg, img) { width: 20px; height: 20px; }
 .shop-refresh, .shop-details > small { color: #c5e4ff; font-size: 13px; }
 .shop-refresh b { color: #ffdf82; }
+/* Fill partial rows around an expanded quote without changing tab order. */
 .shop-grid {
+  --columns: 2;
+  --spacing: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing);
+}
+@container deals (min-width: 318px) {
+  .shop-grid { --columns: 3; }
+}
+.shop-slot {
+  container: deal / inline-size;
+  flex: 1 0 calc((100% + var(--spacing)) / var(--columns) - var(--spacing));
+  min-width: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
 }
-@media (min-width: 500px) {
-  .shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
+.shop-slot:has(.quoting, .settled) { flex-basis: 100%; }
 .shop-offer {
   display: grid;
   grid-template-rows: auto 1fr auto;
@@ -144,7 +157,8 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   scroll-margin-block: 6px;
 }
 .shop-offer.gift { border-color: #ffce52; }
-.shop-offer.sold { opacity: .75; }
+.shop-offer.sold { opacity: .85; }
+.shop-offer [data-currency]:disabled { opacity: 1; color: #ffc8b6; background: #182940; }
 .shop-offer > :is(img, svg, .offer-inspect) {
   width: 54px;
   height: 64px;
@@ -159,6 +173,48 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   height: auto;
   padding: 6px 2px;
   font-size: 13px;
+}
+.shop-offer:not(.quoting, .settled) > div {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+}
+.shop-offer:not(.quoting, .settled) strong:has(~ .shop-copies) { margin-top: auto; }
+.shop-copies {
+  margin-top: auto;
+  border: 1px solid #061932;
+  border-radius: 6px;
+  color: white;
+  background: linear-gradient(to right, #218bdd var(--owned), #102441 var(--owned));
+  box-shadow: inset 0 2px #fff2, inset 0 -2px #0002;
+  font-size: 11px;
+  line-height: 18px;
+  text-shadow: 0 1px 2px #000;
+}
+.shop-copies.complete { background: #217d42; }
+.shop-offer.quoting .shop-copies { display: none; }
+.shop-offer.settled .shop-copies { display: block; max-width: 130px; text-align: center; margin-top: 4px; }
+.shop-offer.sold [data-offer], .shop-offer.settled [data-offer] {
+  opacity: 1;
+  color: #9af8ac;
+}
+.shop-offer [data-currency="gold"] { --coin: url("/assets/ui/lobby/gold.webp"); }
+.shop-offer [data-currency="gems"] { --coin: url("/assets/ui/lobby/gems.webp"); }
+.shop-offer:not(.quoting) [data-currency]::before,
+.shop-offer:is(.sold, .settled) [data-offer]::before {
+  content: "";
+  width: 18px;
+  height: 20px;
+  flex: none;
+  background: var(--coin, url("/assets/ui/lobby/shop-purchased.webp")) center / contain no-repeat;
+}
+.shop-offer [data-offer] { gap: 4px; }
+@container deals (min-width: 318px) and (max-width: 415px) {
+  .shop-grid { --spacing: 5px; }
+  .shop-offer:not(.quoting, .settled) { padding: 5px 3px; font-size: 12px; }
+  .shop-offer:not(.quoting, .settled) [data-offer] { font-size: 11px; gap: 2px; }
 }
 .shop-offer .offer-inspect {
   position: relative;
@@ -189,6 +245,7 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   font-size: 14px;
   line-height: 1;
 }
+.shop-offer .offer-inspect span { right: 0; }
 .offer-inspect:is(:hover, :focus-visible) img { transform: scale(1.08); }
 .offer-inspect:active img { transform: scale(.96); }
 .offer-preview {
@@ -223,8 +280,14 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
 .shop-offer:not(.quoting) .offer-copies,
 .shop-offer:not(.quoting) .offer-balance,
 .shop-offer.quoting .offer-detail { display: none; }
+@container deal (min-width: 260px) {
+  .shop-offer:not(.quoting, .settled) {
+    grid-template-columns: 60px minmax(0, 1fr) minmax(94px, 30%);
+    grid-template-rows: auto;
+  }
+  .shop-offer:not(.quoting, .settled) > div { align-self: center; }
+}
 .shop-offer:is(.quoting, .settled) {
-  grid-column: 1 / -1;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-rows: auto auto;
   border: 2px solid #ffce52;

@@ -38,6 +38,9 @@ test("inspect a quoted stack, rotate, resume the countdown and purchase once", a
   const buy = page.locator('[data-offer="3"]');
   const inspect = page.getByRole("button", { name: "Inspect Rage" });
   const quote = page.locator(".shop-offer.quoting");
+  const meter = buy.locator("..").getByRole("meter", { name: "Copies for Level 7" });
+  await expect(meter).toHaveText("0 / 2");
+  await expect(meter).toHaveAttribute("aria-valuenow", "0");
   const clock = await page.locator("#shop-countdown").elementHandle();
   const time = await clock!.textContent();
   await buy.click();
@@ -70,6 +73,11 @@ test("inspect a quoted stack, rotate, resume the countdown and purchase once", a
   expect(await saved(page)).toBe(before);
   await buy.click();
   await expect(buy).toBeDisabled();
+  await expect(meter).toHaveText("9 / 2");
+  await expect(meter).toHaveAttribute("aria-valuenow", "2");
+  await expect(meter).toHaveAttribute("aria-valuetext", "9 / 2 copies");
+  expect(await buy.evaluate(el => getComputedStyle(el, "::before").backgroundImage))
+    .toContain("shop-purchased.webp");
   await inspect.click();
   await expect(page.locator(".offer-preview")).toContainText("Purchased!");
   await expect(page.locator(".offer-preview")).not.toContainText("→");
@@ -189,6 +197,8 @@ test("max-level deals show the Crystal conversion before purchase", async ({
   await page.setViewportSize({ width: 320, height: 300 });
   const inspect = page.getByRole("button", { name: "Inspect Rage" });
   const buy = page.locator('[data-offer="3"]');
+  await expect(buy.locator("..").locator(".shop-copies")).toHaveText("Max level");
+  await expect(buy.locator("..").getByRole("meter")).toHaveCount(0);
   await inspect.click();
   await expect(page.locator(".offer-preview")).toContainText("540 Crystals");
   await expect(page.locator(".offer-preview")).toContainText("Max level");
@@ -245,4 +255,32 @@ test("a full rotation of paid card quotes fits under the title on short phones",
   // Three daily rarity stacks and five Legendary offers per rotation.
   expect(total).toBe(95);
   expect(await saved(page)).toBe(before);
+});
+
+test("Daily Deals fits three columns on phones with room and preserves offer order", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, columns] of [[320, 2], [360, 3], [390, 3], [568, 3]]) {
+    await page.setViewportSize({ width, height: width > 500 ? 320 : 740 });
+    const grid = page.locator(".shop-grid");
+    const layout = await grid.evaluate(el => {
+      const tiles = [...el.querySelectorAll<HTMLElement>(".shop-offer")];
+      const first = tiles[0].offsetTop;
+      return {
+        row: tiles.filter(tile => tile.offsetTop === first).length,
+        clipped: [...el.querySelectorAll<HTMLElement>(".shop-offer, button, strong, .shop-copies")]
+          .filter(item => item.scrollWidth > item.clientWidth + 1)
+          .map(item => item.textContent),
+      };
+    });
+    expect(layout).toEqual({ row: columns, clipped: [] });
+    const offer = grid.locator('[data-offer="3"]');
+    await offer.click();
+    await expect(grid.locator(".quoting")).toBeInViewport({ ratio: 1 });
+    await expect(grid.locator("#cancel-offer")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(offer).toBeFocused();
+    expect(await grid.locator("[data-offer]").evaluateAll(nodes =>
+      nodes.map(el => el.getAttribute("data-offer")))).toEqual(["0", "6", "1", "2", "3", "5"]);
+  }
 });
