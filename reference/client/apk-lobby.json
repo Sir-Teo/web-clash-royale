@@ -39,6 +39,16 @@
     ],
     "sha256": "c59055ba6f8201e0683e96296fe0091058c9690fafbd4c5f312f9436a44d9234"
   },
+  "close-44": {
+    "library": "sc/ui.sc",
+    "clip": "popup_card_hero_form_info/button_close",
+    "sheets": [
+      0,
+      1,
+      2
+    ],
+    "sha256": "4b1ff85c871d5ba8edf95ed26b2fc260012361d62d78863011789d2b712bf4ee"
+  },
   "shop": {
     "library": "sc/ui.sc",
     "clip": "icon_menu_shop",

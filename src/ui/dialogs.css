@@ -40,6 +40,7 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   position: absolute;
   inset: 0;
   background: url("/assets/ui/lobby/close.webp") center / contain no-repeat;
+  background-image: image-set(url("/assets/ui/lobby/close-44.webp") 1x, url("/assets/ui/lobby/close.webp") 3x);
   pointer-events: none;
 }
 #modal-root .close-modal:active { transform: translateY(2px) scale(.94); }

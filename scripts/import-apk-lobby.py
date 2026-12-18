@@ -12,6 +12,7 @@ clips = {
     "audio-off": "popup_audio_settings/sound_button_on",
     "volume-thumb": "popup_audio_settings/volume_music",
     "close": "popup_card_hero_form_info/button_close",
+    "close-44": "popup_card_hero_form_info/button_close",
     "shop": "icon_menu_shop",
     "upgrade-button": "button_confirm_card_upgrade",
     "shop-purchased": "item_shop_cards_stack/tick_icon",
@@ -107,7 +108,7 @@ def extract(pack):
           import { readFileSync } from 'node:fs';
           const image = sharp(readFileSync(0));
           if (process.argv[1] === "upgrade-button") image.trim();
-          process.stdout.write(await image.resize(144).webp({quality: 95}).toBuffer());
+          process.stdout.write(await image.resize(process.argv[1] === "close-44" ? 44 : 144).webp({quality: 95}).toBuffer());
         """, key], cwd=ROOT, input=png, capture_output=True, check=True).stdout
         asset = "mode-elixir" if key in ("mode-double", "mode-triple", "mode-seven") else key
         path = "public/assets/ui/lobby/" + asset + ".webp"
