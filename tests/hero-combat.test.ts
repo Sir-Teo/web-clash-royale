@@ -1,3 +1,4 @@
+import { pendingKingPackets } from "../src/game/king-defense";
 import { createWindupHealth } from "../src/game/windup-health";
 import { projectAreaFrames } from "../src/game/tornado-pull";
 import { projectileDamagePackets } from "../src/game/projectile-impacts";
@@ -350,4 +351,76 @@ it("lands fourteen ground hits with separate Crown Tower damage then recovers fo
   expect(actor.castUntil).toBe(b.tick+12);
   b["hurt"](actor,100);
   expect(actor.hp).toBe(actor.maxHp-100);
+});
+
+it("Surging Strikes buffs twin beams without a second deployment blast", () => {
+  const {b,actor}=deploy("electro-wizard");
+  for (const tower of b.entities) if (tower.kind==="tower") tower.cooldown=100;
+  const spawn=(dx:number)=>{
+    const body=b["spawn"]("knight","red",actor.x+dx,actor.y-2,false,0);
+    body.speed=0;
+    return body;
+  };
+  const first=spawn(0), second=spawn(2), third=spawn(-2.2);
+  b.players.blue.elixir=5;
+  expect(b.activateAbility("blue","electro-wizard").ok).toBe(true);
+  expect(b.players.blue.elixir).toBe(3);
+  for(let i=0;i<8;i++) b.step();
+  expect(actor.interval).toBeCloseTo(0.5);
+  for(const v of [first,second,third]) {
+    expect(v.hp).toBe(v.maxHp);
+    expect(v.stun).toBe(0);
+  }
+  for(let i=0;i<11;i++) b.step();
+  expect(first.hp).toBe(first.maxHp-128);
+  expect(second.hp).toBe(second.maxHp-128);
+  expect(second.stun).toBeGreaterThan(0.55);
+  expect(third.stun).toBe(0);
+  third.x=actor.x-1.2;
+  for(let i=0;i<15;i++) b.step();
+  expect(second.hp).toBe(second.maxHp-256);
+  expect(third.hp).toBe(third.maxHp);
+  for(let i=0;i<65;i++) b.step();
+  expect(actor.interval).toBe(1.8);
+  expect(actor.surgeTarget).toBeUndefined();
+});
+
+it("surged single-target Crown damage agrees with the King forecast",()=>{
+  const {b,actor,cast}=deploy("electro-wizard");
+  const king=b.entities.find(e=>e.king && e.team==="red")!;
+  Object.assign(king,{x:actor.x,y:actor.y-3,cooldown:100});
+  cast();
+  b.step();
+  expect(actor.pendingAttack).toMatchObject({damage:128,surge:true});
+  const packets=pendingKingPackets(actor,king,{releaseStep:5,position:actor},0,b.entities);
+  expect(packets.map(p=>p.damage)).toEqual([64,64]);
+  for(let i=0;i<5;i++) b.step();
+  expect(king.hp).toBe(king.maxHp-128);
+});
+
+it("keeps the activation blast in pre-surge replays",()=>{
+  const {b,actor,cast}=deploy("electro-wizard",undefined,true);
+  const victim=b["spawn"]("knight","red",actor.x,actor.y-2,false,0);
+  cast();
+  expect(victim.hp).toBe(victim.maxHp-192);
+  expect(victim.stun).toBe(1);
+});
+
+it("applies the deployment Zap once and opens immediately only on close targets",()=>{
+  for(const distance of [2,4.9]) {
+    const deck=[...STARTER_DECK];
+    deck[0]="electro-wizard";
+    const b=new Battle({hero:"electro-wizard",deck,ai:false,seed:123});
+    b.players.blue.elixir=10;
+    b.play("blue",stageCard(b,"blue","electro-wizard"),4,22);
+    const actor=b.entities.find(e=>e.hero==="electro-wizard")!;
+    const target=b["spawn"]("knight","red",4,22-distance,false,0);
+    target.speed=0;
+    for(const tower of b.entities) if(tower.kind==="tower") tower.cooldown=100;
+    for(let i=0;i<50 && actor.deploy>0;i++) b.step();
+    expect(target.hp).toBe(target.maxHp-(distance===2?192:0));
+    b.step();
+    expect(target.hp).toBe(target.maxHp-(distance===2?192+234:0));
+    expect(!!actor.pendingAttack).toBe(distance!==2);
+  }
 });

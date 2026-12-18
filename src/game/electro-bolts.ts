@@ -1,14 +1,19 @@
+import { heroStats } from "./heroes";
 import type { Entity } from "./engine";
 import { attackReach, minimumAttackDistance } from "./attack-range";
 import { CROWN_SIGHT_EXTRA } from "./primary-geometry";
 import { acquisitionSight } from "./sight-range";
 import source from "./electro-wizard-data.json" with { type: "json" };
 
+export const surgeTowerDamage = (damage: number) =>
+  Math.floor(damage * heroStats.surgeBuff.CharacterCrownTowerDamagePercent / 100);
+
 /** The native additional-hit scanner; primary lock selection is separate. */
 export function electroExtraTarget(
   attacker: Entity,
   primary: Entity,
   entities: readonly Entity[],
+  remembered?: number,
 ): Entity | undefined {
   const rules = source.extraTargetScan;
   const sight = acquisitionSight(attacker);
@@ -37,6 +42,9 @@ export function electroExtraTarget(
       Math.abs(dx) > Math.max(0, reach - rules.sightClipSide)
     )
       continue;
+    if (remembered === candidate.id &&
+        squared <= attackReach(attacker,candidate) ** 2 &&
+        squared >= minimumAttackDistance(attacker,candidate) ** 2) return candidate;
     if (squared < nearest) {
       nearest = squared;
       nominee = candidate;

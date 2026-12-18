@@ -1,6 +1,6 @@
 # APK comparison · 17.456.261206
 
-## Current status · rules 115
+## Current status · rules 116
 
 The sections under **Original audit** preserve the findings from rules 97. Use this update for the current build.
 
@@ -19,7 +19,7 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 | Levels | Opt-in ranked solo levels use rarity power curves for primary health, shields, damage, summons, death effects and Clone damage. Rules 108 include The Log, Rage, Lumberjack bottles, charge damage and Evolution shields. Mirror uses its own level plus one, through level 17. Pause, replay, battle log and shared deck windows use the recorded levels and forms. Archived matches show the recorded level and the archived tournament comparison. | Tournament 11 remains the default. Opponent and King levels use deck averages. Some secondary effects retain fixed stats. |
 | UI and art | Six package fonts, compact dialogs, searchable forms, 32 ladder icons, 110 base animation families and 35 Evolution sets, 34 Hero sets and 138 selected cues for the 50 added cards. | Three base units and the Hero rigs use sampled poses. Native window layouts, localization, animation layers, scale and sound mixing need comparison. |
 | Battlefields | Solo play uses the current ladder field or Training Camp. All 33 field IDs survive replay file export and import. Reversing the view keeps collector towers on the recorded owner’s side. | Scenery is static. Ten layouts reference unresolved decorative clips. Older recordings without a field ID use Goblin Stadium or Training Camp. Private 1v1 uses Goblin Stadium. |
-| Modes | Local solo, practice, replays, private 1v1 (protocol 63), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
+| Modes | Local solo, practice, replays, private 1v1 (protocol 64), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
 
 ### Chest contents
 
@@ -30,6 +30,8 @@ The [collection importer](../scripts/import-apk-collection.py) reads distinct ca
 With collection levels enabled, the lobby, builder and collection grid use saved levels. Inspection shows ranked values separately from tournament stats. The confirmation shows stat increases for all 124 cards, the gold and gem cost, any Wild Cards consumed and the balances remaining after purchase. Cancel returns to the filtered list. The [preview tests](../tests/upgrade-stats.test.ts) check every rarity step. The [combat tests](../tests/upgrade-combat.test.ts) compare copied units, delayed barrel spawns and individual Arrows waves at levels 7, 12 and 17. Reduced Crown damage on mirrored spells can involve an additional rounding step. Card inspection still uses the level 11 reference sheet.
 
 ### Hero combat
+
+Rules 116 give Hero Electro Wizard an immediate close opening attack and replace the extra area hit with three seconds of Surging Strikes. The two beams use the 360% attack rate, 600 ms stun and 50% Crown Tower multiplier. A valid second target stays locked. The browser samples the opening distance after deployment and commits beam stats when the windup begins. These timing choices need Android comparison.
 
 Rules 115 give Hero Valkyrie a paid pending state, refund on death before target acquisition, accelerated movement, 15% damage reduction during Wild Whirlwind and separate Crown Tower hits. The run and spin tracks come from the Hero rig. The local simulation assumes an immediate first strike, reacquires the closest valid target each tick and uses a 400 ms recovery. Target switching and the first hit frame need Android comparison.
 

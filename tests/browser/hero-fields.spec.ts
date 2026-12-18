@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { waitForOpening } from "./battle-ready";
 
-for (const hero of ["ice-golem","valkyrie"]) {
+for (const hero of ["ice-golem","valkyrie","electro-wizard"]) {
   test(`${hero} shows its active Hero effect and returns to normal`, async ({page})=>{
     await page.addInitScript((hero)=>{
       localStorage.setItem("browser-royale.profile.v1",JSON.stringify({
@@ -23,6 +23,13 @@ for (const hero of ["ice-golem","valkyrie"]) {
       const scale=()=>page.evaluate(()=>(window as any).__arena.state.snowstormAreas[0]?.scale);
       await expect.poll(scale,{intervals:[80]}).toBeCloseTo(4/3);
       await expect.poll(scale,{timeout:10000}).toBeUndefined();
+    } else if (hero==="electro-wizard") {
+      const atlas=()=>page.evaluate(()=>(window as any).__arena.state.matchArt.heroUnits[0]?.atlas);
+      await expect(button).toBeDisabled();
+      await expect.poll(atlas,{intervals:[80]}).toBe("hero-electro-wizard-skill-0.webp");
+      await expect(button).toHaveAttribute("data-charges",/^[1-3]s$/);
+      await expect.poll(atlas,{timeout:10000}).toBe("hero-electro-wizard-0.webp");
+      await expect(button).toHaveAttribute("aria-label",/used$/);
     } else {
       await expect(button).toBeDisabled();
       await expect(button).toHaveAttribute("aria-label",/waiting for a ground target/);

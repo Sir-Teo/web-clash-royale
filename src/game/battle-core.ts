@@ -24,7 +24,7 @@ import { attackRadius, attackReach, minimumAttackDistance, NATIVE_RANGE_RADIUS_F
 import { areaRandom, areaRandomSeed } from "./area-random";
 import { acquisitionSight, nativeSightRange, resolvedSight } from "./sight-range";
 import { canPauseAttack, hasOrdinaryStunPause, resumeAttackTarget } from "./attack-stun";
-import { electroExtraTarget } from "./electro-bolts";
+import { electroExtraTarget, surgeTowerDamage } from "./electro-bolts";
 import { advanceSummonClock, collectorProfile, summonProfile, type SummonProfile } from "./summon-clock";
 import { deathBombFor, deathEffects } from "./death-effects";
 import { chargeRange, chargedAttackDamage, ramBreakup, resetMovement } from "./charge";
@@ -68,7 +68,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -171,6 +171,9 @@ export interface Entity extends Point {
   towerTroop?: TowerTroop;
   hero?: Hero;
   heroUntil?: number;
+  normalInterval?: number;
+  surgeTarget?: number;
+  instantBeam?: true;
   siege?: { start: number; ready: number; range: number; sight?: number; interval: number; speed: number };
   heroPulse?: number;
   whirlwindPaidAt?: number;
@@ -374,6 +377,7 @@ export interface Entity extends Point {
     lastPoint?: Point;
     recovery?: BanditRecoveryClock;
     retargetedByStun?: true;
+    surge?: true;
   };
   burrow?: {
     exposure: number;
@@ -1796,6 +1800,12 @@ export class Battle {
         break;
       }
       case "electro-wizard":
+        if (this.rulesVersion >= SURGE_RULES) {
+          a.heroUntil = now + heroStats.surgeTime.SpawnTime / 1000;
+          a.normalInterval = a.interval;
+          a.interval = a.normalInterval * 100 / heroStats.surge.HitSpeedMultiplier;
+          break;
+        }
         a.heroUntil = now + 3;
         for (const v of enemies) if (dist(a,v)<=3+v.radius) {
           this.hitFrom(a, v,192);
@@ -1952,6 +1962,10 @@ export class Battle {
     if (e.bannerUntil !== undefined && this.time >= e.bannerUntil) { e.hp=0; this.markStepEntityDead(e); return; }
     if (e.heroUntil === undefined) return;
     if (this.time >= e.heroUntil) {
+      if (e.normalInterval !== undefined) {
+        e.interval = e.normalInterval;
+        e.normalInterval = e.surgeTarget = undefined;
+      }
       if(e.hero==="knight") e.shield=0;
       if(e.hero==="wizard") e.air=false;
       if (e.siege) {
@@ -4878,6 +4892,8 @@ export class Battle {
           e.deploy = 0;
           // The arrival area belongs to the spell cast, not to a copied body.
           if (!e.clone || rulesVersion < WIZARD_RULES) this.wizardArrival(e);
+          if (rulesVersion >= SURGE_RULES && e.hero === "electro-wizard" && !e.clone)
+            e.instantBeam = true;
         }
         if (e.deploy <= 0 && !e.clone) {
           if (e.card === "mega-knight") this.extraBlast(e, 430, 2.2, 1);
@@ -5118,6 +5134,7 @@ export class Battle {
             target,
             pending.damage,
             e.nativeLostAttack === "self" ? e : pending.lastPoint,
+            pending.surge,
           );
           // Sparky selected before launch. Recoil can move the shooter
           // outside reach before this tick's movement decision.
@@ -5133,6 +5150,16 @@ export class Battle {
           ? preloadTarget
           : this.acquireForAttack(e, meta);
       const inRange = !!this.lastAcquiredInRange;
+      if (e.instantBeam) {
+        e.instantBeam = undefined;
+        if (target && inRange && dist(e,target) <= heroStats.surge.instantRange/1000 + target.radius) {
+          resetMovement(e);
+          e.cooldown = e.attack = e.interval;
+          this.beginAudio(e);
+          this.releaseAttack(e,target,e.damage);
+          continue;
+        }
+      }
       if (e.evolved && e.card === "knight" && target && inRange)
         e.fortifyAt = this.time + evo.fortify / 1000;
       if (isBandit && e.nativeBanditTargetReset && e.banditRecovery)
@@ -5170,14 +5197,17 @@ export class Battle {
             if (!e.daggers) continue;
             e.daggers--;
           }
-          const damage = e.evolved && e.card === "archers" && dist(e, target) >= evo.distance / 1000
+          const surge = e.normalInterval !== undefined;
+          const damage = surge ? this.heroStat(e.team,"electro-wizard",heroStats.surge.Damage)
+            : e.evolved && e.card === "archers" && dist(e, target) >= evo.distance / 1000
             ? Math.floor(e.damage * evo.power / 100)
             : e.squadSlot !== undefined ? beginSquadAttack(e, target) :
             meta && meta.isCharger ? chargedAttackDamage(e, this.rulesVersion) : e.damage;
           if (e.move !== 0 || e.chargeDistance !== undefined) resetMovement(e);
           e.cooldown = e.interval;
           e.attack = e.interval;
-          const remaining = Math.max(STEP, attackWindup(e.interval, combatTraits(e, rulesVersion)));
+          const windup = attackWindup(e.normalInterval ?? e.interval, combatTraits(e, rulesVersion));
+          const remaining = Math.max(STEP, surge ? windup * 100 / heroStats.surge.HitSpeedMultiplier : windup);
           e.pendingAttack =
             e.nativeLostAttack === "point"
               ? {
@@ -5191,6 +5221,7 @@ export class Battle {
                   remaining,
                   damage,
                 };
+          if (surge) e.pendingAttack.surge = true;
           this.beginAudio(e);
         }
       } else if (e.kind === "troop") {
@@ -5588,7 +5619,7 @@ export class Battle {
     this.emit("hit", e.team, first.x, first.y, e.card, damage);
   }
 
-  private releaseAttack(e: Entity, target: Entity | undefined, damage: number, point?: Point) {
+  private releaseAttack(e: Entity, target: Entity | undefined, damage: number, point?: Point, surge = false) {
     this.audioAttacks.delete(e.id);
     const aim = target ?? point;
     if (!aim || (!target && !e.nativeLostAttack)) return;
@@ -5606,7 +5637,7 @@ export class Battle {
         if(v.kind==="troop") this.displace(v,target,-Math.min(1,dist(v,target)));
       }
     }
-    if(e.hero==="electro-wizard" && (e.heroUntil??0)>this.time)
+    if(this.rulesVersion < SURGE_RULES && e.hero==="electro-wizard" && (e.heroUntil??0)>this.time)
       for(const v of this.entities) if(v.team!==e.team && v.hp>0 && dist(e,v)<3) this.shock(v);
     if (e.evolved && e.card === "barbarians" && target && target.hp > 0)
       e.frenzyUntil = this.time + evo.duration / 1000;
@@ -5791,21 +5822,24 @@ export class Battle {
       if (e.nativeExtraTargets) {
         const strike = (victim: Entity) => {
           if (victim.hp <= 0) return;
-          this.hitFrom(e, victim, damage);
+          const hit = surge && victim.kind === "tower" ? surgeTowerDamage(damage) : damage;
+          this.hitFrom(e, victim, hit);
           if (victim.hp > 0 && !victim.dash) {
-            victim.stun = Math.max(victim.stun, electroWizard.stun);
+            victim.stun = Math.max(victim.stun, surge ? heroStats.surge.CustomBuffOnDamageTime/1000 : electroWizard.stun);
             this.interruptAttackForStun(victim);
             victim.move = 0;
           }
-          this.emit("hit", e.team, victim.x, victim.y, "electro-wizard", damage, {
+          this.emit("hit", e.team, victim.x, victim.y, "electro-wizard", hit, {
             origin: { x: e.x, y: e.y, height: 1.5 },
             height: projectileHitHeight(victim, this.rulesVersion),
           });
-          this.emitImpactAudio(e, damage);
+          this.emitImpactAudio(e, hit);
         };
         strike(target);
         // Primary damage/death spawns precede the native additional-hit scan.
-        const extra = electroExtraTarget(e, target, this.entities);
+        const extra = electroExtraTarget(e, target, this.entities, surge ? e.surgeTarget : undefined);
+        if (surge && e.normalInterval !== undefined)
+          e.surgeTarget = extra !== target ? extra?.id : undefined;
         if (extra && e.hp > 0 && !this.winner) strike(extra);
         return;
       }
@@ -6458,6 +6492,7 @@ export class Battle {
   private moveToward(e: Entity, target: Entity) {
     if (e.siege || (this.lesson && this.instruction?.hold)) return;
     let multiplier = e.snaredUntil && e.snaredUntil > this.time ? 0.3 : 1;
+    if (e.normalInterval !== undefined) multiplier *= 1 + heroStats.surgeBuff.SpeedMultiplier / 100;
     if (e.spinTicks !== undefined) multiplier *= 1 + heroStats.spinMove.SpeedMultiplier / 100;
     else if (e.whirlwindPaidAt !== undefined && (this.tick-e.whirlwindPaidAt)*STEP*1000 >= heroStats.spinStart.delay)
       multiplier *= 1 + heroStats.spinCharge.SpeedMultiplier / 100;

@@ -227,6 +227,21 @@
   "stun": {
     "SpawnTime": 2000
   },
+  "surge": {
+    "CustomBuffOnDamageTime": 600,
+    "CustomMultipleTargets": 2,
+    "CustomRememberMultipleTargets": 1,
+    "Damage": 50,
+    "HitSpeedMultiplier": 360,
+    "instantRange": 4000
+  },
+  "surgeBuff": {
+    "CharacterCrownTowerDamagePercent": 50,
+    "SpeedMultiplier": 100
+  },
+  "surgeTime": {
+    "SpawnTime": 3000
+  },
   "taunt": {
     "CrownTowerDuration": 4000,
     "ValidDuration": 4000

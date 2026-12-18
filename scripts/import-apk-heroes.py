@@ -11,6 +11,8 @@ from lib.apk import ROOT, require, run
 # Explicit fields avoid treating display tags, dummy characters or inactive
 # attack sequences as the combat values for an ability.
 combat = {
+    "surgeBuff": ("BUFF.ElectroWizardHero_Ability_Buff", "SpeedMultiplier CharacterCrownTowerDamagePercent"),
+    "surgeTime": ("ACTION.ElectroWizardHero_Apply_Ability_Buff", "SpawnTime"),
     "whirlwind": ("AEO.ValkyrieHero_AEO", "Radius LifeDuration"),
     "spinDamage": ("AEO.ValkyrieHero_AEO.Damage", "BaseDamage TowerDamage"),
     "spinClock": ("VARIABLE.ValkyrieHero_Max_SpinDuration", "DefaultValue"),
@@ -98,6 +100,13 @@ def extract(pack):
         require((w,h) == (197,250), "Unexpected Hero card dimensions")
         files["public/assets/ui/cards/portrait-hero-"+key+".webp"] = face
         unit = read(path.replace("_spell.toml",".toml"))
+        if key == "electro-wizard":
+            attacks = re.findall(r"\[\[CHARACTER\.ElectroWizardHero\.AttackSequenceList\]\]([^\[]+)",unit)
+            normal, first, repeat = [dict((k,int(v)) for k,v in re.findall(r"^ +(\w+)=(\d+)$",s,re.M))
+                                     for s in attacks]
+            require(first == repeat and first["CustomMultipleTargets"] == normal["CustomMultipleTargets"] == 2
+                    and first["CustomRememberMultipleTargets"] == 1 and "KeepIconEvenWhenOutOfCharges=true" in unit, "Review Surging Strikes targeting")
+            stats["surge"] = dict(**first, instantRange=int(re.search(r"target_in_range\((\d+)\)",unit)[1]))
         if key == "valkyrie":
             require("RefundUntilDelivered=true" in unit and "WaitForTarget=true" in unit
                     and "GroundCharacterTargetsNoInactive" in unit and "ValkyrieHero_SpinDuration + 250" in unit,
@@ -176,7 +185,7 @@ def extract(pack):
         heroes[key] = dict(name=texts[fields["TID"]], description=texts[fields["TID_INFO"]],
                            cost=int(fields["ManaCost"]), cast=int(fields["CastTime"]),
                            trigger=int(fields["TriggerDelay"]), charges=int(fields["MaxCharges"]))
-    expected = combat.keys() | {"siegeAttack","breakfast","banner","magicArrow","stormSlow","spinStart"}
+    expected = combat.keys() | {"siegeAttack","breakfast","banner","magicArrow","stormSlow","spinStart","surge"}
     require(stats.keys() == expected, "Missing Hero combat section: "+str(expected-stats.keys()))
     files["src/game/apk-hero-combat.json"] = json.dumps(stats, indent=2, sort_keys=True)+"\n"
     require(len(heroes)==18,"Hero spell count changed")

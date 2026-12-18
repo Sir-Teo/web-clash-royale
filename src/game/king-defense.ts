@@ -17,7 +17,7 @@ import { minerCrownDamage } from "./crown-damage";
 import { infernoKingPackets } from "./inferno-forecast";
 import { createWindupHealth } from "./windup-health";
 import { proposedTornado } from "./tornado-clock";
-import { electroExtraTarget } from "./electro-bolts";
+import { electroExtraTarget, surgeTowerDamage } from "./electro-bolts";
 
 /** Complete current attack packet, including both Executioner passes and the
  * rules-43 first-update delay. Melee precedes projectiles. */
@@ -40,9 +40,10 @@ export function pendingKingPackets(
       ? minerCrownDamage(attacker.pendingAttack.damage, version)
       : projection.squadAttack?.damage ?? attacker.pendingAttack.damage;
   if (actor.card === "electro-wizard" && actor.nativeExtraTargets) {
-    const extra = electroExtraTarget(actor, primary, entities);
+    const surge = attacker.pendingAttack.surge;
+    const extra = electroExtraTarget(actor, primary, entities, surge ? actor.surgeTarget : undefined);
     return [primary, extra].filter((victim) => victim?.id === king.id)
-      .map(() => ({ step: release, damage, phase: 0.75, born: 0, order }));
+      .map(() => ({ step: release, damage: surge ? surgeTowerDamage(damage) : damage, phase: 0.75, born: 0, order }));
   }
   const targetsKing = primary.id === king.id;
   const splash = !targetsKing && actor.card !== "tower" ? (cardsForRules(version)[actor.card].splash ?? 0) : 0;
