@@ -240,3 +240,26 @@ it("draws eligible tower rarities and spends saved tower copies once", async () 
   expect(inventory(loadProfile()).towerLevels?.princess).toBe(1);
   expect(inventory(loadProfile()).tower.Princess).toBe(0);
 });
+
+it("gates cosmetics on ordered claims and keeps independent layers across saves", () => {
+  const p = loadProfile();
+  const bag = inventory(p);
+  const equip = (id: string, enabled = true) =>
+    updateInventory(p, { type: "cosmetic", id, enabled });
+  saveProfile(p);
+  expect(equip("Chronos1020")).toBeNull();
+  expect(equip("1057")).toBeNull();
+  expect(equip("__proto__")).toBeNull();
+  expect(validInventory({ ...bag, equipped: { skin: "1057" } })).toBe(false);
+  inventory(p).collectionClaimed = 349;
+  saveProfile(p);
+  for (const id of ["Chronos1020", "Chronos1019", "1057", "Chronos1022"])
+    expect(equip(id)).toBeTruthy();
+  expect(equip("Chronos1020", false)).toBeNull();
+  expect(loadProfile().inventory?.equipped).toEqual({
+    background: "Chronos1022", foreground: "Chronos1019", skin: "1057",
+  });
+  expect(validInventory({ ...inventory(p), equipped: { skin: "Chronos1020" } })).toBe(false);
+  expect(equip("1057",false)).toBeTruthy();
+  expect(loadProfile().inventory?.equipped?.skin).toBeUndefined();
+});

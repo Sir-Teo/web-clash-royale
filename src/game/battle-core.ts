@@ -473,6 +473,7 @@ export function validBattlefield(id: number) {
 }
 
 export interface Replay {
+  collectorSkin?: true;
   battlefield?: number;
   towerLevel?:number;
   opponentTower?:TowerTroop;
@@ -508,6 +509,7 @@ export interface PlayResult {
 }
 
 export interface EngineOptions {
+  collectorSkin?: true;
   battlefield?: number;
   trackMastery?:boolean;
   towerLevel?:number;
@@ -1096,6 +1098,7 @@ export class Battle {
   readonly hero?: Hero;
   readonly evolution?: Evolution;
   readonly towerTroop?: TowerTroop;
+  readonly collectorSkin?: true;
   readonly battlefield?: number;
   readonly opponentTower?:TowerTroop;
   readonly towerLevel?:number;
@@ -1214,6 +1217,7 @@ export class Battle {
     this.nativeGroundDeployment = this.rulesVersion >= 36 ? true : undefined;
     this.seed = r?.seed ?? options.seed ?? Date.now() % 2147483647;
     this.randomState = this.seed || 1;
+    if ((r ? r.collectorSkin : options.collectorSkin) === true) this.collectorSkin = true;
     const field = r ? r.battlefield : options.battlefield;
     if (field !== undefined) {
       if (!validBattlefield(field)) throw new Error("Invalid battlefield.");
@@ -6582,6 +6586,7 @@ export class Battle {
       ...(this.levels ? {levels:{...this.levels}} : {}),
       ...(this.hero ? {hero:this.hero} : {}),
       ...(this.evolution ? {evolution:this.evolution} : {}),
+      ...(this.collectorSkin && { collectorSkin: true as const }),
       ...(this.battlefield !== undefined && { battlefield: this.battlefield }),
       ...(this.towerLevel!==undefined?{towerLevel:this.towerLevel}:{}),
       ...(this.opponentTower?{opponentTower:this.opponentTower}:{}),

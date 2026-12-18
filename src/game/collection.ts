@@ -1,3 +1,4 @@
+import cosmetics from "./apk-cosmetics.json" with { type: "json" };
 import { isTowerTroop, towers, type TowerTroop } from "./tower-troops";
 import { limits, objectives, type MasteryTally } from "./mastery";
 import data from "./apk-collection.json" with { type: "json" };
@@ -33,6 +34,7 @@ export interface Inventory {
   opponentTower?: TowerTroop;
   claimed: number[];
   collectionClaimed?: number;
+  equipped?: Partial<Record<CosmeticSlot, string>>;
   shop?: { day: number; slots: number[] };
 }
 export function emptyInventory(): Inventory {
@@ -59,6 +61,26 @@ function counts(value: unknown, valid: (key: string, n: number) => boolean) {
     Object.entries(value).every(([id, n]) => amount(n) && valid(id, n))
   );
 }
+export type CosmeticSlot = "foreground" | "background" | "skin";
+export function cosmetic(id: string) {
+  return Object.hasOwn(cosmetics, id) ? cosmetics[id as keyof typeof cosmetics] : undefined;
+}
+function ownedCosmetic(bag: Inventory, slot: string, id: string) {
+  return typeof id === "string" && cosmetic(id)?.slot === slot &&
+    data.track.slice(0, bag.collectionClaimed ?? 0).some(
+      r => r.key === id && (r.kind === "banner" || r.kind === "skin"),
+    );
+}
+export function equipCosmetic(bag: Inventory, id: string, enabled: boolean) {
+  const item = cosmetic(id);
+  if (!item || !ownedCosmetic(bag, item.slot, id)) return null;
+  const slot = item.slot as CosmeticSlot;
+  const equipped = bag.equipped ??= {};
+  if ((equipped[slot] === id) === enabled) return null;
+  if (enabled) equipped[slot] = id;
+  else delete equipped[slot];
+  return item.title + (enabled ? " equipped" : " removed");
+}
 export function validInventory(value: unknown): value is Inventory {
   if (!value || typeof value !== "object") return false;
   const bag = value as Inventory;
@@ -72,6 +94,9 @@ export function validInventory(value: unknown): value is Inventory {
     (bag.collectionClaimed === undefined ||
       (amount(bag.collectionClaimed) &&
         bag.collectionClaimed <= data.track.length)) &&
+    (bag.equipped === undefined ||
+      (!!bag.equipped && typeof bag.equipped === "object" && !Array.isArray(bag.equipped) &&
+        Object.entries(bag.equipped).every(([slot,id]) => ownedCosmetic(bag,slot,id)))) &&
     amount(bag.gems) &&
     amount(bag.prestige) &&
     amount(bag.bank) &&
@@ -328,9 +353,8 @@ export function milestoneLabel(r: Omit<Milestone, "alt">, key = r.key) {
     case "wild":
       return r.amount + " × " + key + " Wild Card";
     case "banner":
-      return "Banner " + key;
     case "skin":
-      return "Tower skin " + key;
+      return cosmetic(key)?.title ?? key;
     case "emote":
       return key + " emote";
     case "gems":

@@ -1005,3 +1005,28 @@ body:not(.in-battle) .modal:has(> .chest-reward) {
 .mastery-list summary {color:#91deff;cursor:pointer;padding:10px 0}
 .mastery-list p {padding:6px 0;border-top:1px solid #ffffff38;overflow-wrap:anywhere}
 .mastery-list b {text-transform:capitalize}
+
+.collector-styles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 6px;
+  margin: 10px 0;
+}
+.collector-preview {
+  grid-column: 1 / -1;
+  aspect-ratio: 4;
+  background: #243966 center / contain no-repeat;
+  border-radius: 8px;
+}
+.collector-styles [aria-pressed="true"] {
+  outline: 2px solid #ffdc62;
+}
+.player-card.has-banner {
+  width: 100%;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  padding-inline: 5px 26%;
+  border-radius: 6px;
+  text-shadow: 0 2px 2px #101632, 0 0 3px #101632;
+}
+.player-card.has-banner > svg { display: none; }

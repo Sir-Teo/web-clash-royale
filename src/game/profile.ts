@@ -15,6 +15,7 @@ import {
   upgradeTower,
   buyOffer,
   claimCollection,
+  equipCosmetic,
   claimMilestone,
   upgrade,
 } from "./collection";
@@ -210,6 +211,7 @@ export function validRecordEntry(value: unknown): value is RecordEntry {
     Number.isInteger(r.replay?.version) &&
     r.replay.version >= 1 &&
     r.replay.version <= CURRENT_RULES &&
+    (r.replay.collectorSkin === undefined || r.replay.collectorSkin === true) &&
     (r.replay.battlefield === undefined || validBattlefield(r.replay.battlefield)) &&
     (r.replay.towerLevel===undefined || (r.replay.version>=TOWER_LEVEL_RULES && !!r.replay.levels && validTowerLevel(r.replay.towerTroop,r.replay.towerLevel))) &&
     (r.replay.opponentTower===undefined || (r.replay.version>=TOWER_LEVEL_RULES && isTowerTroop(r.replay.opponentTower))) &&
@@ -624,6 +626,7 @@ export type InventoryAction =
   | {type:"towerUpgrade"; id:TowerTroop; level:number}
   | {type:"opponentTower";id:TowerTroop}
   | {type:"shop"; token:string}
+  | { type: "cosmetic"; id: string; enabled: boolean }
   | { type: "collection"; at: number }
   | { type: "bank" }
   | { type: "upgrade"; id: CardId; level: number; gems: number };
@@ -661,6 +664,8 @@ export function updateInventory(p: Profile, action: InventoryAction) {
     receipt="Opponent tower equipped";
   } else if (action.type === "shop") {
     receipt = buyOffer(next,action.token);
+  } else if (action.type === "cosmetic") {
+    receipt = equipCosmetic(inventory(next), action.id, action.enabled);
   } else if (action.type === "collection") {
     receipt = claimCollection(next, action.at);
   } else if (action.type === "bank") {

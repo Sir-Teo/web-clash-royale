@@ -1,3 +1,4 @@
+import shells from "./collector-shells.json" with { type: "json" };
 import * as T from "three";
 import { AssetQueue, prepareAtlas } from "./texture";
 import type { Entity, Team } from "../game/engine";
@@ -47,6 +48,47 @@ export const LIVE_BUILDINGS = [
 export class BuildingLibrary {
   assets = new Map<string, SpriteAsset>();
   private princessAsset?: SpriteAsset;
+  private collector?: SpriteAsset;
+  private collectorPrincess?: SpriteAsset;
+  private collecting?: Promise<void>;
+  get collectorReady() { return !!this.collector; }
+
+  loadCollector() {
+    return this.collecting ??= this.loadShells().finally(() => { this.collecting = undefined; });
+  }
+  private async loadShells() {
+    if (this.collector || this.disposed) return;
+    await this.load(["king"]);
+    const base = this.assets.get("king");
+    if (!base || this.disposed) return;
+    try {
+      const texture = await this.loader.loadAsync(
+        `${import.meta.env.BASE_URL}assets/collection/1057.webp`,
+      );
+      if (this.disposed) {
+        texture.dispose();
+        return;
+      }
+      prepareAtlas(texture, this.textureLimit);
+      const material = makeMaterial(texture);
+      material.depthTest = false;
+      // The King, gun and Princess keep their own animation timelines.
+      const shapes = { ...base.data.shapes };
+      const pair = ([x, y]: number[]): [number, number] => [x, y];
+      for (const [id, polygons] of Object.entries(shells))
+        shapes[Number(id)] = polygons.map(({ sheet, xy, uv }) => ({
+          sheet, xy: xy.map(pair), uv: uv.map(pair),
+        }));
+      const data = { ...base.data, shapes };
+      this.collector = {
+        ...base, data, geometry: new Map(),
+        materials: [...base.materials, material],
+        textures: [...base.textures, texture],
+      };
+    } catch (error) {
+      console.warn("Could not load collector towers", error);
+    }
+  }
   private loader = new T.TextureLoader();
   private readonly loads: AssetQueue<string>;
   private disposed = false;
@@ -123,11 +165,14 @@ export class BuildingLibrary {
     }
     await Promise.all(pending);
   }
-  make(id: string, team: Team): BuildingSprite | null {
+  make(id: string, team: Team, collector = false): BuildingSprite | null {
     let asset = this.assets.get(id === "princess" ? "king" : id);
     if (!asset) return null;
+    const skinned = collector && team === "blue" && !!this.collector && (id === "king" || id === "princess");
+    if (skinned) asset = this.collector!;
     if (id === "princess") {
-      if (!this.princessAsset) {
+      const slot = skinned ? "collectorPrincess" : "princessAsset";
+      if (!this[slot]) {
         const base = spriteGeometry(
           asset,
           asset.data.clips["princess-blue"].frames[0],
@@ -136,13 +181,13 @@ export class BuildingLibrary {
         const width = base.boundingBox!.max.x - base.boundingBox!.min.x;
         // Both tower types share the original sheet and materials, while their
         // frame geometry uses each tower's world scale and authored origin.
-        this.princessAsset = {
+        this[slot] = {
           ...asset,
           scale: (asset.scale * 2.85) / width,
           geometry: new Map(),
         };
       }
-      asset = this.princessAsset;
+      asset = this[slot]!;
     }
     const key =
       id === "princess"
@@ -379,6 +424,10 @@ export class BuildingLibrary {
   }
   destroy() {
     this.disposed = true;
+    this.collectorPrincess?.geometry.forEach((g) => g.dispose());
+    this.collector?.geometry.forEach((g) => g.dispose());
+    this.collector?.materials.at(-1)?.dispose();
+    this.collector?.textures.at(-1)?.dispose();
     this.princessAsset?.geometry.forEach((g) => g.dispose());
     this.princessAsset = undefined;
     for (const asset of this.assets.values()) {

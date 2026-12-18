@@ -4,7 +4,7 @@ import {heroes, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
 import {objectives,objectiveName} from "./game/mastery";
-import {towerUpgradeInfo,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,milestones,upgradeInfo} from "./game/collection";
+import {cosmetic,towerUpgradeInfo,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,milestones,upgradeInfo} from "./game/collection";
 import {updateInventory,type InventoryAction} from "./game/profile";
 import {
   arenaAt,
@@ -1140,6 +1140,12 @@ function showTowers(receipt="",pending?:TowerTroop){
     button.onclick=()=>showRoad(spend({type:"tower",id:button.dataset.tower as TowerTroop}));
 }
 
+function bannerLayers() {
+  const equipped = profile.inventory?.equipped;
+  return [equipped?.foreground, equipped?.background]
+    .filter(Boolean).map(id => `url("${import.meta.env.BASE_URL}assets/collection/${id}.webp")`).join(",");
+}
+
 function showInventory(receipt = "", selected?: CardId) {
   const bag = profile.inventory ?? emptyInventory();
   const points = collectionScore(bag);
@@ -1176,6 +1182,13 @@ function showInventory(receipt = "", selected?: CardId) {
  ${collectionTrack.slice(cursor,cursor+5).map(r=>`<p>${fmt(r.at)} · ${esc(milestoneLabel(r))}</p>`).join("")}
  ${cosmetics.length?`<p>Collected · ${cosmetics.map(r=>esc(milestoneLabel(r))).join(" · ")}</p>`:""}
  </details></div>
+ ${cosmetics.length ? `<section class="collector-styles" aria-label="Collection cosmetics">
+ <div class="collector-preview" aria-label="Banner preview"></div>
+ ${cosmetics.map(r => {
+   const active = Object.values(bag.equipped ?? {}).includes(r.key);
+   return `<button class="secondary-button" data-cosmetic="${r.key}" aria-pressed="${active}">
+   ${esc(cosmetic(r.key)!.title)} · ${active ? "Remove" : "Equip"}</button>`;
+ }).join("")}</section>` : ""}
  <button class="secondary-button" id="level-toggle" aria-pressed="${!!profile.useLevels}">Ranked levels · ${profile.useLevels?"Collection":"Tournament (11)"}</button>
  <p>Tap to switch. Collection levels scale your main units and spells. Side towers use their own levels. The King and AI use your average deck level. Practice, Training and friendlies stay at 11.</p>
  <p>Win three ranked battles with a card to earn 1,000 gold and unlock mastery. Further goals use collection levels. Rewards go to the bank.</p>
@@ -1205,6 +1218,17 @@ function showInventory(receipt = "", selected?: CardId) {
     false,
     wallet,
   );
+  if (cosmetics.length) {
+    $(".collector-preview").style.backgroundImage = bannerLayers();
+    for (const button of document.querySelectorAll<HTMLButtonElement>("[data-cosmetic]")) {
+      button.onclick = () => {
+        const id = button.dataset.cosmetic!;
+        const receipt = spend({ type:"cosmetic", id, enabled: button.getAttribute("aria-pressed") !== "true" });
+        showInventory(receipt);
+        $(`[data-cosmetic="${id}"]`).focus();
+      };
+    }
+  }
   if(prize) $("#claim-collection").onclick=()=>showInventory(spend({type:"collection",at:prize.at}));
   $("#level-toggle").onclick=()=>showInventory(spend({type:"levels",enabled:!profile.useLevels}));
   $("#inventory-back").onclick = () => showRoad();
@@ -1245,6 +1269,10 @@ function showInventory(receipt = "", selected?: CardId) {
 }
 function refreshProfile() {
   refreshSaveStatus();
+  const banner = $(".player-card");
+  const layers = bannerLayers();
+  banner.classList.toggle("has-banner", !!layers);
+  banner.style.backgroundImage = layers;
   const current = arenaAt(profile.trophies);
   const next = arenas[current.number];
   if (milestone.dataset.arena !== String(current.number)) {
@@ -1484,7 +1512,7 @@ function enterLobby(keepPeerConnection: boolean) {
   document.body.classList.remove("in-battle", "in-replay");
   arena.showPlacement(null, null);
   closeModal();
-  battle = new Battle({ ai: false, seed: 1, battlefield: arenaAt(profile.trophies).number, deck: profile.deck, towerTroop: profile.towerTroop });
+  battle = new Battle({ ai: false, seed: 1, battlefield: arenaAt(profile.trophies).number, collectorSkin: profile.inventory?.equipped?.skin ? true : undefined, deck: profile.deck, towerTroop: profile.towerTroop });
   arena.setBattle(battle, "lobby");
   arenaPreview.setAttribute("aria-pressed", "false");
   $(".lobby-bottom").classList.remove("hidden");
@@ -1603,6 +1631,7 @@ function startBattle(
     : (practiceMatch ??
       soloOpponent(seed, mode, previousSoloOpponent(profile.history)));
   battle = new Battle({
+    collectorSkin: !online && profile.inventory?.equipped?.skin === "1057" ? true : undefined,
     battlefield: online ? undefined : (practiceMatch?.mode ?? mode) === "training"
       ? 0 : arenaAt(profile.trophies).number,
     trackMastery: !online && !practiceMatch && mode!=="training",
@@ -6491,6 +6520,7 @@ Object.defineProperty(window, "__arena", {
         intro: intro.state,
         announcement: announcements.state,
         loadedBuildings: arena.loadedBuildings,
+        collectorTowers: arena.collectorTowers,
         destruction: arena.destructionState,
         chargeFilter: arena.chargeFilterState,
         deployFilter: arena.deployFilterState,

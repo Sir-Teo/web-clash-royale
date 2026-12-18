@@ -583,7 +583,10 @@ export class Arena {
       if (!v) continue;
       let shouldReplace = false;
       if (e.kind === "tower") {
-        if (!v.building && this.buildings.assets.has("king"))
+        if (e.team === "blue" && b.collectorSkin && this.buildings.collectorReady &&
+            v.building?.asset.materials.length === 1)
+          shouldReplace = true;
+        else if (!v.building && this.buildings.assets.has("king"))
           shouldReplace = true;
         else if (
           !e.king &&
@@ -1415,6 +1418,9 @@ export class Arena {
     this.particles.clear();
     this.sprites.trimGeometryCache();
     this.battle = battle;
+    if (battle.collectorSkin) void this.buildings.loadCollector().then(() => {
+      if (!this.destroyed && this.battle === battle) this.upgradeFallbackVisuals();
+    });
     this.lastEvent = battle.events.at(-1)?.id ?? 0;
     this.streamLobby = scope === "lobby" && !this.preloadAll;
     this.art = this.streamLobby ? new MatchArt(battle.rulesVersion)
@@ -1525,6 +1531,11 @@ export class Arena {
         x: v.nativeHealth!.mesh.position.x + 9,
         y: v.nativeHealth!.mesh.position.z + 16,
       }));
+  }
+  get collectorTowers() {
+    return [...this.units.values()].filter(v =>
+      v.building?.asset.materials.length === 2 && (v.building.king || v.building.princess)
+    ).length;
   }
   get loadedBuildings() {
     return this.buildings.assets.size;
@@ -1964,7 +1975,7 @@ export class Arena {
         if (
           e.kind === "tower" &&
           (buildingSprite =
-            this.buildings.make(e.king ? "king" : "princess", e.team) ??
+            this.buildings.make(e.king ? "king" : "princess", e.team, b.collectorSkin) ??
             undefined)
         ) {
           object = new T.Group();
