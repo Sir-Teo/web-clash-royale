@@ -537,3 +537,13 @@
   white-space: normal;
   line-height: 1.2;
 }
+#draft-inspect[aria-pressed="true"] {
+  background: #ffd162;
+  color: #482800;
+  text-shadow: none;
+}
+.draft-panel:has(#draft-inspect[aria-pressed="true"]) .draft-grid .game-card {
+  cursor: help;
+  box-shadow: 0 0 0 2px #ffe192;
+  border-radius: 8px;
+}

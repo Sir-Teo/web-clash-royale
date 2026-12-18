@@ -5413,13 +5413,37 @@ function showDraft(format: Format, back: () => void, backLabel = "Back to practi
     <div class="draft-actions">
       <button class="secondary-button" id="draft-back" data-dismiss-back>${esc(backLabel)}</button>
       <button class="secondary-button" id="draft-again">New deal</button>
+      <button class="secondary-button" id="draft-inspect" aria-controls="draft-pool" aria-pressed="false" hidden>Inspect</button>
       <button class="primary-button" id="start-draft" hidden>Battle</button>
     </div>
   </section>`, "draft", true);
   const scroll = $(".draft-scroll"), pool = $("#draft-pool"), grid = $(".draft-grid");
   const decks = $("#draft-decks"), review = $<HTMLButtonElement>("#draft-review");
   const start = $("#start-draft");
+  const inspect = $("#draft-inspect");
+  let inspecting = false;
   let poolScroll = 0;
+
+  function inspectCard(button: HTMLButtonElement, id: CardId) {
+    showCard(id, returnToModal(button, scroll), "Back to draft", {
+      afterRender: () => $("#card-back").setAttribute("data-dismiss-back", ""),
+    });
+  }
+
+  function setInspection(active: boolean) {
+    // Invalidate any card detail still loading when the player resumes picking.
+    modalRevision++;
+    inspecting = active;
+    inspect.setAttribute("aria-pressed", String(active));
+    setText(inspect, active ? "Resume picks" : "Inspect");
+    for (const button of grid.querySelectorAll<HTMLButtonElement>(".game-card")) {
+      button.disabled = !active && !!button.dataset.pickedBy;
+      if (active) button.setAttribute("aria-haspopup", "dialog");
+      else button.removeAttribute("aria-haspopup");
+    }
+    showTurn();
+  }
+  inspect.onclick = () => setInspection(!inspecting);
 
   function deckHTML(side: string, cards: CardId[]) {
     const average = cards.length ? `<span><i class="tiny-drop"></i> ${deckAverageCostLabel(cards)} avg</span>` : "";
@@ -5431,6 +5455,7 @@ function showDraft(format: Format, back: () => void, backLabel = "Back to practi
   function showDecks(open: boolean) {
     if (open && !pool.hidden) poolScroll = scroll.scrollTop;
     pool.hidden = open;
+    inspect.hidden = open;
     decks.hidden = !open;
     review.setAttribute("aria-pressed", String(open));
     setText(review, open ? "Picks" : "Decks");
@@ -5438,11 +5463,16 @@ function showDraft(format: Format, back: () => void, backLabel = "Back to practi
       decks.innerHTML = deckHTML("Your deck", draft.player) + deckHTML("Opponent", draft.rival);
       nativeCards.hydrate(decks);
       decks.querySelectorAll<HTMLButtonElement>("[data-drafted]").forEach(button => {
-        button.onclick = () => showCard(button.dataset.drafted as CardId, returnToModal(button, scroll),
-          "Back to draft", {afterRender: () => $("#card-back").setAttribute("data-dismiss-back", "")});
+        button.onclick = () => inspectCard(button, button.dataset.drafted as CardId);
       });
     }
     scroll.scrollTop = open ? 0 : poolScroll;
+  }
+  function showTurn() {
+    const turn = pair ? draft.player.length / 2 + 1 : draft.player.length + 1;
+    const action = inspecting ? "Inspect a card" : `Pick ${turn} of ${pair ? 4 : 8}`;
+    $("#draft-turn").innerHTML = draft.complete ? "Decks ready · Practice only" :
+      `${action}<small>You · ${draft.player.length}/8 &nbsp; Opponent · ${draft.rival.length}/8</small>`;
   }
   function update(initial: boolean) {
     decks.replaceChildren();
@@ -5450,9 +5480,7 @@ function showDraft(format: Format, back: () => void, backLabel = "Back to practi
     start.hidden = !done;
     review.hidden = done;
     review.disabled = !draft.player.length;
-    const turn = pair ? draft.player.length / 2 + 1 : draft.player.length + 1;
-    $("#draft-turn").innerHTML = done ? "Decks ready · Practice only" :
-      `Pick ${turn} of ${pair ? 4 : 8}<small>You · ${draft.player.length}/8 &nbsp; Opponent · ${draft.rival.length}/8</small>`;
+    showTurn();
     if (done) {
       grid.replaceChildren();
       showDecks(true);
@@ -5476,6 +5504,7 @@ function showDraft(format: Format, back: () => void, backLabel = "Back to practi
     }
   }
   function deal() {
+    if (inspecting) setInspection(false);
     const seed = Math.floor(Math.random() * 2147483646) + 1;
     const lastDeck = draft?.player ?? previous?.playerDeck;
     draft = new Draft(format, seed);
@@ -5487,8 +5516,10 @@ function showDraft(format: Format, back: () => void, backLabel = "Back to practi
     update(true);
   }
   grid.onclick = event => {
-    const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-pick]") : null;
-    if (!button || pool.hidden || !grid.isConnected || !draft.pick(button.dataset.pick as CardId)) return;
+    const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>(".game-card") : null;
+    if (!button || pool.hidden || !grid.isConnected) return;
+    if (inspecting) return inspectCard(button, button.dataset.nativeCard as CardId);
+    if (!button.dataset.pick || !draft.pick(button.dataset.pick as CardId)) return;
     const nextSlot = button.nextElementSibling;
     update(false);
     if (!draft.complete && !event.detail) {

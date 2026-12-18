@@ -29,6 +29,19 @@ for (const format of ["draft", "picks", "classic"])
       await page.setViewportSize({width:320,height:300});
       await expect.poll(() => page.locator(".draft-scroll").evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
       for (const card of await cards.all()) await expect(card).toBeInViewport({ratio:1});
+      const pair = await cards.evaluateAll(nodes => nodes.map(el => el.getAttribute("data-pick")));
+      const inspect = page.locator("#draft-inspect");
+      await inspect.click();
+      await expect(inspect).toHaveAttribute("aria-pressed", "true");
+      for (const card of await cards.all()) {
+        await card.press("Enter");
+        await expect(page.locator("#card-back")).toHaveText("Back to draft");
+        await page.keyboard.press("Escape");
+        await expect(card).toBeFocused();
+      }
+      await inspect.click();
+      await expect(page.locator("#draft-turn")).toContainText("Pick 1 of 4");
+      expect(await cards.evaluateAll(nodes => nodes.map(el => el.getAttribute("data-pick")))).toEqual(pair);
       await page.setViewportSize(original);
     }
     for (
@@ -138,6 +151,14 @@ test("Mega Draft retains the pool, picks and practice setup across inspection an
   await scroll.evaluate(el => el.scrollTop = el.scrollHeight);
   const position = await top();
   expect(position).toBeGreaterThan(0);
+  const inspect = page.locator("#draft-inspect");
+  await inspect.click();
+  await cards.last().click();
+  await page.locator("#card-back").click();
+  await expect(cards.last()).toBeFocused();
+  expect(await top()).toBe(position);
+  await expect(grid.locator("[data-pick]")).toHaveCount(36);
+  await inspect.click();
   await cards.last().click();
   expect(await top()).toBe(position);
   expect(await ids()).toEqual(original);
@@ -146,7 +167,15 @@ test("Mega Draft retains the pool, picks and practice setup across inspection an
   await expect(grid.locator('[data-picked-by="AI"]')).toHaveCount(2);
   await expect.poll(() => cards.last().evaluate(el => getComputedStyle(el, "::after").display)).toBe("grid");
   await expect(page.locator("#draft-turn")).toContainText("Pick 2 of 8");
+  await inspect.click();
+  await cards.last().click();
+  await page.locator("#card-back").click();
+  await expect(cards.last()).toBeFocused();
+  await inspect.click();
+  await expect(cards.last()).toBeDisabled();
+  await expect(grid.locator("[data-pick]")).toHaveCount(33);
   await page.locator("#draft-review").click();
+  await expect(inspect).toBeHidden();
   const first = page.locator("[data-drafted]").first();
   await expect(first).toHaveAttribute("data-drafted",original[35]!);
   await first.click();
@@ -157,14 +186,16 @@ test("Mega Draft retains the pool, picks and practice setup across inspection an
   expect(await top()).toBe(position);
   for (const [width,height] of [[320,300],[568,320],[390,844]]) {
     await page.setViewportSize({width,height});
-    for (const action of ["#draft-review","#draft-back","#draft-again"])
+    for (const action of ["#draft-review","#draft-back","#draft-again","#draft-inspect"])
       await expect(page.locator(action)).toBeInViewport({ratio:1});
     await expect.poll(() => scroll.evaluate(el => el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
     await expect.poll(() => cards.evaluateAll(nodes => Math.min(...nodes.map(el=>el.getBoundingClientRect().width)))).toBeGreaterThanOrEqual(44);
   }
   await page.locator("[data-pick]").first().press("Enter");
   await expect(page.locator("[data-pick]:focus")).toHaveCount(1);
+  await inspect.click();
   await page.locator("#draft-again").click();
+  await expect(inspect).toHaveAttribute("aria-pressed","false");
   await expect(page.locator("[data-pick]")).toHaveCount(36);
   await expect(page.locator("#draft-review")).toBeDisabled();
   await page.keyboard.press("Escape");
