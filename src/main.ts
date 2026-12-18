@@ -7945,7 +7945,12 @@ function showRewardChances(back: () => void) {
 const audioChannels = ["sound", "music"] as const;
 type MixerLevels = Record<typeof audioChannels[number], number>;
 
-function showAudioSettings(levels: MixerLevels, apply: (levels: MixerLevels) => void, back: () => void) {
+function showAudioSettings(
+  levels: MixerLevels,
+  remembered: MixerLevels,
+  apply: (levels: MixerLevels, remembered: MixerLevels) => void,
+  back: () => void,
+) {
   modal(
     "Audio Settings",
     `<div class="volume-settings">
@@ -7955,11 +7960,15 @@ function showAudioSettings(levels: MixerLevels, apply: (levels: MixerLevels) => 
             <div>
               <label for="${channel}-volume">${icon(channel === "sound" ? "volume-2" : "music-2")}${channel === "sound" ? "SFX" : "Music"} Volume</label>
               <output for="${channel}-volume" aria-hidden="true"></output>
+              <span class="switch">
+                <input type="checkbox" id="${channel}-enabled" aria-label="${channel === "sound" ? "Sound effects" : "Battle music"}"/>
+                <span aria-hidden="true"></span>
+              </span>
             </div>
             <input type="range" id="${channel}-volume" min="0" max="100" step="1" value="${levels[channel]}"/>
           </div>`).join("")}
       </div>
-      <p>Zero mutes a channel. Choose Save settings on the next screen to apply changes.</p>
+      <p>Tap Done, then Save settings.</p>
     </div>
     <div class="settings-actions">
       <button id="volume-cancel" class="secondary-button" data-dismiss-back>Cancel</button>
@@ -7969,20 +7978,31 @@ function showAudioSettings(levels: MixerLevels, apply: (levels: MixerLevels) => 
   );
   for (const channel of audioChannels) {
     const slider = $<HTMLInputElement>(`#${channel}-volume`);
+    const enabled = $<HTMLInputElement>(`#${channel}-enabled`);
     const output = $(`output[for="${slider.id}"]`);
     const update = () => {
       const value = levels[channel] = slider.valueAsNumber;
+      enabled.checked = value > 0;
       const text = value ? value + "%" : "Off";
       slider.style.setProperty("--volume", value + "%");
       slider.setAttribute("aria-valuetext", text);
-      setText(output, text);
+      setText(output, value + "%");
+    };
+    enabled.onchange = () => {
+      slider.valueAsNumber = enabled.checked ? remembered[channel] : 0;
+      update();
     };
     slider.oninput = update;
+    // Commit at the end of a drag so intermediate ticks near zero do not
+    // overwrite the previous volume when the player slides all the way off.
+    slider.onchange = () => {
+      if (slider.valueAsNumber) remembered[channel] = slider.valueAsNumber;
+    };
     update();
   }
   $("#volume-cancel").onclick = back;
   $("#volume-done").onclick = () => {
-    apply(levels);
+    apply(levels, remembered);
     back();
   };
 }
@@ -8119,10 +8139,10 @@ function showSettings(opener: HTMLElement) {
   mixer.onclick = () => showAudioSettings({
     sound: checks.sound.checked ? volumes.sound : 0,
     music: checks.music.checked ? volumes.music : 0,
-  }, levels => {
+  }, { ...volumes }, (levels, remembered) => {
     for (const channel of audioChannels) {
       checks[channel].checked = levels[channel] > 0;
-      if (levels[channel]) volumes[channel] = levels[channel];
+      volumes[channel] = remembered[channel];
     }
     syncAudioLabels();
   }, returnToSettings(mixer));
