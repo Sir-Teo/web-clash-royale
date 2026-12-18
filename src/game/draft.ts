@@ -11,12 +11,28 @@ export const formats = {
 export const draftDescriptions = data.descriptions;
 export const classicDecks = Object.values(data.classic) as CardId[][];
 
-const friendlyDecks = data.friendly.map(key => data.classic[key as keyof typeof data.classic] as CardId[]);
+export type ClassicPool = "all" | keyof typeof data.rotations;
+export const classicLabels: Record<ClassicPool, string> = {
+  all: "Classic mix",
+  friendly: "Friendly",
+  second: "Friendly II",
+  champions: "Champions",
+  helsinki: "Helsinki 2016",
+  kings: "King’s Cup 1",
+};
+
+const presets: Record<string, CardId[]> = { ...data.classic, ...data.events } as Record<string, CardId[]>;
+const titles: Record<string, string> = { ...data.classicNames, ...data.eventNames };
 const classicNames = new Map(
-  Object.entries(data.classic).map(([key, deck]) => [
-    deck.join(","), data.classicNames[key as keyof typeof data.classicNames],
-  ]),
+  Object.entries(presets).map(([key, deck]) => [deck.join(","), titles[key]]),
 );
+const rotations = new Map<ClassicPool, CardId[][]>([["all", classicDecks]]);
+for (const [key, ids] of Object.entries(data.rotations))
+  rotations.set(key as ClassicPool, ids.map(id => presets[id]));
+
+export function classicRotation(pool: ClassicPool) {
+  return rotations.get(pool)!;
+}
 
 export function classicDeckName(deck: readonly CardId[]) {
   return classicNames.get(deck.join(","));
@@ -74,11 +90,11 @@ export class Draft {
   constructor(
     readonly format: Format,
     seed: number,
-    classicPool: "friendly" | "all" = "all",
+    classicPool: ClassicPool = "all",
   ) {
     this.pool = format === "classic" ? [] : draftPool(format, seed);
     if (format === "classic") {
-      const decks = classicPool === "friendly" ? friendlyDecks : classicDecks;
+      const decks = classicRotation(classicPool);
       const first = seed % decks.length;
       const second =
         (first +

@@ -695,17 +695,155 @@
     "Champ_MONK_GG": "Sparky Monk",
     "Champ_MONK_EDRAG": "Monkin' Time"
   },
-  "friendly": [
-    "Golem",
-    "GoblinGiant",
-    "RoyalHogs",
-    "LavaLoon",
-    "Pekka",
-    "MegaKnight",
-    "RGFishHunter",
-    "LogBait",
-    "EgiantDrill"
-  ],
+  "events": {
+    "ClassicHKI_Jason": [
+      "giant",
+      "hog-rider",
+      "barbarians",
+      "minion-horde",
+      "archers",
+      "spear-goblins",
+      "arrows",
+      "elixir-collector"
+    ],
+    "ClassicHKI_Elfe": [
+      "hog-rider",
+      "barbarians",
+      "inferno-tower",
+      "cannon",
+      "goblins",
+      "spear-goblins",
+      "zap",
+      "fireball"
+    ],
+    "ClassicHKI_Naazime": [
+      "hog-rider",
+      "valkyrie",
+      "ice-wizard",
+      "minion-horde",
+      "inferno-tower",
+      "goblins",
+      "poison",
+      "freeze"
+    ],
+    "ClassicHKI_Steroidi": [
+      "mortar",
+      "ice-wizard",
+      "tesla",
+      "inferno-tower",
+      "minion-horde",
+      "zap",
+      "skeletons",
+      "elixir-collector"
+    ],
+    "ClassicHKI_ClashWithAsh": [
+      "royal-giant",
+      "barbarian-hut",
+      "goblin-hut",
+      "archers",
+      "goblins",
+      "minions",
+      "arrows",
+      "poison"
+    ],
+    "ClassicKC1_YaoYao": [
+      "golem",
+      "mega-minion",
+      "minions",
+      "musketeer",
+      "log",
+      "lightning",
+      "skeleton-army",
+      "tombstone"
+    ],
+    "ClassicKC1_Colton": [
+      "royal-giant",
+      "furnace",
+      "log",
+      "lightning",
+      "mega-minion",
+      "guards",
+      "archers",
+      "ice-spirit"
+    ],
+    "ClassicKC1_ChiefPat": [
+      "lava-hound",
+      "minions",
+      "mega-minion",
+      "archers",
+      "miner",
+      "tombstone",
+      "arrows",
+      "lightning"
+    ],
+    "ClassicKC1_TopNotch": [
+      "x-bow",
+      "ice-golem",
+      "mega-minion",
+      "minions",
+      "inferno-tower",
+      "ice-spirit",
+      "log",
+      "fireball"
+    ]
+  },
+  "eventNames": {
+    "ClassicHKI_Jason": "Jason (1st)",
+    "ClassicHKI_Elfe": "Elfe (Top 4)",
+    "ClassicHKI_Naazime": "Naazime (Top 4)",
+    "ClassicHKI_Steroidi": "Steroidi69 (2nd)",
+    "ClassicHKI_ClashWithAsh": "ClashWithAsh (Top 8)",
+    "ClassicKC1_YaoYao": "YaoYao (1st)",
+    "ClassicKC1_Colton": "Coltonw83 (2nd)",
+    "ClassicKC1_ChiefPat": "ChiefPat (Top 4)",
+    "ClassicKC1_TopNotch": "TopNotch (Top 4)"
+  },
+  "rotations": {
+    "friendly": [
+      "Golem",
+      "GoblinGiant",
+      "RoyalHogs",
+      "LavaLoon",
+      "Pekka",
+      "MegaKnight",
+      "RGFishHunter",
+      "LogBait",
+      "EgiantDrill"
+    ],
+    "second": [
+      "RoyalHogs",
+      "MegaKnight",
+      "LavaClone",
+      "HogRider",
+      "GoblinGiant",
+      "Balloon"
+    ],
+    "champions": [
+      "Champ_AQ_WB",
+      "Champ_AQ_EBARBS",
+      "Champ_GK_NADO",
+      "Champ_GK_3M",
+      "Champ_SK_GY",
+      "Champ_SK_LH",
+      "Champ_MM_HOG",
+      "Champ_MM_GY",
+      "Champ_MONK_GG",
+      "Champ_MONK_EDRAG"
+    ],
+    "helsinki": [
+      "ClassicHKI_Jason",
+      "ClassicHKI_Elfe",
+      "ClassicHKI_Naazime",
+      "ClassicHKI_Steroidi",
+      "ClassicHKI_ClashWithAsh"
+    ],
+    "kings": [
+      "ClassicKC1_YaoYao",
+      "ClassicKC1_Colton",
+      "ClassicKC1_ChiefPat",
+      "ClassicKC1_TopNotch"
+    ]
+  },
   "descriptions": {
     "draft": "Choose 4 cards and receive 4 from your opponent!",
     "picks": "Take turns picking from a limited pool of cards to draft your 8-card deck",

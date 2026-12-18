@@ -294,6 +294,7 @@ test("draft shortcuts preserve the selected battle and restore focus after rotat
   }
   expect(await saved(page)).toBe(before);
   await page.locator("[data-format=classic]").click();
+  await expect(page.locator("#classic-rotation")).toHaveValue("friendly");
   await page.locator("#start-draft").click();
   await expect(page.locator(".competitor.enemy div > span")).toHaveText("Classic decks · Classic 1v1 · Practice AI");
 });

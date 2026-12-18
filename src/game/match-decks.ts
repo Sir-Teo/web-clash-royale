@@ -22,7 +22,7 @@ export interface PracticeSourceDeck {
 
 export interface PracticeOpponent {
   format?: import("./draft").Format;
-  classicPool?: "friendly" | "all";
+  classicPool?: import("./draft").ClassicPool;
   name: string;
   style: string;
   mode: Mode;

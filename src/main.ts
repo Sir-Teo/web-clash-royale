@@ -1,7 +1,7 @@
 import modeTitles from "./ui/apk-mode-titles.json";
 import resultText from "./ui/apk-result-text.json";
 import { lessons, lessonOptions } from "./game/training";
-import {classicDeckName,Draft,draftDescriptions,formats,type Format} from "./game/draft";
+import {classicDeckName,classicLabels,classicRotation,Draft,draftDescriptions,formats,type ClassicPool,type Format} from "./game/draft";
 import { HERO_COMBAT_RULES, SURGE_RULES } from "./game/match-pacing";
 import { playChestOpening } from "./ui/chest-opening";
 import { collectionStats, upgradeStats, heroDetails } from "./ui/upgrade-stats";
@@ -5557,6 +5557,21 @@ function showDraft(
       deck: draft.rival, playerDeck: draft.player, format, classicPool,
     });
   };
+  if (format === "classic") {
+    const heading = $(".modal-heading > div");
+    heading.classList.add("classic-heading");
+    heading.insertAdjacentHTML("beforeend", `<label class="practice-choice"><span>
+      <select id="classic-rotation" aria-label="Classic deck rotation">${(Object.keys(classicLabels) as ClassicPool[]).map(key =>
+        `<option value="${key}">${esc(classicLabels[key])} · ${classicRotation(key).length}</option>`).join("")}</select>
+      ${icon("chevron-down")}</span></label>`);
+    const select = $<HTMLSelectElement>("#classic-rotation");
+    select.value = classicPool ?? "all";
+    select.onchange = () => {
+      modalRevision++;
+      classicPool = select.value as ClassicPool;
+      deal();
+    };
+  }
   $("#draft-back").onclick = back;
   $("#draft-again").onclick = () => {
     modalRevision++;

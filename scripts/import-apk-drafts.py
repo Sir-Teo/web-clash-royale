@@ -43,20 +43,33 @@ def extract(pack):
     predefined = groups("predefined_decks")
     classic = {key[14:]:spells(rows) for key,rows in predefined.items()
                if key.startswith("Blind_Classic_") and len(set(spells(rows)))==len(spells(rows))==8}
-    friendly = [r["PredefinedDecks"].removeprefix("Blind_Classic_") for r in modes["ClassicDecks_Friendly"]]
-    require(len(set(friendly))==len(friendly)==9 and all(key in classic for key in friendly),
-            "Unexpected Classic Decks rotation")
+    rotations = {}
+    events = {}
+    for key,mode,count in [("friendly","ClassicDecks_Friendly",9), ("second","ClassicDecks2_Friendly",6),
+                           ("champions","ClassicDecks_Champion_Friendly",10),
+                           ("helsinki","ClassicDecks_Helsinki2016",5), ("kings","ClassicDecks_KingsCup1",4)]:
+        keys = [r["PredefinedDecks"] for r in modes[mode]]
+        for deck in keys:
+            if not deck.startswith("Blind_Classic_"):
+                events[deck] = spells(predefined[deck])
+        rotations[key] = [deck.removeprefix("Blind_Classic_") for deck in keys]
+        require(len(set(keys))==len(keys)==count and all(k in classic or k in events for k in rotations[key]),
+                "Unexpected Classic Decks rotation: "+mode)
+    require(all(len(deck)==len(set(deck))==8 for deck in events.values()), "Incomplete tournament deck")
     texts = {row["Name"]:row["EN"] for row in read("csv_client/texts.csv")}
     descriptions = {key:texts[modes[name][0]["DescriptionTID"]] for key,name in
                     (("draft","DraftMode"), ("picks","PickMode"), ("classic","ClassicDecks_Friendly"))}
     names = {key:texts[predefined["Blind_Classic_"+key][0]["TID"]] for key in classic}
-    require(all(names.values()) and len(set(map(tuple,classic.values())))==len(names),
+    eventNames = {key:texts[predefined[key][0]["TID"]] for key in events}
+    require(all(names.values()) and all(eventNames.values()) and
+            len(set(map(tuple,[*classic.values(),*events.values()])))==len(names)+len(eventNames),
             "Missing or ambiguous Classic deck title")
     require(len(required)==5 and len(optional)==4 and sum(quotas.values())==36 and len(classic)>=2,
             "Unexpected draft definitions")
     require(all(len(pool)>=quotas.get(key,2) for key,pool in pools.items()),"Insufficient choices")
     return {"src/game/apk-drafts.json":json.dumps(dict(required=required,optional=optional,quotas=quotas,
-            pools=pools,classic=classic,classicNames=names,friendly=friendly,descriptions=descriptions),indent=2)+"\n"}
+            pools=pools,classic=classic,classicNames=names,events=events,eventNames=eventNames,
+            rotations=rotations,descriptions=descriptions),indent=2)+"\n"}
 
 
 if __name__ == "__main__":

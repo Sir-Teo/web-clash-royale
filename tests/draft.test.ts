@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { draftPool, Draft, classicDecks, classicDeckName } from "../src/game/draft";
+import { classicRotation, draftPool, Draft, classicDecks, classicDeckName } from "../src/game/draft";
 import { validDeck } from "../src/game/playable-cards";
 import { Battle } from "../src/game/engine";
 it("identifies each of the 33 ordered Classic decks by its English title", () => {
@@ -62,4 +62,20 @@ it("deals each ordered matchup from the nine friendly Classic decks", () => {
     "Golem Beatdown", "Spark the Goblin", "Pigs on Parade", "LavaLoon",
     "P.E.K.K.A Ram", "Mega Goblins", "Royal Giant Fisher", "Spell Bait", "Electro Giant Drill",
   ]));
+});
+
+it.each([
+  ["second",6], ["champions",10], ["helsinki",5], ["kings",4],
+] as const)("deals playable named presets for %s", (key, count) => {
+  const decks = classicRotation(key);
+  expect(decks).toHaveLength(count);
+  expect(decks.every(deck => validDeck(deck) && classicDeckName(deck))).toBe(true);
+  for (let seed = 0; seed < count; seed++) {
+    const dealt = new Draft("classic", seed, key);
+    expect(dealt.player).toEqual(decks[seed]);
+    expect(dealt.rival).toEqual(decks[(seed+1)%count]);
+    const battle = new Battle({seed:seed+1, deck:dealt.player, enemyDeck:dealt.rival});
+    battle.step();
+    expect(battle.deck).toEqual(dealt.player);
+  }
 });

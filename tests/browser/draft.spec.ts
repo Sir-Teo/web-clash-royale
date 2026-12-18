@@ -247,7 +247,16 @@ test("redealing from pause and results keeps pace and only saves finished battle
   await page.locator("#choose-practice-opponent").click();
   await page.locator("#practice-pace").selectOption("triple");
   await page.locator('[data-format="classic"]').click();
+  const rotation = page.locator("#classic-rotation");
+  await expect(rotation).toHaveValue("all");
+  await expect(rotation.locator("option")).toHaveCount(6);
+  await rotation.selectOption("kings");
+  await expect(page.locator(".classic-deck-name")).toHaveText([/YaoYao|Coltonw83|ChiefPat|TopNotch/, /YaoYao|Coltonw83|ChiefPat|TopNotch/]);
+  await rotation.selectOption("helsinki");
   const start = async () => {
+    await expect(rotation).toHaveValue("helsinki");
+    for (const name of await page.locator(".classic-deck-name").all())
+      await expect(name).toHaveText(/Jason|Steroidi69|Naazime|Elfe|ClashWithAsh/);
     const deck = await page.locator("[data-drafted]").evaluateAll(nodes => nodes.map(n => n.getAttribute("data-drafted")));
     await page.locator("#start-draft").click();
     await waitForOpening(page);

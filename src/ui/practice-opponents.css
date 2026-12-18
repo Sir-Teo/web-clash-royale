@@ -547,3 +547,12 @@
   box-shadow: 0 0 0 2px #ffe192;
   border-radius: 8px;
 }
+
+.modal-heading .classic-heading { flex: 1; }
+.classic-heading .eyebrow { display: none; }
+.classic-heading .practice-choice { margin-bottom: 0; }
+.classic-heading select { font-size: 14px; }
+@media (max-height: 740px) {
+  .classic-heading #modal-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .classic-heading .practice-choice > span { margin-top: 0; }
+}
