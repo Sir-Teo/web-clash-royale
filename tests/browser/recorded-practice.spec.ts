@@ -261,8 +261,11 @@ for (const red of [false, true])
     await finish(page);
     const normalProfile = await saved(page);
     expect(normalProfile.history[0].mode).toBe("double");
-    expect(normalProfile.gold).toBe(before.gold + 25);
-    expect(normalProfile.trophies).toBe(before.trophies - 15);
+    // Goblin Stadium scales the loss from 0 to 50% of 30 over 300 trophies.
+    // At 234 trophies the loss is round(11.7), and no road milestone is crossed.
+    await expect(page.locator(".result-rewards b")).toHaveText(["-12", "+0"]);
+    expect(normalProfile.gold).toBe(before.gold);
+    expect(normalProfile.trophies).toBe(before.trophies - 12);
     expect(normalProfile.decks).toEqual(before.decks);
     expect(normalProfile.history.slice(-2)).toEqual(migratedHistory);
     expect(errors).toEqual([]);
