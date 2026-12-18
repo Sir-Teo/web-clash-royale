@@ -903,6 +903,7 @@ function closeModal() {
   modalKey = "";
   if (screen === "lobby") {
     practiceSetupBack = null;
+    roadReturn = null;
     queueMicrotask(syncIdleProfile);
   }
   modalFocus.close();
@@ -1085,8 +1086,15 @@ function roadRewardArt(reward: RoadReward, key: string) {
   return icon("crown");
 }
 
+// Child windows can change balances and equipped cards. Rebuild the road
+// from the current profile and keep only the navigation state across visits.
+let roadReturn: { arena: number; control: string; scroll: number } | null = null;
+
 function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, claimedAt?: number) {
   if (screen !== "lobby") return;
+  const returning = roadReturn;
+  roadReturn = null;
+  if (returning) selected = returning.arena;
   const arena = arenaAt(profile.trophies);
   const next = arenas[arena.number];
   const peak = Math.max(profile.trophies, profile.best);
@@ -1144,16 +1152,22 @@ function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, cla
     wallet,
   );
   $("#road-done").onclick = closeModal;
-  $("#open-lessons").onclick = () => showLessons();
   refreshWalletRewards();
-  $("#open-shop").onclick=()=>showShop();
-  $("#open-inventory").onclick = () => showInventory();
-  $("#hero-picker").onclick = () => showForms("hero");
-  $("#evolution-picker").onclick = () => showForms("evolution");
-  $("#tower-picker").onclick = () => showTowers();
-  if (bag.bank)
-    $("#bank-claim").onclick = () => showRoad(spend({ type: "bank" }));
   const picker = $<HTMLSelectElement>("#road-arena");
+  const visit = (control: string, open: () => void) => {
+    $(control).onclick = () => {
+      roadReturn = { arena: Number(picker.value), control, scroll: $(".modal").scrollTop };
+      open();
+    };
+  };
+  visit("#open-lessons", () => showLessons());
+  visit("#open-shop", () => showShop());
+  visit("#open-inventory", () => showInventory());
+  visit("#hero-picker", () => showForms("hero"));
+  visit("#evolution-picker", () => showForms("evolution"));
+  visit("#tower-picker", () => showTowers());
+  if (bag.bank)
+    $("#bank-claim").onclick = () => showRoad(spend({ type: "bank" }), Number(picker.value));
   const track = $("#road-track");
   const prev = $<HTMLButtonElement>("#road-prev");
   const later = $<HTMLButtonElement>("#road-next");
@@ -1227,6 +1241,13 @@ function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, cla
   };
   renderTrack(selected);
   if (claimedAt) reveal($(".road-receipt"));
+  else if (returning) {
+    const control = $(returning.control);
+    $(".modal").scrollTop = returning.scroll;
+    control.focus({ preventScroll: true });
+    control.scrollIntoView({ block: "nearest" });
+    if (receipt) toast(receipt);
+  }
 }
 
 function abilityIcon(id: CardId) {

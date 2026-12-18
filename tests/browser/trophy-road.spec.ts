@@ -126,3 +126,33 @@ test("every Trophy Road reward can be claimed from the arena browser and stays c
   await expect(page.locator("[data-claim]")).toHaveCount(0);
   await expect(page.locator('[data-threshold="13975"]')).toHaveClass("claimed");
 });
+
+test("returning from each road window preserves the browsed arena and control through rotation", async ({page}) => {
+  const picker = page.locator("#road-arena");
+  await picker.selectOption("23");
+  const routes = [
+    ["open-lessons", "lesson-back"],
+    ["open-shop", "shop-back"],
+    ["hero-picker", "hero-back"],
+    ["evolution-picker", "evolution-back"],
+    ["tower-picker", "tower-back"],
+    ["open-inventory", "inventory-back"],
+  ];
+  for (const [index, [id, back]] of routes.entries()) {
+    const control = page.locator("#" + id);
+    await control.click();
+    await page.setViewportSize(index % 2 ? {width:320,height:568} : {width:568,height:320});
+    await page.locator("#" + back).click();
+    await expect(picker).toHaveValue("23");
+    await expect(control).toBeFocused();
+    await expect(control).toBeInViewport({ratio:1});
+    await expect.poll(() => control.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    })).toBe(true);
+  }
+  await page.locator("#open-shop").click();
+  await page.keyboard.press("Escape");
+  await page.locator("#open-road").click();
+  await expect(picker).toHaveValue("14");
+});
