@@ -1,0 +1,58 @@
+{
+  "shop": {
+    "library": "sc/ui.sc",
+    "clip": "icon_menu_shop",
+    "sheets": [
+      4
+    ],
+    "sha256": "c7cfcf82f814681401fdda25b0f34a03914a1e8463883d5c618afb1dee4db74b"
+  },
+  "cards": {
+    "library": "sc/ui.sc",
+    "clip": "icon_menu_cards",
+    "sheets": [
+      4
+    ],
+    "sha256": "4afb6d7220543c5b944a32f3415f72a3d0cd7617ba9d2e751b013a6f8fd9e40c"
+  },
+  "battle": {
+    "library": "sc/ui.sc",
+    "clip": "icon_menu_battle",
+    "sheets": [
+      4
+    ],
+    "sha256": "1fd8b47973d72c2fc5e1d184dc03e25070c361ded61986f337a7ac66b134ebf3"
+  },
+  "upgrades": {
+    "library": "sc/ui.sc",
+    "clip": "icon_mastery",
+    "sheets": [
+      4
+    ],
+    "sha256": "e95b22806548a80644514c6e509853de882cac2ec07733f61bb55fead9e9e720"
+  },
+  "history": {
+    "library": "sc/ui.sc",
+    "clip": "icon_menu_royaltv",
+    "sheets": [
+      4
+    ],
+    "sha256": "cd4ce25495c16b08985ebf7822647cd24858539145a2856d802d4edcf609aa30"
+  },
+  "gold": {
+    "library": "sc/ui.sc",
+    "clip": "icon_gold",
+    "sheets": [
+      4
+    ],
+    "sha256": "a7553b0cbe9b7751cc9ce3b7eb532bcee4f1d21d7dad94bd7650ea5a39407d2a"
+  },
+  "gems": {
+    "library": "sc/ui.sc",
+    "clip": "icon_gems",
+    "sheets": [
+      2
+    ],
+    "sha256": "94952fc8e14513ca2fd6310dc935fb997758dc664d6e2166d66f7d98447598fa"
+  }
+}
