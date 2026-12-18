@@ -133,3 +133,43 @@ it("keeps rolling attacks on older Bowler replays", () => {
   expect(actor.range).toBe(8);
   expect(actor.interval).toBe(1.25);
 });
+
+it("cooks Breakfast Boost from elapsed time and successful strikes, then locks at payment", () => {
+  const { b, actor } = deploy("mini-pekka");
+  const victim = b["spawn"]("giant","red",actor.x,actor.y-0.5,false,0);
+  actor.age = 7;
+  expect(b.breakfastBoost(actor)).toBe(1);
+  b["releaseAttack"](actor,victim,actor.damage);
+  b["releaseAttack"](actor,victim,actor.damage);
+  expect(b.breakfastBoost(actor)).toBe(2);
+  actor.age = 28.9;
+  actor.hp -= 400;
+  expect(b.activateAbility("blue","mini-pekka").ok).toBe(true);
+  expect(actor.breakfastLevels).toBe(2);
+  victim.hp = 0;
+  for (let n=0;n<8;n++) b.step();
+  expect(actor.battleLevel).toBe(13);
+  expect(actor.maxHp-actor.hp).toBe(280);
+  expect(actor.damage).toBe(Math.round(755*256/212));
+  expect(b.activateAbility("blue","mini-pekka").ok).toBe(false);
+});
+
+it("uses the extended Rare curve and caps Breakfast Boost at its last entry", () => {
+  for (const [age,gain] of [[22.95,1],[23,2],[45,3],[67,5]]) {
+    const {b,actor,cast}=deploy("mini-pekka",0);
+    actor.age=age;
+    expect(b.breakfastBoost(actor)).toBe(gain);
+    cast();
+    expect(actor.battleLevel).toBe(3+gain);
+    expect(actor.hp).toBe(actor.maxHp);
+  }
+  const {actor,cast}=deploy("mini-pekka",13);
+  actor.age=70;
+  cast();
+  expect(actor.battleLevel).toBe(20);
+  expect(actor.damage).toBe(Math.round(755*495/212));
+  const old=deploy("mini-pekka",undefined,true);
+  old.actor.age=15;
+  old.cast();
+  expect(old.actor.damage).toBe(Math.floor(755*1.1**5));
+});

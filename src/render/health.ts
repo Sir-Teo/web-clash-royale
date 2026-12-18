@@ -71,7 +71,7 @@ export class HealthLibrary {
       ]);
       if (this.disposed) return;
       freezeNativeArtwork(data);
-      // Rasterize levels 1–16 and the extra Mirror level once per side. All bar polygons and fill
+      // Rasterize levels through the highest Breakfast Boost once per side. All bar polygons and fill
       // states stay as native geometry in one atlas/material per unit.
       const canvas = document.createElement("canvas"),
         resolution = this.resolution;
@@ -153,7 +153,7 @@ export class HealthLibrary {
         ];
       };
       textIds.forEach((id, index) => {
-        for (let level = 1; level <= 17; level++) {
+        for (let level = 1; level <= 20; level++) {
           drawLevel(id, index + (level - 1) * textIds.length, String(level), level * 10000 + id);
         }
       });

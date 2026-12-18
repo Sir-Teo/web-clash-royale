@@ -11,6 +11,7 @@ from lib.apk import ROOT, require, run
 # Explicit fields avoid treating display tags, dummy characters or inactive
 # attack sequences as the combat values for an ability.
 combat = {
+    "breakfastHeal": ("VARIABLE.MiniPekka_hero_heal_percent", "DefaultValue"),
     "shield": ("EXT.KnightHero", "ShieldHitpoints"),
     "shieldBuff": ("ACTION.Knight_hero_ApplySelfBuff", "SpawnTime"),
     "taunt": ("ACTION.Knight_hero_ApplyTaunt", "ValidDuration CrownTowerDuration"),
@@ -75,6 +76,27 @@ def extract(pack):
         require((w,h) == (197,250), "Unexpected Hero card dimensions")
         files["public/assets/ui/cards/portrait-hero-"+key+".webp"] = face
         unit = read(path.replace("_spell.toml",".toml"))
+        if key == "mini-pekka":
+            quest = re.search(r"\[ACTION.MiniPekkaHero_run_timer_continuous\](.*?)\n *\[ACTION",unit,re.S)[1]
+            def field(name):
+                return json.loads(re.search(r"^ +"+name+"=(.+)$",quest,re.M)[1])
+            boosts = field("AbilityButtonTextFieldValues")
+            require(boosts == list(map(int,re.findall(r"RelativeLevelAdjustmentExpression='(\d+)'",unit)))
+                    and len(boosts)==field("MaxResets")+1, "Check Breakfast Boost levels")
+            interval, = field("Intervals")
+            hit, = field("AmountToIncreaseOnUpgradeBarList")
+            rare = []
+            for row in csv.DictReader(io.StringIO(read("csv_logic/rarities.csv"))):
+                if row["Name"]=="Rare":
+                    rare = [100]
+                    first = int(row["RelativeLevel"])+1
+                elif row["Name"] and rare:
+                    break
+                if rare and row["PowerLevelMultiplier"]:
+                    rare.append(int(row["PowerLevelMultiplier"]))
+            require(len(rare)>=14, "Missing Rare power curve")
+            stats["breakfast"] = dict(delay=field("StartTimerDelay"), interval=interval, hit=hit,
+                                      boosts=boosts, first=first, power=rare)
         if key == "bowler":
             sequences = re.findall(r"\[\[EXT\.BowlerHero\.AttackSequenceList\]\]([^\[]+)",unit)
             require(len(sequences)==3 and "SpeedMultiplier=-100" in unit, "Check siege mode")
@@ -96,7 +118,7 @@ def extract(pack):
         heroes[key] = dict(name=texts[fields["TID"]], description=texts[fields["TID_INFO"]],
                            cost=int(fields["ManaCost"]), cast=int(fields["CastTime"]),
                            trigger=int(fields["TriggerDelay"]), charges=int(fields["MaxCharges"]))
-    expected = combat.keys() | {"siegeAttack"}
+    expected = combat.keys() | {"siegeAttack","breakfast"}
     require(stats.keys() == expected, "Missing Hero combat section: "+str(expected-stats.keys()))
     files["src/game/apk-hero-combat.json"] = json.dumps(stats, indent=2, sort_keys=True)+"\n"
     require(len(heroes)==18,"Hero spell count changed")

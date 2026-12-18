@@ -1,4 +1,39 @@
 {
+  "breakfast": {
+    "boosts": [
+      1,
+      2,
+      3,
+      5
+    ],
+    "delay": 1000,
+    "first": 3,
+    "hit": 8000,
+    "interval": 22000,
+    "power": [
+      100,
+      110,
+      121,
+      133,
+      146,
+      160,
+      176,
+      193,
+      212,
+      233,
+      256,
+      281,
+      309,
+      339,
+      372,
+      409,
+      450,
+      495
+    ]
+  },
+  "breakfastHeal": {
+    "DefaultValue": 30
+  },
   "cadet": {
     "CrownTowerDamagePercent": -90,
     "Damage": 80,

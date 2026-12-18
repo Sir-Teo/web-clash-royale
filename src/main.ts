@@ -2062,8 +2062,10 @@ function updateAbilities() {
       Math.hypot(t.x-actor.x,t.y-actor.y) <= heroStats.siegeAttack.CustomRange / 1000);
     button.classList.toggle("tower-in-range", towerInRange);
     const remaining = id === "boss-bandit" ? abilityCharges(id) - (actor?.abilityUses ?? unit.abilityUses ?? 0) : 0;
-    if (remaining) setAttribute(button, "data-charges", String(remaining));
-    const hint = towerInRange ? ", Crown Tower in range" :
+    const boost = id === "mini-pekka" ? battle.breakfastBoost(actor ?? unit) : 0;
+    if (boost || remaining) setAttribute(button, "data-charges", boost ? "+" + boost : String(remaining));
+    else button.removeAttribute("data-charges");
+    const hint = boost ? `, +${boost} ${boost === 1 ? "level" : "levels"}` : towerInRange ? ", Crown Tower in range" :
       remaining ? `, ${remaining} ${remaining===1 ? "use" : "uses"} left` : "";
     setAttribute(button, "aria-label", button.title + hint);
     button.disabled = paused || !actor || battle.players.blue.elixir < definition.cost;

@@ -1,6 +1,6 @@
 # APK comparison · 17.456.261206
 
-## Current status · rules 110
+## Current status · rules 111
 
 The sections under **Original audit** preserve the findings from rules 97. Use this update for the current build.
 
@@ -19,13 +19,15 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 | Levels | Opt-in ranked solo levels use rarity power curves for primary health, shields, damage, summons, death effects and Clone damage. Rules 108 include The Log, Rage, Lumberjack bottles, charge damage and Evolution shields. Mirror uses its own level plus one, through level 17. Replays store deck levels. | Tournament 11 remains the default. Opponent and King levels use deck averages. Some secondary effects retain fixed stats. |
 | UI and art | Six package fonts, compact dialogs, searchable forms, 32 ladder icons, 110 base animation families and 35 Evolution sets, 32 Hero sets and 138 selected cues for the 50 added cards. | Three base units and the Hero rigs use sampled poses. Native window layouts, localization, animation layers, scale and sound mixing need comparison. |
 | Battlefields | Solo play uses the current ladder field or Training Camp. All 33 field IDs survive replay file export and import. Reversing the view keeps collector towers on the recorded owner’s side. | Scenery is static. Ten layouts reference unresolved decorative clips. Older recordings without a field ID use Goblin Stadium or Training Camp. Private 1v1 uses Goblin Stadium. |
-| Modes | Local solo, practice, replays, private 1v1 (protocol 58), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
+| Modes | Local solo, practice, replays, private 1v1 (protocol 59), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
 
 ### Collection upgrade previews
 
 The confirmation shows stat increases for all 124 cards, the gold and gem cost, any Wild Cards consumed and the balances remaining after purchase. Cancel returns to the filtered list. The [preview tests](../tests/upgrade-stats.test.ts) check every rarity step. The [combat tests](../tests/upgrade-combat.test.ts) compare copied units, delayed barrel spawns and individual Arrows waves at levels 7, 12 and 17. Reduced Crown damage on mirrored spells can involve an additional rounding step. Card inspection still uses the level 11 reference sheet.
 
 ### Hero combat
+
+Rules 111 use the Mini P.E.K.K.A quest timer. After a one-second delay each hit credits eight seconds toward the 22-second stages. Payment locks in +1, +2, +3 or +5 levels. At the trigger, the health badge and stats follow the extended Rare table. The simulation carries excess cooking time over and preserves missing hitpoints before healing 30% of them, rounded down. These ordering and rounding choices and the level 20 limit at the end of the table need device comparison.
 
 Rules 110 add Stone Swish. The Hero stops moving, switches to 11.5 tiles of range and sight, and lobs fixed-point boulders with a two-tile blast instead of rolling through the lane. The near and far launch offsets, three-tile switch and half Crown damage come from the Hero attack sequences. The renderer approximates the arc. The 130 multiplier is interpreted as 130% attack rate. The aiming and attack tracks reuse the movement and attack slots in the siege set.
 

@@ -68,7 +68,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -186,6 +186,7 @@ export interface Entity extends Point {
   returnX?: number;
   returnY?: number;
   cooked?: number;
+  breakfastLevels?: number;
   triple?: true;
   formAt?: number;
   formAttacks?: number;
@@ -1523,6 +1524,14 @@ export class Battle {
     });
   }
 
+  breakfastBoost(actor: Entity) {
+    const { delay, hit, interval, boosts, first, power } = heroStats.breakfast;
+    const elapsed = Math.max(0, Math.round(actor.age * 1000) - delay);
+    const stage = Math.floor((elapsed + (actor.cooked ?? 0) * hit) / interval);
+    const available = first + power.length - 1 - (actor.battleLevel ?? 11);
+    return Math.min(available, boosts[Math.min(stage, boosts.length - 1)]);
+  }
+
   activateAbility(team: Team, card: CardId): PlayResult {
     const unavailable = { ok: false, reason: "Ability unavailable." };
     if (this.winner || !(isChampion(card) || isHero(card))) return unavailable;
@@ -1538,6 +1547,9 @@ export class Battle {
     this.emit("spell", team, actor.x, actor.y, card, cost);
     if (isHero(card)) {
       const timing = heroes[card];
+      // The cooking quest stops on payment, before the delayed trigger.
+      if (card === "mini-pekka" && this.rulesVersion >= BREAKFAST_RULES)
+        actor.breakfastLevels = this.breakfastBoost(actor);
       this.cancelAttack(actor);
       actor.castUntil = this.tick + Math.ceil(timing.cast / (STEP*1000));
       if (timing.trigger) actor.triggerTick = this.tick + Math.ceil(timing.trigger / (STEP*1000));
@@ -1821,6 +1833,19 @@ export class Battle {
         break;
       }
       case "mini-pekka": {
+        if (this.rulesVersion >= BREAKFAST_RULES) {
+          const { first, power } = heroStats.breakfast;
+          const gain = a.breakfastLevels ?? this.breakfastBoost(a);
+          const level = Math.min(first + power.length - 1, (a.battleLevel ?? 11) + gain);
+          const ratio = power[level - first] / power[11 - first];
+          const base = CARD_MAP["mini-pekka"];
+          const missing = a.maxHp - a.hp;
+          a.battleLevel = level;
+          a.damage = Math.round(base.damage * ratio);
+          a.maxHp = Math.round(base.hp * ratio);
+          a.hp = a.maxHp - missing + Math.floor(missing * heroStats.breakfastHeal.DefaultValue / 100);
+          break;
+        }
         const steps = [1,2,3,5][Math.min(3,Math.floor((a.age+(a.cooked??0))/5))];
         const hp = Math.floor(a.maxHp * 1.1 ** steps);
         a.hp += hp - a.maxHp;
@@ -5440,7 +5465,8 @@ export class Battle {
       if(e.chargeDistance!==undefined&&damage>e.damage)this.mastery.add(e.card,"HitAnythingWithCharge");
     }
     if(e.evolved && this.rulesVersion>=FORM_RULES) damage=this.formAttack(e,aim,target,damage);
-    if(e.hero==="mini-pekka") e.cooked=(e.cooked??0)+1;
+    if (e.hero === "mini-pekka" && (this.rulesVersion < BREAKFAST_RULES ||
+        (!e.abilityUses && target && target.hp > 0))) e.cooked = (e.cooked ?? 0) + 1;
     if(e.hero==="wizard" && e.air && target) {
       for(const v of this.entities) if(v.team!==e.team && v.hp>0 && dist(target,v)<4) {
         this.hitFrom(e, v,this.rulesVersion >= HERO_COMBAT_RULES ? this.heroStat(e.team,"wizard",heroStats.tornado.BaseDamage) : 44);
