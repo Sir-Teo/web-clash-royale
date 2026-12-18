@@ -24,10 +24,25 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   background: var(--dialog-bar);
   box-shadow: 32px 0 var(--dialog-bar), -32px 0 var(--dialog-bar);
 }
+.modal-heading .eyebrow:empty { display: none; }
+.modal-heading .eyebrow:empty + h2 { margin-top: 0; }
 #modal-root .modal-heading .close-modal {
+  position: relative;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
   min-width: 44px;
   min-height: 44px;
 }
+/* Keep the inline X underneath as a fallback while the texture loads. */
+#modal-root .close-modal::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/assets/ui/lobby/close.webp") center / contain no-repeat;
+  pointer-events: none;
+}
+#modal-root .close-modal:active { transform: translateY(2px) scale(.94); }
 @media (max-height: 540px) {
   #modal-root .modal { --heading-height: 53px; }
   #modal-root .modal-heading {

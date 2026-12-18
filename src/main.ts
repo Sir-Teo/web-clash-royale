@@ -898,7 +898,7 @@ function modal(
     key,
     () => {
       root.innerHTML =
-        `<div class="modal-backdrop"><section class="modal ${wide ? "wide" : ""}" data-view="${esc(key)}" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-heading"><div><span class="eyebrow">BROWSER ARENA</span><h2 id="modal-title">${title}</h2></div><button class="icon-button close-modal" aria-label="Close dialog">${icon("x")}</button></div>${body}</section></div>`;
+        `<div class="modal-backdrop"><section class="modal ${wide ? "wide" : ""}" data-view="${esc(key)}" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-heading"><div><span class="eyebrow"></span><h2 id="modal-title">${title}</h2></div><button class="icon-button close-modal" aria-label="Close dialog">${icon("x")}</button></div>${body}</section></div>`;
     },
     opener,
   );

@@ -115,12 +115,29 @@ def animation(data, width, height, card, still=None, sequence=False, teams=None,
             shapes[key].append({"sheet": sheet, "xy": [[round(x, 5), round(y, 5)] for x, y, _, _ in points],
                                 "uv": [[round(u/65535, 7), round(v/65535, 7)] for _, _, u, v in points]})
     records, labels = {}, {}
+    # Some shared controls are named instances inside a window, without
+    # their own exported clip. Resolve requested parent/instance paths.
+    instances = {}
+    if isinstance(still, set):
+        for path in still:
+            parent, separator, instance = path.partition("/")
+            if separator:
+                instances.setdefault(parent, {})[instance] = path
+    nested = {}
     for record in vector(fields(roots[4])[0]):
         f = fields(record)
         if teams and f[1] and strings[u32(f[1])] in teams:
             labels[strings[u32(f[1])]] = {strings[u32(ptr(f[8])+8+i*8)]: i for i in range(u16(f[3]))
                                             if u32(ptr(f[8])+8+i*8)}
         children = unpack(f"{u32(ptr(f[5]))}H", ptr(f[5]) + 4)
+        if instances and f[1] and f[6]:
+            requested = instances.get(strings[u32(f[1])])
+            if requested:
+                names = unpack(f"{u32(ptr(f[6]))}I", ptr(f[6]) + 4)
+                for child, index in zip(children, names):
+                    path = requested.get(strings[index])
+                    if path:
+                        require(nested.setdefault(path, child) == child, "Ambiguous control " + path)
         cursor = u32(f[9]) if f[9] else 0
         timeline = []
         for frame in range(u16(f[3])):
@@ -173,6 +190,7 @@ def animation(data, width, height, card, still=None, sequence=False, teams=None,
     if still:
         exports = {name:key for key, (name, _, _) in records.items() if name}
         if isinstance(still, set):
+            exports.update(nested)
             return {name: [(shape, matrix, color)
                            for child, matrix, color in expand(exports[name], 0)
                            for shape in shapes[child]]

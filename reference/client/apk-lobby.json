@@ -1,4 +1,14 @@
 {
+  "close": {
+    "library": "sc/ui.sc",
+    "clip": "popup_card_hero_form_info/button_close",
+    "sheets": [
+      0,
+      1,
+      2
+    ],
+    "sha256": "c59055ba6f8201e0683e96296fe0091058c9690fafbd4c5f312f9436a44d9234"
+  },
   "shop": {
     "library": "sc/ui.sc",
     "clip": "icon_menu_shop",

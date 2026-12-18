@@ -8,6 +8,7 @@ from lib.apk import ROOT, require, run
 fields = runpy.run_path(str(ROOT / "scripts/import-apk-fields.py"))
 library = "sc/ui.sc"
 clips = {
+    "close": "popup_card_hero_form_info/button_close",
     "shop": "icon_menu_shop",
     "cards": "icon_menu_cards",
     "battle": "icon_menu_battle",
