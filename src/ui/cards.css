@@ -122,3 +122,16 @@
   font: 15px/1 "Supercell Magic", sans-serif;
   pointer-events: none;
 }
+
+/* The exported crest has transparent space above and below the card rim. */
+:is(.game-card, .detail-art)[data-card-form="evo"]:not([data-draw-seconds])::before {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  width: 68%;
+  aspect-ratio: 1;
+  left: 16%;
+  top: -20%;
+  background: url("/assets/ui/lobby/evolution-top.webp") center / contain no-repeat;
+  pointer-events: none;
+}

@@ -1,7 +1,7 @@
 import modeTitles from "./ui/apk-mode-titles.json";
 import resultText from "./ui/apk-result-text.json";
 import { lessons, lessonOptions } from "./game/training";
-import {classicDeckName,classicLabels,classicRotation,Draft,draftDescriptions,formats,type ClassicPool,type Format} from "./game/draft";
+import {classicDeckName,classicEvolution,classicLabels,classicRotation,Draft,draftDescriptions,formats,type ClassicPool,type Format} from "./game/draft";
 import { HERO_COMBAT_RULES, SURGE_RULES } from "./game/match-pacing";
 import { playChestOpening } from "./ui/chest-opening";
 import { collectionStats, upgradeStats, heroDetails } from "./ui/upgrade-stats";
@@ -3126,6 +3126,9 @@ function startBattle(
       soloOpponent(seed, mode, previousSoloOpponent(profile.history)));
   const selection = practiceMatch?.selection;
   const forms = practiceForms(selection?.playerChoice, selection?.previousDeck);
+  const classicEvos = practiceMatch?.format === "classic" && practiceMatch.classicPool === "evolution"
+    ? { evolution: classicEvolution(practiceMatch.playerDeck!), opponentEvolution: classicEvolution(practiceMatch.deck) }
+    : undefined;
   battle = new Battle(lesson ? { ...lessonOptions(lesson, profile.inventory?.levels), showPayments: true } : {
     collectorSkin: !online && profile.inventory?.equipped?.skin === "1057" ? true : undefined,
     battlefield: online ? undefined : (practiceMatch?.mode ?? mode) === "training"
@@ -3138,6 +3141,7 @@ function startBattle(
     evolution: !online && !practiceMatch?.format && practiceMatch?.openingSeed === undefined && forms.evolution &&
       (practiceMatch || mode === "training" || (profile.inventory?.shards[forms.evolution] ?? 0) >= 6)
       ? forms.evolution : undefined,
+    ...classicEvos,
     opponentTower: online || practiceMatch?.format || practiceMatch?.openingSeed !== undefined ? undefined : profile.inventory?.opponentTower,
     towerLevel: !online && !practiceMatch && mode!=="training" && profile.useLevels
       ? towerUpgradeInfo(profile.inventory??emptyInventory(),profile.towerTroop??"princess").level : undefined,
@@ -5450,6 +5454,7 @@ function showDraft(
 
   function inspectCard(button: HTMLButtonElement, id: CardId) {
     showCard(id, returnToModal(button, scroll), "Back to draft", {
+      form: button.dataset.cardForm === "evo" ? "evo" : "",
       afterRender: () => $("#card-back").setAttribute("data-dismiss-back", ""),
     });
   }
@@ -5470,10 +5475,11 @@ function showDraft(
   inspect.onclick = () => setInspection(!inspecting);
 
   function deckHTML(side: string, cards: CardId[]) {
+    const evolution = format === "classic" && classicPool === "evolution" ? classicEvolution(cards) : undefined;
     const average = cards.length ? `<span><i class="tiny-drop"></i> ${deckAverageCostLabel(cards)} avg</span>` : "";
     return `<section class="draft-side"><h3>${side} · ${cards.length}/8 ${average}</h3>
       ${classicTitle(format, cards)}
-      <div>${cards.map(id => cardHTML(id, 'data-drafted="' + id + '" aria-haspopup="dialog"')).join("")}</div>
+      <div>${cards.map(id => cardHTML(id, 'data-drafted="' + id + '" aria-haspopup="dialog"', "", CURRENT_RULES, id === evolution ? "evo" : "")).join("")}</div>
       ${cards.length ? deckCompositionHTML(cards) : "<p>No cards yet</p>"}</section>`;
   }
   function showDecks(open: boolean) {

@@ -149,15 +149,16 @@ for (const scenario of [
     expect(errors).toEqual([]);
   });
 
-test("Evolution art follows an actual rotation, deployment and backwards seek", async ({
+for (const team of ["blue", "red"] as const)
+  test(`${team} Evolution art follows an actual rotation, deployment and backwards seek`, async ({
   page,
 }, info) => {
   const b = new rules.Battle({
     ai: false,
     seed: 149,
-    evolution: "archers",
+    ...(team === "blue" ? { evolution: "archers" as const } : { opponentEvolution: "archers" as const }),
     mode: "triple",
-    deck: [
+    [team === "blue" ? "deck" : "enemyDeck"]: [
       "archers",
       "skeletons",
       "bats",
@@ -170,17 +171,17 @@ test("Evolution art follows an actual rotation, deployment and backwards seek", 
   });
   let charged = 0;
   while (b.tick < 3000 && !b.winner && !b.entities.some((e) => e.evolved)) {
-    const hand = b.players.blue.hand;
+    const hand = b.players[team].hand;
     if (
       !charged &&
-      b.players.blue.evolutionCharge === 2 &&
+      b.players[team].evolutionCharge === 2 &&
       hand.includes("archers")
     ) {
       for (let n = 0; n < 30; n++) b.step();
       charged = b.tick;
       for (let n = 0; n < 30; n++) b.step();
     }
-    b.play("blue", Math.max(0, hand.indexOf("archers")), 4, 22);
+    b.play(team, Math.max(0, hand.indexOf("archers")), team === "blue" ? 4 : 14, team === "blue" ? 22 : 10);
     b.step();
   }
   expect(b.entities.filter((e) => e.evolved)).toHaveLength(2);
@@ -216,6 +217,7 @@ test("Evolution art follows an actual rotation, deployment and backwards seek", 
   const slider = page.getByRole("slider", { name: "Replay timeline" });
   expect(charged).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Pause replay", exact: true }).click();
+  if (team === "red") await page.locator("#replay-side").click();
   await slider.fill(String(Math.round((100 * charged) / b.tick)));
   const ready = page.locator(
     '#hand [data-native-card="archers"][data-cycle="◆"]',

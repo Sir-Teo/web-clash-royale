@@ -47,7 +47,8 @@ def extract(pack):
     events = {}
     for key,mode,count in [("friendly","ClassicDecks_Friendly",9), ("second","ClassicDecks2_Friendly",6),
                            ("champions","ClassicDecks_Champion_Friendly",10),
-                           ("helsinki","ClassicDecks_Helsinki2016",5), ("kings","ClassicDecks_KingsCup1",4)]:
+                           ("helsinki","ClassicDecks_Helsinki2016",5), ("kings","ClassicDecks_KingsCup1",4),
+                           ("evolution","ClassicDecks_Evo",15)]:
         keys = [r["PredefinedDecks"] for r in modes[mode]]
         for deck in keys:
             if not deck.startswith("Blind_Classic_"):
@@ -56,6 +57,13 @@ def extract(pack):
         require(len(set(keys))==len(keys)==count and all(k in classic or k in events for k in rotations[key]),
                 "Unexpected Classic Decks rotation: "+mode)
     require(all(len(deck)==len(set(deck))==8 for deck in events.values()), "Incomplete tournament deck")
+    supported = json.loads((ROOT/"src/game/apk-evolutions.json").read_text())["cycles"]
+    evolutions = {}
+    for deck in rotations["evolution"]:
+        forms = [ids[row["Spells"]] for row in predefined[deck] if row["CardForm"]=="EvoForm"]
+        require(len(forms)==1 and forms[0] in supported and forms[0] in events[deck],
+                "Unexpected Evolution assignment: "+deck)
+        evolutions[deck] = forms[0]
     texts = {row["Name"]:row["EN"] for row in read("csv_client/texts.csv")}
     descriptions = {key:texts[modes[name][0]["DescriptionTID"]] for key,name in
                     (("draft","DraftMode"), ("picks","PickMode"), ("classic","ClassicDecks_Friendly"))}
@@ -69,7 +77,7 @@ def extract(pack):
     require(all(len(pool)>=quotas.get(key,2) for key,pool in pools.items()),"Insufficient choices")
     return {"src/game/apk-drafts.json":json.dumps(dict(required=required,optional=optional,quotas=quotas,
             pools=pools,classic=classic,classicNames=names,events=events,eventNames=eventNames,
-            rotations=rotations,descriptions=descriptions),indent=2)+"\n"}
+            rotations=rotations,evolutions=evolutions,descriptions=descriptions),indent=2)+"\n"}
 
 
 if __name__ == "__main__":

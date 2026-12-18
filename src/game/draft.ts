@@ -1,5 +1,6 @@
 import data from "./apk-drafts.json" with { type: "json" };
 import { CARD_MAP, type CardId } from "./cards";
+import type { Evolution } from "./evolutions";
 import { validDeck } from "./playable-cards";
 
 export type Format = "draft" | "picks" | "classic";
@@ -19,6 +20,7 @@ export const classicLabels: Record<ClassicPool, string> = {
   champions: "Champions",
   helsinki: "Helsinki 2016",
   kings: "King’s Cup 1",
+  evolution: "Evolution",
 };
 
 const presets: Record<string, CardId[]> = { ...data.classic, ...data.events } as Record<string, CardId[]>;
@@ -26,6 +28,14 @@ const titles: Record<string, string> = { ...data.classicNames, ...data.eventName
 const classicNames = new Map(
   Object.entries(presets).map(([key, deck]) => [deck.join(","), titles[key]]),
 );
+const classicForms = new Map(
+  Object.entries(data.evolutions).map(([key, card]) => [presets[key].join(","), card as Evolution]),
+);
+
+export function classicEvolution(deck: readonly CardId[]) {
+  return classicForms.get(deck.join(","));
+}
+
 const rotations = new Map<ClassicPool, CardId[][]>([["all", classicDecks]]);
 for (const [key, ids] of Object.entries(data.rotations))
   rotations.set(key as ClassicPool, ids.map(id => presets[id]));

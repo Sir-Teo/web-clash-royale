@@ -785,6 +785,156 @@
       "ice-spirit",
       "log",
       "fireball"
+    ],
+    "ClassicDeck_Lavaloon_Void": [
+      "barbarians",
+      "tombstone",
+      "lava-hound",
+      "balloon",
+      "void",
+      "mega-minion",
+      "skeleton-dragons",
+      "giant-snowball"
+    ],
+    "ClassicDeck_Giant_Beatdown": [
+      "wizard",
+      "knight",
+      "giant",
+      "little-prince",
+      "phoenix",
+      "arrows",
+      "void",
+      "fisherman"
+    ],
+    "ClassicDeck_Giant_Graveyard": [
+      "bats",
+      "giant-snowball",
+      "graveyard",
+      "giant",
+      "little-prince",
+      "night-witch",
+      "bowler",
+      "arrows"
+    ],
+    "ClassicDeck_Log_Bait": [
+      "goblin-barrel",
+      "skeletons",
+      "knight",
+      "rocket",
+      "princess",
+      "dart-goblin",
+      "log",
+      "inferno-tower"
+    ],
+    "ClassicDeck_Miner_Poison": [
+      "valkyrie",
+      "tesla",
+      "miner",
+      "little-prince",
+      "goblins",
+      "poison",
+      "princess",
+      "log"
+    ],
+    "ClassicDeck_RoyalGiant": [
+      "royal-giant",
+      "hunter",
+      "monk",
+      "royal-ghost",
+      "fisherman",
+      "fireball",
+      "electro-spirit",
+      "log"
+    ],
+    "ClassicDeck_XBow": [
+      "tesla",
+      "skeletons",
+      "x-bow",
+      "rocket",
+      "little-prince",
+      "electro-spirit",
+      "knight",
+      "log"
+    ],
+    "ClassicDeck_GoblinDrill": [
+      "bomber",
+      "tesla",
+      "goblin-drill",
+      "little-prince",
+      "knight",
+      "poison",
+      "electro-spirit",
+      "log"
+    ],
+    "ClassicDeck_ElectroGiant": [
+      "bomber",
+      "knight",
+      "electro-giant",
+      "phoenix",
+      "bowler",
+      "lightning",
+      "tornado",
+      "cannon"
+    ],
+    "ClassicDeck_Mortar_Graveyard": [
+      "mortar",
+      "knight",
+      "graveyard",
+      "little-prince",
+      "phoenix",
+      "poison",
+      "skeletons",
+      "barbarian-barrel"
+    ],
+    "ClassicDeck_Golem": [
+      "barbarians",
+      "zap",
+      "golem",
+      "little-prince",
+      "battle-healer",
+      "electro-dragon",
+      "tornado",
+      "elixir-collector"
+    ],
+    "ClassicDeck_RHogs_AQ": [
+      "skeletons",
+      "ice-spirit",
+      "royal-hogs",
+      "archer-queen",
+      "earthquake",
+      "royal-delivery",
+      "log",
+      "cannon"
+    ],
+    "ClassicDeck_GGiant_Sparky": [
+      "wizard",
+      "minions",
+      "goblin-giant",
+      "sparky",
+      "mini-pekka",
+      "electro-wizard",
+      "arrows",
+      "rage"
+    ],
+    "ClassicDeck_Pekka_BridgeSpam": [
+      "battle-ram",
+      "magic-archer",
+      "pekka",
+      "little-prince",
+      "royal-ghost",
+      "bandit",
+      "arrows",
+      "zap"
+    ],
+    "ClassicDeck_RRecruits_Arrow_Bait": [
+      "royal-recruits",
+      "wall-breakers",
+      "firecracker",
+      "skeleton-barrel",
+      "mighty-miner",
+      "arrows",
+      "goblin-gang",
+      "goblins"
     ]
   },
   "eventNames": {
@@ -796,7 +946,22 @@
     "ClassicKC1_YaoYao": "YaoYao (1st)",
     "ClassicKC1_Colton": "Coltonw83 (2nd)",
     "ClassicKC1_ChiefPat": "ChiefPat (Top 4)",
-    "ClassicKC1_TopNotch": "TopNotch (Top 4)"
+    "ClassicKC1_TopNotch": "TopNotch (Top 4)",
+    "ClassicDeck_Lavaloon_Void": "LavaLoon",
+    "ClassicDeck_Giant_Beatdown": "Giant Beatdown",
+    "ClassicDeck_Giant_Graveyard": "Giant Graveyard",
+    "ClassicDeck_Log_Bait": "Log Bait",
+    "ClassicDeck_Miner_Poison": "Miner Poison",
+    "ClassicDeck_RoyalGiant": "Royal Giant Wizard",
+    "ClassicDeck_XBow": "X-Bow",
+    "ClassicDeck_GoblinDrill": "Goblin Drill",
+    "ClassicDeck_ElectroGiant": "Electro Giant",
+    "ClassicDeck_Mortar_Graveyard": "Mortar Graveyard",
+    "ClassicDeck_Golem": "Golem Beatdown",
+    "ClassicDeck_RHogs_AQ": "Royal Hogs and AQ",
+    "ClassicDeck_GGiant_Sparky": "GG Sparky",
+    "ClassicDeck_Pekka_BridgeSpam": "P.E.K.K.A Bridge Spam",
+    "ClassicDeck_RRecruits_Arrow_Bait": "Recruits Arrow Bait"
   },
   "rotations": {
     "friendly": [
@@ -842,7 +1007,41 @@
       "ClassicKC1_Colton",
       "ClassicKC1_ChiefPat",
       "ClassicKC1_TopNotch"
+    ],
+    "evolution": [
+      "ClassicDeck_Lavaloon_Void",
+      "ClassicDeck_Giant_Beatdown",
+      "ClassicDeck_Giant_Graveyard",
+      "ClassicDeck_Log_Bait",
+      "ClassicDeck_Miner_Poison",
+      "ClassicDeck_RoyalGiant",
+      "ClassicDeck_XBow",
+      "ClassicDeck_GoblinDrill",
+      "ClassicDeck_ElectroGiant",
+      "ClassicDeck_Mortar_Graveyard",
+      "ClassicDeck_Golem",
+      "ClassicDeck_RHogs_AQ",
+      "ClassicDeck_GGiant_Sparky",
+      "ClassicDeck_Pekka_BridgeSpam",
+      "ClassicDeck_RRecruits_Arrow_Bait"
     ]
+  },
+  "evolutions": {
+    "ClassicDeck_Lavaloon_Void": "barbarians",
+    "ClassicDeck_Giant_Beatdown": "wizard",
+    "ClassicDeck_Giant_Graveyard": "bats",
+    "ClassicDeck_Log_Bait": "goblin-barrel",
+    "ClassicDeck_Miner_Poison": "valkyrie",
+    "ClassicDeck_RoyalGiant": "royal-giant",
+    "ClassicDeck_XBow": "tesla",
+    "ClassicDeck_GoblinDrill": "bomber",
+    "ClassicDeck_ElectroGiant": "bomber",
+    "ClassicDeck_Mortar_Graveyard": "mortar",
+    "ClassicDeck_Golem": "barbarians",
+    "ClassicDeck_RHogs_AQ": "skeletons",
+    "ClassicDeck_GGiant_Sparky": "wizard",
+    "ClassicDeck_Pekka_BridgeSpam": "battle-ram",
+    "ClassicDeck_RRecruits_Arrow_Bait": "royal-recruits"
   },
   "descriptions": {
     "draft": "Choose 4 cards and receive 4 from your opponent!",

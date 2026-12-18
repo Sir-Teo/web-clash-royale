@@ -249,7 +249,7 @@ test("redealing from pause and results keeps pace and only saves finished battle
   await page.locator('[data-format="classic"]').click();
   const rotation = page.locator("#classic-rotation");
   await expect(rotation).toHaveValue("all");
-  await expect(rotation.locator("option")).toHaveCount(6);
+  await expect(rotation.locator("option")).toHaveCount(7);
   await rotation.selectOption("kings");
   await expect(page.locator(".classic-deck-name")).toHaveText([/YaoYao|Coltonw83|ChiefPat|TopNotch/, /YaoYao|Coltonw83|ChiefPat|TopNotch/]);
   await rotation.selectOption("helsinki");
@@ -280,4 +280,52 @@ test("redealing from pause and results keeps pace and only saves finished battle
   await page.locator("#new-deal").click();
   expect(await start()).not.toEqual(second);
   expect(await saved()).toMatchObject([{practiceFormat:"classic",mode:"triple",replay:{deck:second}}]);
+});
+
+test("Classic Evolution cards stay equipped in the deal, pause and both recorded decks", async ({page}) => {
+  const key = "browser-royale.profile.v1";
+  await page.addInitScript(key => localStorage.setItem(key, JSON.stringify({
+    version:1, seenTutorial:true, music:false, sound:false,
+  })), key);
+  await page.setViewportSize({width:320,height:568});
+  await page.goto("/");
+  await page.locator(".mode-select").click();
+  await page.locator("[data-format=classic]").click();
+  await page.locator("#classic-rotation").selectOption("evolution");
+  const assigned = page.locator('[data-drafted][data-card-form="evo"]');
+  await expect(assigned).toHaveCount(2);
+  const ids = await assigned.evaluateAll(cards => cards.map(card => card.getAttribute("data-drafted")!));
+  for (const [index,card] of (await assigned.all()).entries()) {
+    await expect(card).toHaveAccessibleName(/Evolution/);
+    await expect(card).toBeInViewport({ratio:1});
+    await expect.poll(() => card.evaluate(el => getComputedStyle(el,"::before").backgroundImage)).toContain("evolution-top.webp");
+    await card.click();
+    await expect(page.locator(".detail-art")).toHaveAttribute("data-card-form","evo");
+    await expect(page.locator(".detail-art")).toHaveAttribute("data-native-card",ids[index]);
+    await expect(page.locator(".ability-info")).toContainText("Evolution");
+    await page.locator("#card-back").click();
+  }
+  await page.locator("#start-draft").click();
+  await waitForOpening(page);
+  await page.locator("#pause-button").click();
+  await page.locator("#inspect-battle-deck").click();
+  for (const [i,side] of ["yours","opponent"].entries()) {
+    await page.locator("#battle-inspect-side").selectOption(side);
+    const evo = page.locator('[data-battle-card][data-card-form="evo"]');
+    await expect(evo).toHaveAttribute("data-native-card",ids[i]);
+  }
+  await page.locator("#battle-deck-back").click();
+  await page.locator("#surrender-button").click();
+  await expect(page.locator("#practice-result-decks")).toBeVisible({timeout:20000});
+  const record = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).history[0],key);
+  expect(record.replay).toMatchObject({evolution:ids[0], opponentEvolution:ids[1]});
+  await page.locator("#practice-result-decks").click();
+  await page.setViewportSize({width:568,height:320});
+  for (const [i,side] of ["yours","opponent"].entries()) {
+    const evo = page.locator(`[data-match-side="${side}"] [data-match-card][data-card-form="evo"]`);
+    await expect(evo).toHaveAttribute("data-native-card",ids[i]);
+    await evo.click();
+    await expect(page.locator(".detail-art")).toHaveAttribute("data-card-form","evo");
+    await page.locator("#card-back").click();
+  }
 });

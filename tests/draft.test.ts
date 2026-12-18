@@ -1,5 +1,7 @@
+import { stageCard } from "./fixtures/hand";
+import { evo } from "../src/game/evolutions";
 import { it, expect } from "vitest";
-import { classicRotation, draftPool, Draft, classicDecks, classicDeckName } from "../src/game/draft";
+import { classicEvolution, classicRotation, draftPool, Draft, classicDecks, classicDeckName } from "../src/game/draft";
 import { validDeck } from "../src/game/playable-cards";
 import { Battle } from "../src/game/engine";
 it("identifies each of the 33 ordered Classic decks by its English title", () => {
@@ -77,5 +79,31 @@ it.each([
     const battle = new Battle({seed:seed+1, deck:dealt.player, enemyDeck:dealt.rival});
     battle.step();
     expect(battle.deck).toEqual(dealt.player);
+  }
+});
+
+it("assigns and deploys the package Evolution for each side of all 15 Classic Evo decks", () => {
+  const decks = classicRotation("evolution");
+  expect(decks.map(classicEvolution)).toEqual([
+    "barbarians","wizard","bats","goblin-barrel","valkyrie","royal-giant","tesla",
+    "bomber","bomber","mortar","barbarians","skeletons","wizard","battle-ram","royal-recruits",
+  ]);
+  for (const [seed,deck] of decks.entries()) {
+    const draft = new Draft("classic",seed,"evolution");
+    expect(draft.player).toEqual(deck);
+    const battle = new Battle({ ai:false, seed:seed+1, deck:draft.player, enemyDeck:draft.rival,
+      evolution:classicEvolution(draft.player), opponentEvolution:classicEvolution(draft.rival) });
+    for (const team of ["red","blue"] as const) {
+      const card = (team==="red" ? battle.opponentEvolution : battle.evolution)!;
+      const player = battle.players[team];
+      player.elixir = 10;
+      player.evolutionCharge = evo.cycles[card];
+      expect(battle.play(team,stageCard(battle,team,card),4,team==="red" ? 10 : 22).ok,card).toBe(true);
+      expect(player.evolutionCharge).toBe(0);
+      if (card==="goblin-barrel")
+        expect(battle.projectiles.some(p=>p.team===team && p.decoy)).toBe(true);
+      else
+        expect(battle.entities.some(e=>e.team===team && e.card===card && e.evolved),card).toBe(true);
+    }
   }
 });

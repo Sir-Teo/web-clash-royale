@@ -71,6 +71,15 @@
     ],
     "sha256": "94952fc8e14513ca2fd6310dc935fb997758dc664d6e2166d66f7d98447598fa"
   },
+  "evolution-top": {
+    "library": "sc/ui.sc",
+    "clip": "card_item_evolution_top",
+    "sheets": [
+      0,
+      3
+    ],
+    "sha256": "27f910e921ebc8c472ef7841259ff7954839db746016d73e025ae4ba77c2f8f2"
+  },
   "mode-classic": {
     "library": "sc/ui.sc",
     "clip": "icon_mode_1v1",
