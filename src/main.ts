@@ -8787,7 +8787,7 @@ document.addEventListener("pointermove", (e) => {
   dragCardEl.classList.toggle("hidden", !!point);
   if (!point) {
     dragCardEl.style.transform =
-      `translate(clamp(42px,${e.clientX}px,100vw - 42px),clamp(47px,${e.clientY - 45}px,100dvh - 47px)) translate(-50%,-50%)`;
+      `translate(clamp(42px,${e.clientX}px,100vw - 42px),clamp(47px,${e.clientY - 45}px,100dvh - 140px - env(safe-area-inset-bottom, 0px))) translate(-50%,-50%)`;
     // Clear the board preview once when returning to the hand. Further
     // movement over the tray only moves the floating card.
     if (!hover) return;

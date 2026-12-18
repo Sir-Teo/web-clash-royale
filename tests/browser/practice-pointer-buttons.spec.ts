@@ -146,6 +146,9 @@ test("returning a drag to the tray disarms the card and Escape clears both hints
     if (cancel === "tray") {
       await page.mouse.move(2, page.viewportSize()!.height - 2);
       await expect(ghost).toBeInViewport({ratio:1});
+      const floating = (await ghost.boundingBox())!;
+      const elixir = (await page.locator("#battle-tray .elixir-row").boundingBox())!;
+      expect(floating.y + floating.height).toBeLessThanOrEqual(elixir.y);
       await expect(page.locator(".placement-feedback")).toBeHidden();
       await page.screenshot({path:info.outputPath("return-to-hand.png")});
     } else {
