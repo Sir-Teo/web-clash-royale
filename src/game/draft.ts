@@ -8,6 +8,7 @@ export const formats = {
   picks: "Mega Draft",
   classic: "Classic decks",
 };
+export const draftDescriptions = data.descriptions;
 export const classicDecks = Object.values(data.classic) as CardId[][];
 
 const classicNames = new Map(

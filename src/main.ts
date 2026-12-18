@@ -1,7 +1,7 @@
 import modeTitles from "./ui/apk-mode-titles.json";
 import resultText from "./ui/apk-result-text.json";
 import { lessons, lessonOptions } from "./game/training";
-import {classicDeckName,Draft,formats,type Format} from "./game/draft";
+import {classicDeckName,Draft,draftDescriptions,formats,type Format} from "./game/draft";
 import { HERO_COMBAT_RULES, SURGE_RULES } from "./game/match-pacing";
 import { playChestOpening } from "./ui/chest-opening";
 import { collectionStats, upgradeStats, heroDetails } from "./ui/upgrade-stats";
@@ -5404,8 +5404,7 @@ function showDraft(format: Format, back: () => void, backLabel = "Back to practi
     </div>
     <div class="draft-scroll">
       <div id="draft-pool">
-        <p>${pair ? "Keep one card and give the other to your opponent. They pick the next pair." :
-          "Choose from the shared pool. After your first pick, each side picks two at a time."}</p>
+        <p>${esc(draftDescriptions[format])}${pair ? "" : ". After your first pick, each side picks two at a time."}</p>
         <div class="draft-grid ${pair ? "draft-pair" : ""}"></div>
       </div>
       <div id="draft-decks" hidden></div>

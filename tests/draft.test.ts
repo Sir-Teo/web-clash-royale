@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { Draft, classicDecks, classicDeckName } from "../src/game/draft";
+import { draftPool, Draft, classicDecks, classicDeckName } from "../src/game/draft";
 import { validDeck } from "../src/game/playable-cards";
 import { Battle } from "../src/game/engine";
 it("identifies each of the 33 ordered Classic decks by its English title", () => {
@@ -37,4 +37,11 @@ it.each(["draft", "picks", "classic"] as const)(
 it("accepts all imported Classic decks", () => {
   expect(classicDecks.length).toBe(33);
   expect(classicDecks.every((deck) => validDeck(deck))).toBe(true);
+});
+
+it("deals the APK PickMode pool, including the updated spells and anti-air cards", () => {
+  const cards = new Set(Array.from({ length: 100 }, (_, index) => draftPool("picks", index + 1)).flat());
+  for (const id of ["vines", "spirit-empress", "furnace", "goblin-demolisher"])
+    expect(cards).toContain(id);
+  expect(cards).not.toContain("elixir-collector");
 });

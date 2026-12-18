@@ -1,4 +1,4 @@
-"""Extract competitive pair categories, Pick1 quotas and Classic event decks."""
+"""Extract competitive pair categories, Mega Draft quotas and Classic event decks."""
 import csv
 import io
 import json
@@ -32,7 +32,11 @@ def extract(pack):
     draft = groups("draft_deck")["Draft_Competitive"]
     required = [r["RequiredSets"] for r in draft if r["RequiredSets"]]
     optional = [r["OptionalSets"] for r in draft if r["OptionalSets"]]
-    quotas = {r["SpellSet"]:int(r["PickCount"]) for r in groups("pick_cards")["Pick1"]}
+    modes = groups("game_modes_base")
+    pick = modes["PickMode"][0]
+    require(pick["DeckSelection"]=="Pick" and pick["PickModeCompetitivePattern"].lower()=="true",
+            "Unexpected Mega Draft selection")
+    quotas = {r["SpellSet"]:int(r["PickCount"]) for r in groups("pick_cards")[pick["PickData"]]}
     def spells(rows):
         return [ids[r["Spells"]] for r in rows if r["Spells"] in ids]
     pools = {key:list(dict.fromkeys(spells(sets[key]))) for key in required+optional+list(quotas)}
@@ -40,6 +44,8 @@ def extract(pack):
     classic = {key[14:]:spells(rows) for key,rows in predefined.items()
                if key.startswith("Blind_Classic_") and len(set(spells(rows)))==len(spells(rows))==8}
     texts = {row["Name"]:row["EN"] for row in read("csv_client/texts.csv")}
+    descriptions = {key:texts[modes[name][0]["DescriptionTID"]] for key,name in
+                    (("draft","DraftMode"), ("picks","PickMode"), ("classic","ClassicDecks_Friendly"))}
     names = {key:texts[predefined["Blind_Classic_"+key][0]["TID"]] for key in classic}
     require(all(names.values()) and len(set(map(tuple,classic.values())))==len(names),
             "Missing or ambiguous Classic deck title")
@@ -47,7 +53,7 @@ def extract(pack):
             "Unexpected draft definitions")
     require(all(len(pool)>=quotas.get(key,2) for key,pool in pools.items()),"Insufficient choices")
     return {"src/game/apk-drafts.json":json.dumps(dict(required=required,optional=optional,quotas=quotas,
-            pools=pools,classic=classic,classicNames=names),indent=2)+"\n"}
+            pools=pools,classic=classic,classicNames=names,descriptions=descriptions),indent=2)+"\n"}
 
 
 if __name__ == "__main__":
