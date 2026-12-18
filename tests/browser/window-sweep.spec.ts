@@ -10,6 +10,7 @@ const windows = [
   [".mode-select", "#choose-practice-opponent"],
   [".mode-select", "#choose-daily-practice"],
   [cards],
+  [cards, "#card-filter"],
   [cards, "#deck-codes"],
   [cards, detail],
   [cards, detail, "#try-card-practice"],
@@ -84,7 +85,7 @@ test("lobby dialogs keep their controls reachable across phone, tablet and deskt
         if (panel.scrollWidth > panel.clientWidth + 1)
           errors.push("horizontal overflow");
         for (const button of panel.querySelectorAll<HTMLElement>(
-          ".close-modal, #card-search, [data-filter], #form-search, #upgrade-search, #opponent-tower, .road-details button, .builder-top button, [data-builder-deck], #use-card, #cancel-swap, [data-replace-slot]",
+          ".close-modal, #card-search, #card-filter, .filter-choice, #filter-reset, #filter-apply, #filter-cancel, [data-filter], #form-search, #upgrade-search, #opponent-tower, .road-details button, .builder-top button, [data-builder-deck], #use-card, #cancel-swap, [data-replace-slot]",
         )) {
           const r = button.getBoundingClientRect();
           if (r.width && r.height && Math.min(r.width, r.height) < 44)
@@ -114,6 +115,10 @@ test("lobby dialogs keep their controls reachable across phone, tablet and deskt
         .toEqual([]);
     }
     await dialog.locator(".close-modal").click();
+    if (path.includes("#card-filter")) {
+      await expect(page.locator("#card-filter")).toBeFocused();
+      await dialog.locator(".close-modal").click();
+    }
     await expect(dialog).toHaveCount(0);
   }
 });
