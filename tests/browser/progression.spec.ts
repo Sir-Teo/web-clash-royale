@@ -332,6 +332,7 @@ test("daily shop cancels an Epic quote, refreshes at midnight and charges the ne
 test("tower copies upgrade the player independently of the selected opponent", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
   await page.addInitScript(() => {
     const key = "browser-royale.profile.v1";
     if (!localStorage.getItem(key))
@@ -364,13 +365,20 @@ test("tower copies upgrade the player independently of the selected opponent", a
     await page.locator("#tower-picker").click();
   };
   await open();
+  await expect(page.locator('[data-tower-upgrade="princess"]')).toBeInViewport({ ratio: 1 });
   await page.locator("#opponent-tower").selectOption("chef");
+  await expect(page.locator(".tower-matchup")).toContainText("Royal Chef");
   const button = page.locator('[data-tower-upgrade="princess"]');
   const row = page.locator('[data-tower-stats="princess"]');
   await expect(row).toContainText("Collection Lv. 1 · 1,192 HP · 43 damage");
   await expect(row).toContainText("Tournament Lv. 11 · 3,052 HP · 109 damage");
   await button.click();
   await expect(button).toContainText("Confirm");
+  await page.setViewportSize({ width: 568, height: 300 });
+  const quote = row.locator(".tower-quote");
+  await expect(quote).toBeInViewport({ ratio: 1 });
+  await expect.poll(async () => (await quote.boundingBox())!.y -
+    await page.locator(".modal-heading").evaluate(el => el.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(0);
   await expect(row).toContainText("Lv. 2 · 1,311 HP · 47 damage");
   await expect(row).toContainText("After upgrade · 495 gold · 0 copies · 4 prestige");
   await row.getByRole("button",{name:"Cancel upgrade"}).click();
