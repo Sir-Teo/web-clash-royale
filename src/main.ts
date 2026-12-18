@@ -9,7 +9,7 @@ import {heroes, heroStats, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution, type Evolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
 import {masteryProgress, masteryText} from "./game/mastery";
-import {upgradeAvailable, towerChances, victoryCardInfo, type Inventory,type MasteryChange,type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopDay,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,roadChest,milestones,upgradeInfo} from "./game/collection";
+import {upgradeAvailable, towerChances, victoryCardInfo, type Inventory,type MasteryChange,type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopDay,shopOffers,collectionTrack,collectionScore,emptyInventory,cardCrystals,milestoneLabel,roadChest,milestones,upgradeInfo} from "./game/collection";
 import {updateInventory,type InventoryAction} from "./game/profile";
 import {
   arenaAt,
@@ -1183,6 +1183,7 @@ function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, cla
     picker.value = String(number);
     prev.disabled = number === 1;
     later.disabled = number === arenas.length;
+    const previews = new Map<number, RoadReward>();
     const rows = arenaRewards[number - 1].map(entry => {
       const { at } = entry;
       const locked = at > peak;
@@ -1200,7 +1201,22 @@ function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, cla
         const { reward } = entry;
         const keys = chosen ? [chosen] : reward.alt ? [reward.key, reward.alt] : [reward.key];
         prizes = keys.map(key => {
-          const label = roadRewardArt(reward, key) + esc(milestoneLabel(reward, key));
+          const name = esc(milestoneLabel(reward, key));
+          if (reward.kind === "card" || reward.kind === "shards") {
+            previews.set(at, reward);
+            const received = done && message && keys.length === 1;
+            const extra = done && message && message !== milestoneLabel(reward, key) ? esc(message) : "";
+            return `<div class="road-card${received ? " road-receipt" : ""}"${received ? ' tabindex="-1" role="status"' : ""}>
+              <button class="offer-inspect" data-road-card="${key}" data-preview-at="${at}"
+                aria-label="Inspect ${name}" aria-describedby="reward-${at}" aria-haspopup="dialog">
+                <b>${roadRewardArt(reward, key)}<span aria-hidden="true">i</span></b>${name}
+              </button>
+              ${state === "ready" ? `<button class="primary-button" data-claim="${at}" data-choice="${key}"
+                aria-label="Claim ${name}" aria-describedby="reward-${at}">Claim</button>` : ""}
+              ${received && extra ? `<small>${extra}</small>` : ""}
+            </div>`;
+          }
+          const label = roadRewardArt(reward, key) + name;
           if (state === "ready")
             return `<button class="primary-button" data-claim="${at}" data-choice="${esc(key)}" aria-describedby="reward-${at}">${label}</button>`;
           if (done && message && keys.length === 1) {
@@ -1221,6 +1237,31 @@ function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, cla
       <div><h3>${esc(target.name)}</h3><strong>${fmt(target.floor)} – ${fmt(target.upper)} trophies</strong>
       <small>${peak < target.floor ? fmt(target.floor - profile.trophies) + " more to unlock" : number === arena.number ? "Current arena" : "Unlocked"} · ${ready.get(number) ?? 0} ready</small></div>
       </div><ol>${rows.join("")}</ol>`;
+    for (const button of track.querySelectorAll<HTMLButtonElement>("[data-road-card]")) {
+      button.onclick = () => {
+        const id = button.dataset.roadCard as CardId;
+        const reward = previews.get(Number(button.dataset.previewAt))!;
+        const restore = returnToModal(button);
+        const back = () => {
+          const saved = readProfileUpdate(profile);
+          if (!saved) return restore();
+          Object.assign(profile, saved);
+          applyProfilePreferences();
+          refreshProfile();
+          showRoad("", number);
+          const row = $(`[data-threshold="${reward.at}"]`);
+          reveal(row.querySelector<HTMLElement>(`[data-road-card="${id}"]`) ?? row.querySelector<HTMLElement>("[data-road-card]")!);
+        };
+        showCard(id, back, "Back to Trophy Road", {
+          form: reward.kind === "shards" ? "evo" : equippedForm(profile, id),
+          level: rankedLevel(id),
+          afterRender: () => {
+            $("#card-back").setAttribute("data-dismiss-back", "");
+            $(".card-detail").insertAdjacentHTML("afterend", roadCardPreview(reward, id, claimed.has(reward.at)));
+          },
+        });
+      };
+    }
     for (const button of track.querySelectorAll<HTMLButtonElement>("[data-claim]")) {
       button.onclick = () => {
         const at = Number(button.dataset.claim);
@@ -1440,7 +1481,7 @@ function revealDialogAction() {
     target.scrollIntoView({ block: "center", inline: "nearest" });
 }
 
-function shopCardProgress(id: CardId, count: number, sold: boolean) {
+function rewardCardProgress(id: CardId, count: number, sold: boolean) {
   const { level, owned, required } = upgradeInfo(profile.inventory ?? emptyInventory(), id);
   if (!required) return { level, summary: "Max level", target: "", bar: "" };
   const after = sold ? owned : owned + count;
@@ -1453,6 +1494,28 @@ function shopCardProgress(id: CardId, count: number, sold: boolean) {
   return { level, summary, target, bar };
 }
 
+function roadCardPreview(reward: RoadReward, id: CardId, claimed: boolean) {
+  const bag = profile.inventory;
+  const { amount, at } = reward;
+  let detail: string;
+  if (reward.kind === "shards") {
+    const owned = bag?.shards[id] ?? 0;
+    const after = claimed ? owned : owned + amount;
+    detail = `<div>${claimed ? owned : owned + " → " + after} shards · ${after >= 6 ? "Ranked Evolution unlocked" : (6 - after) + " more for Ranked Evolution"}</div>`;
+  } else {
+    const progress = rewardCardProgress(id, amount, claimed);
+    const crystals = claimed ? 0 : cardCrystals(bag, id, amount);
+    detail = `<div>Collection Lv. ${progress.level} · ${progress.summary}</div>
+      ${progress.bar}
+      ${progress.target ? `<small>${progress.target}</small>` : ""}
+      ${crystals ? `<small>Converts to ${fmt(crystals)} Crystals</small>` : ""}`;
+  }
+  return `<section class="offer-preview" aria-label="Trophy Road reward">
+    <strong>${esc(milestoneLabel(reward, id))} · ${fmt(at)} trophies</strong>
+    <small>${claimed ? "Claimed" : "If claimed"}</small>${detail}
+  </section>`;
+}
+
 function showShop(opener = wallet, receipt = "", purchasedSlot?: number) {
   const day = shopDay();
   const offers = shopOffers(profile, day);
@@ -1460,7 +1523,7 @@ function showShop(opener = wallet, receipt = "", purchasedSlot?: number) {
   const gems = profile.inventory?.gems ?? emptyInventory().gems;
   const settled = offers.find(o => o.slot === purchasedSlot && o.sold);
   const projections = new Map(offers.flatMap(o => o.card
-    ? [[o.card, shopCardProgress(o.card, o.count, o.sold)] as const]
+    ? [[o.card, rewardCardProgress(o.card, o.count, o.sold)] as const]
     : []));
   modal("Daily Deals",`<section class="road-details shop-details">
     <div class="bag-balances"><b>${lobbyIcon("gold")}${fmt(gold)} gold</b><b>${lobbyIcon("gems")}${fmt(gems)} gems</b>${crystalBalance(profile.inventory?.crystals)}</div>

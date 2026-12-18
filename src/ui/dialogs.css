@@ -349,7 +349,32 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   text-align: center;
   height: auto;
 }
-.road-prizes > :not(:only-child) { flex-direction: column; }
+.road-prizes > :is(span, button):not(:only-child) { flex-direction: column; }
+.road-card {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 6px;
+  min-width: 0;
+}
+.road-card .offer-inspect {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 3px;
+  border: 1px solid #5683af;
+  border-radius: 9px;
+  background: #102b50;
+  color: white;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.road-card:not(:only-child) .offer-inspect { justify-content: flex-start; }
+.road-card .offer-inspect b { position: relative; display: flex; }
+.road-card:only-child .offer-inspect { flex-direction: row; gap: 12px; }
+.road-card .primary-button { font-size: 14px; padding: 4px; height: auto; }
+.road-card.road-receipt { text-align: center; }
 .road-prizes :is(img, svg) { width: 36px; height: 43px; object-fit: contain; flex-shrink: 0; }
 .road-chest { display: flex; gap: 8px; align-items: center; }
 .road-chest img { width: 48px; }

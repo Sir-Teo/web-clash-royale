@@ -33,7 +33,7 @@ test("the arena browser covers every automatic and claimable threshold exactly o
       return Array.from(track.querySelectorAll<HTMLElement>("[data-threshold]"), row => ({
         at: Number(row.dataset.threshold),
         state: row.className,
-        choices: Array.from(row.querySelectorAll("button"), button => button.dataset.choice),
+        choices: Array.from(row.querySelectorAll<HTMLButtonElement>("[data-claim]"), button => button.dataset.choice),
         overflow: row.scrollWidth > row.clientWidth + 1,
       }));
     });
@@ -187,4 +187,70 @@ test("ranked level changes keep the upgrade query and selected deck filter", asy
   await expect(page.locator("[data-upgrade]:visible")).toHaveCount(124);
   await expect(inventory).toBeHidden();
   await expect(toggle).toBeVisible();
+});
+
+test("compare both cards without claiming and return to the chosen portrait after rotation", async ({ page }) => {
+  await page.locator("#road-ready").click();
+  const row = page.locator('[data-threshold="50"]');
+  const save = () => page.evaluate(() => localStorage.getItem("browser-royale.profile.v1"));
+  const before = await save();
+  for (const id of ["goblins", "spear-goblins"]) {
+    const portrait = row.locator(`[data-road-card="${id}"]`);
+    const scroll = await page.locator(".modal").evaluate(panel => panel.scrollTop);
+    await portrait.click();
+    await expect(page.locator(".offer-preview")).toContainText("0 → 20 copies");
+    await expect(page.locator("[data-claim], #equip-preview")).toHaveCount(0);
+    if (id === "goblins") {
+      await page.keyboard.press("Escape");
+      await expect(portrait).toBeFocused();
+      expect(await page.locator(".modal").evaluate(panel => panel.scrollTop)).toBe(scroll);
+    } else {
+      await page.setViewportSize({ width: 568, height: 320 });
+      await page.locator("#card-back").click();
+    }
+    await expect(portrait).toBeFocused();
+    await expect(portrait).toBeInViewport();
+    await expect(row.locator("[data-claim]")).toHaveCount(2);
+    expect(await save()).toBe(before);
+  }
+  await row.locator('[data-choice="spear-goblins"]').click();
+  await expect(row.locator(".road-receipt")).toBeFocused();
+  await row.locator("[data-road-card]").click();
+  await expect(page.locator(".offer-preview")).toContainText("Claimed");
+  await expect(page.locator(".offer-preview")).toContainText("20 copies");
+  await expect(page.locator(".offer-preview")).not.toContainText("→");
+  await page.keyboard.press("Escape");
+  await expect(row.locator("[data-road-card]")).toBeFocused();
+  await expect(row.locator("[data-claim]")).toHaveCount(0);
+});
+
+test("locked Evolution rewards preview shard progress without granting shards", async ({ page }) => {
+  const arena = ladder.arenas.find(a => a.floor <= 5975 && a.upper > 5975)!;
+  await page.locator("#road-arena").selectOption(String(arena.number));
+  const row = page.locator('[data-threshold="5975"]');
+  await row.locator("[data-road-card]").click();
+  await expect(page.locator(".offer-preview")).toContainText("0 → 3 shards");
+  await page.keyboard.press("Escape");
+  await expect(row.locator("[data-road-card]")).toBeFocused();
+  await expect(row).toHaveClass("locked");
+  await expect(row.locator("[data-claim]")).toHaveCount(0);
+});
+
+test("a max-level choice previews the same Crystal payout as the receipt", async ({ page }) => {
+  await page.evaluate(level => {
+    const key = "browser-royale.profile.v1";
+    const saved = JSON.parse(localStorage.getItem(key)!);
+    saved.inventory.levels.goblins = level;
+    localStorage.setItem(key, JSON.stringify(saved));
+  }, economy.upgrades.Common.steps.length);
+  await page.reload();
+  await page.locator("#open-road").click();
+  await page.locator("#road-ready").click();
+  const row = page.locator('[data-threshold="50"]');
+  await row.locator('[data-road-card="goblins"]').click();
+  const payout = 20 * economy.crystals.Common;
+  await expect(page.locator(".offer-preview")).toContainText(`Converts to ${payout} Crystals`);
+  await page.locator("#card-back").click();
+  await row.locator('[data-choice="goblins"]').click();
+  await expect(row.locator(".road-receipt")).toContainText(`${payout} × Crystals`);
 });

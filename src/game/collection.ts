@@ -347,9 +347,13 @@ function convertStack(bag: Inventory, source: CrystalSource): ChestStack {
   return {kind:"crystals",id:"crystals",name:"Crystals",count:source.crystals,sources:[source]};
 }
 
+export function cardCrystals(bag: Inventory | undefined, id: CardId, count: number) {
+  return conversion(CARD_MAP[id].rarity, bag?.levels[id] ?? 0, count);
+}
+
 function grantCard(bag: Inventory, id: CardId, count: number): ChestStack {
   const card = CARD_MAP[id];
-  const crystals = conversion(card.rarity,bag.levels[id] ?? 0,count);
+  const crystals = cardCrystals(bag, id, count);
   if (crystals) return convertStack(bag, {kind:"card", id, copies:count, crystals});
   increment(bag.copies,id,count);
   return {kind:"card",id,name:card.name,count};
@@ -735,7 +739,7 @@ export function shopOffers(p: Profile, day = shopDay()) {
   const saved = p.inventory?.shop;
   return offers.map((o) => {
     const crystals = o.card
-      ? conversion(CARD_MAP[o.card].rarity, p.inventory?.levels[o.card] ?? 0, o.count)
+      ? cardCrystals(p.inventory, o.card, o.count)
       : 0;
     const banked = o.kind === "gold" ? o.count - creditGold({ gold: p.gold }, o.count) : 0;
     const label = o.card
