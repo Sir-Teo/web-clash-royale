@@ -1,7 +1,7 @@
 /* Keep the dialog itself as the scroll owner for focus and view restoration. */
 #modal-root .modal {
   padding-top: 0;
-  scroll-padding-top: 78px;
+  scroll-padding-top: calc(var(--heading-height, 72px) + 6px);
   --dialog-bar: #243850;
 }
 body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
@@ -29,7 +29,7 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   min-height: 44px;
 }
 @media (max-height: 540px) {
-  #modal-root .modal { scroll-padding-top: 58px; }
+  #modal-root .modal { --heading-height: 53px; }
   #modal-root .modal-heading {
     padding-block: 7px 2px;
     margin-bottom: 3px;

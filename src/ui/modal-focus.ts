@@ -32,6 +32,13 @@ export class ModalFocus {
   private opener: HTMLElement | null = null;
   private openerIdentity: string | null = null;
   private previousInert: boolean[] = [];
+  // Titles can wrap after a rotation, a font load or adding a search button.
+  private headingSize = new ResizeObserver(entries => {
+    for (const { target } of entries) {
+      if (!(target instanceof HTMLElement) || !this.root.contains(target)) continue;
+      target.parentElement?.style.setProperty("--heading-height", target.offsetHeight + "px");
+    }
+  });
 
   constructor(
     private root: HTMLElement,
@@ -68,7 +75,10 @@ export class ModalFocus {
       for (const element of this.background) element.inert = true;
     }
     this.key = key;
+    this.headingSize.disconnect();
     draw();
+    const heading = this.root.querySelector(".modal-heading");
+    if (heading) this.headingSize.observe(heading, { box: "border-box" });
     const replacement = resume
       ? this.root.querySelector<HTMLElement>(resume)
       : null;
@@ -108,6 +118,7 @@ export class ModalFocus {
   close() {
     if (!this.key) return;
     this.key = "";
+    this.headingSize.disconnect();
     this.root.replaceChildren();
     this.background.forEach(
       (element, index) => (element.inert = this.previousInert[index]),

@@ -75,7 +75,9 @@ test("lobby dialogs keep their controls reachable across phone, tablet and deskt
       [320, 300],
     ]) {
       await page.setViewportSize({ width, height });
-      await page.evaluate(() => new Promise(requestAnimationFrame));
+      await page.evaluate(() => new Promise<void>(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ));
       const problems = await dialog.evaluate((panel) => {
         const errors: string[] = [];
         if (panel.scrollWidth > panel.clientWidth + 1)
@@ -87,6 +89,9 @@ test("lobby dialogs keep their controls reachable across phone, tablet and deskt
           if (r.width && r.height && Math.min(r.width, r.height) < 44)
             errors.push(button.outerHTML.slice(0, 80));
         }
+        const heading = panel.querySelector<HTMLElement>(".modal-heading")!;
+        if (parseFloat(getComputedStyle(panel).scrollPaddingTop) < heading.offsetHeight)
+          errors.push("scroll targets can hide beneath the title");
         const rect = panel.getBoundingClientRect();
         if (
           rect.top < 0 ||
