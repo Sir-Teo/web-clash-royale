@@ -13,7 +13,7 @@ CARDS = {"Musketeer":"musketeer", "Archer":"archers", "Knight":"knight", "MiniPe
 
 def extract(pack):
     def rows(name):
-        data = pack.read("csv_logic/"+name+".csv")
+        data = pack.read(("csv_client/texts" if name == "texts" else "csv_logic/"+name)+".csv")
         text = lzma.decompress(data[:9]+bytes(4)+data[9:],format=lzma.FORMAT_ALONE,
                                memlimit=64 << 20).decode("utf-8-sig")
         reader = csv.DictReader(io.StringIO(text))
@@ -36,13 +36,30 @@ def extract(pack):
     npcs = grouped("npcs")
     decks = grouped("predefined_decks")
     chests = grouped("treasure_chests")
-    scripts = rows("tutorials_npc")
+    scripts = grouped("tutorials_npc")
+    texts = {r["Name"]: r["EN"].replace("\\n", " ") for r in rows("texts")}
     waves = grouped("pve_waves")
     stages = []
     for stage in groups[group]:
         npc = npcs[stage["NPC"]][0]
+        script = []
+        steps = []
+        for group_rows in scripts.values():
+            row = group_rows[0]
+            if row["NPC"] != npc["Name"]:
+                continue
+            script.append(row)
+            for line in group_rows:
+                message = texts[line["TID"]] if line["TID"] else ""
+                condition = line["FinishRequirement"]
+                if condition in ("StarGained", "EnemyLeaderDead"):
+                    continue
+                require(condition in ("", "EnemyTroopsDead", "CastSpell"), "Unknown tutorial gate")
+                steps.append(dict(message=message, wait=int(line["WaitTimeMS"] or 0),
+                                  until=condition, hold=row["DisableTroopMovement"]=="TRUE"))
+        require(steps[-1]["until"] == "CastSpell", "Unexpected final prompt")
         prompts = [dict(card=CARDS[r["SpellToCast"]], x=int(r["SpellTileX"])/2,
-                        y=int(r["SpellTileY"])/2) for r in scripts
+                        y=int(r["SpellTileY"])/2) for r in script
                    if r["NPC"] == npc["Name"] and r["ForceSpellTile"] == "TRUE"]
         elapsed = 0
         spawns = []
@@ -70,7 +87,7 @@ def extract(pack):
         stages.append(dict(npc=npc["Name"],seed=int(npc["Seed"]),mana=int(npc["StartingMana"]),
                            regen=int(npc["ManaRegenMs"]),hp=int(npc["WizardHpMultiplier"]),
                            deck=[CARDS[r["Spells"]] for r in decks[npc["PredefinedDeck"]] if r["Spells"]],
-                           prompts=prompts,period=elapsed,spawns=spawns,reward=reward))
+                           steps=steps,prompts=prompts,period=elapsed,spawns=spawns,reward=reward))
     require(len(stages)==3,"Unexpected tutorial length")
     return {"src/game/apk-training.json":json.dumps(stages,indent=2)+"\n"}
 

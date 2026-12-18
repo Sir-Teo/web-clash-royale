@@ -9,6 +9,104 @@
       "goblins",
       "knight"
     ],
+    "steps": [
+      {
+        "message": "",
+        "wait": 1000,
+        "until": "",
+        "hold": false
+      },
+      {
+        "message": "Welcome to Clash Royale!",
+        "wait": 0,
+        "until": "",
+        "hold": false
+      },
+      {
+        "message": "Let's complete some training matches first!",
+        "wait": 0,
+        "until": "",
+        "hold": false
+      },
+      {
+        "message": "",
+        "wait": 1000,
+        "until": "",
+        "hold": false
+      },
+      {
+        "message": "",
+        "wait": 2500,
+        "until": "",
+        "hold": false
+      },
+      {
+        "message": "You are under attack!",
+        "wait": 0,
+        "until": "",
+        "hold": false
+      },
+      {
+        "message": "Play CARDS to defend your TOWERS!",
+        "wait": 0,
+        "until": "",
+        "hold": false
+      },
+      {
+        "message": "",
+        "wait": 1500,
+        "until": "",
+        "hold": false
+      },
+      {
+        "message": "",
+        "wait": 0,
+        "until": "CastSpell",
+        "hold": true
+      },
+      {
+        "message": "",
+        "wait": 0,
+        "until": "CastSpell",
+        "hold": true
+      },
+      {
+        "message": "",
+        "wait": 0,
+        "until": "EnemyTroopsDead",
+        "hold": false
+      },
+      {
+        "message": "",
+        "wait": 1000,
+        "until": "",
+        "hold": false
+      },
+      {
+        "message": "Destroy enemy towers!",
+        "wait": 500,
+        "until": "",
+        "hold": false
+      },
+      {
+        "message": "Play more CARDS to push the advantage!",
+        "wait": 0,
+        "until": "",
+        "hold": true
+      },
+      {
+        "message": "",
+        "wait": 500,
+        "until": "",
+        "hold": true
+      },
+      {
+        "message": "",
+        "wait": 0,
+        "until": "CastSpell",
+        "hold": true
+      }
+    ],
     "prompts": [
       {
         "card": "knight",
@@ -66,6 +164,62 @@
       "knight",
       "goblins",
       "archers"
+    ],
+    "steps": [
+      {
+        "message": "Let's combine our cards for a stronger attack!",
+        "wait": 0,
+        "until": "",
+        "hold": false
+      },
+      {
+        "message": "",
+        "wait": 2500,
+        "until": "",
+        "hold": false
+      },
+      {
+        "message": "",
+        "wait": 0,
+        "until": "CastSpell",
+        "hold": true
+      },
+      {
+        "message": "",
+        "wait": 0,
+        "until": "CastSpell",
+        "hold": true
+      },
+      {
+        "message": "",
+        "wait": 10500,
+        "until": "",
+        "hold": false
+      },
+      {
+        "message": "Spells like Fireball deal direct Damage!",
+        "wait": 0,
+        "until": "",
+        "hold": true
+      },
+      {
+        "message": "Go ahead! It won't damage your own Troops.",
+        "wait": 0,
+        "until": "",
+        "hold": true
+      },
+      {
+        "message": "",
+        "wait": 1000,
+        "until": "",
+        "hold": false
+      },
+      {
+        "message": "",
+        "wait": 0,
+        "until": "CastSpell",
+        "hold": true
+      }
     ],
     "prompts": [
       {
@@ -138,6 +292,38 @@
       "goblins",
       "archers",
       "knight"
+    ],
+    "steps": [
+      {
+        "message": "Respond to your opponent with the right card!",
+        "wait": 0,
+        "until": "",
+        "hold": false
+      },
+      {
+        "message": "",
+        "wait": 4500,
+        "until": "",
+        "hold": false
+      },
+      {
+        "message": "Mini P.E.K.K.A is a great card to counter Giant.",
+        "wait": 0,
+        "until": "",
+        "hold": false
+      },
+      {
+        "message": "",
+        "wait": 1000,
+        "until": "",
+        "hold": false
+      },
+      {
+        "message": "",
+        "wait": 0,
+        "until": "CastSpell",
+        "hold": true
+      }
     ],
     "prompts": [
       {

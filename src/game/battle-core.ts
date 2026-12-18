@@ -495,6 +495,8 @@ export interface Replay {
   duration: number;
 }
 export interface PlayerState {
+  lessonStep?: number;
+  lessonSince?: number;
   evolutionCharge?: number;
   elixir: number;
   hand: CardId[];
@@ -1359,8 +1361,30 @@ export class Battle {
     }
     this.addEntity(this.rulesVersion < 64 ? replayEntity(tower, this.rulesVersion) : tower);
   }
+  get instruction() {
+    return this.lesson ? lessons[this.lesson - 1].steps[this.players.blue.lessonStep ?? 0] : undefined;
+  }
+
   get prompt() {
-    return this.lesson ? lessons[this.lesson-1].prompts[this.actions.length] : undefined;
+    return this.lesson && this.instruction?.until === "CastSpell"
+      ? lessons[this.lesson - 1].prompts[this.actions.length] : undefined;
+  }
+
+  private advanceLesson(played: boolean) {
+    const step = this.instruction;
+    if (!step) return;
+    const p = this.players.blue;
+    if (step.until === "CastSpell") {
+      if (!played) return;
+    } else if (step.until === "EnemyTroopsDead") {
+      if (this.entities.some(e => e.team === "red" && e.kind === "troop" && e.hp > 0)) return;
+    } else {
+      // Dialogue without a package duration gets a local reading interval.
+      const ms = Math.max(step.wait, step.message ? 2000 : 0);
+      if ((this.tick - (p.lessonSince ?? 0)) * 1000 < ms * 30) return;
+    }
+    p.lessonSince = this.tick;
+    p.lessonStep = (p.lessonStep ?? 0) + 1;
   }
 
   private trainingWave(lesson: number) {
@@ -1395,6 +1419,7 @@ export class Battle {
       return { ok: false, reason: "Place your card inside the arena." };
     if (this.lesson && team === "red") return { ok:false, reason:"The trainer uses scripted waves." };
     const prompt = this.prompt;
+    if (this.instruction && !prompt) return { ok:false, reason:"Wait for the trainer." };
     if (prompt) {
       if (prompt.card !== id) return { ok:false, reason:"Select " + this.cards[prompt.card].name + "." };
       if (Math.hypot(x-prompt.x,y-prompt.y) > 1.5) return { ok:false, reason:"Aim at the highlighted tile." };
@@ -1842,6 +1867,7 @@ export class Battle {
     cycle(p, slot, this.tick, this.timeline.phaseAt(this.tick));
     if (this.rulesVersion >= 5) p.lastPlayed = id;
     this.actions.push({ tick: this.tick, team, card: played, x, y });
+    if (prompt) this.advanceLesson(true);
     if (id !== "miner")
       this.emit(
         c.kind === "spell" ? "spell" : "deploy",
@@ -2685,7 +2711,10 @@ export class Battle {
     const timeline = this.timeline;
     const phase = timeline.phaseAt(this.tick);
     this.tick++;
-    if (this.lesson) this.trainingWave(this.lesson);
+    if (this.lesson) {
+      this.advanceLesson(false);
+      this.trainingWave(this.lesson);
+    }
     const now = this.time;
     const transition = this.tick === phase.until;
     const elixirGain = transition && timeline.legacy ? timeline.phaseAt(this.tick).gain : phase.gain;
@@ -6109,6 +6138,7 @@ export class Battle {
     this.stepPositionsDirty = true;
   }
   private moveToward(e: Entity, target: Entity) {
+    if (this.lesson && this.instruction?.hold) return;
     let multiplier = e.snaredUntil && e.snaredUntil > this.time ? 0.3 : 1;
     if (e.chain && !e.chain.visited.length) multiplier *= 1 + interaction.golden.speed / 100;
     if ((e.frenzyUntil ?? 0) > this.time) multiplier *= evo.movement / 100;

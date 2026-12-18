@@ -29,10 +29,13 @@ test("Training Camp guides the hand, deployment and first chest", async ({
   await expect(second).toBeDisabled();
   await page.locator('[data-lesson="1"]').click();
   await waitForOpening(page);
+  await expect(page.locator("#hand-caption")).toContainText("Welcome", {
+    timeout: 6000,
+  });
   const marker = page.locator("#lesson-target");
   const hand = page.locator(".hand-card.lesson-card:not(.unaffordable)");
   for (let i = 1; i <= 3; i++) {
-    await expect(marker).toBeVisible();
+    await expect(marker).toBeVisible({ timeout: 30000 });
     await expect(hand).toBeEnabled({ timeout: 25000 });
     await hand.click();
     const box = (await marker.boundingBox())!;

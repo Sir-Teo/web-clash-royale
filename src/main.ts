@@ -1744,6 +1744,7 @@ function startBattle(
   $("#replay-side").classList.add("hidden");
   refreshDeck();
   intro.start(battlePlayerName, battle.mode, opponentName);
+  if (lesson === 1) intro.skip();
   elixir.reset(battle.time, battle.players.blue.elixir, battle.multiplier);
   nativeCards.reset(battle.time, battle.players.blue.hand);
   matchHud.reset(arena.effectTime, crownCounts());
@@ -1974,10 +1975,15 @@ function updateBattleUI(force = false) {
     !graphicsAvailable ||
     (screen !== "replay" &&
       (intro.clock.blocking || (multiplayer && !network.canAim)));
-  const prompt = screen === "battle" && !battle.winner ? battle.prompt : undefined;
+  const coaching = screen === "battle" && !battle.winner && battle.instruction;
+  const prompt = coaching ? battle.prompt : undefined;
   if (battle.lesson || force) {
     const marker = $("#lesson-target");
     marker.hidden = !prompt || intro.clock.blocking || paused;
+    if (coaching && !prompt) {
+      setText($("#deploy-hint"), coaching.until ? "Defeat the enemy troops" : "Watch the arena");
+      setText(handCaptionEl, coaching.message || "Watch the arena");
+    }
     if (prompt && !marker.hidden) {
       const point = arena.screen(prompt.x, prompt.y);
       marker.style.left = point.x + "px";
@@ -2037,7 +2043,7 @@ function updateBattleUI(force = false) {
       slot.screen = screen;
     }
     if (battle.lesson || force) e.classList.toggle("lesson-card", prompt?.card === id);
-    const disabled = baseDisabled || (!!prompt && prompt.card !== id) || (multiplayer && network.pendingCard === id) ||
+    const disabled = baseDisabled || (!!coaching && prompt?.card !== id) || (multiplayer && network.pendingCard === id) ||
       (screen !== "replay" && (cost === null || drawTicks > 0));
     if (force || slot.disabled !== disabled) {
       slot.disabled = disabled;
@@ -2154,7 +2160,7 @@ function selectCard(slot: number, keyboard = false) {
     battle.winner ||
     intro.clock.blocking ||
     (multiplayer && (!network.canAim || network.pendingCard === battle.players.blue.hand[slot])) ||
-    (battle.prompt && battle.prompt.card !== battle.players.blue.hand[slot]) ||
+    (battle.instruction && battle.prompt?.card !== battle.players.blue.hand[slot]) ||
     battle.drawTicksLeft("blue", slot) > 0
   )
     return;
