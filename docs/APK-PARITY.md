@@ -51,7 +51,7 @@ Run `python scripts/import-apk-road.py /path/to/game.xapk --check` with the artw
 
 The web shop shows two offers per row on compact phones and three on wider screens. Selecting a price expands the offer to show the resulting balance and both actions. Rotating the screen keeps the focused quote visible. Unaffordable offers show the shortfall.
 
-The upgrade window combines name search with **My deck** and **Ready**. Ready counts upgrades affordable with current gold, copies and Wild Cards without spending gems. Recalculating the list after each purchase accounts for resources shared by multiple cards. These filters and responsive layouts are browser design choices.
+The upgrade window combines name search with **My deck** and **Ready**. Ready counts upgrades affordable with current gold, copies and Wild Cards without spending gems. Recalculating the list after each purchase accounts for resources shared by multiple cards. A receipt follows the upgraded card through reordering. If it leaves the Ready results, the receipt appears next to the result count. These filters and responsive layouts are browser design choices.
 
 ### Daily shop quantities
 
@@ -65,7 +65,7 @@ The [collection importer](../scripts/import-apk-collection.py) reads distinct ca
 
 ### Collection upgrade previews
 
-With collection levels enabled, the lobby, builder and collection grid use saved levels. Inspection shows ranked values separately from tournament stats. The confirmation shows stat increases for all 124 cards, the gold and gem cost, any Wild Cards consumed and the balances remaining after purchase. Card and tower previews show prestige and surplus conversions. Cancel returns to the filtered list or the selected tower. The browser rejects a stale confirmation if another tab changes the quoted resources, even when the gem cost is unchanged. The [preview tests](../tests/upgrade-stats.test.ts) check every rarity step. The [combat tests](../tests/upgrade-combat.test.ts) compare copied units, delayed barrel spawns and individual Arrows waves at levels 7, 12 and 17. Reduced Crown damage on mirrored spells can involve an additional rounding step. Card inspection still uses the level 11 reference sheet.
+With collection levels enabled, the lobby, builder and collection grid use saved levels. Inspection shows ranked values separately from tournament stats. The confirmation shows stat increases for all 124 cards, the gold and gem cost, any Wild Cards consumed and the balances remaining after purchase. Card and tower previews show prestige and surplus conversions. Insufficient gold or gems leave the card comparison available in read-only mode from Upgrades or card details. The preview shows the exact shortfall with no purchase control. Cancel returns to the filtered list or the selected tower. The browser rejects a stale confirmation if another tab changes the quoted resources, even when the gem cost is unchanged. The [preview tests](../tests/upgrade-stats.test.ts) check every rarity step. The [combat tests](../tests/upgrade-combat.test.ts) compare copied units, delayed barrel spawns and individual Arrows waves at levels 7, 12 and 17. Reduced Crown damage on mirrored spells can involve an additional rounding step. Card inspection still uses the level 11 reference sheet.
 
 ### Mighty Miner
 

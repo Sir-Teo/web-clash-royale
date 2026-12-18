@@ -1752,7 +1752,11 @@ function cardUpgradeHTML(id: CardId, receipt: string) {
   </section>${cardMasteryHTML(id, bag, u.level)}`;
 }
 
-function confirmCardUpgrade(id: CardId, back: (message: string) => void, form = equippedForm(profile, id)) {
+function confirmCardUpgrade(
+  id: CardId,
+  back: (message: string, purchased: boolean) => void,
+  form = equippedForm(profile, id),
+) {
   const bag = profile.inventory ?? emptyInventory();
   const u = upgradeInfo(bag, id);
   const missing = upgradeShortfall(u, bag);
@@ -1805,10 +1809,14 @@ function confirmCardUpgrade(id: CardId, back: (message: string) => void, form = 
     false,
     wallet,
   );
-  $("#cancel-upgrade").onclick = () => back("");
+  $("#cancel-upgrade").onclick = () => back("", false);
   if (missing.length) return;
-  $("#confirm-upgrade").onclick = () =>
-    back(spend({ type: "upgrade", id, level: u.level, gems: u.gems, quote }));
+  const confirm = $("#confirm-upgrade");
+  confirm.onclick = () => {
+    if (!confirm.isConnected) return;
+    const receipt = applyInventoryAction({ type: "upgrade", id, level: u.level, gems: u.gems, quote });
+    back(receipt ?? purchaseError(), !!receipt);
+  };
 }
 
 type UpgradeFilter = "all" | "deck" | "ready";
@@ -1954,10 +1962,27 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
   listRoot.onclick = event => {
     const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-buy]") : null;
     if (!button || button.disabled) return;
+    const id = button.dataset.buy as CardId;
     const restore = returnToModal(button);
-    confirmCardUpgrade(button.dataset.buy as CardId, message => {
-      if (!message) restore();
-      else redraw(message);
+    const masteryOpen = button.closest(".upgrade-entry")?.querySelector("details")?.open;
+    confirmCardUpgrade(id, (message, purchased) => {
+      if (!message) return restore();
+      // The sort order and Ready filter both change when shared materials are spent.
+      // Anchor the receipt to the card's new position, or the remaining results.
+      redraw(`${CARD_MAP[id].name} · ${message} · ${fmt(profile.gold)} gold · ${fmt(profile.inventory?.gems ?? emptyInventory().gems)} gems`);
+      const receipt = $(".road-receipt");
+      if (!purchased) receipt.classList.add("upgrade-warning");
+      const row = $(`[data-upgrade="${id}"]`);
+      if (row.hidden) {
+        $(".search-status").after(receipt);
+      } else {
+        const mastery = row.querySelector("details")!;
+        if (masteryOpen) mastery.open = true;
+        mastery.before(receipt);
+      }
+      receipt.tabIndex = -1;
+      receipt.focus({ preventScroll: true });
+      receipt.scrollIntoView({ block: "center", inline: "nearest" });
     });
   };
 }

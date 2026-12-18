@@ -198,3 +198,58 @@ test("unaffordable upgrades show the stat gain and exact shortfall without spend
   await expect(page.locator("#preview-upgrade")).toBeFocused();
   expect(await saved(page)).toEqual(before);
 });
+
+test("an upgrade receipt follows the sorted card or the remaining Ready results", async ({page}) => {
+  await start(page);
+  await page.locator('[data-nav="upgrades"]').click();
+  const row = page.locator('[data-upgrade="knight"]');
+  const receipt = page.locator(".road-receipt");
+  await row.locator("summary").click();
+  await row.locator("[data-buy]").click();
+  await page.setViewportSize({width:568,height:320});
+  await page.locator("#confirm-upgrade").click();
+  await expect(receipt).toBeFocused();
+  await expect(receipt).toBeInViewport({ratio:1});
+  await expect(row.locator(".road-receipt")).toContainText("Knight · Upgraded to level 2 · 495 gold · 100 gems");
+  await expect(row.locator("details[open] .mastery-task").first()).toBeVisible();
+  await page.locator(".close-modal").click();
+  await page.evaluate(key=>{
+    const state=JSON.parse(localStorage.getItem(key)!);
+    state.inventory.copies.knight=4;
+    localStorage.setItem(key,JSON.stringify(state));
+  },key);
+  await page.reload();
+  await page.locator('[data-nav="upgrades"]').click();
+  await page.locator('[data-upgrade-filter="ready"]').click();
+  await row.locator("[data-buy]").click();
+  await page.locator("#confirm-upgrade").click();
+  await expect(row).toBeHidden();
+  await expect(receipt).toBeFocused();
+  await expect(receipt).toBeInViewport({ratio:1});
+  await expect(page.locator(".search-status + .road-receipt")).toContainText("Knight · Upgraded to level 3");
+  expect((await saved(page)).gold).toBe(475);
+});
+
+test("changed copy and Wild Card balances reject a stale upgrade with the same gem price", async ({page}) => {
+  await start(page);
+  // Live updates require a complete save. The short startup fixture only
+  // supports recovery during page load, so persist it through the game first.
+  await page.locator("#arena-settings").click();
+  await page.getByRole("button",{name:"Save settings",exact:true}).click();
+  await page.locator('[data-nav="upgrades"]').click();
+  await page.locator("#upgrade-search").fill("knight");
+  const row = page.locator('[data-upgrade="knight"]');
+  await row.locator("[data-buy]").click();
+  await expect(page.locator("#upgrade-price")).toContainText("1 Common Wild Card");
+  const newer = await saved(page);
+  newer.inventory.copies.knight = 2;
+  newer.inventory.wild.Common = 0;
+  await page.evaluate(({key,newer})=>localStorage.setItem(key, JSON.stringify(newer)),{key,newer});
+  await page.locator("#confirm-upgrade").click();
+  const warning = row.locator(".upgrade-warning");
+  await expect(warning).toContainText("Progress changed");
+  await expect(warning).toBeFocused();
+  await expect(warning).toBeInViewport({ratio:1});
+  await expect(row.locator("[data-buy]")).toHaveText("Upgrade · 5 gold");
+  expect(await saved(page)).toEqual(newer);
+});

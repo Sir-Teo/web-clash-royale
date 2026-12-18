@@ -747,3 +747,21 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   text-align: right;
   font-size: 12px;
 }
+
+.upgrade-list .upgrade-entry > .road-receipt {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.upgrade-list .upgrade-entry:has(> .road-receipt) {
+  grid-template-rows: auto auto 1fr auto;
+}
+.upgrade-list .upgrade-entry:has(> .road-receipt:not(.upgrade-warning)) {
+  border-color: #59dca9;
+}
+.road-details .road-receipt.upgrade-warning {
+  border-color: #ffc376;
+  background: #663810;
+}
