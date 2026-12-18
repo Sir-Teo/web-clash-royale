@@ -68,7 +68,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES, FIELD_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES, FIELD_RULES, TUNNEL_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -209,6 +209,7 @@ export interface Entity extends Point {
   taunt?: number;
   tauntUntil?: number;
   queuedBarrel?: true;
+  tunneling?: boolean;
   rerollStart?: number;
   rerolled?: true;
   warpSearchAt?: number;
@@ -1666,7 +1667,20 @@ export class Battle {
             flight: { x: actor.x, y: actor.y }, elapsed: 0, fromHeight: 0.2, toHeight: 0.2, arc: 0,
           });
         } else this.extraBlast(actor, 332, 3, 1, true);
-        actor.x = 18 - actor.x;
+        const exit = 18 - actor.x;
+        if (this.rulesVersion >= TUNNEL_RULES && exit !== actor.x) {
+          const speed = interaction.miner.travelSpeed;
+          const duration = Math.abs(exit - actor.x) / speed;
+          actor.tunneling = true;
+          actor.target = null;
+          resetMovement(actor);
+          this.projectiles.push({
+            id: this.nextId++, team, x: actor.x, y: actor.y, tx: exit, ty: actor.y,
+            target: null, damage: 0, remaining: duration, duration, speed,
+            splash: 0, air: false, style: "miner-travel", stun: 0, source: actor.id,
+            flight: { x: actor.x, y: actor.y }, elapsed: 0,
+          });
+        } else actor.x = exit;
         this.cancelAttack(actor);
         actor.combo = 0;
         break;
@@ -3000,12 +3014,12 @@ export class Battle {
       if (kind !== "tower") {
         if (meta) stepFlags |= meta.flags;
         if (kind === "troop") stepFlags |= STEP_HAS_TROOPS;
-        if (entity.burrow !== undefined) hasBurrow = true;
+        if (entity.burrow !== undefined || entity.tunneling) hasBurrow = true;
         if (entity.targetScoreBias !== undefined) hasScoreBias = true;
       }
       if (!hasBuffed && (entity.rage || entity.slow || entity.heal || entity.poison))
         hasBuffed = true;
-      const alive = entity.hp > 0 && !entity.banner && entity.rerollStart === undefined;
+      const alive = entity.hp > 0 && !entity.banner && !entity.tunneling && entity.rerollStart === undefined;
       if (entity.hp <= 0) hasDeaths = true;
       const flags =
         (entity.air ? 1 : 0) | (kind === "tower" ? 2 : 0) | (alive ? 0 : 4);
@@ -3427,7 +3441,7 @@ export class Battle {
     let hit = false;
     for (let i=0; i<limit; i++) {
       const e = this.entities[i];
-      if (e.team === area.team || e.hp <= 0 || e.dash || e.rerollStart !== undefined ||
+      if (e.team === area.team || e.hp <= 0 || e.dash || e.tunneling || e.rerollStart !== undefined ||
           e.banner || (quake ? e.air : this.isHidden(e))) continue;
       let contact = contacts[e.id];
       if (distLe(e.x,e.y,area.x,area.y,area.radius+e.radius)) {
@@ -3622,7 +3636,7 @@ export class Battle {
             entity.hp <= 0 ||
             entity.team !== area.team ||
             entity.kind !== "troop" ||
-            entity.rerollStart !== undefined || entity.clone ||
+            entity.tunneling || entity.rerollStart !== undefined || entity.clone ||
             cloned.includes(entity.id) ||
             !distLt(entity.x, entity.y, area.x, area.y, area.radius + entity.radius)
           )
@@ -3879,6 +3893,7 @@ export class Battle {
           const entity = targets[j];
           if (
             entity.hp <= 0 ||
+            entity.tunneling ||
             (area.card === "rage"
               ? !rageIncludes(entity, area)
               : area.card === "heal"
@@ -4155,7 +4170,7 @@ export class Battle {
     this.projectiles = this.projectiles.filter((p) => p.remaining > 0);
   }
   private validTarget(e: Entity, target: Entity) {
-    if (target.rerollStart !== undefined || target.banner || target.hp <= 0 || target.team === e.team || (target.invisibleUntil ?? 0) > this.time) return false;
+    if (target.tunneling || target.rerollStart !== undefined || target.banner || target.hp <= 0 || target.team === e.team || (target.invisibleUntil ?? 0) > this.time) return false;
     if ((!this.stepActive || this.stepHasBurrow) && this.isHidden(target))
       return false;
     if (e.card === "tower") return true;
@@ -4666,7 +4681,7 @@ export class Battle {
     }
   }
   private isHidden(e: Entity) {
-    return e.rerollStart !== undefined || !!e.banner || (e.deploy <= 0 && e.burrow?.phase === "hidden");
+    return e.tunneling || e.rerollStart !== undefined || !!e.banner || (e.deploy <= 0 && e.burrow?.phase === "hidden");
   }
   private outsideEnemyBounds(e: Entity, isBlue: boolean, reach: number) {
     return e.y + reach < (isBlue ? this.redIndex.minY : this.blueIndex.minY) ||
@@ -5418,7 +5433,7 @@ export class Battle {
         this.cancelAttack(e);
         continue;
       }
-      if (e.warpLeg || e.rerollStart !== undefined) continue;
+      if (e.warpLeg || e.tunneling || e.rerollStart !== undefined) continue;
       if (isBandit && e.dash) {
         if (e.nativeBanditTransitions && e.banditRecovery)
           advanceBanditRecovery(e.banditRecovery, STEP, hitSpeed, false, true);
@@ -6717,6 +6732,18 @@ export class Battle {
       }
       if (isSpecial) {
         if (style === "miner-travel") {
+          // A lane switch preserves the Champion, his HP and spent charge.
+          // Normal Miner deployments have no source body and spawn on arrival.
+          if (p.source) {
+            const actor = this.findEntity(p.source);
+            const arrived = p.remaining <= 1e-8;
+            if (actor?.tunneling) {
+              actor.x = arrived ? p.tx : flight!.x;
+              if (arrived) actor.tunneling = undefined;
+            }
+            if (arrived || !actor) { p.remaining = 0; hasExpired = true; }
+            continue;
+          }
           if (p.remaining <= 1e-8) {
             hasExpired = true;
             const minerBody=this.spawn("miner", p.team, p.tx, p.ty, true,
@@ -7003,7 +7030,7 @@ export class Battle {
     resetMovement(e);
   }
   private displace(e: Entity, origin: Point, distance: number) {
-    if (e.banner) return;
+    if (e.banner || e.tunneling) return;
     const dx = e.x - origin.x,
       dy = e.y - origin.y,
       length = Math.hypot(dx, dy);
@@ -7055,7 +7082,7 @@ export class Battle {
     const entities = this.entities;
     for (let i = 0; i < entities.length; i++) {
       const e = entities[i];
-      if (e.hp <= 0 || e.banner || e.rerollStart !== undefined) continue;
+      if (e.hp <= 0 || e.banner || e.tunneling || e.rerollStart !== undefined) continue;
       if (e.kind === "troop") {
         if (e.deploy > 0) continue;
         if (e.jumpGoal || e.hurlHeight !== undefined || e.warpLeg) continue;
@@ -7348,7 +7375,7 @@ export class Battle {
     this.hurt(target,amount,decay,bypassHidden,bypassDash,source);
   }
   private hurt(e: Entity, amount: number, decay = false, bypassHidden = false, bypassDash = false, source?:Entity|Projectile|string) {
-    if (e.rerollStart !== undefined || e.banner || e.hp <= 0 || (!decay && ((!bypassHidden && this.isHidden(e)) || (!bypassDash && e.dash)))) return;
+    if (e.tunneling || e.rerollStart !== undefined || e.banner || e.hp <= 0 || (!decay && ((!bypassHidden && this.isHidden(e)) || (!bypassDash && e.dash)))) return;
     if (!decay && (e.invincibleUntil??0)>this.time) return;
     if(!decay && amount>0 && e.veil) {
       e.veil=undefined;

@@ -1,13 +1,13 @@
 # APK comparison · 17.456.261206
 
-## Current status · rules 124
+## Current status · rules 125
 
 The sections under **Original audit** preserve the findings from rules 97. Use this update for the current build.
 
 | Area | Implemented and checked locally | Still open |
 |---|---|---|
 | Base combat | All 124 base cards selectable. The ordered-pair audit completed 15,376 simulations without errors. Earthquake reduced the control Knight’s travel by half. All nine Champions could pay and trigger under Freeze. | The audit checks simulation stability. Target selection, hit frames, knockback, sight and collision outcomes still need synchronized Android comparisons. |
-| Special actions | Separate trigger and cast clocks, Monk reflection, Mighty Miner bomb and damage ramp, Golden Knight target wait and successive hits, Boss Bandit travel and cooldown, Goblinstein partner selection, Skeleton King summon timing, Snowball flight and Royal Delivery delay. | Miner fuse, Golden Knight chaining, Champion return order, deck limits and some spell interactions still need validation. |
+| Special actions | Separate trigger and cast clocks, Monk reflection, Mighty Miner lane travel, bomb and damage ramp, Golden Knight target wait and successive hits, Boss Bandit travel and cooldown, Goblinstein partner selection, Skeleton King summon timing, Snowball flight and Royal Delivery delay. | Miner fuse, Golden Knight chaining, Champion return order, deck limits and some spell interactions still need validation. |
 | Tower troops | Four choices for solo play. The picker compares saved and tournament stats and previews upgrade values, gold, remaining copies and Crystal conversion. The loadout survives reloads and replays. Dagger Duchess reloads individual charges and Royal Chef uses the level power curve. Solo replays retain the selected opponent troop and player side tower level. All four occupants have directional idle and attack tracks. | Tower drop weights are inferred. Secondary animation variants, projectile art and exact mounting offsets need comparison. |
 | Forms | All 45 enabled Evolution cycles have playable local effects. Mirror uses the two-cycle override. All 18 Hero spells have solo actions with package prices and clocks. Form choices and actions persist in replays. The deck and hand show distinct form portraits. Card details and battle controls use the 27 Hero and Champion ability icons. 33 Evolution troops and 18 Heroes have dedicated animations. Hero summons and equipment use 21 additional sets. | The conflicting Archer Queen Evolution entry remains excluded. Summon substitutions, secondary hits, pushes and other special effects are approximations. The turret uses an idle pose during attacks. Forms without dedicated tracks use base animations. |
 | Trophy Road | 56 automatic gold awards plus 161 claimable entries. Claims, choices, inventory, bank, mastery, prestige and upgrades persist. All 262 victory chest positions are tested. Three earned emotes have animation and audio in solo play. | Account XP, seasonal leagues and live rewards remain open. |
@@ -19,7 +19,7 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 | Levels | Opt-in ranked solo levels use rarity power curves for primary health, shields, damage, summons, death effects and Clone damage. Rules 108 include The Log, Rage, Lumberjack bottles, charge damage and Evolution shields. Mirror uses its own level plus one, through level 17. Pause, replay, battle log and shared deck windows use the recorded levels and forms. Archived matches show the recorded level and the archived tournament comparison. | Tournament 11 remains the default. Opponent and King levels use deck averages. Some secondary effects retain fixed stats. |
 | UI and art | Six package fonts, 19 dialog paths checked at eight viewport sizes, all 124 card details checked in desktop Chromium and mobile WebKit, compact dialogs, searchable forms, 32 ladder icons, 110 base animation families and 35 Evolution sets, 39 Hero sets and 138 selected cues for the 50 added cards. | Three base units and the Hero rigs use sampled poses. Native window layouts, localization, animation layers, scale and sound mixing need comparison. |
 | Battlefields | Solo play uses the current ladder field or Training Camp. All 33 field IDs survive replay file export and import. Reversing the view keeps collector towers on the recorded owner’s side. | Scenery is static. Ten layouts reference unresolved decorative clips. Older recordings without a field ID use Goblin Stadium or Training Camp. Private 1v1 uses Goblin Stadium. |
-| Modes | Local solo, practice, replays, private 1v1 (protocol 72), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
+| Modes | Local solo, practice, replays, private 1v1 (protocol 73), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
 
 ### Daily shop quantities
 
@@ -34,6 +34,12 @@ The [collection importer](../scripts/import-apk-collection.py) reads distinct ca
 ### Collection upgrade previews
 
 With collection levels enabled, the lobby, builder and collection grid use saved levels. Inspection shows ranked values separately from tournament stats. The confirmation shows stat increases for all 124 cards, the gold and gem cost, any Wild Cards consumed and the balances remaining after purchase. Card and tower previews show prestige and surplus conversions. Cancel returns to the filtered list or the selected tower. The browser rejects a stale confirmation if another tab changes the quoted resources, even when the gem cost is unchanged. The [preview tests](../tests/upgrade-stats.test.ts) check every rarity step. The [combat tests](../tests/upgrade-combat.test.ts) compare copied units, delayed barrel spawns and individual Arrows waves at levels 7, 12 and 17. Reduced Crown damage on mirrored spells can involve an additional rounding step. Card inspection still uses the level 11 reference sheet.
+
+### Mighty Miner
+
+Rules 125 use `IngamePathfindSpeed=650` from `mighty_miner.toml` for Explosive Escape. The local simulation converts that to 10.83 tiles per second and starts the tunnel at the 500 ms trigger. The same Champion surfaces across the arena with his remaining HP and spent charge. The browser uses the ordinary Miner trail and Giant Skeleton bomb artwork. Tests cover both teams, ground and air damage, the upgrade preview, spectator rotation, practice controls and replay playback. Rules 124 and earlier retain instant movement.
+
+The package gives the ability `ActivationSpawnDeployTime=0` and the bomb building `DeployTime=1000`. The browser still uses a one-second fuse from the trigger. The precise travel start, immunity window, exit placement and fuse need Android capture.
 
 ### Timed spell effects
 

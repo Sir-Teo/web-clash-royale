@@ -221,3 +221,35 @@ test("package rigs and stationary subjects load and deploy during a live battle"
   await page.screenshot({ path: info.outputPath(hand[slot] + ".jpg") });
   expect(errors).toEqual([]);
 });
+
+test("Explosive Escape carries the deployed Mighty Miner across the arena in practice", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("browser-royale.profile.v1",
+    JSON.stringify({ version: 1, seenTutorial: true, music: false, sound: false })));
+  await page.goto("/");
+  await page.locator('[data-nav="cards"]').click();
+  await page.locator('[data-collection="mighty-miner"]').click();
+  await expect(page.locator('[data-card-stat="Bomb damage"] b')).toHaveText("332");
+  await expect(page.locator('[data-card-stat="Tunnel speed"] b')).toContainText("10.83");
+  await page.locator("#try-card-practice").click();
+  await page.locator("[data-trial-slot]").first().click();
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.locator("#start-practice").click();
+  await waitForOpening(page);
+  await page.locator('#hand [data-native-card="mighty-miner"]').click();
+  const point = await page.evaluate(() => (window as any).__arena.project(2.5, 22));
+  await page.mouse.click(point.x, point.y);
+  const ability = page.locator('[data-ability="mighty-miner"]');
+  await expect(ability).toBeEnabled({ timeout: 12000 });
+  const id = await page.evaluate(() => (window as any).__arena.state.units.find(
+    (u: any) => u.card === "mighty-miner" && u.team === "blue").id);
+  await ability.click();
+  await page.waitForFunction(id => {
+    const s = (window as any).__arena.state;
+    return s.minerTrails.length && s.units.some((u: any) => u.id === id && u.x > 4 && u.x < 14);
+  }, id, { timeout: 10000 });
+  await page.screenshot({ path: test.info().outputPath("escape.png") });
+  await page.waitForFunction(id => {
+    const s = (window as any).__arena.state;
+    return !s.minerTrails.length && s.units.some((u: any) => u.id === id && u.x > 14);
+  }, id, { timeout: 10000 });
+});

@@ -2252,6 +2252,13 @@ export class Arena {
         landing.age,
       );
       this.updateUnit(v, e, aim, dt, dampAlpha, time);
+      if (e.card === "mighty-miner") {
+        // The sprite and shadow batchers draw independently of the parent.
+        v.object.visible = !e.tunneling;
+        if (v.sprite) v.sprite.mesh.visible = !e.tunneling;
+        if (v.shadow) v.shadow.visible = !e.tunneling;
+        if (v.ring) v.ring.visible = !e.tunneling;
+      }
     }
     if (this.units.size > entities.length) {
       let removedAny = false;
@@ -3165,8 +3172,9 @@ export class Arena {
       }
       v.art.renderOrder = 1;
     }
-    if (v.nativeHealth && e.banner) {
+    if (v.nativeHealth && (e.banner || e.tunneling)) {
       v.nativeHealth.mesh.visible = false;
+      v.nativeHealth.lastVisible = undefined;
     } else if (v.nativeHealth) {
       const nh = v.nativeHealth;
       if (

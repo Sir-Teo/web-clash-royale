@@ -2,6 +2,10 @@ import { it, expect } from "vitest";
 import { Battle } from "../src/game/engine";
 import { abilities, type Champion } from "../src/game/champions";
 import interaction from "../src/game/apk-interactions.json";
+import { deckLevels } from "../src/game/battle-levels";
+import { STARTER_DECK } from "../src/game/cards";
+import { collectionStats } from "../src/ui/upgrade-stats";
+import { perspective, snapshot } from "../src/network/perspective";
 import { stageCard } from "./fixtures/hand";
 function step(b: Battle, n: number) {
   for (let i = 0; i < n; i++) b.step();
@@ -142,9 +146,20 @@ it("times Mighty Miner's bomb from the paid trigger and leaves it in the origina
     splash: 3,
   });
   expect(bomb.tx).toBeCloseTo(x);
-  expect(unit.x).toBeCloseTo(18 - x);
-  step(b, 31);
+  expect(unit.x).toBeCloseTo(x);
+  expect(unit.tunneling).toBe(true);
+  const travel = b.projectiles.find(p => p.style === "miner-travel")!;
+  expect(travel.speed).toBeCloseTo(650 / 60);
+  step(b, 15);
+  expect(unit.x).toBeCloseTo(x + 650 / 120);
+  expect(unit.tunneling).toBe(true);
+  step(b, 15);
   expect(b.projectiles).not.toContain(bomb);
+  step(b, 1);
+  expect(unit.x).toBeCloseTo(18 - x);
+  expect(unit.tunneling).toBeUndefined();
+  expect(b.projectiles).not.toContain(travel);
+  expect(b.entities.some(e => e.card === "miner")).toBe(false);
 });
 
 for (const team of ["blue","red"] as const) {
@@ -202,4 +217,73 @@ it("strips the Hero barrel and cancels its paid queue on deflection",()=>{
   expect(child.queuedBarrel).toBeUndefined();
   step(b,35);
   expect(child.rerollStart).toBeUndefined();
+});
+
+it.each(["blue", "red"] as const)("keeps the %s drill underground and detonates on both enemy heights", team => {
+  const b = new Battle({ ai: false, seed: 13 });
+  const other = team === "blue" ? "red" : "blue";
+  const x = team === "blue" ? 2 : 16;
+  const y = team === "blue" ? 20 : 12;
+  const unit = b["spawn"]("mighty-miner", team, x, y, false, 0);
+  const victims = [b["spawn"]("knight", other, x, y+2, false, 0),
+    b["spawn"]("mega-minion", other, x, y+2, false, 0)];
+  for (const e of b.entities) { e.speed = 0; e.cooldown = 100; }
+  b.players[team].elixir = 10;
+  expect(b.activateAbility(team, "mighty-miner").ok).toBe(true);
+  step(b, 15);
+  expect(unit.tunneling).toBe(true);
+  expect(b["validTarget"](victims[0], unit)).toBe(false);
+  b["hurt"](unit, 100);
+  expect(unit.hp).toBe(unit.maxHp);
+  step(b, 29);
+  for (const v of victims) expect(v.hp).toBe(v.maxHp);
+  step(b, 1);
+  for (const v of victims) expect(v.hp).toBe(v.maxHp - 332);
+  expect(unit.tunneling).toBe(true);
+  step(b, 9);
+  expect(unit.tunneling).toBeUndefined();
+  expect(unit.x).toBeCloseTo(18-x);
+  expect(b["validTarget"](victims[0], unit)).toBe(true);
+  b["hurt"](unit, 100);
+  expect(unit.hp).toBe(unit.maxHp-100);
+});
+
+it("retains immediate lane switching for rules 124 replays", () => {
+  const game = new Battle({ ai: false, seed: 13 });
+  const b = new Battle({ replay: { ...game.exportReplay(), version: 124 } });
+  const e = b["spawn"]("mighty-miner", "blue", 3, 20, false, 0);
+  b["resolveAbility"](e, "mighty-miner");
+  expect(e.x).toBe(15);
+  expect(b.projectiles.map(p => p.style)).toEqual(["giant-skeleton-bomb"]);
+});
+
+it("replays an upgraded Explosive Escape and mirrors the tunnel and bomb independently", () => {
+  const deck = [...STARTER_DECK];
+  deck[0] = "mighty-miner";
+  const levels = deckLevels(deck, { "mighty-miner": 3 });
+  const game = (seed: number) => new Battle({ seed, deck, levels, ai: false });
+  const b = [1, 2, 3, 4, 5, 6, 7, 8].map(game).find(g => g.players.blue.hand.includes("mighty-miner"))!;
+  step(b, 100);
+  const slot = b.players.blue.hand.indexOf("mighty-miner");
+  expect(b.play("blue", slot, 2.5, 22).ok).toBe(true);
+  step(b, 40);
+  expect(b.activateAbility("blue", "mighty-miner").ok).toBe(true);
+  step(b, 25);
+  const miner = b.entities.find(e => e.card === "mighty-miner")!;
+  const projected = Object.fromEntries(collectionStats("mighty-miner", miner.battleLevel!, false));
+  const bomb = b.projectiles.find(p => p.style === "giant-skeleton-bomb")!;
+  expect(bomb.damage).toBe(projected["Bomb damage"]);
+  expect(bomb.damage).toBeGreaterThan(332);
+  const view = perspective(snapshot(b), "red");
+  const traveler = view.entities.find(e => e.id === miner.id)!;
+  expect(traveler.tunneling).toBe(true);
+  expect(traveler.x).toBeCloseTo(18-miner.x);
+  expect(view.projectiles.find(p => p.style === "miner-travel")!.flight!.x).toBeCloseTo(traveler.x);
+  expect(view.projectiles.find(p => p.id === bomb.id)!.tx).toBeCloseTo(18-bomb.tx);
+  const replay = new Battle({ replay: b.exportReplay() });
+  step(replay, b.tick);
+  expect(replay.projectiles).toEqual(b.projectiles);
+  step(replay, 40);
+  step(b, 40);
+  expect(replay.entities).toEqual(b.entities);
 });

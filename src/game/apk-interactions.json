@@ -87,6 +87,7 @@
     "VariableDamageTime1": 2000,
     "VariableDamageTime2": 2000,
     "HitSpeed": 400,
+    "travelSpeed": 10.833333333333334,
     "deploy": 1000
   },
   "boss": {

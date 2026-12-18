@@ -1,4 +1,5 @@
 import { REROLL_RULES, WARP_RULES, CADET_RULES, CUBE_RULES, HURL_RULES, SURGE_RULES, WHIRLWIND_RULES, STORM_RULES, ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
+import { drillStats } from "../game/champions";
 import { copyLevel } from "../game/mirror";
 import { levelAmount } from "../game/battle-levels";
 import { CARD_MAP, type CardId } from "../game/cards";
@@ -159,6 +160,8 @@ export function collectionStats(id: CardId, level: number, hero: boolean): Value
     body("goblins","Goblin · ");
   }
   if (id==="vines") rows.push(["Tower damage per hit",fields.vines.TowerDamage]);
+  if (id === "mighty-miner") rows.push(["Stage 2 damage", drillStats.middle],
+    ["Stage 3 damage", drillStats.maximum], ["Bomb damage", drillStats.bomb]);
   if (hero && isHero(id)) rows.push(...heroAmounts(id));
   return rows.filter(([, amount]) => amount > 0)
     .map(([label, amount]) => [label, levelAmount(id, level, amount)]);

@@ -3,6 +3,11 @@ import type { CardId } from "./cards";
 
 import abilities from "./apk-champions.json" with { type: "json" };
 export { abilities };
+export const drillStats = {
+  middle: Math.floor(settings.miner.VariableDamage2 * 256 / 100),
+  maximum: Math.floor(settings.miner.VariableDamage3 * 256 / 100),
+  bomb: Math.floor(settings.miner.BaseDamage * 256 / 100),
+};
 export type Champion = keyof typeof abilities;
 export const isChampion = (id: CardId | "tower"): id is Champion =>
   Object.hasOwn(abilities, id);

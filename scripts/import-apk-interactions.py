@@ -34,6 +34,7 @@ def extract(pack):
     values["miner"] = {k:number("mighty_miner",k) for k in
                        ("BaseDamage","Radius","Pushback","VariableDamage2","VariableDamage3",
                         "VariableDamageTime1","VariableDamageTime2","HitSpeed")}
+    values["miner"]["travelSpeed"] = number("mighty_miner", "IngamePathfindSpeed") / 60
     values["miner"]["deploy"] = number("mighty_miner","DeployTime","BUILDING.MightyMinerBomb")
     values["boss"] = {k:number("boss_bandit",k) for k in
                       ("DashMinRange","DashMaxRange","DashDamage","DashImmuneToDamageTime","DashCooldown","JumpSpeed")}

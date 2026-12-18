@@ -14,7 +14,8 @@ import { poisonTickDamage } from "../game/poison-damage";
 import { collectorProfile, summonProfile, summonCycle } from "../game/summon-clock";
 import { deathBombFor, deathEffects } from "../game/death-effects";
 import { canJumpRiver, riverJump } from "../game/river";
-import { ROLL_RULES, FIELD_RULES, INTERACTION_RULES, RIVER_JUMP_RULES, CURRENT_RULES, SQUAD_RULES, RAGE_RULES, DIRECT_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES, WIZARD_RULES, MIRROR_RULES } from "../game/match-pacing";
+import { drillStats } from "../game/champions";
+import { TUNNEL_RULES, ROLL_RULES, FIELD_RULES, INTERACTION_RULES, RIVER_JUMP_RULES, CURRENT_RULES, SQUAD_RULES, RAGE_RULES, DIRECT_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES, WIZARD_RULES, MIRROR_RULES } from "../game/match-pacing";
 import { cardsForRules, type Card, type CardId } from "../game/cards";
 import {
   attackWindup,
@@ -552,6 +553,9 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
       ? "Charges after moving the listed distance, doubling movement speed. Stun resets the charge."
       : "",
     spawn ? `${id === "night-witch" && wave?.start ? "Summons Bats after deployment. Rage and slow affect the spawn clock." : spawn.note} Spawn hitpoints and damage are per troop.` : "",
+    id === "mighty-miner" && version >= TUNNEL_RULES
+      ? "Drill damage builds on the same target. Explosive Escape resets the drill and leaves a bomb that hits air and ground while the Miner tunnels to the opposite lane."
+      : "",
     id === "miner" ? "The Miner starts deploying when he surfaces. Longer tunnels take more time." : "",
     id === "mortar" ? "Cannot target enemies inside the minimum range. Larger enemies can be targeted closer to the Mortar." : "",
     id === "electro-wizard" ? "Fires two bolts per attack. Both hit one opponent when no second target qualifies; otherwise each target takes one bolt." : "",
@@ -588,6 +592,14 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
         c.damage,
         "swords",
       )]),
+      ...(id === "mighty-miner" && version >= TUNNEL_RULES ? [
+        stat("Stage 2 damage", drillStats.middle, "swords"),
+        stat("Stage 3 damage", drillStats.maximum, "swords"),
+        stat("Bomb damage", drillStats.bomb, "swords"),
+        stat("Bomb radius", tiles(interactions.miner.Radius / 1000), "scan"),
+        stat("Bomb delay", seconds(interactions.miner.deploy / 1000), "timer"),
+        stat("Tunnel speed", speed(interactions.miner.travelSpeed), "timer"),
+      ] : []),
       ...(id === "miner" ? [
         stat("Crown Tower damage", minerCrownDamage(c.damage, version), "swords"),
         stat("Tunnel speed", speed(miner.travelSpeed), "timer"),
