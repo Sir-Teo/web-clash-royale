@@ -18,6 +18,7 @@ export interface PracticeSourceDeck {
 }
 
 export interface PracticeOpponent {
+  format?: import("./draft").Format;
   name: string;
   style: string;
   mode: Mode;

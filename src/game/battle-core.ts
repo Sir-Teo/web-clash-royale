@@ -1558,7 +1558,7 @@ export class Battle {
       case "barbarian-barrel":
         this.areas.push({id:this.nextId++, card:id, team:a.team, x:a.x,y:a.y,
           radius:this.cards[id].radius!, duration:durations[id],remaining:durations[id]});
-        a.hp = 0;
+        a.hp = 0; this.markStepEntityDead(a);
         break;
       case "berserker":
         a.invincibleUntil = a.frenzyUntil = now + 3.5;

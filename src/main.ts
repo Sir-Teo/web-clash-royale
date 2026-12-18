@@ -1,3 +1,4 @@
+import {Draft,formats,type Format} from "./game/draft";
 import {deckLevels} from "./game/battle-levels";
 import {heroes, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution} from "./game/evolutions";
@@ -1529,11 +1530,11 @@ function startBattle(
     showPayments: true,
     levels: !online && !practiceMatch && mode !== "training" && profile.useLevels
       ? deckLevels(profile.deck,profile.inventory?.levels??{}) : undefined,
-    hero: online || practiceMatch?.openingSeed !== undefined ? undefined : profile.hero,
-    evolution: !online && practiceMatch?.openingSeed === undefined && profile.evolution &&
+    hero: online || practiceMatch?.format || practiceMatch?.openingSeed !== undefined ? undefined : profile.hero,
+    evolution: !online && !practiceMatch?.format && practiceMatch?.openingSeed === undefined && profile.evolution &&
       (practiceMatch || mode === "training" || (profile.inventory?.shards[profile.evolution] ?? 0) >= 6)
       ? profile.evolution : undefined,
-    towerTroop: online || practiceMatch?.openingSeed !== undefined ? undefined : profile.towerTroop,
+    towerTroop: online || practiceMatch?.format || practiceMatch?.openingSeed !== undefined ? undefined : profile.towerTroop,
     deck: loadout?.deck ?? practiceMatch?.playerDeck ?? profile.deck,
     enemyDeck: opponent?.deck,
     mode: online ? (network.room?.mode ?? mode) : (practiceMatch?.mode ?? mode),
@@ -3448,6 +3449,35 @@ function changePracticeMatchup(practice: PracticeOpponent) {
   practiceMode = practice.mode;
   showPracticeOpponents();
 }
+function showDraft(format:Format, draft=new Draft(format, Math.floor(Math.random()*2147483646)+1)) {
+  const pair=format==="draft";
+  const title=formats[format];
+  const summary=(side:string,deck:CardId[])=>`<section class="draft-side">
+    <strong>${side} · ${deck.length}/8</strong>
+    <div>${deck.map(id=>`<img src="${cardArt(id)}" title="${esc(CARD_MAP[id].name)}" alt="${esc(CARD_MAP[id].name)}">`).join("")}</div>
+    </section>`;
+  const instructions=draft.complete?"Both decks are ready. Practice only, no rewards.":pair?
+    "Keep one card and give the other to your opponent. They pick the next pair.":
+    "Choose from the shared pool. After your first pick, each side picks two at a time.";
+  modal(title,`<section class="draft-panel">
+    <p>${instructions}</p>
+    ${summary("Your deck",draft.player)}
+    ${summary("Opponent",draft.rival)}
+    ${draft.complete?`<button class="primary-button" id="start-draft">Battle</button>`:
+    `<div class="draft-grid ${pair?"draft-pair":""}">${draft.choices.map(id=>cardHTML(id,`data-pick="${id}"`)).join("")}</div>`}
+    <button class="secondary-button" id="draft-again">New deal</button>
+    <button class="text-button" id="draft-back">Back to practice</button>
+  </section>`,"draft",true);
+  for(const el of document.querySelectorAll<HTMLButtonElement>("[data-pick]")) {
+    el.onclick=()=>{if(el.isConnected && draft.pick(el.dataset.pick as CardId)) showDraft(format,draft);};
+  }
+  if(draft.complete) $("#start-draft").onclick=()=>startBattle(false,{
+    name:title+" AI",style:title,mode:practiceMode,deck:draft.rival,playerDeck:draft.player,format,
+  });
+  $("#draft-back").onclick=showPracticeOpponents;
+  $("#draft-again").onclick=()=>showDraft(format);
+}
+
 function showPracticeOpponents() {
   if (screen !== "lobby") return;
   const savedDecks = profile.decks.map((deck, index) =>
@@ -3503,6 +3533,7 @@ function showPracticeOpponents() {
       <label class="practice-choice">Practice opponent<span><select id="practice-opponent" aria-describedby="practice-opponent-note practice-search-count"></select>${icon("chevron-down")}</span></label>
     </div>
     <div class="practice-setup-options">${practiceOptionsHTML()}</div>
+    <div class="draft-formats">${(Object.keys(formats) as Format[]).map(id=>`<button class="secondary-button" data-format="${id}">${formats[id]}</button>`).join("")}</div>
     <p id="practice-search-help">Search names, play styles or cards. Multiple words narrow the decks.</p>
     <div class="practice-record" id="practice-record" role="status" aria-live="polite" aria-atomic="true"><p></p><small>From your current battle log.</small></div>
     <button class="secondary-button practice-review" id="review-practice" aria-describedby="practice-record" hidden>${icon("play")} Review latest practice</button>
@@ -3513,6 +3544,9 @@ function showPracticeOpponents() {
     "practice-opponents",
     true,
   );
+  for(const id of Object.keys(formats) as Format[]) {
+    $(`[data-format="${id}"]`).onclick=()=>showDraft(id);
+  }
   const recordSummary = $("#practice-record");
   const review = $<HTMLButtonElement>("#review-practice");
   const playerSelect = $<HTMLSelectElement>("#practice-deck");

@@ -336,3 +336,20 @@
   font-size: 12px;
   line-height: 1.35;
 }
+
+.draft-formats {
+  display:grid;
+  gap:6px;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  margin:8px 0 12px;
+}
+.draft-formats .secondary-button { min-width:0; min-height:44px; padding:6px; font-size:clamp(12px,3.6vw,16px); }
+.draft-panel {display:grid;gap:12px;color:white}
+.draft-panel p {margin:0;color:#d7ecff}
+.draft-grid {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px 10px;padding:12px}
+.draft-grid.draft-pair {grid-template-columns:repeat(2,minmax(0,130px));justify-content:center;gap:22px}
+.draft-grid .game-card {width:100%;aspect-ratio:.8}
+.draft-side {padding:8px 12px;background:#112b4e;border:1px solid #4c78a4;border-radius:12px}
+.draft-side div {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;margin-top:5px}
+.draft-side img {width:100%;aspect-ratio:.8;object-fit:contain}
+@media(max-width:520px){.draft-grid {grid-template-columns:repeat(4,minmax(0,1fr));padding:8px}}

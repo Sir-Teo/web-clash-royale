@@ -1,0 +1,31 @@
+import { it, expect } from "vitest";
+import { Draft, classicDecks } from "../src/game/draft";
+import { validDeck } from "../src/game/playable-cards";
+import { Battle } from "../src/game/engine";
+it.each(["draft", "picks", "classic"] as const)(
+  "deals and starts reproducible %s battles",
+  (format) => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const d = new Draft(format, seed);
+      expect(d.pool).toEqual(new Draft(format, seed).pool);
+      expect(new Set(d.pool).size).toBe(
+        format === "draft" ? 16 : format === "picks" ? 36 : 0,
+      );
+      for (let i = 0; i < 8 && !d.complete; i++) {
+        const card = d.choices[seed % d.choices.length];
+        expect(d.pick(card)).toBe(true);
+        expect(d.pick(card)).toBe(false);
+      }
+      expect(d.complete).toBe(true);
+      if (format !== "classic")
+        expect(new Set([...d.player, ...d.rival]).size).toBe(16);
+      const b = new Battle({ deck: d.player, enemyDeck: d.rival, seed });
+      b.step();
+      expect(b.deck).toEqual(d.player);
+    }
+  },
+);
+it("accepts all imported Classic decks", () => {
+  expect(classicDecks.length).toBe(33);
+  expect(classicDecks.every((deck) => validDeck(deck))).toBe(true);
+});
