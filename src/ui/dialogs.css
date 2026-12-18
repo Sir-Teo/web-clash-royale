@@ -266,7 +266,7 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   text-shadow: 0 1px 2px #041a40;
 }
 .ready-hint { display: none; color: #c5e4ff; }
-.upgrade-filters:has([data-upgrade-filter="ready"][aria-pressed="true"]) + .ready-hint { display: block; }
+.upgrade-filters:has([data-upgrade-filter="ready"][aria-pressed="true"]) ~ .ready-hint { display: block; }
 .upgrade-list .upgrade-entry { grid-template-columns: 55px minmax(0, 1fr); }
 .upgrade-list .upgrade-entry img { width: 55px; }
 .upgrade-list progress {

@@ -2137,7 +2137,8 @@ function wireCollectionRewards(points: number, cursor: number, initialPage?: num
 }
 
 type UpgradeFilter = "all" | "deck" | "ready";
-function showInventory(receipt = "", query = "", opener = wallet, scope: UpgradeFilter = "all", expanded = false, rewardPage?: number) {
+type WildFilter = typeof cardRarities[number];
+function showInventory(receipt = "", query = "", opener = wallet, scope: UpgradeFilter = "all", expanded = false, rewardPage?: number, wild?: WildFilter) {
   const bag = profile.inventory ?? emptyInventory();
   const points = collectionScore(bag);
   const cursor = bag.collectionClaimed ?? 0;
@@ -2151,17 +2152,15 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
       Number(b.owned > 0) - Number(a.owned > 0) || a.name.localeCompare(b.name),
   );
   const ready = new Set(cards.filter(upgradeReady).map(c => c.id));
+  const usable = new Set(cards.filter(c => c.wild > 0).map(c => c.id));
+  const balances = cardRarities.filter(r => bag.wild[r] || r === wild);
   const filters: [UpgradeFilter, string][] = [
     ["all", "All"], ["deck", "My deck"], ["ready", "Ready · " + ready.size],
   ];
-  const list = (values: Record<string, number>, cards = false) =>
-    Object.entries(values)
-      .filter(([, n]) => n)
-      .map(
-        ([key, n]) =>
-          `${fmt(n)} × ${esc(cards ? CARD_MAP[key as CardId].name : key)}`,
-      )
-      .join(" · ");
+  const shards = Object.entries(bag.shards)
+    .filter(([, n]) => n)
+    .map(([id, n]) => `${fmt(n)} × ${esc(CARD_MAP[id as CardId].name)}`)
+    .join(" · ");
   modal(
     "Card upgrades",
     `<section class="road-details">
@@ -2172,7 +2171,15 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
  <div class="upgrade-filters" role="group" aria-label="Show upgrades">
  ${filters.map(([value,label]) => `<button class="secondary-button" data-upgrade-filter="${value}" aria-pressed="${value === scope}">${label}</button>`).join("")}
  </div>
- <small class="ready-hint">Ready upgrades use gold, copies and available Wild Cards. No gems required.</small>
+ <small class="ready-hint">Ready upgrades need no gems.</small>
+ ${balances.length ? `<div class="wild-filter">
+ <strong>Filter by Wild Card</strong>
+ <div class="wild-balances" role="group" aria-label="Wild Cards">
+ ${balances.map(r => `<button type="button" data-wild-filter="${r}" aria-pressed="${r === wild}"
+   aria-label="${r} Wild Cards, ${fmt(bag.wild[r] ?? 0)} available">
+   <img src="${wildArt(r)}" alt="${r} Wild Cards"><span>×${fmt(bag.wild[r] ?? 0)}</span></button>`).join("")}
+ </div>
+ <small id="wild-hint" role="status"></small></div>` : ""}
  <div class="upgrade-tools">
  <button class="secondary-button" id="show-inventory" aria-controls="inventory-info" aria-expanded="${expanded}">${expanded ? "Hide inventory" : "Show inventory"}</button>
  <button class="secondary-button" id="reset-upgrades">Clear filters</button>
@@ -2213,9 +2220,7 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
  <details><summary>Ranked levels and mastery</summary>
  <p>Tap Ranked levels to switch. Collection levels scale your main units and spells. Side towers use their own levels. The King and AI use your average deck level. Practice, Training and friendlies stay at 11.</p>
  <p>Play a card in three ranked wins to bank 1,000 gold and unlock mastery. Further goals use collection levels. Rewards go to the bank.</p></details>
- ${list(bag.wild) ? `<div class="wild-balances" aria-label="Wild Cards">${Object.entries(bag.wild).filter(([,n])=>n).map(([key,n])=>
-    `<span><img src="${wildArt(key)}" alt="${esc(key)} Wild Cards">×${fmt(n)}</span>`).join("")}</div>` : ""}
- ${list(bag.shards) ? `<p>Evolution shards · ${list(bag.shards, true)}</p>` : ""}
+ ${shards ? `<p>Evolution shards · ${shards}</p>` : ""}
  ${bag.tower.Princess ? `<p>Tower Princess · ${fmt(bag.tower.Princess)} copies</p>` : ""}
  ${owned.length ? `<section class="inventory-emotes" aria-label="Unlocked emotes">
  <strong>Emotes</strong>
@@ -2249,7 +2254,7 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
     setText(disclosure, expanded ? "Hide inventory" : "Show inventory");
   };
   const rewardView = wireCollectionRewards(points, cursor, rewardPage);
-  const redraw = (message: string) => showInventory(message, search.input.value, opener, scope, expanded, rewardView());
+  const redraw = (message: string) => showInventory(message, search.input.value, opener, scope, expanded, rewardView(), wild);
   const updateBanner = () => {
     const preview = $("#equipped-banner");
     const layers = bannerLayers();
@@ -2300,8 +2305,31 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
   const search = wireCardSearch("#upgrade-search", "[data-upgrade]", row =>
     [CARD_MAP[row.dataset.upgrade as CardId].name], query, row => {
       const id = row.dataset.upgrade as CardId;
+      if (wild && (CARD_MAP[id].rarity !== wild || !usable.has(id))) return false;
       return scope === "all" || (scope === "deck" ? profile.deck.includes(id) : ready.has(id));
-    });
+    }, () => wild ? `No ${wild} upgrades match these filters.` : "No upgrades available without gems.");
+  const wildButtons = document.querySelectorAll<HTMLButtonElement>("[data-wild-filter]");
+  const selectWild = (value?: WildFilter) => {
+    wild = value;
+    const matchingReady = wild
+      ? cards.filter(c => c.rarity === wild && c.wild && ready.has(c.id)).length
+      : ready.size;
+    setText($('[data-upgrade-filter="ready"]'), "Ready · " + matchingReady);
+    for (const button of wildButtons) {
+      button.setAttribute("aria-pressed", String(button.dataset.wildFilter === wild));
+    }
+    const hint = document.getElementById("wild-hint");
+    if (hint) setText(hint, !wild ? "" : bag.wild[wild]
+      ? `${wild} Wild Cards are shared and spent before gems.`
+      : `No ${wild} Wild Cards left. Clear the filter to see other upgrades.`);
+  };
+  selectWild(wild);
+  for (const button of wildButtons) button.onclick = () => {
+    const value = button.dataset.wildFilter as WildFilter;
+    selectWild(value === wild ? undefined : value);
+    search.refresh();
+    button.scrollIntoView({ block: "nearest" });
+  };
   const buttons = document.querySelectorAll<HTMLButtonElement>("[data-upgrade-filter]");
   const selectScope = (value: UpgradeFilter) => {
     scope = value;
@@ -2314,6 +2342,7 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
   };
   $("#reset-upgrades").onclick = () => {
     search.input.value = "";
+    selectWild();
     selectScope("all");
     search.input.focus({ preventScroll: true });
     search.input.scrollIntoView({ block: "nearest" });

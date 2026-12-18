@@ -1054,9 +1054,32 @@ body:not(.in-battle) .modal:has(> .chest-reward) {
   background:#112849;color:white;box-shadow:0 2px #071932;
 }
 .chest-cards small {font-size:11px;overflow-wrap:anywhere;line-height:1.1;margin-top:2px}
-.wild-balances {display:flex;flex-wrap:wrap;gap:10px}
-.wild-balances span {display:flex;align-items:center;gap:3px;color:white;font-weight:bold}
-.wild-balances img {width:30px;height:30px}
+.wild-filter { display: grid; gap: 6px; font-size: 13px; }
+.wild-balances { display: flex; flex-wrap: wrap; gap: 5px; }
+.wild-balances button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 46px;
+  padding: 4px 6px;
+  border-radius: 9px;
+  border: 1px solid #548dcd;
+  background: #132f54;
+  color: white;
+  font-size: 13px;
+}
+.wild-balances button[aria-pressed="true"] {
+  background: #1758a5;
+  border-color: #ffdc7e;
+  box-shadow: inset 0 0 0 1px #ffdc7e;
+}
+@media (max-width: 480px) {
+  .wild-balances button { flex-direction: column; gap: 0; font-size: 11px; padding: 3px 2px; }
+}
+.wild-balances img { width: 28px; height: 32px; object-fit: contain; }
+#wild-hint:empty { display: none; }
+
 @media (max-height:680px) {
   .modal:has(.chest-cards) {padding:12px 14px}
   .modal:has(.chest-cards) .modal-heading {margin-bottom:6px}
