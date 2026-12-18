@@ -21,6 +21,13 @@ for (const [kind, trial, giant, archers] of [
     await expect(page.locator("#card-trial-note")).toContainText("Pick a card to replace");
     await expect.poll(() => page.locator(".modal").evaluate(panel =>
       panel.scrollHeight - panel.clientHeight)).toBeLessThanOrEqual(1);
+    await page.locator("#compare-trial").click();
+    const incoming = page.locator("#compare-pair .game-card").last();
+    await expect(incoming).toHaveAttribute("data-card-form",kind === "hero" ? "hero" : "evo");
+    await expect(incoming).toHaveAttribute("data-card-level","11");
+    await page.locator("#compare-slot").selectOption("2");
+    await expect(page.locator("#compare-pair .game-card").first()).toHaveAttribute("data-card-form",giant);
+    await page.locator("#compare-back").click();
     for (const selector of ["[data-trial-slot]", '[data-practice-side="yours"] [data-practice-card]']) {
       await expect(page.locator(selector + '[data-native-card="giant"]')).toHaveAttribute("data-card-form",giant);
       await expect(page.locator(selector + '[data-native-card="archers"]')).toHaveAttribute("data-card-form",archers);

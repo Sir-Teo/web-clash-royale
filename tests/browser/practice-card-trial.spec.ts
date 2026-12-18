@@ -3,6 +3,7 @@ import { test, expect, type Page, type Locator } from "@playwright/test";
 import sharp from "sharp";
 import { STARTER_DECK, PRESETS } from "../../src/game/cards";
 import type { Profile } from "../../src/game/profile";
+import { emptyInventory } from "../../src/game/collection";
 import { expectedCards } from "./native-assets";
 
 test.use({ serviceWorkers: "block" });
@@ -192,6 +193,8 @@ test("the compact card trial fits all replacement slots and restores its origina
   await page.keyboard.press("Shift+Tab");
   await expect(back).toBeFocused();
   await page.keyboard.press("Shift+Tab");
+  await expect(page.locator("#compare-trial")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
   await expect(last).toBeFocused();
   const art = await slots.locator("svg").elementHandles();
   const pose = () =>
@@ -248,6 +251,8 @@ test("the compact card trial fits all replacement slots and restores its origina
   const rotated = (await last.boundingBox())!;
   const footer = (await back.boundingBox())!;
   expect(rotated.y + rotated.height + 5).toBeLessThanOrEqual(footer.y);
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#compare-trial")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(back).toBeFocused();
   await page.keyboard.press("Enter");
@@ -409,4 +414,105 @@ test("Mirror previews the same elixir ranges for practice and saved swaps across
     await expect(page.locator(open)).toBeFocused();
     expect(await saved(page)).toEqual(before);
   }
+});
+
+test("comparison previews all eight swaps without changing the deck, then saves one undoable replacement", async ({page}) => {
+  await page.setViewportSize({width:320,height:568});
+  await page.locator('[data-nav="cards"]').click();
+  await page.locator("#card-search").fill("Mirror");
+  await page.locator('[data-collection="mirror"]').click();
+  const before = await saved(page);
+  await page.locator("#use-card").click();
+  const opener = page.locator("#compare-swap");
+  await activate(page, opener);
+  const pair = page.locator("#compare-pair .game-card");
+  const apply = page.locator("#compare-apply");
+  await expect(page.locator("#compare-stats")).toContainText("Variable");
+  await expect(page.locator("#compare-impact")).toContainText("3.5 → 3.5–3.9 avg");
+  const incoming = await pair.last().elementHandle();
+  for (const [i, card] of STARTER_DECK.entries()) {
+    await expect(page.locator("#compare-slot")).toHaveValue(String(i));
+    expect(await ids(pair)).toEqual([card, "mirror"]);
+    expect(await incoming!.evaluate(el => el.isConnected)).toBe(true);
+    await page.locator("#next-slot").click();
+  }
+  await expect(page.locator("#compare-slot")).toHaveValue("0");
+  await page.locator("#previous-slot").click();
+  await expect(page.locator("#compare-slot")).toHaveValue("7");
+  await page.locator("#compare-slot").selectOption("2");
+  await expect(page.locator("#compare-impact")).toContainText("3.5 → 3.3–3.5 avg");
+  await pair.first().click();
+  await expect(page.locator("#modal-title")).toHaveText("Giant");
+  await page.keyboard.press("Escape");
+  await expect(pair.first()).toBeFocused();
+  await expect(page.locator("#compare-slot")).toHaveValue("2");
+  await page.locator(".close-modal").click();
+  await expect(opener).toBeFocused();
+  expect(await saved(page)).toBe(before);
+  await opener.click();
+  await page.locator("#compare-slot").selectOption("2");
+  await apply.click();
+  const after = [...STARTER_DECK];
+  after[2] = "mirror";
+  expect(JSON.parse((await saved(page))!).deck).toEqual(after);
+  await page.locator("#deck-undo").click();
+  expect(JSON.parse((await saved(page))!).deck).toEqual(STARTER_DECK);
+});
+
+test("trial comparison retains the chosen slot through rotation and practice setup", async ({page}) => {
+  await page.setViewportSize({width:320,height:568});
+  const before = await saved(page);
+  await page.locator('[data-nav="cards"]').click();
+  await page.locator("#card-search").fill("Three Musketeers");
+  await page.locator('[data-collection="three-musketeers"]').click();
+  await page.locator("#try-card-practice").click();
+  await page.locator("#compare-trial").click();
+  await page.locator("#compare-slot").selectOption("5");
+  const apply = page.locator("#compare-apply");
+  await expect(page.locator("#compare-impact")).toContainText("Practice only · 3.5 → 4.1 avg");
+  await expect(page.locator("#compare-impact")).toContainText("7 troops · 1 spell · 0 buildings");
+  for (const [width,height] of [[320,300],[568,320],[320,568],[768,541]]) {
+    await page.setViewportSize({width,height});
+    for (const control of [apply, page.locator("#compare-back"), page.locator("#compare-slot"), page.locator("#compare-pair .game-card").last()])
+      await expect(control).toBeInViewport({ratio:1});
+    await expect.poll(() => page.locator(".modal").evaluate(el => el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    await expect.poll(() => page.locator("#compare-impact strong").evaluate(el =>
+      el.getBoundingClientRect().bottom - document.querySelector(".compare-footer")!.getBoundingClientRect().top)).toBeLessThanOrEqual(0);
+  }
+  await apply.click();
+  await expect(page.locator('[data-practice-side="yours"] [data-practice-card]').nth(5)).toHaveAttribute("data-native-card","three-musketeers");
+  await page.locator("#practice-back").click();
+  await expect(apply).toBeFocused();
+  await expect(page.locator("#compare-slot")).toHaveValue("5");
+  await page.locator("#compare-back").click();
+  await expect(page.locator("#compare-trial")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#try-card-practice")).toBeFocused();
+  expect(await saved(page)).toBe(before);
+});
+
+test("saved comparisons use collection levels and trials stay at tournament level", async ({page}) => {
+  const inventory = emptyInventory();
+  inventory.levels = { knight: 3, miner: 1 };
+  await page.evaluate(({key, initial, inventory}) => {
+    localStorage.setItem(key, JSON.stringify({...initial, useLevels:true, inventory}));
+  }, {key, initial, inventory});
+  await page.reload();
+  await page.locator('[data-nav="cards"]').click();
+  await page.locator("#card-search").fill("Miner");
+  await page.locator('[data-collection="miner"]').click();
+  await page.locator("#use-card").click();
+  await page.locator("#compare-swap").click();
+  const pair = page.locator("#compare-pair .game-card");
+  await expect(pair.first()).toHaveAttribute("data-card-level","4");
+  await expect(pair.last()).toHaveAttribute("data-card-level","10");
+  await pair.last().click();
+  await expect(page.locator(".ranked-stats")).toContainText("Ranked · Level 10");
+  await page.locator("#card-back").click();
+  await page.locator("#compare-back").click();
+  await page.locator("#cancel-swap").click();
+  await page.locator("#try-card-practice").click();
+  await page.locator("#compare-trial").click();
+  await expect(pair.first()).toHaveAttribute("data-card-level","11");
+  await expect(pair.last()).toHaveAttribute("data-card-level","11");
 });

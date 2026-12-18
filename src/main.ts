@@ -5898,6 +5898,96 @@ function replacementSlots(deck: CardId[], incoming: CardId, trial?: ReturnType<t
   }).join("");
 }
 
+function compareButton(deck: CardId[], trial = false) {
+  const avg = deckAverageCostLabel(deck);
+  return `<button class="compare-open" id="compare-${trial ? "trial" : "swap"}" aria-haspopup="dialog">
+    Compare${trial ? "" : " · Deck&nbsp;" + (profile.activeDeck + 1)}
+    <span class="replacement-average">${avg.includes("–") ? "" : '<i class="tiny-drop"></i> '}${avg} avg</span>
+  </button>`;
+}
+
+function compareReplacement(
+  opener: HTMLElement, deck: CardId[], incoming: CardId,
+  apply: (slot: number, button: HTMLButtonElement) => void,
+  trial?: ReturnType<typeof trialForms>,
+) {
+  const back = returnToModal(opener);
+  const mode = trial ? "Practice only" : "Battle deck " + (profile.activeDeck + 1);
+  const form = (id: CardId) => equippedForm(trial ?? profile, id);
+  modal("Compare cards", `<section class="swap-compare">
+    <div class="compare-picker">
+      <button aria-label="Previous slot" class="icon-button" id="previous-slot">${icon("arrow-left")}</button>
+      <div class="match-deck-choice"><select class="name-input" aria-label="Card to replace" id="compare-slot">
+        ${deck.map((id,i) => `<option value="${i}">${i + 1} · ${esc(CARD_MAP[id].name)}</option>`).join("")}
+      </select>${icon("chevron-down")}</div>
+      <button aria-label="Next slot" class="icon-button" id="next-slot">${icon("arrow-right")}</button>
+    </div>
+    <div id="compare-pair"></div>
+    <div id="compare-impact" role="status"></div>
+    <div id="compare-stats"></div>
+  </section>
+  <div class="card-detail-footer compare-footer">
+    <button id="compare-back" class="secondary-button" data-dismiss-back>Back</button>
+    <button id="compare-apply" class="primary-button" aria-describedby="compare-impact">${trial ? "Try in practice" : "Replace card"}</button>
+  </div>`, "compare-swap");
+  setText($(".modal-heading .eyebrow"), mode);
+  const select = $<HTMLSelectElement>("#compare-slot");
+  const pair = $("#compare-pair");
+  const confirm = $<HTMLButtonElement>("#compare-apply");
+  const average = deckAverageCostLabel(deck);
+  const levels = !trial && profile.useLevels ? deckLevels([...deck, incoming], profile.inventory?.levels ?? {}) : {};
+  function preview(id: CardId, label: string) {
+    const c = CARD_MAP[id], variant = form(id), lv = levels[id] ?? 11;
+    const panel = document.createElement("div");
+    panel.innerHTML = `<small>${label}</small>
+      ${cardHTML(id, 'aria-haspopup="dialog"', "", CURRENT_RULES, variant, lv)}
+      <strong>${esc(c.name)}</strong>
+      <small>${variant ? formName(variant) + " · " : ""}${c.kind} · Lv. ${lv}</small>`;
+    const button = panel.querySelector("button")!;
+    button.onclick = () => showCard(id, returnToModal(button), "Back to comparison", {
+      form: variant, level: levels[id],
+      afterRender: () => $("#card-back").setAttribute("data-dismiss-back", ""),
+    });
+    return { panel, stats: new Map(collectionStats(id, lv, variant === "hero")) };
+  }
+  const added = preview(incoming, "Incoming");
+  pair.append(added.panel);
+  nativeCards.hydrate(added.panel);
+  function render() {
+    const slot = select.selectedIndex;
+    const current = deck[slot];
+    const next = [...deck];
+    next[slot] = incoming;
+    const removed = preview(current, "Replacing");
+    if (pair.firstChild === added.panel) pair.prepend(removed.panel);
+    else pair.firstChild!.replaceWith(removed.panel);
+    nativeCards.hydrate(removed.panel);
+    $("#compare-impact").innerHTML = `<strong>${mode} · ${average} → ${deckAverageCostLabel(next)} avg</strong>
+      ${deckCompositionHTML(next)}`;
+    const stats = [removed.stats, added.stats];
+    const keys = new Set(stats.flatMap(values => [...values.keys()]));
+    const cost = (id: CardId) => id === "mirror" ? "Variable" : String(CARD_MAP[id].cost);
+    const row = (label: string, left: string, right: string) =>
+      `<div><b>${left}</b><span>${esc(label)}</span><b>${right}</b></div>`;
+    $("#compare-stats").innerHTML = row("Elixir", cost(current), cost(incoming)) +
+      [...keys].map(key => {
+        const value = (i: number) => stats[i].has(key) ? fmt(stats[i].get(key)!) : "—";
+        return row(key, value(0), value(1));
+      }).join("");
+    confirm.setAttribute("aria-label", `${trial ? "Try in practice" : "Replace card"} · ${CARD_MAP[current].name} with ${CARD_MAP[incoming].name}`);
+  }
+  select.onchange = render;
+  function step(delta: number) {
+    select.selectedIndex = (select.selectedIndex + delta + deck.length) % deck.length;
+    render();
+  }
+  $("#previous-slot").onclick = () => step(-1);
+  $("#next-slot").onclick = () => step(1);
+  $("#compare-back").onclick = back;
+  confirm.onclick = () => apply(select.selectedIndex, confirm);
+  render();
+}
+
 function showCardTrial(id: CardId, opener: HTMLElement, form: CardForm, backLabel = "Back to card details") {
   if (screen !== "lobby") return;
   const card = CARD_MAP[id];
@@ -5921,22 +6011,23 @@ function showCardTrial(id: CardId, opener: HTMLElement, form: CardForm, backLabe
       <p class="room-note" id="card-trial-note">${form ? formName(form) + " trial · Pick a card to replace." : "Pick a card to replace for practice only."}</p>
       <div class="trial-slots replacement-grid" role="group" aria-label="Cards you can replace">${replacementSlots(deck, id, forms)}</div>
       <div class="card-trial-footer">
-        <div><strong class="replacement-average"><i class="tiny-drop"></i> ${deckAverageCostLabel(deck)} avg now</strong>${deckCompositionHTML(deck)}</div>
-        <button class="secondary-button" id="card-trial-back">${esc(backLabel)}</button>
+        <div>${compareButton(deck, true)}${deckCompositionHTML(deck)}</div>
+        <button class="secondary-button" id="card-trial-back" data-dismiss-back>${esc(backLabel)}</button>
       </div>
     </div>`,
     "card-trial",
   );
   $("#card-trial-back").onclick = back;
-  document
-    .querySelectorAll<HTMLButtonElement>("[data-trial-slot]")
-    .forEach((button, slot) => {
-      button.onclick = () => {
-        const trialDeck = [...deck];
-        trialDeck[slot] = id;
-        tryPracticeDeck(source(trialDeck), button, "Back to card trial");
-      };
-    });
+  const trySlot = (slot: number, button: HTMLButtonElement, label: string) => {
+    const trialDeck = [...deck];
+    trialDeck[slot] = id;
+    tryPracticeDeck(source(trialDeck), button, label);
+  };
+  const compare = $("#compare-trial");
+  compare.onclick = () => compareReplacement(compare, deck, id, (slot, button) => trySlot(slot, button, "Back to comparison"), forms);
+  document.querySelectorAll<HTMLButtonElement>("[data-trial-slot]").forEach((button, slot) => {
+    button.onclick = () => trySlot(slot, button, "Back to card trial");
+  });
 }
 
 function showDeckBuilder(opener?: HTMLElement) {
@@ -6798,13 +6889,14 @@ function chooseReplacement(id: CardId, opener: HTMLElement) {
   const card = CARD_MAP[id];
   modal("Use " + esc(card.name), `<section class="swap-card">
     <div class="swap-preview">${cardHTML(id, 'disabled', "", CURRENT_RULES, equippedForm(profile,id), rankedLevel(id))}
-      <div><strong>Battle deck ${profile.activeDeck + 1}</strong>
-      <span class="replacement-average"><i class="tiny-drop"></i> ${deckAverageCostLabel(profile.deck)} avg now</span>
+      <div>${compareButton(profile.deck)}
       <p>Pick a card to replace. Costs show the new average.</p></div></div>
     <div class="swap-slots replacement-grid" role="group" aria-label="Choose a card to replace">${replacementSlots(profile.deck, id)}</div>
-    <button class="secondary-button" id="cancel-swap">Cancel</button>
+    <button class="secondary-button" id="cancel-swap" data-dismiss-back>Cancel</button>
   </section>`, "swap-card");
   $("#cancel-swap").onclick = back;
+  const compare = $("#compare-swap");
+  compare.onclick = () => compareReplacement(compare, profile.deck, id, slot => replaceDeckCard(id, slot));
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-replace-slot]"))
     button.onclick = () => replaceDeckCard(id, Number(button.dataset.replaceSlot));
 }

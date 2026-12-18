@@ -15,6 +15,8 @@ const windows = [
   [cards, detail],
   [cards, detail, "#try-card-practice"],
   [cards, detail, "#use-card"],
+  [cards, detail, "#use-card", "#compare-swap"],
+  [cards, detail, "#try-card-practice", "#compare-trial"],
   ['[data-nav="history"]'],
   ["#arena-settings"],
   ["#how-to-play"],
@@ -34,6 +36,16 @@ async function openWindow(page: Page, path: string[]) {
     if (selector === "#use-card")
       await expect(page.locator(".swap-preview")).toBeVisible();
   }
+}
+
+async function closeWindow(page: Page, path: string[]) {
+  const dialog = page.getByRole("dialog");
+  for (const opener of [...path].reverse()) {
+    await dialog.locator(".close-modal").click();
+    if (!["#card-filter", "#try-card-practice", "#use-card", "#compare-swap", "#compare-trial"].includes(opener)) break;
+    await expect(page.locator(opener)).toBeFocused();
+  }
+  await expect(dialog).toHaveCount(0);
 }
 
 test("lobby dialogs keep their controls reachable across phone, tablet and desktop sizes", async ({
@@ -122,12 +134,7 @@ test("lobby dialogs keep their controls reachable across phone, tablet and deskt
         .soft(problems, path.join(" / ") + " at " + width + "x" + height)
         .toEqual([]);
     }
-    await dialog.locator(".close-modal").click();
-    if (path.includes("#card-filter")) {
-      await expect(page.locator("#card-filter")).toBeFocused();
-      await dialog.locator(".close-modal").click();
-    }
-    await expect(dialog).toHaveCount(0);
+    await closeWindow(page, path);
   }
 });
 
@@ -259,9 +266,6 @@ test("rotation keeps the focused action reachable across lobby windows", async (
         )
         .toBe(true);
     }
-    await dialog.locator(".close-modal").click();
-    if (path.includes("#card-filter"))
-      await dialog.locator(".close-modal").click();
-    await expect(dialog).toHaveCount(0);
+    await closeWindow(page, path);
   }
 });
