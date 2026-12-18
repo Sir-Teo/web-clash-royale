@@ -1,6 +1,7 @@
 import towers from "./apk-towers.json" with { type: "json" };
 import type { Entity } from "./battle-core";
-import { COMBAT_STEP } from "./match-pacing";
+import collection from "./apk-collection.json" with { type: "json" };
+import { COMBAT_STEP, CURRENT_RULES, SUMMON_LEVEL_RULES } from "./match-pacing";
 
 export type TowerTroop = keyof typeof towers;
 export const isTowerTroop = (key: unknown): key is TowerTroop =>
@@ -18,7 +19,12 @@ export function tickDaggers(tower: Entity) {
 
 // One shared cook clock per side, anchored on the King so a lost tower
 // cannot orphan a pending throw. Both living side towers contribute.
-export function cook(king: Entity, units: Entity[], time: number) {
+export function cook(
+  king: Entity,
+  units: Entity[],
+  time: number,
+  version = CURRENT_RULES,
+) {
   const cfg = towers.chef;
   if (time < cfg.StartCookingDelay / 1000) return;
   if (king.pancakeAt !== undefined) {
@@ -26,10 +32,22 @@ export function cook(king: Entity, units: Entity[], time: number) {
     const target = units.find((u) => u.id === king.pancakeTarget && u.hp > 0);
     king.pancakeAt = king.pancakeTarget = undefined;
     if (!target) return;
-    const gain = Math.floor(target.maxHp / 10);
-    target.maxHp += gain;
-    target.hp += gain;
-    target.damage = Math.floor(target.damage * 1.1);
+    if (version >= SUMMON_LEVEL_RULES) {
+      const curve = collection.upgrades.Common.power;
+      const level = target.battleLevel ?? 11;
+      if (level + Number(!!target.mirrorBoost) >= curve.length) return;
+      const ratio = curve[level] / curve[level - 1];
+      const hp = Math.round(target.maxHp * ratio);
+      target.hp += hp - target.maxHp;
+      target.maxHp = hp;
+      target.damage = Math.round(target.damage * ratio);
+      target.battleLevel = level + 1;
+    } else {
+      const gain = Math.floor(target.maxHp / 10);
+      target.maxHp += gain;
+      target.hp += gain;
+      target.damage = Math.floor(target.damage * 1.1);
+    }
     target.chefBoosts = (target.chefBoosts ?? 0) + 1;
     return target;
   }
@@ -54,6 +72,9 @@ export function cook(king: Entity, units: Entity[], time: number) {
       u.kind !== "troop" ||
       u.deploy > 0 ||
       u.clone ||
+      (version >= SUMMON_LEVEL_RULES &&
+        (u.battleLevel ?? 11) + Number(!!u.mirrorBoost) >=
+          collection.upgrades.Common.power.length) ||
       u.maxHp < 2 ||
       u.hp * 100 < u.maxHp * cfg.MinCurrentHpPercentageThreshold
     )

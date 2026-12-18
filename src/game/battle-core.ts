@@ -66,7 +66,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -163,6 +163,7 @@ export interface Entity extends Point {
   protectedUntil?: number;
   abilityUses?: number;
   battleLevel?: number;
+  levelSource?: CardId;
   towerTroop?: TowerTroop;
   hero?: Hero;
   heroUntil?: number;
@@ -1532,7 +1533,7 @@ export class Battle {
       !this.isHidden(e) && !e.dash).sort((x,y) => dist(a,x)-dist(a,y) || x.id-y.id);
     const troops = enemies.filter(e => e.kind === "troop");
     const summon = (card: CardId, x=a.x, y=a.y-1) =>
-      this.spawn(card,a.team,clamp(x,0.6,17.4),clamp(y,0.7,31.3),true,0.25);
+      this.scaledSpawn(id,card,a.team,clamp(x,0.6,17.4),clamp(y,0.7,31.3),true,0.25);
     const now = this.time;
     switch (id) {
       case "knight":
@@ -2004,18 +2005,27 @@ export class Battle {
     return { ok: true, reason: "" };
   }
   private scaleBody(e:Entity,card:CardId) {
+    if (this.rulesVersion >= SUMMON_LEVEL_RULES) e.levelSource = card;
     e.battleLevel = this.battleLevel(e.team, card);
-    e.hp=e.maxHp=this.scaled(e.team,card,e.maxHp);
     e.damage=this.scaled(e.team,card,e.damage);
+    if (e.clone && this.rulesVersion >= SUMMON_LEVEL_RULES) return;
+    e.hp=e.maxHp=this.scaled(e.team,card,e.maxHp);
     if(e.shield) e.shield=e.maxShield=this.scaled(e.team,card,e.shield);
     if(e.lifetime) e.decayStep=e.maxHp/e.lifetime*STEP;
   }
   private spawnChild(parent: Entity, id: CardId, x: number, y: number, audio: boolean, deploy: number) {
-    return this.spawn(id, parent.team, x, y, audio, deploy, {
+    const child = this.spawn(id, parent.team, x, y, audio, deploy, {
       cloned: this.rulesVersion >= 61 && parent.clone === true,
       boosted: parent.mirrorBoost,
       onDeath: parent.hp <= 0,
     });
+    if (parent.levelSource) this.scaleBody(child, parent.levelSource);
+    return child;
+  }
+  private scaledSpawn(source: CardId, ...args: Parameters<Battle["spawn"]>) {
+    const body = this.spawn(...args);
+    if (this.levels && this.rulesVersion >= SUMMON_LEVEL_RULES) this.scaleBody(body, source);
+    return body;
   }
   private spawn(
     id: CardId, team: Team, x: number, y: number, audio = true, deploy = 1,
@@ -2726,7 +2736,7 @@ export class Battle {
     }
     this.emit("hit", area.team, area.x, y, id, card.damage);
     if (id === "royal-delivery" || (barrel && index === pulses[id].length - 1)) {
-      const body=this.spawn(barrel ? "barbarians" : "royal-recruits", area.team, area.x,
+      const body=this.scaledSpawn(id,barrel ? "barbarians" : "royal-recruits", area.team, area.x,
         clamp(y, 0.8, 31.2), true, 0.25, { boosted: area.mirrorBoost });
       if (barrel && area.heroBarrel) body.hero="barbarian-barrel";
     }
@@ -2856,6 +2866,11 @@ export class Battle {
             copy.mirrorBoost = area.mirrorBoost;
             copy.damage = mirrorAmount(this.cards[entity.card as CardId].damage, area.mirrorBoost);
           }
+          if (this.levels && this.rulesVersion >= SUMMON_LEVEL_RULES) {
+            copy.mirrorBoost = area.mirrorBoost;
+            copy.damage = mirrorAmount(this.cards[entity.card as CardId].damage, area.mirrorBoost);
+            this.scaleBody(copy,"clone");
+          }
           this.addEntity(copy);
           this.emit("deploy", area.team, x, y, entity.card, 0, {
             effect: "clone-appear",
@@ -2885,7 +2900,7 @@ export class Battle {
           y = clamp(area.y + Math.sin(angle) * radius, 0.7, 31.3);
           deploy = graveyard.spawnDeployTime;
         }
-        this.spawn("skeletons", area.team, x, y, false, deploy, { boosted: area.mirrorBoost });
+        this.scaledSpawn("graveyard","skeletons", area.team, x, y, false, deploy, { boosted: area.mirrorBoost });
         this.emit("deploy", area.team, x, y, "skeletons", 0, { effect: "graveyard-appear" });
         this.emitAudio("summon", area.team, "graveyard");
         continue;
@@ -4372,7 +4387,7 @@ export class Battle {
       for (const other of this.entities)
         if (other.hp > 0 && other.evolutionGroup === e.evolutionGroup) count++;
       if (count < evo.groupLimit) {
-        const child = this.spawn("skeletons", e.team, e.x, e.y, true, 0);
+        const child = this.scaledSpawn("skeletons","skeletons", e.team, e.x, e.y, true, 0);
         child.evolved = true;
         child.evolutionGroup = e.evolutionGroup;
       }
@@ -4416,7 +4431,7 @@ export class Battle {
       if (e.evolved) this.tickEvolution(e);
       if (e.towerTroop === "duchess") tickDaggers(e);
       if (e.king && (e.team==="blue"?this.towerTroop:this.opponentTower)==="chef") {
-        const boosted = cook(e, entities, now);
+        const boosted = cook(e, entities, now, this.rulesVersion);
         if (boosted) this.emit("hit", e.team, boosted.x, boosted.y, "heal", 1);
       }
       // Fast path for sleeping King Towers and idle out-of-sight Princess Towers.
@@ -5830,7 +5845,7 @@ export class Battle {
         if (attacker && attacker.team !== target.team) this.hurt(attacker, p.damage);
         continue;
       }
-      if(p.evolved && style==="mortar") this.spawn("goblins",p.team,ptx,pty,true,0.4);
+      if(p.evolved && style==="mortar") this.scaledSpawn("mortar","goblins",p.team,ptx,pty,true,0.4);
       if(p.evolved && style==="ice-spirit")
         for(const delay of [1.5,3]) this.evolutionHit(p.team,{x:ptx,y:pty},"ice-spirit",110,2,delay,{stun:1});
       if (p.splash > 0) {
@@ -6115,6 +6130,7 @@ export class Battle {
   }
 
   private extraBlast(e: Entity, damage: number, radius: number, push = 0, air = false) {
+    if (e.levelSource) damage = this.scaled(e.team,e.levelSource,damage);
     for (const v of this.entities) {
       if (v.hp <= 0 || v.team === e.team || (v.air && !air) || !distLe(e.x, e.y, v.x, v.y, radius + v.radius)) continue;
       this.hurt(v, mirrorAmount(damage, e.mirrorBoost));
@@ -6226,7 +6242,7 @@ export class Battle {
     e.hp = 0;
     this.markStepEntityDead(e);
     if (e.cursedHogUntil && e.cursedHogUntil >= this.time)
-      this.spawn("voodoo-hog", e.team === "blue" ? "red" : "blue", e.x, e.y, true, 0.5, { onDeath: true });
+      this.scaledSpawn("mother-witch","voodoo-hog", e.team === "blue" ? "red" : "blue", e.x, e.y, true, 0.5, { onDeath: true });
     if (e.kind === "troop") for (const king of this.entities)
       if (king.card === "skeleton-king" && king.hp > 0) king.souls = Math.min(10, (king.souls ?? 0) + 1);
     if (e.card === "rune-giant") {
@@ -6262,7 +6278,7 @@ export class Battle {
     }
     this.extraDeath(e);
     if (e.goblinCurseUntil && e.goblinCurseUntil >= this.time)
-      this.spawn("goblins", e.team === "blue" ? "red" : "blue", e.x, e.y, true, 0.5, { onDeath: true });
+      this.scaledSpawn("goblin-curse","goblins", e.team === "blue" ? "red" : "blue", e.x, e.y, true, 0.5, { onDeath: true });
     this.cancelAudio(e);
     this.emitAudio("death", e.team, audioProfile(e), e.id);
     this.emit("death", e.team, e.x, e.y, e.card);
@@ -6285,7 +6301,7 @@ export class Battle {
     } else if (e.card === "tombstone")
       for (let i = 0; i < tombstone.deathSpawnCount; i++) {
         const angle = (i * Math.PI * 2) / tombstone.deathSpawnCount;
-        this.spawn("skeletons", e.team,
+        this.scaledSpawn("tombstone","skeletons", e.team,
           clamp(e.x + Math.cos(angle) * tombstone.spawnRadius, 0.6, 17.4),
           clamp(e.y + Math.sin(angle) * tombstone.spawnRadius, 0.8, 31.2),
           true, 1);
@@ -6297,7 +6313,7 @@ export class Battle {
       const id = this.nextId++;
       this.projectiles.push({
         id, team: e.team, x: e.x, y: e.y, tx: e.x, ty: e.y, target: null,
-        damage: mirrorAmount(bomb.damage, e.mirrorBoost), remaining: bomb.delay, duration: bomb.delay,
+        damage: mirrorAmount(e.levelSource ? this.scaled(e.team,e.levelSource,bomb.damage) : bomb.damage, e.mirrorBoost), remaining: bomb.delay, duration: bomb.delay,
         splash: bomb.radius, air: bomb.air,
         style: falling ? "bomb" : "giant-skeleton-bomb", stun: 0, source: e.id,
         ...(!falling || this.rulesVersion >= 2 ? {
@@ -6314,7 +6330,8 @@ export class Battle {
       const effects = deathEffects(this.rulesVersion);
       const blast = e.card === "ice-golem" ? undefined : effects.blasts[e.card];
       const { radius } = blast ?? effects.ice;
-      const damage = mirrorAmount((blast ?? effects.ice).damage, e.mirrorBoost);
+      const base = (blast ?? effects.ice).damage;
+      const damage = mirrorAmount(e.levelSource ? this.scaled(e.team,e.levelSource,base) : base, e.mirrorBoost);
       if (!blast) {
         const { duration, slow } = effects.ice;
         this.areas.push({
