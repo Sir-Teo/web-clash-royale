@@ -81,7 +81,7 @@ export class NativeEmotes {
     this.muted = muted;
     this.buttonDisabled = button.disabled;
     host.classList.add("native-emotes");
-    host.innerHTML = `<div class="native-emote-bubble blue hidden" role="img"></div><div class="native-emote-bubble red hidden" role="img"></div><div id="emote-selector" class="emote-selector hidden" role="group" aria-label="King emotes"><span class="emote-panel-art" aria-hidden="true"></span><div class="emote-selector-content"><div class="emote-options">${EMOTES.map((kind) => `<button type="button" data-emote="${kind}" aria-label="Send ${EMOTE_LABELS[kind]}"><span class="emote-option-art">${fallback[kind]}</span></button>`).join("")}</div><div class="quick-chat-options">${QUICK_CHATS.map((kind) => `<button type="button" data-quick-chat="${kind}" aria-label="Send ${QUICK_CHAT_LABELS[kind]}"><span class="quick-chat-art">${QUICK_CHAT_LABELS[kind]}</span></button>`).join("")}</div><button class="emote-mute" type="button"><span class="emote-mute-art" aria-hidden="true"></span><span class="emote-mute-label"></span></button></div></div>`;
+    host.innerHTML = `<div class="native-emote-bubble blue hidden" role="img"></div><div class="native-emote-bubble red hidden" role="img"></div><div id="emote-selector" class="emote-selector hidden" role="group" aria-label="King emotes"><span class="emote-panel-art" aria-hidden="true"></span><div class="emote-selector-content"><div class="emote-options">${EMOTES.map((kind) => `<button type="button" data-emote="${kind}" aria-label="Send ${EMOTE_LABELS[kind]}"><span class="emote-option-art">${fallback[kind]}</span></button>`).join("")}</div><div class="quick-chat-options">${QUICK_CHATS.map((kind) => `<button type="button" data-quick-chat="${kind}" aria-label="Send ${QUICK_CHAT_LABELS[kind]}"><span class="quick-chat-art">${QUICK_CHAT_LABELS[kind]}</span></button>`).join("")}</div></div><button class="emote-mute" type="button"><span class="emote-mute-art" aria-hidden="true"></span><span class="emote-mute-label"></span></button></div>`;
     this.bubbles = {
       blue: host.querySelector(".blue")!,
       red: host.querySelector(".red")!,
@@ -110,6 +110,41 @@ export class NativeEmotes {
       );
     }
     this.muteButton.onclick = () => this.setMuted(!this.muted);
+    this.menu.addEventListener("keydown", event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+          !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
+      const current = document.activeElement;
+      if (!(current instanceof HTMLButtonElement)) return;
+      event.preventDefault();
+      const buttons = Array.from(this.menu.querySelectorAll<HTMLButtonElement>("button:enabled"));
+      const index = buttons.indexOf(current);
+      let next: HTMLButtonElement | undefined;
+      if (event.key === "Home") next = buttons[0];
+      else if (event.key === "End") next = buttons.at(-1);
+      else if (event.key === "ArrowLeft") next = buttons[index - 1];
+      else if (event.key === "ArrowRight") next = buttons[index + 1];
+      else {
+        // Different screen widths and unlocks change the number of columns.
+        // Pick the closest button in the adjacent visual row.
+        const origin = current.getBoundingClientRect();
+        const direction = event.key === "ArrowUp" ? -1 : 1;
+        let bestRow = Infinity;
+        let bestDistance = Infinity;
+        for (const button of buttons) {
+          const rect = button.getBoundingClientRect();
+          const row = direction * (rect.top - origin.top);
+          if (row < 1 || row > bestRow) continue;
+          const distance = Math.abs(rect.left + rect.right - origin.left - origin.right);
+          if (row < bestRow || distance < bestDistance) {
+            next = button;
+            bestRow = row;
+            bestDistance = distance;
+          }
+        }
+      }
+      next?.focus({ preventScroll: true });
+      next?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
     document.addEventListener("pointerdown", (e) => {
       if (
         this.open &&
@@ -136,6 +171,9 @@ export class NativeEmotes {
     });
     this.refreshMute();
     void this.load();
+  }
+  get pickerOpen() {
+    return this.open;
   }
   get loaded() {
     return this.data ? Object.keys(this.data.clips).length : 0;
@@ -235,6 +273,7 @@ export class NativeEmotes {
     this.open = next;
     this.menu.classList.toggle("hidden", !this.open);
     this.button.setAttribute("aria-expanded", String(this.open));
+    if (next) this.menu.querySelector(".emote-selector-content")!.scrollTop = 0;
   }
   private refreshMute() {
     this.muteButton.setAttribute("aria-pressed", String(this.muted));

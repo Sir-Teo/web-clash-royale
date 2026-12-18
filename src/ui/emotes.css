@@ -45,6 +45,7 @@
   box-shadow: 0 3px 8px #0005;
 }
 .emote-selector {
+  container-type: inline-size;
   --emote-panel-bottom: 60px;
   --emote-option-height: 58px;
   position: absolute;
@@ -64,11 +65,16 @@
 }
 .emote-selector-content {
   min-height: 0;
-  padding: 10px;
+  padding: 10px 10px 0;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scroll-padding: 4px;
+}
+/* WebKit's overlay scrollbar captures taps along the last column. */
+@media (pointer: coarse) {
+  .emote-selector-content { scrollbar-width: none; }
+  .emote-selector-content::-webkit-scrollbar { display: none; }
 }
 .emote-panel-art {
   display: none;
@@ -172,13 +178,13 @@
   display: block;
 }
 .emote-mute {
-  width: 100%;
+  flex: none;
+  margin: 5px 10px 10px;
   min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  margin-top: 5px;
   border: 0;
   border-top: 1px solid #9dbbd049;
   border-radius: 4px;
@@ -232,8 +238,9 @@
     --emote-option-height: 50px;
   }
   .emote-selector-content {
-    padding: 6px;
+    padding: 6px 6px 0;
   }
+  .emote-mute { margin: 5px 6px 6px; }
 }
 @media (orientation: landscape) and (max-height: 360px) {
   .emote-selector {
@@ -255,6 +262,7 @@
 .reward-reactions {
   position:relative;
   display:flex;
+  flex-wrap:wrap;
   justify-content:center;
   gap:6px;
   margin:6px 0;
@@ -268,7 +276,25 @@
   border:2px solid #23233b;
   background-origin:border-box;
 }
-.reward-reactions button {cursor:pointer}
+.reward-reactions button { cursor:pointer; flex:none; min-width:44px; min-height:44px; }
+.reward-reactions button:focus-visible { outline:2px solid #ffd15c; outline-offset:1px; }
+@media (max-height: 620px) {
+  .emote-selector:has(.reward-reactions) { --emote-option-height: 46px; }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  .emote-selector:has(.reward-reactions) { --emote-option-height: 44px; }
+  /* Four King buttons and up to three rewards fit above the two chat rows. */
+  @container (min-width: 324px) {
+    .emote-selector-content:has(.reward-reactions) {
+      display: grid;
+      grid-template-columns: minmax(182px, 1fr) auto;
+      column-gap: 2px;
+      padding-inline: 2px;
+    }
+    .reward-reactions { gap: 2px; margin: 0; }
+    .quick-chat-options { grid-column: 1 / -1; }
+  }
+}
 .reward-reactions button:disabled {filter:grayscale(1);opacity:.6}
 .reward-reaction {
   position:absolute;
@@ -280,4 +306,14 @@
 }
 .reward-reaction.red {
   inset: 58px 12px auto auto;
+}
+
+@container (max-width: 234px) {
+  .quick-chat-options { grid-template-columns: repeat(2, minmax(44px, 1fr)); }
+}
+@media (orientation: landscape) and (max-height: 310px) {
+  @container (min-width: 324px) {
+    .emote-selector-content { padding-block: 0; }
+    .emote-mute { margin-block: 0; }
+  }
 }

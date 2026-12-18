@@ -504,3 +504,109 @@ test("reaction artwork updates during the three-second voice cooldown on each si
     ["laugh", true], ["cry", false], ["laugh", true], ["thumbs", true], ["cry", true],
   ]);
 });
+
+test("earned reactions stay tappable across rotation and keyboard navigation follows the rows", async ({page}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => localStorage.setItem("browser-royale.profile.v1", JSON.stringify({
+    version:1, seenTutorial:true, sound:false, music:false, trophies:4800, best:4800,
+    inventory:{gems:100,prestige:0,bank:0,copies:{},levels:{},wild:{},shards:{},wins:{},tower:{},claimed:[2200,4000,4700]},
+  })));
+  await page.goto("/");
+  await page.locator("#battle-button").click();
+  await waitForOpening(page);
+  const toggle = page.locator("#emote-button");
+  const panel = page.locator(".emote-selector-content");
+  const mute = page.locator(".emote-mute");
+  await page.setViewportSize({width:320,height:568});
+  await toggle.press("Enter");
+  await expect(page.locator('[data-emote="laugh"]')).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator('[data-reward="2200"]')).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator('[data-reward="4000"]')).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator('[data-quick-chat="well-played"]')).toBeFocused();
+  for (const [width,height] of [[320,568],[568,320],[600,300],[400,320],[320,300]]) {
+    await page.setViewportSize({width,height});
+    await expect.poll(() => panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    if (width >= 568 || height >= 568)
+      await expect.poll(() => panel.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+    await expect(mute).toBeInViewport({ratio:1});
+    const footer = await mute.boundingBox();
+    for (const reward of await page.locator("[data-reward]").all()) {
+      await reward.scrollIntoViewIfNeeded();
+      const rect = (await reward.boundingBox())!;
+      expect(Math.min(rect.width,rect.height)).toBeGreaterThanOrEqual(44);
+      await expect(reward).toBeInViewport({ratio:1});
+      expect(await mute.boundingBox()).toEqual(footer);
+    }
+  }
+  await page.keyboard.press("End");
+  await expect(mute).toBeFocused();
+  await expect(mute).toBeInViewport({ratio:1});
+  await page.keyboard.press("Escape");
+  await toggle.click();
+  await expect.poll(() => panel.evaluate(el => el.scrollTop)).toBe(0);
+});
+
+test("dismissing the picker on a legal tile keeps the selected card until the next tap", async ({page}, info) => {
+  await page.setViewportSize({width:768,height:1024});
+  await page.addInitScript(() => localStorage.setItem("browser-royale.profile.v1", JSON.stringify({
+    version:1, seenTutorial:true, sound:false, music:false,
+  })));
+  await page.goto("/");
+  await page.locator("#battle-button").click();
+  await waitForOpening(page);
+  const card = page.locator("#hand .game-card:enabled:not(.unaffordable)").first();
+  const touch = info.project.use.hasTouch;
+  if (touch) await card.tap();
+  else await card.click();
+  const before = await state(page);
+  expect(before.selected).toBeGreaterThanOrEqual(0);
+  const toggle = page.locator("#emote-button");
+  if (touch) await toggle.tap();
+  else await toggle.click();
+  const tile = await page.evaluate(() => {
+    const {x,y} = (window as any).__arena.project(2, 21);
+    if (!document.elementFromPoint(x,y)?.closest("#arena-canvas")) throw Error("Tile not exposed");
+    return {x,y};
+  });
+  const tap = () => touch ? page.touchscreen.tap(tile.x,tile.y) : page.mouse.click(tile.x,tile.y);
+  await tap();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect((await state(page)).selected).toBe(before.selected);
+  expect((await state(page)).actions).toBe(before.actions);
+  await tap();
+  await expect.poll(async () => (await state(page)).actions).toBeGreaterThan(before.actions);
+});
+
+test("earned reactions animate independently, respect reduced motion and clear on mute", async ({page}) => {
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.goto("/tests/fixtures/emotes.html");
+  await expect(page.locator("#status")).toContainText("17 native clips", {timeout:30000});
+  const show = (side: string, name: string) => page.evaluate(({side,name}) => {
+    const select = document.querySelector<HTMLSelectElement>("#kind")!;
+    select.add(new Option(name, name));
+    select.value = name;
+    document.querySelector<HTMLButtonElement>("#" + side + "-show")!.click();
+  }, {side,name});
+  await show("red", "Firecracker Kisses");
+  await show("blue", "Happy Knight");
+  const red = page.locator(".reward-reaction.red");
+  const blue = page.locator(".reward-reaction.blue");
+  await expect(blue).toBeVisible();
+  await expect(red).toBeVisible();
+  const position = () => red.evaluate(el => getComputedStyle(el).backgroundPosition);
+  const resting = await position();
+  await page.locator("#step").click();
+  expect(await position()).toBe(resting);
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await expect.poll(position).not.toBe(resting);
+  await show("blue", "laugh");
+  await expect(blue).toHaveCount(0);
+  await expect(red).toBeVisible();
+  await page.locator("#toggle").click();
+  await page.locator(".emote-mute").click();
+  await expect(red).toHaveCount(0);
+  await expect(page.locator(".native-emote-bubble.blue")).toBeHidden();
+});

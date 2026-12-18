@@ -7179,7 +7179,7 @@ arena.renderer.domElement.addEventListener("blur", () => {
 });
 arena.host.addEventListener("pointermove", (e) => {
   // The document listener projects drag coordinates, including over the arena.
-  if (!e.isPrimary || pointerDown) return;
+  if (!e.isPrimary || pointerDown || emotes.pickerOpen) return;
   clearKeyboardAim();
   hover = arena.point(e.clientX, e.clientY);
   refreshPlacement();
@@ -7194,7 +7194,9 @@ arena.host.addEventListener("pointerleave", (event) => {
 });
 arena.host.addEventListener("pointerdown", (e) => {
   if (!e.isPrimary || e.button !== 0) return;
-  if (screen !== "battle" || selected < 0 || paused || pointerDown) return;
+  // The document handler dismisses the picker after this event bubbles.
+  // Its dismissal tap must never also spend the selected card.
+  if (screen !== "battle" || selected < 0 || paused || pointerDown || emotes.pickerOpen) return;
   clearKeyboardAim();
   const p = arena.point(e.clientX, e.clientY);
   if (p) deploy(p, e.pointerType === "touch");
