@@ -13,6 +13,8 @@ const primary = [
   "#battle-button",
   "#friend-button",
   '[data-nav="battle"]',
+  '[data-nav="shop"]',
+  '[data-nav="upgrades"]',
   '[data-nav="cards"]',
   '[data-nav="history"]',
 ];

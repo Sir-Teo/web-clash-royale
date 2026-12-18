@@ -480,6 +480,10 @@ const cardHTML = (id: CardId, attrs = "", extra = "", version = CURRENT_RULES, f
   return `<button class="game-card ${c.rarity.toLowerCase()} ${extra}" data-native-card="${id}" data-card-level="${level ?? 11}" data-card-form="${form}" data-card-version="${version}" data-card-variant="${extra.includes("hand-card") ? "hand" : "deck"}" ${attrs} aria-label="${c.name}, ${form === "hero" ? "Hero, " : form ? "Evolution, " : ""}${costLabel}${level ? ", level " + level : ""}"><span class="cost">${c.cost}</span>${cardPicture(id, version, c.name)}<span class="card-level">Level ${level ?? 11}</span><span class="card-name">${c.name}</span></button>`;
 };
 
+function lobbyIcon(key: "shop" | "cards" | "battle" | "upgrades" | "history" | "gold" | "gems") {
+  return `<svg class="lobby-icon" viewBox="0 0 144 144" aria-hidden="true"><image width="144" height="144" href="${import.meta.env.BASE_URL}assets/ui/lobby/${key}.webp"/></svg>`;
+}
+
 $("#app").innerHTML = `
  <div class="app-shell">
   <header class="topbar">
@@ -490,11 +494,13 @@ $("#app").innerHTML = `
    </button>
    <a class="brand" href="#" aria-label="Clash Royale home"><span class="brand-shield">${icon("crown")}</span><span><b>CLASH <em>ROYALE</em></b><small>BROWSER ARENA</small></span></a>
    <nav class="primary-nav" aria-label="Main navigation">
-    <button data-nav="cards" aria-label="Cards ${CARDS.length}">${icon("layers-2")}<span>Cards</span></button>
-    <button data-nav="battle" class="active">${icon("swords")}<span>Battle</span></button>
-    <button data-nav="history">${icon("history")}<span>Battle log</span></button>
+    <button data-nav="shop" aria-haspopup="dialog">${lobbyIcon("shop")}<span>Shop</span></button>
+    <button data-nav="cards" aria-label="Cards ${CARDS.length}" aria-haspopup="dialog">${lobbyIcon("cards")}<span>Cards</span></button>
+    <button data-nav="battle" class="active" aria-current="page">${lobbyIcon("battle")}<span>Battle</span></button>
+    <button data-nav="upgrades" aria-haspopup="dialog">${lobbyIcon("upgrades")}<span>Upgrades</span></button>
+    <button data-nav="history" aria-haspopup="dialog">${lobbyIcon("history")}<span>Battle log</span></button>
    </nav>
-   <div class="top-actions"><button class="gold-wallet" id="open-road" aria-haspopup="dialog" title="Trophy Road and gold"><span class="coin">${icon("coins")}</span><b id="gold">${fmt(profile.gold)}</b></button><button class="icon-button sound-toggle" aria-label="Toggle sound effects" aria-keyshortcuts="m" title="Sound effects (M)">${icon(profile.sound ? "volume-2" : "volume-x")}</button></div>
+   <div class="top-actions"><button class="gold-wallet" id="open-road" aria-haspopup="dialog" title="Trophy Road and rewards"><span class="wallet-balance">${lobbyIcon("gold")}<b id="gold">${fmt(profile.gold)}</b></span><span class="wallet-balance">${lobbyIcon("gems")}<b id="gems"></b></span></button><button class="icon-button sound-toggle" aria-label="Toggle sound effects" aria-keyshortcuts="m" title="Sound effects (M)">${icon(profile.sound ? "volume-2" : "volume-x")}</button></div>
   </header>
   <div class="workspace">
    <aside class="left-sidebar">
@@ -517,7 +523,7 @@ $("#app").innerHTML = `
      </div>
      <button class="arena-preview" aria-label="Show battlefield" aria-pressed="false" aria-controls="arena-canvas">
       <span class="stadium-tile">
-       <svg viewBox="0 0 512 512" aria-hidden="true"><image href="${import.meta.env.BASE_URL}assets/ladder/arena1.png" width="512" height="512"/></svg>
+       <span class="stadium-art"><svg viewBox="0 0 512 512" aria-hidden="true"><image href="${import.meta.env.BASE_URL}assets/ladder/arena1.png" width="512" height="512"/></svg></span>
        <span class="stadium-score">${icon("trophy")}<b id="stadium-trophies"></b></span>
       </span>
       <span class="preview-icon">${icon("scan")}</span>
@@ -1222,7 +1228,7 @@ const crystalArt = `${import.meta.env.BASE_URL}assets/ui/cards/crystals.png`;
 function crystalBalance(count = 0) {
   return `<b title="Earn Crystals from copies of max-level cards"><img width="19" height="19" src="${crystalArt}" alt="">${fmt(count)} Crystals</b>`;
 }
-function showShop(receipt="",confirm=""){
+function showShop(receipt="", confirm="", opener = wallet) {
   const day = shopDay();
   const offers = shopOffers(profile, day);
   const gold = profile.gold;
@@ -1242,7 +1248,7 @@ function showShop(receipt="",confirm=""){
       ${pending ? '<button class="secondary-button" id="cancel-offer">Cancel purchase</button>' : ""}</div>`;
     }).join("")}
     <button class="secondary-button" id="shop-back">Trophy Road</button>
-  </section>`,"shop",false,wallet);
+  </section>`,"shop",false,opener);
   const countdown = $("#shop-countdown");
   const renew = () => showShop("New daily offers are available.");
   const update = () => {
@@ -1394,7 +1400,7 @@ function confirmCardUpgrade(id: CardId, back: (message: string) => void) {
     back(spend({ type: "upgrade", id, level: u.level, gems: u.gems, quote }));
 }
 
-function showInventory(receipt = "", query = "") {
+function showInventory(receipt = "", query = "", opener = wallet) {
   const bag = profile.inventory ?? emptyInventory();
   const points = collectionScore(bag);
   const cursor = bag.collectionClaimed ?? 0;
@@ -1461,7 +1467,7 @@ function showInventory(receipt = "", query = "") {
    .join("")}</div></section>`,
     "inventory",
     false,
-    wallet,
+    opener,
   );
   if (cosmetics.length) {
     $(".collector-preview").style.backgroundImage = bannerLayers();
@@ -1514,7 +1520,7 @@ function refreshBattlefieldHeading() {
   setText(heading, name);
   heading.classList.toggle("long-arena-name", name.length > 14);
 }
-let lessonAlarm: number | undefined;
+let rewardAlarm: number | undefined;
 function refreshProfile() {
   refreshBattlefieldHeading();
   refreshSaveStatus();
@@ -1575,21 +1581,33 @@ function refreshProfile() {
   refreshDeck();
 }
 function refreshWalletRewards() {
-  if (lessonAlarm !== undefined) window.clearTimeout(lessonAlarm);
+  if (rewardAlarm !== undefined) window.clearTimeout(rewardAlarm);
   const chests = profile.inventory?.lessonChests ?? [];
   const now = Date.now();
   const pending = chests.filter(time => time > now);
   const ready = chests.some(time => time > 0 && time <= now);
+  const today = shopDay();
+  const free = shopOffers(profile, today).some(o => !o.sold && !o.gold && !o.gems);
+  const reward = collectionRewardReady();
+  const shopButton = $('[data-nav="shop"]');
+  const upgrades = $('[data-nav="upgrades"]');
+  shopButton.classList.toggle("reward-ready", free);
+  upgrades.classList.toggle("reward-ready", reward);
+  shopButton.setAttribute("aria-label", free ? "Shop, free offer available" : "Shop");
+  upgrades.setAttribute("aria-label", reward ? "Upgrades, collection reward ready" : "Upgrades");
+  if (!free) pending.push((today + 1) * 86400000);
   if (pending.length)
-    lessonAlarm = window.setTimeout(refreshWalletRewards, Math.min(2147483647, Math.min(...pending) - now));
+    rewardAlarm = window.setTimeout(refreshWalletRewards, Math.min(2147483647, Math.min(...pending) - now));
   const button = document.querySelector("#open-lessons");
   if (button) button.textContent = "Training Camp · " + (ready ? "Chest ready" : chests.length + "/" + lessons.length);
   wallet.classList.toggle(
     "reward-ready",
-    ready || !!profile.inventory?.bank || collectionRewardReady() ||
+    ready || !!profile.inventory?.bank || reward ||
       milestones.some(r => r.at <= Math.max(profile.trophies, profile.best) && !profile.inventory?.claimed.includes(r.at)),
   );
-  wallet.setAttribute("aria-label", `Trophy Road, ${fmt(profile.gold)} gold${ready ? ", Training Camp chest ready" : ""}`);
+  const gems = fmt(profile.inventory?.gems ?? emptyInventory().gems);
+  setText($("#gems"), gems);
+  wallet.setAttribute("aria-label", `Trophy Road, ${fmt(profile.gold)} gold, ${gems} gems${ready ? ", Training Camp chest ready" : ""}`);
 }
 function applyProfilePreferences() {
   audio.setEnabled(profile.sound);
@@ -6104,6 +6122,8 @@ document.querySelectorAll<HTMLButtonElement>("[data-nav]").forEach(
   (e) =>
     (e.onclick = () => {
       const nav = e.dataset.nav;
+      if (screen === "lobby" && nav === "shop") showShop("", "", e);
+      if (screen === "lobby" && nav === "upgrades") showInventory("", "", e);
       if (nav === "cards") showDeckBuilder(e);
       if (nav === "history") {
         if (screen === "battle" && !battle.winner) {

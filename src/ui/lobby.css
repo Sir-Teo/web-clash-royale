@@ -68,25 +68,31 @@ body:not(.in-battle) {
     gap: 12px;
   }
   .gold-wallet {
+    padding: 0;
+    background: none;
+    border: 0;
+    min-height: 44px;
+    gap: 12px;
+  }
+  .wallet-balance {
+    display: flex;
+    align-items: center;
+    gap: 4px;
     border: 1px solid #5473a2;
     border-radius: 10px;
-    padding: 2px 14px 2px 0;
+    padding: 2px 10px 2px 0;
     background: #0a2042;
     box-shadow: inset 0 3px #04162d;
-    gap: 8px;
   }
   .gold-wallet b {
     font: 14px var(--title-font);
     text-shadow: var(--emboss);
   }
-  .coin {
-    margin-left: -6px;
-    background: linear-gradient(135deg, #fff59a, #ffc000 65%, #f28c11);
-    color: #a45106;
-    border: 2px solid #fff099;
-    box-shadow:
-      0 2px #a35400,
-      0 0 0 2px var(--edge);
+  .wallet-balance .lobby-icon {
+    width: 30px;
+    height: 30px;
+    margin-left: -5px;
+    filter: drop-shadow(0 2px 1px #001d43);
   }
   .sound-toggle,
   #arena-settings,
@@ -113,7 +119,7 @@ body:not(.in-battle) {
     padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom)
       env(safe-area-inset-left);
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 190px));
+    grid-template-columns: repeat(5, minmax(0, 154px));
     justify-content: center;
     gap: 0;
     border-top: 3px solid var(--edge);
@@ -134,11 +140,32 @@ body:not(.in-battle) {
     font: 11px var(--title-font);
     outline-offset: -4px;
   }
-  .primary-nav button svg {
-    width: clamp(23px, 3.5svh, 33px);
-    height: clamp(23px, 3.5svh, 33px);
-    stroke-width: 2.4;
+  .primary-nav .lobby-icon {
+    width: clamp(34px, 5svh, 48px);
+    height: clamp(34px, 5svh, 48px);
+    object-fit: contain;
     filter: drop-shadow(0 2px #081b3e);
+    pointer-events: none;
+  }
+  .primary-nav button.active .lobby-icon {
+    transform: scale(1.12) translateY(-2px);
+  }
+  .primary-nav button.reward-ready::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    top: 3px;
+    left: calc(50% + 9px);
+    width: 12px;
+    height: 12px;
+    background: #ff5344;
+    border: 2px solid white;
+    border-radius: 50%;
+    box-shadow: 0 2px 1px #071c3e;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .primary-nav .lobby-icon { transition: transform 120ms ease-out; }
+    .primary-nav button:active .lobby-icon { transform: scale(.88); }
   }
   .primary-nav button.active {
     margin-top: -7px;
@@ -148,9 +175,6 @@ body:not(.in-battle) {
     border-bottom: 0;
     box-shadow: inset 0 3px 0 #baf3ff99;
     color: white;
-  }
-  .primary-nav .active svg {
-    color: #ffe16c;
   }
   .primary-nav button.active:after {
     display: none;
@@ -377,12 +401,13 @@ body:not(.in-battle) {
 }
 .stadium-tile {
   position: absolute;
-  aspect-ratio: 1;
-  /* The upper 29% of the exported tile is transparent. */
-  --tile-size: min(112cqw, 122cqh, 560px);
-  width: var(--tile-size);
-  top: calc(50% - var(--tile-size) * 0.64);
-  left: calc(50% - var(--tile-size) * 0.5);
+  /* Reserve a separate score row. Some ladder art reaches the top edge. */
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: 2px;
+  padding-block: 2px 6px;
   pointer-events: none;
 }
 .arena-preview:before {
@@ -398,20 +423,30 @@ body:not(.in-battle) {
 .stadium-tile::before {
   content: "";
   position: absolute;
-  inset: 90% 15% 2%;
+  inset: auto 20% 12%;
+  height: 5%;
   border-radius: 50%;
   box-shadow: 0 10px 17px #0326598c;
 }
 /* A fixed viewBox keeps WebKit from resampling the PNG differently on rotation. */
-.stadium-tile > svg {
-  height: auto;
+.stadium-art {
   position: relative;
-  display: block;
   width: 100%;
+  max-width: 560px;
+}
+.stadium-art > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 .stadium-score {
-  position: absolute;
-  inset: 87% 0 2%;
+  position: relative;
+  border-radius: 20px;
+  padding: 4px 12px;
+  background: #0b346dcc;
+  box-shadow: inset 0 2px 2px #06264db3, 0 1px #70c7ff80;
   justify-content: center;
   display: flex;
   align-items: center;
@@ -733,9 +768,9 @@ body:not(.in-battle) {
     .top-actions {
       gap: 8px;
     }
-    .gold-wallet {
-      padding-right: 8px;
-    }
+    .wallet-balance { padding-right: 6px; }
+    .wallet-balance .lobby-icon { width: 24px; height: 24px; }
+    .primary-nav button { font-size: clamp(9px, 2.55vw, 11px); }
     .gold-wallet b,
     .player-details .player-name {
       font-size: 12px;
@@ -1111,3 +1146,23 @@ body:not(.in-battle) .modal:has(> .chest-reward) {
 .upgrade-stats strong {color:#89ef84}
 .upgrade-balance {background:#123050;padding:9px 12px;border-radius:9px}
 .hero-detail {color:#ffdf8c;font-weight:700}
+
+@media (max-width: 480px) {
+  body:not(.in-battle) .gold-wallet {
+    display: grid;
+    min-width: 84px;
+    gap: 1px;
+  }
+  body:not(.in-battle) .wallet-balance {
+    padding-block: 0;
+    gap: 2px;
+    justify-content: space-between;
+  }
+  body:not(.in-battle) .wallet-balance .lobby-icon { width: 20px; height: 20px; }
+  body:not(.in-battle) .wallet-balance b { font-size: 11px; }
+  body:not(.in-battle) .wallet-balance:first-child { padding-right: 11px; }
+}
+.in-battle .primary-nav .lobby-icon, .in-battle .wallet-balance .lobby-icon { width: 20px; height: 20px; }
+.in-battle .primary-nav :is([data-nav="shop"], [data-nav="upgrades"]),
+.in-battle .wallet-balance + .wallet-balance { display: none; }
+.in-battle .wallet-balance { display: flex; align-items: center; gap: 5px; }

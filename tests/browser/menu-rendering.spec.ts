@@ -66,9 +66,14 @@ test("menu navigation and replay controls retain unrelated icons", async ({
       timeout: 60000,
     },
   );
-  const nav = page.locator(".primary-nav svg[data-lucide]");
+  const nav = page.locator(".primary-nav svg.lobby-icon");
   let previousIcons = await nav.elementHandles();
-  expect(previousIcons).toHaveLength(3);
+  expect(previousIcons).toHaveLength(5);
+  await nav.locator("image").evaluateAll(icons => Promise.all(icons.map(el => {
+    const image = new Image();
+    image.src = el.getAttribute("href")!;
+    return image.decode();
+  })));
 
   const dialog = page.getByRole("dialog");
   const close = page.getByRole("button", { name: "Close dialog" });

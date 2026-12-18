@@ -421,6 +421,7 @@ test("collection claims clear the lobby indicator and preserve mastery details o
   await page.goto("/");
   const wallet = page.locator("#open-road");
   await expect(wallet).toHaveClass(/reward-ready/);
+  await expect(page.locator('[data-nav="upgrades"]')).toHaveClass(/reward-ready/);
   await wallet.click();
   const inventory = page.locator("#open-inventory");
   await expect(inventory).toContainText("Claim reward");
@@ -429,6 +430,7 @@ test("collection claims clear the lobby indicator and preserve mastery details o
   await expect(page.locator(".road-receipt")).toContainText("50");
   await page.reload();
   await expect(wallet).not.toHaveClass(/reward-ready/);
+  await expect(page.locator('[data-nav="upgrades"]')).not.toHaveClass(/reward-ready/);
   await wallet.click();
   await inventory.click();
   await expect(page.locator("#claim-collection")).toBeDisabled();
@@ -574,4 +576,46 @@ test("Crystals appear in max-level chest receipts and shop quotes on compact scr
   await offer.click();
   await expect(offer).toBeDisabled();
   await expect(page.locator(".road-receipt")).toContainText("Crystals");
+});
+
+test("lobby shortcuts restore focus and track both Sunday gifts across midnight", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.clock.install({ time: new Date("2026-12-19T23:58:00Z") });
+  await page.addInitScript(() => {
+    localStorage.setItem("browser-royale.profile.v1", JSON.stringify({
+      version: 1, seenTutorial: true, music: false, sound: false,
+      best: 13890, trophies: 13890, gold: 5000000,
+    }));
+  });
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  const preview = (await page.locator(".arena-preview").boundingBox())!;
+  const art = (await page.locator(".stadium-art > svg").boundingBox())!;
+  const score = (await page.locator(".stadium-score").boundingBox())!;
+  expect(art.y).toBeGreaterThanOrEqual(preview.y);
+  expect(art.y + art.height).toBeLessThanOrEqual(score.y);
+  expect(score.y + score.height).toBeLessThanOrEqual(preview.y + preview.height);
+  const shop = page.locator('[data-nav="shop"]');
+  const upgrades = page.locator('[data-nav="upgrades"]');
+  const gift = page.locator('[data-offer="0"]');
+  await expect(shop).toHaveClass(/reward-ready/);
+  await shop.click();
+  await gift.click();
+  await expect(shop).not.toHaveClass(/reward-ready/);
+  await page.keyboard.press("Escape");
+  await expect(shop).toBeFocused();
+  await page.clock.fastForward(125000);
+  await expect(shop).toHaveClass(/reward-ready/);
+  await shop.click();
+  await gift.click();
+  await expect(shop).toHaveClass(/reward-ready/);
+  await page.locator('[data-offer="6"]').click();
+  await expect(shop).not.toHaveClass(/reward-ready/);
+  await page.keyboard.press("Escape");
+  await expect(shop).toBeFocused();
+  await upgrades.click();
+  await page.locator("#inventory-back").click();
+  await expect(page.locator("#open-shop")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(upgrades).toBeFocused();
 });

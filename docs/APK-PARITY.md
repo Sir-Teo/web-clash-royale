@@ -21,6 +21,12 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 | Battlefields | Solo play uses the current ladder field or Training Camp. All 33 field IDs survive replay file export and import. Reversing the view keeps collector towers on the recorded owner’s side. | Scenery is static. Ten layouts reference unresolved decorative clips. Older recordings without a field ID use Goblin Stadium or Training Camp. Private 1v1 uses Goblin Stadium. |
 | Modes | Local solo, practice, replays, private 1v1 (protocol 73), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
 
+### Lobby navigation
+
+Shop, Cards and Battle use the corresponding menu clips from the supplied package. The web lobby assigns the Mastery icon to Upgrades and the Royale TV icon to Battle log. Those two destinations are local choices. Run `python scripts/import-apk-lobby.py /path/to/game.xapk --check` with the artwork importer dependencies to verify the seven exported icons and their manifest.
+
+The lobby shows gold and gems together. Shop highlights unclaimed free offers, including the separate Sunday gift. Upgrades highlights a claimable collection reward. Closing a dialog returns focus to the original shortcut, including after a visit to Trophy Road. Arena previews reserve space for the trophy count so artwork with different transparent margins can use the full frame.
+
 ### Deck editing
 
 Players can switch among all three saved decks in Cards. A card outside the current deck has a Use card action with eight possible replacements and their projected average elixir costs. Cancel returns to the inspected card. Undo and redo work across deck switches and replacements within the builder visit. The slot previews and toolbar arrangement are browser UI choices.
