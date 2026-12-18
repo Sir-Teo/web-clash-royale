@@ -68,7 +68,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -205,6 +205,7 @@ export interface Entity extends Point {
   cubeCheckAt?: number;
   taunt?: number;
   tauntUntil?: number;
+  queuedBarrel?: true;
   rerollStart?: number;
   rerolled?: true;
   warpSearchAt?: number;
@@ -476,6 +477,8 @@ export interface AreaEffect extends Point {
   stackingPoison?: true;
   nativeTornado?: true;
   rider?: number;
+  queuedBarrel?: true;
+  refundUntilTick?: number;
   heroBarrel?: true;
   vortexOwner?: number;
   /** Ice Golem fields before rules 76 retain their original slow and expiry. */
@@ -1556,7 +1559,7 @@ export class Battle {
 
   abilityActor(team: Team, card: Champion | Hero) {
     if (isHero(card)) return this.entities.find(e => e.hero === card && e.team === team &&
-      e.hp > 0 && e.deploy <= 0 && !e.clone && !e.abilityUses &&
+      e.hp > 0 && e.deploy <= 0 && !e.clone && !e.abilityUses && !e.queuedBarrel &&
       (card !== "goblins" || e.bannerUntil !== undefined) &&
       (card !== "mega-minion" || this.rulesVersion < WARP_RULES || !!this.warpMark(e)) &&
       (e.banner ? this.time < e.bannerUntil! : e.stun <= 0 || e.freezeTick === this.tick));
@@ -1576,19 +1579,33 @@ export class Battle {
     return Math.min(available, boosts[Math.min(stage, boosts.length - 1)]);
   }
 
+  precastBarrel(team: Team) {
+    if (this.rulesVersion < BARREL_QUEUE_RULES || this.hero !== "barbarian-barrel") return;
+    return this.areas.find(a=>a.team===team && a.heroBarrel && !a.queuedBarrel) ??
+      this.entities.find(e=>e.team===team && e.hero==="barbarian-barrel" && e.hp>0 &&
+        e.deploy>0 && !e.clone && !e.abilityUses && !e.queuedBarrel);
+  }
+
   activateAbility(team: Team, card: CardId): PlayResult {
     const unavailable = { ok: false, reason: "Ability unavailable." };
     if (this.winner || !(isChampion(card) || isHero(card))) return unavailable;
     const actor = this.abilityActor(team, card);
-    if (!actor || (card === "goblinstein" && !this.doctorFor(actor))) return unavailable;
+    const barrel = !actor && card === "barbarian-barrel" ? this.precastBarrel(team) : undefined;
+    const source = actor ?? barrel;
+    if (!source || (card === "goblinstein" && (!actor || !this.doctorFor(actor)))) return unavailable;
     const { cost } = isHero(card) ? heroes[card] : abilities[card];
     if (!canAfford(this.players[team].elixir, cost))
       return { ok: false, reason: `You need ${cost} elixir.`, unaffordable: true };
     this.players[team].elixir -= cost;
+    this.actions.push({ team, card, tick: this.tick, x: clamp(source.x, 0.5, 17.5), y: clamp(source.y, 0.7, 31.3), ability: true });
+    this.emit("spell", team, source.x, source.y, card, cost);
+    if (!actor) {
+      source.queuedBarrel = true;
+      source.refundUntilTick = this.tick + Math.ceil(heroStats.refundMs["barbarian-barrel"]/(STEP*1000));
+      return {ok:true,reason:""};
+    }
     actor.abilityUses = (actor.abilityUses ?? 0) + 1;
     actor.abilityReady = this.time + 3;
-    this.actions.push({ team, card, tick: this.tick, x: clamp(actor.x, 0.5, 17.5), y: clamp(actor.y, 0.7, 31.3), ability: true });
-    this.emit("spell", team, actor.x, actor.y, card, cost);
     if (isHero(card)) {
       const timing = heroes[card];
       if (this.rulesVersion >= HURL_RULES && Object.hasOwn(heroStats.refundMs,card)) {
@@ -2329,6 +2346,14 @@ export class Battle {
   private resolveCasts() {
     for (const actor of this.entities) {
       if (actor.hp <= 0 || actor.clone) continue;
+      if (actor.queuedBarrel && actor.deploy <= 0 && actor.stun <= 0) {
+        actor.queuedBarrel = undefined;
+        actor.abilityUses = 1;
+        const timing = heroes["barbarian-barrel"];
+        actor.triggerTick = this.tick + Math.ceil(timing.trigger/(STEP*1000));
+        actor.castUntil = this.tick + Math.ceil(timing.cast/(STEP*1000));
+        this.cancelAttack(actor);
+      }
       if (actor.warpSearchAt !== undefined && !actor.abilityUses) this.trackWarp(actor);
       if (actor.returnX !== undefined && this.rulesVersion >= WARP_RULES) this.advanceWarp(actor);
       if (actor.cadetLaunch !== undefined && this.tick >= actor.cadetLaunch) this.launchCadet(actor);
@@ -3430,7 +3455,13 @@ export class Battle {
       const body=this.scaledSpawn(id,barrel ? "barbarians" : "royal-recruits", area.team, area.x,
         clamp(y, 0.8, 31.2), true, area.heroBarrel && this.rulesVersion >= REROLL_RULES ?
           heroStats.barrel.SpawnCharacterDeployTime/1000 : 0.25, { boosted: area.mirrorBoost });
-      if (barrel && area.heroBarrel) body.hero="barbarian-barrel";
+      if (barrel && area.heroBarrel) {
+        body.hero="barbarian-barrel";
+        if (area.queuedBarrel) {
+          body.queuedBarrel = true;
+          body.refundUntilTick = area.refundUntilTick;
+        }
+      }
     }
   }
   private updateAreas() {

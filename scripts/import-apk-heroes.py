@@ -121,7 +121,8 @@ def extract(pack):
         files["public/assets/ui/cards/portrait-hero-"+key+".webp"] = face
         unit = read(path.replace("_spell.toml",".toml"))
         if key == "barbarian-barrel":
-            require("(max_hp - hp) * BarbLog_hero_heal_percent / 100" in unit and
+            require("CanBePreCasted=true" in unit and "StateToSet='Ready'" in unit and
+                    "(max_hp - hp) * BarbLog_hero_heal_percent / 100" in unit and
                     "NO_CLONE, NO_ATTACK, UNTARGETABLE" in unit, "Review Rowdy Reroll")
             base = read("csv_logic/characters/barblogprojectile.toml").split("[PROJECTILE.BarbLogProjectileRolling]")[1]
             stats["barrel"] = {field:int(re.search(r"^ +"+field+"=(\d+)$",base,re.M)[1])

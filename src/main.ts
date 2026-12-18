@@ -23,7 +23,7 @@ import {
   road,
   trophyCap,
 } from "./game/progression";
-import { abilities, abilityCharges, isChampion } from "./game/champions";
+import { abilities, abilityCharges, isChampion, type Champion } from "./game/champions";
 import { mirrorBoost } from "./game/mirror";
 import { deckAverageCostLabel } from "./ui/deck-average-cost";
 import "./ui/deck-elixir-curve.css";
@@ -2073,17 +2073,8 @@ function updateDrawClock(slot: HandSlotCache, index: number, ticks: number) {
 }
 
 const abilityBar = $("#champion-abilities");
-function updateAbilities() {
-  const ready = new Set<string>();
-  if (screen === "battle" && !battle.winner) for (const unit of battle.entities) {
-    const id = unit.hero ?? unit.card;
-    if (unit.team !== "blue" || unit.hp <= 0 || unit.clone || ready.has(id) ||
-        !(isChampion(id) || (unit.hero && isHero(id))) ||
-        unit.whirlwindPaidAt === undefined && !unit.hurlPending && unit.cubeScanAt === undefined &&
-        !(unit.hero === "electro-wizard" && battle.rulesVersion >= SURGE_RULES) &&
-        (unit.abilityUses ?? 0) >= (isHero(id) ? heroes[id].charges : abilityCharges(id))) continue;
+function abilityButton(id: Hero | Champion) {
     const definition = isHero(id) ? heroes[id] : abilities[id];
-    ready.add(id);
     let button = abilityBar.querySelector<HTMLButtonElement>(`[data-ability="${id}"]`);
     if (!button) {
       button = document.createElement("button");
@@ -2102,6 +2093,29 @@ function updateAbilities() {
       };
       abilityBar.append(button);
     }
+    return button;
+}
+
+function updateAbilities() {
+  const ready = new Set<string>();
+  const active = screen === "battle" && !battle.winner;
+  if (active && battle.precastBarrel("blue") && !battle.abilityActor("blue","barbarian-barrel")) {
+    const id = "barbarian-barrel";
+    const button = abilityButton(id);
+    ready.add(id);
+    setAttribute(button,"aria-label",button.title + ", queue before deployment");
+    button.disabled = paused || battle.players.blue.elixir < heroes[id].cost;
+  }
+  if (active) for (const unit of battle.entities) {
+    const id = unit.hero ?? unit.card;
+    if (unit.team !== "blue" || unit.hp <= 0 || unit.clone || unit.queuedBarrel || ready.has(id) ||
+        !(isChampion(id) || (unit.hero && isHero(id))) ||
+        unit.whirlwindPaidAt === undefined && !unit.hurlPending && unit.cubeScanAt === undefined &&
+        !(unit.hero === "electro-wizard" && battle.rulesVersion >= SURGE_RULES) &&
+        (unit.abilityUses ?? 0) >= (isHero(id) ? heroes[id].charges : abilityCharges(id))) continue;
+    const definition = isHero(id) ? heroes[id] : abilities[id];
+    ready.add(id);
+    const button = abilityButton(id);
     const actor = battle.abilityActor("blue", id);
     const towerInRange = id === "bowler" && !!actor && battle.entities.some(t =>
       t.team !== "blue" && t.kind === "tower" && t.hp > 0 &&

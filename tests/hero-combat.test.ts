@@ -755,3 +755,48 @@ it("keeps the injured Barbarian, restores half the deficit and rolls once throug
   b["hurt"](hero,50);
   expect(hero.hp).toBe(hero.maxHp-201);
 });
+
+for (const delay of [0,35]) it("queues Rowdy Reroll once during "+(delay?"deployment":"the first roll"),()=>{
+  const hero="barbarian-barrel";
+  const b=new Battle({hero,seed:123,ai:false});
+  b.players.blue.elixir=10;
+  expect(b.play("blue",stageCard(b,"blue",hero),4,22).ok).toBe(true);
+  for(let i=0;i<delay;i++) b.step();
+  expect(b.abilityActor("blue",hero)).toBeUndefined();
+  expect(b.precastBarrel("blue")).toBeDefined();
+  const funds=b.players.blue.elixir;
+  expect(b.activateAbility("blue",hero).ok).toBe(true);
+  expect(b.activateAbility("blue",hero).ok).toBe(false);
+  expect(b.players.blue.elixir).toBeCloseTo(funds-1);
+  for(let i=delay;i<58;i++) b.step();
+  const unit=b.entities.find(e=>e.hero===hero)!;
+  expect(unit.queuedBarrel).toBe(true);
+  expect(unit.rerollStart).toBeUndefined();
+  for(let i=0;i<9;i++) b.step();
+  expect(unit.rerollStart).toBeDefined();
+  expect(unit.abilityUses).toBe(1);
+  expect(b.activateAbility("blue",hero).ok).toBe(false);
+  for(let i=0;i<45;i++) b.step();
+  expect(unit.rerolled).toBe(true);
+  expect(b.exportReplay().actions.filter(a=>a.ability).map(a=>a.tick)).toEqual([delay]);
+});
+
+it("replays a paid barrel queue from the opening hand and preserves the earlier rules",()=>{
+  const hero="barbarian-barrel";
+  const deck=[...STARTER_DECK];
+  deck[0]=hero;
+  let seed=1;
+  let b=new Battle({hero,deck,seed,ai:false});
+  while(!b.players.blue.hand.includes(hero) && seed<40) b=new Battle({hero,deck,seed:++seed,ai:false});
+  expect(b.play("blue",b.players.blue.hand.indexOf(hero),4,22).ok).toBe(true);
+  expect(b.activateAbility("blue",hero).ok).toBe(true);
+  for(let i=0;i<110;i++) b.step();
+  const replay=b.exportReplay();
+  for(const version of [121,122]) {
+    const playback=new Battle({replay:{...replay,version}});
+    for(let i=0;i<110;i++) playback.step();
+    const body=playback.entities.find(e=>e.hero===hero)!;
+    expect(!!body.rerolled).toBe(version===122);
+    expect(playback.players.blue.elixir).toBeCloseTo(b.players.blue.elixir+(version===121?1:0));
+  }
+});
