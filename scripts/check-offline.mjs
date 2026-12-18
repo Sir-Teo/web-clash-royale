@@ -58,7 +58,10 @@ for (const dir of ["animations", "buildings"]) {
       offlineMatchArt.add(new URL(root + file, gameUrl).href);
   }
 }
-for (const id of JSON.parse(await readFile("src/render/apk-form-units.json", "utf8"))) {
+for (const id of [
+  ...JSON.parse(await readFile("src/render/apk-form-units.json", "utf8")),
+  ...Object.keys(JSON.parse(await readFile("reference/client/apk-hero-units.json", "utf8"))),
+]) {
   offlineMatchArt.add(new URL(`assets/animations/${id}.json`, gameUrl).href);
   offlineMatchArt.add(new URL(`assets/animations/${id}-0.webp`, gameUrl).href);
 }

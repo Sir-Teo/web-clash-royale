@@ -174,6 +174,9 @@ export interface Entity extends Point {
   heroPulse?: number;
   heroQueen?: number;
   heroMount?: true;
+  // Summons can share Hero art without inheriting the caster's ability.
+  heroAppearance?: "musketeer-turret" | "balloon-skydiver" | "dark-prince-dismounted" |
+    "ice-wizard-snowman" | "tombstone-skeleton" | "goblins" | "magic-archer";
   bannerUntil?: number;
   invincibleUntil?: number;
   frozenBy?: number;
@@ -1651,6 +1654,7 @@ export class Battle {
         break;
       case "musketeer": {
         const turret = summon("cannon");
+        turret.heroAppearance = "musketeer-turret";
         turret.hp = turret.maxHp = 1536;
         turret.range = 4;
         turret.damage = 148;
@@ -1671,6 +1675,7 @@ export class Battle {
       case "balloon": {
         const goal = enemies.find(v=>!v.air && dist(a,v)<=6.5);
         const cadet = summon("skeletons",goal?.x,goal?.y);
+        cadet.heroAppearance = "balloon-skydiver";
         cadet.hp = cadet.maxHp = 473;
         cadet.damage = 204;
         this.extraBlast(cadet,230,2);
@@ -1682,7 +1687,7 @@ export class Battle {
         a.hp = 0; this.markStepEntityDead(a);
         break;
       case "berserker":
-        a.invincibleUntil = a.frenzyUntil = now + 3.5;
+        a.heroUntil = a.invincibleUntil = a.frenzyUntil = now + 3.5;
         break;
       case "bowler":
         a.heroUntil = now + 7.3;
@@ -1695,6 +1700,7 @@ export class Battle {
         mount.hp = mount.maxHp = 1356;
         mount.damage = 179;
         mount.heroMount = true;
+        a.heroAppearance = "dark-prince-dismounted";
         a.shield = 0;
         a.hp = a.maxHp = 1200;
         a.damage = 266;
@@ -1709,6 +1715,7 @@ export class Battle {
         break;
       case "magic-archer": {
         const decoy = summon(id,a.x,a.y);
+        decoy.heroAppearance = "magic-archer";
         decoy.hp = decoy.maxHp = 271;
         decoy.damage = 46;
         a.y = Math.min(31,a.y+2);
@@ -1716,7 +1723,7 @@ export class Battle {
         break;
       }
       case "goblins":
-        for(let i=0;i<4;i++) summon(id,a.x+Math.cos(i*Math.PI/2),a.y+Math.sin(i*Math.PI/2));
+        for(let i=0;i<4;i++) summon(id,a.x+Math.cos(i*Math.PI/2),a.y+Math.sin(i*Math.PI/2)).heroAppearance="goblins";
         a.hp=0; this.markStepEntityDead(a);
         break;
       case "ice-golem":
@@ -1726,6 +1733,7 @@ export class Battle {
         break;
       case "ice-wizard": {
         const snowman = summon("ice-golem");
+        snowman.heroAppearance = "ice-wizard-snowman";
         snowman.speed = snowman.damage = 0;
         snowman.hp = snowman.maxHp = 266;
         for(const v of troops) if (dist(a,v)<=2.5+v.radius) {
@@ -2127,6 +2135,8 @@ export class Battle {
       boosted: parent.mirrorBoost,
       onDeath: parent.hp <= 0,
     });
+    if (id === "skeletons" && (parent.hero === "tombstone" || parent.heroQueen !== undefined))
+      child.heroAppearance = "tombstone-skeleton";
     this.mastery?.bind(child,parent);
     if (parent.levelSource) this.scaleBody(child, parent.levelSource);
     return child;

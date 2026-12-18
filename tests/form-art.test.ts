@@ -11,6 +11,9 @@ import {
   type SpriteAsset,
   type SpriteData,
 } from "../src/render/sprites";
+import heroCatalog from "../reference/client/apk-hero-units.json";
+import { heroes, type Hero } from "../src/game/heroes";
+import { heroSprite } from "../src/render/sprites";
 import catalog from "../reference/client/apk-form-units.json";
 import units from "../src/render/apk-form-units.json";
 import { stageCard } from "./fixtures/hand";
@@ -59,8 +62,46 @@ it("loads each evolved squad on demand and preserves ordinary bodies and shield 
   }
 });
 
-it("preserves team tracks, geometry and source hashes for the optional Evolution files", () => {
-  for (const [name, record] of Object.entries(catalog)) {
+it("streams only the equipped Hero family and selects the summoned and ability bodies", () => {
+  const seen = new Set<string>();
+  for (const hero of Object.keys(heroes) as Hero[]) {
+    const b = new Battle({ hero, ai:false, seed:123 });
+    const art = new MatchArt(b.rulesVersion);
+    expect(art.includeHero(hero)).toBe(true);
+    expect(art.includeHero(hero)).toBe(false);
+    const collect = () => {
+      for (const entity of b.entities) {
+        const name = heroSprite(entity);
+        if (!name) continue;
+        expect(art.sprites.has(name), name).toBe(true);
+        seen.add(name);
+      }
+    };
+    b.players.blue.elixir = 10;
+    b.play("blue",stageCard(b,"blue",hero),4,22);
+    for (let i = 0; i < 65; i++) b.step();
+    collect();
+    if (hero === "goblins") {
+      for (const e of b.entities.filter(e => e.hero)) b["hurt"](e,10000);
+      b.step();
+      collect();
+    }
+    if (hero === "dark-prince") {
+      b.abilityActor("blue",hero)!.shield = 0;
+      collect();
+    }
+    b.players.blue.elixir = 10;
+    expect(b.activateAbility("blue",hero).ok).toBe(true);
+    for (let i = 0; i < 40; i++) {
+      b.step();
+      collect();
+    }
+  }
+  expect([...seen].sort()).toEqual(Object.keys(heroCatalog).sort());
+});
+
+it("preserves team tracks, geometry and source hashes for both kinds of form", () => {
+  for (const [name, record] of Object.entries({...catalog, ...heroCatalog})) {
     const path = "public/assets/animations/" + name;
     const bytes = readFileSync(path + ".json");
     expect(hash(bytes)).toBe(record.data);
@@ -68,10 +109,10 @@ it("preserves team tracks, geometry and source hashes for the optional Evolution
     const data = JSON.parse(bytes.toString()) as SpriteData;
     expect(data.textures[0].file).toBe(name + "-0.webp");
     expect(data.bounds[3]).toBeGreaterThan(data.bounds[1]);
-    expect(data.frames).toHaveLength(record.frames);
+    expect(data.frames).toHaveLength("frames" in record ? record.frames : 648);
     for (const team of ["blue", "red"])
       for (const track of ["run", "idle", "attack"]) {
-        for (let i = 1; i <= (record.clips === 6 ? 1 : 9); i++) {
+        for (let i = 1; i <= ("clips" in record && record.clips === 6 ? 1 : 9); i++) {
           const clip = data.clips[team + "-" + track + "-" + i];
           expect(clip?.frames.length, name + " " + track).toBeGreaterThan(0);
           expect(clip.frames.every((i) => data.frames[i]?.length)).toBe(true);

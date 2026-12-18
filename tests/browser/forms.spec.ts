@@ -80,8 +80,11 @@ test("a Hero fires from the match controls", async ({ page }) => {
   await page.mouse.click(point.x, point.y);
   const button = page.locator('[data-ability="knight"]');
   await expect(button).toBeEnabled({ timeout: 15000 });
+  const atlas = async () => (await state()).matchArt.heroUnits[0]?.atlas;
+  await expect.poll(atlas).toBe("hero-knight-0.webp");
   const before = await state();
   await button.click();
+  await expect.poll(atlas).toBe("hero-knight-shield-0.webp");
   await expect(button).toHaveCount(0);
   expect((await state()).hand).toEqual(before.hand);
 });

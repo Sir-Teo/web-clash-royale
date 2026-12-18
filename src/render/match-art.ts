@@ -1,6 +1,7 @@
+import type { Hero } from "../game/heroes";
 import type { Battle } from "../game/engine";
 import { cardsForRules, type CardId } from "../game/cards";
-import { collectSprites, evolutionSprite, SPRITE_IDS, type SpriteId } from "./sprites";
+import { collectSprites, evolutionSprite, heroVariants, SPRITE_IDS, type SpriteId } from "./sprites";
 import { LIVE_BUILDINGS } from "./buildings";
 import { visibleCards, type MatchScope } from "../game/match-assets";
 export type ArtScope = MatchScope;
@@ -22,6 +23,15 @@ export class MatchArt {
     return this.sprites.size + this.buildings.size !== before;
   }
 
+  includeHero(hero: Hero) {
+    const before = this.sprites.size;
+    this.sprites.add(`hero-${hero}`);
+    if (hero in heroVariants)
+      for (const variant of heroVariants[hero as keyof typeof heroVariants])
+        this.sprites.add(`hero-${variant}`);
+    return this.sprites.size !== before;
+  }
+
   includeEvolution(card: CardId) {
     const before = this.sprites.size;
     for (const form of [evolutionSprite(card), evolutionSprite(card, 1)]) {
@@ -35,6 +45,8 @@ export class MatchArt {
     for (const troop of [battle.towerTroop, battle.opponentTower])
       if (troop) art.sprites.add(`tower-${troop}`);
     for (const card of visibleCards(battle, scope)) art.include(card);
+    if (scope !== "peer" && battle.hero && battle.deck.includes(battle.hero))
+      art.includeHero(battle.hero);
     if (battle.evolution && battle.deck.includes(battle.evolution))
       art.includeEvolution(battle.evolution);
     if (scope === "roster") {

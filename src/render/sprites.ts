@@ -1,3 +1,4 @@
+import { heroes, type Hero } from "../game/heroes";
 import formUnits from "./apk-form-units.json" with {type:"json"};
 import extraHeights from "./apk-unit-heights.json" with {type:"json"};
 import { summonedCards } from "../game/match-assets";
@@ -30,7 +31,21 @@ interface FramePart {
 export const SPRITE_BLENDS = [0, 3, 4, 8] as const;
 export type TowerSprite = `tower-${import("../game/tower-troops").TowerTroop}`;
 type EvolutionSprite = `evo-${CardId}` | "evo-wizard-shield" | "evo-skeleton-army-shield";
-export type SpriteId = CardId | EvolutionSprite | TowerSprite | "dark-prince-shield" | "guards-shield";
+export const heroVariants = {
+  balloon: ["balloon-skydiver"],
+  berserker: ["berserker-bear"],
+  "dark-prince": ["dark-prince-unshielded", "dark-prince-rhino", "dark-prince-dismounted"],
+  "electro-wizard": ["electro-wizard-skill"],
+  goblins: ["goblins-totem"],
+  "ice-wizard": ["ice-wizard-snowman"],
+  knight: ["knight-shield"],
+  musketeer: ["musketeer-turret"],
+  tombstone: ["tombstone-queen", "tombstone-skeleton"],
+  wizard: ["wizard-flying"],
+} as const satisfies Partial<Record<Hero, readonly string[]>>;
+type Variant = (typeof heroVariants)[keyof typeof heroVariants][number];
+type HeroSprite = `hero-${Hero | Variant}`;
+export type SpriteId = HeroSprite | CardId | EvolutionSprite | TowerSprite | "dark-prince-shield" | "guards-shield";
 export function troopSpriteId(id: SpriteId, shield?: number | boolean): SpriteId {
   if (shield) {
     if (id === "guards") return "guards-shield";
@@ -344,6 +359,32 @@ export const SPRITE_IDS = Object.keys(heights) as readonly SpriteId[];
 
 // Keep optional form assets out of the eager base roster. Scale against
 // the corresponding troop, including aliases used by squad deployments.
+const variantHeight: Record<Variant, number> = {
+  "balloon-skydiver": 1.55, "berserker-bear": 2.1,
+  "dark-prince-unshielded": 2.1, "dark-prince-rhino": 1.8, "dark-prince-dismounted": 1.75,
+  "electro-wizard-skill": 2, "goblins-totem": 1.9, "ice-wizard-snowman": 1.75,
+  "knight-shield": heights.knight!, "musketeer-turret": 1.65,
+  "tombstone-queen": 2.5, "tombstone-skeleton": heights.skeletons!, "wizard-flying": 2,
+};
+for (const id of Object.keys(heroes) as Hero[])
+  heights[`hero-${id}`] = id === "tombstone" ? 2 : heights[id === "barbarian-barrel" ? "barbarians" : id];
+for (const id of Object.keys(variantHeight) as Variant[])
+  heights[`hero-${id}`] = variantHeight[id];
+
+export function heroSprite(e: Entity): HeroSprite | undefined {
+  if (e.heroAppearance) return `hero-${e.heroAppearance}`;
+  if (e.heroMount) return "hero-dark-prince-rhino";
+  if (e.heroQueen !== undefined) return "hero-tombstone-queen";
+  if (!e.hero) return;
+  if (e.hero === "knight" && e.shield) return "hero-knight-shield";
+  if (e.hero === "dark-prince" && !e.shield) return "hero-dark-prince-unshielded";
+  if (e.hero === "goblins" && e.bannerUntil !== undefined) return "hero-goblins-totem";
+  if (e.hero === "berserker" && e.heroUntil !== undefined) return "hero-berserker-bear";
+  if (e.hero === "electro-wizard" && e.heroUntil !== undefined) return "hero-electro-wizard-skill";
+  if (e.hero === "wizard" && e.air) return "hero-wizard-flying";
+  return `hero-${e.hero}`;
+}
+
 const formSprites = new Set<string>(formUnits);
 for (const form of formUnits) {
   const id = form.slice(4).replace(/-shield$/, "") as CardId;
@@ -917,6 +958,8 @@ export class SpriteLibrary {
     await Promise.all(pending);
   }
   sourceFor(e: Entity): SpriteId {
+    const hero = heroSprite(e);
+    if (hero && this.assets.has(hero)) return hero;
     if (e.evolved && (e.card !== "skeleton-army" || e.maxShield)) {
       const form = evolutionSprite(e.card, e.shield);
       if (form && this.assets.has(form)) return form;

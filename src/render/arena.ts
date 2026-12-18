@@ -22,7 +22,7 @@ import {
   batchSceneryColors,
 } from "./models";
 import type { Model } from "./models";
-import { SpriteLibrary, trimInactiveArt, troopSpriteId } from "./sprites";
+import { heroSprite, SpriteLibrary, trimInactiveArt, troopSpriteId } from "./sprites";
 import { SpriteBatcher } from "./sprite-batcher";
 import { GroundBatcher } from "./ground-batcher";
 import { SparkParticles } from "./spark-particles";
@@ -549,6 +549,10 @@ export class Arena {
       coreReady: !this.loadingCore,
       animations: [...this.art.sprites],
       buildings: [...this.art.buildings],
+      heroUnits: this.battle?.entities.filter(heroSprite).map(e => {
+        const sprite = this.units.get(e.id)?.sprite;
+        return { id:e.id, card:e.card, atlas:sprite?.asset.data.textures[0].file, frame:sprite?.lastFrame };
+      }),
       evolvedUnits: this.battle?.entities.filter(e=>e.evolved).map(e => {
         const sprite = this.units.get(e.id)?.sprite;
         return { id:e.id, card:e.card, atlas:sprite?.asset.data.textures[0].file, frame:sprite?.lastFrame };
@@ -600,9 +604,9 @@ export class Arena {
           shouldReplace = true;
       } else if (e.kind === "building") {
         // Procedural building fallbacks have neither a troop model nor static art.
-        if (!v.sprite && this.sprites.assets.has(e.card as CardId))
+        if (!v.sprite && this.sprites.assets.has(this.sprites.sourceFor(e)))
           shouldReplace = true;
-        else if (!v.building && this.buildings.assets.has(e.card))
+        else if (!v.sprite && !v.building && this.buildings.assets.has(e.card))
           shouldReplace = true;
         else if (
           e.card === "bomb-tower" &&
@@ -615,7 +619,7 @@ export class Arena {
           shouldReplace = true;
       } else {
         const source = this.sprites.sourceFor(e);
-        if (e.evolved && v.sprite && this.sprites.assets.has(source) &&
+        if ((e.evolved || heroSprite(e)) && v.sprite && this.sprites.assets.has(source) &&
             v.sprite.asset !== this.sprites.assets.get(source)) shouldReplace = true;
         else if (v.model || v.art) {
           if (this.sprites.assets.has(source))
@@ -1977,7 +1981,7 @@ export class Arena {
         // only on first appearance, even for large swarms.
         if (e.card !== "tower") {
           const changed = this.art.include(e.card);
-          if ((e.evolved && this.art.includeEvolution(e.card)) || changed) this.loadMatchArt();
+          if ((e.hero && this.art.includeHero(e.hero)) || (e.evolved && this.art.includeEvolution(e.card)) || changed) this.loadMatchArt();
         }
         let object: T.Group,
           model: Model | undefined,
@@ -1986,6 +1990,8 @@ export class Arena {
           towerArcher: AnimatedSprite | undefined,
           buildingSprite: BuildingSprite | undefined,
           art: T.Mesh | undefined;
+        const heroBuilding = e.kind === "building" && heroSprite(e);
+        const useHeroBuilding = heroBuilding && this.sprites.assets.has(heroBuilding);
         const tower = this.towerArt.get(
           `${e.king ? "king" : "princess-base"}-${e.team}`,
         );
@@ -2037,12 +2043,12 @@ export class Arena {
           object.add(art);
         } else if (
           e.kind === "building" &&
-          (buildingSprite = this.buildings.make(e.card, e.team) ?? undefined)
+          !useHeroBuilding && (buildingSprite = this.buildings.make(e.card, e.team) ?? undefined)
         ) {
           object = new T.Group();
           object.add(buildingSprite.mesh);
         } else if (
-          (e.card === "cannon" || e.card === "tesla") &&
+          !useHeroBuilding && (e.card === "cannon" || e.card === "tesla") &&
           this.towerArt.has(`${e.card}-${e.team}`)
         ) {
           const a = this.towerArt.get(`${e.card}-${e.team}`)!;
@@ -2072,7 +2078,7 @@ export class Arena {
           art = this.portraitBody(e, CARD_MAP[e.card].portrait!);
           object.add(art);
         } else if (e.kind === "tower") object = towerModel(e.team, !!e.king);
-        else if (e.kind === "building" && !this.sprites.assets.has(e.card as CardId))
+        else if (e.kind === "building" && !this.sprites.assets.has(this.sprites.sourceFor(e)))
           object = buildingModel(e.card as CardId, e.team);
         else {
           sprite = this.sprites.make(this.sprites.sourceFor(e)) ?? undefined;
@@ -2999,7 +3005,7 @@ export class Arena {
       }
     }
     if (v.sprite) {
-      if (e.evolved || e.card === "dark-prince" || e.card === "guards" || e.card === "broken-cannon") {
+      if (e.evolved || e.hero || e.card === "dark-prince" || e.card === "guards" || e.card === "broken-cannon") {
         const source = this.sprites.sourceFor(e);
         if (v.sprite.asset !== this.sprites.assets.get(source)) {
           const next = this.sprites.make(source);
