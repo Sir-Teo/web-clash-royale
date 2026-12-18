@@ -60,11 +60,14 @@ test("Training Camp guides the hand, deployment and first chest", async ({
   const upgrade = page.locator("#lesson-upgrade");
   await upgrade.click();
   await page.locator("#cancel-upgrade").click();
+  await expect(upgrade).toBeFocused();
+  await expect(upgrade).toHaveAttribute("data-payment","gold");
   await expect(page.locator("#gold")).toHaveText("118");
   await upgrade.click();
   await expect(page.getByRole("dialog")).toContainText("5 gold · 2 copies");
   await page.locator("#confirm-upgrade").click();
   await expect(page.locator("#gold")).toHaveText("113");
+  await expect(page.locator('.lesson[aria-current="step"] [data-lesson="2"]')).toBeEnabled();
   await expect(chest).toHaveCount(0);
   await page.reload();
   await open();
@@ -110,6 +113,7 @@ test("second win requests a name before the next claim on a short screen", async
   const chest = page.locator('[data-lesson-chest="2"]');
   await expect(third).toBeDisabled();
   await expect(chest).toHaveCount(0);
+  await expect(page.locator("#lesson-name-form")).toBeInViewport({ratio:1});
   await page.locator("#lesson-name").fill("   ");
   await page.locator("#lesson-name-form button").click();
   await expect(chest).toHaveCount(0);
@@ -118,6 +122,8 @@ test("second win requests a name before the next claim on a short screen", async
   await expect(third).toBeDisabled();
   await chest.click();
   await expect(third).toBeEnabled();
+  await expect(third).toBeInViewport({ratio:1});
+  await expect(page.locator(".lesson [role=status]")).toContainText("24 gold");
   await expect(page.locator("#open-road")).not.toHaveAttribute(
     "aria-label",
     /chest ready/,
@@ -127,4 +133,60 @@ test("second win requests a name before the next claim on a short screen", async
     "Royal Runner",
   );
   await expect(page.locator("#gold")).toHaveText("124");
+});
+
+test("camp previews the scripted drops and keeps the active battle clear of the header", async ({page}) => {
+  await page.setViewportSize({width:320,height:300});
+  await page.addInitScript(() => localStorage.setItem("browser-royale.profile.v1",
+    JSON.stringify({version:1,seenTutorial:true,music:false,sound:false})));
+  await page.goto("/");
+  await page.locator("#open-road").click();
+  await page.locator("#open-lessons").click();
+  const rewards = page.locator(".lesson-reward");
+  await expect(rewards.nth(0)).toContainText("18 gold · 3 cards");
+  await expect(rewards.nth(1)).toContainText("24 gold · 4 cards");
+  await expect(rewards.nth(2)).toContainText("28–32 gold · 4 cards");
+  expect(await rewards.nth(0).locator(".lesson-drop").evaluateAll(images => images.map(i => i.getAttribute("alt"))))
+    .toEqual(["Knight","Musketeer","Mini P.E.K.K.A"]);
+  await expect(rewards.nth(1).locator(".lesson-drop")).toHaveCount(4);
+  await expect(rewards.nth(2).locator(".lesson-drop")).toHaveCount(0);
+  const active = page.locator('.lesson[aria-current="step"]');
+  await expect(active.locator("[data-lesson]")).toBeEnabled();
+  await expect(active).toBeInViewport({ratio:1});
+});
+
+test("the final silver chest counts down and grants one reward in place", async ({page}) => {
+  await page.clock.install();
+  await page.setViewportSize({width:568,height:300});
+  await page.addInitScript(() => {
+    const key = "browser-royale.profile.v1";
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({
+      version:1,seenTutorial:true,music:false,sound:false,gold:113,
+      inventory:{gems:100,prestige:4,bank:0,copies:{},levels:{knight:1},wild:{},shards:{},wins:{},
+        tower:{},claimed:[],lessonNameConfirmed:true,lessonChests:[0,0,Date.now()+10800000]},
+    }));
+  });
+  const open = async () => {
+    await page.goto("/");
+    await page.locator("#open-road").click();
+    await page.locator("#open-lessons").click();
+  };
+  await open();
+  const chest = page.locator('[data-lesson-chest="3"]');
+  await expect(chest).toBeInViewport({ratio:1});
+  await expect(chest).toBeDisabled();
+  await page.clock.fastForward(7205000);
+  await expect(chest).toContainText("Unlocks in 59:");
+  await page.clock.fastForward(3600000);
+  await expect(chest).toHaveText("Open silver chest");
+  await chest.click();
+  const receipt = page.locator(".lesson [role=status]");
+  await expect(receipt).toBeFocused();
+  await expect(receipt).toBeInViewport({ratio:1});
+  await expect(receipt).toContainText(/(28|29|30|31|32) gold/);
+  await expect(page.locator(".lesson[aria-current]")).toHaveCount(0);
+  const balance = await page.locator("#gold").innerText();
+  await open();
+  await expect(chest).toHaveCount(0);
+  await expect(page.locator("#gold")).toHaveText(balance);
 });

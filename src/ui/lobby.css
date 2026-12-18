@@ -1263,11 +1263,50 @@ body:not(.in-battle) .modal:has(> .chest-reward) {
 }
 .player-card.has-banner > svg { display: none; }
 
-.lesson { background: #122e50; border-radius: 10px; padding: 10px; }
-.lesson h3 { display: flex; align-items: center; gap: 6px; }
-.lesson-sequence { display: flex; align-items: center; gap: 4px; }
+.lessons { font-size: 13px; gap: 8px; }
+.lesson-progress, .lesson-reward, .lesson h3, .lesson-sequence {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lesson-progress { color: #ffdc7e; gap: 12px; }
+.lesson-progress progress { flex: 1; min-width: 0; accent-color: #80e44d; }
+.lesson, .lesson-step, #lesson-name-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+}
+.lesson {
+  background: #122e50;
+  border: 1px solid #456c97;
+  border-radius: 10px;
+  padding: 9px;
+}
+.lesson[aria-current] { background: #1b477b; border-color: #ffda59; }
+.lesson h3 { font-size: 14px; }
+.lesson h3 svg { margin-left: auto; flex: none; width: 16px; height: 16px; }
+.lesson[aria-current] h3 svg { color: #99ff93; }
+.lesson-reward { background: #0a203c99; border-radius: 8px; padding: 4px; gap: 4px; }
+.lesson-reward > div { flex: 1; }
+.lesson-reward strong, .lesson-reward small { display: block; font-size: 11px; }
+.lesson-reward small { color: #ffdc7e; }
+.lesson-reward img { object-fit: contain; }
+.lesson-drop { width: min(10%, 32px); }
+.lesson-drop + .lesson-drop { margin-left: -9px; }
 .lesson-sequence img { width: min(14%, 42px); }
 .lesson-sequence button { flex: 1; min-width: 0; }
+.lesson button { min-height: 44px; height: auto; padding: 6px; font-size: 13px; }
+.lesson .road-receipt { margin: 0; padding: 7px; }
+.lesson-step { border-top: 1px solid #588bc6; padding-top: 7px; }
+@media (max-height: 370px) {
+  .road-details.lessons { gap: 5px; font-size: 12px; }
+  .lesson { gap: 4px; padding-block: 6px; }
+}
+@media (min-width: 500px) and (max-height: 540px) {
+  #lesson-name-form { grid-template-columns: 1fr auto; }
+  #lesson-name-form label { grid-column: 1/-1; }
+  #lesson-name { min-width: 0; }
+}
 #lesson-target {
   position: absolute;
   transform: translate(-50%, -50%);

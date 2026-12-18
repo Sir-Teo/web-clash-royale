@@ -1046,26 +1046,40 @@ function showLessons(receipt = "", fromPractice = false) {
   const previous = profile.name;
   const knight = upgradeInfo(profile.inventory ?? emptyInventory(), "knight");
   const names = ["Defend the left lane", "Support your Giant", "Stop the Giant"];
-  modal("Training Camp", `<section class="road-details">
-    <p>Play the highlighted cards at the marked tiles. Then finish the battle with your starter deck. No trophies at stake.</p>
-    ${receipt ? `<p role="status" class="road-receipt">${esc(receipt)}</p>` : ""}
+  const current = requirement || chests.at(-1) ? chests.length - 1 : Math.min(chests.length, lessons.length - 1);
+  const notice = receipt ? `<p role="status" tabindex="-1" class="road-receipt">${esc(receipt)}</p>` : "";
+  modal("Training Camp", `<section class="road-details lessons">
+    <div class="lesson-progress"><strong>${chests.length} / ${lessons.length} won</strong>
+      <progress aria-label="Training battles won" max="${lessons.length}" value="${chests.length}"></progress></div>
+    <p>Play highlighted cards on marked tiles. No trophies at stake.</p>
     ${lessons.map((stage, i) => {
       const done = i < chests.length;
       const locked = !done && (i > chests.length || !!requirement);
       const step = i === chests.length - 1 ? requirement : undefined;
-      return `<section class="lesson">
-        <h3><img width="32" height="32" alt="" src="${import.meta.env.BASE_URL}assets/chests/${chestArt(stage.reward.seconds === 1 ? "wooden" : "silver")}.png"> ${i+1} · ${names[i]}</h3>
+      const { reward } = stage;
+      const wooden = reward.seconds === 1;
+      const gold = fmt(reward.min * reward.count) + (reward.max === reward.min ? "" : "–" + fmt(reward.max * reward.count));
+      const collected = done && !chests[i];
+      const action = step === "EnterName" ? `<form id="lesson-name-form">
+        <label for="lesson-name">Choose your player name to continue</label>
+        <input id="lesson-name" class="name-input" maxlength="18" required autocomplete="off" value="${esc(previous)}">
+        <button class="primary-button" type="submit">Confirm name</button>
+      </form>` : step === "FuseSpell" ? `<p>Upgrade a card to continue. Your starter Knight counts toward the upgrade.</p>
+        <button class="secondary-button" id="lesson-upgrade" ${profile.gold < knight.cost || knight.gems ? "disabled" : 'data-payment="gold"'}>Upgrade Knight · ${knight.cost} gold</button>
+        ${profile.gold < knight.cost ? "<p>Earn more gold on Trophy Road.</p>" : ""}` :
+        chests[i] ? `<button class="primary-button" data-lesson-chest="${i+1}"></button>` : "";
+      return `<section class="lesson" aria-labelledby="lesson-title-${i}" ${i === current && (!collected || step) ? 'aria-current="step"' : ""}>
+        <h3 id="lesson-title-${i}">${i+1} · ${names[i]}${done ? icon("check") : locked ? icon("lock-keyhole") : ""}</h3>
+        <div class="lesson-reward">
+          <img width="40" height="40" alt="" src="${import.meta.env.BASE_URL}assets/chests/${chestArt(wooden ? "wooden" : "silver")}.png">
+          <div><strong>${collected ? "Collected" : wooden ? "Wooden chest" : "Silver chest"}</strong>
+          <small>${gold} gold · ${reward.count} cards</small></div>
+          ${reward.cards.map(id => `<img class="lesson-drop" src="${cardArt(id as CardId)}" alt="${esc(CARD_MAP[id as CardId].name)}">`).join("")}
+        </div>
+        ${i === current && !action ? notice : ""}
         <div class="lesson-sequence">${stage.prompts.map(p=>`<img src="${cardArt(p.card)}" alt="${esc(CARD_MAP[p.card].name)}">`).join("")}
-        <button data-lesson="${i+1}" class="${done || locked ? "secondary" : "primary"}-button" ${locked?"disabled":""}>${done?"Replay lesson":locked?"Locked":"Battle"}</button></div>
-        ${step === "EnterName" ? `<form id="lesson-name-form">
-          <label for="lesson-name">Choose your player name to continue</label>
-          <input id="lesson-name" class="name-input" maxlength="18" required autocomplete="off" value="${esc(previous)}">
-          <button class="primary-button" type="submit">Confirm name</button>
-        </form>` : step === "FuseSpell" ? `<p>Upgrade a card to unlock the next lesson. Your starter Knight and the chest copy count together.</p>
-          <button class="primary-button" id="lesson-upgrade" ${profile.gold < knight.cost || knight.gems ? "disabled" : ""}>Upgrade Knight · ${knight.cost} gold</button>
-          ${profile.gold < knight.cost ? "<p>Earn more gold on Trophy Road.</p>" : ""}` :
-        done && chests[i] ? `<button class="secondary-button" data-lesson-chest="${i+1}"></button>` :
-        `<p>${done?"Collected":stage.reward.seconds === 1?"Wooden chest":"Silver chest"} · ${stage.reward.count} cards</p>`}
+          <button data-lesson="${i+1}" aria-describedby="lesson-title-${i}" class="${done || locked ? "secondary" : "primary"}-button" ${locked?"disabled":""}>${done?"Replay lesson":locked?"Locked":"Battle"}</button></div>
+        ${action ? `<div class="lesson-step" tabindex="-1">${i === current ? notice : ""}${action}</div>` : ""}
       </section>`;
     }).join("")}
     <button id="lesson-back" class="secondary-button">${fromPractice?"Back to practice":"Trophy Road"}</button>
@@ -1096,11 +1110,22 @@ function showLessons(receipt = "", fromPractice = false) {
       const seconds = Math.ceil((chests[id-1] - Date.now())/1000);
       button.disabled = seconds > 0;
       const name = lessons[id-1].reward.seconds === 1 ? "wooden" : "silver";
-      button.textContent = seconds > 0 ? `Unlocks in ${unlockClock(seconds)}` : `Open ${name} chest`;
-      if (seconds > 0) setTimeout(update, 1000);
+      setText(button, seconds > 0 ? `Unlocks in ${unlockClock(seconds)}` : `Open ${name} chest`);
+      if (seconds > 0) setTimeout(update, nextChestTick(chests[id-1], seconds, false));
     };
     update();
     button.onclick = () => showLessons(spend({type:"lessonChest",id}), fromPractice);
+  }
+  if (chests.length) {
+    const lesson = document.querySelectorAll<HTMLElement>(".lesson")[current];
+    const step = lesson.querySelector<HTMLElement>(".lesson-step");
+    // Focus the name form's container so opening the camp doesn't summon a keyboard.
+    const focus = lesson.querySelector<HTMLElement>(".road-receipt, #lesson-upgrade:enabled, [data-lesson-chest]:enabled") ??
+      step ?? lesson.querySelector<HTMLElement>("[data-lesson]")!;
+    focus.focus({preventScroll:true});
+    const available = $(".modal").clientHeight - $(".modal-heading").offsetHeight - 12;
+    (lesson.clientHeight <= available ? lesson : step ?? focus).scrollIntoView({block:"center"});
+    focus.scrollIntoView({block:"nearest"});
   }
 }
 
@@ -2866,9 +2891,9 @@ function unlockClock(seconds: number) {
 
 // The long clock drops a minute just below each whole minute. Gem prices
 // change at whole ten-minute boundaries, one second before that display tick.
-function nextChestTick(readyAt: number, seconds: number) {
+function nextChestTick(readyAt: number, seconds: number, showPrice = true) {
   const clockChange = seconds < 3600 ? seconds - 1 : seconds - seconds % 60 - 1;
-  const priceChange = nextChestPriceChange(seconds);
+  const priceChange = showPrice ? nextChestPriceChange(seconds) : 0;
   return Math.max(1, readyAt - Date.now() - Math.max(clockChange, priceChange) * 1000);
 }
 
