@@ -39,6 +39,11 @@
     "metadata": "52c1e8d1010d3b9298c12c6143fad98dd336e3a7c64eb4d630d5e48747cd35a2",
     "atlas": "fc50202575605f9fda7e741056bbb59db4403036e4f5ca6ae166b69a949a85d5"
   },
+  "broken-cannon": {
+    "source": "chr_movingcannon",
+    "metadata": "52c1e8d1010d3b9298c12c6143fad98dd336e3a7c64eb4d630d5e48747cd35a2",
+    "atlas": "fc50202575605f9fda7e741056bbb59db4403036e4f5ca6ae166b69a949a85d5"
+  },
   "mega-knight": {
     "source": "chr_mega_knight",
     "metadata": "8cb072e281fd5f4e8e80866d68c6e6ef64f9a2f226bb4935d302310b5094a547",
@@ -164,6 +169,11 @@
     "metadata": "96c08e3afa710c1d264cb77592591b9f4693dcbaa11d09b34bb734898674280b",
     "atlas": "997af80ca9febeefe59f904d9b544f60427901cccf58ac6fe08a24c51668dfd1"
   },
+  "phoenix-egg": {
+    "source": "chr_phoenix_dl",
+    "metadata": "96c08e3afa710c1d264cb77592591b9f4693dcbaa11d09b34bb734898674280b",
+    "atlas": "997af80ca9febeefe59f904d9b544f60427901cccf58ac6fe08a24c51668dfd1"
+  },
   "phoenix-no-respawn": {
     "source": "chr_phoenix_dl",
     "metadata": "96c08e3afa710c1d264cb77592591b9f4693dcbaa11d09b34bb734898674280b",
@@ -224,10 +234,20 @@
     "metadata": "8eed1eeb0eb4045c78db2fd21bddbed3dc1127021cde704466f5f774fa988b10",
     "atlas": "848ce9a59ffe5c84cf2870f3221c890997248ade13620732f0b3300aba31cb72"
   },
+  "goblin-cage": {
+    "source": "chr_goblin_thug_dl",
+    "metadata": "749624288623592cd351b67f35ce956a5756a367d4e0329b676a26b67e4254dc",
+    "atlas": "03e312e82b5f0b2cb278a31f2f3b1d61f609ed96181e5db53048a721a0e06af2"
+  },
   "goblin-brawler": {
     "source": "chr_goblin_thug_dl",
     "metadata": "749624288623592cd351b67f35ce956a5756a367d4e0329b676a26b67e4254dc",
     "atlas": "03e312e82b5f0b2cb278a31f2f3b1d61f609ed96181e5db53048a721a0e06af2"
+  },
+  "goblin-drill": {
+    "source": "building_goblin_drill",
+    "metadata": "e9f881eacaadd4490b2d11bb6205983ceed491ef96ad51b29818a0f60b4064db",
+    "atlas": "34dace0ea94260a2f30e85906d6ce8e190178b1b96b80b6d84d25532273262c4"
   },
   "spirit-empress": {
     "source": "chr_merge_maiden_dragon",

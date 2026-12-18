@@ -973,6 +973,23 @@
       "uniqueFrames": 1598
     },
     {
+      "id": "broken-cannon",
+      "source": "chr_movingcannon",
+      "metadataSha256": "52c1e8d1010d3b9298c12c6143fad98dd336e3a7c64eb4d630d5e48747cd35a2",
+      "dataSha256": "970ca80353bbeaa5100e6b3af4dd084300b5cf496d89e40625306ecbc730ad16",
+      "textures": [
+        {
+          "file": "broken-cannon-0.webp",
+          "sha256": "ab19b2fa2b4db5f476dc41c9108843c428b82d28a994c0521e43276312e9c70c",
+          "originalSha256": "fc50202575605f9fda7e741056bbb59db4403036e4f5ca6ae166b69a949a85d5"
+        }
+      ],
+      "shapes": 19,
+      "clips": 38,
+      "frames": 1134,
+      "uniqueFrames": 354
+    },
+    {
       "id": "mega-knight",
       "source": "chr_mega_knight",
       "metadataSha256": "8cb072e281fd5f4e8e80866d68c6e6ef64f9a2f226bb4935d302310b5094a547",
@@ -1398,6 +1415,23 @@
       "uniqueFrames": 279
     },
     {
+      "id": "phoenix-egg",
+      "source": "chr_phoenix_dl",
+      "metadataSha256": "96c08e3afa710c1d264cb77592591b9f4693dcbaa11d09b34bb734898674280b",
+      "dataSha256": "1f7539b8f50421e16d9a296220383039d6b4c2bb8ff3e05b506679082b9d9e4e",
+      "textures": [
+        {
+          "file": "phoenix-egg-0.webp",
+          "sha256": "094efbc32cdc42759b238253f094ea762d28dd2084d65701e814c7c04368d96d",
+          "originalSha256": "997af80ca9febeefe59f904d9b544f60427901cccf58ac6fe08a24c51668dfd1"
+        }
+      ],
+      "shapes": 18,
+      "clips": 2,
+      "frames": 36,
+      "uniqueFrames": 18
+    },
+    {
       "id": "phoenix-no-respawn",
       "source": "chr_phoenix_dl",
       "metadataSha256": "96c08e3afa710c1d264cb77592591b9f4693dcbaa11d09b34bb734898674280b",
@@ -1602,6 +1636,23 @@
       "uniqueFrames": 964
     },
     {
+      "id": "goblin-cage",
+      "source": "chr_goblin_thug_dl",
+      "metadataSha256": "749624288623592cd351b67f35ce956a5756a367d4e0329b676a26b67e4254dc",
+      "dataSha256": "a012b96a2f18a37932b1bee574e2482db40b805c772f335eee224f2fe60dff0c",
+      "textures": [
+        {
+          "file": "goblin-cage-0.webp",
+          "sha256": "fbc587a10cfbbda48789d3781cdf9ff2db9ea536c95228835bd194e569e6133e",
+          "originalSha256": "03e312e82b5f0b2cb278a31f2f3b1d61f609ed96181e5db53048a721a0e06af2"
+        }
+      ],
+      "shapes": 6,
+      "clips": 2,
+      "frames": 560,
+      "uniqueFrames": 2
+    },
+    {
       "id": "goblin-brawler",
       "source": "chr_goblin_thug_dl",
       "metadataSha256": "749624288623592cd351b67f35ce956a5756a367d4e0329b676a26b67e4254dc",
@@ -1617,6 +1668,23 @@
       "clips": 54,
       "frames": 2826,
       "uniqueFrames": 972
+    },
+    {
+      "id": "goblin-drill",
+      "source": "building_goblin_drill",
+      "metadataSha256": "e9f881eacaadd4490b2d11bb6205983ceed491ef96ad51b29818a0f60b4064db",
+      "dataSha256": "0780b19b3dc6ebb85b91e1e1e5a733c52fb7b549cce7c0d9628a64aaf7565ed0",
+      "textures": [
+        {
+          "file": "goblin-drill-0.webp",
+          "sha256": "4457054c6cdeda2e64495b99809aeeec36ed21d112f82afdab2f0c5d6bdfce08",
+          "originalSha256": "34dace0ea94260a2f30e85906d6ce8e190178b1b96b80b6d84d25532273262c4"
+        }
+      ],
+      "shapes": 16,
+      "clips": 2,
+      "frames": 360,
+      "uniqueFrames": 82
     },
     {
       "id": "spirit-empress",

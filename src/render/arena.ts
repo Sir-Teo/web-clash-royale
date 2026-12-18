@@ -589,7 +589,9 @@ export class Arena {
           shouldReplace = true;
       } else if (e.kind === "building") {
         // Procedural building fallbacks have neither a troop model nor static art.
-        if (!v.building && this.buildings.assets.has(e.card))
+        if (!v.sprite && this.sprites.assets.has(e.card as CardId))
+          shouldReplace = true;
+        else if (!v.building && this.buildings.assets.has(e.card))
           shouldReplace = true;
         else if (
           e.card === "bomb-tower" &&
@@ -1987,7 +1989,7 @@ export class Arena {
           art = this.portraitBody(e, CARD_MAP[e.card].portrait!);
           object.add(art);
         } else if (e.kind === "tower") object = towerModel(e.team, !!e.king);
-        else if (e.kind === "building")
+        else if (e.kind === "building" && !this.sprites.assets.has(e.card as CardId))
           object = buildingModel(e.card as CardId, e.team);
         else {
           sprite = this.sprites.make(e.card as CardId, e.shield) ?? undefined;
@@ -2912,7 +2914,7 @@ export class Arena {
       }
     }
     if (v.sprite) {
-      if (e.card === "dark-prince" || e.card === "guards") {
+      if (e.card === "dark-prince" || e.card === "guards" || e.card === "broken-cannon") {
         const source = troopSpriteId(e.card, e.shield);
         if (v.sprite.asset !== this.sprites.assets.get(source)) {
           const next = this.sprites.make(source);

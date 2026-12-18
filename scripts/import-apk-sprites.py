@@ -108,9 +108,12 @@ def animation(data, width, height, card, still=None, sequence=False, teams=None)
             points = [unpack("ffHH", vertices + (offset+i)*12) for i in order]
             shapes[key].append({"sheet": sheet, "xy": [[round(x, 5), round(y, 5)] for x, y, _, _ in points],
                                 "uv": [[round(u/65535, 7), round(v/65535, 7)] for _, _, u, v in points]})
-    records = {}
+    records, labels = {}, {}
     for record in vector(fields(roots[4])[0]):
         f = fields(record)
+        if teams and f[1] and strings[u32(f[1])] in teams:
+            labels[strings[u32(f[1])]] = {strings[u32(ptr(f[8])+8+i*8)]: i for i in range(u16(f[3]))
+                                            if u32(ptr(f[8])+8+i*8)}
         children = unpack(f"{u32(ptr(f[5]))}H", ptr(f[5]) + 4)
         cursor = u32(f[9]) if f[9] else 0
         timeline = []
@@ -160,7 +163,15 @@ def animation(data, width, height, card, still=None, sequence=False, teams=None)
     for key, (name, fps, timeline) in records.items():
         match = re.fullmatch(r"(?:healspirit|furnace_rework)_(red_)?(idle|run|attack|proyectile)1_([1-9])", name)
         length = len(timeline)
-        if teams:
+        start = 0
+        if teams and name in teams:
+            # Stationary exports use one timeline per side with labeled segments.
+            marks = labels[name]
+            start = marks.get("idle_start", 0)
+            length = 1 + marks.get("idle_stop", marks.get("idle_end", length - 1))
+            side = "blue" if name == teams[0] else "red"
+            clip = f"{side}-idle-1"
+        elif teams:
             action = re.fullmatch(r"(.+)_(idle|run|attack)1_([1-9])", name)
             if not action or action[1] not in teams:
                 continue
@@ -189,7 +200,7 @@ def animation(data, width, height, card, still=None, sequence=False, teams=None)
             continue
         sequence = []
         clips[clip] = {"source": name, "fps": fps, "frames": sequence}
-        for tick in range(length):
+        for tick in range(start, length):
             parts_in_frame = tuple(expand(key, tick))
             # The two one-shot effects end in empty hold frames. End their
             # lifetime at the last visible frame and avoid blank geometry.

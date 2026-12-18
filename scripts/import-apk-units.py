@@ -24,9 +24,7 @@ def extract(pack):
                 sections.setdefault(section.split("]")[0],section)
     tasks = []
     for card,profile in profiles["combat"].items():
-        if cards[card]["kind"]!="troop" or card=="phoenix-egg":
-            continue
-        section = sections.get("CHARACTER."+profile["source"],"")
+        section = sections.get("CHARACTER."+profile["source"]) or sections.get("BUILDING."+profile["source"],"")
         fields = dict(re.findall(r"^ *(\w+)='([^']*)'",section,re.M))
         file = fields.get("FileName")
         if not file or file not in pack.hashes:
@@ -40,7 +38,7 @@ def extract(pack):
         original=pack.read(file[:-3]+"_0.sctx")
         sheet,w,h=sc["texture"](original,8,compact=True)
         data=sc["animation"](metadata,w,h,card,teams=teams)
-        require(data["bounds"][3]>data["bounds"][1] and len(data["clips"])>=4,"Missing clips "+card)
+        require(data["bounds"][3]>data["bounds"][1] and all(side+"-idle-1" in data["clips"] or side+"-run-1" in data["clips"] for side in ("blue","red")),"Missing clips "+card)
         for frame in data["frames"]:
             for part in frame:
                 part["matrix"]=[round(n,5) for n in part["matrix"]]
