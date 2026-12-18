@@ -71,8 +71,10 @@ for (const [form, cards] of [["hero", heroes], ["evo", evolutions.cycles]]) {
   for (const id of Object.keys(cards))
     offlineMatchArt.add(new URL(`assets/ui/cards/portrait-${form}-${id}.webp`, gameUrl).href);
 }
-for (const chest of ["wooden", "silver", "star", "tower"])
+for (const chest of ["wooden", "silver", "star", "tower"]) {
   offlineMatchArt.add(new URL(`assets/chests/cycle-${chest}.png`, gameUrl).href);
+  offlineMatchArt.add(new URL(`assets/chests/open-${chest}.webp`, gameUrl).href);
+}
 const cardIds = Object.keys(
   JSON.parse(await readFile("public/assets/ui/cards/cards.json", "utf8"))
     .portraits,

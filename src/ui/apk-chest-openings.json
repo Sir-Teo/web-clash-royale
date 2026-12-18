@@ -1,0 +1,22 @@
+{
+  "star": {
+    "clip": "chest_open_star",
+    "fps": 30,
+    "frames": 60
+  },
+  "tower": {
+    "clip": "troop_chest_open_collection_win",
+    "fps": 60,
+    "frames": 125
+  },
+  "wooden": {
+    "clip": "chest_open_wooden",
+    "fps": 30,
+    "frames": 60
+  },
+  "silver": {
+    "clip": "chest_open_iron",
+    "fps": 30,
+    "frames": 60
+  }
+}

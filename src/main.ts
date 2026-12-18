@@ -1,6 +1,7 @@
 import { lessons, lessonOptions } from "./game/training";
 import {Draft,formats,type Format} from "./game/draft";
 import { HERO_COMBAT_RULES } from "./game/match-pacing";
+import { playChestOpening } from "./ui/chest-opening";
 import { upgradeStats, heroDetails } from "./ui/upgrade-stats";
 import {deckLevels} from "./game/battle-levels";
 import {heroes, isHero, type Hero} from "./game/heroes";
@@ -1648,6 +1649,7 @@ function claimChest(index: number, quote?: ChestQuote) {
     false,
     returnTarget,
   );
+  void playChestOpening(reward.type, $<HTMLImageElement>(".reward-chest"), reduceArenaMotion);
   $("#claim-done").onclick = closeModal;
 }
 

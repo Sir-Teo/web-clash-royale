@@ -66,7 +66,7 @@ process.stdout.write(await image.webp(options).toBuffer());
     return webp, *size
 
 
-def animation(data, width, height, card, still=None, sequence=False, teams=None):
+def animation(data, width, height, card, still=None, sequence=False, teams=None, omit_children=()):
     # This split uses size-prefixed FlatBuffers and a single matrix bank.
     buf = decompress(data)
 
@@ -107,7 +107,7 @@ def animation(data, width, height, card, still=None, sequence=False, teams=None)
         for index in range(u32(ptr(f[1]))):
             bank_id, sheet, count, offset = unpack("4I", ptr(f[1]) + 4 + 16*index)
             require(bank_id == 0, "Unexpected sheet layout")
-            if not isinstance(still, set):
+            if not isinstance(still, set) and sequence != "multisheet":
                 sheet = 0  # Existing single-atlas importers.
             # Native strips become convex perimeters for the renderer's triangle fan.
             order = [*range(0, count, 2), *reversed(range(1, count, 2))]
@@ -138,7 +138,7 @@ def animation(data, width, height, card, still=None, sequence=False, teams=None)
         e, f, g, h, x, y = inner
         return (a*e+c*f, b*e+d*f, a*g+c*h, b*g+d*h, a*x+c*y+tx, b*x+d*y+ty)
 
-    def expand(key, tick, parent=None):
+    def expand(key, tick, parent=None, tint=None):
         # Flatten nested timelines once at import, including the projectile's
         # separate fire and glow tracks. All nested tracks here share 30 fps.
         timeline = records[key][2]
@@ -146,11 +146,25 @@ def animation(data, width, height, card, still=None, sequence=False, teams=None)
             matrix = unpack("6f", matrices + 24*m) if m != 65535 else (1, 0, 0, 1, 0, 0)
             if parent:
                 matrix = transform(parent, matrix)
+            color = unpack("7B", colors + 7*c) if c != 65535 else (0, 0, 0, 255, 255, 255, 255)
+            if tint:
+                color = tuple(tint[i] + color[i]*tint[i+4]/255 for i in range(3)) + tuple(
+                    tint[i]*color[i]/255 for i in range(3,7))
+            if sequence == "multisheet" and not color[3]:
+                continue
             if child in records:
                 require(still or teams or (c == 65535 and parent is None), "Unexpected nested clip")
-                yield from expand(child, tick, matrix)
+                if sequence == "multisheet":
+                    if parent is None and child in omit_children:
+                        continue
+                    # Nested flashes start when the layer enters the timeline.
+                    first = tick % len(timeline)
+                    while first and any(k == child for k, _, _ in timeline[first-1]):
+                        first -= 1
+                    yield from expand(child, min(tick-first,len(records[child][2])-1), matrix, color)
+                else:
+                    yield from expand(child, tick, matrix)
             else:
-                color = unpack("7B", colors + 7*c) if c != 65535 else (0, 0, 0, 255, 255, 255, 255)
                 if (still or teams) and child not in shapes:  # text and layout spacers have no texture
                     continue
                 require(child in shapes, "Missing child shape")

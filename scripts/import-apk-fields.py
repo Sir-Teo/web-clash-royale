@@ -73,7 +73,7 @@ def render(pack, file, name, objects):
     return rasterize(pack, sources, parts, True)
 
 
-def rasterize(pack, sources, parts, field=False):
+def rasterize(pack, sources, parts, field=False, frames=None, zoom=1):
     # Stack sheets vertically and remap UVs into the combined buffer.
     sheets = []
     for library,index in sources:
@@ -95,13 +95,16 @@ def rasterize(pack, sources, parts, field=False):
             pixels[dst:dst+w*4] = rgba[line*w*4:(line+1)*w*4]
         y += h
     pixels[::4], pixels[2::4] = pixels[2::4], pixels[::4]
-    layers = []
-    for shape, matrix, color in parts:
-        index = shape["sheet"]
-        w,h,_ = sheets[index]
-        uv = [[u*w/width,(v*h+offsets[index])/height] for u,v in shape["uv"]]
-        layers.append((dict(shape, uv=uv), matrix, color))
-    meta = json.dumps([width,height,layers,None,field]).encode()
+    def layers(parts):
+        result = []
+        for shape, matrix, color in parts:
+            index = shape["sheet"]
+            w,h,_ = sheets[index]
+            uv = [[u*w/width,(v*h+offsets[index])/height] for u,v in shape["uv"]]
+            result.append((dict(shape, uv=uv), matrix, color))
+        return result
+    sequence = [layers(frame) for frame in frames] if frames else None
+    meta = json.dumps([width,height,layers(parts),sequence,field,zoom]).encode()
     return subprocess.run(["node","scripts/render-apk-icon.mjs"], cwd=ROOT,
                           input=meta+b"\n"+pixels, stdout=subprocess.PIPE, check=True).stdout
 

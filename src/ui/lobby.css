@@ -965,7 +965,14 @@ body:not(.in-battle) .next-arena > svg {
     grid-column: 1 / -1;
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop:has(.chest-reward), .reward-chest {
+    animation: none;
+  }
+}
 body:not(.in-battle) .modal:has(> .chest-reward) {
+  /* Keep the gradient texture independent of the rotated dialog height. */
+  background: #192f52 linear-gradient(#284e84, #192f52) top / 100% 230px no-repeat;
   transform: translateZ(0);
   border-radius: 12px;
 }

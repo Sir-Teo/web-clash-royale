@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import sharp from "sharp";
 const bytes = readFileSync(0);
 const split = bytes.indexOf(10);
-const [w, h, parts, frames, field] = JSON.parse(bytes.subarray(0, split));
+const [w, h, parts, frames, field, zoom = 1] = JSON.parse(bytes.subarray(0, split));
 const texture = bytes.subarray(split + 1);
 if (texture.length !== w * h * 4) throw Error("Invalid icon atlas");
 const banner = field === "banner";
@@ -24,7 +24,7 @@ const xs = all.map((p) => p[0]),
   ys = all.map((p) => p[1]);
 const width = Math.max(...xs) - Math.min(...xs),
   height = Math.max(...ys) - Math.min(...ys);
-const scale = field ? 2 : (side - 8) / Math.max(width, height);
+const scale = field ? 2 : zoom * (side - 8) / Math.max(width, height);
 const left = field
     ? side / 2
     : (side - width * scale) / 2 - Math.min(...xs) * scale,

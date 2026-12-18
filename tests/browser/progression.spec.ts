@@ -419,7 +419,12 @@ test("Crown Chest speed-up quotes, cancels and collects for the displayed gems",
   await page.locator("#wait-chest").click();
   await expect(timer).toBeFocused();
   await timer.click();
+  await page.emulateMedia({reducedMotion:"no-preference"});
   await page.getByRole("button",{name:"Open now · 6 gems"}).click();
+  await expect(page.locator(".chest-opening")).toBeVisible();
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await expect(page.locator(".chest-opening")).toHaveCount(0);
+  await expect(page.locator(".reward-chest")).toBeVisible();
   await expect(page.locator("#claim-done")).toBeVisible();
   await page.reload();
   await expect(page.locator("[data-chest]")).toHaveCount(0);
