@@ -43,6 +43,9 @@ def extract(pack):
     predefined = groups("predefined_decks")
     classic = {key[14:]:spells(rows) for key,rows in predefined.items()
                if key.startswith("Blind_Classic_") and len(set(spells(rows)))==len(spells(rows))==8}
+    friendly = [r["PredefinedDecks"].removeprefix("Blind_Classic_") for r in modes["ClassicDecks_Friendly"]]
+    require(len(set(friendly))==len(friendly)==9 and all(key in classic for key in friendly),
+            "Unexpected Classic Decks rotation")
     texts = {row["Name"]:row["EN"] for row in read("csv_client/texts.csv")}
     descriptions = {key:texts[modes[name][0]["DescriptionTID"]] for key,name in
                     (("draft","DraftMode"), ("picks","PickMode"), ("classic","ClassicDecks_Friendly"))}
@@ -53,7 +56,7 @@ def extract(pack):
             "Unexpected draft definitions")
     require(all(len(pool)>=quotas.get(key,2) for key,pool in pools.items()),"Insufficient choices")
     return {"src/game/apk-drafts.json":json.dumps(dict(required=required,optional=optional,quotas=quotas,
-            pools=pools,classic=classic,classicNames=names,descriptions=descriptions),indent=2)+"\n"}
+            pools=pools,classic=classic,classicNames=names,friendly=friendly,descriptions=descriptions),indent=2)+"\n"}
 
 
 if __name__ == "__main__":

@@ -5148,6 +5148,20 @@ network.onMessage = (message) => {
     emotes.show(message.team === network.team ? "blue" : "red", message.phrase);
 };
 
+function draftFormatsHTML() {
+  return `<div class="draft-formats" role="group" aria-label="Draft practice">${(Object.keys(formats) as Format[]).map(id=>`<button class="secondary-button" data-format="${id}" aria-haspopup="dialog" aria-description="${esc(draftDescriptions[id])}">${modeIcon(draftIcons[id])}<span>${formats[id]}</span></button>`).join("")}</div>`;
+}
+
+function bindDraftFormats(fromModes: boolean) {
+  for (const id of Object.keys(formats) as Format[]) {
+    const button = $(`[data-format="${id}"]`);
+    button.onclick = () => showDraft(
+      id, returnToModal(button), fromModes ? "Back to modes" : "Back to practice",
+      { mode: fromModes ? "classic" : practiceMode, classicPool: fromModes ? "friendly" : "all" },
+    );
+  }
+}
+
 function showModes() {
   if (screen !== "lobby") return;
   const choices = [
@@ -5192,11 +5206,12 @@ function showModes() {
       "Fixed decks. No rewards.",
       icon("calendar-days"),
       'aria-labelledby="choose-daily-practice-title" aria-haspopup="dialog"',
-    )}</div>`,
+    )}</div><div class="mode-drafts"><h3>Draft practice</h3>${draftFormatsHTML()}</div>`,
     "modes",
     false,
     $(".mode-select"),
   );
+  bindDraftFormats(true);
   const practice = $("#choose-practice-opponent");
   practice.onclick = () => {
     practiceSetupBack = {
@@ -5392,8 +5407,12 @@ function classicTitle(format: Format | undefined, deck: readonly CardId[]) {
   return name ? `<strong class="classic-deck-name">${esc(name)}</strong>` : "";
 }
 
-function showDraft(format: Format, back: () => void, backLabel = "Back to practice", previous?: PracticeOpponent) {
-  const mode = previous?.mode ?? practiceMode;
+function showDraft(
+  format: Format,
+  back: () => void,
+  backLabel: string,
+  {mode, playerDeck, classicPool}: Pick<PracticeOpponent, "mode" | "playerDeck" | "classicPool">,
+) {
   const pair = format === "draft";
   const title = modeTitles[draftIcons[format]];
   let draft: Draft;
@@ -5505,11 +5524,11 @@ function showDraft(format: Format, back: () => void, backLabel = "Back to practi
   function deal() {
     if (inspecting) setInspection(false);
     const seed = Math.floor(Math.random() * 2147483646) + 1;
-    const lastDeck = draft?.player ?? previous?.playerDeck;
-    draft = new Draft(format, seed);
+    const lastDeck = draft?.player ?? playerDeck;
+    draft = new Draft(format, seed, classicPool);
     // Adjacent Classic seeds choose different player decks, even at wraparound.
     if (format === "classic" && lastDeck && draft.player.every((id, i) => id === lastDeck[i]))
-      draft = new Draft(format, seed + 1);
+      draft = new Draft(format, seed + 1, classicPool);
     poolScroll = 0;
     showDecks(false);
     update(true);
@@ -5535,7 +5554,7 @@ function showDraft(format: Format, back: () => void, backLabel = "Back to practi
   start.onclick = () => {
     if (draft.complete) startBattle(false, {
       name: formats[format] + " AI", style: formats[format], mode,
-      deck: draft.rival, playerDeck: draft.player, format,
+      deck: draft.rival, playerDeck: draft.player, format, classicPool,
     });
   };
   $("#draft-back").onclick = back;
@@ -5604,7 +5623,7 @@ function showPracticeOpponents() {
     </div>
     <div class="practice-setup-options">${practiceOptionsHTML()}</div>
     <button class="secondary-button" id="practice-lessons">Guided Training Camp</button>
-    <div class="draft-formats">${(Object.keys(formats) as Format[]).map(id=>`<button class="secondary-button" data-format="${id}" aria-haspopup="dialog">${modeIcon(draftIcons[id])}<span>${formats[id]}</span></button>`).join("")}</div>
+    ${draftFormatsHTML()}
     <p id="practice-search-help">Search names, play styles or cards. Multiple words narrow the decks.</p>
     <div class="practice-record" id="practice-record" role="status" aria-live="polite" aria-atomic="true"><p></p><small>From your current battle log.</small></div>
     <button class="secondary-button practice-review" id="review-practice" aria-describedby="practice-record" hidden>${icon("play")} Review latest practice</button>
@@ -5615,10 +5634,7 @@ function showPracticeOpponents() {
     "practice-opponents",
     true,
   );
-  for (const id of Object.keys(formats) as Format[]) {
-    const button = $(`[data-format="${id}"]`);
-    button.onclick = () => showDraft(id, returnToModal(button));
-  }
+  bindDraftFormats(false);
   $("#practice-lessons").onclick = () => showLessons("", true);
   const recordSummary = $("#practice-record");
   const review = $<HTMLButtonElement>("#review-practice");

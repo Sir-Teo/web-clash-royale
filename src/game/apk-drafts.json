@@ -695,6 +695,17 @@
     "Champ_MONK_GG": "Sparky Monk",
     "Champ_MONK_EDRAG": "Monkin' Time"
   },
+  "friendly": [
+    "Golem",
+    "GoblinGiant",
+    "RoyalHogs",
+    "LavaLoon",
+    "Pekka",
+    "MegaKnight",
+    "RGFishHunter",
+    "LogBait",
+    "EgiantDrill"
+  ],
   "descriptions": {
     "draft": "Choose 4 cards and receive 4 from your opponent!",
     "picks": "Take turns picking from a limited pool of cards to draft your 8-card deck",

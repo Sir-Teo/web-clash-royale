@@ -1348,3 +1348,43 @@ body:not(.in-battle) .modal:has(> .chest-reward) {
 @media (min-width: 550px) {
   .draft-formats .secondary-button { flex-direction: row; }
 }
+
+.mode-drafts h3 { color: #ffdc80; font-size: 13px; margin: 12px 0 6px; }
+.mode-drafts .draft-formats { margin: 0; gap: 6px; }
+.mode-drafts .secondary-button {
+  font-size: 12px;
+  padding: 5px 2px;
+  background: #173868;
+  border: 1px solid #5487bc;
+}
+.mode-drafts .mode-art { width: 32px; height: 32px; }
+@media (min-height: 741px) and (max-height: 840px) {
+  .mode-list { gap: 5px; }
+  .mode-option { min-height: 57px; padding-block: 5px; }
+}
+@media (max-height: 500px) {
+  .mode-drafts h3 { display: none; }
+  .mode-drafts { margin-top: 6px; }
+  .mode-drafts .secondary-button { flex-direction: row; padding: 2px; }
+  .mode-drafts .mode-art { width: 22px; height: 22px; }
+}
+@media (max-height: 370px) {
+  #modal-root .modal[data-view="modes"] { display: grid; grid-template-columns: minmax(0,1fr) 44px; gap: 6px; padding-top: 8px; }
+  [data-view="modes"] .mode-list { grid-column: 1 / -1; grid-row: 2; }
+  #modal-root [data-view="modes"] .modal-heading { grid-column: 2; padding: 0; margin: 0; }
+  [data-view="modes"] .modal-heading::before { display: none; }
+  [data-view="modes"] .modal-heading > div { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .mode-drafts { grid-column: 1; grid-row: 1; margin: 0; }
+}
+@media (max-height: 500px) and (max-width: 420px) {
+  .mode-drafts .mode-art { display: none; }
+}
+@media (min-height: 401px) and (max-height: 440px) {
+  .mode-option { padding-block: 3px; row-gap: 2px; }
+  .mode-option-copy { line-height: 1.12; }
+}
+@media (max-width: 360px) and (min-height: 741px) {
+  #modal-root .modal[data-view="modes"] { padding-inline: 12px; }
+  [data-view="modes"] .mode-option { padding-inline: 7px; column-gap: 6px; }
+  [data-view="modes"] #modal-title { font-size: 19px; }
+}

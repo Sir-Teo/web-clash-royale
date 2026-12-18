@@ -42,7 +42,7 @@ test.beforeEach(async ({ page }) => {
   await page.evaluate(() => document.fonts.ready);
 });
 
-test("all eight battle options fit with readable copy and full tap targets", async ({
+test("all battle options and draft shortcuts fit with readable copy and full tap targets", async ({
   page,
 }, info) => {
   await opener(page).focus();
@@ -52,6 +52,9 @@ test("all eight battle options fit with readable copy and full tap targets", asy
     short,
     { width: 360, height: 360 },
     portrait,
+    { width: 320, height: 401 },
+    { width: 320, height: 741 },
+    { width: 320, height: 841 },
     { width: 568, height: 320 },
     landscape,
     { width: 844, height: 300 },
@@ -86,6 +89,7 @@ test("all eight battle options fit with readable copy and full tap targets", asy
           panel.scrollTop,
         ],
         close: button(panel.querySelector(".close-modal")!),
+        drafts: [...panel.querySelectorAll("[data-format]")].map(button),
         opener: {
           target: Math.min(modeBox.width, modeBox.height),
           label: parseFloat(getComputedStyle(modeButton).fontSize),
@@ -131,6 +135,11 @@ test("all eight battle options fit with readable copy and full tap targets", asy
     expect.soft(layout.close.target, label).toBeGreaterThanOrEqual(44);
     expect.soft(layout.close.clearance, label).toBeGreaterThanOrEqual(8);
     expect(layout.entries).toHaveLength(8);
+    expect(layout.drafts).toHaveLength(3);
+    for (const entry of layout.drafts) {
+      expect.soft(entry.target, label).toBeGreaterThanOrEqual(44);
+      expect.soft(entry.clearance, label).toBeGreaterThanOrEqual(8);
+    }
     for (const [index, entry] of layout.entries.entries()) {
       const choice = `${label}, choice ${index + 1}`;
       expect.soft(entry.target, choice).toBeGreaterThanOrEqual(44);
@@ -260,4 +269,31 @@ test("mode badges follow the selected pace and compact titles expand on rotation
   await opener(page).click();
   await resize(page, short);
   await expect(page.locator('[data-mode="triple"]')).toHaveAccessibleName("Triple elixir");
+});
+
+test("draft shortcuts preserve the selected battle and restore focus after rotation", async ({page}, info) => {
+  const before = await saved(page);
+  await opener(page).click();
+  await page.locator('[data-mode="double"]').click();
+  await opener(page).click();
+  for (const [id,title] of [
+    ["draft","Draft Battle"], ["picks","Mega Draft Challenge"], ["classic","Classic Decks Battle"],
+  ]) {
+    const button = page.locator(`[data-format="${id}"]`);
+    await resize(page, short);
+    if (info.project.use.hasTouch) await button.tap();
+    else await button.press("Enter");
+    await expect(dialog(page)).toHaveAccessibleName(title);
+    await expect(page.locator("#draft-back")).toHaveText("Back to modes");
+    await resize(page, portrait);
+    if (id === "picks") await page.keyboard.press("Escape");
+    else await page.locator("#draft-back").click();
+    await expect(button).toBeFocused();
+    await expect(button).toBeInViewport({ratio:1});
+    await expect(page.locator("[data-mode=double]")).toHaveAttribute("aria-current","true");
+  }
+  expect(await saved(page)).toBe(before);
+  await page.locator("[data-format=classic]").click();
+  await page.locator("#start-draft").click();
+  await expect(page.locator(".competitor.enemy div > span")).toHaveText("Classic decks · Classic 1v1 · Practice AI");
 });

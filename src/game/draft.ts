@@ -11,6 +11,7 @@ export const formats = {
 export const draftDescriptions = data.descriptions;
 export const classicDecks = Object.values(data.classic) as CardId[][];
 
+const friendlyDecks = data.friendly.map(key => data.classic[key as keyof typeof data.classic] as CardId[]);
 const classicNames = new Map(
   Object.entries(data.classic).map(([key, deck]) => [
     deck.join(","), data.classicNames[key as keyof typeof data.classicNames],
@@ -73,18 +74,20 @@ export class Draft {
   constructor(
     readonly format: Format,
     seed: number,
+    classicPool: "friendly" | "all" = "all",
   ) {
     this.pool = format === "classic" ? [] : draftPool(format, seed);
     if (format === "classic") {
-      const first = seed % classicDecks.length;
+      const decks = classicPool === "friendly" ? friendlyDecks : classicDecks;
+      const first = seed % decks.length;
       const second =
         (first +
           1 +
-          (Math.floor(seed / classicDecks.length) %
-            (classicDecks.length - 1))) %
-        classicDecks.length;
-      this.player.push(...classicDecks[first]);
-      this.rival.push(...classicDecks[second]);
+          (Math.floor(seed / decks.length) %
+            (decks.length - 1))) %
+        decks.length;
+      this.player.push(...decks[first]);
+      this.rival.push(...decks[second]);
     }
   }
   get complete() {

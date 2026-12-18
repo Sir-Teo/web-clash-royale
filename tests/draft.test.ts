@@ -45,3 +45,21 @@ it("deals the APK PickMode pool, including the updated spells and anti-air cards
     expect(cards).toContain(id);
   expect(cards).not.toContain("elixir-collector");
 });
+
+it("deals each ordered matchup from the nine friendly Classic decks", () => {
+  const matchups = new Set<string>();
+  const titles = new Set<string>();
+  for (let seed = 1; seed <= 72; seed++) {
+    const d = new Draft("classic", seed, "friendly");
+    const player = classicDeckName(d.player)!;
+    const rival = classicDeckName(d.rival)!;
+    expect(player).not.toBe(rival);
+    titles.add(player);
+    matchups.add(player + "/" + rival);
+  }
+  expect(matchups.size).toBe(72);
+  expect(titles).toEqual(new Set([
+    "Golem Beatdown", "Spark the Goblin", "Pigs on Parade", "LavaLoon",
+    "P.E.K.K.A Ram", "Mega Goblins", "Royal Giant Fisher", "Spell Bait", "Electro Giant Drill",
+  ]));
+});
