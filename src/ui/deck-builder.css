@@ -456,8 +456,6 @@ body:not(.in-battle) .modal[data-view="deck"] {
 
 /* Keep the header and actions pinned to the same scroll owner in both layouts. */
 .card-sheet > * { min-width: 0; }
-.card-sheet .detail-art { aspect-ratio: 142 / 177; }
-.card-sheet .detail-art > img { height: 100%; object-fit: contain; }
 .card-sheet .stat-grid > div { overflow-wrap: anywhere; }
 .card-sheet .card-trial-action { margin: 10px 0; }
 .card-sheet .form-preview { scroll-margin-block: 4px; }

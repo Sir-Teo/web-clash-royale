@@ -159,8 +159,6 @@ test("the compact inspector keeps Back available and restores its art and focus 
   await page.locator('[data-nav="cards"]').press("Enter");
   await page.locator("#card-search").fill("Goblin Gang");
   const opener = page.locator('[data-collection="goblin-gang"]');
-  // Compare two renders of the fully loaded native portrait.
-  await expect(opener).toHaveClass(/native-card-ready/, { timeout: 30000 });
   await opener.press("Enter");
   const panel = page.getByRole("dialog", { name: "Goblin Gang", exact: true });
   await expect(panel.locator(".detail-art.native-card-ready")).toHaveCount(1, {

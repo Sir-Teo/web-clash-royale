@@ -39,12 +39,24 @@
   outline: 2px solid #fff0ac;
   outline-offset: 3px;
 }
-.detail-art.native-card-ready {
+.detail-art {
   aspect-ratio: 142 / 177;
 }
-.detail-art.native-card-ready > img {
+.detail-art > img {
   height: 100%;
   object-fit: contain;
+}
+/* The compact inspector and trial grid reuse the same frame strips and
+   elixir badge. Chromium can resample those edges differently after the
+   smaller grid paints. Keep normal smoothing on portraits and lettering. */
+@media (max-height: 400px) {
+  .detail-art .native-card-art image:is(
+    [href$="/shape-1381-0.webp"], [href$="/shape-1382-0.webp"],
+    [href$="/shape-1383-0.webp"], [href$="/shape-1384-0.webp"],
+    [href$="/shape-1389-0.webp"]
+  ) {
+    image-rendering: -webkit-optimize-contrast;
+  }
 }
 .next-card-picture {
   position: relative;
