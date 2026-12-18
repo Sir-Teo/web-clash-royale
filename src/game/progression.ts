@@ -89,7 +89,7 @@ export const chestName = (chest: Chest) =>
   typeof chest === "string" ? chest : labels[source(chest.index)];
 export type ChestName = ReturnType<typeof chestName>;
 export const chestArt = (name: ChestName) =>
-  name === "star" ? "magical" : name === "tower" ? "gold" : name;
+  name === "magical" || name === "gold" ? name : "cycle-" + name;
 
 export function chestGold(slot: Chest) {
   // Preserve the amount promised by saves created before the package migration.

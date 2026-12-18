@@ -1032,6 +1032,7 @@ body:not(.in-battle) .modal:has(> .chest-reward) {
 .player-card.has-banner > svg { display: none; }
 
 .lesson { background: #122e50; border-radius: 10px; padding: 10px; }
+.lesson h3 { display: flex; align-items: center; gap: 6px; }
 .lesson-sequence { display: flex; align-items: center; gap: 4px; }
 .lesson-sequence img { width: min(14%, 42px); }
 .lesson-sequence button { flex: 1; min-width: 0; }

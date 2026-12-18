@@ -70,6 +70,10 @@ def render(pack, file, name, objects):
         for shape,(a,b,c,d,tx,ty),color in exports.get(clip, []):
             parts.append((shape,(a,b,c,d,tx+(x-9)*30,ty+y*24),color))
     require(parts, "Empty field "+name)
+    return rasterize(pack, sources, parts, True)
+
+
+def rasterize(pack, sources, parts, field=False):
     # Stack sheets vertically and remap UVs into the combined buffer.
     sheets = []
     for library,index in sources:
@@ -97,7 +101,7 @@ def render(pack, file, name, objects):
         w,h,_ = sheets[index]
         uv = [[u*w/width,(v*h+offsets[index])/height] for u,v in shape["uv"]]
         layers.append((dict(shape, uv=uv), matrix, color))
-    meta = json.dumps([width,height,layers,None,True]).encode()
+    meta = json.dumps([width,height,layers,None,field]).encode()
     return subprocess.run(["node","scripts/render-apk-icon.mjs"], cwd=ROOT,
                           input=meta+b"\n"+pixels, stdout=subprocess.PIPE, check=True).stdout
 

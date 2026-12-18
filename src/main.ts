@@ -932,7 +932,7 @@ function showLessons(receipt = "", fromPractice = false) {
       const done = i < chests.length;
       const locked = i > chests.length;
       return `<section class="lesson">
-        <h3>${i+1} · ${names[i]}</h3>
+        <h3><img width="32" height="32" alt="" src="${import.meta.env.BASE_URL}assets/chests/${chestArt(stage.reward.seconds === 1 ? "wooden" : "silver")}.png"> ${i+1} · ${names[i]}</h3>
         <div class="lesson-sequence">${stage.prompts.map(p=>`<img src="${cardArt(p.card)}" alt="${esc(CARD_MAP[p.card].name)}">`).join("")}
         <button data-lesson="${i+1}" class="${done || locked ? "secondary" : "primary"}-button" ${locked?"disabled":""}>${done?"Replay lesson":locked?"Locked":"Battle"}</button></div>
         ${done && chests[i] ? `<button class="secondary-button" data-lesson-chest="${i+1}"></button>` :
@@ -1375,7 +1375,7 @@ function refreshProfile() {
       const type = profile.chests[i] && chestName(profile.chests[i]);
       return type
         ? `<button class="chest-slot filled ${type}" data-chest="${i}" aria-label="Open ${type} chest"><img src="${import.meta.env.BASE_URL}assets/chests/${chestArt(type)}.png" alt=""/><span>Open chest</span><b>${type}</b></button>`
-        : `<div class="chest-slot empty">${i === 0 ? `<img src="${import.meta.env.BASE_URL}assets/chests/wooden.png" alt=""/>` : icon("plus")}<b>${i === 0 ? "Win a battle" : "Empty slot"}</b></div>`;
+        : `<div class="chest-slot empty">${i === 0 ? `<img src="${import.meta.env.BASE_URL}assets/chests/cycle-wooden.png" alt=""/>` : icon("plus")}<b>${i === 0 ? "Win a battle" : "Empty slot"}</b></div>`;
     }).join("");
     slots
       .querySelectorAll<HTMLButtonElement>("[data-chest]")

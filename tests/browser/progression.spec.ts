@@ -376,6 +376,7 @@ test("Star chest unlock persists before the reward is collected", async ({
   await page.goto("/");
   await page.getByRole("button", { name: /Unlock star chest/ }).click();
   const timer = page.getByRole("button", { name: /Star chest ready in/ });
+  await expect(timer.locator("img")).toHaveAttribute("src", /cycle-star.png$/);
   await expect(timer).toBeVisible();
   await page.reload();
   await expect(timer).toBeVisible();
