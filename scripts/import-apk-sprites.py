@@ -66,7 +66,7 @@ process.stdout.write(await image.webp(options).toBuffer());
     return webp, *size
 
 
-def animation(data, width, height, card, still=None, sequence=False, teams=None, omit_children=()):
+def animation(data, width, height, card, still=None, sequence=False, teams=None, omit_children=(), still_frames=None):
     # This split uses size-prefixed FlatBuffers and a single matrix bank.
     buf = decompress(data)
 
@@ -191,10 +191,16 @@ def animation(data, width, height, card, still=None, sequence=False, teams=None,
         exports = {name:key for key, (name, _, _) in records.items() if name}
         if isinstance(still, set):
             exports.update(nested)
-            return {name: [(shape, matrix, color)
-                           for child, matrix, color in expand(exports[name], 0)
-                           for shape in shapes[child]]
-                    for name in sorted(still) if name in exports}
+            def sample_still(name, tick):
+                key = exports[name]
+                require(0 <= tick < len(records[key][2]), "Missing frame for " + name)
+                return [(shape, matrix, color)
+                        for child, matrix, color in expand(key, tick)
+                        for shape in shapes[child]]
+            result = {name: sample_still(name, 0) for name in sorted(still) if name in exports}
+            for alias, (name, tick) in (still_frames or {}).items():
+                result[alias] = sample_still(name, tick)
+            return result
         key = exports[still]
         def sample(tick):
             return [(shape, matrix, color) for child, matrix, color in expand(key, tick)

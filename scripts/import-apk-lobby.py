@@ -8,6 +8,9 @@ from lib.apk import ROOT, require, run
 fields = runpy.run_path(str(ROOT / "scripts/import-apk-fields.py"))
 library = "sc/ui.sc"
 clips = {
+    "audio-on": "popup_audio_settings/sound_button_on",
+    "audio-off": "popup_audio_settings/sound_button_on",
+    "volume-thumb": "popup_audio_settings/volume_music",
     "close": "popup_card_hero_form_info/button_close",
     "shop": "icon_menu_shop",
     "cards": "icon_menu_cards",
@@ -51,10 +54,15 @@ def extract(pack):
         art["mode-" + key] = row["Icon"] or icon
         titles[key] = labels[row["TID"] or tid]
     files["src/ui/apk-mode-titles.json"] = json.dumps(titles, indent=2) + "\n"
-    frames = fields["sc"]["animation"](pack.read(library), 0, 0, None, still=set(art.values()) | {"troop_evo_cycle_diamond"})
+    frames = fields["sc"]["animation"](pack.read(library), 0, 0, None, still=set(art.values()) | {"troop_evo_cycle_diamond"},
+        still_frames={"audio-off": (clips["audio-off"], 1)})
     for key, clip in art.items():
-        layers = frames.get(clip)
+        layers = frames.get(key if key == "audio-off" else clip)
         require(layers, "Missing lobby icon " + clip)
+        if key == "volume-thumb":
+            # The two mirrored halves move together over the 100-frame track.
+            require(len(layers) == 24, "Unexpected volume slider layers")
+            layers = layers[-2:]
         if clip == "card_item_evolution_cycle":
             # The clip stacks alternative strips. The last two each have
             # two frame layers followed by the empty sockets, left to right.
@@ -91,6 +99,8 @@ def extract(pack):
         require(path not in files or files[path] == data, "Distinct art for " + key)
         files[path] = data
         index[key] = dict(library=library, clip=clip, sheets=sheets, sha256=sha256(data).hexdigest())
+        if key == "audio-off":
+            index[key]["frame"] = 1
         if key=="cycle-1-2":
             index[key]["fill"] = "troop_evo_cycle_diamond"
         if asset != key:
