@@ -1,5 +1,6 @@
 import { beforeEach, it, expect, vi } from "vitest";
 import { Battle } from "../src/game/engine";
+import { stageCard } from "./fixtures/hand";
 import { CARDS } from "../src/game/cards";
 import {
   inventory, shopOffers,
@@ -91,15 +92,21 @@ it("keeps surplus gold in the bank and pays each ranked win mastery once", () =>
   openChest(p, 0);
   expect(inventory(p).bank).toBe(150);
   const b = new Battle({ ai: false, seed: 7 });
+  b.players.blue.elixir = 10;
+  for (let i = 0; i < 2; i++)
+    expect(b.play("blue", stageCard(b, "blue", "knight"), 4, 20).ok).toBe(true);
+  expect(b.play("red", stageCard(b, "red", "archers"), 4, 10).ok).toBe(true);
   b.finish("blue", "Victory");
   for (let i = 0; i < 3; i++) recordBattle(p, b, { practice: true });
   expect(inventory(p).wins).toEqual({});
-  for (let i = 0; i < 4; i++) recordBattle(p, b);
-  expect(inventory(p).bank).toBe(150 + 8000 + 400);
+  const payouts = Array.from({length:4}, () => recordBattle(p, b).masteryGold ?? 0);
+  expect(payouts).toEqual([0, 0, 1000, 0]);
+  expect(inventory(p).wins).toEqual({knight:3});
+  expect(inventory(p).bank).toBe(150 + 1000 + 400);
   p.gold -= 200;
   saveProfile(p);
   expect(updateInventory(p, { type: "bank" })).toBeTruthy();
-  expect(inventory(p).bank).toBe(8350);
+  expect(inventory(p).bank).toBe(1350);
   expect(p.gold).toBe(goldCap);
 });
 it("awards reproducible cards or tower copies in every cycle slot", () => {

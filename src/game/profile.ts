@@ -483,7 +483,7 @@ export function recordBattle(
     matchId?: string;
     replay?: Replay;
   },
-): { trophies: number; gold: number; chest: ChestName | null; lessonChest?: number } {
+): { trophies: number; gold: number; chest: ChestName | null; lessonChest?: number; masteryGold?: number } {
   if (
     !b.winner ||
     (options?.matchId && p.history.some((r) => r.matchId === options.matchId))
@@ -497,10 +497,15 @@ export function recordBattle(
   const trophies = result.trophies;
   const earnedArena = arenaAt(p.trophies);
   const gold = rewardGold(p, result.gold);
-  if(ranked && b.mastery)settleMastery(p,b.deck,b.mastery);
+  const bankBeforeMastery = p.inventory?.bank ?? 0;
+  if (ranked && b.mastery) settleMastery(p, b.deck, b.mastery);
+  if (win && ranked) {
+    const played = b.actions.filter(a => a.team === "blue" && !a.ability).map(a => a.card);
+    masteryWins(p, played);
+  }
+  const masteryGold = (p.inventory?.bank ?? 0) - bankBeforeMastery;
   const lessonChest = win && b.lesson && !options?.friendly && !options?.practice
     ? finishLesson(p, b.lesson) : undefined;
-  if (win && ranked) masteryWins(p, b.deck);
   p.trophies += trophies;
   p.best = Math.max(p.best, p.trophies, p.trophies - trophies);
   p.battles++;
@@ -538,7 +543,7 @@ export function recordBattle(
   if (p.history.length > historyCapacity(p))
     p.history.length = historyCapacity(p);
   saveProfile(p);
-  return { trophies, gold, chest, ...(lessonChest && { lessonChest }) };
+  return { trophies, gold, chest, ...(lessonChest && { lessonChest }), ...(masteryGold && { masteryGold }) };
 }
 function refreshProgress(p: Profile) {
   const saved = readProfileUpdate(p);
@@ -554,7 +559,7 @@ export function saveBattleResult(
   p: Profile,
   b: Battle,
   options?: Parameters<typeof recordBattle>[2],
-) {
+): ReturnType<typeof recordBattle> {
   if (!b.winner) return { trophies: 0, gold: 0, chest: null };
   const playerName = options?.playerName ?? p.name;
   refreshProgress(p);

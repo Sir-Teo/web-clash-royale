@@ -41,6 +41,10 @@ async function result(page: Page, victory = false) {
           sound: false,
           music: false,
           wins: victory ? 7 : 0,
+          inventory: victory ? {
+            wins: { knight:2, archers:2, giant:2, musketeer:2, "mini-pekka":2, fireball:2, arrows:2, goblins:2 },
+            levels:{}, copies:{}, tower:{}, claimed:[], wild:{}, shards:{}, bank:0, prestige:0, gems:0,
+          } : undefined,
           trophies: victory ? 60 : 0,
           best: victory ? 60 : 0,
         }),
@@ -74,6 +78,8 @@ async function result(page: Page, victory = false) {
       Battle.prototype.step = function (this: InstanceType<typeof Battle>) {
         step.call(this);
         Battle.prototype.step = step;
+        this.players.blue.elixir = 10;
+        this.play("blue", 0, 4, 21);
         this.players.blue.crowns = 3;
         this.finish("blue", "King Tower destroyed");
       };
@@ -125,6 +131,7 @@ test("ranked victory fits all three rewards and result actions on compact phones
   await page.setViewportSize({ width: 320, height: 568 });
   await result(page, true);
   const dialog = page.getByRole("dialog", { name: "Victory is yours!" });
+  await expect(dialog.locator(".mastery-payout")).toHaveText("Card Mastery · +1,000 gold banked");
   const rewards = dialog.locator(".result-rewards");
   const chest = rewards.getByRole("img", { name: "Crown Chest" });
   await expect(rewards.locator(":scope > div")).toHaveCount(3);

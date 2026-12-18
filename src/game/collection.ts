@@ -164,9 +164,9 @@ export function takeBank(p: Profile) {
   bag.bank -= paid;
   return paid;
 }
-export function masteryWins(p: Profile, deck: readonly CardId[]) {
+export function masteryWins(p: Profile, played: readonly CardId[]) {
   const bag = inventory(p);
-  for (const id of new Set(deck)) {
+  for (const id of new Set(played)) {
     if (!isPlayableCard(id)) continue;
     const [goal, gold] = data.tasks[id as BaseId];
     const next = (bag.wins[id] ?? 0) + 1;

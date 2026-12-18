@@ -89,7 +89,7 @@ it("adds ranked rewards to the latest saved counters, chest capacity and history
   expect(reward).toEqual({ trophies: 30, gold: 0, chest: "silver" });
   expect({ ...profile, history: latest.history }).toEqual({
     ...latest,
-    inventory: { ...emptyInventory(), wins: Object.fromEntries(completed().deck.map(id => [id, 1])) },
+    inventory: emptyInventory(), // This fixture finishes without playing any cards.
     trophies: 230,
     gold: 9000,
     wins: 5,
