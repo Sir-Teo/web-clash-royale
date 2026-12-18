@@ -415,13 +415,13 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   background-repeat: no-repeat;
   border-radius: 10px;
 }
-.inventory-shards summary { color: #dfc7ff; }
-.inventory-shards > div {
+.inventory-items summary { color: #dfc7ff; }
+.inventory-items > div {
   display: grid;
   gap: 6px;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
 }
-.inventory-shards > div > * {
+.inventory-items > div > * {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 16px;
   gap: 9px;
@@ -435,10 +435,10 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   text-align: left;
   overflow-wrap: anywhere;
 }
-.inventory-shards img { width: 44px; height: 54px; object-fit: contain; }
-.inventory-shards svg { width: 16px; color: #dfc7ff; }
-.inventory-shards small { display: block; margin-top: 3px; }
-.inventory-shards progress { display: block; height: 9px; margin-top: 5px; accent-color: #d396ff; }
+.inventory-items img { width: 44px; height: 54px; object-fit: contain; }
+.inventory-items svg { width: 16px; color: #dfc7ff; }
+.inventory-items small { display: block; margin-top: 3px; }
+.inventory-items progress { display: block; height: 9px; margin-top: 5px; accent-color: #d396ff; }
 .inventory-emotes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
@@ -511,7 +511,7 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   grid-template-columns: repeat(2,minmax(0,1fr));
   gap: 6px;
 }
-.tower-matchup > div {
+.tower-matchup > button {
   border: 1px solid #63caff;
   background: linear-gradient(#237ec7,#14447e);
   border-radius: 10px;
@@ -519,7 +519,13 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   text-align: center;
   color: white;
 }
-.tower-matchup > div + div { border-color: #ff9988; background: linear-gradient(#be4757,#722940); }
+.tower-matchup > button + button { border-color: #ff9988; background: linear-gradient(#be4757,#722940); }
+.tower-matchup > button { min-width: 0; font: inherit; }
+.tower-matchup > button:active { filter: brightness(1.2); }
+.inventory-towers summary, .tower-entry small.tower-next { color: #91e5ff; }
+.inventory-towers > div > button { border-color: #408ac1; background: #123358; }
+.inventory-towers svg { color: #91e5ff; }
+.inventory-towers progress { accent-color: #57dbff; }
 .tower-matchup img { width: 48px; aspect-ratio: .83; object-fit: contain; }
 .tower-matchup :is(strong,small) { display: block; }
 .tower-matchup strong { font-size: 12px; }

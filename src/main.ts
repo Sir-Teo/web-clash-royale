@@ -1827,19 +1827,33 @@ function inspectChestStack(stack: ChestStack, button: HTMLButtonElement) {
   $("#stack-back").onclick = back;
 }
 
-function showTowers(receipt="",pending?:TowerTroop,backToBuilder?:()=>void){
-  const redraw = (message="",id?:TowerTroop) => showTowers(message,id,backToBuilder);
+const towerIds = Object.keys(towers) as TowerTroop[];
+function inspectTower(id: TowerTroop) {
+  const info = $<HTMLDetailsElement>("#tower-info-"+id);
+  info.open = true;
+  info.querySelector("summary")!.focus({preventScroll:true});
+  const entry = info.closest(".tower-entry")!;
+  const available = $(".modal").clientHeight - $(".modal-heading").offsetHeight - 12;
+  if (entry.clientHeight <= available) entry.scrollIntoView({block:"center"});
+  else info.scrollIntoView({block:"start"});
+}
+function showTowers(receipt="",pending?:TowerTroop,onBack?:()=>void,fromInventory=false){
+  const redraw = (message="",id?:TowerTroop) => {
+    const opened = Array.from(document.querySelectorAll<HTMLDetailsElement>(".tower-details details[open]"), d => d.id);
+    showTowers(message,id,onBack,fromInventory);
+    for (const key of opened) $<HTMLDetailsElement>("#"+key).open = true;
+  };
   const bag=profile.inventory??emptyInventory();
   const opponent=bag.opponentTower??"princess";
   const selected=profile.towerTroop??"princess";
-  const ids=Object.keys(towers) as TowerTroop[];
+  const ids=towerIds;
   const levels=deckLevels(profile.deck,bag.levels);
   const opponentLevel=profile.useLevels ? Math.round(profile.deck.reduce((sum,id)=>sum+levels[id]!,0)/profile.deck.length) : 11;
   const playerLevel=profile.useLevels ? towerUpgradeInfo(bag,selected).level : 11;
   const summary=(id:TowerTroop,level:number,label:string)=>`
-    <div><img alt="" src="${import.meta.env.BASE_URL}assets/ui/cards/portrait-tower-${id}.webp">
+    <button data-inspect-tower="${id}" aria-controls="tower-info-${id}"><img alt="" src="${towerPortrait(id)}">
       <small>${label} · Lv. ${level}</small><strong>${towers[id].name}</strong>
-      <small>${fmt(levelAmount("tower",level,towers[id].hp))} HP</small></div>`;
+      <small>${fmt(levelAmount("tower",level,towers[id].hp))} HP</small></button>`;
   modal("Tower troops", `<section class="road-details tower-details">
     <div class="tower-matchup" aria-label="Ranked towers">
       ${summary(selected,playerLevel,"You")}${summary(opponent,opponentLevel,"Opponent")}
@@ -1847,17 +1861,23 @@ function showTowers(receipt="",pending?:TowerTroop,backToBuilder?:()=>void){
     <label class="tower-opponent">Opponent
       <select class="name-input" id="opponent-tower">${ids.map(id=>`<option value="${id}" ${opponent===id?"selected":""}>${towers[id].name}</option>`).join("")}</select>
     </label>
-    <details><summary>Ranked · ${profile.useLevels?"Collection levels":"Tournament level 11"}</summary>
+    <details id="tower-rules"><summary>Ranked · ${profile.useLevels?"Collection levels":"Tournament level 11"}</summary>
       <p>${profile.useLevels?"Opponent towers use your average deck level. ":""}Training and open practice use level 11. Daily practice, drafts and friendlies use Tower Princess.</p></details>
     <div class="bag-balances"><b>${fmt(profile.gold)} gold</b><b>${fmt(bag.prestige)} prestige</b>${crystalBalance(bag.crystals)}</div>
     ${receipt?`<p class="road-receipt" role="status" tabindex="-1">${esc(receipt)}</p>`:""}
     ${[selected,...ids.filter(id=>id!==selected)].map(id=>{
       const t=towers[id],u=towerUpgradeInfo(bag,id);
       const stats=(level:number)=>`${fmt(levelAmount("tower",level,t.hp))} HP · ${fmt(levelAmount("tower",level,t.damage))} damage`;
+      const missing = [
+        u.required > u.owned ? fmt(u.required-u.owned)+" more "+(u.required-u.owned===1?"copy":"copies") : "",
+        u.cost > profile.gold ? fmt(u.cost-profile.gold)+" more gold" : "",
+      ].filter(Boolean);
       const quoting=pending===id && u.required;
       return `<div class="upgrade-entry tower-entry ${id===selected?"equipped":""}" data-tower-stats="${id}">
-        <img alt="" src="${import.meta.env.BASE_URL}assets/ui/cards/portrait-tower-${id}.webp">
-        <div><strong>${t.name}</strong>
+        <button class="offer-inspect" data-inspect-tower="${id}" aria-controls="tower-info-${id}" aria-label="Inspect ${t.name}">
+          <img alt="" src="${towerPortrait(id)}"><span aria-hidden="true">i</span>
+        </button>
+        <div><strong>${t.name} · Lv. ${u.level}</strong>
           <small>${t.rarity} · ${u.required?fmt(u.owned)+"/"+fmt(u.required)+" copies":"Max level"}</small>
           <small>${t.range} tiles · ${t.interval}s per hit</small>
         </div>
@@ -1868,17 +1888,22 @@ function showTowers(receipt="",pending?:TowerTroop,backToBuilder?:()=>void){
           ${quoting?'<button class="secondary-button" id="cancel-tower-upgrade">Cancel upgrade</button>':
           `<button class="${id===selected?"secondary-button":"primary-button"}" data-tower="${id}" ${id===selected?"disabled":""}>${id===selected?"Equipped":"Equip "+t.name}</button>`}
         </div>
-        <details><summary>Stats &amp; abilities · ${t.name}</summary><div class="tower-stats">
+        <details id="tower-info-${id}"><summary>Stats &amp; abilities · ${t.name}</summary><div class="tower-stats">
           <small>Collection Lv. ${u.level} · ${stats(u.level)}</small>
+          ${u.required ? `<small class="tower-next">Next Lv. ${u.level+1} · ${stats(u.level+1)}</small>
+          <small>${missing.length ? "Need "+missing.join(" and ") : "Ready to upgrade"} · +${fmt(u.prestige)} prestige</small>` : ""}
           <small>Tournament Lv. 11 · ${stats(11)}</small>
+          ${id===opponent && opponentLevel!==11 ? `<small>Opponent Lv. ${opponentLevel} · ${stats(opponentLevel)}</small>` : ""}
           ${u.crystals ? `<small>Extra copies convert to ${fmt(u.crystals)} Crystals.</small>` : ""}
         </div><p>${esc(t.description)}</p>
           ${id==="duchess"?`<small>${towers.duchess.charges} daggers · ${towers.duchess.recharge}s per refill charge</small>`:""}
         </details></div>`
     }).join("")}
-    <button class="secondary-button" id="tower-back" ${backToBuilder?"data-dismiss-back":""}>${backToBuilder?"Back to deck":"Trophy Road"}</button>
+    <button class="secondary-button" id="tower-back" ${onBack?"data-dismiss-back":""}>${fromInventory?"Back to upgrades":onBack?"Back to deck":"Trophy Road"}</button>
   </section>`,"towers",false,wallet);
-  if (backToBuilder) setText($(".modal-heading .eyebrow"), "ALL SOLO DECKS");
+  if (onBack) setText($(".modal-heading .eyebrow"), "ALL SOLO DECKS");
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-inspect-tower]"))
+    button.onclick = () => inspectTower(button.dataset.inspectTower as TowerTroop);
   const select=$<HTMLSelectElement>("#opponent-tower");
   select.onchange=()=>{
     redraw(spend({type:"opponentTower",id:select.value as TowerTroop}));
@@ -1904,14 +1929,14 @@ function showTowers(receipt="",pending?:TowerTroop,backToBuilder?:()=>void){
       }
     };
   }
-  $("#tower-back").onclick=backToBuilder ?? (()=>showRoad());
+  $("#tower-back").onclick=onBack ?? (()=>showRoad());
   for(const button of document.querySelectorAll<HTMLButtonElement>("[data-tower]"))
     button.onclick=()=>{
       const id=button.dataset.tower as TowerTroop;
       const message=spend({type:"tower",id});
-      if (!backToBuilder) showRoad(message);
+      if (!onBack) showRoad(message);
       else if (profile.towerTroop===id) {
-        backToBuilder();
+        onBack();
         toast(towers[id].name+" equipped");
       } else redraw(message);
     };
@@ -2264,7 +2289,7 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
  <details><summary>Ranked levels and mastery</summary>
  <p>Tap Ranked levels to switch. Collection levels scale your main units and spells. Side towers use their own levels. The King and AI use your average deck level. Practice, Training and friendlies stay at 11.</p>
  <p>Play a card in three ranked wins to bank 1,000 gold and unlock mastery. Further goals use collection levels. Rewards go to the bank.</p></details>
- ${shards.length ? `<details class="inventory-shards" ${shards.length <= 3 ? "open" : ""}>
+ ${shards.length ? `<details class="inventory-items inventory-shards" ${shards.length <= 3 ? "open" : ""}>
  <summary>Evolution shards · ${shards.length} ${shards.length === 1 ? "card" : "cards"}</summary>
  <div>${shards.map(({id, name}) => {
    const count = bag.shards[id];
@@ -2278,7 +2303,18 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
    return enabled ? `<button data-shard-card="${id}" aria-haspopup="dialog">${body}${icon("arrow-right")}</button>`
      : `<div>${body}</div>`;
  }).join("")}</div></details>` : ""}
- ${bag.tower.Princess ? `<p>Tower Princess · ${fmt(bag.tower.Princess)} copies</p>` : ""}
+ <details class="inventory-items inventory-towers">
+ <summary>Tower troops · ${towers[profile.towerTroop ?? "princess"].name} equipped</summary>
+ <div>${towerIds.map(id => {
+   const u = towerUpgradeInfo(bag,id);
+   const ready = u.required && u.owned >= u.required && profile.gold >= u.cost;
+   return `<button data-inventory-tower="${id}" aria-haspopup="dialog">
+     <img alt="" loading="lazy" src="${towerPortrait(id)}">
+     <span>${towers[id].name} · Lv. ${u.level}
+       <small>${u.required ? fmt(u.owned)+"/"+fmt(u.required)+" copies" : "Max level"}${ready ? " · Ready" : ""}</small>
+       ${u.required ? `<progress aria-label="${towers[id].name} copies" max="${u.required}" value="${Math.min(u.owned,u.required)}"></progress>` : ""}
+     </span>${icon("arrow-right")}</button>`;
+ }).join("")}</div></details>
  ${owned.length ? `<section class="inventory-emotes" aria-label="Unlocked emotes">
  <strong>Emotes</strong>
  ${owned.map(r => `<button data-inventory-emote="${r.at}" aria-haspopup="dialog" aria-label="Preview ${esc(r.key)} emote">
@@ -2312,12 +2348,30 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
     setText(disclosure, expanded ? "Hide inventory" : "Show inventory");
   };
   const rewardView = wireCollectionRewards(points, cursor, rewardPage);
+  const towerList = $<HTMLDetailsElement>(".inventory-towers");
   const shardList = document.querySelector<HTMLDetailsElement>(".inventory-shards");
   const redraw = (message: string) => {
     showInventory(message, search.input.value, opener, scope, expanded, rewardView(), wild);
     const updated = document.querySelector<HTMLDetailsElement>(".inventory-shards");
     if (updated && shardList) updated.open = shardList.open;
+    $<HTMLDetailsElement>(".inventory-towers").open = towerList.open;
   };
+  for (const button of towerList.querySelectorAll<HTMLButtonElement>("[data-inventory-tower]")) {
+    button.onclick = () => {
+      const id = button.dataset.inventoryTower as TowerTroop;
+      const restore = returnToModal(button);
+      const before = profile.inventory;
+      const equipped = profile.towerTroop;
+      showTowers("", undefined, () => {
+        if (before === profile.inventory && equipped === profile.towerTroop) return restore();
+        redraw("");
+        const target = $(`[data-inventory-tower="${id}"]`);
+        target.focus({preventScroll:true});
+        target.scrollIntoView({block:"center"});
+      }, true);
+      inspectTower(id);
+    };
+  }
   if (shardList) shardList.onclick = event => {
     const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-shard-card]") : null;
     const id = button?.dataset.shardCard;
