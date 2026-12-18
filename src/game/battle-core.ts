@@ -1,6 +1,6 @@
 import {MasteryTally} from "./mastery";
 import { lessons, validLesson, waveAt } from "./training";
-import { validTowerLevel, powerRatio, validLevels, type DeckLevels } from "./battle-levels";
+import { validTowerLevel, powerRatio, levelAmount, validLevels, type DeckLevels } from "./battle-levels";
 import heroStats from "./apk-hero-combat.json" with { type: "json" };
 import { heroes, isHero, type Hero } from "./heroes";
 import { firstForms, evo, isEvolution, type Evolution } from "./evolutions";
@@ -69,7 +69,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -1336,7 +1336,7 @@ export class Battle {
   }
   private scaled(team: Team,id: CardId|"tower",amount:number) {
     if(!this.levels || !amount) return amount;
-    return Math.max(1,Math.round(amount*powerRatio(id,this.battleLevel(team,id))));
+    return levelAmount(id, this.battleLevel(team,id), amount);
   }
   private makeTower(
     team: Team,
@@ -2004,7 +2004,12 @@ export class Battle {
         return { ok: true, reason: "" };
       }
       if (id === "log") {
-        this.projectiles.push(logSpellProjectile(team, { x, y }, this.rulesVersion, this.nextId++, boosted));
+        const log = logSpellProjectile(team, { x, y }, this.rulesVersion, this.nextId++, boosted);
+        if (this.levels && this.rulesVersion >= UPGRADE_RULES) {
+          log.damage = this.scaled(team,id,log.damage);
+          log.towerDamage = this.scaled(team,id,log.towerDamage!);
+        }
+        this.projectiles.push(log);
         return { ok: true, reason: "" };
       }
       if (
@@ -2143,14 +2148,14 @@ export class Battle {
           if(id==="skeleton-army") {
             if(index===0) {
               deployed.hp=deployed.maxHp=deployed.hp*4;
-              deployed.shield=deployed.maxShield=180;
+              deployed.shield=deployed.maxShield=this.rulesVersion >= UPGRADE_RULES ? this.scaled(team,id,180) : 180;
             } else {
               deployed.leader=squadId;
               deployed.invincibleUntil=deployed.invisibleUntil=1e6;
             }
           }
           if (id === "skeletons") deployed.evolutionGroup = squadId;
-          if (id === "wizard") deployed.shield = deployed.maxShield = evo.shield;
+          if (id === "wizard") deployed.shield = deployed.maxShield = this.rulesVersion >= UPGRADE_RULES ? this.scaled(team,id,evo.shield) : evo.shield;
           if (id === "bats") {
             deployed.hp = deployed.maxHp = Math.floor(deployed.hp * evo.batHealth / 100);
             deployed.healingLimit = Math.floor(deployed.hp * evo.batCap / 100);
@@ -5804,9 +5809,15 @@ export class Battle {
     const card = this.cards.rage;
     const live = this.rulesVersion >= RAGE_RULES;
     const duration = live ? bottle.deploy : 0.5;
+    const leveled = this.levels && this.rulesVersion >= UPGRADE_RULES;
+    const owner = source ? "lumberjack" : "rage";
+    const amount = (value: number) => {
+      const hit = mirrorAmount(value, boosted);
+      return leveled ? this.scaled(team,owner,hit) : hit;
+    };
     this.projectiles.push({
-      id, team, x, y, tx: x, ty: y, target: null, damage: mirrorAmount(card.damage, boosted),
-      ...(boosted && { towerDamage: mirrorAmount(bottle.towerDamage, true) }),
+      id, team, x, y, tx: x, ty: y, target: null, damage: amount(card.damage),
+      ...((boosted || leveled) && { towerDamage: amount(bottle.towerDamage) }),
       remaining: duration, duration, splash: live ? card.radius! : 0,
       air: live, style: "rage-bottle", stun: 0, source, flight: { x, y },
       elapsed: 0, fromHeight: 0.2, toHeight: 0.2, arc: 0,

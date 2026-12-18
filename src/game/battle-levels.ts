@@ -38,6 +38,10 @@ export function deckLevels(
     ]),
   );
 }
+export function levelAmount(id: CardId | "tower", level: number, amount: number) {
+  return amount ? Math.max(1, Math.round(amount * powerRatio(id, level))) : 0;
+}
+
 export function powerRatio(id: CardId | "tower", level: number) {
   const table = data.upgrades[id === "tower" ? "Common" : CARD_MAP[id].rarity];
   return (
