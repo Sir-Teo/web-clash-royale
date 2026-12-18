@@ -1175,11 +1175,15 @@ function showEvolutions() {
     };
 }
 
+const crystalArt = `${import.meta.env.BASE_URL}assets/ui/cards/crystals.png`;
+function crystalBalance(count = 0) {
+  return `<b title="Earn Crystals from copies of max-level cards"><img width="19" height="19" src="${crystalArt}" alt="">${fmt(count)} Crystals</b>`;
+}
 function showShop(receipt="",confirm=""){
   const offers=shopOffers(profile);
   const gems=profile.inventory?.gems??emptyInventory().gems;
   modal("Daily shop",`<section class="road-details">
-    <div class="bag-balances"><b>${fmt(profile.gold)} gold</b><b>${fmt(gems)} gems</b></div>
+    <div class="bag-balances"><b>${fmt(profile.gold)} gold</b><b>${fmt(gems)} gems</b>${crystalBalance(profile.inventory?.crystals)}</div>
     <p>New offers at midnight UTC. One purchase per offer.</p>
     ${receipt?`<p class="road-receipt" role="status">${esc(receipt)}</p>`:""}
     ${offers.map(o=>{
@@ -1201,7 +1205,7 @@ function showShop(receipt="",confirm=""){
 
 const wildArt = (rarity: string) => `${import.meta.env.BASE_URL}assets/ui/cards/wild-${rarity.toLowerCase()}.png`;
 function chestStackHTML(s: ChestStack) {
-  const src = s.kind === "wild" ? wildArt(s.id) : s.kind === "tower"
+  const src = s.kind === "crystals" ? crystalArt : s.kind === "wild" ? wildArt(s.id) : s.kind === "tower"
     ? `${import.meta.env.BASE_URL}assets/ui/cards/portrait-tower-${s.id}.webp` : cardArt(s.id);
   return `<li data-reward-kind="${s.kind}" data-reward-id="${s.id}">
     <img src="${src}" alt=""><b>×${fmt(s.count)}</b><small>${esc(s.name)}</small></li>`;
@@ -1231,7 +1235,8 @@ function showTowers(receipt="",pending?:TowerTroop){
         <img alt="" src="${import.meta.env.BASE_URL}assets/ui/cards/portrait-tower-${id}.webp">
         <div><strong>${t.name}</strong><small>${fmt(t.hp)} HP · ${t.damage} damage · ${t.interval}s</small>
         <small>${descriptions[id]}</small>
-        <small>Level ${u.level} · ${u.required?fmt(u.owned)+"/"+fmt(u.required)+" copies":"Max level"}</small></div>
+        <small>Level ${u.level} · ${u.required?fmt(u.owned)+"/"+fmt(u.required)+" copies":"Max level"}</small>
+        ${u.crystals ? `<small>Extra copies convert to ${fmt(u.crystals)} Crystals.</small>` : ""}</div>
         ${u.required?`<button class="secondary-button" data-tower-upgrade="${id}" ${u.owned<u.required||profile.gold<u.cost?"disabled":""}>${pending===id?"Confirm":"Upgrade"} · ${fmt(u.cost)} gold</button>`:""}
         <button class="${id===selected?"secondary-button":"primary-button"}" data-tower="${id}" ${id===selected?"disabled":""}>${id===selected?"Equipped":"Equip "+t.name}</button></div>`
     }).join("")}
@@ -1262,7 +1267,8 @@ function confirmCardUpgrade(id: CardId, back: (message: string) => void) {
   const remaining = [
     fmt(profile.gold - u.cost) + " gold",
     fmt(bag.gems - u.gems) + " gems",
-    fmt(Math.max(0, u.owned - u.required)) + " copies",
+    fmt(u.crystals ? 0 : Math.max(0, u.owned - u.required)) + " copies",
+    ...(u.crystals ? [fmt((bag.crystals ?? 0) + u.crystals) + " Crystals"] : []),
     ...(u.wild ? [fmt(bag.wild[u.rarity] - u.wild) + " " + u.rarity + " Wild Cards"] : []),
   ];
   modal(
@@ -1273,6 +1279,7 @@ function confirmCardUpgrade(id: CardId, back: (message: string) => void) {
    `<li><span>${esc(row.label)}</span><b>${fmt(row.before)} → <strong>${fmt(row.after)}</strong></b></li>`).join("")}</ul>` : ""}
  <p>${fmt(u.cost)} gold · ${fmt(Math.min(u.required, u.owned))} copies${u.wild ? " · " + u.wild + " " + u.rarity + " Wild Cards" : ""}</p>
  ${u.gems ? `<p>Spend ${fmt(u.gems)} gems for the missing ${u.missing} copies.</p>` : ""}
+ ${u.crystals ? `<p>Extra copies convert to ${fmt(u.crystals)} Crystals.</p>` : ""}
  <p class="upgrade-balance">After upgrade · ${remaining.join(" · ")}</p>
  <p>Earn ${fmt(u.prestige)} prestige. ${profile.useLevels?"Applies in your next ranked battle.":"Tournament battles stay at level 11."}</p>
  <button class="primary-button" id="confirm-upgrade">Confirm upgrade</button>
@@ -1310,7 +1317,7 @@ function showInventory(receipt = "", selected?: CardId) {
   modal(
     "Card upgrades",
     `<section class="road-details">
- <div class="bag-balances"><b>${fmt(profile.gold)} gold</b><b>${fmt(bag.gems)} gems</b><b>${fmt(bag.prestige)} prestige</b></div>
+ <div class="bag-balances"><b>${fmt(profile.gold)} gold</b><b>${fmt(bag.gems)} gems</b><b>${fmt(bag.prestige)} prestige</b>${crystalBalance(bag.crystals)}</div>
  <button class="secondary-button" id="inventory-back">Trophy Road</button>
  ${receipt ? `<p role="status" class="road-receipt">${esc(receipt)}</p>` : ""}
  <div class="collection-prize">
@@ -1669,12 +1676,12 @@ function claimChest(index: number, quote?: ChestQuote) {
     return;
   }
   audio.play("gold_chest_open_01");
-  const count = reward.stacks.reduce((sum,s)=>sum+s.count,0);
+  const count = reward.stacks.reduce((sum,s)=>sum+(s.kind==="crystals" ? 0 : s.count),0);
   const summary = count ? `<span>${icon("layers-2")}<b>+${fmt(count)}</b><small>${count===1?"Card":"Cards"}</small></span>`
     : `<span>${icon("crown")}<b>Well played!</b><small>Reward claimed</small></span>`;
   modal(
-    count ? "Rewards" : "Victory tastes golden.",
-    `<div class="chest-reward"><div class="reward-art"><div class="reward-rays"></div><img class="reward-chest" src="${import.meta.env.BASE_URL}assets/chests/${chestArt(reward.type)}.png" alt=""/></div><div class="reward-copy"><h3>${chestTitle(reward.type)}</h3><p>${reward.banked ? fmt(reward.banked)+" gold sent to your bank." : "Added to your wallet."}</p></div><div class="reward-items"><span>${icon("coins")}<b>+${fmt(reward.gold+reward.banked)}</b><small>Gold</small></span>${summary}</div>${count?`<ul class="chest-cards" aria-label="Cards received">${reward.stacks.map(chestStackHTML).join("")}</ul>`:""}<button class="primary-button" id="claim-done">Collect rewards ${icon("check")}</button></div>`,
+    reward.stacks.length ? "Rewards" : "Victory tastes golden.",
+    `<div class="chest-reward"><div class="reward-art"><div class="reward-rays"></div><img class="reward-chest" src="${import.meta.env.BASE_URL}assets/chests/${chestArt(reward.type)}.png" alt=""/></div><div class="reward-copy"><h3>${chestTitle(reward.type)}</h3><p>${reward.banked ? fmt(reward.banked)+" gold sent to your bank." : "Added to your wallet."}</p></div><div class="reward-items"><span>${icon("coins")}<b>+${fmt(reward.gold+reward.banked)}</b><small>Gold</small></span>${summary}</div>${reward.stacks.length?`<ul class="chest-cards" aria-label="${reward.stacks.some(s=>s.kind==="crystals")?"Rewards received":"Cards received"}">${reward.stacks.map(chestStackHTML).join("")}</ul>`:""}<button class="primary-button" id="claim-done">Collect rewards ${icon("check")}</button></div>`,
     "chest",
     false,
     returnTarget,

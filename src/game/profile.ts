@@ -728,6 +728,10 @@ export function updateInventory(p: Profile, action: InventoryAction) {
   else if (upgrade(next, action.id, action.level, action.gems))
     receipt = "Upgraded to level " + (action.level + 1);
   if (!receipt) return null;
+  if (action.type === "towerUpgrade" || action.type === "upgrade") {
+    const crystals = (next.inventory?.crystals ?? 0) - (p.inventory?.crystals ?? 0);
+    if (crystals > 0) receipt += " · +" + crystals + " Crystals";
+  }
   saveProfile(next);
   if (!storageAvailable) return null;
   Object.assign(p, next);

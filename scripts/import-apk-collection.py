@@ -34,12 +34,17 @@ def extract(pack):
               for group in ("characters", "buildings", "other")
               for x in rows("spells_" + group + "_base") if x["Name"] in ids}
     require(len(unlock) == 124, "Unexpected unlock mapping")
+    crystals = {}
+    token = next(row for row in rows("consumables") if row["Name"] == "BlingToken")
+    require(token["IsEnabled"] == token["NeverOverflow"] == "TRUE" and token["Target"] == "Cosmetics",
+            "Review Crystal storage and use")
     upgrades = {}
     for row in rows("rarities"):
         if row["Name"]:
             rarity = row["Name"]
             if rarity == "Experimental":
                 break
+            crystals[rarity] = int(row["BlingTokenConversionValue"])
             upgrades[rarity] = dict(first=1 + int(row["RelativeLevel"]), steps=[], power=[100])
         if int(row["UpgradeCost"] or 0):
             upgrades[rarity]["power"].append(int(row["PowerLevelMultiplier"]))
@@ -177,7 +182,7 @@ def extract(pack):
                 for k in ("Chance","QuantityMin","QuantityMax")] for r in ("Common","Epic","Legendary")
                 if int(row["SupportCards"+r+"Chance"] or 0)}
     require(len(towerDrops)>=32, "Missing tower troop drops")
-    data = dict(wildRates=wild_rates, mastery=mastery, towerArena=towerArena, towerDrops=towerDrops, shop=shop, track=track, evoPoints=evoPoints, gems=gems, tasks=tasks, unlock=unlock, rewards=rewards, upgrades=upgrades, drops=drops,
+    data = dict(crystals=crystals, wildRates=wild_rates, mastery=mastery, towerArena=towerArena, towerDrops=towerDrops, shop=shop, track=track, evoPoints=evoPoints, gems=gems, tasks=tasks, unlock=unlock, rewards=rewards, upgrades=upgrades, drops=drops,
                 rolls=rolls, amounts=amounts, shardPool=pool)
     return {"src/game/apk-collection.json": json.dumps(data, sort_keys=True, ensure_ascii=False, indent=2)+"\n"}
 

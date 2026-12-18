@@ -359,3 +359,57 @@ it("grants each Training Camp chest once in order and enforces its timer across 
     expect(validInventory({...inventory(p),lessonChests:[0,0,0,0]})).toBe(false);
   }finally{now.mockRestore()}
 });
+
+it("converts only max-level drops at each package rarity rate, including towers", () => {
+  const p = loadProfile(), full = loadProfile();
+  const bag = inventory(full);
+  for (const card of CARDS) bag.levels[card.id] = table.upgrades[card.rarity].steps.length;
+  bag.towerLevels = {princess:table.upgrades.Common.steps.length};
+  expect(table.crystals).toEqual({Common:1,Rare:6,Epic:60,Legendary:600,Champion:1200});
+  for(let index=0; index<cycleLength; index++) {
+    const chest = {index,roll:index+1,arena:1};
+    victoryCards(p,chest);
+    victoryCards(full,chest);
+  }
+  const baseline = inventory(p);
+  const expected = CARDS.reduce((sum,c)=>sum+(baseline.copies[c.id]??0)*table.crystals[c.rarity],baseline.tower.Princess);
+  expect(bag.crystals).toBe(expected);
+  expect(bag.wild).toEqual(baseline.wild);
+  expect(bag.copies).toEqual({});
+  expect(bag.tower).toEqual({});
+  expect(importProgress(exportProgress(full)).inventory?.crystals).toBe(expected);
+  expect(validInventory({...bag,crystals:-1})).toBe(false);
+});
+
+it("rejects an old shop quote if the card reached max level in another tab", async()=>{
+  const { shopOffers } = await import("../src/game/collection");
+  const p=loadProfile();
+  p.gold=100000;
+  const before=shopOffers(p).find(o=>o.slot===2)!;
+  const bag=inventory(p);
+  bag.levels[before.card!]=table.upgrades.Rare.steps.length;
+  saveProfile(p);
+  expect(updateInventory(p,{type:"shop",token:before.token})).toBeNull();
+  const after=shopOffers(p).find(o=>o.slot===2)!;
+  expect(after.label).toContain(after.count*6+" Crystals");
+  const buy={type:"shop",token:after.token} as const;
+  expect(updateInventory(p,buy)).toBe(after.label);
+  expect(updateInventory(p,buy)).toBeNull();
+  expect(loadProfile().inventory?.crystals).toBe(after.count*6);
+  expect(loadProfile().gold).toBe(100000-after.gold);
+});
+
+it("keeps copies until the final upgrade, converting only the remainder",()=>{
+  const p=loadProfile();
+  const bag=inventory(p);
+  p.gold=goldCap;
+  bag.levels.knight=table.upgrades.Common.steps.length-1;
+  const u=upgradeInfo(bag,"knight");
+  bag.copies.knight=u.required+5;
+  saveProfile(p);
+  const order={type:"upgrade",id:"knight",level:u.level,gems:0} as const;
+  expect(updateInventory(p,order)).toContain("+5 Crystals");
+  expect(updateInventory(p,order)).toBeNull();
+  expect(loadProfile().inventory?.copies.knight).toBe(0);
+  expect(loadProfile().inventory?.crystals).toBe(5);
+});

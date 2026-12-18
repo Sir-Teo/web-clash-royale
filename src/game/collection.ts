@@ -23,6 +23,7 @@ const rarities = Object.keys(data.upgrades);
 export interface Inventory {
   gems: number;
   prestige: number;
+  crystals?: number;
   bank: number;
   copies: Counts;
   levels: Counts;
@@ -105,6 +106,7 @@ export function validInventory(value: unknown): value is Inventory {
     (bag.equipped === undefined ||
       (!!bag.equipped && typeof bag.equipped === "object" && !Array.isArray(bag.equipped) &&
         Object.entries(bag.equipped).every(([slot,id]) => ownedCosmetic(bag,slot,id)))) &&
+    (bag.crystals === undefined || amount(bag.crystals)) &&
     amount(bag.gems) &&
     amount(bag.prestige) &&
     amount(bag.bank) &&
@@ -179,6 +181,7 @@ export function upgradeInfo(bag: Inventory, id: CardId) {
   return {
     rarity,
     level: steps.first + index,
+    crystals: required ? conversion(rarity,index+1,Math.max(0,owned-required)) : 0,
     required,
     cost,
     prestige,
@@ -205,6 +208,10 @@ export function upgrade(p: Profile, id: CardId, level: number, gems: number) {
   bag.copies[id] = Math.max(0, u.owned - u.required);
   if (u.wild) bag.wild[u.rarity] -= u.wild;
   bag.levels[id] = (bag.levels[id] ?? 0) + 1;
+  if (u.crystals) {
+    bag.copies[id] = 0;
+    grantCrystals(bag,u.crystals);
+  }
   bag.prestige += u.prestige;
   return true;
 }
@@ -263,8 +270,8 @@ export function openLessonChest(p: Profile, id: number) {
   rewardGold(p, gold);
   const items: Counts = {};
   for (const card of cards) {
-    increment(inventory(p).copies, card, 1);
-    increment(items, CARD_MAP[card].name, 1);
+    const stack = grantCard(inventory(p),card,1);
+    increment(items, stack.name, stack.count);
   }
   return [gold+" gold", ...Object.entries(items).map(([name,n])=>n+" × "+name)].join(" · ");
 }
@@ -280,8 +287,25 @@ function randomCard(
   return pool[roll(pool.length)];
 }
 export type ChestStack = { count: number; name: string } & (
-  { kind: "card"; id: CardId } | { kind: "wild"; id: Rarity } | { kind: "tower"; id: TowerTroop }
+  { kind: "crystals"; id: "crystals" } | { kind: "card"; id: CardId } | { kind: "wild"; id: Rarity } | { kind: "tower"; id: TowerTroop }
 );
+function conversion(rarity: Rarity, upgrades: number, copies: number) {
+  return upgrades >= data.upgrades[rarity].steps.length ? data.crystals[rarity] * copies : 0;
+}
+
+function grantCrystals(bag: Inventory, count: number): ChestStack {
+  bag.crystals = (bag.crystals ?? 0) + count;
+  return {kind:"crystals",id:"crystals",name:"Crystals",count};
+}
+
+function grantCard(bag: Inventory, id: CardId, count: number): ChestStack {
+  const card = CARD_MAP[id];
+  const crystals = conversion(card.rarity,bag.levels[id] ?? 0,count);
+  if (crystals) return grantCrystals(bag,crystals);
+  increment(bag.copies,id,count);
+  return {kind:"card",id,name:card.name,count};
+}
+
 const stackLabel = (s:ChestStack) => s.count + " × " + s.name;
 type Drop = keyof typeof data.drops;
 function chestContents(
@@ -366,8 +390,10 @@ function chestContents(
     }
     const pool = pools.get(rarity)!;
     const [card] = pool.splice(roll(pool.length),1);
-    increment(bag.copies, card.id, copies);
-    rewards.push({kind:"card",id:card.id,name:card.name,count:copies});
+    const stack = grantCard(bag,card.id,copies);
+    const currency = stack.kind === "crystals" && rewards.find(s=>s.kind==="crystals");
+    if (currency) currency.count += stack.count;
+    else rewards.push(stack);
   }
   stacksOut?.push(...rewards);
   return [...Object.entries(items).map(([name, n]) => n + " × " + name), ...rewards.map(stackLabel)];
@@ -391,8 +417,10 @@ export function victoryCards(p: Profile, chest: Chest, stacksOut?: ChestStack[])
     );
     const id = pool[random(pool.length)];
     const n = min + random(max - min + 1);
-    increment(inventory(p).tower, towerKey(id), n);
-    const stack = {kind:"tower",id,count:n,name:towers[id].name} as const;
+    const bag = inventory(p);
+    const crystals = conversion(towers[id].rarity as Rarity,bag.towerLevels?.[id] ?? 0,n);
+    if (!crystals) increment(bag.tower, towerKey(id), n);
+    const stack: ChestStack = crystals ? grantCrystals(bag,crystals) : {kind:"tower",id,count:n,name:towers[id].name};
     stacksOut?.push(stack);
     return [stackLabel(stack)];
   }
@@ -439,8 +467,7 @@ function lucky(p: Profile, r: Pick<Milestone, "key" | "at">, arena: number) {
     return n + " × " + rarity + " Wild Card";
   }
   const card = randomCard(arena, kind.slice(4), roll);
-  increment(bag.copies, card.id, n);
-  return n + " × " + card.name;
+  return stackLabel(grantCard(bag,card.id,n));
 }
 
 export function milestoneLabel(r: Omit<Milestone, "alt">, key = r.key) {
@@ -485,7 +512,7 @@ export function claimMilestone(p: Profile, at: number, choice: string) {
   let receipt = milestoneLabel(r, choice);
   switch (r.kind) {
     case "card":
-      increment(bag.copies, choice, r.amount);
+      receipt = stackLabel(grantCard(bag,choice as CardId,r.amount));
       break;
     case "shards":
       increment(bag.shards, choice, r.amount);
@@ -616,23 +643,24 @@ export function shopOffers(p: Profile, day = shopDay()) {
   const [gold, gems] = config.Gold_Purchase;
   add(5, "gold", gold, undefined, 0, gems);
   const saved = p.inventory?.shop;
-  return offers.map((o) => ({
-    ...o,
-    arena,
-    day,
-    label:
-      o.kind === "card"
-        ? o.count + " × " + CARD_MAP[o.card!].name
-        : o.kind === "chest"
-          ? "Free chest"
-          : o.count + " " + o.kind,
-    token: [day, arena, o.slot, o.kind, o.card, o.count, o.gold, o.gems].join(
-      "-",
-    ),
-    sold:
-      !!saved &&
-      (saved.day > day || (saved.day === day && saved.slots.includes(o.slot))),
-  }));
+  return offers.map((o) => {
+    const crystals = o.card
+      ? conversion(CARD_MAP[o.card].rarity, p.inventory?.levels[o.card] ?? 0, o.count)
+      : 0;
+    const label = o.card
+      ? o.count + " × " + CARD_MAP[o.card].name
+      : o.kind === "chest" ? "Free chest" : o.count + " " + o.kind;
+    return {
+      ...o,
+      arena,
+      day,
+      label: crystals ? label + " → " + crystals + " Crystals" : label,
+      // Reject a quote for copies if another tab maxed this card before confirmation.
+      token: [day, arena, o.slot, o.kind, o.card, o.count, o.gold, o.gems, crystals].join("-"),
+      sold: !!saved &&
+        (saved.day > day || (saved.day === day && saved.slots.includes(o.slot))),
+    };
+  });
 }
 
 export function buyOffer(p: Profile, token: string) {
@@ -649,7 +677,7 @@ export function buyOffer(p: Profile, token: string) {
   bag.shop.slots.push(o.slot);
   p.gold -= o.gold;
   bag.gems -= o.gems;
-  if (o.kind === "card") increment(bag.copies, o.card!, o.count);
+  if (o.kind === "card") grantCard(bag,o.card!,o.count);
   else if (o.kind === "gold") rewardGold(p, o.count);
   else if (o.kind === "gems") bag.gems += o.count;
   else
@@ -673,6 +701,8 @@ export function towerUpgradeInfo(bag: Inventory, id: TowerTroop) {
   const [required = 0, cost = 0, prestige = 0] = table.steps[index] ?? [];
   return {
     level: table.first + index,
+    crystals: required ? conversion(towers[id].rarity as Rarity,index+1,
+      Math.max(0,(bag.tower[towerKey(id)] ?? 0)-required)) : 0,
     required,
     cost,
     prestige,
@@ -695,6 +725,10 @@ export function upgradeTower(p: Profile, id: TowerTroop, level: number) {
   bag.prestige += u.prestige;
   const levels = (bag.towerLevels ??= {});
   levels[id] = (levels[id] ?? 0) + 1;
+  if (u.crystals) {
+    bag.tower[towerKey(id)] = 0;
+    grantCrystals(bag,u.crystals);
+  }
   return towers[id].name + " upgraded to level " + (level + 1);
 }
 

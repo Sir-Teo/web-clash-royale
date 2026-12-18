@@ -73,7 +73,7 @@ def render(pack, file, name, objects):
     return rasterize(pack, sources, parts, True)
 
 
-def rasterize(pack, sources, parts, field=False, frames=None, zoom=1):
+def rasterize(pack, sources, parts, field=False, frames=None, zoom=1, block=8):
     # Stack sheets vertically and remap UVs into the combined buffer.
     sheets = []
     for library,index in sources:
@@ -81,8 +81,8 @@ def rasterize(pack, sources, parts, field=False, frames=None, zoom=1):
         header = unpack_from("<I", data)[0]+4
         w, h = unpack_from("<HH", data, header+28)
         raw = sc["decompress"](data)
-        require(len(raw) == ((w+7)//8)*((h+7)//8)*16, "Unexpected field ASTC size")
-        sheets.append((w, h, texture2ddecoder.decode_astc(raw, w, h, 8, 8)))
+        require(len(raw) == ((w+block-1)//block)*((h+block-1)//block)*16, "Unexpected field ASTC size")
+        sheets.append((w, h, texture2ddecoder.decode_astc(raw, w, h, block, block)))
     width = max(w for w,h,p in sheets)
     height = sum(h for w,h,p in sheets)
     pixels = bytearray(width*height*4)

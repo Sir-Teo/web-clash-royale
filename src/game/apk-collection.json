@@ -580,6 +580,13 @@
       }
     }
   },
+  "crystals": {
+    "Champion": 1200,
+    "Common": 1,
+    "Epic": 60,
+    "Legendary": 600,
+    "Rare": 6
+  },
   "drops": {
     "ChampionChest": {
       "arenaWild": false,

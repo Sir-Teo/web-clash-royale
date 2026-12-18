@@ -1,3 +1,6 @@
+import { CARDS } from "../../src/game/cards";
+import { emptyInventory } from "../../src/game/collection";
+import economy from "../../src/game/apk-collection.json" with { type: "json" };
 import { waitForOpening } from "./battle-ready";
 import { expect, test } from "@playwright/test";
 
@@ -466,4 +469,35 @@ test("the chest receipt separates Wild Cards and banked gold and survives reload
   await page.locator("#open-inventory").click();
   await expect(page.locator(".wild-balances")).toContainText("×3");
   await expect(page.locator(".wild-balances img")).toHaveAttribute("alt","Common Wild Cards");
+});
+
+test("Crystals appear in max-level chest receipts and shop quotes on compact screens",async({page})=>{
+  await page.setViewportSize({width:320,height:568});
+  const bag=emptyInventory();
+  for(const card of CARDS) bag.levels[card.id]=economy.upgrades[card.rarity].steps.length;
+  await page.addInitScript((inventory)=>{
+    const key="browser-royale.profile.v1";
+    if (!localStorage.getItem(key)) localStorage.setItem(key,JSON.stringify({
+      version:1,seenTutorial:true,sound:false,music:false,inventory,
+      gold:10000,chests:[{index:0,arena:1,roll:1}],chestCursor:1,
+    }));
+  },bag);
+  await page.goto("/");
+  await page.locator('[data-chest="0"]').click();
+  const crystals=page.locator('[data-reward-kind="crystals"]');
+  await expect(crystals).toHaveCount(1);
+  await crystals.locator("img").evaluate(img=>(img as HTMLImageElement).decode());
+  const count=Number((await crystals.locator("b").innerText()).slice(1));
+  expect(count).toBeGreaterThan(0);
+  await page.locator("#claim-done").click();
+  await page.reload();
+  await page.locator("#open-road").click();
+  await page.locator("#open-shop").click();
+  await expect(page.locator(".bag-balances")).toContainText(count+" Crystals");
+  const offer=page.locator('[data-offer="1"]');
+  await expect(offer.locator("..")).toContainText("→");
+  await offer.click();
+  await offer.click();
+  await expect(offer).toBeDisabled();
+  await expect(page.locator(".road-receipt")).toContainText("Crystals");
 });

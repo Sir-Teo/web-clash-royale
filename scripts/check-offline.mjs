@@ -48,6 +48,7 @@ const expectedEffects = JSON.parse(
 // Verify every lazy match asset, including replay-only models, without
 // constructing an entire roster of WebGL materials on the lobby screen.
 const offlineMatchArt = new Set();
+offlineMatchArt.add(new URL("assets/ui/cards/crystals.png",gameUrl).href);
 for (const rarity of Object.keys(JSON.parse(await readFile("reference/client/apk-wild-cards.json","utf8"))))
   offlineMatchArt.add(new URL(`assets/ui/cards/wild-${rarity.toLowerCase()}.png`,gameUrl).href);
 for (const clip of magicArrows)
