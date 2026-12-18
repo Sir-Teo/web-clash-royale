@@ -3,7 +3,7 @@ import {deckLevels} from "./game/battle-levels";
 import {heroes, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
-import {emptyInventory,milestoneLabel,milestones,upgradeInfo} from "./game/collection";
+import {collectionTrack,collectionScore,emptyInventory,milestoneLabel,milestones,upgradeInfo} from "./game/collection";
 import {updateInventory,type InventoryAction} from "./game/profile";
 import {
   arenaAt,
@@ -1091,6 +1091,10 @@ function showTowers(){
 
 function showInventory(receipt = "", selected?: CardId) {
   const bag = profile.inventory ?? emptyInventory();
+  const points = collectionScore(bag);
+  const cursor = bag.collectionClaimed ?? 0;
+  const prize = collectionTrack[cursor];
+  const cosmetics = collectionTrack.slice(0,cursor).filter(x=>x.kind==="banner"||x.kind==="skin");
   const owned = milestones.filter(
     (r) => r.kind === "emote" && bag.claimed.includes(r.at),
   );
@@ -1112,6 +1116,15 @@ function showInventory(receipt = "", selected?: CardId) {
  <div class="bag-balances"><b>${fmt(profile.gold)} gold</b><b>${fmt(bag.gems)} gems</b><b>${fmt(bag.prestige)} prestige</b></div>
  <button class="secondary-button" id="inventory-back">Trophy Road</button>
  ${receipt ? `<p role="status" class="road-receipt">${esc(receipt)}</p>` : ""}
+ <div class="collection-prize">
+ <strong>Collection · ${fmt(points)} points</strong>
+ ${prize ? `<progress aria-label="Next collection reward" value="${Math.min(prize.at,points)}" max="${prize.at}"></progress>
+ <button class="primary-button" id="claim-collection" ${points<prize.at?"disabled":""}>${points<prize.at?"At "+fmt(prize.at)+" points":"Claim"} · ${esc(milestoneLabel(prize))}</button>`:"All rewards collected"}
+ <details><summary>Rewards · ${cursor} of ${collectionTrack.length}</summary>
+ <p>Starter and collected cards add their levels. Each complete set of six Evolution shards adds five points.</p>
+ ${collectionTrack.slice(cursor,cursor+5).map(r=>`<p>${fmt(r.at)} · ${esc(milestoneLabel(r))}</p>`).join("")}
+ ${cosmetics.length?`<p>Collected · ${cosmetics.map(r=>esc(milestoneLabel(r))).join(" · ")}</p>`:""}
+ </details></div>
  <button class="secondary-button" id="level-toggle" aria-pressed="${!!profile.useLevels}">Ranked levels · ${profile.useLevels?"Collection":"Tournament (11)"}</button>
  <p>Tap to switch. Collection levels scale your main units and spells. Towers and the AI use your average deck level. Practice, Training and friendlies stay at 11.</p>
  <p>Win three ranked matches with a card to bank 1,000 gold once.</p>
@@ -1134,6 +1147,7 @@ function showInventory(receipt = "", selected?: CardId) {
     false,
     wallet,
   );
+  if(prize) $("#claim-collection").onclick=()=>showInventory(spend({type:"collection",at:prize.at}));
   $("#level-toggle").onclick=()=>showInventory(spend({type:"levels",enabled:!profile.useLevels}));
   $("#inventory-back").onclick = () => showRoad();
   const search = $<HTMLInputElement>("#upgrade-search");

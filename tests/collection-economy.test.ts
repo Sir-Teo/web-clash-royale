@@ -117,7 +117,49 @@ it("never promotes a whole victory stack to Champion", () => {
   for (let index = 0; index < cycleLength; index++) {
     const p = loadProfile();
     victoryCards(p, { index, arena: 32, roll: 41232 });
-    const total = champions.reduce((sum, c) => sum + (inventory(p).copies[c.id] ?? 0), 0);
+    const total = champions.reduce(
+      (sum, c) => sum + (inventory(p).copies[c.id] ?? 0),
+      0,
+    );
     expect(total).toBeLessThanOrEqual(1);
   }
+});
+
+it("claims collection rewards in order across tabs without consuming cards", async () => {
+  const { collectionScore, collectionTrack } =
+    await import("../src/game/collection");
+  const p = loadProfile(),
+    bag = inventory(p);
+  expect(collectionTrack).toHaveLength(349);
+  expect(collectionScore(bag)).toBe(16);
+  expect(updateInventory(p, { type: "collection", at: 20 })).toBeNull();
+  for (const c of CARDS) bag.copies[c.id] = 1;
+  saveProfile(p);
+  const stale = loadProfile();
+  expect(updateInventory(p, { type: "collection", at: 30 })).toBeNull();
+  for (const at of [20, 30, 40, 50, 60]) {
+    expect(updateInventory(p, { type: "collection", at })).toBeTruthy();
+    expect(updateInventory(stale, { type: "collection", at })).toBeNull();
+  }
+  const saved = inventory(loadProfile());
+  expect(saved.collectionClaimed).toBe(5);
+  expect(saved.gems).toBeGreaterThanOrEqual(250);
+  expect(saved.wild.Common).toBeGreaterThanOrEqual(20);
+  expect(saved.copies.knight).toBeGreaterThanOrEqual(1);
+  expect(validInventory({ ...saved, collectionClaimed: 350 })).toBe(false);
+});
+
+it("resolves every reachable collection track drop, including fixed chest arenas", async () => {
+  const { claimCollection, collectionScore, collectionTrack } =
+    await import("../src/game/collection");
+  const p = loadProfile(),
+    bag = inventory(p);
+  for (const { id } of CARDS) {
+    bag.levels[id] = 17 - upgradeInfo(bag, id).level - 1;
+    bag.shards[id] = 6;
+  }
+  expect(collectionScore(bag)).toBeGreaterThanOrEqual(2500);
+  for (const { at } of collectionTrack)
+    expect(claimCollection(p, at)).toBeTruthy();
+  expect(validInventory(bag)).toBe(true);
 });

@@ -81,10 +81,28 @@ def extract(pack):
             kind, key = "emote", emotes[row["EmoteIDHigh"], row["EmoteIDLow"]]
         rewards.append(dict(at=int(row["Trophies"]), amount=int(row["Amount"]), kind=kind, key=key, alt=alt))
     require(len(rewards) == 161, "Unexpected Trophy Road")
-    boxes = sections("mystery_box", {r["key"] for r in rewards if r["kind"]=="box"})
+    track = []
+    for row in rows("collection_levels"):
+        if row["Resource"] == "Diamonds":
+            kind, key = "gems", ""
+        elif row["Consumable"]:
+            kind, key = "wild", row["Consumable"][8:]
+        elif row["MysteryBox"]:
+            kind, key = "box", row["MysteryBox"]
+        elif row["Banner"]:
+            kind, key = "banner", row["Banner"]
+        else:
+            require(bool(row["SkinSet"]), "Unknown collection prize")
+            kind, key = "skin", row["SkinSet"]
+        track.append(dict(at=int(row["RequiredLevel"]), kind=kind, key=key,
+                          amount=int(row["Amount"]), arena=arenas.get(row["ChestArena"], 1)))
+    require(len(track) == 349 and all(a["at"] < b["at"] for a,b in zip(track,track[1:])), "Unexpected collection track")
+    evoPoints = next(int(x["NumberValue"]) for x in rows("globals")
+                     if x["Name"]=="COLLECTION_LEVEL_CONTRIBUTION_EVO")
+    boxes = sections("mystery_box", {r["key"] for r in rewards+track if r["kind"]=="box"})
     tiers = sections("mystery_box_rarities", {t for x in boxes.values() for t in x["Rarities"]})
     rolls = {}
-    for name in {r["key"] for r in rewards if r["kind"]=="box"}:
+    for name in {r["key"] for r in rewards+track if r["kind"]=="box"}:
         item = boxes[name]
         rolls[name] = dict(spins=item["SpinCount"], chances=item["UpgradeProbabilities"],
                            tiers=[tiers[r].get("ArenaData", r) for r in item["Rarities"]])
@@ -106,7 +124,7 @@ def extract(pack):
     tasks = {ids[x["CardName"]]: [int(x["Objective1"]), int(x["RewardAmount1"])]
              for x in rows("card_masteries") if x["TaskType"] == "WinMatches" and x["IsTaskActive"] == "TRUE"
              and x["CardName"] in ids and x["RewardType1"] == "Gold"}
-    data = dict(gems=gems, tasks=tasks, unlock=unlock, rewards=rewards, upgrades=upgrades, drops=drops,
+    data = dict(track=track, evoPoints=evoPoints, gems=gems, tasks=tasks, unlock=unlock, rewards=rewards, upgrades=upgrades, drops=drops,
                 rolls=rolls, amounts=amounts, shardPool=pool)
     return {"src/game/apk-collection.json": json.dumps(data, sort_keys=True, ensure_ascii=False, indent=2)+"\n"}
 

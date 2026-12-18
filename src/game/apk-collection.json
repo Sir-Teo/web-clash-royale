@@ -803,6 +803,7 @@
       "stacks": 8
     }
   },
+  "evoPoints": 5,
   "gems": 100,
   "rewards": [
     {
@@ -1949,6 +1950,15 @@
         "Legendary"
       ]
     },
+    "ChampionLuckyDrop": {
+      "chances": [
+        0
+      ],
+      "spins": 1,
+      "tiers": [
+        "Champion"
+      ]
+    },
     "EVO_Shard_5Star": {
       "chances": [
         0
@@ -1956,6 +1966,17 @@
       "spins": 1,
       "tiers": [
         "EVO_Shard_5Star"
+      ]
+    },
+    "LegendaryLuckyDrop_NoUpgrade": {
+      "chances": [
+        0,
+        0
+      ],
+      "spins": 1,
+      "tiers": [
+        "Legendary",
+        "Champion"
       ]
     },
     "Max_Level_Lucky_Chest_1Star": {
@@ -2574,6 +2595,2451 @@
       1000
     ]
   },
+  "track": [
+    {
+      "amount": 50,
+      "arena": 1,
+      "at": 20,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 50,
+      "arena": 1,
+      "at": 30,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 50,
+      "arena": 1,
+      "at": 40,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 50,
+      "key": "LegendaryLuckyDrop_NoUpgrade",
+      "kind": "box"
+    },
+    {
+      "amount": 20,
+      "arena": 1,
+      "at": 60,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 30,
+      "arena": 1,
+      "at": 70,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 20,
+      "arena": 1,
+      "at": 80,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 30,
+      "arena": 1,
+      "at": 90,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 1,
+      "arena": 2,
+      "at": 100,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 20,
+      "arena": 1,
+      "at": 110,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 40,
+      "arena": 1,
+      "at": 120,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 20,
+      "arena": 1,
+      "at": 130,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 40,
+      "arena": 1,
+      "at": 140,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 1,
+      "arena": 3,
+      "at": 150,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 40,
+      "arena": 1,
+      "at": 160,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 20,
+      "arena": 1,
+      "at": 170,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 50,
+      "arena": 1,
+      "at": 180,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 190,
+      "key": "EVO_Shard_5Star",
+      "kind": "box"
+    },
+    {
+      "amount": 1,
+      "arena": 4,
+      "at": 200,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 20,
+      "arena": 1,
+      "at": 210,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 50,
+      "arena": 1,
+      "at": 220,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 20,
+      "arena": 1,
+      "at": 230,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 60,
+      "arena": 1,
+      "at": 240,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 1,
+      "arena": 5,
+      "at": 250,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 60,
+      "arena": 1,
+      "at": 260,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 20,
+      "arena": 1,
+      "at": 270,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 60,
+      "arena": 1,
+      "at": 280,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 20,
+      "arena": 1,
+      "at": 290,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 6,
+      "at": 300,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 20,
+      "arena": 1,
+      "at": 310,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 10,
+      "arena": 1,
+      "at": 320,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 20,
+      "arena": 1,
+      "at": 330,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 70,
+      "arena": 1,
+      "at": 340,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 1,
+      "arena": 7,
+      "at": 350,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 20,
+      "arena": 1,
+      "at": 360,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 370,
+      "key": "EVO_Shard_5Star",
+      "kind": "box"
+    },
+    {
+      "amount": 20,
+      "arena": 1,
+      "at": 380,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 80,
+      "arena": 1,
+      "at": 390,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 1,
+      "arena": 8,
+      "at": 400,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 20,
+      "arena": 1,
+      "at": 410,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 60,
+      "arena": 1,
+      "at": 420,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 90,
+      "arena": 1,
+      "at": 430,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 20,
+      "arena": 1,
+      "at": 440,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 9,
+      "at": 450,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 90,
+      "arena": 1,
+      "at": 460,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 20,
+      "arena": 1,
+      "at": 470,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 60,
+      "arena": 1,
+      "at": 480,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 90,
+      "arena": 1,
+      "at": 490,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 1,
+      "arena": 10,
+      "at": 500,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 60,
+      "arena": 1,
+      "at": 510,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 520,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 100,
+      "arena": 1,
+      "at": 530,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 60,
+      "arena": 1,
+      "at": 540,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 550,
+      "key": "EVO_Shard_5Star",
+      "kind": "box"
+    },
+    {
+      "amount": 60,
+      "arena": 1,
+      "at": 560,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 100,
+      "arena": 1,
+      "at": 570,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 20,
+      "arena": 1,
+      "at": 580,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 60,
+      "arena": 1,
+      "at": 590,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 11,
+      "at": 600,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 250,
+      "arena": 1,
+      "at": 610,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 100,
+      "arena": 1,
+      "at": 620,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 60,
+      "arena": 1,
+      "at": 630,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 6,
+      "arena": 1,
+      "at": 640,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 12,
+      "at": 650,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 125,
+      "arena": 1,
+      "at": 660,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 250,
+      "arena": 1,
+      "at": 670,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 60,
+      "arena": 1,
+      "at": 680,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 125,
+      "arena": 1,
+      "at": 690,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 1,
+      "arena": 13,
+      "at": 700,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 6,
+      "arena": 1,
+      "at": 710,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 250,
+      "arena": 1,
+      "at": 720,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 730,
+      "key": "EVO_Shard_5Star",
+      "kind": "box"
+    },
+    {
+      "amount": 125,
+      "arena": 1,
+      "at": 740,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 1,
+      "arena": 14,
+      "at": 750,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 60,
+      "arena": 1,
+      "at": 760,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 250,
+      "arena": 1,
+      "at": 770,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 125,
+      "arena": 1,
+      "at": 780,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 6,
+      "arena": 1,
+      "at": 790,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 16,
+      "at": 800,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 60,
+      "arena": 1,
+      "at": 810,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 250,
+      "arena": 1,
+      "at": 820,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 125,
+      "arena": 1,
+      "at": 830,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 250,
+      "arena": 1,
+      "at": 840,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 150,
+      "arena": 1,
+      "at": 850,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 60,
+      "arena": 1,
+      "at": 860,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 6,
+      "arena": 1,
+      "at": 870,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 150,
+      "arena": 1,
+      "at": 880,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 250,
+      "arena": 1,
+      "at": 890,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 18,
+      "at": 900,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 910,
+      "key": "EVO_Shard_5Star",
+      "kind": "box"
+    },
+    {
+      "amount": 6,
+      "arena": 1,
+      "at": 920,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 150,
+      "arena": 1,
+      "at": 930,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 60,
+      "arena": 1,
+      "at": 940,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 20,
+      "at": 950,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 150,
+      "arena": 1,
+      "at": 960,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 6,
+      "arena": 1,
+      "at": 970,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 250,
+      "arena": 1,
+      "at": 980,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 150,
+      "arena": 1,
+      "at": 990,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 1000,
+      "key": "Chronos1020",
+      "kind": "banner"
+    },
+    {
+      "amount": 450,
+      "arena": 1,
+      "at": 1010,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 2,
+      "arena": 1,
+      "at": 1020,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "amount": 150,
+      "arena": 1,
+      "at": 1030,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 450,
+      "arena": 1,
+      "at": 1040,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 15,
+      "arena": 1,
+      "at": 1050,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 175,
+      "arena": 1,
+      "at": 1060,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 450,
+      "arena": 1,
+      "at": 1070,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 1080,
+      "key": "EVO_Shard_5Star",
+      "kind": "box"
+    },
+    {
+      "amount": 450,
+      "arena": 1,
+      "at": 1090,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 21,
+      "at": 1100,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 175,
+      "arena": 1,
+      "at": 1110,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 120,
+      "arena": 1,
+      "at": 1120,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 2,
+      "arena": 1,
+      "at": 1130,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "amount": 175,
+      "arena": 1,
+      "at": 1140,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 1,
+      "arena": 23,
+      "at": 1150,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 450,
+      "arena": 1,
+      "at": 1160,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 175,
+      "arena": 1,
+      "at": 1170,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 120,
+      "arena": 1,
+      "at": 1180,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 15,
+      "arena": 1,
+      "at": 1190,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 1200,
+      "key": "Chronos1019",
+      "kind": "banner"
+    },
+    {
+      "amount": 175,
+      "arena": 1,
+      "at": 1210,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 120,
+      "arena": 1,
+      "at": 1220,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 450,
+      "arena": 1,
+      "at": 1230,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 175,
+      "arena": 1,
+      "at": 1240,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 2,
+      "arena": 1,
+      "at": 1250,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 1260,
+      "key": "EVO_Shard_5Star",
+      "kind": "box"
+    },
+    {
+      "amount": 15,
+      "arena": 1,
+      "at": 1270,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 200,
+      "arena": 1,
+      "at": 1280,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 120,
+      "arena": 1,
+      "at": 1290,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 25,
+      "at": 1300,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 450,
+      "arena": 1,
+      "at": 1310,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 200,
+      "arena": 1,
+      "at": 1320,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 120,
+      "arena": 1,
+      "at": 1330,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 15,
+      "arena": 1,
+      "at": 1340,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 27,
+      "at": 1350,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 1360,
+      "key": "Champion",
+      "kind": "wild"
+    },
+    {
+      "amount": 450,
+      "arena": 1,
+      "at": 1370,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 200,
+      "arena": 1,
+      "at": 1380,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 2,
+      "arena": 1,
+      "at": 1390,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 1400,
+      "key": "Chronos1022",
+      "kind": "banner"
+    },
+    {
+      "amount": 30,
+      "arena": 1,
+      "at": 1410,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 200,
+      "arena": 1,
+      "at": 1420,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 1000,
+      "arena": 1,
+      "at": 1430,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 1440,
+      "key": "EVO_Shard_5Star",
+      "kind": "box"
+    },
+    {
+      "amount": 1000,
+      "arena": 1,
+      "at": 1450,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 200,
+      "arena": 1,
+      "at": 1460,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 1000,
+      "arena": 1,
+      "at": 1470,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 30,
+      "arena": 1,
+      "at": 1480,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 225,
+      "arena": 1,
+      "at": 1490,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 1,
+      "arena": 28,
+      "at": 1500,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 200,
+      "arena": 1,
+      "at": 1505,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 1000,
+      "arena": 1,
+      "at": 1510,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 225,
+      "arena": 1,
+      "at": 1515,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 4,
+      "arena": 1,
+      "at": 1520,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "amount": 30,
+      "arena": 1,
+      "at": 1525,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 225,
+      "arena": 1,
+      "at": 1530,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 200,
+      "arena": 1,
+      "at": 1535,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 1000,
+      "arena": 1,
+      "at": 1540,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 2,
+      "arena": 1,
+      "at": 1545,
+      "key": "Champion",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 29,
+      "at": 1550,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 30,
+      "arena": 1,
+      "at": 1555,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 225,
+      "arena": 1,
+      "at": 1560,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 200,
+      "arena": 1,
+      "at": 1565,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 1000,
+      "arena": 1,
+      "at": 1570,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 225,
+      "arena": 1,
+      "at": 1575,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 4,
+      "arena": 1,
+      "at": 1580,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "amount": 30,
+      "arena": 1,
+      "at": 1585,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 225,
+      "arena": 1,
+      "at": 1590,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 2,
+      "arena": 1,
+      "at": 1595,
+      "key": "Champion",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 1600,
+      "key": "Chronos1021",
+      "kind": "banner"
+    },
+    {
+      "amount": 1000,
+      "arena": 1,
+      "at": 1605,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 225,
+      "arena": 1,
+      "at": 1610,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 1615,
+      "key": "EVO_Shard_5Star",
+      "kind": "box"
+    },
+    {
+      "amount": 200,
+      "arena": 1,
+      "at": 1620,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 30,
+      "arena": 1,
+      "at": 1625,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 225,
+      "arena": 1,
+      "at": 1630,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 200,
+      "arena": 1,
+      "at": 1635,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 1000,
+      "arena": 1,
+      "at": 1640,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 4,
+      "arena": 1,
+      "at": 1645,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "amount": 225,
+      "arena": 1,
+      "at": 1650,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 30,
+      "arena": 1,
+      "at": 1655,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 225,
+      "arena": 1,
+      "at": 1660,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 30,
+      "arena": 1,
+      "at": 1665,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 225,
+      "arena": 1,
+      "at": 1670,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 200,
+      "arena": 1,
+      "at": 1675,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 1000,
+      "arena": 1,
+      "at": 1680,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 30,
+      "arena": 1,
+      "at": 1685,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 225,
+      "arena": 1,
+      "at": 1690,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 200,
+      "arena": 1,
+      "at": 1695,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 30,
+      "at": 1700,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 1000,
+      "arena": 1,
+      "at": 1705,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 4,
+      "arena": 1,
+      "at": 1710,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "amount": 2,
+      "arena": 1,
+      "at": 1715,
+      "key": "Champion",
+      "kind": "wild"
+    },
+    {
+      "amount": 200,
+      "arena": 1,
+      "at": 1720,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 30,
+      "arena": 1,
+      "at": 1725,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 1000,
+      "arena": 1,
+      "at": 1730,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 250,
+      "arena": 1,
+      "at": 1735,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 200,
+      "arena": 1,
+      "at": 1740,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 1000,
+      "arena": 1,
+      "at": 1745,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 30,
+      "at": 1750,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 250,
+      "arena": 1,
+      "at": 1755,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 200,
+      "arena": 1,
+      "at": 1760,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 2,
+      "arena": 1,
+      "at": 1765,
+      "key": "Champion",
+      "kind": "wild"
+    },
+    {
+      "amount": 4,
+      "arena": 1,
+      "at": 1770,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "amount": 250,
+      "arena": 1,
+      "at": 1775,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 200,
+      "arena": 1,
+      "at": 1780,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 30,
+      "arena": 1,
+      "at": 1785,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 1790,
+      "key": "EVO_Shard_5Star",
+      "kind": "box"
+    },
+    {
+      "amount": 30,
+      "arena": 1,
+      "at": 1795,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 1800,
+      "key": "Chronos1024",
+      "kind": "banner"
+    },
+    {
+      "amount": 250,
+      "arena": 1,
+      "at": 1805,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 300,
+      "arena": 1,
+      "at": 1810,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 250,
+      "arena": 1,
+      "at": 1815,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 40,
+      "arena": 1,
+      "at": 1820,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 250,
+      "arena": 1,
+      "at": 1825,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 300,
+      "arena": 1,
+      "at": 1830,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 40,
+      "arena": 1,
+      "at": 1835,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 4,
+      "arena": 1,
+      "at": 1840,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "amount": 250,
+      "arena": 1,
+      "at": 1845,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 300,
+      "arena": 1,
+      "at": 1850,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 250,
+      "arena": 1,
+      "at": 1855,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 300,
+      "arena": 1,
+      "at": 1860,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 40,
+      "arena": 1,
+      "at": 1865,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 250,
+      "arena": 1,
+      "at": 1870,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 3,
+      "arena": 1,
+      "at": 1875,
+      "key": "Champion",
+      "kind": "wild"
+    },
+    {
+      "amount": 300,
+      "arena": 1,
+      "at": 1880,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 40,
+      "arena": 1,
+      "at": 1885,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 300,
+      "arena": 1,
+      "at": 1890,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 250,
+      "arena": 1,
+      "at": 1895,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 1,
+      "arena": 30,
+      "at": 1900,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 250,
+      "arena": 1,
+      "at": 1905,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 4,
+      "arena": 1,
+      "at": 1910,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "amount": 300,
+      "arena": 1,
+      "at": 1915,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 250,
+      "arena": 1,
+      "at": 1920,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 300,
+      "arena": 1,
+      "at": 1925,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 40,
+      "arena": 1,
+      "at": 1930,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 250,
+      "arena": 1,
+      "at": 1935,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 40,
+      "arena": 1,
+      "at": 1940,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 300,
+      "arena": 1,
+      "at": 1945,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 31,
+      "at": 1950,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 250,
+      "arena": 1,
+      "at": 1955,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 4,
+      "arena": 1,
+      "at": 1960,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "amount": 275,
+      "arena": 1,
+      "at": 1965,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 1970,
+      "key": "EVO_Shard_5Star",
+      "kind": "box"
+    },
+    {
+      "amount": 40,
+      "arena": 1,
+      "at": 1975,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 300,
+      "arena": 1,
+      "at": 1980,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 3,
+      "arena": 1,
+      "at": 1985,
+      "key": "Champion",
+      "kind": "wild"
+    },
+    {
+      "amount": 1750,
+      "arena": 1,
+      "at": 1990,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 40,
+      "arena": 1,
+      "at": 1995,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 2000,
+      "key": "Chronos1023",
+      "kind": "banner"
+    },
+    {
+      "amount": 275,
+      "arena": 1,
+      "at": 2005,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2010,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 2250,
+      "arena": 1,
+      "at": 2015,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 2020,
+      "key": "EVO_Shard_5Star",
+      "kind": "box"
+    },
+    {
+      "amount": 2250,
+      "arena": 1,
+      "at": 2025,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 6,
+      "arena": 1,
+      "at": 2030,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "amount": 275,
+      "arena": 1,
+      "at": 2035,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 4,
+      "arena": 1,
+      "at": 2040,
+      "key": "Champion",
+      "kind": "wild"
+    },
+    {
+      "amount": 2250,
+      "arena": 1,
+      "at": 2045,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2050,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 275,
+      "arena": 1,
+      "at": 2055,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2060,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 275,
+      "arena": 1,
+      "at": 2065,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 2250,
+      "arena": 1,
+      "at": 2070,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 400,
+      "arena": 1,
+      "at": 2075,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 275,
+      "arena": 1,
+      "at": 2080,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2085,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 6,
+      "arena": 1,
+      "at": 2090,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "amount": 275,
+      "arena": 1,
+      "at": 2095,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 1,
+      "arena": 32,
+      "at": 2100,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2105,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 400,
+      "arena": 1,
+      "at": 2110,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 275,
+      "arena": 1,
+      "at": 2115,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 400,
+      "arena": 1,
+      "at": 2120,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2125,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 275,
+      "arena": 1,
+      "at": 2130,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2135,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 275,
+      "arena": 1,
+      "at": 2140,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 2145,
+      "key": "EVO_Shard_5Star",
+      "kind": "box"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 2150,
+      "key": "1057",
+      "kind": "skin"
+    },
+    {
+      "amount": 275,
+      "arena": 1,
+      "at": 2155,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2160,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 275,
+      "arena": 1,
+      "at": 2165,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 6,
+      "arena": 1,
+      "at": 2170,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "amount": 400,
+      "arena": 1,
+      "at": 2175,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2180,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 275,
+      "arena": 1,
+      "at": 2185,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2190,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 275,
+      "arena": 1,
+      "at": 2195,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 1,
+      "arena": 32,
+      "at": 2200,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 4,
+      "arena": 1,
+      "at": 2205,
+      "key": "Champion",
+      "kind": "wild"
+    },
+    {
+      "amount": 400,
+      "arena": 1,
+      "at": 2210,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 2250,
+      "arena": 1,
+      "at": 2215,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 6,
+      "arena": 1,
+      "at": 2220,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2225,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 300,
+      "arena": 1,
+      "at": 2230,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2235,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 400,
+      "arena": 1,
+      "at": 2240,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 2250,
+      "arena": 1,
+      "at": 2245,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 400,
+      "arena": 1,
+      "at": 2250,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2255,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 300,
+      "arena": 1,
+      "at": 2260,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 2250,
+      "arena": 1,
+      "at": 2265,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 400,
+      "arena": 1,
+      "at": 2270,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2275,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 6,
+      "arena": 1,
+      "at": 2280,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2285,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 300,
+      "arena": 1,
+      "at": 2290,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 2250,
+      "arena": 1,
+      "at": 2295,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 32,
+      "at": 2300,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 400,
+      "arena": 1,
+      "at": 2305,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2310,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 4,
+      "arena": 1,
+      "at": 2315,
+      "key": "Champion",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 2320,
+      "key": "EVO_Shard_5Star",
+      "kind": "box"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2325,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 300,
+      "arena": 1,
+      "at": 2330,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 2250,
+      "arena": 1,
+      "at": 2335,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 400,
+      "arena": 1,
+      "at": 2340,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2345,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 6,
+      "arena": 1,
+      "at": 2350,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2355,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 300,
+      "arena": 1,
+      "at": 2360,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 2250,
+      "arena": 1,
+      "at": 2365,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 4,
+      "arena": 1,
+      "at": 2370,
+      "key": "Champion",
+      "kind": "wild"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2375,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 400,
+      "arena": 1,
+      "at": 2380,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2385,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 300,
+      "arena": 1,
+      "at": 2390,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 2250,
+      "arena": 1,
+      "at": 2395,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 32,
+      "at": 2400,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    },
+    {
+      "amount": 6,
+      "arena": 1,
+      "at": 2405,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "amount": 2250,
+      "arena": 1,
+      "at": 2410,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2415,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 2250,
+      "arena": 1,
+      "at": 2420,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2425,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 400,
+      "arena": 1,
+      "at": 2430,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 2250,
+      "arena": 1,
+      "at": 2435,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 400,
+      "arena": 1,
+      "at": 2440,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2445,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 300,
+      "arena": 1,
+      "at": 2450,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2455,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 400,
+      "arena": 1,
+      "at": 2460,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 6,
+      "arena": 1,
+      "at": 2465,
+      "key": "Legendary",
+      "kind": "wild"
+    },
+    {
+      "amount": 4,
+      "arena": 1,
+      "at": 2470,
+      "key": "Champion",
+      "kind": "wild"
+    },
+    {
+      "amount": 55,
+      "arena": 1,
+      "at": 2475,
+      "key": "Epic",
+      "kind": "wild"
+    },
+    {
+      "amount": 325,
+      "arena": 1,
+      "at": 2480,
+      "key": "",
+      "kind": "gems"
+    },
+    {
+      "amount": 2250,
+      "arena": 1,
+      "at": 2485,
+      "key": "Common",
+      "kind": "wild"
+    },
+    {
+      "amount": 400,
+      "arena": 1,
+      "at": 2490,
+      "key": "Rare",
+      "kind": "wild"
+    },
+    {
+      "amount": 1,
+      "arena": 1,
+      "at": 2495,
+      "key": "EVO_Shard_5Star",
+      "kind": "box"
+    },
+    {
+      "amount": 1,
+      "arena": 32,
+      "at": 2500,
+      "key": "ChampionLuckyDrop",
+      "kind": "box"
+    }
+  ],
   "unlock": {
     "archer-queen": 17,
     "archers": 1,

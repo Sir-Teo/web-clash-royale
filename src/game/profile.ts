@@ -10,6 +10,7 @@ import {
   rewardGold,
   victoryCards,
   takeBank,
+  claimCollection,
   claimMilestone,
   upgrade,
 } from "./collection";
@@ -612,6 +613,7 @@ export type InventoryAction =
   | { type: "evolution"; id?: Evolution }
   | { type: "tower"; id: TowerTroop }
   | { type: "claim"; at: number; choice: string }
+  | { type: "collection"; at: number }
   | { type: "bank" }
   | { type: "upgrade"; id: CardId; level: number; gems: number };
 
@@ -640,6 +642,8 @@ export function updateInventory(p: Profile, action: InventoryAction) {
     if (!isTowerTroop(action.id)) return null;
     next.towerTroop = action.id;
     receipt = "Tower troop equipped";
+  } else if (action.type === "collection") {
+    receipt = claimCollection(next, action.at);
   } else if (action.type === "bank") {
     const gold = takeBank(next);
     if (gold) receipt = gold.toLocaleString("en-US") + " gold collected";

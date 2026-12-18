@@ -1,5 +1,5 @@
 import data from "./apk-collection.json" with { type: "json" };
-import { CARDS, CARD_MAP, type CardId } from "./cards";
+import { STARTER_DECK, CARDS, CARD_MAP, type CardId } from "./cards";
 import { isPlayableCard } from "./playable-cards";
 import {
   arenas,
@@ -27,6 +27,7 @@ export interface Inventory {
   wins: Counts;
   tower: Counts;
   claimed: number[];
+  collectionClaimed?: number;
 }
 export function emptyInventory(): Inventory {
   return {
@@ -56,6 +57,9 @@ export function validInventory(value: unknown): value is Inventory {
   if (!value || typeof value !== "object") return false;
   const bag = value as Inventory;
   return (
+    (bag.collectionClaimed === undefined ||
+      (amount(bag.collectionClaimed) &&
+        bag.collectionClaimed <= data.track.length)) &&
     amount(bag.gems) &&
     amount(bag.prestige) &&
     amount(bag.bank) &&
@@ -246,7 +250,7 @@ export function victoryCards(p: Profile, chest: Chest) {
   );
 }
 
-function lucky(p: Profile, r: Milestone, arena: number) {
+function lucky(p: Profile, r: Pick<Milestone, "key" | "at">, arena: number) {
   const bag = inventory(p),
     box = data.rolls[r.key as keyof typeof data.rolls],
     roll = roller(Math.imul(r.at, 2654435761));
@@ -280,7 +284,7 @@ function lucky(p: Profile, r: Milestone, arena: number) {
   return n + " × " + card.name;
 }
 
-export function milestoneLabel(r: Milestone, key = r.key) {
+export function milestoneLabel(r: Omit<Milestone, "alt">, key = r.key) {
   switch (r.kind) {
     case "card":
       return r.amount + " × " + CARD_MAP[key as CardId].name;
@@ -288,6 +292,10 @@ export function milestoneLabel(r: Milestone, key = r.key) {
       return r.amount + " × " + CARD_MAP[key as CardId].name + " shards";
     case "wild":
       return r.amount + " × " + key + " Wild Card";
+    case "banner":
+      return "Banner " + key;
+    case "skin":
+      return "Tower skin " + key;
     case "emote":
       return key + " emote";
     case "gems":
@@ -348,5 +356,32 @@ export function claimMilestone(p: Profile, at: number, choice: string) {
       return null;
   }
   bag.claimed.push(at);
+  return receipt;
+}
+
+// Free access to the practice roster doesn't confer collection ownership.
+export const collectionTrack = data.track;
+export function collectionScore(bag: Inventory) {
+  let score = 0;
+  for (const { id, rarity } of CARDS) {
+    if (STARTER_DECK.includes(id) || bag.copies[id] || bag.levels[id])
+      score += data.upgrades[rarity].first + (bag.levels[id] ?? 0);
+    if ((bag.shards[id] ?? 0) >= 6) score += data.evoPoints;
+  }
+  return score;
+}
+
+export function claimCollection(p: Profile, at: number) {
+  const bag = inventory(p);
+  const index = bag.collectionClaimed ?? 0;
+  const reward = collectionTrack[index];
+  if (!reward || reward.at !== at || collectionScore(bag) < at) return null;
+  let receipt = milestoneLabel(reward);
+  if (reward.kind === "gems") bag.gems += reward.amount;
+  if (reward.kind === "wild") increment(bag.wild, reward.key, reward.amount);
+  if (reward.kind === "box")
+    receipt = lucky(p, { ...reward, at: -at }, reward.arena);
+  // Banners and skins are owned by virtue of the saved cursor.
+  bag.collectionClaimed = index + 1;
   return receipt;
 }
