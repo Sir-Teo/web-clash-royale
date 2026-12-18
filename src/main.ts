@@ -241,7 +241,7 @@ import {
 } from "./game/opponents";
 import {
   recordedDecks, recordedCard, recordedTower,
-  recordedPractice,
+  recordedPractice, recordedEvolution,
   restoreDeckSelection,
   useDeck,
   isActiveDeck,
@@ -496,6 +496,8 @@ function trialForms(id: CardId, form: CardForm) {
   };
 }
 function practiceForms(choice?: string, source?: PracticeSourceDeck) {
+  if (choice === "previous" && source?.recordedEvolution)
+    return { evolution: source.recordedEvolution, hero: undefined };
   return choice === "previous" && source?.category === "Card trial" && source.trialForms
     ? source.trialForms : profile;
 }
@@ -3141,6 +3143,7 @@ function startBattle(
     evolution: !online && !practiceMatch?.format && practiceMatch?.openingSeed === undefined && forms.evolution &&
       (practiceMatch || mode === "training" || (profile.inventory?.shards[forms.evolution] ?? 0) >= 6)
       ? forms.evolution : undefined,
+    opponentEvolution: practiceMatch?.recordedEvolution,
     ...classicEvos,
     opponentTower: online || practiceMatch?.format || practiceMatch?.openingSeed !== undefined ? undefined : profile.inventory?.opponentTower,
     towerLevel: !online && !practiceMatch && mode!=="training" && profile.useLevels
@@ -5632,7 +5635,7 @@ function showPracticeOpponents() {
   const cardStrip = (side: "yours" | "opponent", deck: readonly CardId[]) =>
     deck
       .map((id, index) => cardHTML(id, `data-practice-card="${side}-${index}"`, "", CURRENT_RULES,
-        side === "yours" ? equippedForm(playerForms(), id) : ""))
+        side === "yours" ? equippedForm(playerForms(), id) : opponent.recordedEvolution === id ? "evo" : ""))
       .join("");
   const average = (deck: readonly CardId[]) =>
     `${deckAverageCostLabel(deck)} average`;
@@ -7716,6 +7719,7 @@ function showSharedReplay(shared: SharedReplay) {
                 : (record.opponent ?? "Royal Trainer"),
             style: "Shared replay",
             deck: decks[side],
+            recordedEvolution: recordedEvolution(record.replay, side),
             category: "Shared replay",
           },
           button,
@@ -7726,11 +7730,9 @@ function showSharedReplay(shared: SharedReplay) {
   bindPracticeOptions();
   $("#practice-shared-replay").onclick = () => {
     if (screen !== "lobby") return;
-    const practice = recordedPractice(record, practiceMode);
-    if ($<HTMLSelectElement>("#practice-shared-side").value === "yours") {
-      practice.name = playerName;
-      practice.deck = [...decks.yours];
-    }
+    const side = $<HTMLSelectElement>("#practice-shared-side").value === "yours" ? "yours" : "opponent";
+    const practice = recordedPractice(record, practiceMode, side);
+    if (side === "yours") practice.name = playerName;
     startBattle(false, practice);
   };
   $("#watch-shared-replay").onclick = () => {
@@ -7827,6 +7829,7 @@ function showMatchDetails(index: number, view: LocalMatchDeckView = {}) {
                 : (record.opponent ?? "Royal Trainer"),
             style: "Recorded deck",
             deck: decks[side],
+            recordedEvolution: recordedEvolution(record.replay, side),
             category: "Recorded deck",
           },
           button,

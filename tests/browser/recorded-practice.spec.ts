@@ -270,3 +270,65 @@ for (const red of [false, true])
     expect(normalProfile.history.slice(-2)).toEqual(migratedHistory);
     expect(errors).toEqual([]);
   });
+
+test("a recorded Evolution follows the deck through practice swaps and opponent inspection", async ({page}) => {
+  const record = {
+    ...initial.history[0],
+    replay: {
+      version:CURRENT_RULES, mode:"classic", seed:81, actions:[], duration:0,
+      deck:STARTER_DECK, enemyDeck:STARTER_DECK, evolution:"knight", opponentEvolution:"archers",
+    },
+  };
+  await page.addInitScript(({key,profile}) => localStorage.setItem(key,JSON.stringify(profile)), {
+    key, profile:{ ...initial, history:[record] },
+  });
+  await page.goto("/");
+  await page.locator("[data-nav=history]").click();
+  await page.locator('[data-match-details="0"]').click();
+  await page.locator('[data-try-match-deck="opponent"]').click();
+  const assigned = (side:string) => page.locator(`[data-practice-side="${side}"] [data-card-form="evo"]`);
+  await expect(assigned("yours")).toHaveAttribute("data-native-card","archers");
+  await page.locator("#swap-practice-decks").click();
+  await expect(assigned("opponent")).toHaveAttribute("data-native-card","archers");
+  await expect(assigned("yours")).toHaveCount(0);
+  await page.locator("#practice-back").click();
+  await page.locator("#practice-recorded-deck").click();
+  await waitForOpening(page);
+  await page.locator("#pause-button").click();
+  await page.locator("#inspect-battle-deck").click();
+  await page.locator("#battle-inspect-side").selectOption("opponent");
+  await expect(page.locator('[data-battle-card][data-card-form="evo"]')).toHaveAttribute("data-native-card","archers");
+  await page.locator("#battle-deck-back").click();
+  await page.locator("#change-paused-practice").click();
+  await expect(assigned("opponent")).toHaveAttribute("data-native-card","archers");
+  expect((await saved(page)).history).toHaveLength(1);
+});
+
+test("shared red-side practice keeps the selected player's Evolution", async ({page}) => {
+  await page.addInitScript(key => localStorage.setItem(key,JSON.stringify({
+    version:1,seenTutorial:true,sound:false,music:false,
+  })),key);
+  await page.goto("/");
+  await page.locator("[data-nav=history]").click();
+  await page.locator("#replay-file").setInputFiles({
+    name:"red-rotation.json", mimeType:"application/json",
+    buffer:Buffer.from(JSON.stringify({
+      format:"browser-royale-replay",version:1,playerName:"Red viewer",
+      match:{
+        date:"2026-10-24T12:00:00.000Z",mode:"classic",winner:"red",crowns:[0,0],
+        opponent:"Blue player",opponentType:"ai",practice:true,
+        replay:{
+          version:CURRENT_RULES,mode:"classic",seed:31,duration:0,actions:[],perspective:"red",
+          deck:STARTER_DECK,enemyDeck:STARTER_DECK,evolution:"knight",opponentEvolution:"archers",
+        },
+      },
+    })),
+  });
+  await page.locator("#practice-shared-side").selectOption("yours");
+  await page.locator("#practice-shared-replay").click();
+  await waitForOpening(page);
+  await page.locator("#pause-button").click();
+  await page.locator("#inspect-battle-deck").click();
+  await page.locator("#battle-inspect-side").selectOption("opponent");
+  await expect(page.locator('[data-battle-card][data-card-form="evo"]')).toHaveAttribute("data-native-card","archers");
+});

@@ -3,6 +3,7 @@ import { SOLO_OPPONENTS } from "../game/opponents";
 import type { PracticeOpponent, PracticeSourceDeck } from "../game/match-decks";
 
 interface PracticeChoice {
+  readonly recordedEvolution?: PracticeSourceDeck["recordedEvolution"];
   readonly name: string;
   readonly style: string;
   readonly deck: readonly CardId[];
@@ -103,7 +104,7 @@ export function continuedPracticeChoices(
   activeDeck: number,
 ) {
   const roster = practiceRoster(savedDecks);
-  const matching = roster.findIndex(
+  const matching = practice.recordedEvolution ? -1 : roster.findIndex(
     (entry) =>
       entry.deck.length === practice.deck.length &&
       entry.deck.every((id, index) => id === practice.deck[index]),
@@ -121,6 +122,7 @@ export function continuedPracticeChoices(
           style: previous.style,
           deck: [...previous.deck],
           ...(previous.category ? { category: previous.category } : {}),
+          ...(previous.recordedEvolution ? { recordedEvolution: previous.recordedEvolution } : {}),
           ...(previous.trialForms ? { trialForms: previous.trialForms } : {}),
         }
       : undefined,

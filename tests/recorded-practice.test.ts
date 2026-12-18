@@ -203,3 +203,14 @@ describe("practice against a recorded deck", () => {
     expect(validRecordEntry(entry)).toBe(true);
   });
 });
+
+it.each([false,true])("selects the recorded side's Evolution with red perspective %s", red => {
+  const source = record(red);
+  source.replay.enemyDeck = [...STARTER_DECK];
+  source.replay.evolution = "knight";
+  source.replay.opponentEvolution = "archers";
+  expect(recordedPractice(source).recordedEvolution).toBe(red ? "knight" : "archers");
+  expect(recordedPractice(source, "classic", "yours").recordedEvolution).toBe(red ? "archers" : "knight");
+  source.replay.evolution = "wizard";
+  expect(recordedPractice(source, "classic", red ? "opponent" : "yours").recordedEvolution).toBeUndefined();
+});

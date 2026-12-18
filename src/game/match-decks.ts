@@ -11,6 +11,7 @@ export interface DeckSelection {
 }
 
 export interface PracticeSourceDeck {
+  readonly recordedEvolution?: Profile["evolution"];
   /** Only the player selecting this temporary trial may use these forms. */
   readonly trialForms?: Readonly<Pick<Profile, "hero" | "evolution">>;
   readonly name: string;
@@ -21,6 +22,7 @@ export interface PracticeSourceDeck {
 }
 
 export interface PracticeOpponent {
+  recordedEvolution?: Profile["evolution"];
   format?: import("./draft").Format;
   classicPool?: import("./draft").ClassicPool;
   name: string;
@@ -81,16 +83,25 @@ export function recordedDecks(record: RecordEntry) {
   };
 }
 
-/** A fresh practice faces the viewer's recorded opponent, including red-side guests. */
+/** The original loadout can include a profile Evolution outside its eight cards. */
+export function recordedEvolution(replay: RecordEntry["replay"], side: "yours" | "opponent") {
+  const blue = (side === "yours") === (replay.perspective !== "red");
+  const id = blue ? replay.evolution : replay.opponentEvolution;
+  return id && (blue ? replay.deck : replay.enemyDeck).includes(id) ? id : undefined;
+}
+
+/** A fresh practice faces the selected recorded side, including red-side guests. */
 export function recordedPractice(
   record: RecordEntry,
   mode: Mode = "training",
+  side: "yours" | "opponent" = "opponent",
 ): PracticeOpponent {
-  const deck = recordedDecks(record).opponent;
+  const deck = recordedDecks(record)[side];
   if (!validDeck(deck))
     throw new Error("This recording has no valid opponent deck.");
   return {
-    name: record.opponent ?? "Royal Trainer",
+    name: (side === "yours" ? record.playerName : record.opponent) ?? "Royal Trainer",
+    recordedEvolution: recordedEvolution(record.replay, side),
     style: "Recorded deck",
     mode,
     deck,
