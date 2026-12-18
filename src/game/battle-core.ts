@@ -162,6 +162,7 @@ export interface Entity extends Point {
   invisibleUntil?: number;
   protectedUntil?: number;
   abilityUses?: number;
+  battleLevel?: number;
   towerTroop?: TowerTroop;
   hero?: Hero;
   heroUntil?: number;
@@ -1288,6 +1289,7 @@ export class Battle {
       this.nextId++, team, x, y, profile, king ? KING_PROFILE_META : PRINCESS_PROFILE_META, king, lane,
     );
     if (this.levels) {
+      tower.battleLevel = this.averageLevel;
       tower.hp=tower.maxHp=this.scaled(team,"tower",tower.hp);
       tower.damage=this.scaled(team,"tower",tower.damage);
     }
@@ -1987,6 +1989,7 @@ export class Battle {
     return { ok: true, reason: "" };
   }
   private scaleBody(e:Entity,card:CardId) {
+    e.battleLevel = this.battleLevel(e.team, card);
     e.hp=e.maxHp=this.scaled(e.team,card,e.maxHp);
     e.damage=this.scaled(e.team,card,e.damage);
     if(e.shield) e.shield=e.maxShield=this.scaled(e.team,card,e.shield);

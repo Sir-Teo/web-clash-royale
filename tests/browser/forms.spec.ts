@@ -103,6 +103,9 @@ test("collection level battles preserve the deck and expose saved levels", async
   await page.locator("#battle-button").click();
   await waitForOpening(page);
   await expect(page.locator('#hand [data-cycle^="Lv "]')).toHaveCount(4);
+  await expect(page.locator('[data-health-kind="king"]').first()).toHaveAttribute(
+    "data-health-level", /^[1-9]$/,
+  );
 });
 
 test("claimed road emotes animate offline-capable solo reactions", async ({

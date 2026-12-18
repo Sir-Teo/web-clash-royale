@@ -51,7 +51,7 @@ const rgba = (c: number) =>
 export class HealthLibrary {
   data: HealthData | null = null;
   private asset: SpriteAsset | null = null;
-  private readonly copiedFrames: number[] = [];
+  private readonly levelFrames = new Map<number, number[]>();
   private towerCache = new WeakMap<HTMLElement, TowerHealthCache>();
   private serial = 0;
   private disposed = false;
@@ -71,7 +71,7 @@ export class HealthLibrary {
       ]);
       if (this.disposed) return;
       freezeNativeArtwork(data);
-      // Rasterize both levels for each side once. All bar polygons and fill
+      // Rasterize levels 1–16 and the extra Mirror level once per side. All bar polygons and fill
       // states stay as native geometry in one atlas/material per unit.
       const canvas = document.createElement("canvas"),
         resolution = this.resolution;
@@ -114,8 +114,9 @@ export class HealthLibrary {
           top = t - pad,
           width = r - l + pad * 2,
           height = b - t + pad * 2;
-        const x = index * 64,
-          y = data.atlas.textY;
+        // Each label is 22 × 25 including padding. Two rows fit below the bars.
+        const x = (index % 20) * 25,
+          y = data.atlas.textY + Math.floor(index / 20) * 32;
         ctx.save();
         ctx.translate(x - left, y - top);
         ctx.font = `${s.size}px "Supercell Magic"`;
@@ -152,8 +153,9 @@ export class HealthLibrary {
         ];
       };
       textIds.forEach((id, index) => {
-        drawLevel(id, index, baseLevel, 20000 + id);
-        drawLevel(id, index + textIds.length, copiedLevel, 30000 + id);
+        for (let level = 1; level <= 17; level++) {
+          drawLevel(id, index + (level - 1) * textIds.length, String(level), level * 10000 + id);
+        }
       });
       const frames: SpriteData["frames"] = [],
         clips: SpriteData["clips"] = {};
@@ -163,7 +165,7 @@ export class HealthLibrary {
           indexes.push(frames.length);
           frames.push(
             healthParts(data, name, 1 - i / 99).map((p) => ({
-              shape: p.text !== undefined ? 20000 + p.text : p.shape!,
+              shape: p.text !== undefined ? Number(baseLevel) * 10000 + p.text : p.shape!,
               matrix: p.matrix,
               color: p.color,
             })),
@@ -210,10 +212,16 @@ export class HealthLibrary {
     const { clips, frames } = this.asset!.data;
     const clip = clips[state.name];
     const frame = clip.frames[Math.min(state.fill, clip.frames.length - 1)];
-    if (!e.mirrorBoost) return frame;
-    // Share the original bar polygons. Only allocate frames for fills seen in play.
-    return this.copiedFrames[frame] ??= frames.push(frames[frame].map(part =>
-      part.shape < 20000 ? part : { ...part, shape: part.shape + 10000 },
+    const level = e.battleLevel === undefined
+      ? Number(e.mirrorBoost ? copiedLevel : baseLevel)
+      : e.battleLevel + Number(!!e.mirrorBoost);
+    if (level === Number(baseLevel)) return frame;
+    // Share bar polygons. Only allocate variants for fills seen in play.
+    let variants = this.levelFrames.get(level);
+    if (!variants) this.levelFrames.set(level, variants = []);
+    const offset = (level - Number(baseLevel)) * 10000;
+    return variants[frame] ??= frames.push(frames[frame].map(part =>
+      part.shape < 10000 ? part : { ...part, shape: part.shape + offset },
     )) - 1;
   }
   make(e: Entity): HealthSprite | null {
@@ -344,12 +352,14 @@ export class HealthLibrary {
   tower(host: HTMLElement, e: Entity) {
     if (!this.data) return false;
     const activation = e.activation ?? 0;
+    const level = String(e.battleLevel ?? baseLevel);
     const shield = e.shield ?? 0;
     const maxShield = e.maxShield ?? 0;
     const king = !!e.king;
     let cached = this.towerCache.get(host);
     if (
       cached &&
+      host.dataset.healthLevel === level &&
       cached.hp === e.hp &&
       cached.maxHp === e.maxHp &&
       cached.active === e.active &&
@@ -362,7 +372,7 @@ export class HealthLibrary {
       return true;
     const state = healthSelection(this.data, e),
       hpCeil = Math.ceil(e.hp),
-      signature = `${state.name}:${state.frame}:${state.fill}:${hpCeil}`;
+      signature = `${level}:${state.name}:${state.frame}:${state.fill}:${hpCeil}`;
     if (cached) {
       cached.hp = e.hp;
       cached.maxHp = e.maxHp;
@@ -388,7 +398,7 @@ export class HealthLibrary {
       healthView(this.data, state.name, e.hp / e.maxHp, state.frame),
       "display",
       0,
-      { level: baseLevel, "hpNumber/txt": hpStr },
+      { level, "hpNumber/txt": hpStr },
       {
         path: `${import.meta.env.BASE_URL}assets/ui/health`,
         viewBox: healthBox(state.name),
@@ -401,6 +411,7 @@ export class HealthLibrary {
       host.setAttribute("aria-valuemin", "0");
     }
     host.classList.toggle("king-health", king);
+    host.dataset.healthLevel = level;
     host.dataset.healthFrame = String(state.frame);
     host.dataset.healthFill = String(state.fill);
     host.dataset.healthKind = king ? "king" : "princess";

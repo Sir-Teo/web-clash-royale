@@ -15,6 +15,8 @@ it("scales deployed units and direct spell damage with the saved card level", ()
     b.play("blue", stageCard(b, "blue", "knight"), 4, 22);
     b.play("blue", stageCard(b, "blue", "fireball"), 4, 10);
     const unit = b.entities.find((e) => e.card === "knight")!;
+    expect(unit.battleLevel).toBe(levels.knight);
+    expect(b.entities[0].battleLevel).toBe(b.battleLevel("blue", "tower"));
     return [unit.hp, unit.damage, b.projectiles[0].damage];
   }
   const base = measure(0),
