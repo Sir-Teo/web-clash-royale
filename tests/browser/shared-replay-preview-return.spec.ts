@@ -104,7 +104,7 @@ for (const source of ["local", "shared"] as const) {
     await watch.focus();
     const scroll = await page.getByRole("dialog").evaluate((e) => {
       (window as any).__previewBeforePlayback = e;
-      return e.scrollTop;
+      return e.querySelector(".recording-scroll")!.scrollTop;
     });
     const adopted = await saved(page);
     if (info.project.name === "desktop") await watch.press("Enter");
@@ -136,7 +136,7 @@ for (const source of ["local", "shared"] as const) {
         .evaluate((e) => e === (window as any).__previewBeforePlayback),
     ).toBe(true);
     expect(
-      await page.getByRole("dialog").evaluate((e) => e.scrollTop),
+      await page.locator(".recording-scroll").evaluate((e) => e.scrollTop),
     ).toBeCloseTo(scroll, 0);
     await expect(slot).toHaveValue("2");
     await expect(page.locator("#practice-pace")).toHaveValue("double");

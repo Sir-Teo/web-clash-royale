@@ -312,3 +312,151 @@
   .battle-mastery img { width: 28px; height: 34px; }
   .battle-task { margin-top: 5px; padding-top: 5px; gap: 3px; }
 }
+
+/* The recording scrolls between the title and the playback controls. */
+#modal-root .modal:is([data-view="match-details"], [data-view="shared-replay"]) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0 10px;
+}
+.modal:has(> :is(.match-details, .shared-replay)) > .modal-heading {
+  flex: none;
+  margin-bottom: 0;
+}
+.modal > :is(.match-details, .shared-replay) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.recording-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 8px 4px;
+  scroll-padding: 8px;
+}
+.recording-scroll + .match-details-actions {
+  flex: none;
+  margin: 0;
+  border-top: 1px solid #ffffff30;
+  padding: 6px 0 9px;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.recording-scroll + .match-details-actions button {
+  flex: 1;
+  font-size: 12px;
+  min-width: 0;
+  padding: 6px;
+  line-height: 1.3;
+  white-space: normal;
+}
+.recording-scroll + .match-details-actions .text-button {
+  background: #112e52;
+  border-radius: 8px;
+  color: #deefff;
+}
+.recording-scroll .match-result strong { font-size: 20px; }
+.recording-scroll .match-result > div { flex-flow: row wrap; align-items: center; }
+.recording-scroll .match-result > b { font-size: 21px; gap: 6px; }
+.recording-scroll .match-result svg { height: 24px; }
+.recording-scroll :is(.match-metadata, .shared-replay-meta, .shared-replay-result, .shared-replay-names) {
+  margin: 5px 0 8px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.recording-scroll .match-decks, .recording-tools {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 12px;
+}
+.recording-scroll .match-deck-panel, .recording-controls {
+  padding: 9px;
+  background: #123967;
+  border: 1px solid #578cbe;
+  border-radius: 10px;
+  min-width: 0;
+}
+.recording-scroll .match-deck-panel:last-child, .recording-controls:last-child {
+  background: #472942;
+  border-color: #b66779;
+}
+.recording-scroll .match-deck-heading { margin-bottom: 8px; gap: 4px; }
+.recording-scroll .match-deck-heading h3 { font-size: 14px; color: white; }
+.recording-scroll .match-deck-heading p { font-size: 12px; color: #dae9ff; }
+.recording-scroll .match-deck-grid { row-gap: 8px; }
+.recording-scroll .deck-tower { margin: 7px 0 3px; font-size: 12px; }
+.recording-scroll .deck-tower img { width: 20px; height: 24px; }
+.recording-scroll .deck-composition { margin: 0; color: #cfdef7; }
+.recording-scroll .match-copy-target { margin-bottom: 8px; padding: 10px; }
+.recording-controls { display: grid; gap: 6px; }
+.recording-controls h3 { margin: 0; font-size: 14px; color: white; }
+.recording-controls button, .recording-practice > button {
+  width: 100%;
+  min-height: 44px;
+  font-size: 12px;
+  white-space: normal;
+  padding: 6px;
+}
+.recording-practice { margin-top: 15px; }
+@media (max-width: 519px) {
+  .recording-tools { grid-template-columns: minmax(0,1fr); }
+  .recording-scroll .match-deck-panel { padding: 5px; }
+  .recording-scroll .match-deck-heading { flex-direction: column; align-items: start; margin-bottom: 4px; }
+  .recording-scroll .match-deck-heading h3 { margin-bottom: 2px; font-size: 12px; }
+  .recording-scroll .match-deck-heading p { font-size: 11px; }
+  .recording-scroll .match-deck-heading > span { white-space: normal; }
+  .recording-scroll .match-deck-grid { max-width: 150px; margin: auto; gap: 4px; }
+  .recording-scroll .match-deck-grid .game-card {
+    flex-basis: calc((100% - 4px)/2);
+    width: calc((100% - 4px)/2);
+    aspect-ratio: 0.85;
+  }
+  .recording-scroll .deck-tower { font-size: 11px; gap: 4px; }
+  .recording-scroll .deck-composition { font-size: 11px; }
+}
+@media (max-height: 640px) and (max-width: 519px) {
+  .recording-scroll .match-deck-grid { max-width: 104px; }
+  .recording-scroll .match-metadata { margin: 3px 0 6px; }
+  .recording-scroll .match-result strong { font-size: 16px; }
+  .recording-scroll .match-result span { font-size: 12px; }
+  .recording-scroll .match-result > b { font-size: 18px; }
+  .recording-scroll .match-result > div { gap: 3px; }
+}
+@media (max-width: 290px) {
+  .recording-scroll .match-decks { grid-template-columns: 1fr; }
+}
+@media (max-height: 440px) and (min-width: 520px) {
+  .recording-scroll .match-metadata { margin: 0 0 6px; }
+  .recording-scroll .match-result { float: left; margin-right: 12px; }
+  .recording-scroll .match-decks { clear: both; }
+  .recording-scroll .match-deck-panel { padding: 7px; }
+  .recording-scroll .match-deck-grid { max-width: 238px; margin: auto; }
+}
+
+@supports (grid-template-rows: subgrid) {
+  .recording-scroll .match-deck-panel {
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    gap: 4px;
+  }
+  .recording-scroll .match-deck-grid { width: 100%; }
+}
+@media (min-width: 520px) and (max-height: 370px) {
+  .recording-scroll {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 4px;
+  }
+  .recording-scroll .match-decks { order: -1; margin-bottom: 6px; }
+  .recording-scroll .match-deck-grid { max-width: 209px; gap: 4px 7px; }
+  .recording-scroll .match-deck-grid .game-card { aspect-ratio: .85; }
+  .recording-scroll .match-deck-heading { margin-bottom: 0; }
+  .recording-scroll .match-deck-heading h3 { margin-bottom: 2px; }
+  .recording-scroll .match-deck-panel { padding: 5px; }
+}

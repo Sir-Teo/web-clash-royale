@@ -927,6 +927,7 @@ function returnToModal(opener: HTMLElement, nestedScroller?: HTMLElement) {
   const key = modalKey;
   const view = $("#modal-root").firstElementChild!;
   const panel = view.querySelector<HTMLElement>(".modal")!;
+  nestedScroller ??= panel.querySelector<HTMLElement>(".recording-scroll") ?? undefined;
   const scroll = panel.scrollTop;
   const nestedScroll = nestedScroller?.scrollTop ?? 0;
   const viewport = modalViewport();
@@ -5953,6 +5954,55 @@ function bindReplayFileInput() {
   };
 }
 
+type RecordingSide = "yours" | "opponent";
+type RecordingSource = "match" | "shared";
+
+function recordingDecksHTML(record: RecordEntry, decks: ReturnType<typeof recordedDecks>, source: RecordingSource, playerName: string) {
+  const section = (side: RecordingSide) => {
+    const name = side === "yours" ? playerName : record.opponent ?? "Royal Trainer";
+    const title = side === "opponent" ? "Opponent deck" : source === "match" ? "Your deck" : "Player deck";
+    const cards = decks[side].map(id =>
+      recordedCardHTML(record.replay, side, id, `data-${source}-card="${id}"`)).join("");
+    return `<section class="match-deck-panel" data-${source}-side="${side}" aria-label="${side === "opponent" ? "Opponent recorded deck" : source === "match" ? "Your recorded deck" : "Recorded player deck"}">
+      <div class="match-deck-heading">
+        <div><h3>${title}</h3><p>${esc(name)}</p></div>
+        <span><i class="tiny-drop"></i> ${deckAverageCostLabel(decks[side], record.replay.version)} average</span>
+      </div>
+      <div class="match-deck-grid">${cards}</div>
+      ${deckTowerHTML(recordedTower(record.replay, side))}
+      ${deckCompositionHTML(decks[side])}
+    </section>`;
+  };
+  return `<div class="match-decks">${section("yours")}${section("opponent")}</div>`;
+}
+
+function recordingActionsHTML(source: RecordingSource, editable: boolean, slot: number) {
+  const controls = (side: RecordingSide) => {
+    const player = side === "yours";
+    const title = player ? (source === "match" ? "Your deck" : "Player deck") : "Opponent deck";
+    const label = source === "match"
+      ? (player ? "your recorded deck" : "opponent deck")
+      : (player ? "recorded player deck" : "recorded opponent deck");
+    return `<section class="recording-controls">
+      <h3>${title}</h3>
+      ${editable ? `<button class="secondary-button" data-use-${source}-deck="${side}" aria-describedby="${source}-copy-note">${icon("layers-2")} Use ${label}</button>
+        <button class="secondary-button" data-try-${source}-deck="${side}" aria-describedby="${source}-try-note">${icon("swords")} Try ${label}</button>` : ""}
+      ${deckCodeButton(side)}
+    </section>`;
+  };
+  return `${editable ? `<div class="match-copy-target">
+    <label for="${source}-deck-slot">Destination battle deck</label>
+    <div class="match-deck-choice">
+      <select id="${source}-deck-slot" aria-describedby="${source}-copy-note">
+        ${profile.decks.map((_, i) => `<option value="${i}" ${i === slot ? "selected" : ""}>Battle deck ${i+1}${profile.activeDeck === i ? " (active)" : ""}</option>`).join("")}
+      </select>${icon("chevron-down")}
+    </div>
+    <p id="${source}-copy-note">Replaces battle deck ${slot+1} and selects it.</p>
+  </div>` : ""}
+  <div class="recording-tools">${controls("yours")}${controls("opponent")}</div>
+  ${editable ? `<p class="match-practice-note" id="${source}-try-note">Try either deck in practice without changing your saved slots.</p>` : ""}`;
+}
+
 interface SharedReplayView extends MatchDeckView {
   practiceSide: "yours" | "opponent";
 }
@@ -5978,11 +6028,12 @@ function showSharedReplay(
       });
       $("#shared-deck-slot").focus();
     });
-  const deck = (side: "yours" | "opponent", name: string) =>
-    `<section class="match-deck-panel"><div class="match-deck-heading"><h3>${esc(name)}</h3><span><i class="tiny-drop"></i> ${deckAverageCostLabel(decks[side])} average</span></div>${deckCompositionHTML(decks[side])}${deckTowerHTML(recordedTower(record.replay,side))}<div class="match-deck-grid">${decks[side].map((id) => recordedCardHTML(record.replay,side,id,`data-shared-card="${id}"`)).join("")}</div>${deckCodeButton(side)}<button class="secondary-button" data-use-shared-deck="${side}" aria-describedby="shared-copy-note">${icon("layers-2")} ${side === "yours" ? "Use recorded player deck" : "Use recorded opponent deck"}</button><button class="secondary-button" data-try-shared-deck="${side}" aria-describedby="shared-try-note">${icon("swords")} ${side === "yours" ? "Try recorded player deck" : "Try recorded opponent deck"}</button></section>`;
   modal(
     "Shared replay",
-    `<div class="shared-replay"><p class="shared-replay-names"><strong>${esc(playerName)}</strong><span>vs</span><strong>${esc(record.opponent ?? "Royal Trainer")}</strong></p><p class="shared-replay-meta">${esc(recordModeName(record))} · ${clock(record.replay.duration * STEP)} played<br>${esc(new Date(record.date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }))}</p><p class="shared-replay-result">Recorded result: ${record.winner === "blue" ? "Victory" : record.winner === "red" ? "Defeat" : "Draw"} · ${record.crowns[0]} – ${record.crowns[1]}</p><div class="match-copy-target"><label for="shared-deck-slot">Destination battle deck</label><div class="match-deck-choice"><select id="shared-deck-slot" aria-describedby="shared-copy-note">${profile.decks.map((_, slot) => `<option value="${slot}" ${view.slot === slot ? "selected" : ""}>Battle deck ${slot + 1}${profile.activeDeck === slot ? " (active)" : ""}</option>`).join("")}</select>${icon("chevron-down")}</div><p id="shared-copy-note">Replaces battle deck ${view.slot + 1} and selects it.</p></div><div class="match-decks">${deck("yours", playerName)}${deck("opponent", record.opponent ?? "Royal Trainer")}</div>${view.notice ? `<div class="match-deck-status" role="status"><span id="shared-deck-notice">${esc(view.notice)}</span>${view.undo ? `<button class="text-button" id="undo-shared-deck" aria-describedby="shared-deck-notice">Undo deck change</button>` : ""}</div>` : ""}<section class="shared-replay-practice" aria-label="Practice a recorded deck"><label class="practice-choice" for="practice-shared-side">Practice opponent deck<span><select id="practice-shared-side" aria-describedby="practice-shared-note"><option value="opponent" ${view.practiceSide === "opponent" ? "selected" : ""}>Recorded opponent · ${esc(record.opponent ?? "Royal Trainer")}</option><option value="yours" ${view.practiceSide === "yours" ? "selected" : ""}>Recorded player · ${esc(playerName)}</option></select>${icon("chevron-down")}</span></label>${practiceOptionsHTML()}<button class="secondary-button" id="practice-shared-replay" aria-describedby="practice-shared-note">${icon("target")} Practice against this deck</button><p class="match-practice-note" id="practice-shared-note">AI uses the selected recorded deck against your active battle deck. No trophies or rewards.</p></section><p class="match-practice-note" id="shared-try-note">Try either recorded deck as your temporary player deck, then choose a practice matchup. Your saved slots stay the same.</p>${dailyDay ? dailyRecordButtonHTML(dailyDay) : ""}<p class="modal-footnote">Watching this file does not add battles, rewards or decks to your progress.</p><div class="match-details-actions"><button class="text-button" id="shared-replay-back">Back to battle log</button><button class="primary-button" id="watch-shared-replay">${icon("play")} Watch shared replay</button></div></div>`,
+    `<div class="shared-replay"><div class="recording-scroll"><p class="shared-replay-names"><strong>${esc(playerName)}</strong><span>vs</span><strong>${esc(record.opponent ?? "Royal Trainer")}</strong></p><p class="shared-replay-meta">${esc(recordModeName(record))} · ${clock(record.replay.duration * STEP)} played<br>${esc(new Date(record.date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }))}</p><p class="shared-replay-result">Recorded result: ${record.winner === "blue" ? "Victory" : record.winner === "red" ? "Defeat" : "Draw"} · ${record.crowns[0]} – ${record.crowns[1]}</p>
+      ${recordingDecksHTML(record, decks, "shared", playerName)}
+      ${recordingActionsHTML("shared", true, view.slot)}
+      ${view.notice ? `<div class="match-deck-status" role="status"><span id="shared-deck-notice">${esc(view.notice)}</span>${view.undo ? `<button class="text-button" id="undo-shared-deck" aria-describedby="shared-deck-notice">Undo deck change</button>` : ""}</div>` : ""}<section class="shared-replay-practice" aria-label="Practice a recorded deck"><label class="practice-choice" for="practice-shared-side">Practice opponent deck<span><select id="practice-shared-side" aria-describedby="practice-shared-note"><option value="opponent" ${view.practiceSide === "opponent" ? "selected" : ""}>Recorded opponent · ${esc(record.opponent ?? "Royal Trainer")}</option><option value="yours" ${view.practiceSide === "yours" ? "selected" : ""}>Recorded player · ${esc(playerName)}</option></select>${icon("chevron-down")}</span></label>${practiceOptionsHTML()}<button class="secondary-button" id="practice-shared-replay" aria-describedby="practice-shared-note">${icon("target")} Practice against this deck</button><p class="match-practice-note" id="practice-shared-note">AI uses the selected recorded deck against your active battle deck. No trophies or rewards.</p></section>${dailyDay ? dailyRecordButtonHTML(dailyDay) : ""}<p class="modal-footnote">Watching this file does not add battles, rewards or decks to your progress.</p></div><div class="match-details-actions"><button class="text-button" id="shared-replay-back">Back to battle log</button><button class="primary-button" id="watch-shared-replay">${icon("play")} Watch shared replay</button></div></div>`,
     "shared-replay",
     true,
   );
@@ -6128,8 +6179,6 @@ function showMatchDetails(
       });
       $("#match-deck-slot").focus();
     });
-  const section = (side: "yours" | "opponent") =>
-    `<section class="match-deck-panel" data-match-side="${side}" aria-label="${side === "yours" ? "Your recorded deck" : "Opponent recorded deck"}"><div class="match-deck-heading"><div><h3>${side === "yours" ? "Your deck" : "Opponent deck"}</h3><p>${side === "yours" ? esc(record.playerName ?? "Your starting eight") : esc(record.opponent ?? "Royal Trainer")}</p></div><span><i class="tiny-drop"></i> ${deckAverageCostLabel(decks[side], record.replay.version)} average</span></div>${deckCompositionHTML(decks[side])}${deckTowerHTML(recordedTower(record.replay,side))}<div class="match-deck-grid">${decks[side].map((id) => recordedCardHTML(record.replay,side,id,`data-match-card="${id}"`)).join("")}</div>${deckCodeButton(side)}${editable ? `<button class="secondary-button" data-use-match-deck="${side}" aria-describedby="match-copy-note">${icon("layers-2")} ${side === "yours" ? "Use your recorded deck" : "Use opponent deck"}</button><button class="secondary-button" data-try-match-deck="${side}" aria-describedby="match-try-note">${icon("swords")} ${side === "yours" ? "Try your recorded deck" : "Try opponent deck"}</button>${side === "opponent" ? `${practiceOptionsHTML()}<button class="secondary-button" id="practice-recorded-deck" aria-describedby="practice-recorded-note">${icon("target")} Practice against this deck</button><p class="match-practice-note" id="practice-recorded-note">AI uses this recorded deck against your active deck. No trophies or rewards.</p>` : ""}` : ""}</section>`;
   const backToResultButton = view.backToResult
     ? '<button class="text-button" id="match-result-back">Back to result</button>'
     : "";
@@ -6137,7 +6186,15 @@ function showMatchDetails(
     `<div class="match-details-actions">${backToResultButton}<button class="text-button" id="match-log">Back to battle log</button><button class="primary-button" id="match-replay">${icon("play")} Watch this replay</button></div>`;
   modal(
     "Battle details",
-    `<div class="match-details"><div class="match-result ${record.winner === "blue" ? "win" : record.winner === "red" ? "loss" : "draw"}"><div><strong>${record.winner === "blue" ? "Victory" : record.winner === "red" ? "Defeat" : "Draw"}</strong><span>vs ${esc(record.opponent ?? "Royal Trainer")}</span></div><b aria-label="Your crowns ${record.crowns[0]}, opponent crowns ${record.crowns[1]}">${record.crowns[0]} ${lobbyIcon("crown")} ${record.crowns[1]}</b></div><p class="match-metadata">${recordModeName(record)} · ${clock(record.replay.duration * STEP)} played<br>${esc(new Date(record.date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }))}</p>${editable ? `<div class="match-copy-target"><label for="match-deck-slot">Destination battle deck</label><div class="match-deck-choice"><select id="match-deck-slot" aria-describedby="match-copy-note">${profile.decks.map((_, slot) => `<option value="${slot}" ${view.slot === slot ? "selected" : ""}>Battle deck ${slot + 1}${profile.activeDeck === slot ? " (active)" : ""}</option>`).join("")}</select>${icon("chevron-down")}</div><p id="match-copy-note">Replaces battle deck ${view.slot + 1} and selects it.</p></div>` : ""}<div class="match-decks">${section("yours")}${section("opponent")}</div>${editable ? '<p class="match-practice-note" id="match-try-note">Try either recorded deck as your temporary player deck, then choose a practice matchup. Your saved slots stay the same.</p>' : ""}${view.notice ? `<div class="match-deck-status" role="status"><span id="match-deck-notice">${esc(view.notice)}</span>${view.undo ? `<button class="text-button" id="undo-match-deck" aria-describedby="match-deck-notice">Undo deck change</button>` : ""}</div>` : ""}${dailyDay ? dailyRecordButtonHTML(dailyDay) : ""}<div class="replay-export"><button class="secondary-button" id="export-replay-file">${icon("hard-drive-download")} Export replay</button><p>Save this recording to watch in another browser.</p><p class="replay-file-error" role="alert" hidden></p></div>${actions}</div>`,
+    `<div class="match-details"><div class="recording-scroll"><div class="match-result ${record.winner === "blue" ? "win" : record.winner === "red" ? "loss" : "draw"}"><div><strong>${record.winner === "blue" ? "Victory" : record.winner === "red" ? "Defeat" : "Draw"}</strong><span>vs ${esc(record.opponent ?? "Royal Trainer")}</span></div><b aria-label="Your crowns ${record.crowns[0]}, opponent crowns ${record.crowns[1]}">${record.crowns[0]} ${lobbyIcon("crown")} ${record.crowns[1]}</b></div><p class="match-metadata">${recordModeName(record)} · ${clock(record.replay.duration * STEP)} played<br>${esc(new Date(record.date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }))}</p>
+      ${recordingDecksHTML(record, decks, "match", record.playerName ?? "Your starting eight")}
+      ${recordingActionsHTML("match", editable, view.slot)}
+      ${view.notice ? `<div class="match-deck-status" role="status"><span id="match-deck-notice">${esc(view.notice)}</span>${view.undo ? `<button class="text-button" id="undo-match-deck" aria-describedby="match-deck-notice">Undo deck change</button>` : ""}</div>` : ""}${editable ? `<section class="recording-practice">
+        ${practiceOptionsHTML()}
+        <button class="secondary-button" id="practice-recorded-deck" aria-describedby="practice-recorded-note">${icon("target")} Practice against this deck</button>
+        <p class="match-practice-note" id="practice-recorded-note">AI uses the recorded opponent deck against your active deck. No trophies or rewards.</p>
+      </section>` : ""}
+      ${dailyDay ? dailyRecordButtonHTML(dailyDay) : ""}<div class="replay-export"><button class="secondary-button" id="export-replay-file">${icon("hard-drive-download")} Export replay</button><p>Save this recording to watch in another browser.</p><p class="replay-file-error" role="alert" hidden></p></div></div>${actions}</div>`,
     "match-details",
     true,
   );

@@ -146,11 +146,11 @@ test("practice results retain their captured decks through newer progress, adopt
     .last();
   await card.focus();
   await card.scrollIntoViewIfNeeded();
-  const decksScroll = await dialog.evaluate((element) => element.scrollTop);
+  const decksScroll = await dialog.locator(".recording-scroll").evaluate((element) => element.scrollTop);
   await card.press("Enter");
   await page.locator("#card-back").click();
   await expect(card).toBeFocused();
-  expect(await dialog.evaluate((element) => element.scrollTop)).toBe(
+  expect(await dialog.locator(".recording-scroll").evaluate((element) => element.scrollTop)).toBe(
     decksScroll,
   );
   await page.locator("#match-deck-slot").selectOption("2");

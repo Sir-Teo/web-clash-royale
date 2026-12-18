@@ -118,9 +118,8 @@ for (const source of ["code", "recorded"] as const) {
       await card.evaluate((e) => {
         (window as any).__inspectedDeckCard = e;
       });
-      const scroll = await page
-        .getByRole("dialog")
-        .evaluate((e) => e.scrollTop);
+      const scrollOwner = source === "code" ? page.getByRole("dialog") : page.locator(".recording-scroll");
+      const scroll = await scrollOwner.evaluate(e => e.scrollTop);
       if (info.project.name === "desktop") await card.press("Enter");
       else await card.tap();
       await expect(back).toBeVisible();
@@ -130,7 +129,7 @@ for (const source of ["code", "recorded"] as const) {
         await card.evaluate((e) => e === (window as any).__inspectedDeckCard),
       ).toBe(true);
       expect(
-        await page.getByRole("dialog").evaluate((e) => e.scrollTop),
+        await scrollOwner.evaluate((e) => e.scrollTop),
       ).toBeCloseTo(scroll, 0);
       await expect(target).toHaveValue("2");
       await expect(pace).toHaveValue("double");

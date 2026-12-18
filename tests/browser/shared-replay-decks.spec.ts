@@ -132,7 +132,7 @@ for (const red of [false, true])
       const inspect = page.locator("[data-shared-card]").last();
       await inspect.scrollIntoViewIfNeeded();
       const scroll = await page
-        .getByRole("dialog")
+        .locator(".recording-scroll")
         .evaluate((dialog) => dialog.scrollTop);
       await inspect.click();
       await page
@@ -140,7 +140,7 @@ for (const red of [false, true])
         .click();
       await expect(inspect).toBeFocused();
       expect(
-        await page.getByRole("dialog").evaluate((dialog) => dialog.scrollTop),
+        await page.locator(".recording-scroll").evaluate((dialog) => dialog.scrollTop),
       ).toBeCloseTo(scroll, 0);
       await expect(destination).toHaveValue("0");
       expect(await saved(page)).toEqual(before);

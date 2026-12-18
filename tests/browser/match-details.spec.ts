@@ -272,9 +272,11 @@ test("log and deck details fit small phones and landscape with keyboard focus co
   const destination = page.getByLabel("Destination battle deck", {
     exact: true,
   });
+  await page.keyboard.press("Tab");
+  await expect(page.locator("[data-match-card]").first()).toBeFocused();
   await destination.focus();
   await page.keyboard.press("Shift+Tab");
-  await expect(first).toBeFocused();
+  await expect(page.locator("[data-match-card]").last()).toBeFocused();
   for (const card of await page.locator("[data-match-card]").all()) {
     const box = (await card.boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(44);
@@ -413,4 +415,30 @@ test("battle log previews both starting decks from the viewer's side and reuses 
     expect(await list!.evaluate(el => el.isConnected)).toBe(true);
   }
   expect(await saved(page)).toEqual(before);
+});
+
+test("compact battle details show both starting decks and keep replay actions reachable", async ({page}, info) => {
+  await page.setViewportSize({width:320, height:568});
+  await open(page);
+  const body = page.locator(".recording-scroll");
+  for (const [width,height] of [[320,568],[568,320],[390,844],[900,740]]) {
+    await page.setViewportSize({width,height});
+    await body.evaluate(el => { el.scrollTop = 0; });
+    await expect.poll(() => body.evaluate(el => {
+      const area = el.getBoundingClientRect();
+      return Array.from(el.querySelectorAll("[data-match-card]")).filter(card => {
+        const box = card.getBoundingClientRect();
+        return box.width >= 44 && box.height >= 44 && box.top >= area.top - 1 &&
+          box.bottom <= area.bottom + 1 && box.left >= area.left && box.right <= area.right;
+      }).length;
+    })).toBe(16);
+    await page.getByRole("dialog").screenshot({path:info.outputPath("compare-" + width + ".png"), animations:"disabled"});
+    for (const position of [0, 0.5, 1]) {
+      await body.evaluate((el,p) => { el.scrollTop = (el.scrollHeight - el.clientHeight) * p; }, position);
+      for (const id of ["#match-log", "#match-replay"]) {
+        await expect(page.locator(id)).toBeInViewport({ratio:1});
+        await page.locator(id).click({trial:true});
+      }
+    }
+  }
 });

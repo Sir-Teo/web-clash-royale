@@ -357,12 +357,12 @@ test("shared replay keeps long names, deck controls and keyboard focus usable af
       .ensureAlpha()
       .raw()
       .toBuffer();
-  const scroll = await dialog.evaluate((element) => element.scrollTop);
+  const scroll = await dialog.locator(".recording-scroll").evaluate((element) => element.scrollTop);
   const reference = await capture("before-code");
   await share.press("Enter");
   await page.locator("#battle-code-back").press("Enter");
   await expect(share).toBeFocused();
-  expect(await dialog.evaluate((element) => element.scrollTop)).toBe(scroll);
+  expect(await dialog.locator(".recording-scroll").evaluate((element) => element.scrollTop)).toBe(scroll);
   const restored = await capture("after-code");
   expect(restored.length).toBe(reference.length);
   // Chromium rounds translucent edges by one level when rebuilding the layer.

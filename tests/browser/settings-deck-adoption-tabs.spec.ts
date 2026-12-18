@@ -197,7 +197,7 @@ for (const source of ["code", "local", "shared"] as const) {
         ? page.locator("[data-code-card]")
         : source === "local"
           ? page.locator('[data-match-side="opponent"] [data-match-card]')
-          : use.locator("..").locator("[data-shared-card]");
+          : page.locator('[data-shared-side="opponent"] [data-shared-card]');
     const deck = source === "code" ? custom : record.replay.deck;
     const preview = async () => {
       await expect(slot).toHaveValue("0");
