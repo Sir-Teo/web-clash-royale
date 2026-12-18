@@ -1,3 +1,4 @@
+import { verifyAnimation } from "./verify-animation";
 import { describe, it, expect } from "vitest";
 import { readFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -207,34 +208,9 @@ describe("bundled game artwork", () => {
         ).toBe(texture.sha256);
       }
       const data = JSON.parse(bytes.toString());
-      expect(data.anchor.every(Number.isFinite)).toBe(true);
-      for (const sequence of Object.values(data.clips) as {
-        fps: number;
-        frames: number[];
-        source: string;
-      }[]) {
-        expect(sequence.fps).toBeGreaterThanOrEqual(24);
-        expect(sequence.frames.length).toBeGreaterThan(0);
+      verifyAnimation(data, file.id);
+      for (const sequence of Object.values(data.clips) as { frames: number[] }[])
         total += sequence.frames.length;
-        for (const index of sequence.frames) {
-          expect(data.frames[index].length).toBeGreaterThan(0);
-          for (const part of data.frames[index]) {
-            expect(part.matrix.every(Number.isFinite)).toBe(true);
-            expect(part.color.every((v: number) => v >= 0 && v <= 255)).toBe(
-              true,
-            );
-            for (const polygon of data.shapes[part.shape]) {
-              expect(data.textures[polygon.sheet]).toBeDefined();
-              expect(polygon.xy.length).toBe(polygon.uv.length);
-              expect(polygon.xy.length).toBeGreaterThanOrEqual(3);
-              expect(polygon.xy.flat().every(Number.isFinite)).toBe(true);
-              expect(
-                polygon.uv.flat().every((v: number) => v >= 0 && v <= 1),
-              ).toBe(true);
-            }
-          }
-        }
-      }
       const stationary: Record<string,number> = {"goblin-cage":280,"goblin-drill":180,"phoenix-egg":18};
       if (stationary[file.id]) {
         for (const team of ["blue","red"])

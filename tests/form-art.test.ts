@@ -1,3 +1,4 @@
+import { verifyAnimation } from "./verify-animation";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
@@ -76,13 +77,6 @@ it("preserves team tracks, geometry and source hashes for the optional Evolution
           expect(clip.frames.every((i) => data.frames[i]?.length)).toBe(true);
         }
       }
-    expect(
-      data.frames.every((frame) =>
-        frame.every(
-          (p) =>
-            data.shapes[p.shape]?.length && p.matrix.every(Number.isFinite),
-        ),
-      ),
-    ).toBe(true);
+    verifyAnimation(data, name);
   }
 });
