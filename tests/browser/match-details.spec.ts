@@ -491,3 +491,28 @@ test("recorded towers compare the selected perspective and retain deck choices a
   await expect(page.locator("#match-deck-slot")).toHaveValue("2");
   expect(await saved(page)).toEqual(before);
 });
+
+test("battle log practice uses the rival's recorded side and returns to the same filtered decks", async ({page}) => {
+  await page.setViewportSize({width:320,height:568});
+  const before = await saved(page);
+  await page.locator('[data-nav="history"]').click();
+  for (const [i,query] of ["trainer","king"].entries()) {
+    await page.locator("#history-search").fill(query);
+    const row = page.locator(`[data-history-index="${i}"]`);
+    const compare = await row.locator(".history-decks").elementHandle();
+    for (const side of ["yours","opponent"]) {
+      const images = row.locator(`[data-history-side="${side}"] img`);
+      expect(await images.evaluateAll(nodes => new Set(nodes.map(el => el.getBoundingClientRect().top)).size)).toBe(2);
+    }
+    const practice = row.locator("[data-practice-record]");
+    await practice.click();
+    await expect(page.locator("#practice-deck")).toHaveValue("0");
+    expect(await ids(page.locator('[data-practice-side="opponent"]'))).toEqual(i ? replay.deck : replay.enemyDeck);
+    if (i) await page.keyboard.press("Escape");
+    else await page.locator("#practice-back").click();
+    await expect(practice).toBeFocused();
+    await expect(page.locator("#history-search")).toHaveValue(query);
+    expect(await compare!.evaluate(el => el.isConnected)).toBe(true);
+  }
+  expect(await saved(page)).toEqual(before);
+});

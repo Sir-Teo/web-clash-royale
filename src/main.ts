@@ -7468,7 +7468,7 @@ function historyDecks(record: RecordEntry, index: number) {
       const title = (form ? formName(form) + " " : "") + names[id].name;
       return `<img loading="lazy" decoding="async" src="${formArt(id,version,form)}" alt="${esc(title)}" data-portrait="${id}">`;
     });
-    return `<span data-history-side="${side}"><span>${label}</span>${portraits.join("")}</span>`;
+    return `<span data-history-side="${side}"><span class="sr-only">${label}</span>${portraits.join("")}</span>`;
   }
   return `<button class="history-decks" data-compare="${index}" aria-label="Compare decks against ${esc(record.opponent ?? "Royal Trainer")}" aria-haspopup="dialog">
     ${strip("yours", "You")}${strip("opponent", "Rival")}
@@ -7479,9 +7479,42 @@ function historyRow(r: RecordEntry, i: number) {
   const row = document.createElement("div");
   row.className = "history-entry";
   row.dataset.historyIndex = String(i);
-  row.innerHTML = `<span class="history-outcome ${r.winner === "blue" ? "win" : r.winner === "draw" ? "draw" : "loss"}">${r.winner === "blue" ? lobbyIcon("trophy") : icon(r.winner === "draw" ? "equal" : "swords")}</span><div><b>${r.winner === "blue" ? "Victory" : r.winner === "draw" ? "Draw" : "Defeat"} <small>vs ${esc(r.opponent ?? "Royal Trainer")}</small></b><span class="history-record-meta"><span>${recordModeName(r)}</span><span><time datetime="${esc(r.date)}">${new Date(r.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time> · <span class="history-duration">${clock(r.replay.duration * STEP)} played</span></span></span></div><strong aria-label="Your crowns ${r.crowns[0]}, opponent crowns ${r.crowns[1]}">${r.crowns[0]} – ${r.crowns[1]}</strong>
+  const rival = esc(r.opponent ?? "Royal Trainer");
+  const result = r.winner === "blue" ? "Victory" : r.winner === "draw" ? "Draw" : "Defeat";
+  row.innerHTML = `<div class="history-info">
+      <b>${result} <small>vs ${rival}</small></b>
+      <span class="history-record-meta"><span>${recordModeName(r)}</span>
+        <span><time datetime="${esc(r.date)}">${new Date(r.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time> · <span class="history-duration">${clock(r.replay.duration * STEP)} played</span></span>
+      </span>
+    </div>
+    <strong aria-label="Your crowns ${r.crowns[0]}, opponent crowns ${r.crowns[1]}">${r.crowns[0]} – ${r.crowns[1]}</strong>
     ${historyDecks(r, i)}
-    <div class="history-actions"><button class="secondary-button" data-match-details="${i}" aria-label="View battle details against ${esc(r.opponent ?? "Royal Trainer")}">${icon("layers-2")} Details</button><button class="secondary-button" data-replay="${i}" aria-label="Replay battle against ${esc(r.opponent ?? "Royal Trainer")}">${icon("play")} ${resultText.REPLAY}</button></div>`;
+    <div class="history-actions">
+      <button class="secondary-button" data-match-details="${i}" aria-label="View battle details against ${rival}" aria-haspopup="dialog">Details</button>
+      ${screen === "lobby" ? `<button class="secondary-button" data-practice-record="${i}" aria-label="Practice against ${rival}" aria-haspopup="dialog">Practice</button>` : ""}
+      <button class="secondary-button" data-replay="${i}" aria-label="Replay battle against ${rival}">${resultText.REPLAY}</button>
+    </div>`;
+  const practice = row.querySelector<HTMLButtonElement>("[data-practice-record]");
+  if (practice) practice.onclick = () => {
+    const opponent = recordedPractice(r);
+    const restore = returnToModal(practice, $(".history-list"));
+    const choice = practiceDeckChoice, previous = practicePreviousDeck;
+    const index = practiceOpponentIndex, search = practiceOpponentSearch;
+    practiceSetupBack = { label: "Back to battle log", restore: () => {
+      practiceDeckChoice = choice;
+      practicePreviousDeck = previous;
+      practiceOpponentIndex = index;
+      practiceOpponentSearch = search;
+      restore();
+    } };
+    practicePreviousDeck = { name: opponent.name, deck: opponent.deck, style: opponent.style,
+      recordedEvolution: opponent.recordedEvolution, category: "Recorded deck" };
+    practiceDeckChoice = String(profile.activeDeck);
+    practiceOpponentIndex = SOLO_OPPONENTS.length + profile.decks.length;
+    practiceOpponentSearch = "";
+    showPracticeOpponents();
+    $("#practice-back").setAttribute("data-dismiss-back", "");
+  };
   row.querySelector<HTMLButtonElement>("[data-replay]")!.onclick = () => {
     rememberHistoryPosition(`[data-replay="${i}"]`);
     playReplay(r);
