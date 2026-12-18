@@ -3619,7 +3619,7 @@ body.in-replay {
   }
 }
 @media (max-width: 720px), (orientation: landscape) and (max-height: 540px) {
-  .modal-backdrop:has(.builder-footer, .card-detail, .card-trial, .practice-footer) {
+  .modal-backdrop:has(.builder-footer, .card-detail, .card-trial, .deck-copy, .practice-footer) {
     padding: max(10px, env(safe-area-inset-top, 0px))
       max(10px, env(safe-area-inset-right, 0px))
       max(10px, env(safe-area-inset-bottom, 0px))

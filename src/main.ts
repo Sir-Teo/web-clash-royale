@@ -5435,7 +5435,7 @@ function renderDeckBuilder(opener?: HTMLElement) {
     <div class="builder-order${editSlot >= 0 ? " has-selection" : ""}" role="group" aria-label="Deck order"><div><b id="deck-order-position">${esc(selection.position)}</b><p id="deck-order-help">${selection.help}</p>${storageAvailable ? "" : '<p id="deck-order-save" role="status">Changes are available for this session. Browser storage is unavailable.</p>'}</div><div class="builder-order-actions"><button class="secondary-button" id="deck-move-earlier" aria-describedby="${orderDescription}" ${selection.disableEarlier ? "disabled" : ""}>Earlier</button><button class="secondary-button" id="deck-move-later" aria-describedby="${orderDescription}" ${selection.disableLater ? "disabled" : ""}>Later</button></div></div>
     <div class="builder-tools"><div class="builder-notice"><p class="${deckEditNotice ? "" : "sr-only"}" id="deck-edit-status" role="status" aria-live="polite">${esc(deckEditNotice || "Undo and redo deck edits made during this visit.")}</p><small class="sr-only">Undo: Ctrl/Cmd + Z · Redo: Ctrl/Cmd + Shift + Z</small></div>
     <div class="builder-history" role="group" aria-label="Deck edit history"><div class="builder-history-actions"><button class="secondary-button" id="deck-undo" aria-describedby="deck-edit-status" aria-keyshortcuts="Control+z Meta+z" title="${esc(deckEdits.undoLabel ? `Undo: ${deckEdits.undoLabel}` : "No deck edit to undo")}" ${deckEdits.undoLabel ? "" : "disabled"}>Undo</button><button class="secondary-button" id="deck-redo" aria-describedby="deck-edit-status" aria-keyshortcuts="Control+Shift+z Meta+Shift+z Control+y" title="${esc(deckEdits.redoLabel ? `Redo: ${deckEdits.redoLabel}` : "No deck edit to redo")}" ${deckEdits.redoLabel ? "" : "disabled"}>Redo</button></div></div>
-    <div class="builder-sharing"><button class="secondary-button" id="deck-codes" aria-describedby="sharing-help">Deck codes</button><p id="sharing-help" class="sr-only">Copy your deck or preview a shared code.</p></div>
+    <div class="builder-sharing"><button class="secondary-button" id="copy-saved-deck" aria-haspopup="dialog">Copy deck</button><button class="secondary-button" id="deck-codes" aria-describedby="sharing-help">Deck codes</button><p id="sharing-help" class="sr-only">Copy your deck or preview a shared code.</p></div>
     </div>`;
   const retained = modalKey === "deck" && document.getElementById("builder-editor");
   if (retained) {
@@ -5657,6 +5657,10 @@ function renderDeckBuilder(opener?: HTMLElement) {
       else showForms(kind, back);
     };
   }
+  const copy = $("#copy-saved-deck");
+  copy.onclick = () => {
+    if (prepareDeckEdit()) showDeckCopy(returnToModal(copy, grid));
+  };
   const codes = $("#deck-codes");
   codes.onclick = () => {
     const restore = returnToModal(codes, grid);
@@ -5698,6 +5702,91 @@ function renderDeckBuilder(opener?: HTMLElement) {
     }
   } else renderCollection();
 }
+function showDeckCopy(back: () => void) {
+  const source = profile.activeDeck;
+  const slots = profile.decks.map((_, i) => i).filter(i => i !== source);
+  const matches = (slot: number) => profile.decks[slot].every((id, i) => profile.deck[i] === id);
+  let target = slots.find(i => !matches(i)) ?? slots[0];
+  const cards = (deck: CardId[]) => deck.map(id => cardHTML(id, "data-copy-card", "",
+    CURRENT_RULES, equippedForm(profile, id), rankedLevel(id))).join("");
+  modal(`Copy Deck ${source + 1}`, `<div class="deck-copy">
+    <section class="copy-source">
+      <h3>Deck ${source + 1} <span><i class="tiny-drop"></i> ${deckAverageCostLabel(profile.deck)} avg</span></h3>
+      <div class="copy-cards">${cards(profile.deck)}</div>
+    </section>
+    <div class="copy-target">
+      <div class="saved-decks" role="group" aria-label="Choose Deck Slot">
+        ${slots.map(i => `<button data-copy-slot="${i}" aria-pressed="${i === target}">Deck ${i+1}</button>`).join("")}
+      </div>
+      <p id="copy-difference" role="status"></p>
+    </div>
+    <div class="copy-cards" id="copy-existing" role="group"></div>
+    <div class="copy-summary"><p id="copy-warning"></p><span id="copy-leaving"></span></div>
+    <div class="copy-actions">
+      <button class="secondary-button" id="copy-cancel" data-dismiss-back>Cancel</button>
+      <button class="primary-button" id="copy-confirm" aria-describedby="copy-warning copy-leaving"></button>
+    </div>
+  </div>`, "deck-copy");
+  const existing = $("#copy-existing");
+  const confirm = $<HTMLButtonElement>("#copy-confirm");
+  const choices = document.querySelectorAll<HTMLButtonElement>("[data-copy-slot]");
+  const preview = (slot: number) => {
+    target = slot;
+    const deck = profile.decks[slot];
+    const identical = matches(slot);
+    const removed = deck.filter(id => !profile.deck.includes(id));
+    for (const button of choices)
+      setAttribute(button, "aria-pressed", String(Number(button.dataset.copySlot) === slot));
+    existing.setAttribute("aria-label", `Current cards in Deck ${slot + 1}`);
+    existing.innerHTML = cards(deck);
+    nativeCards.hydrate(existing);
+    for (const button of existing.querySelectorAll<HTMLElement>("[data-copy-card]")) {
+      if (removed.includes(button.dataset.nativeCard as CardId)) {
+        button.classList.add("copy-removed");
+        button.setAttribute("aria-description", "Leaves this deck");
+      }
+    }
+    setText($("#copy-difference"), identical ? "Already identical" : !removed.length ? "Order changes" :
+      `${deckAverageCostLabel(deck)} → ${deckAverageCostLabel(profile.deck)} avg`);
+    setText($("#copy-warning"), identical ? "No changes to make." :
+      `Replace & select Deck ${slot + 1}?`);
+    setText($("#copy-leaving"), removed.length ? `${removed.length} marked ${removed.length === 1 ? "card leaves" : "cards leave"} this deck.` : "");
+    setText(confirm, `Copy to Deck ${slot + 1}`);
+    confirm.disabled = identical;
+  };
+  for (const button of choices) button.onclick = () => {
+    const slot = Number(button.dataset.copySlot);
+    if (slot !== target) preview(slot);
+  };
+  preview(target);
+  $(".deck-copy").onclick = event => {
+    const button = event.target instanceof Element && event.target.closest<HTMLElement>("[data-copy-card]");
+    if (!button) return;
+    const id = button.dataset.nativeCard as CardId;
+    showCard(id, returnToModal(button), "Back to deck copy", {
+      form: equippedForm(profile, id), level: rankedLevel(id),
+      afterRender: () => $("#card-back").setAttribute("data-dismiss-back", ""),
+    });
+  };
+  $("#copy-cancel").onclick = back;
+  confirm.onclick = () => {
+    if (!confirm.isConnected || confirm.disabled || !prepareDeckEdit()) return;
+    const before = useDeck(profile, profile.deck, target);
+    deckEditNotice = `Copied Deck ${source + 1} to Deck ${target + 1}.`;
+    deckEdits.record(before, profile, {
+      label: deckEditNotice, beforeFocus: Math.max(0, editSlot), afterFocus: 0,
+    });
+    editSlot = -1;
+    saveProfile(profile);
+    refreshDeck();
+    back();
+    renderDeckBuilder();
+    $("#deck-undo").focus({ preventScroll: true });
+    $("#deck-undo").scrollIntoView({ block: "nearest" });
+    audio.play("button_click_02");
+  };
+}
+
 interface DeckCodeView {
   code: string;
   slot: number;
