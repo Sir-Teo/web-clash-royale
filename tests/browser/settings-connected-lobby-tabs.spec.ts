@@ -267,9 +267,9 @@ test("lobby controls retain sound, deck selection and chest rewards through relo
     activeDeck: 0,
     deck: initial.decks[0],
   });
-  for (const type of ["gold", "silver"]) {
+  for (const title of ["Gold Chest", "Silver Chest"]) {
     await page.locator('[data-chest="0"]').click();
-    await expect(page.locator(".chest-reward h3")).toHaveText(`${type} chest`);
+    await expect(page.locator(".chest-reward h3")).toHaveText(title);
     await page.locator("#claim-done").click();
   }
   await expect(page.locator("[data-chest]")).toHaveCount(0);
