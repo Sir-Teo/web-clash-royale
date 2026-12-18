@@ -233,7 +233,7 @@ import {
   soloOpponent,
 } from "./game/opponents";
 import {
-  recordedDecks,
+  recordedDecks, recordedCard,
   recordedPractice,
   restoreDeckSelection,
   useRecordedDeck,
@@ -2600,7 +2600,7 @@ function showBattleDeck(back: () => void, side: "yours" | "opponent" = "yours") 
   const title = opponent ? "Opponent practice deck" : "Your battle deck";
   modal(
     title,
-    `<p class="room-note">${practiceMatch ? "The starting cards captured for this practice." : "Your starting cards for this battle."} Inspecting them leaves the battle paused.</p>${practiceMatch ? `<label class="practice-choice" for="battle-inspect-side">Deck to inspect<span><select id="battle-inspect-side"><option value="yours" ${opponent ? "" : "selected"}>Your battle deck</option><option value="opponent" ${opponent ? "selected" : ""}>Opponent practice deck</option></select>${icon("chevron-down")}</span></label>` : ""}<section class="match-deck-panel" aria-label="${opponent ? "Opponent starting practice deck" : "Your starting battle deck"}"><div class="match-deck-heading"><h3>${esc(opponent ? opponentName : battlePlayerName)}</h3><span><i class="tiny-drop"></i> ${deckAverageCostLabel(deck)} average</span></div>${deckCompositionHTML(deck)}<div class="match-deck-grid">${deck.map((id, index) => cardHTML(id, `data-battle-card="${index}"`, "", CURRENT_RULES, opponent ? "" : equippedForm(battle,id))).join("")}</div></section><div class="match-details-actions"><button class="text-button" id="battle-deck-code">${icon("copy")} Share deck code</button><button class="secondary-button" id="battle-deck-back">${icon("arrow-right")} Back to pause menu</button></div>`,
+    `<p class="room-note">${practiceMatch ? "The starting cards captured for this practice." : "Your starting cards for this battle."} Inspecting them leaves the battle paused.</p>${practiceMatch ? `<label class="practice-choice" for="battle-inspect-side">Deck to inspect<span><select id="battle-inspect-side"><option value="yours" ${opponent ? "" : "selected"}>Your battle deck</option><option value="opponent" ${opponent ? "selected" : ""}>Opponent practice deck</option></select>${icon("chevron-down")}</span></label>` : ""}<section class="match-deck-panel" aria-label="${opponent ? "Opponent starting practice deck" : "Your starting battle deck"}"><div class="match-deck-heading"><h3>${esc(opponent ? opponentName : battlePlayerName)}</h3><span><i class="tiny-drop"></i> ${deckAverageCostLabel(deck)} average</span></div>${deckCompositionHTML(deck)}<div class="match-deck-grid">${deck.map((id, index) => cardHTML(id, `data-battle-card="${index}"`, "", CURRENT_RULES, opponent ? "" : equippedForm(battle,id), battle.levels?.[id])).join("")}</div></section><div class="match-details-actions"><button class="text-button" id="battle-deck-code">${icon("copy")} Share deck code</button><button class="secondary-button" id="battle-deck-back">${icon("arrow-right")} Back to pause menu</button></div>`,
     "battle-deck",
   );
   $("#battle-deck-back").onclick = back;
@@ -2622,7 +2622,8 @@ function showBattleDeck(back: () => void, side: "yours" | "opponent" = "yours") 
           deck[Number(button.dataset.battleCard)],
           returnToModal(button),
           "Back to battle deck",
-          { form: opponent ? "" : equippedForm(battle, deck[Number(button.dataset.battleCard)]) },
+          { form: opponent ? "" : equippedForm(battle, deck[Number(button.dataset.battleCard)]),
+            level: battle.levels?.[deck[Number(button.dataset.battleCard)]] },
         );
     });
 }
@@ -2980,8 +2981,7 @@ function showReplayCard(
     arena.renderer.domElement.focus({ preventScroll: true });
   };
   showCard(id, back, backLabel, {
-    version: replayData.version,
-    form: (side === "viewed") === (replayData.perspective !== "red") ? equippedForm(replayData,id) : "",
+    ...recordedCard(replayData,side,id),
     afterRender: () => {
       const footer = document.querySelector<HTMLElement>(".card-detail-footer");
       if (!footer) throw new Error("Replay card details are missing their footer.");
@@ -3035,7 +3035,7 @@ function showReplayDecks(back: () => void) {
   };
   modal(
     "Replay starting decks",
-    `<p class="room-note">The starting cards for the side you are viewing and its opponent. Reading them keeps the replay paused. Badges count cards played so far.</p><div class="match-decks">${(["viewed", "opponent"] as const).map((side) => `<section class="match-deck-panel" data-replay-deck-side="${side}" aria-label="${side === "viewed" ? "Viewed side starting deck" : "Opponent starting deck"}"><div class="match-deck-heading"><div><h3>${esc(names[side])}</h3><p>${side === "viewed" ? "Viewed side" : "Opponent"}</p></div><span><i class="tiny-drop"></i> ${deckAverageCostLabel(decks[side], battle.rulesVersion)} average</span></div><p class="replay-deck-play-total">${usage[side].total} ${usage[side].total === 1 ? "card play" : "card plays"} so far</p>${deckCompositionHTML(decks[side])}<div class="match-deck-grid">${decks[side].map((id, index) => cardHTML(id, `data-replay-deck-card="${index}"`, "", battle.rulesVersion, (side === "viewed") === (replayData?.perspective !== "red") ? equippedForm(battle,id) : "")).join("")}</div><button class="text-button match-deck-code" data-replay-deck-code="${side}">${icon("copy")} Share deck code</button></section>`).join("")}</div><button class="secondary-button" id="replay-decks-back">Back to settings</button>`,
+    `<p class="room-note">The starting cards for the side you are viewing and its opponent. Reading them keeps the replay paused. Badges count cards played so far.</p><div class="match-decks">${(["viewed", "opponent"] as const).map((side) => `<section class="match-deck-panel" data-replay-deck-side="${side}" aria-label="${side === "viewed" ? "Viewed side starting deck" : "Opponent starting deck"}"><div class="match-deck-heading"><div><h3>${esc(names[side])}</h3><p>${side === "viewed" ? "Viewed side" : "Opponent"}</p></div><span><i class="tiny-drop"></i> ${deckAverageCostLabel(decks[side], battle.rulesVersion)} average</span></div><p class="replay-deck-play-total">${usage[side].total} ${usage[side].total === 1 ? "card play" : "card plays"} so far</p>${deckCompositionHTML(decks[side])}<div class="match-deck-grid">${decks[side].map((id, index) => recordedCardHTML(replayData!,side,id,`data-replay-deck-card="${index}"`)).join("")}</div><button class="text-button match-deck-code" data-replay-deck-code="${side}">${icon("copy")} Share deck code</button></section>`).join("")}</div><button class="secondary-button" id="replay-decks-back">Back to settings</button>`,
     "replay-decks",
     true,
   );
@@ -4163,6 +4163,11 @@ function showPracticeOpponents() {
   }
   updateOpponent();
 }
+function recordedCardHTML(replay: Replay, side: "yours" | "viewed" | "opponent", id: CardId, attrs: string) {
+  const { version, form, level } = recordedCard(replay,side,id);
+  return cardHTML(id, `${attrs} data-recorded-side="${side}"`, "", version, form, level);
+}
+
 function showCard(
   id: CardId,
   back?: () => void,
@@ -4188,8 +4193,8 @@ function showCard(
   ) => {
     const c = cardsForRules(version)[id];
     const details = resolveDetails(id, version);
-    const ranked = level ? collectionStats(id, level, form === "hero") : [];
-    const levelStats = level ? `<section class="ranked-stats"><strong>Ranked · Level ${level}</strong><dl>${ranked.map(([label, value]) =>
+    const ranked = level && version === CURRENT_RULES ? collectionStats(id, level, form === "hero") : [];
+    const levelStats = level ? `<section class="ranked-stats"><strong>${version === CURRENT_RULES ? "Ranked" : "Recorded"} · Level ${level}</strong><dl>${ranked.map(([label, value]) =>
       `<div><dt>${esc(label)}</dt><dd>${fmt(value)}</dd></div>`).join("")}</dl></section>` : "";
     const abilityInfo = form === "hero" && isHero(id)
       ? `<div class="ability-info"><strong>${abilityIcon(id)}${esc(heroes[id].name)}</strong><span>Hero · ${heroes[id].cost} elixir</span><p>${esc(heroes[id].description)}</p>${version >= HERO_COMBAT_RULES ? heroDetails(id, version).map(row => `<span class="hero-detail">${esc(row)}</span>`).join("") : ""}</div>`
@@ -4205,7 +4210,7 @@ function showCard(
         : "";
     modal(
       c.name,
-      `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-card-level="${level ?? 11}" data-native-card="${id}" data-card-form="${form}" data-card-version="${version}" data-card-variant="deck">${cardPicture(id, version, c.name)}<span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${esc(c.description)}</p>${level ? "" : `<span class="level-pill">${version < CURRENT_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span>`}</div></div>${levelStats}${level ? '<div class="level-pill">TOURNAMENT STATS · LEVEL 11</div>' : ""}${abilityInfo}<div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}</div>` : ""}`,
+      `<div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-card-level="${level ?? 11}" data-native-card="${id}" data-card-form="${form}" data-card-version="${version}" data-card-variant="deck">${cardPicture(id, version, c.name)}<span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${esc(c.description)}</p>${level ? "" : `<span class="level-pill">${version < CURRENT_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span>`}</div></div>${levelStats}${level ? `<div class="level-pill">${version === CURRENT_RULES ? "TOURNAMENT" : "ARCHIVED ARENA"} STATS · LEVEL 11</div>` : ""}${abilityInfo}<div class="stat-grid">${details.stats.map((row) => `<div data-card-stat="${esc(row.label)}">${icon(row.icon)}<small>${esc(row.label)}</small><b>${esc(row.value)}</b></div>`).join("")}</div>${details.note ? `<p class="card-rule-note">${esc(details.note)}</p>` : ""}${allowPracticeTrial && screen === "lobby" ? `<div class="card-trial-action"><button class="primary-button" id="try-card-practice" aria-label="Try ${esc(c.name)} in practice">${icon("target")} Try card in practice</button><p>Build a temporary practice deck. Your saved decks stay the same.</p></div>` : ""}${action ? `<div class="card-detail-footer">${action}</div>` : ""}`,
       "card",
       false,
       opener,
@@ -5098,7 +5103,7 @@ function showSharedReplay(
       $("#shared-deck-slot").focus();
     });
   const deck = (side: "yours" | "opponent", name: string) =>
-    `<section class="match-deck-panel"><div class="match-deck-heading"><h3>${esc(name)}</h3><span><i class="tiny-drop"></i> ${deckAverageCostLabel(decks[side])} average</span></div>${deckCompositionHTML(decks[side])}<div class="match-deck-grid">${decks[side].map((id) => cardHTML(id, `data-shared-card="${id}"`)).join("")}</div>${deckCodeButton(side)}<button class="secondary-button" data-use-shared-deck="${side}" aria-describedby="shared-copy-note">${icon("layers-2")} ${side === "yours" ? "Use recorded player deck" : "Use recorded opponent deck"}</button><button class="secondary-button" data-try-shared-deck="${side}" aria-describedby="shared-try-note">${icon("swords")} ${side === "yours" ? "Try recorded player deck" : "Try recorded opponent deck"}</button></section>`;
+    `<section class="match-deck-panel"><div class="match-deck-heading"><h3>${esc(name)}</h3><span><i class="tiny-drop"></i> ${deckAverageCostLabel(decks[side])} average</span></div>${deckCompositionHTML(decks[side])}<div class="match-deck-grid">${decks[side].map((id) => recordedCardHTML(record.replay,side,id,`data-shared-card="${id}"`)).join("")}</div>${deckCodeButton(side)}<button class="secondary-button" data-use-shared-deck="${side}" aria-describedby="shared-copy-note">${icon("layers-2")} ${side === "yours" ? "Use recorded player deck" : "Use recorded opponent deck"}</button><button class="secondary-button" data-try-shared-deck="${side}" aria-describedby="shared-try-note">${icon("swords")} ${side === "yours" ? "Try recorded player deck" : "Try recorded opponent deck"}</button></section>`;
   modal(
     "Shared replay",
     `<div class="shared-replay"><p class="shared-replay-names"><strong>${esc(playerName)}</strong><span>vs</span><strong>${esc(record.opponent ?? "Royal Trainer")}</strong></p><p class="shared-replay-meta">${esc(recordModeName(record))} · ${clock(record.replay.duration * STEP)} played<br>${esc(new Date(record.date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }))}</p><p class="shared-replay-result">Recorded result: ${record.winner === "blue" ? "Victory" : record.winner === "red" ? "Defeat" : "Draw"} · ${record.crowns[0]} – ${record.crowns[1]}</p><div class="match-copy-target"><label for="shared-deck-slot">Destination battle deck</label><div class="match-deck-choice"><select id="shared-deck-slot" aria-describedby="shared-copy-note">${profile.decks.map((_, slot) => `<option value="${slot}" ${view.slot === slot ? "selected" : ""}>Battle deck ${slot + 1}${profile.activeDeck === slot ? " (active)" : ""}</option>`).join("")}</select>${icon("chevron-down")}</div><p id="shared-copy-note">Replaces battle deck ${view.slot + 1} and selects it.</p></div><div class="match-decks">${deck("yours", playerName)}${deck("opponent", record.opponent ?? "Royal Trainer")}</div>${view.notice ? `<div class="match-deck-status" role="status"><span id="shared-deck-notice">${esc(view.notice)}</span>${view.undo ? `<button class="text-button" id="undo-shared-deck" aria-describedby="shared-deck-notice">Undo deck change</button>` : ""}</div>` : ""}<section class="shared-replay-practice" aria-label="Practice a recorded deck"><label class="practice-choice" for="practice-shared-side">Practice opponent deck<span><select id="practice-shared-side" aria-describedby="practice-shared-note"><option value="opponent" ${view.practiceSide === "opponent" ? "selected" : ""}>Recorded opponent · ${esc(record.opponent ?? "Royal Trainer")}</option><option value="yours" ${view.practiceSide === "yours" ? "selected" : ""}>Recorded player · ${esc(playerName)}</option></select>${icon("chevron-down")}</span></label>${practiceOptionsHTML()}<button class="secondary-button" id="practice-shared-replay" aria-describedby="practice-shared-note">${icon("target")} Practice against this deck</button><p class="match-practice-note" id="practice-shared-note">AI uses the selected recorded deck against your active battle deck. No trophies or rewards.</p></section><p class="match-practice-note" id="shared-try-note">Try either recorded deck as your temporary player deck, then choose a practice matchup. Your saved slots stay the same.</p>${dailyDay ? dailyRecordButtonHTML(dailyDay) : ""}<p class="modal-footnote">Watching this file does not add battles, rewards or decks to your progress.</p><div class="match-details-actions"><button class="text-button" id="shared-replay-back">Back to battle log</button><button class="primary-button" id="watch-shared-replay">${icon("play")} Watch shared replay</button></div></div>`,
@@ -5210,6 +5215,7 @@ function showSharedReplay(
           button.dataset.sharedCard as CardId,
           returnToModal(button),
           "Back to shared replay",
+          recordedCard(record.replay,button.dataset.recordedSide === "opponent" ? "opponent" : "yours",button.dataset.sharedCard as CardId),
         );
     });
 }
@@ -5246,7 +5252,7 @@ function showMatchDetails(
       $("#match-deck-slot").focus();
     });
   const section = (side: "yours" | "opponent") =>
-    `<section class="match-deck-panel" data-match-side="${side}" aria-label="${side === "yours" ? "Your recorded deck" : "Opponent recorded deck"}"><div class="match-deck-heading"><div><h3>${side === "yours" ? "Your deck" : "Opponent deck"}</h3><p>${side === "yours" ? esc(record.playerName ?? "Your starting eight") : esc(record.opponent ?? "Royal Trainer")}</p></div><span><i class="tiny-drop"></i> ${deckAverageCostLabel(decks[side], record.replay.version)} average</span></div>${deckCompositionHTML(decks[side])}<div class="match-deck-grid">${decks[side].map((id) => cardHTML(id, `data-match-card="${id}"`, "", record.replay.version)).join("")}</div>${deckCodeButton(side)}${editable ? `<button class="secondary-button" data-use-match-deck="${side}" aria-describedby="match-copy-note">${icon("layers-2")} ${side === "yours" ? "Use your recorded deck" : "Use opponent deck"}</button><button class="secondary-button" data-try-match-deck="${side}" aria-describedby="match-try-note">${icon("swords")} ${side === "yours" ? "Try your recorded deck" : "Try opponent deck"}</button>${side === "opponent" ? `${practiceOptionsHTML()}<button class="secondary-button" id="practice-recorded-deck" aria-describedby="practice-recorded-note">${icon("target")} Practice against this deck</button><p class="match-practice-note" id="practice-recorded-note">AI uses this recorded deck against your active deck. No trophies or rewards.</p>` : ""}` : ""}</section>`;
+    `<section class="match-deck-panel" data-match-side="${side}" aria-label="${side === "yours" ? "Your recorded deck" : "Opponent recorded deck"}"><div class="match-deck-heading"><div><h3>${side === "yours" ? "Your deck" : "Opponent deck"}</h3><p>${side === "yours" ? esc(record.playerName ?? "Your starting eight") : esc(record.opponent ?? "Royal Trainer")}</p></div><span><i class="tiny-drop"></i> ${deckAverageCostLabel(decks[side], record.replay.version)} average</span></div>${deckCompositionHTML(decks[side])}<div class="match-deck-grid">${decks[side].map((id) => recordedCardHTML(record.replay,side,id,`data-match-card="${id}"`)).join("")}</div>${deckCodeButton(side)}${editable ? `<button class="secondary-button" data-use-match-deck="${side}" aria-describedby="match-copy-note">${icon("layers-2")} ${side === "yours" ? "Use your recorded deck" : "Use opponent deck"}</button><button class="secondary-button" data-try-match-deck="${side}" aria-describedby="match-try-note">${icon("swords")} ${side === "yours" ? "Try your recorded deck" : "Try opponent deck"}</button>${side === "opponent" ? `${practiceOptionsHTML()}<button class="secondary-button" id="practice-recorded-deck" aria-describedby="practice-recorded-note">${icon("target")} Practice against this deck</button><p class="match-practice-note" id="practice-recorded-note">AI uses this recorded deck against your active deck. No trophies or rewards.</p>` : ""}` : ""}</section>`;
   const backToResultButton = view.backToResult
     ? '<button class="text-button" id="match-result-back">Back to result</button>'
     : "";
@@ -5283,7 +5289,8 @@ function showMatchDetails(
     .querySelectorAll<HTMLButtonElement>("[data-match-card]")
     .forEach((button) => {
       button.onclick = () =>
-        showCard(button.dataset.matchCard as CardId, returnToModal(button), undefined, { version: record.replay.version });
+        showCard(button.dataset.matchCard as CardId, returnToModal(button), undefined,
+          recordedCard(record.replay,button.dataset.recordedSide === "opponent" ? "opponent" : "yours",button.dataset.matchCard as CardId));
     });
   if (!editable) return;
   document

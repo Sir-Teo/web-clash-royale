@@ -4,10 +4,21 @@ import { PRESETS, STARTER_DECK } from "../src/game/cards";
 import { loadProfile, saveProfile } from "../src/game/profile";
 import type { RecordEntry } from "../src/game/profile";
 import {
-  recordedDecks,
+  recordedDecks, recordedCard,
   restoreDeckSelection,
   useRecordedDeck,
 } from "../src/game/match-decks";
+
+it("inspects the recorded owner's level and form from either replay perspective", () => {
+  const levels = Object.fromEntries(STARTER_DECK.map(id => [id,id === "knight" ? 9 : 1]));
+  const replay = {...record().replay,deck:[...STARTER_DECK],levels,hero:"knight" as const};
+  expect(recordedCard(replay,"yours","knight")).toMatchObject({level:9,form:"hero"});
+  expect(recordedCard(replay,"opponent","knight")).toMatchObject({level:2,form:""});
+  const guest = {...replay,perspective:"red" as const};
+  expect(recordedCard(guest,"viewed","knight")).toMatchObject({level:2,form:""});
+  expect(recordedCard(guest,"opponent","knight")).toMatchObject({level:9,form:"hero"});
+  expect(recordedCard(record().replay,"yours","knight").level).toBeUndefined();
+});
 
 const saved = new Map<string, string>();
 beforeEach(() => {

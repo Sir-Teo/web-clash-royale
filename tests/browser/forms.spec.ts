@@ -149,7 +149,14 @@ test("collection level battles preserve the deck and expose saved levels", async
     const point = await page.evaluate(() => (window as any).__arena.project(6,22));
     await page.mouse.move(point.x, point.y);
     await expect(page.locator(".placement-feedback")).toContainText("Level " + level);
+    await card.click();
   }
+  await page.getByRole("button", {name:"Pause battle", exact:true}).click();
+  await page.getByRole("button", {name:"Inspect battle deck", exact:true}).click();
+  const captured = page.locator('[data-battle-card][data-native-card="knight"]');
+  await expect(captured).toHaveAttribute("data-card-level","1");
+  await captured.click();
+  await expect(page.locator(".ranked-stats dd")).toHaveText(["690","79"]);
 });
 
 test("claimed road emotes animate offline-capable solo reactions", async ({

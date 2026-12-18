@@ -46,6 +46,15 @@ export function isActiveDeck(
 }
 
 /** Replay decks use canonical teams; history results already use the viewer's side. */
+export function recordedCard(replay: RecordEntry["replay"], side: "yours" | "viewed" | "opponent", id: CardId) {
+  const blue = (side !== "opponent") === (replay.perspective !== "red");
+  const levels = replay.levels;
+  const level = !levels ? undefined : blue ? levels[id] :
+    Math.round(replay.deck.reduce((sum, card) => sum + levels[card]!, 0) / replay.deck.length);
+  const form = !blue ? "" : replay.hero === id ? "hero" : replay.evolution === id ? "evo" : "";
+  return { version: replay.version, level, form } as const;
+}
+
 export function recordedDecks(record: RecordEntry) {
   const red = record.replay.perspective === "red";
   return {
