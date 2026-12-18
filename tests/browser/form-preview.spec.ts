@@ -82,3 +82,36 @@ test("a temporary Evolution follows the trial into practice and its replay only"
   await page.locator("#change-practice-matchup").click();
   await expect(yours).toHaveAttribute("data-card-form", "evo");
 });
+
+test("the form pickers keep trials, search and ranked eligibility separate from equipping", async ({page}) => {
+  await page.keyboard.press("Escape");
+  await page.locator("#open-road").click();
+  await page.locator("#hero-picker").click();
+  await expect(page.locator("[data-form-card]").first()).toHaveAttribute("data-form-card", "giant");
+  await page.locator('[data-form-filter="deck"]').click();
+  await expect(page.locator('[data-form-card="bowler"]')).toBeHidden();
+  await page.locator("#form-search").fill("stone swish");
+  await expect(page.locator(".search-status")).toContainText("No cards");
+  await page.locator('[data-form-filter="all"]').click();
+  const trial = page.locator('[data-form-trial="bowler"]');
+  await trial.click();
+  await expect(page.locator("#card-trial-back")).toHaveText("Back to Heroes");
+  await page.locator('[data-trial-slot="1"]').click();
+  await expect(page.locator('[data-practice-side="yours"] [data-native-card="bowler"]')).toHaveAttribute("data-card-form", "hero");
+  await page.locator("#practice-back").click();
+  await page.locator("#card-trial-back").click();
+  await expect(trial).toBeFocused();
+  await expect(page.locator("#form-search")).toHaveValue("stone swish");
+  await page.locator("#hero-back").click();
+  await page.locator("#evolution-picker").click();
+  await expect(page.locator(".equipped progress")).toHaveAttribute("value", "0");
+  await page.locator('[data-form-filter="ranked"]').click();
+  await expect(page.locator(".search-status")).toContainText("Collect six shards");
+  await page.locator('[data-form-filter="deck"]').click();
+  await page.locator('[data-form-trial="knight"]').click();
+  await expect(page.locator("#practice-back")).toHaveText("Back to Evolutions");
+  await page.locator("#practice-back").click();
+  await expect(page.locator('[data-form-filter="deck"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('[data-form-trial="knight"]')).toBeFocused();
+  await expect(page.locator(".form-summary")).toContainText("Archers");
+});

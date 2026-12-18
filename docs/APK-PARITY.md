@@ -27,6 +27,12 @@ Shop, Cards and Battle use the corresponding menu clips from the supplied packag
 
 The lobby shows gold and gems together. Shop highlights unclaimed free offers, including the separate Sunday gift. Upgrades highlights a claimable collection reward. Closing a dialog returns focus to the original shortcut, including after a visit to Trophy Road. Arena previews reserve space for the trophy count so artwork with different transparent margins can use the full frame.
 
+### Card form previews and practice
+
+The collection and lobby deck inspectors let players compare the base card with its available Hero and Evolution forms. The check mark identifies the saved form. Changing the preview leaves the profile untouched. **Equip** shows which other forms the change will displace, and the Evolution panel reports the six-shard requirement for ranked battles.
+
+**Try in practice** gives the temporary player deck the previewed form. Changing to a saved deck restores its normal loadout, even if all eight card IDs match. The practice replay records the forms used in the match. The Hero and Evolution pickers also support direct trials and deck filtering. These controls are browser-specific. The portraits, ability text and Evolution cycles come from the package.
+
 ### Deck editing
 
 Players can switch among all three saved decks in Cards. A card outside the current deck has a Use card action with eight possible replacements and their projected average elixir costs. Cancel returns to the inspected card. Undo and redo work across deck switches and replacements within the builder visit. The slot previews and toolbar arrangement are browser UI choices.

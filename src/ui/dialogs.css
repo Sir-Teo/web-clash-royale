@@ -266,3 +266,31 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
 .road-emote { width: 44px; height: 44px; flex-shrink: 0; }
 .road-award { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
 .road-award small { flex-basis: 100%; }
+
+.modal:is([data-view="heroes"], [data-view="evolutions"]) { height: 100%; }
+.form-picker { gap: 9px; }
+.form-summary, .form-filters { display: flex; gap: 8px; align-items: center; }
+.form-summary { justify-content: space-between; color: #ffe085; }
+.form-summary button, .form-filters button { height: auto; padding: 6px; font-size: 13px; }
+.form-summary button { flex-shrink: 0; }
+.form-filters button { flex: 1; }
+.form-filters button[aria-pressed="true"] {
+  color: white;
+  background: linear-gradient(#319de9, #1458ab);
+  box-shadow: inset 0 2px #82daff, 0 2px #081e43;
+}
+.form-help { color: #bde6ff; }
+.form-picker .form-help summary { padding-block: 10px; }
+.form-entry.upgrade-entry {
+  grid-template-columns: 65px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+}
+.form-entry.upgrade-entry.equipped { border-color: #ffdb70; box-shadow: inset 0 0 10px #ffce4229; }
+.form-entry.equipped strong { color: #ffda60; }
+.form-entry.upgrade-entry > img { width: 65px; }
+.form-entry > :is(p, .form-actions, .form-conflict) { grid-column: 1 / -1; }
+.form-entry progress { height: 9px; display: block; margin-top: 6px; accent-color: #d396ff; }
+.form-entry p { font-size: 13px; align-self: start; }
+.form-entry .form-conflict { color: #ffdc82; }
+.form-entry .form-actions button { grid-column: auto; }
+.form-picker.filtering .form-help { display: none; }

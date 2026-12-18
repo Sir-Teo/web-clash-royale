@@ -1111,8 +1111,8 @@ function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, cla
   refreshWalletRewards();
   $("#open-shop").onclick=()=>showShop();
   $("#open-inventory").onclick = () => showInventory();
-  $("#hero-picker").onclick = showHeroes;
-  $("#evolution-picker").onclick = showEvolutions;
+  $("#hero-picker").onclick = () => showForms("hero");
+  $("#evolution-picker").onclick = () => showForms("evolution");
   $("#tower-picker").onclick = () => showTowers();
   if (bag.bank)
     $("#bank-claim").onclick = () => showRoad(spend({ type: "bank" }));
@@ -1202,6 +1202,7 @@ function wireCardSearch(
   names: (node: HTMLElement) => string[],
   initial = "",
   subset?: (row: HTMLElement) => boolean,
+  emptyMessage = () => "No upgrades available without gems.",
 ) {
   const input = $<HTMLInputElement>(selector);
   const panel = input.closest(".road-details")!;
@@ -1224,7 +1225,7 @@ function wireCardSearch(
   const status = document.createElement("p");
   status.className = "search-status";
   status.setAttribute("role","status");
-  (panel.querySelector(".upgrade-filters") ?? input).after(status);
+  (panel.querySelector(".upgrade-filters, .form-filters") ?? input).after(status);
   let previous: string | undefined;
   const filter = (force = false) => {
     const query = normalize(input.value);
@@ -1239,7 +1240,7 @@ function wireCardSearch(
     const filtering = !!query || count !== rows.length;
     panel.classList.toggle("filtering", filtering);
     status.textContent = !filtering ? "" : count ? count+" of "+rows.length+" cards"
-      : query ? "No cards found. Try a different search." : "No upgrades available without gems.";
+      : query ? "No cards found. Try a different search." : emptyMessage();
   };
   input.value = initial;
   input.oninput = () => filter();
@@ -1247,59 +1248,81 @@ function wireCardSearch(
   return { input, refresh: () => filter(true) };
 }
 
-function showHeroes() {
-  modal("Heroes", `<section class="road-details">
-    <p>Equip one Hero and include its base card in your solo deck. Tap the ability beside the battle controls after deployment. A card can have only one form. Daily and friendly battles use base cards.</p>
-    <input type="search" class="name-input" id="form-search" placeholder="Find a Hero or ability" aria-label="Find a Hero or ability">
-    ${(Object.keys(heroes) as Hero[]).sort((a,b)=>Number(profile.deck.includes(b))-Number(profile.deck.includes(a))).map(id=>{
-      const h=heroes[id];
-      return `<div class="upgrade-entry">
-        <img alt="" src="${import.meta.env.BASE_URL}assets/ui/cards/portrait-hero-${id}.webp">
-        <div><strong>${esc(CARD_MAP[id].name)} · ${CARD_MAP[id].cost} elixir</strong>
-        <small>${profile.deck.includes(id) ? "In deck" : "Outside deck"}</small>
-        <small class="hero-skill">${abilityIcon(id)}${esc(h.name)} · ${h.cost} elixir</small>
-        <small>${esc(h.description)}</small></div>
-        <button class="${profile.hero===id?"secondary-button":"primary-button"}" data-hero="${id}">${profile.hero===id?"Remove":"Equip "+esc(CARD_MAP[id].name)}</button></div>`;
-    }).join("")}
-    <button class="secondary-button" id="hero-back">Trophy Road</button>
-  </section>`, "heroes", false, wallet);
-  wireCardSearch("#form-search", "[data-hero]", button => {
-    const id = button.dataset.hero as Hero;
-    return [CARD_MAP[id].name, heroes[id].name];
+function showForms(kind: "hero" | "evolution") {
+  const hero = kind === "hero";
+  const title = hero ? "Heroes" : "Evolutions";
+  const prompt = hero ? "Find a Hero or ability" : "Find an Evolution";
+  const equipped = profile[kind];
+  const other = hero ? profile.evolution : profile.hero;
+  const cards: (Hero | Evolution)[] = hero ? Object.keys(heroes) as Hero[] : [...evolutions];
+  const inDeck = (id: CardId) => profile.deck.includes(id);
+  const shards = (id: CardId) => profile.inventory?.shards[id] ?? 0;
+  const priority = (id: CardId) => id === equipped ? 2 : Number(inDeck(id));
+  cards.sort((a, b) => priority(b) - priority(a));
+  const filters = [
+    { key: "all", label: "All", matches: () => true },
+    { key: "deck", label: "My deck", matches: inDeck },
+    ...(hero ? [] : [{ key: "ranked", label: "Ranked", matches: (id: CardId) => shards(id) >= 6 }]),
+  ];
+  const entries = cards.map(id => {
+    const name = esc(CARD_MAP[id].name);
+    const selected = equipped === id;
+    const ability = hero && isHero(id) ? heroes[id] : null;
+    const cycles = !hero && isEvolution(id) ? evo.cycles[id] : 0;
+    const description = ability ? ability.description : isEvolution(id) ? evo.descriptions[id] : "";
+    const conflict = other === id ? `Removes this card’s ${hero ? "Evolution" : "Hero"}.` : "";
+    const displaced = equipped && !selected ? `Replaces ${CARD_MAP[equipped].name}.` : "";
+    const warning = [displaced, conflict].filter(Boolean).join(" ");
+    return `<div class="upgrade-entry form-entry${selected ? " equipped" : ""}" data-form-card="${id}">
+      <img alt="" src="${import.meta.env.BASE_URL}assets/ui/cards/portrait-${hero ? "hero" : "evo"}-${id}.webp">
+      <div><strong>${name} · ${ability ? CARD_MAP[id].cost + " elixir" : cycles + (cycles === 1 ? " cycle" : " cycles")}</strong>
+        <small>${selected ? "Equipped · " : ""}${inDeck(id) ? "In deck" : "Outside deck"}</small>
+        ${ability ? `<small class="hero-skill">${abilityIcon(id)}${esc(ability.name)} · ${ability.cost} elixir</small>`
+          : `<small>${shards(id) >= 6 ? "Ranked unlocked" : shards(id) + "/6 shards"}</small>
+          <progress aria-label="${name} Evolution shards" value="${Math.min(6, shards(id))}" max="6"></progress>`}
+      </div>
+      <p>${esc(description)}</p>
+      ${warning ? `<small class="form-conflict" id="conflict-${id}">${esc(warning)}</small>` : ""}
+      <div class="form-actions">
+        <button class="secondary-button" data-form-trial="${id}" aria-label="Try ${name} ${hero ? "Hero" : "Evolution"} in practice">Try in practice</button>
+        <button class="${selected ? "secondary-button" : "primary-button"}" data-${kind}="${id}" ${warning ? `aria-describedby="conflict-${id}"` : ""}>${selected ? "Remove" : "Equip " + name}</button>
+      </div>
+    </div>`;
   });
-  $("#hero-back").onclick=()=>showRoad();
-  for(const button of document.querySelectorAll<HTMLButtonElement>("[data-hero]"))
-    button.onclick=()=>{
-      const id=button.dataset.hero;
-      if(isHero(id)) showRoad(spend({type:"hero",id:id===profile.hero?undefined:id}));
+  modal(title, `<section class="road-details form-picker">
+    <div class="form-summary"><span>${equipped ? "Equipped · " + esc(CARD_MAP[equipped].name) : "None equipped"}</span>
+      <button class="secondary-button" id="${kind}-back">Trophy Road</button></div>
+    <input type="search" class="name-input" id="form-search" placeholder="${prompt}" aria-label="${prompt}">
+    <div class="form-filters" role="group" aria-label="Filter ${title}">${filters.map(filter =>
+      `<button class="secondary-button" data-form-filter="${filter.key}" aria-pressed="${filter.key === "all"}">${filter.label}</button>`
+    ).join("")}</div>
+    <details class="form-help"><summary>How ${title} work</summary>
+      <p>${hero ? "Equip one Hero and include its base card in your solo deck. Tap the ability beside the battle controls after deployment." : "Equip one Evolution and include its base card in your deck. Six shards unlock ranked play. Training and open practice need no shards."} A card can have only one form. Daily and friendly battles use base cards. Trials leave your saved deck unchanged.</p>
+    </details>
+    ${entries.join("")}
+  </section>`, hero ? "heroes" : "evolutions", false, wallet);
+  let active = filters[0];
+  const search = wireCardSearch("#form-search", "[data-form-card]", row => {
+    const id = row.dataset.formCard as CardId;
+    return hero && isHero(id) ? [CARD_MAP[id].name, heroes[id].name] : [CARD_MAP[id].name];
+  }, "", row => active.matches(row.dataset.formCard as CardId),
+    () => active.key === "ranked" ? "No ranked Evolutions yet. Collect six shards for one card." : "No matching cards in your active deck.");
+  const buttons = document.querySelectorAll<HTMLButtonElement>("[data-form-filter]");
+  buttons.forEach((button, i) => button.onclick = () => {
+    active = filters[i];
+    buttons.forEach(item => item.setAttribute("aria-pressed", String(item === button)));
+    search.refresh();
+  });
+  $(`#${kind}-back`).onclick = () => showRoad();
+  for (const id of cards) {
+    const trial = $(`[data-form-trial="${id}"]`);
+    trial.onclick = () => showCardTrial(id, trial, hero ? "hero" : "evo", "Back to " + title);
+    $(`[data-${kind}="${id}"]`).onclick = () => {
+      const remove = id === equipped;
+      if (hero && isHero(id)) showRoad(spend({ type: "hero", id: remove ? undefined : id }));
+      if (!hero && isEvolution(id)) showRoad(spend({ type: "evolution", id: remove ? undefined : id }));
     };
-}
-
-function showEvolutions() {
-  const descriptions=evo.descriptions;
-  modal("Evolutions", `<section class="road-details">
-    <p>Equip one card and add it to your deck. Try it in Training or open practice. Six shards unlock it for ranked battles. Friendlies and Daily use base cards.</p>
-    <input type="search" class="name-input" id="form-search" placeholder="Find an Evolution" aria-label="Find an Evolution">
-    ${[...evolutions].sort((a,b)=>Number(profile.deck.includes(b))-Number(profile.deck.includes(a))).map(id => {
-      const shards = profile.inventory?.shards[id] ?? 0;
-      const cycles = evo.cycles[id];
-      return `<div class="upgrade-entry">
-        <img alt="" src="${import.meta.env.BASE_URL}assets/ui/cards/portrait-evo-${id}.webp">
-        <div><strong>${CARD_MAP[id].name} · ${cycles} cycle${cycles === 1 ? "" : "s"}</strong>
-        <small>${esc(descriptions[id])}</small>
-        <small>${shards >= 6 ? "Ranked unlocked" : shards + "/6 shards"} · ${profile.deck.includes(id) ? "In deck" : "Outside deck"}</small></div>
-        <button class="${profile.evolution === id ? "secondary-button" : "primary-button"}" data-evolution="${id}">${profile.evolution === id ? "Remove" : "Equip " + CARD_MAP[id].name}</button></div>`;
-    }).join("")}
-    <button class="secondary-button" id="evolution-back">Trophy Road</button>
-  </section>`, "evolutions", false, wallet);
-  wireCardSearch("#form-search", "[data-evolution]", button =>
-    [CARD_MAP[button.dataset.evolution as CardId].name]);
-  $("#evolution-back").onclick = () => showRoad();
-  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-evolution]"))
-    button.onclick = () => {
-      const id = button.dataset.evolution;
-      if (isEvolution(id)) showRoad(spend({ type: "evolution", id: id === profile.evolution ? undefined : id }));
-    };
+  }
 }
 
 const crystalArt = `${import.meta.env.BASE_URL}assets/ui/cards/crystals.png`;
@@ -4589,7 +4612,7 @@ function showCard(
     renderCardModal(cardDetails);
   });
 }
-function showCardTrial(id: CardId, opener: HTMLElement, form: CardForm) {
+function showCardTrial(id: CardId, opener: HTMLElement, form: CardForm, backLabel = "Back to card details") {
   if (screen !== "lobby") return;
   const card = CARD_MAP[id];
   const deck = [...profile.deck];
@@ -4601,13 +4624,13 @@ function showCardTrial(id: CardId, opener: HTMLElement, form: CardForm) {
     deck: cards,
   });
   if (deck.includes(id)) {
-    tryPracticeDeck(source(deck), opener, "Back to card details");
+    tryPracticeDeck(source(deck), opener, backLabel);
     return;
   }
   const back = returnToModal(opener);
   modal(
     `Try ${esc(card.name)}`,
-    `<div class="card-trial"><p class="room-note" id="card-trial-note">Pick a card to replace for practice only.</p><div class="match-deck-grid" role="group" aria-label="Cards you can replace">${deck.map((card, slot) => cardHTML(card, `data-trial-slot="${slot}" aria-describedby="card-trial-note"`)).join("")}</div><div class="card-trial-footer">${deckCompositionHTML(deck)}<button class="secondary-button" id="card-trial-back">Back to card details</button></div></div>`,
+    `<div class="card-trial"><p class="room-note" id="card-trial-note">Pick a card to replace for practice only.</p><div class="match-deck-grid" role="group" aria-label="Cards you can replace">${deck.map((card, slot) => cardHTML(card, `data-trial-slot="${slot}" aria-describedby="card-trial-note"`)).join("")}</div><div class="card-trial-footer">${deckCompositionHTML(deck)}<button class="secondary-button" id="card-trial-back">${esc(backLabel)}</button></div></div>`,
     "card-trial",
   );
   $("#card-trial-back").onclick = back;
