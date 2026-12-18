@@ -2230,7 +2230,8 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
  <div class="upgrade-list">${cards
    .map(
      (c) => `<div class="upgrade-entry" data-upgrade="${c.id}">
- <img src="${cardArt(c.id)}" alt="" loading="lazy">
+ <button class="offer-inspect" data-inspect-upgrade="${c.id}" aria-label="Inspect ${esc(c.name)}" aria-haspopup="dialog">
+ <img src="${formArt(c.id, CURRENT_RULES, equippedForm(profile,c.id))}" alt="" loading="lazy"><span aria-hidden="true">i</span></button>
  <div><strong>${esc(c.name)} · Lv. ${c.level}</strong>
  <small>${fmt(c.owned)}${c.required ? "/" + fmt(c.required) : ""} copies · ${bag.wins[c.id] ?? 0}/3 wins</small>
  ${c.required ? `<progress aria-label="Copies for ${esc(c.name)}" value="${Math.min(c.owned,c.required)}" max="${c.required}"></progress>` : ""}
@@ -2359,11 +2360,41 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
     bindMastery(details);
   }, true);
   listRoot.onclick = event => {
-    const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-buy]") : null;
+    const button = event.target instanceof Element
+      ? event.target.closest<HTMLButtonElement>("[data-buy], [data-inspect-upgrade]") : null;
     if (!button || button.disabled) return;
-    const id = button.dataset.buy as CardId;
+    const id = (button.dataset.buy ?? button.dataset.inspectUpgrade) as CardId;
     const restore = returnToModal(button);
     const masteryOpen = button.closest(".upgrade-entry")?.querySelector("details")?.open;
+    if (button.dataset.inspectUpgrade) {
+      const { inventory, gold } = profile;
+      const back = () => {
+        const saved = readProfileUpdate(profile);
+        if (saved) {
+          Object.assign(profile, saved);
+          applyProfilePreferences();
+          refreshProfile();
+        }
+        if (!saved && profile.inventory === inventory && profile.gold === gold) return restore();
+        // An upgrade can change the sort order or remove every matching card.
+        redraw("");
+        const row = $(`[data-upgrade="${id}"]`);
+        if (masteryOpen && !row.hidden) row.querySelector("details")!.open = true;
+        const target = row.hidden
+          ? document.querySelector<HTMLElement>('[data-upgrade]:not([hidden]) [data-inspect-upgrade]') ??
+            document.querySelector<HTMLElement>('[data-wild-filter][aria-pressed="true"]') ?? $("#upgrade-search")
+          : row.querySelector<HTMLElement>("[data-inspect-upgrade]")!;
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: "center" });
+      };
+      showCard(id, back, "Back to upgrades", {
+        form: equippedForm(profile, id),
+        allowUpgrade: true,
+        collectionLevel: true,
+        afterRender: () => $("#card-back").setAttribute("data-dismiss-back", ""),
+      });
+      return;
+    }
     confirmCardUpgrade(id, (message, purchased) => {
       if (!message) return restore();
       // The sort order and Ready filter both change when shared materials are spent.
@@ -5494,6 +5525,7 @@ function showCard(
     level,
     allowPracticeTrial = false,
     allowUpgrade = false,
+    collectionLevel = false,
     opener,
     afterRender,
   }: {
@@ -5502,6 +5534,7 @@ function showCard(
     level?: number;
     allowPracticeTrial?: boolean;
     allowUpgrade?: boolean;
+    collectionLevel?: boolean;
     opener?: HTMLElement;
     afterRender?: () => void;
   } = {},
@@ -5513,8 +5546,9 @@ function showCard(
   ) => {
     const c = cardsForRules(version)[id];
     const details = resolveDetails(id, version);
+    if (collectionLevel) level = upgradeInfo(profile.inventory ?? emptyInventory(), id).level;
     const ranked = level && version === CURRENT_RULES ? collectionStats(id, level, form === "hero") : [];
-    const levelStats = level ? `<section class="ranked-stats"><strong>${version === CURRENT_RULES ? "Ranked" : "Recorded"} · Level ${level}</strong><dl>${ranked.map(([label, value]) =>
+    const levelStats = level ? `<section class="ranked-stats"><strong>${collectionLevel ? "Collection" : version === CURRENT_RULES ? "Ranked" : "Recorded"} · Level ${level}</strong><dl>${ranked.map(([label, value]) =>
       `<div><dt>${esc(label)}</dt><dd>${fmt(value)}</dd></div>`).join("")}</dl></section>` : "";
     const abilityInfo = form === "hero" && isHero(id)
       ? `<div class="ability-info"><strong>${abilityIcon(id)}${esc(heroes[id].name)}</strong><span>Hero · ${heroes[id].cost} elixir</span><p>${esc(heroes[id].description)}</p>${version >= HERO_COMBAT_RULES ? heroDetails(id, version).map(row => `<span class="hero-detail">${esc(row)}</span>`).join("") : ""}</div>`
@@ -5544,7 +5578,7 @@ function showCard(
     const upgrades = progress ? `<div class="card-progress">${progress}</div>` : "";
     modal(
       c.name,
-      `<div class="card-sheet">${overview}${allowPracticeTrial ? upgrades + numbers : numbers + upgrades}</div>
+      `<div class="card-sheet">${overview}${allowPracticeTrial || collectionLevel ? upgrades + numbers : numbers + upgrades}</div>
       ${action ? `<div class="card-detail-footer">${action}${canUse ? '<button class="primary-button" id="use-card">Use card</button>' : ""}</div>` : ""}`,
       "card",
       true,
@@ -5553,7 +5587,7 @@ function showCard(
     const mastery = document.querySelector(".card-mastery");
     if (mastery) bindMastery(mastery);
     const showReceipt = (message: string) => {
-      if (back && !deckEdits.matches(profile)) {
+      if (back && allowPracticeTrial && !deckEdits.matches(profile)) {
         editSlot = -1;
         renderDeckBuilder();
         toast(message);

@@ -269,6 +269,15 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
 .upgrade-filters:has([data-upgrade-filter="ready"][aria-pressed="true"]) ~ .ready-hint { display: block; }
 .upgrade-list .upgrade-entry { grid-template-columns: 55px minmax(0, 1fr); }
 .upgrade-list .upgrade-entry img { width: 55px; }
+.upgrade-entry [data-inspect-upgrade] {
+  grid-column: 1;
+  position: relative;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+}
+.upgrade-entry [data-inspect-upgrade] img { display: block; height: auto; }
 .upgrade-list progress {
   margin-top: 5px;
   width: 100%;
