@@ -135,3 +135,27 @@
   background: url("/assets/ui/lobby/evolution-top.webp") center / contain no-repeat;
   pointer-events: none;
 }
+
+/* The exported strips sit in the middle third of square textures. */
+:is(.hand-card, .next-card-picture)[data-cycle="0/1"] { --cycle-strip: url("/assets/ui/lobby/cycle-0-1.webp"); }
+:is(.hand-card, .next-card-picture)[data-cycle="0/2"] { --cycle-strip: url("/assets/ui/lobby/cycle-0-2.webp"); }
+:is(.hand-card, .next-card-picture)[data-cycle="1/2"] { --cycle-strip: url("/assets/ui/lobby/cycle-1-2.webp"); }
+:is(.game-card.hand-card, .next-card-picture)[data-cycle*="/"]::after,
+.next-card-picture[data-cycle="◆"]::after {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: -11% 10% auto;
+  height: 22%;
+  background: var(--cycle-strip) center / 100% auto no-repeat;
+  pointer-events: none;
+  z-index: 3;
+}
+.next-card-picture[data-cycle="◆"] { --cycle-strip: url("/assets/ui/lobby/evolution-top.webp"); }
+
+/* Keep the sockets legible while the unaffordable portrait is dimmed. */
+.hand-card.unaffordable[data-cycle]:not(.selected) { filter: none; }
+.hand-card.unaffordable[data-cycle]:not(.selected, [data-draw-seconds]) > :is(img, .native-card-art) {
+  filter: saturate(0.25) brightness(0.65);
+}
+.next-card-picture[data-cycle]::after { inset: -14% 0 auto; height: 30%; }

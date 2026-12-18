@@ -4136,11 +4136,11 @@ body.in-replay {
   }
 }
 
-.hand-card[data-cycle]::after {
+.game-card.hand-card:is([data-cycle="★"], [data-cycle^="Lv "])::after {
   content: attr(data-cycle);
   position: absolute;
-  right: -3px;
-  top: -4px;
+  display: block;
+  inset: -4px -3px auto auto;
   z-index: 4;
   border-radius: 8px;
   padding: 2px 5px;

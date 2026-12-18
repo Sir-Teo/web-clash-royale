@@ -506,6 +506,9 @@ function viewedEvolution() {
   return screen === "replay" && replayData?.perspective === "red"
     ? battle.opponentEvolution : battle.evolution;
 }
+function evolutionLabel(badge: string) {
+  return badge === "◆" ? ", Evolution ready" : ", Evolution " + badge;
+}
 function battleForm(id: CardId): CardForm {
   if (battle.hero === id && !(screen === "replay" && replayData?.perspective === "red")) return "hero";
   const form = viewedEvolution();
@@ -587,7 +590,7 @@ $("#app").innerHTML = `
      <div id="emote-layer"></div><div id="connection-warning"></div><p id="graphics-warning" class="graphics-warning" role="status" aria-live="polite" aria-atomic="true" hidden></p>
     </div>
     <div id="lobby-footer" class="chest-tray"><div class="chest-heading"><h3 id="chest-title" tabindex="-1">Victory chests</h3><b id="chest-count">0 / ${CHEST_SLOTS}</b></div><div class="chest-slots" id="chest-slots"></div></div>
-    <div id="battle-tray" class="battle-tray hidden"><div class="hand-row"><div class="next-card"><span>NEXT</span><div class="next-card-picture" data-native-card="" data-card-variant="thumbnail"><img id="next-card-img" alt="Next card"/>${nativeCardArt}</div><div class="native-next-cost" data-native-card="" data-card-variant="cost"><b id="next-card-cost"></b>${nativeCardArt}</div></div><div class="hand" id="hand"></div></div><div class="elixir-row">${elixirMarkup}</div><div id="deploy-hint" class="deploy-hint hidden">Select a card to deploy</div><div class="tray-caption"><span id="hand-caption">Select a card, then tap your side of the arena</span><span><kbd>1</kbd>–<kbd>4</kbd> SELECT</span></div></div>
+    <div id="battle-tray" class="battle-tray hidden"><div class="hand-row"><div class="next-card"><span>NEXT</span><div class="next-card-picture" role="img" data-native-card="" data-card-variant="thumbnail"><img id="next-card-img" alt="Next card"/>${nativeCardArt}</div><div class="native-next-cost" data-native-card="" data-card-variant="cost"><b id="next-card-cost"></b>${nativeCardArt}</div></div><div class="hand" id="hand"></div></div><div class="elixir-row">${elixirMarkup}</div><div id="deploy-hint" class="deploy-hint hidden">Select a card to deploy</div><div class="tray-caption"><span id="hand-caption">Select a card, then tap your side of the arena</span><span><kbd>1</kbd>–<kbd>4</kbd> SELECT</span></div></div>
     <div class="replay-controls hidden" role="group" aria-label="Replay controls"><div class="replay-position"><button id="replay-study" aria-label="Replay study" aria-haspopup="dialog" aria-describedby="study-label replay-clock"><span id="replay-clock">0:00 / 0:00</span><b id="study-label">Study</b></button><div class="replay-timeline"><div id="study-markers" aria-hidden="true"></div><input id="replay-seek" aria-label="Replay timeline" aria-describedby="replay-timeline-help replay-keyboard-help" type="range" min="0" max="100" step="any" value="0"/></div></div><div class="replay-actions"><button id="replay-back" class="icon-button replay-jump" aria-label="Back 10 seconds" title="Back 10 seconds (Left arrow)">${icon("rotate-ccw")}<span>10</span></button><button id="replay-play" class="icon-button" aria-label="Pause replay">${icon("pause")}</button><button id="replay-forward" class="icon-button replay-jump" aria-label="Forward 10 seconds" title="Forward 10 seconds (Right arrow)">${icon("rotate-cw")}<span>10</span></button><button id="replay-speed" class="text-button" aria-label="Playback speed: 1×">1×</button><label class="text-button replay-plays" title="Jump to a recorded card play"><span aria-hidden="true">Plays</span><select id="replay-plays" aria-label="Card plays"><option value="">No recorded plays</option></select></label><button id="replay-exit" class="text-button">Exit</button></div><span id="replay-frame-feedback" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></span><span id="replay-timeline-help" class="sr-only">On the timeline, arrow keys step one frame without changing playback state.</span><span id="replay-keyboard-help" class="sr-only">Outside controls: Left or Right arrow skips ten seconds; hold Shift for one-second steps. Home goes to the beginning and End to the end. Square brackets jump to the previous or next card play. Comma and Period step back or forward one frame and pause playback. Minus slows playback; Plus or Equals speeds it up. M toggles sound effects. Space pauses, resumes or restarts a completed replay. Question mark opens controls. Keys 1 through 4 inspect hand cards. Tab to a hand card and press Enter or Space to inspect its current stats.</span></div>
    </main>
    <aside class="right-sidebar"><section class="deck-panel panel"><div class="section-heading"><div><span class="eyebrow">YOUR WINNING EIGHT</span><h3>Battle deck</h3></div><span class="deck-number">01</span></div><div class="deck-tabs" id="deck-tabs" role="group" aria-label="Saved battle decks"></div><div class="deck-grid" id="deck-preview"></div><div class="deck-summary"><span><i class="tiny-drop"></i> Average elixir <b id="average-elixir">3.5</b></span><span>8 / 8</span></div><div class="deck-actions"><button id="edit-deck" class="secondary-button">${icon("layers-2")} Edit deck ${icon("arrow-up-right")}</button><button id="share-deck" class="secondary-button" aria-label="Share battle deck code">${icon("copy")} Share code</button></div></section>
@@ -3224,6 +3227,7 @@ const dragCardEl = $("#drag-card");
 const handCaptionEl = $("#hand-caption");
 const replayClockEl = $("#replay-clock");
 const replayFrameFeedbackEl = $("#replay-frame-feedback");
+const nextCardPicture = $(".next-card-picture");
 const nextCardImgEl = $("#next-card-img");
 const nextCardCostEl = $("#next-card-cost");
 const nextCardNativeEls = Array.from(
@@ -3239,9 +3243,11 @@ let lastDrawTick = -1;
 let uiNextId: CardId | null = null;
 let uiNextCost: number | null | undefined = undefined;
 let uiNextForm: CardForm = "";
+let uiNextCycle = "";
 let uiNextMirror: string | null = null;
 let lastKeyboardArenaMode = -1;
 interface HandSlotCache {
+  badge: string;
   el: HTMLButtonElement;
   drawTicks?: number;
   drawDuration?: number;
@@ -3260,6 +3266,7 @@ const handTemplate = document.createElement("template");
 function createHandSlot(el: HTMLButtonElement, id: CardId): HandSlotCache {
   return {
     el,
+    badge: el.dataset.cycle ?? "",
     costEl: el.querySelector<HTMLElement>(".cost"),
     id,
     cost: -999,
@@ -3436,18 +3443,30 @@ function updateBattleUI(force = false) {
   const next = cards[p.queue[0]];
   const nextCost = battle.cardCost("blue", next.id);
   const nextForm = battleForm(next.id);
+  const evolution = viewedEvolution();
+  const charge = p.evolutionCharge ?? 0;
+  const progress = !evolution ? "" : charge >= evo.cycles[evolution] ? "◆"
+    : charge + "/" + evo.cycles[evolution];
+  const nextCycle = next.id === evolution ? progress : "";
   const nextMirror = next.id === "mirror" ? (p.lastPlayed ?? "") : "";
   if (
     force ||
     next.id !== uiNextId ||
     nextCost !== uiNextCost ||
     nextForm !== uiNextForm ||
+    nextCycle !== uiNextCycle ||
     nextMirror !== uiNextMirror
   ) {
     if (force || next.id !== uiNextId || nextForm !== uiNextForm) {
       if (nativeCards.hasPortrait(next.id)) nextCardImgEl.removeAttribute("src");
       else setAttribute(nextCardImgEl, "src", formArt(next.id, battle.rulesVersion, nextForm));
       setAttribute(nextCardImgEl, "alt", `Next card: ${next.name}`);
+    }
+    if (force || next.id !== uiNextId || nextCycle !== uiNextCycle || nextForm !== uiNextForm) {
+      if (nextCycle) setAttribute(nextCardPicture, "data-cycle", nextCycle);
+      else nextCardPicture.removeAttribute("data-cycle");
+      setAttribute(nextCardPicture, "aria-label", `Next card: ${next.name}${nextCycle ? evolutionLabel(nextCycle) : nextForm === "hero" ? ", Hero" : ""}`);
+      uiNextCycle = nextCycle;
     }
     const nextCostStr = String(nextCost ?? "?");
     if (force || nextCost !== uiNextCost) {
@@ -3509,12 +3528,14 @@ function updateBattleUI(force = false) {
       updateFormPortrait(e, id, form, battle.rulesVersion);
       changedArt |= 1 << i;
     }
-    const evolution = viewedEvolution();
-    const cycle = evolution === id ? evo.cycles[evolution] : 0;
-    const charge = p.evolutionCharge ?? 0;
-    const badge = form === "hero" ? "★" : !cycle ? (battle.levels ? "Lv "+battle.battleLevel(screen === "replay" && replayData?.perspective === "red" ? "red" : "blue", id) : "") : charge >= cycle ? "◆" : charge + "/" + cycle;
-    if (badge) setAttribute(e, "data-cycle", badge);
-    else if (e.hasAttribute("data-cycle")) e.removeAttribute("data-cycle");
+    const cycle = evolution === id ? progress : "";
+    const badge = form === "hero" ? "★" : cycle || (battle.levels ? "Lv "+battle.battleLevel(screen === "replay" && replayData?.perspective === "red" ? "red" : "blue", id) : "");
+    const badgeChanged = slot.badge !== badge;
+    if (badgeChanged) {
+      slot.badge = badge;
+      if (badge) e.dataset.cycle = badge;
+      else delete e.dataset.cycle;
+    }
     const cost = battle.cardCost("blue", id);
     const mirror = id === "mirror" ? (p.lastPlayed ?? "") : "";
     const screenChanged = slot.screen !== screen;
@@ -3525,6 +3546,7 @@ function updateBattleUI(force = false) {
     if (
       force ||
       formChanged ||
+      badgeChanged ||
       drawingChanged ||
       slot.cost !== cost ||
       slot.mirror !== mirror ||
@@ -3542,7 +3564,7 @@ function updateBattleUI(force = false) {
       setAttribute(
         e,
         "aria-label",
-        `${screen === "replay" ? "Inspect " : ""}${cards[id].name}${form==="hero"?", Hero":""}${cycle ? charge >= cycle ? ", Evolution ready" : ", Evolution " + badge : ""}, ${cost ?? "unknown"} elixir${id === "mirror" && p.lastPlayed ? `, repeats ${cards[p.lastPlayed].name}` : ""}${drawTicks ? ", drawing" : ""}`,
+        `${screen === "replay" ? "Inspect " : ""}${cards[id].name}${form==="hero"?", Hero":""}${cycle ? evolutionLabel(cycle) : ""}, ${cost ?? "unknown"} elixir${id === "mirror" && p.lastPlayed ? `, repeats ${cards[p.lastPlayed].name}` : ""}${drawTicks ? ", drawing" : ""}`,
       );
       slot.cost = cost;
       slot.mirror = mirror;

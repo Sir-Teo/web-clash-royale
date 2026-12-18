@@ -169,17 +169,16 @@ for (const team of ["blue", "red"] as const)
       "spear-goblins",
     ],
   });
-  let charged = 0;
+  const stops = new Map<string,number>();
   while (b.tick < 3000 && !b.winner && !b.entities.some((e) => e.evolved)) {
-    const hand = b.players[team].hand;
-    if (
-      !charged &&
-      b.players[team].evolutionCharge === 2 &&
-      hand.includes("archers")
-    ) {
-      for (let n = 0; n < 30; n++) b.step();
-      charged = b.tick;
-      for (let n = 0; n < 30; n++) b.step();
+    const {hand,queue,evolutionCharge = 0} = b.players[team];
+    const location = hand.includes("archers") ? "hand" : queue[0] === "archers" ? "next" : "";
+    const key = location + evolutionCharge;
+    if (location && !stops.has(key)) {
+      // Leave a stable interval on each side of the rounded percentage seek.
+      for (let n = 0; n < 45; n++) b.step();
+      stops.set(key,b.tick);
+      for (let n = 0; n < 25; n++) b.step();
     }
     b.play(team, Math.max(0, hand.indexOf("archers")), team === "blue" ? 4 : 14, team === "blue" ? 22 : 10);
     b.step();
@@ -215,10 +214,23 @@ for (const team of ["blue", "red"] as const)
   await page.getByRole("button", { name: "Battle log", exact: true }).click();
   await page.locator("[data-replay]").click();
   const slider = page.getByRole("slider", { name: "Replay timeline" });
-  expect(charged).toBeGreaterThan(0);
+  expect(stops.has("hand2")).toBe(true);
   await page.getByRole("button", { name: "Pause replay", exact: true }).click();
   if (team === "red") await page.locator("#replay-side").click();
-  await slider.fill(String(Math.round((100 * charged) / b.tick)));
+  for (const [location,charge] of [["hand",0], ["next",1], ["hand",1], ["next",2], ["hand",2]] as const) {
+    const tick = stops.get(location+charge)!;
+    expect(tick).toBeGreaterThan(0);
+    await slider.fill(String(Math.round((100 * tick) / b.tick)));
+    const card = page.locator(location === "next" ? ".next-card-picture" : '#hand [data-native-card="archers"]');
+    await expect(card).toHaveAttribute("data-cycle",charge===2 ? "◆" : charge+"/2");
+    await expect(card).toHaveAccessibleName(new RegExp("Archers, Evolution " + (charge===2 ? "ready" : charge+"/2")));
+    const pseudo = charge===2 && location==="hand" ? "::before" : "::after";
+    const art = charge===2 ? "evolution-top.webp" : "cycle-"+charge+"-2.webp";
+    await expect.poll(() => card.evaluate((el,pseudo) => {
+      const style = getComputedStyle(el,pseudo);
+      return style.display !== "none" && parseFloat(style.height)>0 ? style.backgroundImage : "";
+    },pseudo)).toContain(art);
+  }
   const ready = page.locator(
     '#hand [data-native-card="archers"][data-cycle="◆"]',
   );

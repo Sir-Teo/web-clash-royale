@@ -84,6 +84,7 @@ test("a Hero fires from the match controls", async ({ page }) => {
   expect(hand).toContain("knight");
   const knight = page.locator('#hand [data-native-card="knight"]');
   await expect(knight).toHaveAttribute("data-cycle", "★");
+  expect(await knight.evaluate(el=>getComputedStyle(el,"::after").display)).toBe("block");
   await expect(knight.locator('image[href$="portrait-hero-knight.webp"]')).toHaveCount(1);
   await knight.click();
   const point = await page.evaluate(() =>
@@ -100,6 +101,26 @@ test("a Hero fires from the match controls", async ({ page }) => {
   await expect.poll(atlas).toBe("hero-knight-shield-0.webp");
   await expect(button).toHaveCount(0);
   expect((await state()).hand).toEqual(before.hand);
+});
+
+test("a one-cycle Evolution shows a single socket in the live hand", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("browser-royale.profile.v1", JSON.stringify({
+      version: 1, seenTutorial: true, sound: false, music: false, evolution: "giant",
+      inventory: {
+        gems: 0, bank: 0, prestige: 0, claimed: [], copies: {}, levels: {},
+        wild: {}, shards: { giant: 6 }, wins: {}, tower: {},
+      },
+    }));
+  });
+  await page.goto("/");
+  await page.evaluate(() => { Math.random = () => 0.5; });
+  await page.locator("#battle-button").click();
+  await waitForOpening(page);
+  const giant = page.locator('#hand [data-native-card="giant"]');
+  await expect(giant).toHaveAccessibleName(/Evolution 0\/1/);
+  expect(await giant.evaluate(el => getComputedStyle(el, "::after").backgroundImage))
+    .toContain("cycle-0-1.webp");
 });
 
 test("collection level battles preserve the deck and expose saved levels", async ({
@@ -139,6 +160,8 @@ test("collection level battles preserve the deck and expose saved levels", async
   await page.locator("#battle-button").click();
   await waitForOpening(page);
   await expect(page.locator('#hand [data-cycle^="Lv "]')).toHaveCount(4);
+  expect(await page.locator("#hand .hand-card").evaluateAll(cards =>
+    cards.every(card => getComputedStyle(card,"::after").display === "block"))).toBe(true);
   await expect(page.locator('[data-health-kind="king"]').first()).toHaveAttribute(
     "data-health-level", /^[1-9]$/,
   );
