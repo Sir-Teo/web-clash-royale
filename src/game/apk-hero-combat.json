@@ -62,6 +62,30 @@
   "siege": {
     "SpawnTime": 7300
   },
+  "siegeAttack": {
+    "CustomProjectileStartRadius": 150,
+    "CustomProjectileStartZ": 4000,
+    "CustomRange": 11500,
+    "CustomSightRange": 11500,
+    "HitSpeedMultiplier": 130,
+    "closeHeight": 0,
+    "closeRadius": 2000,
+    "closeRange": 3000
+  },
+  "siegeClose": {
+    "ConstantHeight": 2000,
+    "Gravity": 40
+  },
+  "siegeLock": {
+    "ActionDuration": 2300
+  },
+  "siegeShot": {
+    "CrownTowerDamagePercent": -50,
+    "Damage": 150,
+    "Gravity": 100,
+    "Radius": 2000,
+    "Speed": 400
+  },
   "slap": {
     "BaseDamage": 53
   },

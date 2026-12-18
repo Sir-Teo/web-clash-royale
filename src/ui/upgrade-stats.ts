@@ -15,6 +15,7 @@ import stats from "../game/apk-hero-combat.json" with { type: "json" };
 
 type Values = [string, number][];
 const heroValues: Partial<Record<Hero, Values>> = {
+  bowler: [["Siege damage", stats.siegeShot.Damage]],
   knight: [["Shield", stats.shield.ShieldHitpoints]],
   musketeer: [["Turret hitpoints", stats.turret.Hitpoints], ["Turret damage", stats.shot.Damage]],
   balloon: [["Cadet hitpoints", stats.cadet.Hitpoints], ["Landing damage", stats.landing.BaseDamage]],
@@ -43,6 +44,8 @@ export function heroDetails(id: Hero) {
   };
   const clock = clocks[id];
   const rows = heroAmounts(id).map(([label, amount]) => label + " · " + amount);
+  if (id === "bowler") rows.push("Range · " + stats.siegeAttack.CustomRange / 1000 + " tiles",
+    "Blast radius · " + stats.siegeShot.Radius / 1000 + " tiles");
   if (clock) rows.push(clock[0] + " · " + clock[1] / 1000 + " s");
   return rows;
 }

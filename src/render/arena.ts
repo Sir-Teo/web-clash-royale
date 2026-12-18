@@ -2333,7 +2333,7 @@ export class Arena {
           );
         this.trailCycles.set(p.id, cycle);
       }
-      if (p.style === "bowler" && p.speed && this.effects.asset) {
+      if (p.style === "bowler" && !p.splash && p.speed && this.effects.asset) {
         const age = p.elapsed ?? 0;
         const cycle = Math.floor((age + 1e-8) / 0.36);
         const last = this.trailCycles.get(p.id) ?? -1;

@@ -38,6 +38,7 @@ export function projectileCrownDamage(
 // Current direct spells store the exact rounded damage on each wave. Other
 // effects and recordings use their historical modifier on the victim.
 export function splashDamage(p: Projectile, target: Entity) {
+  if (p.style === "bowler" && p.splash && target.kind === "tower") return p.towerDamage ?? p.damage;
   if (target.kind !== "tower" || (p.source !== 0 && p.style !== "rage-bottle")) return p.damage;
   return p.towerDamage ?? projectileCrownDamage(p.style, target, p.damage, p.towerDamageFraction ?? 0.3);
 }

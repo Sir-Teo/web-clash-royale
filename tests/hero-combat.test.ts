@@ -1,3 +1,4 @@
+import { projectileDamagePackets } from "../src/game/projectile-impacts";
 import { expect, it } from "vitest";
 import { Battle } from "../src/game/engine";
 import { deckLevels } from "../src/game/battle-levels";
@@ -80,4 +81,55 @@ it("ends the snowman's freeze without an Ice Golem death blast", () => {
   expect(enemy.frozenBy).toBeUndefined();
   expect(enemy.hp).toBe(hp);
   expect(b.areas.some(a=>a.card==="ice-golem")).toBe(false);
+});
+
+it("Stone Swish stays planted through the cast and reacquires at siege range", () => {
+  const {b,actor} = deploy("bowler");
+  const {x,y,range,sightRange,speed,interval}=actor;
+  const enemy=b["spawn"]("cannon","red",x,y-10,false,0);
+  b.players.blue.elixir=10;
+  expect(b.activateAbility("blue","bowler").ok).toBe(true);
+  expect(b.players.blue.elixir).toBe(8);
+  for (let i=0;i<75;i++) b.step();
+  expect(actor).toMatchObject({x,y,speed:0,range:11.5,sightRange:11.5});
+  expect(actor.interval).toBeCloseTo(2.5/1.3);
+  expect(b.projectiles.some(p=>p.source===actor.id)).toBe(false);
+  for (let i=0;i<20;i++) b.step();
+  const shot=b.projectiles.find(p=>p.source===actor.id)!;
+  expect(shot).toMatchObject({tx:enemy.x,ty:enemy.y,damage:384,towerDamage:192,splash:2,
+    fromHeight:4,air:false,homing:false});
+  expect(shot.speed).toBeCloseTo(400/60);
+  expect(actor).toMatchObject({x,y});
+  for (let i=0;i<140;i++) b.step();
+  expect(actor.siege).toBeUndefined();
+  expect(actor).toMatchObject({range,sightRange,speed,interval});
+});
+
+it("siege hits only its landing area, including half damage to the tower", () => {
+  const {b,actor,cast}=deploy("bowler");
+  const tower=b.entities.find(e=>e.team==="red" && e.kind==="tower" && !e.king)!;
+  actor.x=tower.x;
+  actor.y=tower.y+10;
+  cast();
+  const lane=b["spawn"]("knight","red",actor.x,actor.y-5,false,0);
+  const nearby=b["spawn"]("knight","red",tower.x+1,tower.y,false,0);
+  const bat=b["spawn"]("bats","red",tower.x,tower.y,false,0);
+  b["releaseAttack"](actor,tower,actor.damage);
+  const victims=[tower,nearby,lane,bat];
+  const before=victims.map(e=>e.hp);
+  expect(victims.map(e=>projectileDamagePackets(e,b.projectiles).reduce((n,p)=>n+p.damage,0)))
+    .toEqual([192,384,0,0]);
+  for(let i=0;i<50;i++) b["updateProjectiles"]();
+  expect(victims.map((e,i)=>before[i]-e.hp)).toEqual([192,384,0,0]);
+  lane.y=actor.y-2.5;
+  b["releaseAttack"](actor,lane,actor.damage);
+  expect(b.projectiles[0]).toMatchObject({fromHeight:0,arc:2,y:actor.y-2});
+});
+
+it("keeps rolling attacks on older Bowler replays", () => {
+  const {actor,cast}=deploy("bowler",undefined,true);
+  cast();
+  expect(actor.siege).toBeUndefined();
+  expect(actor.range).toBe(8);
+  expect(actor.interval).toBe(1.25);
 });

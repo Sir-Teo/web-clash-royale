@@ -56,7 +56,7 @@ function collectOneProjectile(
     isNonDamageStyle(style)
   )
     return;
-  const rolling = isRollingStyle(style);
+  const rolling = isRollingStyle(style) && !(style === "bowler" && p.splash);
   const logLaunch = style === "log-launch";
   // Reject static misses before constructing a rolling child or walking its
   // ticks. Keep the exact step test at rounded edges and for moving bodies.

@@ -196,7 +196,7 @@ function healthProjection(
       const push =
         shot.style === "log" ||
         shot.style === "log-launch" ||
-        shot.style === "bowler" ||
+        (shot.style === "bowler" && !shot.splash) ||
         (shot.splash > 0 && !!shot.knockback);
       if (push && attacker.kind === "troop" && (pushesAllTroops(shot) || !combatTraits(attacker).ignoresKnockback))
         interrupt = true;

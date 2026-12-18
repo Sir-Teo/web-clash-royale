@@ -41,6 +41,20 @@
     "data": "8a60ce92a8f271654c2a1b6900d15d92a8eed567f572da6bb73da85f1c16f335",
     "atlas": "50a088fadb67c3f3137f7311859450bdcd387eca6f036ba0d36a7eab1b870b48"
   },
+  "hero-bowler-siege": {
+    "inputs": {
+      "sc3d/characters/hero/hero_bowler/model/hero_bowler_lod1_rig.glb": "26c3510dc60ab4176e5e601381c232c6b6c9907429da84642865403a2bac0d00",
+      "sc3d/characters/hero/hero_bowler/animation/hero_bowler_basicidle.glb": "b8a77889194feb381ebe47571d43d3c3500dc9ac24740b781037598f8d4db529",
+      "sc3d/characters/hero/hero_bowler/animation/hero_bowler_ability.glb": "7e4c368848afa3f836aa169e5948df03d9213644c37f3eca06ca322aeccadd80",
+      "sc3d/characters/hero/hero_bowler/animation/hero_bowler_abilityattack_01.glb": "5896b893f8003f5a3221aa25ba45ecdbdb506d7091becf92254620e4e2b2968b",
+      "sc3d/characters/hero/hero_bowler/material/hero_bowler_main_diff.sctx": "90f71aae94d8b1339fc9a7a3a575596991ea0eaa7f13e18fa8a887e55a7412ac",
+      "sc3d/characters/hero/hero_bowler/material/hero_bowler_main_spec.sctx": "0fbfd2e709715c6eb55b85d39e91111624bd047c9f401f2f406b3151870a9d0d",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_pupil_diff.sctx": "515c1aea9c96808d3215946098fa0d231e67ddf51b86becf3a9bbb41cb1e589c",
+      "sc3d/shared/eyes/basic/texture/chr_hero_glowy_eye_spec.sctx": "e0226a9eb2771ca49452c90f011020a1ce790182931068e919998e3152a45714"
+    },
+    "data": "b94bb2b7c1f0f54bac85523051853fc1442fb3d2e54768aaba57941298eb4ad2",
+    "atlas": "28d352aea429cbb9e257b0242f53b9e6a15043aa1c58da6be2a3628af4da076e"
+  },
   "hero-bowler": {
     "inputs": {
       "sc3d/characters/hero/hero_bowler/model/hero_bowler_lod1_rig.glb": "26c3510dc60ab4176e5e601381c232c6b6c9907429da84642865403a2bac0d00",

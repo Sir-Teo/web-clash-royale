@@ -14,7 +14,7 @@ import wizards from "./apk-wizard-settings.json" with { type: "json" };
 import { advanceDeploy, decayDamage } from "./building-clock";
 import defense from "./apk-defense-settings.json" with { type: "json" };
 import { spiritHealing, spiritPulseDue } from "./spirit-healing";
-import { minerCrownDamage, projectileCrownDamage, splashDamage } from "./crown-damage";
+import { nativeCrownAmount, minerCrownDamage, projectileCrownDamage, splashDamage } from "./crown-damage";
 import { poisonTickDamage } from "./poison-damage";
 import { banditDashSpeed, banditDashGoal, banditGoalFrame } from "./bandit-dash";
 import { advanceBanditRecovery, banditRecoveryRemaining, banditOrdinaryCommitted, bindBanditRecovery, type BanditRecoveryClock } from "./bandit-recovery";
@@ -69,7 +69,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -172,6 +172,7 @@ export interface Entity extends Point {
   towerTroop?: TowerTroop;
   hero?: Hero;
   heroUntil?: number;
+  siege?: { start: number; ready: number; range: number; sight?: number; interval: number; speed: number };
   heroPulse?: number;
   heroQueen?: number;
   heroMount?: true;
@@ -1732,8 +1733,20 @@ export class Battle {
         break;
       case "bowler":
         a.heroUntil = now + heroStats.siege.SpawnTime / 1000;
-        a.range += 4;
-        a.interval /= 2;
+        if (this.rulesVersion >= SIEGE_RULES) {
+          const attack = heroStats.siegeAttack;
+          a.siege = { start: now, ready: now + heroStats.siegeLock.ActionDuration / 1000,
+            range: a.range, sight: a.sightRange, interval: a.interval, speed: a.speed };
+          a.range = attack.CustomRange / 1000;
+          a.sightRange = attack.CustomSightRange / 1000;
+          a.interval = a.interval * 100 / attack.HitSpeedMultiplier;
+          a.speed = 0;
+          a.target = null;
+          resetMovement(a);
+        } else {
+          a.range += 4;
+          a.interval /= 2;
+        }
         break;
       case "dark-prince": {
         const blast = heroStats.dismount;
@@ -1847,7 +1860,18 @@ export class Battle {
     if (this.time >= e.heroUntil) {
       if(e.hero==="knight") e.shield=0;
       if(e.hero==="wizard") e.air=false;
-      if(e.hero==="bowler"){e.range-=4; e.interval*=2;}
+      if (e.siege) {
+        this.cancelAttack(e);
+        e.target = null;
+        e.range = e.siege.range;
+        e.sightRange = e.siege.sight;
+        e.interval = e.siege.interval;
+        e.speed = e.siege.speed;
+        e.siege = undefined;
+      } else if (e.hero === "bowler") {
+        e.range -= 4;
+        e.interval *= 2;
+      }
       if(e.hero==="mega-minion"){e.x=e.returnX!; e.y=e.returnY!; this.stepPositionsDirty=true;}
       e.heroUntil=e.heroPulse=undefined;
     } else if(e.heroPulse !== undefined && e.heroPulse<=this.time) {
@@ -4783,7 +4807,7 @@ export class Battle {
           this.cancelAttack(e);
         continue;
       }
-      if ((e.castUntil ?? 0) > this.tick ||
+      if ((e.castUntil ?? 0) > this.tick || (e.siege && now + 1e-8 < e.siege.ready) ||
           (rulesVersion >= INTERACTION_RULES && (e.protectedUntil ?? 0) > this.time)) {
         resetMovement(e);
         continue;
@@ -5453,6 +5477,30 @@ export class Battle {
       this.emitAudio("launch", e.team, audioProfile(e), e.id, undefined, { x: e.x, y: e.y });
       return;
     }
+    if (e.siege) {
+      const { siegeAttack: attack, siegeShot: shot, siegeClose: near } = heroStats;
+      const distance = dist(e,aim);
+      const close = distance <= attack.closeRange / 1000;
+      const offset = Math.min(distance, (close ? attack.closeRadius : attack.CustomProjectileStartRadius) / 1000);
+      const fraction = distance ? offset / distance : 0;
+      const x = e.x + (aim.x-e.x)*fraction, y = e.y + (aim.y-e.y)*fraction;
+      const speed = shot.Speed / 60;
+      const duration = Math.max(STEP, (distance-offset)/speed);
+      const damage = this.heroStat(e.team,"bowler",shot.Damage);
+      const p: Projectile = {
+        id:this.nextId++, team:e.team, source:e.id, style:"bowler", target:null,
+        x, y, tx:aim.x, ty:aim.y, flight:{x,y}, elapsed:0, speed, duration,
+        remaining:duration, homing:false, damage, stun:0, air:false,
+        towerDamage:nativeCrownAmount(damage,shot.CrownTowerDamagePercent),
+        splash:shot.Radius/1000,
+        fromHeight: (close ? attack.closeHeight : attack.CustomProjectileStartZ)/1000,
+        toHeight:0, arc: close ? near.ConstantHeight/1000 : shot.Gravity * duration * duration / 80,
+      };
+      this.projectiles.push(p);
+      this.audioProjectiles.set(p.id,audioProfile(e));
+      this.emitAudio("launch",e.team,audioProfile(e),e.id,undefined,{x,y});
+      return;
+    }
     if (e.card === "bowler") {
       const {
         start: { x, y },
@@ -5884,7 +5932,8 @@ export class Battle {
         continue;
       }
       const style = p.style;
-      const isSpecial = SPECIAL_PROJECTILE_STYLES[style] === true;
+      // Stone Swish shares the boulder art, but lands at a fixed point.
+      const isSpecial = SPECIAL_PROJECTILE_STYLES[style] === true && !(style === "bowler" && p.splash);
       const flight = p.flight;
       const prevFx = flight ? flight.x : 0;
       const prevFy = flight ? flight.y : 0;
@@ -6224,7 +6273,7 @@ export class Battle {
     this.stepPositionsDirty = true;
   }
   private moveToward(e: Entity, target: Entity) {
-    if (this.lesson && this.instruction?.hold) return;
+    if (e.siege || (this.lesson && this.instruction?.hold)) return;
     let multiplier = e.snaredUntil && e.snaredUntil > this.time ? 0.3 : 1;
     if (e.chain && !e.chain.visited.length) multiplier *= 1 + interaction.golden.speed / 100;
     if ((e.frenzyUntil ?? 0) > this.time) multiplier *= evo.movement / 100;

@@ -33,6 +33,9 @@ combat = {
     "warp": ("EXT.MegaMinionSpit_DoubleDamage", "Damage"),
     "stun": ("ACTION.GiantHero_Slap_Apply_Stun", "SpawnTime"),
     "slap": ("AEO.GiantHero_LandingAEO.Damage", "BaseDamage"),
+    "siegeShot": ("EXT.BowlerHero_SiegeProjectile", "Damage CrownTowerDamagePercent Speed Radius Gravity"),
+    "siegeClose": ("EXT.BowlerHero_SiegeProjectile_CloseRange", "Gravity ConstantHeight"),
+    "siegeLock": ("ACTION.Bowler_hero_no_attack_while_casting", "ActionDuration"),
     "siege": ("ACTION.BowlerHero_spawn_ability_buff", "SpawnTime"),
     "rage": ("ACTION.BerserkerHero_spawn_buff", "SpawnTime"),
     "flight": ("ACTION.WizardHero_self_buff", "SpawnTime"),
@@ -72,6 +75,16 @@ def extract(pack):
         require((w,h) == (197,250), "Unexpected Hero card dimensions")
         files["public/assets/ui/cards/portrait-hero-"+key+".webp"] = face
         unit = read(path.replace("_spell.toml",".toml"))
+        if key == "bowler":
+            sequences = re.findall(r"\[\[EXT\.BowlerHero\.AttackSequenceList\]\]([^\[]+)",unit)
+            require(len(sequences)==3 and "SpeedMultiplier=-100" in unit, "Check siege mode")
+            far, close = [dict((k,int(v)) for k,v in re.findall(r"^ +(\w+)=(\d+)$",s,re.M))
+                          for s in sequences[1:]]
+            for field in ("CustomRange","CustomSightRange","HitSpeedMultiplier"):
+                require(far[field] == close[field], "Check siege mode "+field)
+            stats["siegeAttack"] = dict(**far, closeRadius=close["CustomProjectileStartRadius"],
+                                         closeHeight=close["CustomProjectileStartZ"],
+                                         closeRange=int(re.search(r"target_in_range\((\d+)\)",unit)[1]))
         for name, (source, keys) in combat.items():
             block = re.search(r"\[" + re.escape(source) + r"\]([^\[]+)", unit)
             if block:
@@ -83,7 +96,8 @@ def extract(pack):
         heroes[key] = dict(name=texts[fields["TID"]], description=texts[fields["TID_INFO"]],
                            cost=int(fields["ManaCost"]), cast=int(fields["CastTime"]),
                            trigger=int(fields["TriggerDelay"]), charges=int(fields["MaxCharges"]))
-    require(stats.keys() == combat.keys(), "Missing Hero combat section: "+str(combat.keys()-stats.keys()))
+    expected = combat.keys() | {"siegeAttack"}
+    require(stats.keys() == expected, "Missing Hero combat section: "+str(expected-stats.keys()))
     files["src/game/apk-hero-combat.json"] = json.dumps(stats, indent=2, sort_keys=True)+"\n"
     require(len(heroes)==18,"Hero spell count changed")
     files["src/game/apk-heroes.json"] = json.dumps(heroes,indent=2,ensure_ascii=False)+"\n"

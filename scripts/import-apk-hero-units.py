@@ -14,6 +14,7 @@ tracks = {
     "balloon": ("balloon", "idle", "walk", "attack"),
     "barbarian-barrel": ("barbarian_barrel", "withbarrelon_idle", "withbarrelon_walk", "withbarrelon_attack"),
     "berserker": ("berserker", "idle", "walk", "attack01"),
+    "bowler-siege": ("bowler", "basicidle", "ability", "abilityattack_01"),
     "bowler": ("bowler", "basicidle", "walk01", "normalattack"),
     "dark-prince": ("darkprince", "prince_idle", "prince_walk", "prince_attack"),
     "electro-wizard": ("electrowizard", "idle", "walk", "attack"),
