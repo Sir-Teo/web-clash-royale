@@ -10,7 +10,7 @@ async function start(page: Page, useLevels = true) {
     localStorage.setItem(key, JSON.stringify({
       version: 1, seenTutorial: true, sound: false, music: false, gold: 500, useLevels,
       inventory: { bank: 0, gems: 100, prestige: 0, claimed: [], tower: {}, wins: {},
-        copies: { knight: 1 }, levels: {}, wild: { Common: 1 }, shards: {} },
+        copies: { knight: 1, archers: 1 }, levels: {}, wild: { Common: 1 }, shards: {} },
     }));
   }, {key, useLevels});
   await page.goto("/");
@@ -20,6 +20,9 @@ test("inspect, cancel, upgrade and return to the same filtered collection", asyn
   await start(page);
   await page.locator('[data-nav="cards"]').click();
   const grid = await page.locator("#collection-grid").elementHandle();
+  const archers = page.locator("#copies-archers");
+  await expect(archers).toHaveAttribute("data-ready","true");
+  await expect(archers).toHaveAccessibleName(/Upgrade ready with 1 Wild Card/);
   await page.locator("#card-search").fill("knight");
   const knight = page.locator('[data-collection="knight"]');
   await knight.click();
@@ -27,6 +30,7 @@ test("inspect, cancel, upgrade and return to the same filtered collection", asyn
   await expect(buy).toContainText("5 gold + 1 wild");
   const before = await saved(page);
   await buy.click();
+  await expect(page.locator("#upgrade-price")).toHaveText("5 gold · 1 copy · 1 Common Wild Card");
   await expect(page.locator(".upgrade-balance")).toContainText("0 Common Wild Cards");
   for (const [width,height] of [[320,568],[568,320],[320,300]]) {
     await page.setViewportSize({width,height});
@@ -50,6 +54,10 @@ test("inspect, cancel, upgrade and return to the same filtered collection", asyn
     await expect(card).toHaveAttribute("data-card-level","2");
     await expect(card).toHaveAccessibleName(/level 2/);
   }
+  await expect(page.locator("#copies-knight")).toHaveText("0/4");
+  await page.locator("#card-search").clear();
+  await expect(archers).toHaveAttribute("data-ready","false");
+  await expect(archers).toHaveText("1/2");
   expect(await saved(page)).toMatchObject({gold:495, inventory:{wild:{Common:0},copies:{knight:0},levels:{knight:1},prestige:4}});
   await page.reload();
   await expect(page.locator('#deck-preview [data-card-info="knight"]')).toHaveAttribute("data-card-level","2");
@@ -74,7 +82,7 @@ test("lobby upgrade quotes reject changed balances and keep tournament stats at 
   expect(await saved(page)).toEqual(latest);
   await expect(buy).toContainText("20 gold + 100 gems");
   await buy.click();
-  await expect(page.locator(".upgrade-decisions")).toContainText("20 gold + 100 gems");
+  await expect(page.locator(".upgrade-decisions")).toContainText("20 gold · 100 gems");
   await page.locator("#confirm-upgrade").click();
   await expect(page.locator(".card-upgrade")).toContainText("Collection Lv. 3");
   await expect(page.locator(".detail-art")).toHaveAttribute("data-card-level","11");

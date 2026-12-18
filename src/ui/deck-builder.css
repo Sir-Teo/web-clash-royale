@@ -326,3 +326,30 @@ body:not(.in-battle) .modal[data-view="deck"] {
   .modal .builder-top { grid-template-columns: repeat(2,minmax(0,1fr)); }
   #builder-tower { grid-column: 2; grid-row: 1 / span 2; }
 }
+
+.copy-progress {
+  --fill: #147bb9;
+  display: block;
+  margin-top: 4px;
+  border: 1px solid #4479a9;
+  border-radius: 5px;
+  background: linear-gradient(to right, var(--fill) var(--copies), #0b203c var(--copies));
+  color: #e8f6ff;
+  font-size: clamp(10px, 2.6vw, 12px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  text-align: center;
+  text-shadow: 0 1px 2px #061931;
+}
+.copy-progress[data-ready="true"] {
+  --fill: #308b36;
+  background-color: #135628;
+  background-image: linear-gradient(to right, var(--fill) var(--copies), transparent var(--copies));
+  border-color: #83d952;
+  color: white;
+}
+.copy-progress + .collection-card-label { margin-top: 3px; }
+@media (max-width: 399px) {
+  .collection-card-label { margin-inline: -5px; text-wrap: balance; }
+  .copy-progress { font-size: 10px; }
+}

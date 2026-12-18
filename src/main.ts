@@ -8,7 +8,7 @@ import {heroes, heroStats, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution, type Evolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
 import {objectives,objectiveName} from "./game/mastery";
-import {type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopDay,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,roadChest,milestones,upgradeInfo} from "./game/collection";
+import {type Inventory,type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopDay,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,roadChest,milestones,upgradeInfo} from "./game/collection";
 import {updateInventory,type InventoryAction} from "./game/profile";
 import {
   arenaAt,
@@ -1538,6 +1538,10 @@ function bannerLayers() {
     .filter(Boolean).map(id => `url("${import.meta.env.BASE_URL}assets/collection/${id}.webp")`).join(",");
 }
 
+function upgradeReady(u: ReturnType<typeof upgradeInfo>) {
+  return u.required > 0 && !u.gems && profile.gold >= u.cost;
+}
+
 function upgradePrice(u: ReturnType<typeof upgradeInfo>) {
   return fmt(u.cost) + " gold" + (u.wild ? " + " + fmt(u.wild) + " wild" : "") +
     (u.gems ? " + " + fmt(u.gems) + " gems" : "");
@@ -1568,8 +1572,10 @@ function confirmCardUpgrade(id: CardId, back: (message: string) => void, form = 
   const changes = upgradeStats(id, u.level, form === "hero");
   const copies = Math.min(u.required, u.owned);
   const materials = [
+    fmt(u.cost) + " gold",
     copies ? fmt(copies) + (copies === 1 ? " copy" : " copies") : "",
     u.wild ? fmt(u.wild) + " " + u.rarity + (u.wild === 1 ? " Wild Card" : " Wild Cards") : "",
+    u.gems ? fmt(u.gems) + " gems" : "",
   ].filter(Boolean);
   const remaining = [
     fmt(profile.gold - u.cost) + " gold",
@@ -1587,12 +1593,11 @@ function confirmCardUpgrade(id: CardId, back: (message: string) => void, form = 
  ${changes.length ? `<ul class="upgrade-stats" aria-label="Collection level changes">${changes.map(row =>
    `<li><span>${esc(row.label)}</span><b>${fmt(row.before)} → <strong>${fmt(row.after)}</strong></b></li>`).join("")}</ul>` : ""}
  </div><div class="upgrade-payment">
- ${materials.length ? `<p>Use ${materials.join(" and ")}.</p>` : ""}
  ${u.gems ? `<p>Spend ${fmt(u.gems)} gems for ${fmt(u.missing)} missing ${u.missing === 1 ? "copy" : "copies"}.</p>` : ""}
  ${u.crystals ? `<p>Extra copies convert to ${fmt(u.crystals)} Crystals.</p>` : ""}
  <p class="upgrade-balance">After upgrade · ${remaining.join(" · ")}</p>
  <small>${profile.useLevels?"Applies in your next ranked battle.":"Tournament battles stay at level 11."}</small>
- </div></section><div class="upgrade-decisions"><strong id="upgrade-price">${upgradePrice(u)}</strong><button class="primary-button" id="confirm-upgrade" aria-describedby="upgrade-price">Confirm upgrade</button>
+ </div></section><div class="upgrade-decisions"><strong id="upgrade-price">${materials.join(" · ")}</strong><button class="primary-button" id="confirm-upgrade" aria-describedby="upgrade-price">Confirm upgrade</button>
  <button class="secondary-button" id="cancel-upgrade" data-dismiss-back>Cancel</button></div>`,
     "confirm-upgrade",
     false,
@@ -1617,7 +1622,7 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
     (a, b) =>
       Number(b.owned > 0) - Number(a.owned > 0) || a.name.localeCompare(b.name),
   );
-  const ready = new Set(cards.filter(c => c.required && !c.gems && profile.gold >= c.cost).map(c => c.id));
+  const ready = new Set(cards.filter(upgradeReady).map(c => c.id));
   const filters: [UpgradeFilter, string][] = [
     ["all", "All"], ["deck", "My deck"], ["ready", "Ready · " + ready.size],
   ];
@@ -5347,6 +5352,27 @@ function showDeckCodes(back: () => void, state: Partial<DeckCodeView> = {}) {
     };
   }
 }
+function updateCopyProgress(row: HTMLElement, bag: Inventory, id: CardId) {
+  const bar = row.querySelector<HTMLElement>(".copy-progress")!;
+  const u = upgradeInfo(bag, id);
+  const ready = upgradeReady(u);
+  const count = Math.min(u.owned, u.required);
+  const status = !u.required ? "Max level" : !ready ? "" : u.wild
+    ? "Upgrade ready with " + fmt(u.wild) + (u.wild === 1 ? " Wild Card" : " Wild Cards")
+    : "Upgrade ready";
+  const description = u.required
+    ? fmt(u.owned) + " of " + fmt(u.required) + " copies" + (status ? " · " + status : "")
+    : status;
+  setAttribute(bar, "title", description);
+  setAttribute(bar, "aria-label", description);
+  setAttribute(bar, "data-ready", String(ready));
+  const fill = u.required ? Math.round(100 * count / u.required) : 100;
+  bar.style.setProperty("--copies", fill + "%");
+  const ratio = u.owned + "/" + u.required;
+  const label = !u.required ? "Max" : ratio.length <= 7 ? ratio : Math.floor(100 * count / u.required) + "%";
+  setText(bar, (ready ? "↑ " : "") + label);
+}
+
 // The detached builder keeps filtered-out rows too. Update only changed portraits.
 function syncBuilderCards(grid: HTMLElement) {
   const update = (card: HTMLElement) => {
@@ -5364,8 +5390,12 @@ function syncBuilderCards(grid: HTMLElement) {
     card.setAttribute("aria-label", label);
     nativeCards.draw(card);
   };
-  for (const row of collectionRows.get(grid)?.values() ?? [])
-    update(row.firstElementChild as HTMLElement);
+  const bag = profile.inventory ?? emptyInventory();
+  for (const row of collectionRows.get(grid)?.values() ?? []) {
+    const card = row.firstElementChild as HTMLElement;
+    update(card);
+    updateCopyProgress(row, bag, card.dataset.nativeCard as CardId);
+  }
   const panel = grid.closest(".modal");
   const tower = panel?.querySelector("#builder-tower");
   if (tower) tower.innerHTML = builderTowerHTML();
@@ -5462,6 +5492,7 @@ function renderCollection() {
     order: collectionOrder,
   });
   setText($("#collection-results"), `Showing ${matches.length} of ${CARDS.length} cards.`);
+  const bag = profile.inventory ?? emptyInventory();
   const children = matches.map((c) => {
     let row = rows.get(c.id);
     if (!row) {
@@ -5469,11 +5500,13 @@ function renderCollection() {
       row.innerHTML =
         cardHTML(
           c.id,
-          `data-collection="${c.id}" aria-describedby="builder-hint"`,
+          `data-collection="${c.id}" aria-describedby="builder-hint copies-${c.id}"`,
           profile.deck.includes(c.id) ? "in-deck" : "",
           CURRENT_RULES, equippedForm(profile,c.id), rankedLevel(c.id),
         ) +
-        `<span class="collection-card-label">${c.name}${profile.deck.includes(c.id) ? " <b>IN DECK</b>" : ""}</span>`;
+        `<span id="copies-${c.id}" class="copy-progress" role="img"></span>
+        <span class="collection-card-label">${c.name}${profile.deck.includes(c.id) ? " <b>IN DECK</b>" : ""}</span>`;
+      updateCopyProgress(row, bag, c.id);
       rows.set(c.id, row);
     }
     return row;
