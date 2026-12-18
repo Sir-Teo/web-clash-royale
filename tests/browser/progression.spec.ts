@@ -27,10 +27,11 @@ test("package typefaces, arena progression and a saved chest survive reload", as
   });
   await page.goto("/");
   await expect(page.locator(".arena-heading h1")).toHaveText("Bone Pit");
-  await expect(page.locator(".stadium-tile image")).toHaveAttribute(
+  await expect(page.locator(".stadium-art image")).toHaveAttribute(
     "href",
     /arena2\.png$/,
   );
+  await expect(page.locator(".stadium-score image")).toHaveAttribute("href", /lobby\/trophy\.webp$/);
   const wallet = page.locator("#open-road");
   await wallet.click();
   const road = page.getByRole("dialog", { name: "Trophy Road" });

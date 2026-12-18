@@ -46,6 +46,7 @@ for (const practice of [false, true])
       },
     );
     const compact = { width: 568, height: 320 };
+    const short = { width: 320, height: 300 };
     if (info.project.name !== "desktop") await page.setViewportSize(compact);
     await page.goto("/");
     await expect
@@ -75,6 +76,12 @@ for (const practice of [false, true])
     expect(after.history).toHaveLength(1);
     const watch = page.locator("#watch-replay");
     const dialog = page.getByRole("dialog");
+    if (info.project.name !== "desktop") {
+      await expect(watch).toBeInViewport({ratio:1});
+      await expect(dialog.locator(".result-score")).toBeInViewport({ratio:1});
+      // Force overflow separately to exercise restoration on very short windows.
+      await page.setViewportSize(short);
+    }
     await page.mouse.move(0, 0);
     await watch.focus();
     await watch.scrollIntoViewIfNeeded();
@@ -117,10 +124,10 @@ for (const practice of [false, true])
     if (info.project.name !== "desktop") {
       await page.setViewportSize({ width: 320, height: 568 });
       await expect(page.locator("#replay-exit")).toBeVisible();
-      await page.setViewportSize(compact);
+      await page.setViewportSize(short);
     }
     await page.locator("#replay-exit").click();
-    await expect(page.locator("#modal-title")).toHaveText("A crown to chase.");
+    await expect(page.locator("#modal-title")).toHaveText("DEFEAT");
     await expect(watch).toBeFocused();
     expect(
       Math.abs(
@@ -140,7 +147,7 @@ for (const practice of [false, true])
       true,
     );
     await expect(page.locator("#rematch")).toHaveText(
-      practice ? "Practice again" : "Battle again",
+      practice ? "Practice again" : "Play Again",
     );
     expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBe(
       saved,

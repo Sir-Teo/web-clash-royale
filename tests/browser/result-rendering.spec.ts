@@ -132,13 +132,19 @@ test("ranked victory fits all three rewards and result actions on compact phones
   );
   await page.setViewportSize({ width: 320, height: 568 });
   await result(page, true);
-  const dialog = page.getByRole("dialog", { name: "Victory is yours!" });
+  const dialog = page.getByRole("dialog", { name: "VICTORY" });
   await expect(dialog.locator(".mastery-payout")).toHaveText("Card Mastery · +1,000 gold banked");
   const mastery = dialog.locator(".mastery-payout");
   const saved = () => page.evaluate(k => localStorage.getItem(k), key);
   const before = await saved();
   for (const width of [320,568]) {
     await page.setViewportSize({width, height:width === 320 ? 568 : 320});
+    await dialog.screenshot({animations:"disabled", path:info.outputPath("result-" + width + ".png")});
+    for (const selector of [".result-score", ".result-rewards", ".mastery-payout", "#rematch", "#watch-replay", "#return-home"])
+      await expect(dialog.locator(selector)).toBeInViewport({ratio:1});
+    const scores = await dialog.locator(".result-score > span").evaluateAll(sides =>
+      sides.map(el => el.getBoundingClientRect().height));
+    expect(scores[0]).toBe(scores[1]);
     await mastery.click();
     const report = page.getByRole("dialog", {name:"Card Mastery"});
     await expect(report.locator("h3")).toHaveCount(1);
@@ -174,7 +180,7 @@ test("ranked victory fits all three rewards and result actions on compact phones
         }),
       )
       .toEqual([true, true, true]);
-    for (const action of ["Battle again", "Watch replay", "Back to arena"]) {
+    for (const action of ["Play Again", "Watch replay", "Back to arena"]) {
       const button = dialog.getByRole("button", { name: action, exact: true });
       await button.scrollIntoViewIfNeeded();
       expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -257,7 +263,7 @@ test("the result dialog retains its arena and redraws on page restoration, reduc
   const beforeExit = await state(page);
   await page.locator("#replay-exit").click();
   await expect(
-    page.getByRole("heading", { name: "A crown to chase." }),
+    page.getByRole("heading", { name: "DEFEAT" }),
   ).toBeVisible();
   await expect
     .poll(async () => (await state(page)).renderedFrames)
@@ -269,7 +275,7 @@ test("the result dialog retains its arena and redraws on page restoration, reduc
   expect(errors).toEqual([]);
 });
 
-test("a result survives WebGL recovery, then Battle again starts a live arena", async ({
+test("a result survives WebGL recovery, then Play Again starts a live arena", async ({
   page,
 }, info) => {
   const errors: string[] = [];
@@ -278,7 +284,7 @@ test("a result survives WebGL recovery, then Battle again starts a live arena", 
     await page.setViewportSize({ width: 568, height: 320 });
   await result(page);
   const watch = page.locator("#watch-replay");
-  const retry = page.getByRole("button", { name: "Battle again", exact: true });
+  const retry = page.getByRole("button", { name: "Play Again", exact: true });
   const notice = page.getByRole("dialog").locator("#result-graphics-note");
   await expect(notice).toBeHidden();
   const held = await quiet(page);

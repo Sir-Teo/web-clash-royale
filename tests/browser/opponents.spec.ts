@@ -133,7 +133,7 @@ test("Training retains its original opponent across rematches and awards no rank
       { mode: "training", opponent: "Royal Trainer", opponentType: "ai" },
     ],
   });
-  await page.getByRole("button", { name: "Battle again", exact: true }).click();
+  await page.getByRole("button", { name: "Play Again", exact: true }).click();
   await expect(page.locator(".competitor.enemy b")).toHaveText("Royal Trainer");
   expect((await state(page)).enemyDeck).toEqual(SOLO_OPPONENTS[0].deck);
 });

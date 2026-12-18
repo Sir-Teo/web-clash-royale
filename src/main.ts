@@ -1,3 +1,4 @@
+import resultText from "./ui/apk-result-text.json";
 import { lessons, lessonOptions } from "./game/training";
 import {Draft,formats,type Format} from "./game/draft";
 import { HERO_COMBAT_RULES, SURGE_RULES } from "./game/match-pacing";
@@ -96,7 +97,6 @@ import {
   VolumeX,
   Shield,
   Pencil,
-  Trophy,
   LockKeyhole,
   HardDriveDownload,
   Upload,
@@ -147,7 +147,6 @@ const icons = {
   "volume-x": VolumeX,
   shield: Shield,
   pencil: Pencil,
-  trophy: Trophy,
   "lock-keyhole": LockKeyhole,
   "hard-drive-download": HardDriveDownload,
   upload: Upload,
@@ -503,7 +502,7 @@ const cardHTML = (id: CardId, attrs = "", extra = "", version = CURRENT_RULES, f
   return `<button class="game-card ${c.rarity.toLowerCase()} ${extra}" data-native-card="${id}" data-card-level="${level ?? 11}" data-card-form="${form}" data-card-version="${version}" data-card-variant="${extra.includes("hand-card") ? "hand" : "deck"}" ${attrs} aria-label="${cardLabel(id, version, form, level)}"><span class="cost">${c.cost}</span>${cardPicture(id, version, c.name, form)}<span class="card-level">Level ${level ?? 11}</span><span class="card-name">${c.name}</span></button>`;
 };
 
-function lobbyIcon(key: "shop" | "cards" | "battle" | "upgrades" | "history" | "gold" | "gems") {
+function lobbyIcon(key: "shop" | "cards" | "battle" | "upgrades" | "history" | "gold" | "gems" | "trophy" | "crown") {
   return `<svg class="lobby-icon" viewBox="0 0 144 144" aria-hidden="true"><image width="144" height="144" href="${import.meta.env.BASE_URL}assets/ui/lobby/${key}.webp"/></svg>`;
 }
 
@@ -512,7 +511,7 @@ $("#app").innerHTML = `
   <header class="topbar">
    <button class="player-card" data-settings aria-label="Edit profile">
     <span class="player-insignia">${icon("shield")}<span>1</span></span>
-    <span class="player-details"><span class="player-name">${esc(profile.name)}</span><span class="player-score">${icon("trophy")}<b id="trophies">${fmt(profile.trophies)}</b></span></span>
+    <span class="player-details"><span class="player-name">${esc(profile.name)}</span><span class="player-score">${lobbyIcon("trophy")}<b id="trophies">${fmt(profile.trophies)}</b></span></span>
     ${icon("pencil")}
    </button>
    <a class="brand" href="#" aria-label="Clash Royale home"><span class="brand-shield">${icon("crown")}</span><span><b>CLASH <em>ROYALE</em></b><small>BROWSER ARENA</small></span></a>
@@ -528,7 +527,7 @@ $("#app").innerHTML = `
   <div class="workspace">
    <aside class="left-sidebar">
     <section class="journey panel">
-     <div class="section-heading"><h3>Trophy Road</h3>${icon("trophy")}</div>
+     <div class="section-heading"><h3>Trophy Road</h3>${lobbyIcon("trophy")}</div>
      <div class="next-arena"></div>
      <div class="road-line"><span id="road-progress"></span><b>1</b><b>2</b></div>
      <div class="road-caption"><span>Goblin Stadium</span><b id="road-count">0 / 300</b></div>
@@ -547,7 +546,7 @@ $("#app").innerHTML = `
      <button class="arena-preview" aria-label="Show battlefield" aria-pressed="false" aria-controls="arena-canvas">
       <span class="stadium-tile">
        <span class="stadium-art"><svg viewBox="0 0 512 512" aria-hidden="true"><image href="${import.meta.env.BASE_URL}assets/ladder/arena1.png" width="512" height="512"/></svg></span>
-       <span class="stadium-score">${icon("trophy")}<b id="stadium-trophies"></b></span>
+       <span class="stadium-score">${lobbyIcon("trophy")}<b id="stadium-trophies"></b></span>
       </span>
       <span class="preview-icon">${icon("scan")}</span>
      </button>
@@ -1085,7 +1084,7 @@ function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, cla
     <div class="road-overview">
       <img src="${import.meta.env.BASE_URL}assets/ladder/arena${arena.number}.png" alt="">
       <div><h3>Arena ${arena.number} · ${esc(arena.name)}</h3>
-      <strong>${icon("trophy")} ${fmt(profile.trophies)} · Best ${fmt(peak)}</strong>
+      <strong>${lobbyIcon("trophy")} ${fmt(profile.trophies)} · Best ${fmt(peak)}</strong>
       <progress aria-label="Arena progress" max="${arena.upper - arena.floor}" value="${Math.min(arena.upper, profile.trophies) - arena.floor}"></progress></div>
       <small>${next ? `${esc(next.name)} unlocks at ${fmt(next.floor)} trophies.` : `Trophy limit · ${fmt(trophyCap)}.`} Ranked losses stop at ${fmt(arena.demotion)} trophies.</small>
     </div>
@@ -1168,7 +1167,7 @@ function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, cla
         }).join("");
       }
       return `<li data-threshold="${at}" class="${state}">
-        <div id="reward-${at}"><strong>${icon("trophy")} ${fmt(at)}</strong><small>${status}</small></div>
+        <div id="reward-${at}"><strong>${lobbyIcon("trophy")} ${fmt(at)}</strong><small>${status}</small></div>
         <div class="road-prizes">${prizes}</div>
         ${message && (!done || ("reward" in entry && entry.reward.alt && !chosen)) ? `<p tabindex="-1" class="road-receipt" role="status">${esc(message)}</p>` : ""}
       </li>`;
@@ -1816,7 +1815,7 @@ function refreshProfile() {
   const next = arenas[current.number];
   if (milestone.dataset.arena !== String(current.number)) {
     milestone.dataset.arena = String(current.number);
-    $(".stadium-tile image").setAttribute(
+    $(".stadium-art image").setAttribute(
       "href",
       `${import.meta.env.BASE_URL}assets/ladder/arena${current.number}.png`,
     );
@@ -3254,14 +3253,38 @@ function showResult() {
       if (graphicsAvailable)
         audio.play(win ? "win_tour_01" : "lose_tour_01", 0.45);
       modal(
-        draw
-          ? "A worthy battle."
-          : win
-            ? "Victory is yours!"
-            : "A crown to chase.",
-        `<div class="result-content ${win ? "victory" : "defeat"}"><div class="result-crown">${icon("crown")}</div><span class="eyebrow">${esc(battle.reason)}</span><div class="result-score"><span class="blue">${icon("crown")} ${battle.players.blue.crowns}</span><b>–</b><span class="red">${battle.players.red.crowns} ${icon("crown")}</span></div>${reward.masteryChanges
-          ? `<button class="mastery-payout" aria-haspopup="dialog"><span>Card Mastery · ${reward.masteryGold ? "+" + fmt(reward.masteryGold) + " gold banked" : "View progress"}</span>${icon("arrow-right")}</button>`
-          : `<p>${win ? "Your kingdom stands tall. Well played." : draw ? "An even battle. A rematch awaits." : "Every great king learns from a battle."}</p>`}<div class="result-rewards"><div>${icon("trophy")}<b>${reward.trophies > 0 ? "+" : ""}${reward.trophies}</b><small>TROPHIES</small></div><div>${icon("coins")}<b>+${reward.gold}</b><small>${reward.gold ? "ROAD GOLD" : "GOLD"}</small></div>${reward.chest ? `<div><img src="${import.meta.env.BASE_URL}assets/chests/${chestArt(reward.chest)}.png" alt="${chestTitle(reward.chest)}"/><b>+1</b><small>${chestTitle(reward.chest).toUpperCase()}</small></div>` : ""}</div>${completedPractice ? `<p class="practice-result-note">Practice AI · no trophies or rewards</p>` : !wasMultiplayer && battle.mode !== "training" && win && !reward.chest && profile.chests.length === CHEST_SLOTS ? '<p class="practice-result-note">Chest slots full. Open one before your next win.</p>' : ""}${wasMultiplayer ? `<p id="rematch-status" role="status"></p>` : ""}<p id="result-graphics-note" role="status" hidden></p><button class="primary-button" id="rematch">${icon("swords")} ${completedPractice ? "Practice again" : "Battle again"}</button>${completedPractice ? `<button class="secondary-button practice-change-matchup" id="change-practice-matchup">${icon("target")} Change practice matchup</button>` : ""}${practiceRecord ? `<button class="secondary-button practice-change-matchup" id="practice-result-decks">${icon("layers-2")} View practice decks</button>` : ""}<div class="result-links"><button class="text-button" id="watch-replay">${icon("play")} Watch replay</button><button class="text-button" id="return-home">Back to arena ${icon("arrow-right")}</button></div></div>`,
+        draw ? resultText.DRAW : win ? resultText.VICTORY : resultText.DEFEAT,
+        `<div class="result-content ${draw ? "draw" : win ? "victory" : "defeat"}">
+          <div class="result-summary">
+            <div class="result-score" role="img" aria-label="${esc(battlePlayerName)} ${battle.players.blue.crowns} crowns, ${esc(opponentName)} ${battle.players.red.crowns} crowns">
+              <span class="blue"><span>${esc(battlePlayerName)}</span>${battle.players.blue.crowns}</span>
+              ${lobbyIcon("crown")}
+              <span class="red">${battle.players.red.crowns}<span>${esc(opponentName)}</span></span>
+            </div>
+            <p class="result-reason">${esc(battle.reason)}</p>
+            ${completedPractice ? "" : `<div class="result-rewards">
+              <div>${lobbyIcon("trophy")}<b>${reward.trophies > 0 ? "+" : ""}${reward.trophies}</b><small>${resultText.TROPHIES}</small></div>
+              <div>${lobbyIcon("gold")}<b>+${fmt(reward.gold)}</b><small>${reward.gold ? "ROAD GOLD" : resultText.GOLD.toUpperCase()}</small></div>
+              ${reward.chest ? `<div><img src="${import.meta.env.BASE_URL}assets/chests/${chestArt(reward.chest)}.png" alt="${chestTitle(reward.chest)}"/><b>+1</b><small>${chestTitle(reward.chest).toUpperCase()}</small></div>` : ""}
+            </div>`}
+            ${completedPractice ? '<p class="practice-result-note">Practice AI · no trophies or rewards</p>' :
+              !wasMultiplayer && battle.mode !== "training" && win && !reward.chest && profile.chests.length === CHEST_SLOTS
+              ? '<p class="practice-result-note">Chest slots full. Open one before your next win.</p>' : ""}
+          </div>
+          <div class="result-actions">
+            ${reward.masteryChanges
+              ? `<button class="mastery-payout" aria-haspopup="dialog"><span>Card Mastery · ${reward.masteryGold ? "+" + fmt(reward.masteryGold) + " gold banked" : "View progress"}</span>${icon("arrow-right")}</button>` : ""}
+            ${wasMultiplayer ? '<p id="rematch-status" role="status"></p>' : ""}
+            <p id="result-graphics-note" role="status" hidden></p>
+            <button class="primary-button" id="rematch">${icon("swords")} ${completedPractice ? "Practice again" : resultText.BUTTON_PLAY_AGAIN}</button>
+            ${completedPractice ? `<button class="secondary-button practice-change-matchup" id="change-practice-matchup">${icon("target")} Change practice matchup</button>` : ""}
+            ${practiceRecord ? `<button class="secondary-button practice-change-matchup" id="practice-result-decks">${icon("layers-2")} View practice decks</button>` : ""}
+            <div class="result-links">
+              <button class="text-button" id="watch-replay">${icon("play")} Watch replay</button>
+              <button class="text-button" id="return-home">Back to arena ${icon("arrow-right")}</button>
+            </div>
+          </div>
+        </div>`,
         "result",
       );
       const changes = reward.masteryChanges;
@@ -5649,7 +5672,7 @@ function historyRow(r: RecordEntry, i: number) {
   const row = document.createElement("div");
   row.className = "history-entry";
   row.dataset.historyIndex = String(i);
-  row.innerHTML = `<span class="history-outcome ${r.winner === "blue" ? "win" : r.winner === "draw" ? "draw" : "loss"}">${icon(r.winner === "blue" ? "trophy" : r.winner === "draw" ? "equal" : "swords")}</span><div><b>${r.winner === "blue" ? "Victory" : r.winner === "draw" ? "Draw" : "Defeat"} <small>vs ${esc(r.opponent ?? "Royal Trainer")}</small></b><span class="history-record-meta"><span>${recordModeName(r)}</span><span><time datetime="${esc(r.date)}">${new Date(r.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time> · <span class="history-duration">${clock(r.replay.duration * STEP)} played</span></span></span></div><strong aria-label="Your crowns ${r.crowns[0]}, opponent crowns ${r.crowns[1]}">${r.crowns[0]} – ${r.crowns[1]}</strong><div class="history-actions"><button class="secondary-button" data-match-details="${i}" aria-label="View battle details against ${esc(r.opponent ?? "Royal Trainer")}">${icon("layers-2")} Details</button><button class="secondary-button" data-replay="${i}" aria-label="Replay battle against ${esc(r.opponent ?? "Royal Trainer")}">${icon("play")} Replay</button></div>`;
+  row.innerHTML = `<span class="history-outcome ${r.winner === "blue" ? "win" : r.winner === "draw" ? "draw" : "loss"}">${r.winner === "blue" ? lobbyIcon("trophy") : icon(r.winner === "draw" ? "equal" : "swords")}</span><div><b>${r.winner === "blue" ? "Victory" : r.winner === "draw" ? "Draw" : "Defeat"} <small>vs ${esc(r.opponent ?? "Royal Trainer")}</small></b><span class="history-record-meta"><span>${recordModeName(r)}</span><span><time datetime="${esc(r.date)}">${new Date(r.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time> · <span class="history-duration">${clock(r.replay.duration * STEP)} played</span></span></span></div><strong aria-label="Your crowns ${r.crowns[0]}, opponent crowns ${r.crowns[1]}">${r.crowns[0]} – ${r.crowns[1]}</strong><div class="history-actions"><button class="secondary-button" data-match-details="${i}" aria-label="View battle details against ${esc(r.opponent ?? "Royal Trainer")}">${icon("layers-2")} Details</button><button class="secondary-button" data-replay="${i}" aria-label="Replay battle against ${esc(r.opponent ?? "Royal Trainer")}">${icon("play")} Replay</button></div>`;
   row.querySelector<HTMLButtonElement>("[data-replay]")!.onclick = () => {
     rememberHistoryPosition(`[data-replay="${i}"]`);
     playReplay(r);
@@ -5697,7 +5720,7 @@ function showHistory() {
     : "";
   modal(
     "Your battle log",
-    `${screen === "lobby" ? `<div class="replay-file-toolbar"><button class="secondary-button" id="open-replay-file">${icon("upload")} Open replay file</button><input id="replay-file" type="file" accept=".json,application/json" aria-label="Choose replay file" hidden/><p>Open or drop one replay file to watch it. Your progress stays the same.</p><p class="replay-file-error" role="alert" hidden></p></div>` : ""}<div class="history-summary"><div>${icon("swords")}<b>${profile.battles}</b><span>BATTLES</span></div><div>${icon("trophy")}<b>${profile.wins}</b><span>VICTORIES</span></div><div>${icon("crown")}<b>${profile.crowns}</b><span>CROWNS</span></div></div>${filters}<div class="history-list">${profile.history.length ? "" : `<div class="empty-history">${icon("swords")}<h3>Your story starts in the arena.</h3><p>Play a battle to see your results and replays here.</p><button class="primary-button" id="history-battle">Let's battle ${icon("arrow-right")}</button></div>`}</div><p class="modal-footnote">Your latest ${historyCapacity(profile)} battles are kept locally, with playable replays.</p>${screen === "lobby" && !profile.expandedHistory ? `<button class="secondary-button" id="expand-history" ${!storageAvailable || profile.gold < HISTORY_UPGRADE_COST ? "disabled" : ""}>Keep 30 battles · ${HISTORY_UPGRADE_COST} gold</button>` : ""}`,
+    `${screen === "lobby" ? `<div class="replay-file-toolbar"><button class="secondary-button" id="open-replay-file">${icon("upload")} Open replay file</button><input id="replay-file" type="file" accept=".json,application/json" aria-label="Choose replay file" hidden/><p>Open or drop one replay file to watch it. Your progress stays the same.</p><p class="replay-file-error" role="alert" hidden></p></div>` : ""}<div class="history-summary"><div>${icon("swords")}<b>${profile.battles}</b><span>BATTLES</span></div><div>${lobbyIcon("trophy")}<b>${profile.wins}</b><span>VICTORIES</span></div><div>${icon("crown")}<b>${profile.crowns}</b><span>CROWNS</span></div></div>${filters}<div class="history-list">${profile.history.length ? "" : `<div class="empty-history">${icon("swords")}<h3>Your story starts in the arena.</h3><p>Play a battle to see your results and replays here.</p><button class="primary-button" id="history-battle">Let's battle ${icon("arrow-right")}</button></div>`}</div><p class="modal-footnote">Your latest ${historyCapacity(profile)} battles are kept locally, with playable replays.</p>${screen === "lobby" && !profile.expandedHistory ? `<button class="secondary-button" id="expand-history" ${!storageAvailable || profile.gold < HISTORY_UPGRADE_COST ? "disabled" : ""}>Keep 30 battles · ${HISTORY_UPGRADE_COST} gold</button>` : ""}`,
     "history",
     true,
   );
