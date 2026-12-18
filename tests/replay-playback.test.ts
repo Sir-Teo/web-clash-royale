@@ -1,3 +1,6 @@
+import { lessonOptions } from "../src/game/training";
+import { deckLevels } from "../src/game/battle-levels";
+import { STARTER_DECK } from "../src/game/cards";
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import type { CheckpointLog } from "../src/game/replay-checkpoint";
@@ -197,4 +200,24 @@ describe("canonical replay seeking", () => {
       expect(end.battle.winner).toBe("blue");
     }
   });
+});
+
+it("keeps levels and lesson requirements with the owner when projecting an opponent deck", () => {
+  for (const options of [
+    lessonOptions(1, { knight: 1 }),
+    { ai: false, seed: 10, levels: deckLevels(STARTER_DECK, { knight: 2 }) },
+  ]) {
+    const b = new Battle(options);
+    for (let i = 0; i < 80; i++) b.step();
+    const replay = { ...b.exportReplay(), perspective: "red" as const };
+    expect(replay.deck).not.toEqual(replay.enemyDeck);
+    const view = createReplayPlayback(replay, 80);
+    expect(view.battle.deck).toEqual(b.enemyDeck);
+    expect(view.battle.enemyDeck).toEqual(b.deck);
+    expect(view.source?.deck).toEqual(b.deck);
+    expect(view.battle.players.blue).toEqual(b.players.red);
+    expect(view.battle.entities).toEqual(perspective(snapshot(b), "red").entities);
+    expect(view.battle.battleLevel("red", "knight")).toBe(b.battleLevel("red", "knight"));
+    expect(replay.deck).toEqual(b.deck);
+  }
 });

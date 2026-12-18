@@ -39,14 +39,12 @@ function seekTarget(replay: Replay, tick: number) {
 }
 
 function createRedView(replay: Replay, createBattle: CreateBattle) {
-  return createBattle({
-    replay: {
-      ...replay,
-      deck: replay.enemyDeck,
-      enemyDeck: replay.deck,
-      actions: [],
-    },
-  });
+  // Levels and tutorial prompts belong to the recorded deck. Validate that
+  // deck first, then swap only the display arrays owned by this view.
+  const view = createBattle({ replay: { ...replay, actions: [] } });
+  view.deck.splice(0, view.deck.length, ...replay.enemyDeck);
+  view.enemyDeck.splice(0, view.enemyDeck.length, ...replay.deck);
+  return view;
 }
 
 /** Retain canonical checkpoints only for the open recording, independent of view. */

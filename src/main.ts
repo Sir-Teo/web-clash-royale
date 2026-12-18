@@ -2100,7 +2100,7 @@ function updateBattleUI(force = false) {
     }
     const cycle = !(screen === "replay" && replayData?.perspective === "red") && battle.evolution === id ? evo.cycles[battle.evolution] : 0;
     const charge = p.evolutionCharge ?? 0;
-    const badge = form === "hero" ? "★" : !cycle ? (battle.levels ? "Lv "+battle.battleLevel("blue",id) : "") : charge >= cycle ? "◆" : charge + "/" + cycle;
+    const badge = form === "hero" ? "★" : !cycle ? (battle.levels ? "Lv "+battle.battleLevel(screen === "replay" && replayData?.perspective === "red" ? "red" : "blue", id) : "") : charge >= cycle ? "◆" : charge + "/" + cycle;
     if (badge) setAttribute(e, "data-cycle", badge);
     else if (e.hasAttribute("data-cycle")) e.removeAttribute("data-cycle");
     const cost = battle.cardCost("blue", id);
