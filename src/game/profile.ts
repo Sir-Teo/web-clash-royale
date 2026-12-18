@@ -27,6 +27,7 @@ import {
   arenaAt,
   chestGold,
   chestName,
+  chestSpeedUp, type ChestQuote,
   unlockRemaining,
   cycleLength,
   ladderResult,
@@ -581,7 +582,7 @@ export function selectSavedDeck(p: Profile, index: number) {
   return true;
 }
 /** A stale chest slot must refresh before its current occupant can be claimed. */
-export function claimSavedChest(p: Profile, index: number) {
+export function claimSavedChest(p: Profile, index: number, quote?: ChestQuote) {
   const saved = readProfileUpdate(p);
   if (saved) {
     const changed = JSON.stringify(saved.chests) !== JSON.stringify(p.chests);
@@ -589,6 +590,22 @@ export function claimSavedChest(p: Profile, index: number) {
     if (changed) return { status: "changed" as const, reward: null };
   }
   const slot = p.chests[index];
+  if (quote) {
+    const current = slot && chestSpeedUp(slot);
+    if (!current || current.token !== quote.token || !Number.isSafeInteger(quote.gems) ||
+        current.gems > quote.gems || !Number.isInteger(index) || index < 0)
+      return { status: "changed" as const, reward: null };
+    // Refresh the wallet at confirmation and commit rewards and payment in
+    // the same save. A lower price or a completed timer benefits the player.
+    const next = { ...p, chests: [...p.chests], inventory: structuredClone(p.inventory) };
+    const bag = inventory(next);
+    if (bag.gems < current.gems) return { status: "funds" as const, reward: null };
+    bag.gems -= current.gems;
+    const reward = grantChest(next, index);
+    if (!storageAvailable) return { status: "unsaved" as const, reward: null };
+    Object.assign(p, next);
+    return { status: "opened" as const, reward };
+  }
   if (slot && typeof slot !== "string" && unlockRemaining(slot)) {
     if (slot.readyAt) return { status: "waiting" as const, reward: null };
     if (p.chests.some(c => typeof c !== "string" && c.readyAt && unlockRemaining(c)))
@@ -628,6 +645,10 @@ export function openChest(p: Profile, index: number) {
   if (!Number.isInteger(index) || index < 0) return null;
   const slot = p.chests[index];
   if (!slot || unlockRemaining(slot)) return null;
+  return grantChest(p, index);
+}
+function grantChest(p: Profile, index: number) {
+  const slot = p.chests[index];
   const type = chestName(slot);
   const gold = rewardGold(p, chestGold(slot));
   const cards = victoryCards(p, slot);

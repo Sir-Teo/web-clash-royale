@@ -1,5 +1,6 @@
 {
   "version": "17.456.261206",
+  "chestGemsPerHour": 6,
   "startingGold": 100,
   "goldCap": 5000000,
   "trophyCap": 14000,

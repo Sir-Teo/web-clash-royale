@@ -402,3 +402,27 @@ test("Crown Chest unlock persists before the reward is collected", async ({
   await expect(page.locator("#claim-done")).toBeVisible();
   await expect(page.locator("[data-chest]")).toHaveCount(0);
 });
+
+test("Crown Chest speed-up quotes, cancels and collects for the displayed gems", async ({page}) => {
+  await page.setViewportSize({width:320,height:568});
+  await page.addInitScript(() => {
+    const key = "browser-royale.profile.v1";
+    if(!localStorage.getItem(key)) localStorage.setItem(key,JSON.stringify({
+      version:1,seenTutorial:true,music:false,sound:false,
+      chests:[{index:7,arena:1,roll:5,readyAt:Date.now()+3600000}],
+    }));
+  });
+  await page.goto("/");
+  const timer = page.getByRole("button", {name:/Crown Chest ready in/});
+  await timer.click();
+  await expect(page.locator("#chest-price")).toContainText("100 → 94");
+  await page.locator("#wait-chest").click();
+  await expect(timer).toBeFocused();
+  await timer.click();
+  await page.getByRole("button",{name:"Open now · 6 gems"}).click();
+  await expect(page.locator("#claim-done")).toBeVisible();
+  await page.reload();
+  await expect(page.locator("[data-chest]")).toHaveCount(0);
+  await page.locator("#open-road").click();
+  await expect(page.locator(".bag-balances")).toContainText("94 gems");
+});

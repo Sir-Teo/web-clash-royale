@@ -91,6 +91,16 @@ export function unlockRemaining(slot: Chest, now = Date.now()) {
   if (typeof slot === "string" || !slot.readyAt) return unlockSeconds(slot);
   return Math.max(0, Math.ceil((slot.readyAt - now) / 1000));
 }
+export function chestSpeedUp(slot: Chest, now = Date.now()) {
+  if (typeof slot === "string" || !slot.readyAt) return;
+  const seconds = unlockRemaining(slot, now);
+  return {
+    token: [slot.index, slot.arena, slot.roll, slot.readyAt].join("/"),
+    seconds,
+    gems: Math.ceil(seconds * tables.chestGemsPerHour / 3600),
+  };
+}
+export type ChestQuote = NonNullable<ReturnType<typeof chestSpeedUp>>;
 export const chestName = (chest: Chest) =>
   typeof chest === "string" ? chest : labels[source(chest.index)];
 export type ChestName = ReturnType<typeof chestName>;

@@ -52,7 +52,9 @@ def extract(pack):
     require(set(chests) == set(cycle), "Missing cycle reward")
     road = [dict(trophies=int(r["Trophies"]), gold=int(r["Amount"]))
             for r in rows("logic/trophy_road") if r["Resource"] == "Gold"]
-    data = dict(version=VERSION, startingGold=int(settings["STARTING_GOLD"]),
+    rate = int(settings["CHEST_SPEED_UP_COST_PER_HOUR"])
+    require(rate > 0 and settings["SPEED_UP_FREE_SECONDS"] == "0", "Check gem speed-up pricing")
+    data = dict(version=VERSION, chestGemsPerHour=rate, startingGold=int(settings["STARTING_GOLD"]),
                 goldCap=int(gold["Cap"]), trophyCap=int(settings["TROPHY_ROAD_TROPHY_CAP"]),
                 arenas=arenas, road=road, cycle=cycle, chests=chests)
     return {

@@ -13,6 +13,7 @@ import {
   chestGold,
   chestName,
   unlockRemaining,
+  chestSpeedUp,
   creditGold,
   cycleLength,
   goldCap,
@@ -152,4 +153,39 @@ it("locks only the 16 Star positions and protects the timer across tabs", () => 
   } finally {
     now.mockRestore();
   }
+});
+
+it("quotes remaining time at six gems per hour and never charges an expired timer", () => {
+  const slot = {index:7,arena:1,roll:5,readyAt:86400000};
+  for(const [seconds,gems] of [[86400,144],[3600,6],[601,2],[600,1],[1,1],[0,0]]) {
+    expect(chestSpeedUp(slot,slot.readyAt-seconds*1000)?.gems).toBe(gems);
+  }
+  const p=loadProfile();
+  p.chests=[slot];
+  saveProfile(p);
+  const quote=chestSpeedUp(slot,0)!;
+  expect(claimSavedChest(p,0,quote).status).toBe("opened");
+  expect(loadProfile().inventory?.gems).toBe(100);
+});
+
+it("settles the current chest and wallet once, declining stale quotes or failed saves", () => {
+  const p=loadProfile();
+  const slot={index:7,arena:1,roll:5,readyAt:Date.now()+3600000};
+  p.chests=[slot];
+  saveProfile(p);
+  const quote=chestSpeedUp(slot)!;
+  const other=loadProfile();
+  expect(claimSavedChest(p,0,{...quote,gems:1}).status).toBe("changed");
+  expect(claimSavedChest(p,0,{...quote,token:"stale"}).status).toBe("changed");
+  const fail=vi.spyOn(localStorage,"setItem").mockImplementationOnce(()=>{throw Error("quota")});
+  expect(claimSavedChest(p,0,quote).status).toBe("unsaved");
+  expect(p.inventory).toBeUndefined();
+  expect(p.chests).toHaveLength(1);
+  fail.mockRestore();
+  saveProfile(p);
+  expect(claimSavedChest(p,0,quote).status).toBe("opened");
+  expect(loadProfile().inventory?.gems).toBe(94);
+  expect(claimSavedChest(other,0,quote).status).toBe("changed");
+  expect(loadProfile().inventory?.gems).toBe(94);
+  expect(loadProfile().chests).toEqual([]);
 });

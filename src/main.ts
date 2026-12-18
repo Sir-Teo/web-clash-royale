@@ -15,6 +15,7 @@ import {
   chestArt,
   chestName,
   chestTitle,
+  chestSpeedUp, type ChestQuote,
   unlockRemaining,
   cycleLength,
   goldCap,
@@ -1584,8 +1585,41 @@ function chestReturnTarget(index: number) {
     ) ?? $("#chest-title")
   );
 }
-function claimChest(index: number) {
-  const result = claimSavedChest(profile, index);
+function showChestTimer(index: number, opener: HTMLElement) {
+  const slot = profile.chests[index];
+  const name = chestName(slot);
+  const balance = profile.inventory?.gems ?? emptyInventory().gems;
+  modal(chestTitle(name), `<section class="road-details">
+    <div class="upgrade-card-heading"><img src="${import.meta.env.BASE_URL}assets/chests/${chestArt(name)}.png" alt="">
+      <h3 id="chest-countdown"></h3></div>
+    <p id="chest-price"></p>
+    <button id="finish-chest" class="primary-button"></button>
+    <button id="wait-chest" class="secondary-button">Keep unlocking</button>
+    </section>`, "chest-timer", false, opener);
+  const finish = $<HTMLButtonElement>("#finish-chest");
+  const update = () => {
+    if (!finish.isConnected) return;
+    const price = chestSpeedUp(slot)!;
+    const remaining = balance - price.gems;
+    setText($("#chest-countdown"), price.seconds ? unlockClock(price.seconds) + " left" : "Ready to open");
+    setText($("#chest-price"), remaining < 0
+      ? `You have ${fmt(balance)} gems. You need ${fmt(-remaining)} more to open now.`
+      : `Gem balance · ${fmt(balance)} → ${fmt(remaining)}`);
+    setText(finish, price.gems ? `Open now · ${fmt(price.gems)} ${price.gems === 1 ? "gem" : "gems"}` : "Open free");
+    finish.disabled = remaining < 0;
+    finish.onclick = () => {
+      if (!finish.isConnected || finish.disabled) return;
+      closeModal();
+      claimChest(index, price);
+    };
+    if (price.seconds) setTimeout(update, 1000);
+    else $("#wait-chest").textContent = "Later";
+  };
+  $("#wait-chest").onclick = closeModal;
+  update();
+}
+function claimChest(index: number, quote?: ChestQuote) {
+  const result = claimSavedChest(profile, index, quote);
   applyProfilePreferences();
   refreshProfile();
   const returnTarget = chestReturnTarget(index);
@@ -1598,7 +1632,10 @@ function claimChest(index: number) {
   const reward = result.reward;
   if (!reward) {
     if (result.status === "busy") toast("Another chest is unlocking.");
-    if (result.status === "started" || result.status === "waiting")
+    if (result.status === "waiting") return showChestTimer(index, returnTarget);
+    if (result.status === "funds") toast("Gem balance changed. Keep unlocking for free.");
+    if (result.status === "unsaved") toast("Could not save. No gems spent.");
+    if (result.status === "started")
       toast(chestTitle(chestName(profile.chests[index])) + " ready in " + unlockClock(unlockRemaining(profile.chests[index])));
     returnTarget.focus({ preventScroll: true });
     return;
