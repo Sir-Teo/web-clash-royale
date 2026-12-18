@@ -34,6 +34,16 @@ def extract(pack):
               for group in ("characters", "buildings", "other")
               for x in rows("spells_" + group + "_base") if x["Name"] in ids}
     require(len(unlock) == 124, "Unexpected unlock mapping")
+    # Global IDs use the original spell table, even for reworked cards
+    # like Furnace. Count hidden entries, but skip blank continuation rows.
+    link_ids = {}
+    for table_id, group in enumerate(("characters", "buildings", "other"), 26):
+        entries = (row["Name"] for row in rows("spells_" + group + "_base") if row["Name"])
+        for index, name in enumerate(entries):
+            if name in ids:
+                link_ids[ids[name]] = table_id * 1_000_000 + index
+    require(link_ids.keys() == unlock.keys() and len(set(link_ids.values())) == len(unlock),
+            "Unexpected deck link card IDs")
     crystals = {}
     token = next(row for row in rows("consumables") if row["Name"] == "BlingToken")
     require(token["IsEnabled"] == token["NeverOverflow"] == "TRUE" and token["Target"] == "Cosmetics",
@@ -199,7 +209,7 @@ def extract(pack):
     data = dict(crystals=crystals, wildRates=wild_rates, mastery=mastery, towerArena=towerArena, towerDrops=towerDrops, shop=shop, track=track, evoPoints=evoPoints, gems=gems, tasks=tasks, unlock=unlock, rewards=rewards, upgrades=upgrades, drops=drops,
                 rolls=rolls, amounts=amounts, shardPool=pool)
     return {f"src/game/{name}.json": json.dumps(payload, sort_keys=True, ensure_ascii=False, indent=2)+"\n"
-            for name, payload in [("apk-collection", data), ("apk-mastery-text", labels)]}
+            for name, payload in [("apk-collection", data), ("apk-mastery-text", labels), ("apk-deck-ids", link_ids)]}
 
 
 if __name__ == "__main__":

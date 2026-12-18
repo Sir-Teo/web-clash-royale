@@ -3,6 +3,8 @@ import { CARDS, STARTER_DECK, PRESETS, type CardId } from "../src/game/cards";
 import {
   decodeDeckCode,
   encodeDeckCode,
+  encodeArenaDeckLink,
+  encodeGameDeckLink,
   DECK_CODE_PREFIX,
   MAX_DECK_CODE_BYTES,
 } from "../src/game/deck-code";
@@ -111,5 +113,66 @@ describe("portable deck codes", () => {
       ),
     ).toThrow();
     expect(profile).toEqual(before);
+  });
+});
+
+describe("shared deck links", () => {
+  const page = "https://arena.example/play/?debug=true#battle=private";
+  const ids =
+    "26000000;26000001;26000003;26000014;26000018;28000000;28000001;26000002";
+  const deep = "clashroyale://copyDeck?deck=" + ids;
+  const prefix = "https://link.clashroyale.com/en/?";
+  it("round-trips the full playable roster in both formats without leaking invite data", () => {
+    for (const card of CARDS) {
+      const deck = [
+        card.id,
+        ...STARTER_DECK.filter((id) => id !== card.id).slice(0, 7),
+      ];
+      const game = encodeGameDeckLink(deck);
+      const arena = encodeArenaDeckLink(deck, page);
+      expect(decodeDeckCode(game)).toEqual(deck);
+      expect(decodeDeckCode(arena, page)).toEqual(deck);
+      expect(arena).not.toMatch(/private|battle=|debug/);
+    }
+    expect(encodeGameDeckLink(STARTER_DECK)).toBe(prefix + deep);
+    expect(
+      encodeGameDeckLink([
+        "wizard",
+        "hog-rider",
+        "furnace",
+        "heal",
+        "cannon",
+        "spirit-empress",
+        "mirror",
+        "barbarian-king",
+      ]),
+    ).toContain(
+      "26000017;26000021;27000010;28000016;27000000;28000025;28000006;26000108",
+    );
+  });
+  it("accepts localized, escaped and native links with optional loadout metadata", () => {
+    for (const link of [
+      deep,
+      prefix + encodeURIComponent(deep),
+      prefix + deep.replaceAll(";", "%3B"),
+      "https://link.clashroyale.com/fr?" +
+        deep +
+        "&slots=1;0;0;0;0;0;0;0&tt=159000000&id=abc",
+    ])
+      expect(decodeDeckCode(link)).toEqual(STARTER_DECK);
+  });
+  it("rejects unrelated links, ambiguous decks, malformed payloads and unavailable IDs", () => {
+    for (const link of [
+      prefix + deep + "&deck=" + ids,
+      prefix + deep + ";26000010",
+      prefix + "clashroyale%3A%xx",
+      prefix + deep.replace("26000001", "26000000"),
+      prefix + deep.replace("26000001", "26000078"),
+      prefix + deep.replace("26000001", "026000001"),
+      prefix + deep.replace("copyDeck", "invite"),
+      prefix.replace(".com/", ".com.example/") + deep,
+      encodeArenaDeckLink(STARTER_DECK, page).replace("/play/", "/other/"),
+    ])
+      expect(() => decodeDeckCode(link, page)).toThrow();
   });
 });
