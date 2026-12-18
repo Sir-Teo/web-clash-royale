@@ -393,3 +393,4 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   .upgrade-quote { grid-template-columns: 1fr 1fr; column-gap: 12px; }
   .upgrade-quote .upgrade-balance { padding: 6px; }
 }
+#upgrade-price span { white-space: nowrap; }

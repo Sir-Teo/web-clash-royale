@@ -191,6 +191,7 @@ export function upgradeInfo(bag: Inventory, id: CardId) {
   return {
     rarity,
     level: steps.first + index,
+    finalUpgrade: index + 1 === steps.steps.length,
     crystals: required ? conversion(rarity,index+1,Math.max(0,owned-required)) : 0,
     required,
     cost,

@@ -1589,7 +1589,7 @@ function confirmCardUpgrade(id: CardId, back: (message: string) => void, form = 
     "Upgrade " + esc(CARD_MAP[id].name) + "?",
     `<section class="road-details upgrade-quote">
  <div class="upgrade-comparison"><div class="upgrade-card-heading"><img src="${formArt(id, CURRENT_RULES, form)}" alt="">
-   <div><h3>Level ${u.level} → ${u.level + 1}</h3><small>${form ? formName(form) + " preview · " : ""}+${fmt(u.prestige)} prestige</small></div></div>
+   <div><h3>Level ${u.level} → ${u.level + 1}</h3><small>${form ? formName(form) + " preview · " : ""}${u.finalUpgrade ? "Max level" : "+" + fmt(u.prestige) + " prestige"}</small></div></div>
  ${changes.length ? `<ul class="upgrade-stats" aria-label="Collection level changes">${changes.map(row =>
    `<li><span>${esc(row.label)}</span><b>${fmt(row.before)} → <strong>${fmt(row.after)}</strong></b></li>`).join("")}</ul>` : ""}
  </div><div class="upgrade-payment">
@@ -1597,7 +1597,7 @@ function confirmCardUpgrade(id: CardId, back: (message: string) => void, form = 
  ${u.crystals ? `<p>Extra copies convert to ${fmt(u.crystals)} Crystals.</p>` : ""}
  <p class="upgrade-balance">After upgrade · ${remaining.join(" · ")}</p>
  <small>${profile.useLevels?"Applies in your next ranked battle.":"Tournament battles stay at level 11."}</small>
- </div></section><div class="upgrade-decisions"><strong id="upgrade-price">${materials.join(" · ")}</strong><button class="primary-button" id="confirm-upgrade" aria-describedby="upgrade-price">Confirm upgrade</button>
+ </div></section><div class="upgrade-decisions"><strong id="upgrade-price">${materials.map(item => `<span>${item}</span>`).join(" · ")}</strong><button class="primary-button" id="confirm-upgrade" aria-describedby="upgrade-price">Confirm upgrade</button>
  <button class="secondary-button" id="cancel-upgrade" data-dismiss-back>Cancel</button></div>`,
     "confirm-upgrade",
     false,

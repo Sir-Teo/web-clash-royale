@@ -132,3 +132,26 @@ test("every collection card opens a compact upgrade quote and cancels without sp
   expect(report).toEqual({count:124,errors:[]});
   expect(await saved(page)).toEqual(before);
 });
+
+test("the final card upgrade shows its Crystal conversion and retires the upgrade action", async ({page}) => {
+  await page.setViewportSize({width:320,height:300});
+  await page.addInitScript(key => localStorage.setItem(key, JSON.stringify({
+    version:1, seenTutorial:true, sound:false, music:false, gold:120000, useLevels:true,
+    inventory:{gems:0, bank:0, prestige:0, claimed:[], copies:{knight:7505}, levels:{knight:14},
+      wild:{}, shards:{}, wins:{}, tower:{}, crystals:3},
+  })),key);
+  await page.goto("/");
+  await page.locator('[data-nav="cards"]').click();
+  await page.locator('[data-collection="knight"]').click();
+  await page.locator("#card-upgrade").click();
+  await expect(page.locator(".upgrade-card-heading")).toContainText("Max level");
+  await expect(page.locator("#upgrade-price")).toHaveText("120,000 gold · 7,500 copies");
+  await expect(page.locator(".upgrade-balance")).toContainText("8 Crystals");
+  await page.locator("#confirm-upgrade").click();
+  await expect(page.locator(".card-upgrade")).toContainText("Max level");
+  await expect(page.locator("#card-upgrade")).toHaveCount(0);
+  await expect(page.locator(".card-upgrade [role=status]")).toContainText("+5 Crystals");
+  await page.locator("#card-back").click();
+  await expect(page.locator("#copies-knight")).toHaveText("Max");
+  expect(await saved(page)).toMatchObject({gold:0,inventory:{crystals:8,copies:{knight:0},levels:{knight:15}}});
+});
