@@ -9,7 +9,7 @@ import {heroes, heroStats, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution, type Evolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
 import {masteryProgress, masteryText} from "./game/mastery";
-import {towerChances, victoryCardInfo, type Inventory,type MasteryChange,type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopDay,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,roadChest,milestones,upgradeInfo} from "./game/collection";
+import {upgradeAvailable, towerChances, victoryCardInfo, type Inventory,type MasteryChange,type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopDay,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,roadChest,milestones,upgradeInfo} from "./game/collection";
 import {updateInventory,type InventoryAction} from "./game/profile";
 import {
   arenaAt,
@@ -1555,7 +1555,7 @@ function bannerLayers() {
 }
 
 function upgradeReady(u: ReturnType<typeof upgradeInfo>) {
-  return u.required > 0 && !u.gems && profile.gold >= u.cost;
+  return upgradeAvailable(u, profile.gold);
 }
 
 function upgradePrice(u: ReturnType<typeof upgradeInfo>) {

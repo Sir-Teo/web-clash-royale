@@ -1,6 +1,11 @@
+import { emptyInventory, upgradeInfo } from "../src/game/collection";
+import { isEvolution } from "../src/game/evolutions";
+import { isHero } from "../src/game/heroes";
+import { isChampion } from "../src/game/champions";
+
 import { describe, expect, it } from "vitest";
 import { CARDS } from "../src/game/cards";
-import { collectionCards } from "../src/ui/card-collection";
+import { collectionCards, emptyFilters, collectionArena } from "../src/ui/card-collection";
 
 const ids = (query: Parameters<typeof collectionCards>[0]) =>
   collectionCards(query).map((card) => card.id);
@@ -125,4 +130,45 @@ describe("card collection browsing", () => {
       CARDS.filter((card) => card.kind === "building").map((card) => card.id),
     );
   });
+});
+
+it("matches the package Goblin group and intersects traits with rarity, type and cost", () => {
+  const filters = emptyFilters();
+  filters.traits.add("goblin");
+  expect(ids({ filters })).toHaveLength(14);
+  expect(ids({ filters })).toContain("suspicious-bush");
+  filters.rarities.add("Champion");
+  filters.rarities.add("Epic");
+  expect(ids({ filters, kind: "spell", cost: 3 })).toEqual(["goblin-barrel"]);
+  filters.traits.add("hero");
+  expect(ids({ filters })).toContain("goblinstein");
+});
+
+it("uses owned levels, Wild Cards and affordable gold for upgrade filters", () => {
+  const filters = emptyFilters();
+  filters.traits.add("upgrade");
+  const inventory = emptyInventory();
+  const { required, cost } = upgradeInfo(inventory, "knight");
+  inventory.copies.knight = required - 1;
+  inventory.wild.Common = 1;
+  expect(ids({ filters, inventory, gold: cost })).toContain("knight");
+  expect(ids({ filters, inventory, gold: cost - 1 })).not.toContain("knight");
+  inventory.levels.knight = 14;
+  expect(ids({ filters, inventory, gold: cost })).not.toContain("knight");
+  expect(ids({ order: "level", inventory })[0]).toBe("knight");
+});
+
+it("sorts the complete roster by arena, level and supported forms", () => {
+  const inventory = emptyInventory();
+  for (const order of ["arena", "level", "evolution", "hero"] as const) {
+    const cards = collectionCards({ order, inventory });
+    expect(new Set(cards).size).toBe(CARDS.length);
+    const ranks = cards.map(card => {
+      if (order === "arena") return collectionArena(card);
+      if (order === "level") return -upgradeInfo(inventory, card.id).level;
+      return Number(!(order === "hero" ? isHero(card.id) || isChampion(card.id) : isEvolution(card.id)));
+    });
+    expect(ranks.every(Number.isFinite)).toBe(true);
+    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+  }
 });

@@ -215,6 +215,9 @@ export function upgradeInfo(bag: Inventory, id: CardId) {
     gems,
   };
 }
+export function upgradeAvailable(u: ReturnType<typeof upgradeInfo>, gold: number) {
+  return u.required > 0 && !u.gems && gold >= u.cost;
+}
 // Capture the exact balances shown in the confirmation. A second tab can change
 // the split between copies and Wild Cards without changing the gem cost.
 export function upgradeQuote(p: Profile, order:
