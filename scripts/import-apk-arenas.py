@@ -35,7 +35,7 @@ def extract(pack):
         parts = sc["animation"](pack.read(file),w,h,None,still=name)
         require(len(parts)>0, "Missing arena art "+name)
         meta=json.dumps([w,h,parts]).encode()
-        files[f"public/assets/arenas/arena{number}.png"]=subprocess.run(
+        files[f"public/assets/ladder/arena{number}.png"]=subprocess.run(
             ["node","scripts/render-apk-icon.mjs"],cwd=ROOT,input=meta+b"\n"+pixels,
             stdout=subprocess.PIPE,check=True).stdout
     require(len(files)==32,"Unexpected ladder length")

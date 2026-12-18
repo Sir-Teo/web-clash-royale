@@ -494,7 +494,7 @@ $("#app").innerHTML = `
      </div>
      <button class="arena-preview" aria-label="Show battlefield" aria-pressed="false" aria-controls="arena-canvas">
       <span class="stadium-tile">
-       <svg viewBox="0 0 512 512" aria-hidden="true"><image href="${import.meta.env.BASE_URL}assets/arenas/arena1.png" width="512" height="512"/></svg>
+       <svg viewBox="0 0 512 512" aria-hidden="true"><image href="${import.meta.env.BASE_URL}assets/ladder/arena1.png" width="512" height="512"/></svg>
        <span class="stadium-score">${icon("trophy")}<b id="stadium-trophies"></b></span>
       </span>
       <span class="preview-icon">${icon("scan")}</span>
@@ -1184,10 +1184,10 @@ function refreshProfile() {
     // Only the first eight arena tiles are bundled. Later arenas preview the playable battlefield.
     $(".stadium-tile image").setAttribute(
       "href",
-      `${import.meta.env.BASE_URL}assets/arenas/arena${current.number}.png`,
+      `${import.meta.env.BASE_URL}assets/ladder/arena${current.number}.png`,
     );
     milestone.innerHTML = next
-      ? `<img src="${import.meta.env.BASE_URL}assets/arenas/arena${next.number}.png" alt=""/><div><small>NEXT ARENA</small><b>${esc(next.name)}</b><span>${icon("lock-keyhole")} ${fmt(next.floor)} trophies</span></div>`
+      ? `<img src="${import.meta.env.BASE_URL}assets/ladder/arena${next.number}.png" alt=""/><div><small>NEXT ARENA</small><b>${esc(next.name)}</b><span>${icon("lock-keyhole")} ${fmt(next.floor)} trophies</span></div>`
       : `<div><small>FINAL ARENA</small><b>${esc(current.name)}</b><span>${fmt(trophyCap)} trophy limit</span></div>`;
     setText($(".road-caption span"), current.name);
     setText($(".road-line b"), String(current.number));

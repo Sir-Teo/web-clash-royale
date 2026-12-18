@@ -35,8 +35,7 @@ if (output.some((p) => p.startsWith(sceneryDir))) {
 const files = output.filter((path) => {
   if (path.startsWith(sceneryDir)) return sceneryFiles.has(path);
   if (path.startsWith("dist/assets/sprites/")) return false;
-  if (path.startsWith("dist/assets/arenas/"))
-    return /^dist\/assets\/arenas\/arena(?:[1-9]|[12][0-9]|3[0-2])\.png$/.test(path);
+  if (path.startsWith("dist/assets/arenas/")) return false;
   if (path.startsWith("dist/assets/characters/"))
     return path === "dist/assets/characters/knight.png";
   return true;
