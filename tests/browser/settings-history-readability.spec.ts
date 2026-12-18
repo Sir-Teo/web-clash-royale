@@ -62,6 +62,7 @@ test("battle log keeps mode, date and recorded length readable across narrow and
   for (const viewport of [
     { width: 1440, height: 900 },
     { width: 320, height: 740 },
+    { width: 640, height: 360 },
     { width: 844, height: 390 },
   ]) {
     await page.setViewportSize(viewport);
@@ -73,6 +74,7 @@ test("battle log keeps mode, date and recorded length readable across narrow and
     for (let index = 0; index < lengths.length; index++) {
       const row = page.locator(`[data-history-index="${index}"]`);
       await row.scrollIntoViewIfNeeded();
+      await expect(row.locator("b small")).toBeVisible();
       await expect(row.locator(".history-duration")).toHaveText(lengths[index]);
       await expect(row.locator("time")).toHaveAttribute(
         "datetime",

@@ -2026,14 +2026,6 @@ kbd {
   color: #cad6e3;
   white-space: nowrap;
 }
-.history-entry > .secondary-button {
-  font-size: 10px;
-  padding: 8px 10px;
-  margin-left: 5px;
-}
-.history-entry > .secondary-button > svg {
-  width: 12px;
-}
 .modal-footnote {
   font-size: 9px;
   color: #6b85a5;
@@ -3305,20 +3297,11 @@ label.setting-row {
   .history-entry b {
     font-size: 11px;
   }
-  .history-entry b small {
-    display: none;
-  }
   .history-entry > div > span {
     font-size: 8px;
   }
   .history-entry > strong {
     font-size: 17px;
-  }
-  .history-entry > .secondary-button {
-    font-size: 8px;
-    padding: 8px;
-    gap: 4px;
-    margin-left: 0;
   }
   .history-outcome {
     width: 28px;

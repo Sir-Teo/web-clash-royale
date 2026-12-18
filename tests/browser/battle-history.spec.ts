@@ -478,3 +478,20 @@ test("fits battle-type controls on narrow and rotated screens", async ({
     animations: "disabled",
   });
 });
+
+test("collapsed filters show active criteria and clearing restores the full log", async ({page}) => {
+  await page.setViewportSize({width:320, height:568});
+  await open(page);
+  const toggle = page.locator("#history-toggle");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await page.locator("#history-result").selectOption("blue");
+  await page.locator("#history-mode").selectOption("double");
+  await toggle.click();
+  await expect(toggle).toHaveText("Filters · 2");
+  await expect(page.locator("#history-options")).toBeHidden();
+  await expect.poll(() => positions(page)).toEqual([2]);
+  await page.locator("#clear-history-filters").click();
+  await expect(toggle).toHaveText("Filters");
+  await expect(page.locator(".history-entry")).toHaveCount(10);
+});

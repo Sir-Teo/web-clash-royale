@@ -23,6 +23,8 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 
 ### Lobby navigation
 
+Battle Log uses the package title, empty-state heading and Replay label. The browser preview puts the local player's starting deck first even in red-side recordings. Portraits follow the saved rules and forms. The responsive layout and filter placement are local choices pending comparison with device captures.
+
 The results dialog uses the package outcome and Play Again labels. A two-sided scoreboard shows the saved participants and their crowns. On short landscape screens it places rewards beside the actions. Portrait uses one column. Practice shows its no-reward notice without an empty payout row. The layout is a local adaptation pending device captures.
 
 Shop, Cards and Battle use the corresponding menu clips from the supplied package. The web lobby assigns the Mastery icon to Upgrades and the Royale TV icon to Battle log. Those two destinations are local choices. Run `python scripts/import-apk-lobby.py /path/to/game.xapk --check` with the artwork importer dependencies to verify the nine exported icons, their manifest and nine English result and Battle Log labels. The trophy and crown come from `UI_icon_trophy` and `icon_crowns` in `sc/ui.sc`.

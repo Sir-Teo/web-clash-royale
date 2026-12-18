@@ -5669,19 +5669,53 @@ function sameRecording(a: RecordEntry, b: RecordEntry) {
   return a === b || (a.id === b.id && a.date === b.date && JSON.stringify(a) === JSON.stringify(b));
 }
 
+function historyDecks(record: RecordEntry, index: number) {
+  const decks = recordedDecks(record);
+  const names = cardsForRules(record.replay.version);
+  function strip(side: "yours" | "opponent", label: string) {
+    const portraits = decks[side].map(id => {
+      const { version, form } = recordedCard(record.replay, side, id);
+      const title = (form ? formName(form) + " " : "") + names[id].name;
+      return `<img loading="lazy" decoding="async" src="${formArt(id,version,form)}" alt="${esc(title)}" data-portrait="${id}">`;
+    });
+    return `<span data-history-side="${side}"><span>${label}</span>${portraits.join("")}</span>`;
+  }
+  return `<button class="history-decks" data-compare="${index}" aria-label="Compare decks against ${esc(record.opponent ?? "Royal Trainer")}" aria-haspopup="dialog">
+    ${strip("yours", "You")}${strip("opponent", "Rival")}
+  </button>`;
+}
+
 function historyRow(r: RecordEntry, i: number) {
   const row = document.createElement("div");
   row.className = "history-entry";
   row.dataset.historyIndex = String(i);
-  row.innerHTML = `<span class="history-outcome ${r.winner === "blue" ? "win" : r.winner === "draw" ? "draw" : "loss"}">${r.winner === "blue" ? lobbyIcon("trophy") : icon(r.winner === "draw" ? "equal" : "swords")}</span><div><b>${r.winner === "blue" ? "Victory" : r.winner === "draw" ? "Draw" : "Defeat"} <small>vs ${esc(r.opponent ?? "Royal Trainer")}</small></b><span class="history-record-meta"><span>${recordModeName(r)}</span><span><time datetime="${esc(r.date)}">${new Date(r.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time> · <span class="history-duration">${clock(r.replay.duration * STEP)} played</span></span></span></div><strong aria-label="Your crowns ${r.crowns[0]}, opponent crowns ${r.crowns[1]}">${r.crowns[0]} – ${r.crowns[1]}</strong><div class="history-actions"><button class="secondary-button" data-match-details="${i}" aria-label="View battle details against ${esc(r.opponent ?? "Royal Trainer")}">${icon("layers-2")} Details</button><button class="secondary-button" data-replay="${i}" aria-label="Replay battle against ${esc(r.opponent ?? "Royal Trainer")}">${icon("play")} ${resultText.REPLAY}</button></div>`;
+  row.innerHTML = `<span class="history-outcome ${r.winner === "blue" ? "win" : r.winner === "draw" ? "draw" : "loss"}">${r.winner === "blue" ? lobbyIcon("trophy") : icon(r.winner === "draw" ? "equal" : "swords")}</span><div><b>${r.winner === "blue" ? "Victory" : r.winner === "draw" ? "Draw" : "Defeat"} <small>vs ${esc(r.opponent ?? "Royal Trainer")}</small></b><span class="history-record-meta"><span>${recordModeName(r)}</span><span><time datetime="${esc(r.date)}">${new Date(r.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time> · <span class="history-duration">${clock(r.replay.duration * STEP)} played</span></span></span></div><strong aria-label="Your crowns ${r.crowns[0]}, opponent crowns ${r.crowns[1]}">${r.crowns[0]} – ${r.crowns[1]}</strong>
+    ${historyDecks(r, i)}
+    <div class="history-actions"><button class="secondary-button" data-match-details="${i}" aria-label="View battle details against ${esc(r.opponent ?? "Royal Trainer")}">${icon("layers-2")} Details</button><button class="secondary-button" data-replay="${i}" aria-label="Replay battle against ${esc(r.opponent ?? "Royal Trainer")}">${icon("play")} ${resultText.REPLAY}</button></div>`;
   row.querySelector<HTMLButtonElement>("[data-replay]")!.onclick = () => {
     rememberHistoryPosition(`[data-replay="${i}"]`);
     playReplay(r);
   };
-  row.querySelector<HTMLButtonElement>("[data-match-details]")!.onclick = () => {
-    rememberHistoryPosition(`[data-match-details="${i}"]`);
-    showMatchDetails(i);
-  };
+  for (const attr of ["data-match-details", "data-compare"]) {
+    const button = row.querySelector<HTMLButtonElement>(`[${attr}]`)!;
+    button.onclick = () => {
+      rememberHistoryPosition(`[${attr}="${i}"]`);
+      const restore = returnToModal(button, $(".history-list"));
+      const balance = profile.gold, saved = storageAvailable;
+      showMatchDetails(i, { backToLog: () => {
+        // Reuse the filtered rows and decoded portraits on a read-only visit.
+        // A profile refresh replaces record objects and may reorder the log.
+        const records = historyReturn?.records;
+        if (balance !== profile.gold || saved !== storageAvailable ||
+            records?.length !== profile.history.length || records.some((r, j) => r !== profile.history[j])) {
+          showHistory();
+          return;
+        }
+        historyReturn = null;
+        restore();
+      } });
+    };
+  }
   return row;
 }
 
@@ -5808,7 +5842,7 @@ function showHistory() {
     const unchanged = records.length === profile.history.length &&
       records.every((record, i) => sameRecording(record, profile.history[i]));
     let focus = historyReturn.focus;
-    const row = /^\[(data-match-details|data-replay)="(\d+)"\]$/.exec(focus);
+    const row = /^\[(data-match-details|data-compare|data-replay)="(\d+)"\]$/.exec(focus);
     if (!unchanged && row) {
       // Legacy IDs can repeat. Match the captured recording, never just its ID.
       const original = records[Number(row[2])];
@@ -6069,6 +6103,7 @@ interface MatchDeckView {
 interface LocalMatchDeckView extends MatchDeckView {
   record: RecordEntry;
   backToResult?: () => void;
+  backToLog?: () => void;
 }
 function showMatchDetails(
   index: number,
@@ -6102,14 +6137,14 @@ function showMatchDetails(
     `<div class="match-details-actions">${backToResultButton}<button class="text-button" id="match-log">Back to battle log</button><button class="primary-button" id="match-replay">${icon("play")} Watch this replay</button></div>`;
   modal(
     "Battle details",
-    `<div class="match-details"><div class="match-result ${record.winner === "blue" ? "win" : record.winner === "red" ? "loss" : "draw"}"><div><strong>${record.winner === "blue" ? "Victory" : record.winner === "red" ? "Defeat" : "Draw"}</strong><span>vs ${esc(record.opponent ?? "Royal Trainer")}</span></div><b aria-label="Your crowns ${record.crowns[0]}, opponent crowns ${record.crowns[1]}">${record.crowns[0]} ${icon("crown")} ${record.crowns[1]}</b></div><p class="match-metadata">${recordModeName(record)} · ${clock(record.replay.duration * STEP)} played<br>${esc(new Date(record.date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }))}</p>${editable ? `<div class="match-copy-target"><label for="match-deck-slot">Destination battle deck</label><div class="match-deck-choice"><select id="match-deck-slot" aria-describedby="match-copy-note">${profile.decks.map((_, slot) => `<option value="${slot}" ${view.slot === slot ? "selected" : ""}>Battle deck ${slot + 1}${profile.activeDeck === slot ? " (active)" : ""}</option>`).join("")}</select>${icon("chevron-down")}</div><p id="match-copy-note">Replaces battle deck ${view.slot + 1} and selects it.</p></div>` : ""}<div class="match-decks">${section("yours")}${section("opponent")}</div>${editable ? '<p class="match-practice-note" id="match-try-note">Try either recorded deck as your temporary player deck, then choose a practice matchup. Your saved slots stay the same.</p>' : ""}${view.notice ? `<div class="match-deck-status" role="status"><span id="match-deck-notice">${esc(view.notice)}</span>${view.undo ? `<button class="text-button" id="undo-match-deck" aria-describedby="match-deck-notice">Undo deck change</button>` : ""}</div>` : ""}${dailyDay ? dailyRecordButtonHTML(dailyDay) : ""}<div class="replay-export"><button class="secondary-button" id="export-replay-file">${icon("hard-drive-download")} Export replay</button><p>Save this recording to watch in another browser.</p><p class="replay-file-error" role="alert" hidden></p></div>${actions}</div>`,
+    `<div class="match-details"><div class="match-result ${record.winner === "blue" ? "win" : record.winner === "red" ? "loss" : "draw"}"><div><strong>${record.winner === "blue" ? "Victory" : record.winner === "red" ? "Defeat" : "Draw"}</strong><span>vs ${esc(record.opponent ?? "Royal Trainer")}</span></div><b aria-label="Your crowns ${record.crowns[0]}, opponent crowns ${record.crowns[1]}">${record.crowns[0]} ${lobbyIcon("crown")} ${record.crowns[1]}</b></div><p class="match-metadata">${recordModeName(record)} · ${clock(record.replay.duration * STEP)} played<br>${esc(new Date(record.date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }))}</p>${editable ? `<div class="match-copy-target"><label for="match-deck-slot">Destination battle deck</label><div class="match-deck-choice"><select id="match-deck-slot" aria-describedby="match-copy-note">${profile.decks.map((_, slot) => `<option value="${slot}" ${view.slot === slot ? "selected" : ""}>Battle deck ${slot + 1}${profile.activeDeck === slot ? " (active)" : ""}</option>`).join("")}</select>${icon("chevron-down")}</div><p id="match-copy-note">Replaces battle deck ${view.slot + 1} and selects it.</p></div>` : ""}<div class="match-decks">${section("yours")}${section("opponent")}</div>${editable ? '<p class="match-practice-note" id="match-try-note">Try either recorded deck as your temporary player deck, then choose a practice matchup. Your saved slots stay the same.</p>' : ""}${view.notice ? `<div class="match-deck-status" role="status"><span id="match-deck-notice">${esc(view.notice)}</span>${view.undo ? `<button class="text-button" id="undo-match-deck" aria-describedby="match-deck-notice">Undo deck change</button>` : ""}</div>` : ""}${dailyDay ? dailyRecordButtonHTML(dailyDay) : ""}<div class="replay-export"><button class="secondary-button" id="export-replay-file">${icon("hard-drive-download")} Export replay</button><p>Save this recording to watch in another browser.</p><p class="replay-file-error" role="alert" hidden></p></div>${actions}</div>`,
     "match-details",
     true,
   );
   bindDailyRecordButton(dailyDay, "Back to battle details");
   bindDeckCodeButtons(decks, "Back to battle details");
   if (view.backToResult) $("#match-result-back").onclick = view.backToResult;
-  $("#match-log").onclick = showHistory;
+  $("#match-log").onclick = view.backToLog ?? showHistory;
   $("#match-replay").onclick = () =>
     watchPreviewReplay(record, $("#match-replay"), "Back to battle details");
   $("#export-replay-file").onclick = () => {

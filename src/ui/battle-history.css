@@ -159,3 +159,61 @@
   .history-tools .history-filter-status { flex-wrap: wrap; gap: 0; }
   .history-browser .history-list { max-height: max(214px, calc(100dvh - 92px)); }
 }
+
+.history-entry {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  flex: none;
+}
+.history-entry .history-actions {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  margin: 0;
+}
+.history-actions .secondary-button { flex: 1; }
+.history-decks {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 3px;
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  border-radius: 6px;
+}
+.history-decks > span {
+  display: grid;
+  grid-template-columns: 36px repeat(8, minmax(0, 1fr));
+  gap: 2px;
+  align-items: center;
+  padding: 3px 5px 3px 0;
+  background: #164e85;
+  color: #dcedff;
+  font-size: 10px;
+  border-radius: 6px;
+}
+.history-decks [data-history-side="opponent"] { background: #723446; color: #ffe5e5; }
+.history-decks img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4/5;
+  object-fit: contain;
+  min-width: 0;
+  max-height: 48px;
+}
+.history-decks:hover { outline: 1px solid #ffe597; }
+@media (min-width: 710px) and (min-height: 481px), (min-width: 980px) {
+  .history-entry {
+    grid-template-columns: 35px minmax(0, 1fr) auto minmax(260px, 44%) auto;
+    gap: 12px;
+  }
+  .history-decks, .history-entry .history-actions { grid-column: auto; }
+  .history-entry .history-actions { flex-direction: column; }
+}
+@media (max-height: 480px) and (min-width: 540px) {
+  .history-entry { padding: 6px 8px; gap: 5px; }
+  .history-entry > div { gap: 2px; }
+  .history-entry b small { display: inline; margin-left: 3px; line-height: 1.3; }
+  .history-decks img { max-height: 28px; }
+}

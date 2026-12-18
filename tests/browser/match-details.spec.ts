@@ -384,3 +384,33 @@ test("deck copying and Undo stay usable when browser storage refuses writes", as
   );
   expect(await ids(page.locator("#deck-preview"))).toEqual(before.deck);
 });
+
+test("battle log previews both starting decks from the viewer's side and reuses them on return", async ({page}) => {
+  await page.setViewportSize({width:320, height:568});
+  const before = await saved(page);
+  await page.locator('[data-nav="history"]').click();
+  const list = await page.locator(".history-list").elementHandle();
+  for (const [width, height] of [[320,568],[568,320],[900,740]]) {
+    await page.setViewportSize({width, height});
+    for (const selector of ["[data-compare='0']", "[data-replay='0']", "[data-match-details='0']"])
+      await expect(page.locator(selector)).toBeInViewport({ratio:1});
+  }
+  await page.setViewportSize({width:320, height:568});
+  for (const index of [0,1]) {
+    const compare = page.locator(`[data-compare="${index}"]`);
+    const cards = (side:string) => compare.locator(`[data-history-side="${side}"] img`).evaluateAll(async images =>
+      Promise.all(images.map(async node => {
+        await (node as HTMLImageElement).decode();
+        return node.getAttribute("data-portrait");
+      })));
+    expect(await cards("yours")).toEqual(index ? replay.enemyDeck : replay.deck);
+    expect(await cards("opponent")).toEqual(index ? replay.deck : replay.enemyDeck);
+    await compare.click();
+    await expect(page.getByRole("heading", {name:"Battle details"})).toBeVisible();
+    expect(await ids(page.locator('[data-match-side="yours"]'))).toEqual(index ? replay.enemyDeck : replay.deck);
+    await page.locator("#match-log").click();
+    await expect(compare).toBeFocused();
+    expect(await list!.evaluate(el => el.isConnected)).toBe(true);
+  }
+  expect(await saved(page)).toEqual(before);
+});

@@ -213,20 +213,6 @@
   font-size: 13px;
 }
 @media (max-width: 600px) {
-  .history-entry {
-    display: grid;
-    grid-template-columns: 28px minmax(0, 1fr) auto;
-  }
-  .history-entry > .history-actions {
-    grid-column: 2 / -1;
-    flex-direction: row;
-    margin-left: 0;
-  }
-  .history-actions .secondary-button {
-    flex: 1;
-    min-width: 0;
-    font-size: 11px;
-  }
   .match-decks {
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;

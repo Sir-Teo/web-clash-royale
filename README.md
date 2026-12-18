@@ -65,7 +65,9 @@ You can replace the checkpoint or reuse it throughout that attempt. Undoing past
 
 ## Replay study
 
-Watch a recording from the battle log or open a shared replay. Select **Study** on the replay clock and choose **Both sides**, **Viewed side** or **Opponent**. The small gold marks on the timeline show which plays will pause playback. The heading shows the card and side at each stop. Press Play to continue, or inspect the hand and step through individual frames.
+Each Battle Log entry shows both starting decks. Tap the portraits to compare cards, or select Replay to watch the match. Search by player, opponent or card, and open Filters to narrow results by outcome, mode or battle type. To watch a shared replay, select **Open replay file** below the list.
+
+Select **Study** on the replay clock and choose **Both sides**, **Viewed side** or **Opponent**. The small gold marks on the timeline show which plays will pause playback. The heading shows the card and side at each stop. Press Play to continue, or inspect the hand and step through individual frames.
 
 Switching sides updates the filter. Seeking jumps directly to your chosen time. During playback, even at 4×, simultaneous card plays cause a single pause. Selecting **Off** or leaving the replay clears study mode. It never edits the recording.
 
