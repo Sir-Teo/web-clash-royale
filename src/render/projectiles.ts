@@ -109,6 +109,7 @@ export function projectileArt(p: Pick<Projectile, "style" | "team" | "heroArrow"
     return "projectile_cannonball_large";
   if (SMALL_CANNON_STYLES.has(style))
     return "projectile_cannonball_small";
+  if (style === "giant-snowball") return p.team === "blue" ? "snowball_projectile" : "snowball_projectile_enemy";
   if (style === "fireball") return "fireball_projectile1";
   if (style === "rocket") return "projectile_rocket";
   if (style === "goblin-barrel") return "spell_goblin_barrel_projectile";
@@ -281,6 +282,9 @@ export function updateProjectile(
       library.frame(sprite, 0);
       sprite.mesh.rotateZ(angle - Math.PI / 2);
       sprite.mesh.scale.setScalar(1.25);
+    } else if (p.style === "giant-snowball") {
+      library.animate(sprite,p.elapsed ?? progress*p.duration,true);
+      sprite.mesh.rotateZ(angle-Math.PI/2);
     } else if (name === "spell_goblin_barrel_projectile") {
       library.animate(sprite, p.elapsed ?? progress * p.duration, true);
       sprite.mesh.rotateZ(angle - Math.PI / 2);

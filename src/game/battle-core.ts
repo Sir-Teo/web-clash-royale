@@ -504,6 +504,7 @@ export interface BattleEvent extends Point {
   origin?: Point & { height: number };
   height?: number;
   effect?: "hit:squad-melee" | "balloon-bomb" | "giant-skeleton-bomb" | "log-die" | "graveyard-appear" | "clone-appear" | "miner-travel" | "hit:bowler" | "shield:dark-prince" | "shield:guards" | "axe-die" | "bottle:lumberjack" | "summon:night-witch" | "dash-start:bandit" | "dash-charge:bandit" | "dash-launch:bandit" | "dash-end:bandit" | "hit-special:bandit" | "ice-golem-slow";
+  voidPulse?: { targets: Point[]; last: boolean };
   arrowVolley?: { projectileId: number; staggered: boolean };
 }
 export interface Action extends Point {
@@ -2770,7 +2771,7 @@ export class Battle {
     value?: number,
     details?: Pick<
       BattleEvent,
-      "origin" | "height" | "effect" | "arrowVolley"
+      "origin" | "height" | "effect" | "arrowVolley" | "voidPulse"
     >,
     elixirCost?: number,
   ) {
@@ -2785,6 +2786,7 @@ export class Battle {
       value,
     };
     if (details) {
+      if (details.voidPulse) event.voidPulse = details.voidPulse;
       if (details.origin !== undefined) event.origin = details.origin;
       if (details.height !== undefined) event.height = details.height;
       if (details.effect !== undefined) event.effect = details.effect;
@@ -3485,7 +3487,8 @@ export class Battle {
       }
       return;
     }
-    if (!area.roll || targets.length) this.emit("hit", area.team, area.x, y, id, card.damage);
+    if (!area.roll || targets.length) this.emit("hit", area.team, area.x, y, id, card.damage,
+      id === "void" ? {voidPulse:{targets:targets.map(({x,y})=>({x,y})),last:!area.remaining}} : undefined);
     if (id === "royal-delivery" || (barrel && (area.roll ? !area.remaining : index === pulses[id].length - 1))) {
       const body=this.spawn(barrel ? "barbarians" : "royal-recruits", area.team, area.x,
         clamp(y, 0.8, 31.2), true, area.roll || (area.heroBarrel && this.rulesVersion >= REROLL_RULES) ?

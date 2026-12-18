@@ -22,8 +22,11 @@ for (const hero of ["ice-golem","valkyrie","electro-wizard","giant","ice-wizard"
       await expect(button).toHaveAttribute("aria-label",/, target /);
       await expect(page.locator(".warp-marker[data-mark=target]")).toBeVisible();
     }
-    if (hero==="barbarian-barrel")
+    if (hero==="barbarian-barrel") {
       await expect(button).toHaveAttribute("aria-label",/queue before deployment/);
+      await expect.poll(()=>page.evaluate(()=>(window as any).__arena.state.extraSpellAreas
+        .some((s:any)=>s.clip==="barb_barrel_roll_projectile_blue" && s.visible)),{intervals:[50]}).toBe(true);
+    }
     await button.click();
     if(hero==="barbarian-barrel") {
       const atlas=()=>page.evaluate(()=>(window as any).__arena.state.matchArt.heroUnits[0]?.atlas);

@@ -7,7 +7,9 @@ export const expectedEffects: number = JSON.parse(
   readFileSync("public/assets/effects/manifest.json", "utf8"),
 ).clips + Object.keys(JSON.parse(
   readFileSync("reference/client/apk-magic-arrows.json", "utf8"),
-)).length;
+)).length + Object.keys(JSON.parse(
+  readFileSync("public/assets/effects/apk-spells.json", "utf8"),
+).clips).length;
 
 import { CARDS } from "../../src/game/cards";
 export const expectedCards = CARDS.length;

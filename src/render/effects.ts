@@ -27,6 +27,30 @@ export function addMagicArrows(data: SpriteData) {
   }
 }
 
+export interface SpellClips {
+  textures: SpriteData["textures"];
+  shapes: SpriteData["shapes"][number];
+  parts: [number,number[],number[]][];
+  frames: number[][];
+  clips: SpriteData["clips"];
+}
+
+// The package shares sublayers across many frames. Rebase each one once,
+// leaving existing projectile and troop sheet indices unchanged.
+export function addSpellClips(data: SpriteData, extra: SpellClips) {
+  const sheet = data.textures.length;
+  const first = Math.max(...Object.keys(data.shapes).map(Number))+1;
+  const frame = data.frames.length;
+  data.textures.push(...extra.textures);
+  extra.shapes.forEach((polygon,i)=>{
+    data.shapes[first+i] = [{...polygon,sheet:polygon.sheet+sheet}];
+  });
+  const parts = extra.parts.map(([id,matrix,color])=>({shape:id+first,matrix,color}));
+  for (const ids of extra.frames) data.frames.push(ids.map(i=>parts[i]));
+  for (const [name,clip] of Object.entries(extra.clips))
+    data.clips[name] = {...clip,frames:clip.frames.map(i=>i+frame)};
+}
+
 export class EffectLibrary {
   asset: SpriteAsset | null = null;
   readonly atlases: AtlasLoader;
@@ -36,12 +60,16 @@ export class EffectLibrary {
   }
   async load() {
     try {
-      const response = await fetch(
-        `${import.meta.env.BASE_URL}assets/effects/effects.json`,
-      );
-      if (!response.ok) throw new Error("Missing native effects");
-      const data: SpriteData = await response.json();
+      const read = async (name: string) => {
+        const response = await fetch(`${import.meta.env.BASE_URL}assets/effects/${name}.json`);
+        if (!response.ok) throw new Error("Missing native effects " + name);
+        return response.json();
+      };
+      const [data, extra]: [SpriteData, SpellClips | null] = await Promise.all([
+        read("effects"), read("apk-spells").catch(()=>null),
+      ]);
       addMagicArrows(data);
+      if (extra) addSpellClips(data,extra);
       if (this.disposed) return;
       const textures: T.Texture[] = [];
       await loadLimited(

@@ -77,6 +77,7 @@ import { NativeRageFilter } from "./rage-filter";
 import { NativeCloneFilter } from "./clone-filter";
 import type { ColdStructurePart } from "./cold-filter";
 import { SpriteFilterStack, filteredSpriteMaterials } from "./sprite-filter";
+import spellLayers from "./apk-spell-layers.json" with {type:"json"};
 import { NativeSpellAreas } from "./spell-areas";
 import { arrowOffsets } from "./arrow-volley";
 import { CrownEffects } from "./crowns";
@@ -1636,6 +1637,9 @@ export class Arena {
       });
     return parts;
   }
+  get extraSpellState() {
+    return this.spellAreas.state.filter(area=>area.clip);
+  }
   get snowstormAreaState() {
     return this.spellAreas.state.filter((area) => area.card === "ice-golem");
   }
@@ -2612,6 +2616,22 @@ export class Arena {
           event.team,
           eventAge,
         );
+      if (event.voidPulse) {
+        const {targets,last} = event.voidPulse;
+        const layer = targets.length===1 ? spellLayers.beam3 : targets.length<=4 ? spellLayers.beam2 : spellLayers.beam1;
+        for (const point of targets) {
+          const beam = this.impact(layer.clip,this.scratchVec3.set(point.x-9,0.3,point.y-16),11/30,eventAge);
+          beam?.mesh.scale.setScalar(layer.scale);
+        }
+        if (last) {
+          const exit = this.impact(spellLayers.exit.clip,this.scratchVec3.set(ex,0.22,ez),12/30,eventAge);
+          if (exit) {
+            exit.mesh.rotation.set(-Math.PI/2,0,0);
+            exit.mesh.scale.setScalar(spellLayers.exit.scale);
+          }
+        }
+        continue;
+      }
       if (event.type === "hit") {
         const impactPosition = this.scratchVec3.set(
           ex,
@@ -2893,7 +2913,7 @@ export class Arena {
     );
     if ((entityFlags & 16) !== 0 || this.cloneFilter.hasActive)
       this.cloneFilter.update(entities, this.getUnitSprite);
-    this.spellAreas.update(b.areas);
+    this.spellAreas.update(b.areas,this.camera);
     if (b.hero === "mega-minion" || this.warpMarker) this.updateWarpMarker(b);
     this.chargeFilter.update(
       entities,

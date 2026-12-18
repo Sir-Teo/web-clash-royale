@@ -1,0 +1,76 @@
+{
+  "curse": {
+    "clip": "goblin_curse_ground",
+    "scale": 0.6
+  },
+  "curseIntro": {
+    "clip": "goblin_curse_intro",
+    "scale": 0.6
+  },
+  "void": {
+    "clip": "sauron_eye_ground",
+    "scale": 0.6
+  },
+  "voidIntro": {
+    "clip": "sauron_eye_ground_intro",
+    "scale": 0.6
+  },
+  "exit": {
+    "clip": "sauron_eye_ground_outro",
+    "scale": 0.6
+  },
+  "beam1": {
+    "clip": "sauron_eye_beam_lv1",
+    "scale": 1.0
+  },
+  "beam2": {
+    "clip": "sauron_eye_beam_lv2",
+    "scale": 1.0
+  },
+  "beam3": {
+    "clip": "sauron_eye_beam_lv3",
+    "scale": 1.0
+  },
+  "quake": {
+    "clip": "earthquake_cracks_timed",
+    "delay": 0.0,
+    "life": 3.8,
+    "start": 1.2,
+    "end": 1.2
+  },
+  "deliveryBlue": {
+    "clip": "royale_delivery_blue",
+    "delay": 1.4,
+    "life": 0.6,
+    "start": 1.1,
+    "end": 0.9
+  },
+  "deliveryRed": {
+    "clip": "royale_delivery_red",
+    "delay": 1.4,
+    "life": 0.6,
+    "start": 1.1,
+    "end": 0.9
+  },
+  "deliveryShadow": {
+    "clip": "royale_delivery_shadow",
+    "delay": 0.0,
+    "life": 1.95,
+    "start": 0.1,
+    "end": 0.95
+  },
+  "vine": {
+    "clip": "spell_vine_deploy_aoe_01",
+    "delay": 0.125,
+    "life": 1.9,
+    "start": 0.72,
+    "end": 0.85
+  },
+  "vineBurst": {
+    "clip": "spell_vine_deploy_01",
+    "delay": 0.125,
+    "life": 0.35,
+    "start": 0.7,
+    "end": 0.7
+  }
+}

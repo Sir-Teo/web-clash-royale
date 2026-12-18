@@ -29,6 +29,10 @@ The [collection importer](../scripts/import-apk-collection.py) reads distinct ca
 
 With collection levels enabled, the lobby, builder and collection grid use saved levels. Inspection shows ranked values separately from tournament stats. The confirmation shows stat increases for all 124 cards, the gold and gem cost, any Wild Cards consumed and the balances remaining after purchase. Card and tower previews show prestige and surplus conversions. Cancel returns to the filtered list or the selected tower. The browser rejects a stale confirmation if another tab changes the quoted resources, even when the gem cost is unchanged. The [preview tests](../tests/upgrade-stats.test.ts) check every rarity step. The [combat tests](../tests/upgrade-combat.test.ts) compare copied units, delayed barrel spawns and individual Arrows waves at levels 7, 12 and 17. Reduced Crown damage on mirrored spells can involve an additional rounding step. Card inspection still uses the level 11 reference sheet.
 
+### Spell artwork
+
+The [spell importer](../scripts/import-apk-spell-effects.py) extracts 18 clips from the pinned SC libraries. Earthquake shares Poison’s radius ring in the package and adds timed cracks. Curse and Void use separate introductions and ground loops. Void records target positions for its three beam sizes. Royal Delivery uses the shadow and falling box emitters, Vines uses two deployment layers, and the first Barbarian Barrel and Giant Snowball use team-specific projectiles. The Hero barrel uses the standard projectile for the first roll. Additional particles, native 3D prefabs, precise orientation, fading and post-expiration effects still need comparison.
+
 ### Hero combat
 
 Rules 123 separate the first barrel’s three-tile launch and 4.5-tile ground roll. A protected Monk reverses the rolling projectile and redirects its ground damage. A reflected first barrel deploys a Barbarian for the defending team without a Hero ability. The second roll reverses without changing the existing rider’s allegiance. Remaining range after reflection, the collision ellipse, team conversion and early payment refunds need Android comparison.
