@@ -129,6 +129,7 @@
 }
 
 .deck-share-format {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 158px);
   gap: 8px;
@@ -136,12 +137,24 @@
   margin-bottom: 6px;
 }
 .deck-share-format .field-label { margin: 0; }
+.deck-share-format::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  width: 7px;
+  height: 7px;
+  border: solid #d0e7ff;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+  pointer-events: none;
+}
 .deck-share-format select {
+  appearance: none;
   width: 100%;
   min-height: 44px;
   font: inherit;
   font-size: 12px;
-  padding: 4px;
+  padding: 4px 26px 4px 8px;
   border-radius: 8px;
   border: 1px solid #679ad4;
   color: #eef7ff;

@@ -692,3 +692,19 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   [data-view="chest-timer"] .upgrade-card-heading img { width: 36px; }
   [data-view="chest-timer"] #chest-price { font-size: 14px; }
 }
+
+.modal :is(#practice-lessons, #expand-history, #offline-download),
+.about-content > a {
+  min-height: 44px;
+}
+.about-content > a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  padding-inline: 12px;
+  color: #bce6ff;
+  background: #12305a;
+  border-radius: 8px;
+  text-decoration: underline;
+}

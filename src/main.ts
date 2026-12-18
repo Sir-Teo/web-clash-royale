@@ -1407,12 +1407,37 @@ const crystalArt = `${import.meta.env.BASE_URL}assets/ui/cards/crystals.png`;
 function crystalBalance(count = 0) {
   return `<b title="Earn Crystals from copies of max-level cards"><img width="19" height="19" src="${crystalArt}" alt="">${fmt(count)} Crystals</b>`;
 }
-// A change in column count can move the selected offer several rows.
+// Rotation can move the focused action outside the visible part of a dialog.
+let dialogResizeFrame = 0;
 window.addEventListener("resize", () => {
-  if (modalKey === "towers") document.querySelector(".tower-quote")?.scrollIntoView({block:"center"});
-  if (modalKey !== "shop") return;
-  document.activeElement?.closest(".shop-offer:is(.quoting, .settled)")?.scrollIntoView({ block: "nearest" });
+  cancelAnimationFrame(dialogResizeFrame);
+  if (!modalKey) return;
+  const revision = modalRevision;
+  // WebKit adjusts the scroller after the resize event and before the next paint.
+  dialogResizeFrame = requestAnimationFrame(() => {
+    dialogResizeFrame = requestAnimationFrame(() => {
+      if (revision === modalRevision) revealDialogAction();
+    });
+  });
 });
+
+function revealDialogAction() {
+  const quote = modalKey === "towers" && document.querySelector(".tower-quote");
+  if (quote) {
+    quote.scrollIntoView({ block: "center" });
+    return;
+  }
+  const active = document.activeElement;
+  const panel = active?.closest("#modal-root .modal");
+  // Leave the reading position alone when the sticky title has focus.
+  if (!active || !panel || active.closest(".modal-heading")) return;
+  const target = active.closest(".shop-offer:is(.quoting, .settled)") ?? active;
+  const bounds = panel.getBoundingClientRect();
+  const box = target.getBoundingClientRect();
+  const heading = panel.querySelector(".modal-heading")!.getBoundingClientRect();
+  if (box.top < heading.bottom || box.bottom > bounds.bottom)
+    target.scrollIntoView({ block: "center", inline: "nearest" });
+}
 
 function showShop(opener = wallet, receipt = "", purchasedSlot?: number) {
   const day = shopDay();
@@ -7846,7 +7871,7 @@ const aboutButton = $("#about-button");
 aboutButton.onclick = () =>
   modal(
     "Made for the love of the game.",
-    `<div class="about-content"><span class="about-crown">${icon("crown")}</span><p>An independent browser fan project. Built with TypeScript and Three.js, with local saves and a deterministic battle simulation.</p><p>This project is not affiliated with, endorsed, sponsored, or specifically approved by Supercell. Clash Royale artwork, audio, and trademarks belong to Supercell.</p><p>Card art, renders, and audio sourced from <a href="https://github.com/RoyaleAPI/cr-api-assets" target="_blank" rel="noreferrer">RoyaleAPI's asset collection</a>. Original troop and building animations, projectile effects and scenery are reconstructed from archived game assets. Surrounding 3D geometry, particles and fallback models were created for this project.</p><small>${CARDS.length} curated cards · Classic rules · Level 11 standard · AI battles<br>Not a live balance replica. Direct browser-to-browser friendly battles over Wi-Fi or compatible remote networks. No official game account connection.</small></div>`,
+    `<div class="about-content"><span class="about-crown">${icon("crown")}</span><p>An independent browser fan project. Built with TypeScript and Three.js, with local saves and a deterministic battle simulation.</p><p>This project is not affiliated with, endorsed, sponsored, or specifically approved by Supercell. Clash Royale artwork, audio, and trademarks belong to Supercell.</p><p>Card art, renders, and audio sourced from</p><a href="https://github.com/RoyaleAPI/cr-api-assets" target="_blank" rel="noreferrer">RoyaleAPI's asset collection</a><p>Original troop and building animations, projectile effects and scenery are reconstructed from archived game assets. Surrounding 3D geometry, particles and fallback models were created for this project.</p><small>${CARDS.length} curated cards · Classic rules · Level 11 standard · AI battles<br>Not a live balance replica. Direct browser-to-browser friendly battles over Wi-Fi or compatible remote networks. No official game account connection.</small></div>`,
     "about",
     false,
     aboutButton,

@@ -2059,6 +2059,7 @@ kbd {
   margin-bottom: 20px;
 }
 .display-settings summary {
+  min-height: 44px;
   padding: 15px 0;
   color: #c5d4e4;
   cursor: pointer;

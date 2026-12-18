@@ -20,6 +20,7 @@ const windows = [
   ["#how-to-play"],
   ["#about-button"],
   ["#friend-button"],
+  ["#share-deck"],
 ];
 
 test("lobby dialogs keep their controls reachable across phone, tablet and desktop sizes", async ({
@@ -85,7 +86,7 @@ test("lobby dialogs keep their controls reachable across phone, tablet and deskt
         if (panel.scrollWidth > panel.clientWidth + 1)
           errors.push("horizontal overflow");
         for (const button of panel.querySelectorAll<HTMLElement>(
-          ".close-modal, #card-search, #card-filter, .filter-choice, #filter-reset, #filter-apply, #filter-cancel, [data-filter], #form-search, #upgrade-search, #opponent-tower, .road-details button, .builder-top button, [data-builder-deck], #use-card, #cancel-swap, [data-replace-slot]",
+          "button:not(.swap-preview :disabled), input, select, textarea, a[href], summary",
         )) {
           const r = button.getBoundingClientRect();
           if (r.width && r.height && Math.min(r.width, r.height) < 44)
@@ -192,4 +193,68 @@ test("every card opens a readable detail window and returns to the same collecti
     return issues;
   });
   expect(errors).toEqual([]);
+});
+
+test("rotation keeps the focused action reachable across lobby windows", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "browser-royale.profile.v1",
+      JSON.stringify({
+        version: 1,
+        seenTutorial: true,
+        music: false,
+        sound: false,
+      }),
+    ),
+  );
+  await page.goto("/");
+  const dialog = page.getByRole("dialog");
+  for (const path of windows) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const selector of path) await page.locator(selector).click();
+    const action = dialog
+      .locator(
+        "button:enabled:visible, input:enabled:visible, textarea:enabled:visible, select:enabled:visible, a[href]:visible",
+      )
+      .last();
+    await action.focus();
+    for (const [width, height] of [
+      [844, 390],
+      [320, 568],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect
+        .poll(
+          () =>
+            action.evaluate((el) => {
+              const box = el.getBoundingClientRect();
+              const panel = el.closest(".modal")!;
+              const title = panel
+                .querySelector(".modal-heading")!
+                .getBoundingClientRect();
+              return (
+                box.top >= title.bottom - 1 &&
+                box.bottom <= panel.getBoundingClientRect().bottom + 1 &&
+                document.activeElement === el &&
+                el.contains(
+                  document.elementFromPoint(
+                    box.x + box.width / 2,
+                    box.y + box.height / 2,
+                  ),
+                )
+              );
+            }),
+          { message: path.join(" / ") + " at " + width + "x" + height },
+        )
+        .toBe(true);
+    }
+    await dialog.locator(".close-modal").click();
+    if (path.includes("#card-filter"))
+      await dialog.locator(".close-modal").click();
+    await expect(dialog).toHaveCount(0);
+  }
 });
