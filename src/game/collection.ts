@@ -37,6 +37,7 @@ export interface Inventory {
   collectionClaimed?: number;
   // Ordered by lesson. A zero marks an opened chest, otherwise store the unlock time.
   lessonChests?: number[];
+  lessonNameConfirmed?: boolean;
   equipped?: Partial<Record<CosmeticSlot, string>>;
   shop?: { day: number; slots: number[] };
 }
@@ -88,6 +89,7 @@ export function validInventory(value: unknown): value is Inventory {
   if (!value || typeof value !== "object") return false;
   const bag = value as Inventory;
   return (
+    (bag.lessonNameConfirmed === undefined || typeof bag.lessonNameConfirmed === "boolean") &&
     (bag.lessonChests === undefined ||
       (Array.isArray(bag.lessonChests) && bag.lessonChests.length <= lessons.length &&
         bag.lessonChests.every(n => Number.isSafeInteger(n) && n >= 0))) &&
@@ -167,7 +169,10 @@ export function upgradeInfo(bag: Inventory, id: CardId) {
     index = bag.levels[id] ?? 0;
   const [required = 0, cost = 0, prestige = 0, gemRate = 0] =
     steps.steps[index] ?? [];
-  const owned = bag.copies[id] ?? 0;
+  // The first chest supplies one Knight. Count the starter toward this
+  // tutorial upgrade only, without adding a tradable copy to the inventory.
+  const starter = id === "knight" && lessonRequirement(bag) === "FuseSpell" ? 1 : 0;
+  const owned = (bag.copies[id] ?? 0) + starter;
   const wild = Math.min(bag.wild[rarity] ?? 0, Math.max(0, required - owned));
   const missing = Math.max(0, required - owned - wild);
   const gems = Math.ceil((missing * gemRate) / 100000);
@@ -215,7 +220,18 @@ function roller(seed: number) {
 function increment(counts: Counts, id: string, n: number) {
   counts[id] = (counts[id] ?? 0) + n;
 }
+export function lessonRequirement(bag?: Inventory) {
+  const chests = bag?.lessonChests;
+  if (!bag || !chests?.length) return;
+  for (const step of lessons[chests.length - 1].after) {
+    if (step === "ClaimChest" && chests[chests.length - 1]) return step;
+    if (step === "FuseSpell" && !Object.values(bag.levels).some(n => n > 0)) return step;
+    if (step === "EnterName" && !bag.lessonNameConfirmed) return step;
+  }
+}
+
 export function finishLesson(p: Profile, id: number) {
+  if (lessonRequirement(p.inventory)) return;
   if (!validLesson(id) || id !== (p.inventory?.lessonChests?.length ?? 0) + 1) return;
   const chests = inventory(p).lessonChests ??= [];
   chests.push(Date.now() + lessons[id - 1].reward.seconds * 1000);
@@ -225,6 +241,7 @@ export function finishLesson(p: Profile, id: number) {
 export function openLessonChest(p: Profile, id: number) {
   const chests = p.inventory?.lessonChests;
   if (!validLesson(id) || !chests) return null;
+  if (id === chests.length && lessonRequirement(p.inventory) === "EnterName") return null;
   const at = chests[id-1];
   if (!at || at > Date.now()) return null;
   const reward = lessons[id-1].reward;

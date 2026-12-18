@@ -17,6 +17,7 @@ import {
   buyOffer,
   claimCollection,
   finishLesson,
+  lessonRequirement,
   openLessonChest,
   equipCosmetic,
   claimMilestone,
@@ -645,6 +646,7 @@ export type InventoryAction =
   | {type:"opponentTower";id:TowerTroop}
   | {type:"shop"; token:string}
   | { type: "cosmetic"; id: string; enabled: boolean }
+  | { type: "lessonName"; name: string; previous: string }
   | { type: "lessonChest"; id: number }
   | { type: "collection"; at: number }
   | { type: "bank" }
@@ -685,6 +687,12 @@ export function updateInventory(p: Profile, action: InventoryAction) {
     receipt = buyOffer(next,action.token);
   } else if (action.type === "cosmetic") {
     receipt = equipCosmetic(inventory(next), action.id, action.enabled);
+  } else if (action.type === "lessonName") {
+    if (lessonRequirement(next.inventory) !== "EnterName" ||
+        next.name !== action.previous || !action.name.replace(/[\u0000-\u001f\u007f]/g, "").trim()) return null;
+    next.name = normalizePlayerName(action.name);
+    inventory(next).lessonNameConfirmed = true;
+    receipt = "Welcome, " + next.name + "!";
   } else if (action.type === "lessonChest") {
     receipt = openLessonChest(next, action.id);
   } else if (action.type === "collection") {

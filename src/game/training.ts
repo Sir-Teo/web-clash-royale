@@ -10,7 +10,7 @@ export const lessons = stages.map((stage) => ({
 export function validLesson(id: number) {
   return Number.isInteger(id) && id >= 1 && id <= lessons.length;
 }
-export function lessonOptions(id: number) {
+export function lessonOptions(id: number, upgrades: Record<string, number> = {}) {
   if (!validLesson(id)) throw new Error("Invalid Training Camp lesson.");
   const stage = lessons[id - 1];
   // The NPC's short deck is only used for artwork and replay inspection.
@@ -28,7 +28,7 @@ export function lessonOptions(id: number) {
     battlefield: 0,
     mode: "training" as const,
     deck: STARTER_DECK.slice(),
-    levels: deckLevels(STARTER_DECK, {}),
+    levels: deckLevels(STARTER_DECK, upgrades),
     enemyDeck,
     ai: false,
   };

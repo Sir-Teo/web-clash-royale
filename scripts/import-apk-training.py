@@ -33,6 +33,13 @@ def extract(pack):
                    if row[0] == "DEFAULT_TUTORIAL_TEST_GROUP")
     group = list(groups)[default]
     require(group == "Wins1_MUTE_SPELLS", "Check the default tutorial group")
+    home = [r for r in rows("tutorials_home")
+            if r["Name"].startswith("MUTE_SPELLS_Tutorial_") and r["Disabled"] != "TRUE"]
+    require([r["Name"].split("_")[-1] for r in home] ==
+            ["ClaimChest", "UpgradeSpell", "StartBattle2", "AskName", "ClaimChest", "StartBattle3"],
+            "Review Training Camp home sequence")
+    require([r["FinishRequirement"] for r in home] ==
+            ["", "FuseSpell", "StartNPC", "EnterName", "", "StartNPC"], "Review home conditions")
     npcs = grouped("npcs")
     decks = grouped("predefined_decks")
     chests = grouped("treasure_chests")
@@ -84,7 +91,9 @@ def extract(pack):
                       min=int(chest["MinGoldPerCard"]),max=int(chest["MaxGoldPerCard"]),
                       rare=int(chest["RareChance"] or 0),
                       cards=[CARDS[r["GuaranteedSpells"]] for r in drops if r["GuaranteedSpells"]])
-        stages.append(dict(npc=npc["Name"],seed=int(npc["Seed"]),mana=int(npc["StartingMana"]),
+        after = [r["FinishRequirement"] or "ClaimChest" for r in home
+                 if int(r["NpcMatchesPlayed"]) == len(stages)+1 and r["FinishRequirement"] != "StartNPC"]
+        stages.append(dict(npc=npc["Name"],after=after,seed=int(npc["Seed"]),mana=int(npc["StartingMana"]),
                            regen=int(npc["ManaRegenMs"]),hp=int(npc["WizardHpMultiplier"]),
                            deck=[CARDS[r["Spells"]] for r in decks[npc["PredefinedDeck"]] if r["Spells"]],
                            steps=steps,prompts=prompts,period=elapsed,spawns=spawns,reward=reward))

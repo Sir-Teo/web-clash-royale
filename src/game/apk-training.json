@@ -1,6 +1,10 @@
 [
   {
     "npc": "TutorialNPC_1_1_MUTE_SPELLS",
+    "after": [
+      "ClaimChest",
+      "FuseSpell"
+    ],
     "seed": 2,
     "mana": 1,
     "regen": 120000,
@@ -156,6 +160,10 @@
   },
   {
     "npc": "TutorialNPC_1_2_MUTE_SPELLS",
+    "after": [
+      "EnterName",
+      "ClaimChest"
+    ],
     "seed": 1,
     "mana": 1,
     "regen": 100000,
@@ -283,6 +291,7 @@
   },
   {
     "npc": "TutorialNPC_1_3_MUTE_SPELLS",
+    "after": [],
     "seed": 4,
     "mana": 1,
     "regen": 100000,
