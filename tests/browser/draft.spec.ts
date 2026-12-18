@@ -48,8 +48,13 @@ for (const format of ["draft", "picks", "classic"])
     expect(new Set(titles).size).toBe(format === "classic" ? 2 : 0);
     if (format === "classic") {
       const original = page.viewportSize()!;
-      await page.setViewportSize({width:568,height:320});
-      for (const card of await dealt.all()) await expect(card).toBeInViewport({ratio:1});
+      for (const [width,height] of [[320,568],[568,320]]) {
+        await page.setViewportSize({width,height});
+        for (const card of await dealt.all()) {
+          await expect(card).toBeInViewport({ratio:1});
+          expect((await card.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+        }
+      }
       await page.setViewportSize(original);
     }
     await dealt.last().click();
@@ -72,6 +77,25 @@ for (const format of ["draft", "picks", "classic"])
     } else {
       await page.locator("#pause-button").click();
     }
+    const paused = () => page.evaluate(() => {
+      const { paused, time, seed, hand, enemyDeck } = (window as any).__arena.state;
+      return { paused, time, seed, hand, enemyDeck };
+    });
+    const before = await paused();
+    expect(before.paused).toBe(true);
+    const newDeal = page.locator("#new-deal");
+    await newDeal.click();
+    await expect(page.locator("#draft-back")).toHaveText("Back to pause");
+    if (format === "classic") {
+      await expect(page.locator(".classic-deck-name").first()).not.toHaveText(titles[0]);
+      await dealt.last().click();
+      await page.locator("#card-back").click();
+    } else {
+      await cards.first().click();
+    }
+    await page.keyboard.press("Escape");
+    await expect(newDeal).toBeFocused();
+    expect(await paused()).toEqual(before);
     await page.locator("#surrender-button").click();
     const label = format === "classic" ? "Classic decks" : format === "picks" ? "Mega Draft" : "Draft";
     const note = page.locator(".practice-result-note");
@@ -79,6 +103,11 @@ for (const format of ["draft", "picks", "classic"])
     await expect(next.or(note)).toBeVisible({timeout:20000});
     if (await next.isVisible()) await next.click();
     await expect(note).toContainText(label + " · Practice AI");
+    await expect(page.locator("#rematch")).toHaveText("Same decks");
+    await newDeal.click();
+    await expect(page.locator("#draft-back")).toHaveText("Back to result");
+    await page.locator(".close-modal").click();
+    await expect(newDeal).toBeFocused();
     await page.locator("#return-home").click();
     await page.getByRole("button", { name:"Battle log", exact:true }).click();
     await expect(page.locator(".history-record-meta")).toContainText(label);
@@ -174,4 +203,41 @@ test("Classic deck names follow replay perspective and stay aligned after rotati
     await page.locator("#replay-decks-back").click();
     await page.locator(".close-modal").click();
   }
+});
+
+test("redealing from pause and results keeps pace and only saves finished battles", async ({page}) => {
+  const key = "browser-royale.profile.v1";
+  await page.addInitScript(key => localStorage.setItem(key, JSON.stringify({
+    version:1, seenTutorial:true, music:false, sound:false,
+  })), key);
+  await page.setViewportSize({width:320,height:568});
+  await page.goto("/");
+  await page.locator(".mode-select").click();
+  await page.locator("#choose-practice-opponent").click();
+  await page.locator("#practice-pace").selectOption("triple");
+  await page.locator('[data-format="classic"]').click();
+  const start = async () => {
+    const deck = await page.locator("[data-drafted]").evaluateAll(nodes => nodes.map(n => n.getAttribute("data-drafted")));
+    await page.locator("#start-draft").click();
+    await waitForOpening(page);
+    await expect(page.locator(".competitor.enemy div > span")).toContainText(/triple|3×/i);
+    expect(await page.evaluate(() => (window as any).__arena.state.enemyDeck)).toEqual(deck.slice(8));
+    return deck.slice(0,8);
+  };
+  const first = await start();
+  const saved = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)!).history ?? [],key);
+  await page.locator("#pause-button").click();
+  await page.locator("#new-deal").click();
+  const second = await start();
+  expect(second).not.toEqual(first);
+  expect(await saved()).toHaveLength(0);
+  await page.locator("#pause-button").click();
+  await page.locator("#surrender-button").click();
+  await expect(page.locator("#rematch")).toBeVisible({ timeout: 20000 });
+  await page.setViewportSize({width:568,height:320});
+  for (const button of await page.locator(".result-actions button").all())
+    await expect(button).toBeInViewport({ratio:1});
+  await page.locator("#new-deal").click();
+  expect(await start()).not.toEqual(second);
+  expect(await saved()).toMatchObject([{practiceFormat:"classic",mode:"triple",replay:{deck:second}}]);
 });

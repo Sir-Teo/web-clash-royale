@@ -407,6 +407,22 @@
 @media (max-width: 510px) {
   .draft-side > div { grid-template-columns: repeat(4,minmax(0,1fr)); }
 }
+@media (max-width: 510px) and (min-height: 440px) {
+  .draft-side > div {
+    grid-template-columns: repeat(4, minmax(44px, clamp(44px, 20dvh - 70px, 90px)));
+    justify-content: space-evenly;
+    gap: 7px 4px;
+    padding: 7px 0 3px;
+  }
+}
+@media (max-width: 510px) and (max-height: 680px) {
+  #modal-root [data-view="draft"] .modal-heading { padding-block: 6px 2px; }
+  .modal[data-view="draft"] .eyebrow { display: none; }
+  .modal[data-view="draft"] #modal-title { font-size: 17px; margin: 0; }
+  .draft-panel { gap: 4px; }
+  .draft-side { padding: 5px; }
+  .draft-side p { font-size: 11px; }
+}
 @media (max-width: 410px) {
   .draft-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
 }
@@ -509,4 +525,15 @@
   .pause-scroll .rewind-heading b { font-size: 14px; }
   .pause-scroll .practice-choice { font-size: 12px; }
   .pause-options .practice-choice > span { margin-top: 3px; }
+}
+
+.pause-pair:has(#new-deal) #change-paused-practice { grid-column: 1 / -1; }
+.result-actions:has(#new-deal) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.result-actions:has(#new-deal) > :not(#new-deal, #rematch) { grid-column: 1 / -1; }
+.result-actions:has(#new-deal) :is(#new-deal, #rematch) {
+  padding: 6px 4px;
+  font-size: 13px;
+  gap: 4px;
+  white-space: normal;
+  line-height: 1.2;
 }

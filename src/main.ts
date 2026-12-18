@@ -122,6 +122,7 @@ import {
   Plus,
   Check,
   CalendarDays,
+  Shuffle,
   RotateCcw,
   RotateCw,
   Target,
@@ -172,6 +173,7 @@ const icons = {
   plus: Plus,
   check: Check,
   "calendar-days": CalendarDays,
+  shuffle: Shuffle,
   "rotate-ccw": RotateCcw,
   "rotate-cw": RotateCw,
   target: Target,
@@ -3860,6 +3862,17 @@ function restorePracticePresentation() {
   setText($("#deploy-hint"), "Select a card to deploy");
   updateBattleUI(true);
 }
+function newDealButton() {
+  return `<button class="secondary-button" id="new-deal" aria-haspopup="dialog">${icon("shuffle")} New deal</button>`;
+}
+
+function bindNewDeal(practice: PracticeOpponent, backLabel: string) {
+  const format = practice.format;
+  if (!format) return;
+  const opener = $("#new-deal");
+  opener.onclick = () => showDraft(format, returnToModal(opener), backLabel, practice);
+}
+
 function showBattlePause() {
   const rewind = intro.clock.blocking ? null : practiceRewind;
   // All pause subviews share the same resume behavior when closed.
@@ -3882,9 +3895,10 @@ function showBattlePause() {
           </div>
           <div class="pause-pair">
             <button class="secondary-button" id="restart-practice" aria-describedby="practice-restart-note">${icon("rotate-ccw")} Restart practice</button>
+            ${practiceMatch.format ? newDealButton() : ""}
             <button class="secondary-button" id="change-paused-practice" aria-describedby="practice-restart-note">${icon("target")} Change practice matchup</button>
           </div>
-          <p class="room-note" id="practice-restart-note">Restart or change decks. This attempt won’t be saved.</p>` : ""}
+          <p class="room-note" id="practice-restart-note">${practiceMatch.format ? "Restart keeps these decks. Starting a new battle discards this attempt." : "Restart or change decks. This attempt won’t be saved."}</p>` : ""}
         <div class="pause-pair">
           <button class="secondary-button" id="pause-help">${icon("scroll-text")} How to play</button>
           <button class="secondary-button" id="inspect-battle-deck">${icon("layers-2")} Inspect battle deck</button>
@@ -3911,6 +3925,7 @@ function showBattlePause() {
         restorePracticePresentation,
       );
     bindPracticeSpeed();
+    bindNewDeal(practice, "Back to pause");
     $("#change-paused-practice").onclick = () =>
       changePracticeMatchup(practice);
     $("#practice-opening").onchange = () => {
@@ -4231,7 +4246,8 @@ function showResult() {
               ? `<button class="mastery-payout" aria-haspopup="dialog"><span>Card Mastery · ${reward.masteryGold ? "+" + fmt(reward.masteryGold) + " gold banked" : "View progress"}</span>${icon("arrow-right")}</button>` : ""}
             ${wasMultiplayer ? '<p id="rematch-status" role="status"></p>' : ""}
             <p id="result-graphics-note" role="status" hidden></p>
-            <button class="primary-button" id="rematch">${icon("swords")} ${completedPractice ? "Practice again" : resultText.BUTTON_PLAY_AGAIN}</button>
+            <button class="primary-button" id="rematch">${icon("swords")} ${completedPractice?.format ? "Same decks" : completedPractice ? "Practice again" : resultText.BUTTON_PLAY_AGAIN}</button>
+            ${completedPractice?.format ? newDealButton() : ""}
             ${completedPractice ? `<button class="secondary-button practice-change-matchup" id="change-practice-matchup">${icon("target")} Change practice matchup</button>` : ""}
             ${practiceRecord ? `<button class="secondary-button practice-change-matchup" id="practice-result-decks">${icon("layers-2")} View practice decks</button>` : ""}
             <div class="result-links">
@@ -4284,9 +4300,11 @@ function showResult() {
           startBattle(false, completedPractice, completedPractice?.openingSeed);
       };
       syncPeerRematch();
-      if (completedPractice)
+      if (completedPractice) {
+        bindNewDeal(completedPractice, "Back to result");
         $("#change-practice-matchup").onclick = () =>
           changePracticeMatchup(completedPractice);
+      }
       if (practiceRecord)
         $("#practice-result-decks").onclick = () => {
           const backToResult = returnToModal($("#practice-result-decks"));
@@ -5374,7 +5392,8 @@ function classicTitle(format: Format | undefined, deck: readonly CardId[]) {
   return name ? `<strong class="classic-deck-name">${esc(name)}</strong>` : "";
 }
 
-function showDraft(format: Format, back: () => void) {
+function showDraft(format: Format, back: () => void, backLabel = "Back to practice", previous?: PracticeOpponent) {
+  const mode = previous?.mode ?? practiceMode;
   const pair = format === "draft";
   const title = modeTitles[draftIcons[format]];
   let draft: Draft;
@@ -5392,7 +5411,7 @@ function showDraft(format: Format, back: () => void) {
       <div id="draft-decks" hidden></div>
     </div>
     <div class="draft-actions">
-      <button class="secondary-button" id="draft-back" data-dismiss-back>Back to practice</button>
+      <button class="secondary-button" id="draft-back" data-dismiss-back>${esc(backLabel)}</button>
       <button class="secondary-button" id="draft-again">New deal</button>
       <button class="primary-button" id="start-draft" hidden>Battle</button>
     </div>
@@ -5457,7 +5476,12 @@ function showDraft(format: Format, back: () => void) {
     }
   }
   function deal() {
-    draft = new Draft(format, Math.floor(Math.random() * 2147483646) + 1);
+    const seed = Math.floor(Math.random() * 2147483646) + 1;
+    const lastDeck = draft?.player ?? previous?.playerDeck;
+    draft = new Draft(format, seed);
+    // Adjacent Classic seeds choose different player decks, even at wraparound.
+    if (format === "classic" && lastDeck && draft.player.every((id, i) => id === lastDeck[i]))
+      draft = new Draft(format, seed + 1);
     poolScroll = 0;
     showDecks(false);
     update(true);
@@ -5480,7 +5504,7 @@ function showDraft(format: Format, back: () => void) {
   };
   start.onclick = () => {
     if (draft.complete) startBattle(false, {
-      name: formats[format] + " AI", style: formats[format], mode: practiceMode,
+      name: formats[format] + " AI", style: formats[format], mode,
       deck: draft.rival, playerDeck: draft.player, format,
     });
   };
