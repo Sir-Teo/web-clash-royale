@@ -1,0 +1,40 @@
+import { expect, it, vi } from "vitest";
+import { Group, Mesh, MeshBasicMaterial } from "three";
+import { DeploymentPreview } from "../src/render/deployment";
+import type { SpriteLibrary } from "../src/render/sprites";
+import { CURRENT_RULES } from "../src/game/match-pacing";
+
+it("keeps a stationary preview positioned while refreshing validity, terrain and artwork", () => {
+  const building = () => {
+    const group = new Group();
+    group.add(new Mesh(undefined, new MeshBasicMaterial()));
+    return group;
+  };
+  const preview = new DeploymentPreview({} as SpriteLibrary, building);
+  const point = { x: 4, y: 22 };
+  preview.show("cannon", point, false);
+  const body = preview.object.children[0];
+  const material = (body.children[0] as Mesh).material as MeshBasicMaterial;
+  const set = vi.spyOn(body.position, "set");
+  preview.object.visible = false;
+  preview.show("cannon", { ...point }, true);
+  expect(preview.object.visible).toBe(true);
+  expect(set).not.toHaveBeenCalled();
+  expect(material.color.getHex()).toBe(0xffffff);
+  preview.show("cannon", point, false);
+  expect(material.color.getHex()).toBe(0xff6677);
+  expect(set).not.toHaveBeenCalled();
+  preview.show("cannon", point, true, CURRENT_RULES, undefined, [16, 20]);
+  expect(body.position.z).toBe(4);
+  preview.show("cannon", point, true, CURRENT_RULES, undefined, [16, 20]);
+  expect(set).toHaveBeenCalledTimes(1);
+  point.x++;
+  preview.show("cannon", point, true, CURRENT_RULES, undefined, [16, 20]);
+  expect(set).toHaveBeenCalledTimes(2);
+  preview.show("cannon", point, true, CURRENT_RULES, true, [16, 20]);
+  expect(set).toHaveBeenCalledTimes(3);
+  preview.clear();
+  preview.show("cannon", point, true, CURRENT_RULES, true, [16, 20]);
+  expect(preview.object.children[0]).not.toBe(body);
+  preview.clear();
+});

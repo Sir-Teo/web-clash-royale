@@ -14,6 +14,14 @@ export class DeploymentPreview {
   readonly object = new T.Group();
   private card: CardId | null = null;
   private version = CURRENT_RULES;
+  private layout?: {
+    x: number;
+    y: number;
+    mirrored?: true;
+    low?: number;
+    high?: number;
+    valid: boolean;
+  };
   private units: {
     object: T.Group;
     sprite?: AnimatedSprite;
@@ -35,6 +43,19 @@ export class DeploymentPreview {
     return this.units.length;
   }
   show(id: CardId, point: Point, valid: boolean, rulesVersion = CURRENT_RULES, armyViewMirrored?: true, yBounds?: DeploymentYBounds) {
+    // Aim can stay fixed while the match advances. Keep the animation running
+    // but only reposition bodies when the formation or its legal bounds move.
+    const last = this.layout;
+    if (last && this.card === id && this.version === rulesVersion &&
+        last.x === point.x && last.y === point.y && last.mirrored === armyViewMirrored &&
+        last.low === yBounds?.[0] && last.high === yBounds?.[1]) {
+      this.object.visible = true;
+      if (last.valid !== valid) {
+        last.valid = valid;
+        this.tint(valid);
+      }
+      return;
+    }
     const points = deploymentPositions(id, point, "blue", undefined, rulesVersion, armyViewMirrored, yBounds);
     const cards = cardsForRules(rulesVersion);
     if (this.card !== id || this.version !== rulesVersion || this.units.length !== points.length) {
@@ -104,6 +125,13 @@ export class DeploymentPreview {
       unit.state.x = x;
       unit.state.y = y;
     }
+    if (!this.layout || this.layout.valid !== valid) this.tint(valid);
+    this.layout = {
+      x: point.x, y: point.y, mirrored: armyViewMirrored,
+      low: yBounds?.[0], high: yBounds?.[1], valid,
+    };
+  }
+  private tint(valid: boolean) {
     for (const m of this.materials) {
       (m as T.MeshBasicMaterial).color.set(valid ? 0xffffff : 0xff6677);
       m.opacity = valid ? 0.56 : 0.4;
@@ -136,6 +164,7 @@ export class DeploymentPreview {
     this.materials.clear();
     this.units = [];
     this.card = null;
+    this.layout = undefined;
     this.object.clear();
     this.object.visible = false;
   }
