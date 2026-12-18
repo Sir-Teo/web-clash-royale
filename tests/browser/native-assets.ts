@@ -8,6 +8,8 @@ export const expectedEffects: number = JSON.parse(
 ).clips + Object.keys(JSON.parse(
   readFileSync("reference/client/apk-magic-arrows.json", "utf8"),
 )).length + Object.keys(JSON.parse(
+  readFileSync("reference/client/apk-mounted-art.json", "utf8"),
+)).length + Object.keys(JSON.parse(
   readFileSync("public/assets/effects/apk-spells.json", "utf8"),
 ).clips).length;
 

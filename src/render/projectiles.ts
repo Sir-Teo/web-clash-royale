@@ -27,12 +27,12 @@ const CANNON_STYLES = new Set(["cannon", "cannonball", "royal-giant"]);
 const ARROW_SHADOW_STYLES = new Set([
   ...SMALL_CANNON_STYLES, "magic-archer", "archers", "baby-dragon", "bomber", "dart-goblin",
   "fire-spirits", "ice-spirit", "lava-hound", "lava-pup", "princess", "royal-giant",
-  "spear-goblins", "cannon", "mortar", "bomb-tower", "x-bow",
+  "spear-goblins", "goblin-giant", "ram-rider", "cannon", "mortar", "bomb-tower", "x-bow",
 ]);
 function projectileShadow(style: Projectile["style"]) {
   if (ARROW_SHADOW_STYLES.has(style)) return "projectile_arrow_shadow";
   if (style === "bowler" || style === "executioner") return "bowler_projectile_shadow";
-  if (style === "rocket") return "projectile_shadow_rocket";
+  if (style === "rocket" || style === "goblin-machine") return "projectile_shadow_rocket";
   if (style === "goblin-barrel") return "Barrel_shadow";
   if (style === "log-launch") return "log_projectile_shadow";
 }
@@ -95,7 +95,10 @@ export function projectileArt(p: Pick<Projectile, "style" | "team" | "heroArrow"
       : "projectile_arrow_basic_enemy";
   if (style === "mortar") return "catapult_projectile1";
   if (style === "bomb-tower") return "projectile_bomb";
-  if (style === "spear-goblins") return "projectile_spear_360";
+  if (style === "ram-rider") return "bola_projectile";
+  if (style === "minion-giant") return "vmc_miniongiant_projectile";
+  if (style === "goblin-machine") return p.team === "blue" ? "projectile_goblin_rocket" : "projectile_goblin_rocket_enemy";
+  if (style === "spear-goblins" || style === "goblin-giant") return "projectile_spear_360";
   if (style === "dart-goblin") return "projectile_arrow_basic";
   if (style === "ice-wizard") return "ice_wizard_projectile";
   if (style === "ice-spirit") return "projectile_icespirit";
@@ -262,6 +265,12 @@ export function updateProjectile(
     if (p.style === "magic-archer") {
       // The normal arrow export points slightly below the horizontal.
       sprite.mesh.rotateZ(angle + (p.heroArrow ? 0 : 0.064));
+    } else if (p.style === "ram-rider") {
+      sprite.mesh.rotateZ(angle + (p.elapsed ?? progress * p.duration) * 6 * Math.PI);
+    } else if (p.style === "goblin-machine") {
+      sprite.mesh.rotateZ(angle - Math.PI / 2);
+    } else if (p.style === "minion-giant") {
+      sprite.mesh.rotateZ(angle);
     } else if (name.includes("arrow_basic")) {
       library.frame(sprite, 7);
       sprite.mesh.rotateZ(angle);

@@ -13,6 +13,7 @@ import wizards from "./apk-wizard-settings.json" with { type: "json" };
 import { advanceDeploy, decayDamage } from "./building-clock";
 import defense from "./apk-defense-settings.json" with { type: "json" };
 import { spiritHealing, spiritPulseDue } from "./spirit-healing";
+import mountedData from "./apk-mounted.json" with { type: "json" };
 import { nativeCrownAmount, minerCrownDamage, projectileCrownDamage, splashDamage } from "./crown-damage";
 import { poisonTickDamage } from "./poison-damage";
 import { banditDashSpeed, banditDashGoal, banditGoalFrame } from "./bandit-dash";
@@ -68,7 +69,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES, FIELD_RULES, TUNNEL_RULES, OPPONENT_EVOLUTION_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES, FIELD_RULES, TUNNEL_RULES, OPPONENT_EVOLUTION_RULES, MOUNTED_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -157,6 +158,8 @@ export interface Entity extends Point {
   vineHits?: { due: number; damage: number }[];
   groundedUntil?: number;
   specialAt?: number;
+  mountReload?: number;
+  mountAim?: (Point & { id: number })[];
   specialTarget?: number;
   rushing?: boolean;
   runeSource?: number;
@@ -5507,8 +5510,10 @@ export class Battle {
           }
         }
       }
-      if (e.card === "goblin-giant" || e.card === "ram-rider" || e.card === "goblin-machine")
-        this.passengerAttack(e);
+      if (e.card === "goblin-giant" || e.card === "ram-rider" || e.card === "goblin-machine") {
+        if (rulesVersion >= MOUNTED_RULES) this.mountedAttack(e, e.card, hitSpeed);
+        else this.passengerAttack(e);
+      }
       if (e.card === "goblin-cage") continue;
       if (e.card === "goblin-drill") {
         e.spawnTimer -= STEP * hitSpeed;
@@ -6130,6 +6135,60 @@ export class Battle {
       if (hit) this.hitFrom(e, hit, damage);
     }
     this.emit("hit", e.team, aim.x, aim.y, e.card, damage);
+  }
+
+  private mountedAttack(e: Entity, card: keyof typeof mountedData.mounted, rate: number) {
+    const shot = mountedData.mounted[card];
+    const rider = card === "ram-rider";
+    const machine = card === "goblin-machine";
+    const dt = STEP * rate;
+    e.mountReload = (e.mountReload ?? shot.load) - dt;
+    if (e.mountReload > 1e-8) return;
+    if (!e.mountAim) {
+      const nearby = this.entities.filter(v => {
+        if (v.team === e.team || v.hp <= 0 || v.dash || this.isHidden(v) ||
+            (rider && v.kind !== "troop")) return false;
+        const distance = dist(e, v);
+        return distance >= shot.minimum && distance <= shot.range + v.radius;
+      });
+      const snared = (v: Entity) => Number(rider && (v.snaredUntil ?? 0) > this.time);
+      nearby.sort((a,b) => snared(a) - snared(b) || dist(e,a) - dist(e,b) || a.id - b.id);
+      const first = nearby[0];
+      if (!first) return;
+      const targets = card === "goblin-giant" ? [first, nearby[1] ?? first] : [first];
+      e.mountAim = targets.map(({ id, x, y }) => ({ id, x, y }));
+      e.mountReload = shot.windup;
+      return;
+    }
+
+    // The rocket commits to the marked ground position. Bolas and spears
+    // follow live targets and cannot transfer to a replacement mid-flight.
+    const damage = this.secondaryAmount(e, shot.damage);
+    let launched = false;
+    for (const lock of e.mountAim) {
+      const target = this.findEntity(lock.id);
+      if (shot.homing && (!target || target.hp <= 0 || target.dash || this.isHidden(target))) continue;
+      const aim = shot.homing ? target! : lock;
+      const distance = dist(e, aim);
+      const fraction = distance ? Math.min(distance, shot.offset) / distance : 0;
+      const x = e.x + (aim.x - e.x) * fraction, y = e.y + (aim.y - e.y) * fraction;
+      const duration = Math.max(STEP, Math.hypot(aim.x - x, aim.y - y) / shot.speed);
+      const p: Projectile = {
+        id: this.nextId++, team: e.team, source: e.id, style: card,
+        x, y, tx: aim.x, ty: aim.y, flight: { x, y }, elapsed: 0,
+        speed: shot.speed, duration, remaining: duration, homing: shot.homing,
+        target: shot.homing ? lock.id : null, damage, splash: shot.radius,
+        ...(machine && { towerDamage: nativeCrownAmount(damage, shot.crown) }),
+        air: true, stun: 0, fromHeight: shot.height,
+        toHeight: machine ? 0 : projectileHitHeight(target, this.rulesVersion),
+        arc: shot.gravity * duration * duration / 80,
+      };
+      this.projectiles.push(p);
+      this.audioProjectiles.set(p.id, audioProfile(e));
+      launched = true;
+    }
+    e.mountAim = undefined;
+    e.mountReload = launched ? shot.interval - shot.windup : 0;
   }
 
   private passengerAttack(e: Entity) {
@@ -6971,6 +7030,8 @@ export class Battle {
             target.poisonEnd=this.time+3;
             target.poisonTeam=p.team;
           }
+          if (style === "ram-rider" && target.kind === "troop")
+            target.snaredUntil = this.time + mountedData.mounted["ram-rider"].snare;
           if (style === "mother-witch" && target.kind === "troop") target.cursedHogUntil = this.time + 5;
           if (style === "electro-spirit" || style === "electro-dragon") this.chainHit(p, target);
           else this.hitFrom(p, target, p.damage);

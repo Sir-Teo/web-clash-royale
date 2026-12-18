@@ -1,4 +1,5 @@
 import {towers} from "./tower-troops";
+import mountedData from "./apk-mounted.json" with { type: "json" };
 import extra from "./apk-extra-profiles.json" with { type: "json" };
 import { rulesTable } from "./rules-table";
 import { mirrorAmount } from "./mirror";
@@ -28,7 +29,7 @@ import type { AreaEffect, Entity } from "./engine";
 
 import apk from "./apk-card-settings.json" with { type: "json" };
 import production from "./apk-production-settings.json" with { type: "json" };
-import { APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, WIZARD_RULES, CROWN_RULES, DEFENSE_RULES, STRIKE_RULES, CURRENT_RULES, COMBAT_STEP } from "./match-pacing";
+import { APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, WIZARD_RULES, CROWN_RULES, DEFENSE_RULES, STRIKE_RULES, MOUNTED_RULES, CURRENT_RULES, COMBAT_STEP } from "./match-pacing";
 export { COMBAT_STEP };
 export const LEVEL_DURATION_RULES = 66;
 
@@ -140,6 +141,9 @@ applyTimings(SPECIAL_RULES, special.combat);
 applyTimings(RAGE_RULES, bottle.combat);
 applyTimings(DEFENSE_RULES, defense.combat);
 applyTimings(WIZARD_RULES, wizards.combat);
+traits.set(MOUNTED_RULES, "minion-giant", {
+  ...traits.live["minion-giant"], projectile: mountedData.minion.projectile,
+});
 const traitsByVersion = traits.lookup();
 
 export function combatTraits(e: Pick<Entity, "card" | "king" | "barrelGoblin" | "squadSlot" | "towerTroop">, version = CURRENT_RULES): CombatTraits {

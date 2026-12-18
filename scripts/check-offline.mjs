@@ -41,11 +41,12 @@ const combatAudioManifest = JSON.parse(
 const assetManifest = JSON.parse(
   await readFile("public/assets/manifest.json", "utf8"),
 );
-const magicArrows = Object.keys(JSON.parse(await readFile("reference/client/apk-magic-arrows.json","utf8")));
+const projectileArt = Object.keys(JSON.parse(await readFile("reference/client/apk-magic-arrows.json","utf8")));
+projectileArt.push(...Object.keys(JSON.parse(await readFile("reference/client/apk-mounted-art.json","utf8"))));
 const extraSpells = JSON.parse(await readFile('public/assets/effects/apk-spells.json','utf8'));
 const expectedEffects = JSON.parse(
   await readFile("public/assets/effects/manifest.json", "utf8"),
-).clips + magicArrows.length + Object.keys(extraSpells.clips).length;
+).clips + projectileArt.length + Object.keys(extraSpells.clips).length;
 // Verify every lazy match asset, including replay-only models, without
 // constructing an entire roster of WebGL materials on the lobby screen.
 const offlineMatchArt = new Set();
@@ -54,7 +55,7 @@ for (const rarity of Object.keys(JSON.parse(await readFile("reference/client/apk
   offlineMatchArt.add(new URL(`assets/ui/cards/wild-${rarity.toLowerCase()}.png`,gameUrl).href);
 for (const file of ["apk-spells.json",...extraSpells.textures.map(t=>t.file)])
   offlineMatchArt.add(new URL(`assets/effects/${file}`,gameUrl).href);
-for (const clip of magicArrows)
+for (const clip of projectileArt)
   offlineMatchArt.add(new URL(`assets/effects/${clip}.png`,gameUrl).href);
 for (const card of ["heal", "furnace", "three-musketeers"])
   offlineMatchArt.add(new URL(`assets/ui/cards/portrait-${card}.webp`, gameUrl).href);

@@ -1,0 +1,65 @@
+{
+  "mounted": {
+    "ram-rider": {
+      "range": 5.5,
+      "minimum": 0.0,
+      "interval": 1.1,
+      "windup": 0.4,
+      "load": 0,
+      "offset": 0.8,
+      "height": 3.0,
+      "speed": 10.0,
+      "homing": true,
+      "damage": 104,
+      "radius": 0.0,
+      "gravity": 0,
+      "crown": 0,
+      "snare": 2.0
+    },
+    "goblin-giant": {
+      "range": 5.0,
+      "minimum": 0.0,
+      "interval": 1.6,
+      "windup": 0.5,
+      "load": 0,
+      "offset": 0.0,
+      "height": 4.6,
+      "speed": 8.333333333333334,
+      "homing": true,
+      "damage": 81,
+      "radius": 0.0,
+      "gravity": 150,
+      "crown": 0,
+      "snare": 0.0
+    },
+    "goblin-machine": {
+      "range": 5.0,
+      "minimum": 2.5,
+      "interval": 4.0,
+      "windup": 1.0,
+      "load": 1.5,
+      "offset": -1.2,
+      "height": 5.0,
+      "speed": 5.833333333333333,
+      "homing": false,
+      "damage": 304,
+      "radius": 1.5,
+      "gravity": 44,
+      "crown": -50,
+      "snare": 0.0
+    }
+  },
+  "minion": {
+    "projectile": {
+      "source": "MinionGiant_Projectile",
+      "speed": 10.0,
+      "homing": true,
+      "gravity": 0
+    },
+    "muzzle": {
+      "radius": 1700,
+      "z": 3500,
+      "y": 0
+    }
+  }
+}

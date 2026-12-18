@@ -1,6 +1,10 @@
 # APK comparison · 17.456.261206
 
-## Current status · rules 125
+## Current status · rules 127
+
+Ram Rider’s bola now snares on contact. Goblin Giant fires two homing spears. Goblin Machine locks a ground position before launch and applies the package’s 50% Crown Tower reduction on impact. Minion Giant inherits the mounted Spirit Empress projectile’s homing behavior. Rules 126 and earlier retain the instant hits.
+
+Run `python3 scripts/import-apk-mounted.py /path/to/game.xapk --check` for combat data and `python3 scripts/import-apk-mounted-art.py /path/to/game.xapk --check` for textures. The latter uses the sprite importer dependencies. Flight art uses sampled poses, a spinning bola and a hand-selected toxin region without additive glow. Target choice, rocket timing and flight curves still need synchronized device comparison.
 
 The sections under **Original audit** preserve the findings from rules 97. Use this update for the current build.
 

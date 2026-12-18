@@ -1,3 +1,4 @@
+import mountedData from "./apk-mounted.json" with { type: "json" };
 import bodySettings from "./apk-body-settings.json" with { type: "json" };
 import { CURRENT_RULES, DEFENSE_RULES, PROJECTILE_HEIGHT_RULES } from "./match-pacing";
 import defense from "./apk-defense-settings.json" with { type: "json" };
@@ -14,6 +15,7 @@ export interface MuzzleFields {
 }
 const muzzles: Record<string, MuzzleFields> = {
   ...source.muzzles,
+  MinionGiant: mountedData.minion.muzzle,
   [squad.combat.source]: squad.muzzle,
   [mobileFurnace.combat.source]: mobileFurnace.muzzle,
 };
@@ -41,7 +43,8 @@ export function launchPoint(
     z: actor.z + fields.z / scale,
   };
 }
-export function hasProjectileMuzzle({ source: sourceName }: CombatTraits): boolean {
+export function hasProjectileMuzzle({ source: sourceName, projectile }: CombatTraits): boolean {
+  if (sourceName === "MinionGiant" && !projectile) return false;
   return sourceName in muzzles;
 }
 export type MuzzleBody = Pick<Entity,

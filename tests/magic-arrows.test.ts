@@ -3,14 +3,15 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import * as T from "three";
 import arrows from "../reference/client/apk-magic-arrows.json";
-import { addMagicArrows, EffectLibrary } from "../src/render/effects";
-import { makeProjectile, updateProjectile } from "../src/render/projectiles";
+import { addProjectileArt, EffectLibrary } from "../src/render/effects";
+import mounted from "../reference/client/apk-mounted-art.json";
+import { projectileArt, makeProjectile, updateProjectile } from "../src/render/projectiles";
 import { effectMaterials, type SpriteData } from "../src/render/sprites";
 import type { Projectile } from "../src/game/engine";
 
 it("renders distinct package arrows with their own textures and facing",()=>{
   const data:SpriteData=JSON.parse(readFileSync("public/assets/effects/effects.json","utf8"));
-  addMagicArrows(data);
+  addProjectileArt(data);
   const library=new EffectLibrary();
   const textures=data.textures.map(()=>new T.Texture());
   library.asset={data,textures,materials:effectMaterials(textures),geometry:new Map(),scale:1/30};
@@ -30,4 +31,23 @@ it("renders distinct package arrows with their own textures and facing",()=>{
     expect(sprite.mesh.rotation.z).toBeCloseTo(hero?0:0.064);
   }
   library.destroy();
+});
+
+it("registers the mounted and toxin projectile textures for both teams", () => {
+  const data: SpriteData = JSON.parse(readFileSync("public/assets/effects/effects.json","utf8"));
+  addProjectileArt(data);
+  const names = new Set<string>();
+  for (const team of ["blue","red"] as const) {
+    for (const style of ["goblin-machine","ram-rider","minion-giant","goblin-giant"]) {
+      const name = projectileArt({ team, style })!;
+      expect(data.clips[name]).toBeDefined();
+      if (style === "goblin-giant") expect(name).toBe("projectile_spear_360");
+      else names.add(name);
+    }
+  }
+  expect(names).toEqual(new Set(Object.keys(mounted)));
+  for (const [name, entry] of Object.entries(mounted)) {
+    const png = readFileSync("public/assets/effects/" + name + ".png");
+    expect(createHash("sha256").update(png).digest("hex")).toBe(entry.sha256);
+  }
 });

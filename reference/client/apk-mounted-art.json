@@ -1,0 +1,22 @@
+{
+  "bola_projectile": {
+    "library": "sc/chr_ram_rider_dl.sc",
+    "layers": 1,
+    "sha256": "992546565eb04e6c75d90b837612dde86a644cf219a3ae004e74d3c878b201cb"
+  },
+  "vmc_miniongiant_projectile": {
+    "library": "sc/chr_miniongiant.sc",
+    "layers": 1,
+    "sha256": "6d52674aa8b513d5410f472823e627fc9e823097e6c8529cd0b11e53b9b49a86"
+  },
+  "projectile_goblin_rocket": {
+    "library": "sc/effects.sc",
+    "layers": 10,
+    "sha256": "0e6026aff222a015532c694a5c15fbf82f42670f393efaba0492a2168a90a999"
+  },
+  "projectile_goblin_rocket_enemy": {
+    "library": "sc/effects.sc",
+    "layers": 10,
+    "sha256": "f3cae0f6be77c58f0cacb790284b419e555abfb66193e059727e0914fe2a2587"
+  }
+}

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import * as T from "three";
-import { addMagicArrows, addSpellClips, EffectLibrary, type SpellClips } from "../src/render/effects";
+import { addProjectileArt, addSpellClips, EffectLibrary, type SpellClips } from "../src/render/effects";
 import { effectMaterials, type SpriteData } from "../src/render/sprites";
 import { VineWraps, vineSize } from "../src/render/vine-wraps";
 import { NativeSpellAreas } from "../src/render/spell-areas";
@@ -12,7 +12,7 @@ import { stageCard } from "./fixtures/hand";
 const read=(name:string)=>JSON.parse(readFileSync("public/assets/effects/"+name+".json","utf8"));
 function library() {
   const data:SpriteData=read("effects");
-  addMagicArrows(data);
+  addProjectileArt(data);
   const extra:SpellClips=read("apk-spells");
   addSpellClips(data,extra);
   const effects=new EffectLibrary();

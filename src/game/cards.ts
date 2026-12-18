@@ -68,7 +68,7 @@ import golem from "./golem-data.json" with { type: "json" };
 import lavaHound from "./lava-hound-data.json" with { type: "json" };
 import apk from "./apk-card-settings.json" with { type: "json" };
 import production from "./apk-production-settings.json" with { type: "json" };
-import { ROSTER_RULES, APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, WIZARD_RULES, DEFENSE_RULES, DIRECT_RULES, GRAVEYARD_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES, LOG_RULES, CURRENT_RULES } from "./match-pacing";
+import { MOUNTED_RULES, ROSTER_RULES, APK_CARD_RULES, PRODUCTION_RULES, SPIRIT_RULES, FURNACE_RULES, SQUAD_RULES, TROOP_RULES, CHARGE_RULES, DEATH_RULES, SPECIAL_RULES, RAGE_RULES, WIZARD_RULES, DEFENSE_RULES, DIRECT_RULES, GRAVEYARD_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES, LOG_RULES, CURRENT_RULES } from "./match-pacing";
 import archivedStats from "./archived-card-stats.json" with { type: "json" };
 import archivedVitals from "./archived-card-vitals.json" with { type: "json" };
 import archivedSplash from "./archived-card-splash.json" with { type: "json" };
@@ -1226,6 +1226,8 @@ updateBodies(WIZARD_RULES, {
     description: "Chills nearby enemies on arrival. His splash attacks slow movement, attacks and troop production." },
 });
 for (const card of Object.values(extra.cards)) replaceCard(ROSTER_RULES, card as Card);
+// Metadata is cached by card identity. Earlier replays have no projectile muzzle.
+replaceCard(MOUNTED_RULES, { ...CARD_MAP["minion-giant"] });
 export const ARCHIVED_CARDS = originalCards.map(card => CARD_MAP[card.id]);
 // Preserve collection order and exclude units that can only be summoned.
 export const CARDS = [...ARCHIVED_CARDS, ...EXTRA_CARDS.map(id => CARD_MAP[id])];

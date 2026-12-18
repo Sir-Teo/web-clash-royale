@@ -9,14 +9,18 @@ export interface EffectSprite {
   frame: number;
   source?: SpriteAsset;
 }
-// The three package exports are rasterized around their centers. Keep the
+// The package exports are rasterized around their centers. Keep the
 // original effect sheet indexes intact for the other projectile families.
-export function addMagicArrows(data: SpriteData) {
+export function addProjectileArt(data: SpriteData) {
   let shape = Math.max(...Object.keys(data.shapes).map(Number));
-  for (const source of ["magic_arrow_projectile_blue","magic_arrow_projectile_red","vmc_magicarcher_hero_projectile_arrow"]) {
+  for (const [source, radius] of Object.entries({
+    magic_arrow_projectile_blue: 23, magic_arrow_projectile_red: 23,
+    vmc_magicarcher_hero_projectile_arrow: 30, bola_projectile: 15,
+    vmc_miniongiant_projectile: 12, projectile_goblin_rocket: 22,
+    projectile_goblin_rocket_enemy: 22,
+  })) {
     const sheet = data.textures.length;
     data.textures.push({file:source+".png",width:512,height:512});
-    const radius = source.startsWith("vmc_") ? 30 : 23;
     data.shapes[++shape] = [{
       sheet, xy:[[-radius,-radius],[radius,-radius],[radius,radius],[-radius,radius]],
       uv:[[0,0],[1,0],[1,1],[0,1]],
@@ -68,7 +72,7 @@ export class EffectLibrary {
       const [data, extra]: [SpriteData, SpellClips | null] = await Promise.all([
         read("effects"), read("apk-spells").catch(()=>null),
       ]);
-      addMagicArrows(data);
+      addProjectileArt(data);
       if (extra) addSpellClips(data,extra);
       if (this.disposed) return;
       const textures: T.Texture[] = [];
