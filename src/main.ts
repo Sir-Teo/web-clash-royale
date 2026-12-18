@@ -566,6 +566,7 @@ const arenaPreview = $(".arena-preview");
 arenaPreview.onclick = () => {
   const showing = arenaPreview.getAttribute("aria-pressed") === "true";
   arenaPreview.setAttribute("aria-pressed", String(!showing));
+  if (!showing) refreshLobbyBattle();
   arena.requestFrame();
 };
 const replayTimelineEl = $(".replay-timeline");
@@ -1787,6 +1788,7 @@ function syncIdleProfile() {
   }
 }
 function refreshDeck() {
+  if (screen === "lobby" && arenaPreview.getAttribute("aria-pressed") === "true") refreshLobbyBattle();
   const tabs = $("#deck-tabs");
   const disabled = screen !== "lobby";
   const deckName =
@@ -1951,6 +1953,27 @@ function claimChest(index: number, quote?: ChestQuote) {
   $("#claim-done").onclick = closeModal;
 }
 
+// While the stadium covers the field, defer rebuilding it until it is revealed.
+let lobbyBattleKey = "";
+function refreshLobbyBattle(force = false) {
+  const battlefield = arenaAt(profile.trophies).number;
+  const collectorSkin = profile.inventory?.equipped?.skin ? true : undefined;
+  const towerTroop = profile.towerTroop ?? "princess";
+  const opponentTower = profile.inventory?.opponentTower ?? "princess";
+  const ranked = profile.useLevels && mode !== "training";
+  const levels = ranked ? deckLevels(profile.deck, profile.inventory?.levels ?? {}) : undefined;
+  const towerLevel = ranked ? towerUpgradeInfo(profile.inventory ?? emptyInventory(), towerTroop).level : undefined;
+  const key = [battlefield, collectorSkin, towerTroop, opponentTower, towerLevel,
+    ...profile.deck, ...profile.deck.map(id => levels?.[id])].join(",");
+  if (!force && key === lobbyBattleKey) return;
+  lobbyBattleKey = key;
+  battle = new Battle({
+    ai: false, seed: 1, battlefield, collectorSkin, deck: profile.deck,
+    towerTroop, opponentTower, levels, towerLevel,
+  });
+  arena.setBattle(battle, "lobby");
+  arena.requestFrame();
+}
 function lobby() {
   enterLobby(false);
 }
@@ -1998,8 +2021,7 @@ function enterLobby(keepPeerConnection: boolean) {
   document.body.classList.remove("in-battle", "in-replay");
   arena.showPlacement(null, null);
   closeModal();
-  battle = new Battle({ ai: false, seed: 1, battlefield: arenaAt(profile.trophies).number, collectorSkin: profile.inventory?.equipped?.skin ? true : undefined, deck: profile.deck, towerTroop: profile.towerTroop });
-  arena.setBattle(battle, "lobby");
+  refreshLobbyBattle(true);
   arenaPreview.setAttribute("aria-pressed", "false");
   $(".lobby-bottom").classList.remove("hidden");
   $("#lobby-footer").classList.remove("hidden");
@@ -3969,6 +3991,7 @@ function showModes() {
   for (const { id } of choices)
     $(`[data-mode="${id}"]`).onclick = () => {
       mode = id;
+      if (arenaPreview.getAttribute("aria-pressed") === "true") refreshLobbyBattle();
       $("#mode-name").textContent = modeNames[mode];
       closeModal();
       audio.play("button_click_02");

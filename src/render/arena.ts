@@ -1443,8 +1443,10 @@ export class Arena {
     this.streamLobby = scope === "lobby" && !this.preloadAll;
     this.art = this.streamLobby ? new MatchArt(battle.rulesVersion)
       : MatchArt.forBattle(battle, this.preloadAll && scope === "lobby" ? "roster" : scope);
-    if (this.streamLobby && battle.towerTroop)
-      this.art.sprites.add(`tower-${battle.towerTroop}`);
+    if (this.streamLobby) {
+      for (const troop of [battle.towerTroop, battle.opponentTower])
+        if (troop) this.art.sprites.add(`tower-${troop}`);
+    }
     if (this.towersReady) void this.ensureEffects();
     this.trimInactiveArt();
     this.loadMatchArt();
