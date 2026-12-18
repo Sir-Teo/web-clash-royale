@@ -18,6 +18,9 @@ clips = {
     "crown": "icon_crowns",
     "gems": "icon_gems",
     "evolution-top": "card_item_evolution_top",
+    "cycle-0-1": "card_item_evolution_cycle",
+    "cycle-0-2": "card_item_evolution_cycle",
+    "cycle-1-2": "card_item_evolution_cycle",
 }
 
 
@@ -46,10 +49,27 @@ def extract(pack):
         art["mode-" + key] = row["Icon"] or icon
         titles[key] = labels[row["TID"] or tid]
     files["src/ui/apk-mode-titles.json"] = json.dumps(titles, indent=2) + "\n"
-    frames = fields["sc"]["animation"](pack.read(library), 0, 0, None, still=set(art.values()))
+    frames = fields["sc"]["animation"](pack.read(library), 0, 0, None, still=set(art.values()) | {"troop_evo_cycle_diamond"})
     for key, clip in art.items():
         layers = frames.get(clip)
         require(layers, "Missing lobby icon " + clip)
+        if clip == "card_item_evolution_cycle":
+            # The clip stacks alternative strips. The last two each have
+            # two frame layers followed by the empty sockets, left to right.
+            require(len(layers)==22, "Unexpected Evolution cycle layers")
+            layers = layers[19:22] if key=="cycle-0-1" else layers[15:19]
+            if key=="cycle-1-2":
+                diamond, = frames["troop_evo_cycle_diamond"]
+                shape, _, color = diamond
+                socket, matrix, _ = layers[2]
+                def bounds(points):
+                    return [(min(axis),max(axis)) for axis in zip(*points)]
+                axes = []
+                for (low,high),(start,end),offset in zip(bounds(socket["xy"]),bounds(shape["xy"]),matrix[4:]):
+                    scale = (high-low)/(end-start)
+                    axes.append((scale,offset+low-start*scale))
+                (sx,x),(sy,y) = axes
+                layers.append((shape,(sx,0,0,sy,x,y),color))
         if clip == "icon_mode_popdeck":
             # The export combines a badge template at the origin with the
             # actual three-card emblem in a separate region to its right.
@@ -69,6 +89,8 @@ def extract(pack):
         require(path not in files or files[path] == data, "Distinct art for " + key)
         files[path] = data
         index[key] = dict(library=library, clip=clip, sheets=sheets, sha256=sha256(data).hexdigest())
+        if key=="cycle-1-2":
+            index[key]["fill"] = "troop_evo_cycle_diamond"
         if asset != key:
             index[key]["asset"] = asset
     files["reference/client/apk-lobby.json"] = json.dumps(index, indent=2) + "\n"

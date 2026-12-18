@@ -80,6 +80,33 @@
     ],
     "sha256": "27f910e921ebc8c472ef7841259ff7954839db746016d73e025ae4ba77c2f8f2"
   },
+  "cycle-0-1": {
+    "library": "sc/ui.sc",
+    "clip": "card_item_evolution_cycle",
+    "sheets": [
+      3,
+      5
+    ],
+    "sha256": "d7e0962a067feaabf53a4961a7d8ac4daa2d0f88dc3f530052a0d92b0c1d893c"
+  },
+  "cycle-0-2": {
+    "library": "sc/ui.sc",
+    "clip": "card_item_evolution_cycle",
+    "sheets": [
+      3
+    ],
+    "sha256": "3379fb19bb7cc1a1df0ea37dd8415f4cbc381e6d8dbb8bc8ed55650411a594bf"
+  },
+  "cycle-1-2": {
+    "library": "sc/ui.sc",
+    "clip": "card_item_evolution_cycle",
+    "sheets": [
+      1,
+      3
+    ],
+    "sha256": "a41cdf5246bdf4b996dbd905e94d3771f489526ee0bd6897bc63be22bfc4f484",
+    "fill": "troop_evo_cycle_diamond"
+  },
   "mode-classic": {
     "library": "sc/ui.sc",
     "clip": "icon_mode_1v1",
