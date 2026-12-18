@@ -23,6 +23,7 @@ tracks = {
     "ice-golem": ("icegolem", "basic_idle", "walk", "attack01"),
     "ice-wizard": ("icewizard", "idle", "walk", "attack"),
     "knight": ("knight", "idle_noshield", "walk_noshield", "attack1_noshield"),
+    "magic-archer-decoy": ("magicarcher_decoy", "decoyidle", "decoydeploy", "decoy_hit"),
     "magic-archer": ("magicarcher", "basicidle", "walk", "attack"),
     "mega-minion": ("megaminion", "basic_idle", "walk", "attack"),
     "mini-pekka": ("minipekka", "idle", "walk", "attack"),
@@ -52,7 +53,7 @@ def extract(pack):
     heroes = json.loads((ROOT/"src/game/apk-heroes.json").read_text())
     require(heroes.keys() <= tracks.keys(), "Missing Hero battle rig")
     models = {path.split("/")[-1]:path for path in pack.hashes
-              if path.startswith("sc3d/characters/hero/") and path.endswith(("_lod1_rig.glb","_totem_rig.glb"))}
+              if path.startswith("sc3d/characters/hero/") and path.endswith(("_lod1_rig.glb","_totem_rig.glb","_decoy_rig.glb"))}
 
     def prepare(key, mounted=False):
         inputs = {}
@@ -65,7 +66,7 @@ def extract(pack):
         stem, *actions = tracks[key]
         if key == "dark-prince-rhino" and not mounted:
             actions[-1] = "rhino_sep_attack"
-        path = models["hero_"+stem+("_rig.glb" if stem == "goblins_totem" else "_lod1_rig.glb")]
+        path = models["hero_"+stem+("_rig.glb" if stem in ("goblins_totem","magicarcher_decoy") else "_lod1_rig.glb")]
         model = Asset(read(path))
         base = path.rsplit("/",2)[0]
         prefix = base.split("/")[-1][5:].replace("_","")

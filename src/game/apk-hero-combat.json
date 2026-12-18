@@ -1,4 +1,14 @@
 {
+  "archerDelay": {
+    "WarpDelay": 50
+  },
+  "archerHide": {
+    "SpawnTime": 100
+  },
+  "archerWarp": {
+    "ResetTarget": true,
+    "WarpY": -3500
+  },
   "banner": {
     "delays": [
       0,
@@ -57,7 +67,15 @@
     "Speed": 120
   },
   "decoy": {
+    "CollisionRadius": 335,
+    "DeployTime": 1000,
     "Hitpoints": 106
+  },
+  "decoyDuration": {
+    "Interval": 7000
+  },
+  "decoyReaction": {
+    "TimeThreshold": 1000
   },
   "dismount": {
     "CrownTowerDamagePercent": -100,
@@ -80,6 +98,15 @@
   },
   "landingArea": {
     "Radius": 2000
+  },
+  "magicArrow": {
+    "ConstantHeight": 2000,
+    "ProjectileRadius": 250,
+    "ProjectileRange": 11000,
+    "Speed": 1000,
+    "buffDelay": 50,
+    "heroStart": 2000,
+    "start": 800
   },
   "queen": {
     "Damage": 165,
@@ -156,7 +183,19 @@
     "BaseDamage": 17
   },
   "triple": {
-    "Damage": 18
+    "Damage": 18,
+    "ProjectileRadius": 1000,
+    "ProjectileRange": 13500
+  },
+  "tripleGroup": {
+    "ProjectileCount": 2,
+    "ProjectileDistance": 1500
+  },
+  "tripleMiddle": {
+    "Speed": 1100
+  },
+  "tripleWindow": {
+    "ActionDuration": 7000
   },
   "turret": {
     "AttacksAir": true,

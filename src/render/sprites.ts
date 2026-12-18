@@ -34,6 +34,7 @@ type EvolutionSprite = `evo-${CardId}` | "evo-wizard-shield" | "evo-skeleton-arm
 export const heroVariants = {
   balloon: ["balloon-skydiver"],
   bowler: ["bowler-siege"],
+  "magic-archer": ["magic-archer-decoy"],
   berserker: ["berserker-bear"],
   "dark-prince": ["dark-prince-unshielded", "dark-prince-rhino", "dark-prince-dismounted"],
   "electro-wizard": ["electro-wizard-skill"],
@@ -296,7 +297,7 @@ export interface AnimatedSprite {
 }
 export type SpriteState = Pick<
   Entity,
-  "id" | "card" | "team" | "x" | "y" | "attack" | "interval" | "move" | "chargeDistance" | "deploy" | "dash" | "dashCharge" | "squadSlot" | "melee" | "siege"
+  "id" | "card" | "team" | "x" | "y" | "attack" | "interval" | "move" | "chargeDistance" | "deploy" | "dash" | "dashCharge" | "squadSlot" | "melee" | "siege" | "heroAppearance" | "decoyHitAt"
 > & { animationTime?: number };
 const heights: Partial<Record<SpriteId, number>> = {
   ...extraHeights,
@@ -362,6 +363,7 @@ export const SPRITE_IDS = Object.keys(heights) as readonly SpriteId[];
 // the corresponding troop, including aliases used by squad deployments.
 const variantHeight: Record<Variant, number> = {
   "bowler-siege": heights.bowler!,
+  "magic-archer-decoy": heights["magic-archer"]!,
   "balloon-skydiver": 1.55, "berserker-bear": 2.1,
   "dark-prince-unshielded": 2.1, "dark-prince-rhino": 1.8, "dark-prince-dismounted": 1.75,
   "electro-wizard-skill": 2, "goblins-totem": 1.9, "ice-wizard-snowman": 1.75,
@@ -1030,9 +1032,15 @@ export class SpriteLibrary {
     let kindIdx: number;
     // The stationary siege family uses its movement slot for the windup.
     const casting = e.siege && time < e.siege.ready;
-    if (casting) {
+    const dummy = e.heroAppearance === "magic-archer-decoy";
+    const deploying = dummy && e.deploy > 0;
+    const reacting = dummy && e.decoyHitAt !== undefined && time - e.decoyHitAt < 1;
+    if (casting || deploying) {
       kind = "run";
       kindIdx = 1;
+    } else if (reacting) {
+      kind = "attack";
+      kindIdx = 2;
     } else if (e.card === "bandit" && e.dash) {
       kind = "dash";
       kindIdx = 6;
@@ -1076,7 +1084,7 @@ export class SpriteLibrary {
       sprite.cachedClip = clip;
       sprite.cachedClipKey = clipKey;
     }
-    const elapsed = casting ? time - e.siege!.start :
+    const elapsed = deploying ? 1 - e.deploy : reacting ? time - e.decoyHitAt! : casting ? time - e.siege!.start :
       kindIdx === 6
         ? e.dash!.elapsed
         : kindIdx === 5
@@ -1086,7 +1094,7 @@ export class SpriteLibrary {
             : kindIdx === 3
               ? attackAge - 1
               : (e.animationTime ?? time) + e.id * 0.13;
-    const isOneShot = casting || kindIdx === 2 || kindIdx === 3 || kindIdx === 5 || kindIdx === 6;
+    const isOneShot = deploying || casting || kindIdx === 2 || kindIdx === 3 || kindIdx === 5 || kindIdx === 6;
     const clipFrames = clip.frames;
     const clipLen = clipFrames.length;
     let fps = clip.fps;
@@ -1100,7 +1108,8 @@ export class SpriteLibrary {
               ? specialAttacks(version).axeVisualTime
               : e.interval;
       const needed = clipLen / interval;
-      if (casting) fps = clipLen / (e.siege!.ready - e.siege!.start);
+      if (deploying || reacting) fps = clipLen;
+      else if (casting) fps = clipLen / (e.siege!.ready - e.siege!.start);
       else if (needed > fps) fps = needed;
     }
     const rawFrame = Math.floor((elapsed > 0 ? elapsed : 0) * fps + 1e-6);
@@ -1120,7 +1129,7 @@ export class SpriteLibrary {
     if (q.x !== cq.x || q.y !== cq.y || q.z !== cq.z || q.w !== cq.w)
       q.copy(cq);
     const scale = slot !== undefined ? squad.members[slot].scale / squad.members[0].scale :
-      e.deploy > 0 && !hasNativeDeployFilter(e.card) && e.card !== "lumberjack"
+      e.deploy > 0 && !dummy && !hasNativeDeployFilter(e.card) && e.card !== "lumberjack"
         ? Math.max(0.05, 1 - e.deploy)
         : 1;
     const sx = flip ? -scale : scale;

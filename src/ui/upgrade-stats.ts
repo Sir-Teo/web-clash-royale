@@ -1,4 +1,4 @@
-import { BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
+import { ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
 import { copyLevel } from "../game/mirror";
 import { levelAmount } from "../game/battle-levels";
 import { CARD_MAP, type CardId } from "../game/cards";
@@ -21,7 +21,7 @@ const heroValues: Partial<Record<Hero, Values>> = {
   balloon: [["Cadet hitpoints", stats.cadet.Hitpoints], ["Landing damage", stats.landing.BaseDamage]],
   "dark-prince": [["Rhino hitpoints", stats.rhino.Hitpoints], ["Rhino damage", stats.rhino.Damage]],
   "ice-wizard": [["Snowman hitpoints", stats.snowman.Hitpoints], ["Freeze damage", stats.freeze.BaseDamage]],
-  "magic-archer": [["Decoy hitpoints", stats.decoy.Hitpoints]],
+  "magic-archer": [["Decoy hitpoints", stats.decoy.Hitpoints], ["Damage per arrow", stats.triple.Damage]],
   "mega-minion": [["Warp damage", stats.warp.Damage]],
   tombstone: [["Queen hitpoints", stats.queen.Hitpoints], ["Queen damage", stats.queen.Damage]],
   giant: [["Landing damage", stats.slap.BaseDamage]],
@@ -33,6 +33,8 @@ function heroAmounts(id: Hero): Values {
 }
 
 export function heroDetails(id: Hero, version: number = CURRENT_RULES) {
+  if (id === "magic-archer" && version < ARCHER_HERO_RULES)
+    return ["Decoy hitpoints · " + Math.floor(stats.decoy.Hitpoints*256/100)];
   if (id === "bowler" && version < SIEGE_RULES) return [];
   if (id === "goblins" && version >= BANNER_RULES) {
     const { window, offsets, deploy } = stats.banner;
@@ -54,6 +56,10 @@ export function heroDetails(id: Hero, version: number = CURRENT_RULES) {
   };
   const clock = clocks[id];
   const rows = heroAmounts(id).map(([label, amount]) => label + " · " + amount);
+  if (id === "magic-archer") rows.push(
+    `Decoy lifetime · ${stats.decoyDuration.Interval/1000} s`,
+    `Retreat · ${-stats.archerWarp.WarpY/1000} tiles`,
+    `Triple shot · ${stats.triple.ProjectileRange/1000} tiles within ${stats.tripleWindow.ActionDuration/1000} s`);
   if (id === "bowler") rows.push("Range · " + stats.siegeAttack.CustomRange / 1000 + " tiles",
     "Blast radius · " + stats.siegeShot.Radius / 1000 + " tiles");
   if (clock) rows.push(clock[0] + " · " + clock[1] / 1000 + " s");

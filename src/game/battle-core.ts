@@ -68,7 +68,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -177,7 +177,7 @@ export interface Entity extends Point {
   heroMount?: true;
   // Summons can share Hero art without inheriting the caster's ability.
   heroAppearance?: "musketeer-turret" | "balloon-skydiver" | "dark-prince-dismounted" |
-    "ice-wizard-snowman" | "tombstone-skeleton" | "goblins" | "magic-archer";
+    "ice-wizard-snowman" | "tombstone-skeleton" | "goblins" | "magic-archer" | "magic-archer-decoy";
   bannerUntil?: number;
   bannerGroup?: number;
   banner?: { secondAt?: number };
@@ -190,6 +190,9 @@ export interface Entity extends Point {
   cooked?: number;
   breakfastLevels?: number;
   triple?: true;
+  tripleUntil?: number;
+  vanishTick?: number;
+  decoyHitAt?: number;
   formAt?: number;
   formAttacks?: number;
   shots?: number;
@@ -378,6 +381,8 @@ export interface Entity extends Point {
 export interface Projectile extends Point {
   evolved?: true;
   decoy?: true;
+  arrowRadius?: number;
+  muzzleTravel?: number;
   chainCount?: number;
   reflected?: true;
   mirrorBoost?: true;
@@ -925,6 +930,9 @@ function cloneModernUnitEntity(
     shield,
     maxShield: shield,
     clone: true,
+    ...(entity.heroAppearance === "magic-archer-decoy" && {
+      heroAppearance: entity.heroAppearance, fadeAt: entity.fadeAt,
+    }),
     radius: entity.radius,
     rangeRadiusFactor: entity.rangeRadiusFactor,
     sightRange: entity.sightRange,
@@ -1790,6 +1798,19 @@ export class Battle {
         }
         break;
       case "magic-archer": {
+        if (this.rulesVersion >= ARCHER_HERO_RULES) {
+          const {decoy, decoyDuration, magicArrow, tripleWindow} = heroStats;
+          const dummy = this.spawnChild(a,id,a.x,a.y,true,decoy.DeployTime/1000);
+          dummy.heroAppearance = "magic-archer-decoy";
+          dummy.hp = dummy.maxHp = stat(decoy.Hitpoints);
+          dummy.radius = decoy.CollisionRadius/1000;
+          dummy.speed = dummy.damage = 0;
+          dummy.fadeAt = now + decoyDuration.Interval/1000;
+          a.vanishTick = this.tick + Math.ceil(magicArrow.buffDelay/(STEP*1000));
+          a.triple = true;
+          a.tripleUntil = now + tripleWindow.ActionDuration/1000;
+          break;
+        }
         const decoy = summon(id,a.x,a.y);
         decoy.heroAppearance = "magic-archer";
         decoy.hp = decoy.maxHp = current ? stat(heroStats.decoy.Hitpoints) : 271;
@@ -1895,6 +1916,9 @@ export class Battle {
         e.banner.secondAt = undefined;
       }
     }
+    if (e.tripleUntil !== undefined && this.time + 1e-8 >= e.tripleUntil) {
+      e.triple = e.tripleUntil = undefined;
+    }
     if (e.heroQueen !== undefined && e.heroQueen <= this.time) {
       this.spawnChild(e,"skeletons",e.x,e.y,true,0.2);
       e.heroQueen=this.time+1;
@@ -1949,9 +1973,17 @@ export class Battle {
         actor.triggerTick = undefined;
         this.resolveAbility(actor, actor.card);
       }
+      if (actor.vanishTick === this.tick) {
+        actor.vanishTick = undefined;
+        actor.invisibleUntil = this.time + heroStats.archerHide.SpawnTime/1000;
+        actor.warpTick = this.tick + Math.ceil(heroStats.archerDelay.WarpDelay/(STEP*1000));
+      }
       if (actor.warpTick === this.tick) {
         actor.warpTick = undefined;
-        this.displace(actor, {x: actor.x, y: actor.y + (actor.team === "blue" ? -1 : 1)}, -interaction.warpY / 1000);
+        const archer = actor.hero === "magic-archer";
+        if (archer && heroStats.archerWarp.ResetTarget) actor.target = null;
+        const offset = archer ? heroStats.archerWarp.WarpY : interaction.warpY;
+        this.displace(actor, {x: actor.x, y: actor.y + (actor.team === "blue" ? -1 : 1)}, -offset / 1000);
       }
       if (actor.guardianTick === this.tick) {
         actor.guardianTick = undefined;
@@ -4821,6 +4853,7 @@ export class Battle {
         if (summoner && e.deploy <= 1e-8) e.deploy = 0;
         else continue;
       }
+      if (e.heroAppearance === "magic-archer-decoy") continue;
       if (e.kind === "building" && e.lifetime) {
         this.hurt(e, decayDamage(e, e.hp), true);
         if (e.hp <= 0) continue;
@@ -5434,6 +5467,35 @@ export class Battle {
     }
   }
 
+  private launchMagicArrows(e: Entity, aim: Point, damage: number) {
+    const {magicArrow, triple, tripleMiddle, tripleGroup} = heroStats;
+    const powered = !!e.triple && (e.tripleUntil ?? 0) > this.time + 1e-8;
+    const profile = powered ? triple : magicArrow;
+    const reach = profile.ProjectileRange/1000;
+    const launch = (e.hero ? magicArrow.heroStart : magicArrow.start)/1000;
+    const height = magicArrow.ConstantHeight/1000;
+    const distance = dist(e,aim);
+    const ux = distance ? (aim.x-e.x)/distance : 0;
+    const uy = distance ? (aim.y-e.y)/distance : e.team === "blue" ? -1 : 1;
+    const sideCount = powered ? tripleGroup.ProjectileCount/2 : 0;
+    for (let i=-sideCount; i<=sideCount; i++) {
+      const offset = i * tripleGroup.ProjectileDistance/1000;
+      const x = e.x - uy*offset, y = e.y + ux*offset;
+      const speed = (powered && i === 0 ? tripleMiddle.Speed : magicArrow.Speed)/60;
+      const duration = (reach-launch)/speed;
+      // Include the muzzle segment on the first tick so adjacent bodies are hit.
+      this.projectiles.push({
+        id:this.nextId++, team:e.team, source:e.id, style:"magic-archer",
+        x,y, tx:x+ux*reach, ty:y+uy*reach, target:null, flight:{x,y},
+        speed, duration, remaining:duration, elapsed:0, homing:false,
+        damage, splash:0, arrowRadius:profile.ProjectileRadius/1000, muzzleTravel:launch,
+        fromHeight:height, toHeight:height, arc:0, air:true, stun:0, rollHits:[],
+      });
+    }
+    e.triple = e.tripleUntil = undefined;
+    this.emitAudio("launch", e.team, audioProfile(e), e.id, undefined, {x:e.x,y:e.y});
+  }
+
   // Resolve each ray against the front of the nearest eligible body. A piercing
   // arrow can cross several bodies. Hunter pellets stop at the first one.
   private fanAttack(e: Entity, aim: Point, damage: number, pellets: number, reach: number, width: number) {
@@ -5507,10 +5569,16 @@ export class Battle {
       for(const v of this.entities) if(v.team!==e.team && v.hp>0 && dist(e,v)<3) this.shock(v);
     if (e.evolved && e.card === "barbarians" && target && target.hp > 0)
       e.frenzyUntil = this.time + evo.duration / 1000;
+    if (e.card === "magic-archer" && this.rulesVersion >= ARCHER_HERO_RULES && e.triple)
+      damage = this.heroStat(e.team,"magic-archer",heroStats.triple.Damage);
     if (e.runeSource !== undefined && ++e.runeHits! % 3 === 0) {
       // Split the bonus across pellets, fragments and paired bolts.
-      const parts = e.card === "hunter" ? 10 : e.card === "firecracker" ? 5 : e.card === "electro-wizard" ? 2 : 1;
+      const parts = e.triple && this.rulesVersion >= ARCHER_HERO_RULES ? 1 + heroStats.tripleGroup.ProjectileCount : e.card === "hunter" ? 10 : e.card === "firecracker" ? 5 : e.card === "electro-wizard" ? 2 : 1;
       damage += Math.floor(220 / parts);
+    }
+    if (e.card === "magic-archer" && this.rulesVersion >= ARCHER_HERO_RULES) {
+      this.launchMagicArrows(e, aim, damage);
+      return;
     }
     if (e.card === "executioner") {
       // Shared flight geometry selects source range initialization for new
@@ -6012,7 +6080,8 @@ export class Battle {
         const dx = p.tx - prevFx,
           dy = p.ty - prevFy,
           distance = Math.hypot(dx, dy);
-        const travel = Math.min(distance, p.speed * STEP);
+        const travel = Math.min(distance, p.speed * STEP + (p.muzzleTravel ?? 0));
+        if (p.muzzleTravel) p.muzzleTravel = undefined;
         if (distance > 0) {
           flight.x += (dx / distance) * travel;
           flight.y += (dy / distance) * travel;
@@ -6029,6 +6098,23 @@ export class Battle {
       }
       if (this.rulesVersion >= INTERACTION_RULES && flight &&
           (!isSpecial || style === "goblin-barrel") && this.tryDeflect(p, flight)) continue;
+      if (p.arrowRadius !== undefined && flight) {
+        const dx = flight.x-prevFx, dy = flight.y-prevFy;
+        const segment = dx*dx+dy*dy;
+        const hits = p.rollHits!;
+        const limit = this.entities.length;
+        for (let i=0; i<limit; i++) {
+          const v = this.entities[i];
+          if (v.hp <= 0 || v.team === p.team || this.isHidden(v) || v.dash || hits.includes(v.id) ||
+              !touchesSegment(prevFx,prevFy,dx,dy,segment,v.x,v.y,p.arrowRadius+v.radius)) continue;
+          hits.push(v.id);
+          this.hitFrom(p,v,p.damage);
+          this.emit("hit",p.team,v.x,v.y,"magic-archer",p.damage);
+          this.emitAudio("impact",p.team,"magic-archer",p.source);
+        }
+        if (p.remaining <= 1e-8) { p.remaining = 0; hasExpired = true; }
+        continue;
+      }
       if (isSpecial) {
         if (style === "miner-travel") {
           if (p.remaining <= 1e-8) {
@@ -6643,6 +6729,9 @@ export class Battle {
       return;
     }
     e.hp -= amount;
+    if (e.heroAppearance === "magic-archer-decoy" && amount > 0 &&
+        this.time - (e.decoyHitAt ?? -Infinity) >= heroStats.decoyReaction.TimeThreshold/1000)
+      e.decoyHitAt = this.time;
     if(e.evolved && e.card==="skeleton-barrel" && !e.shots && e.hp<=e.maxHp/2) {
       e.shots=1;
       this.extraBlast(e,163,2,0.5);

@@ -169,6 +169,18 @@
     "data": "05a7966228551632d0d5448a8f4bbe1c35e7b966f00c9b0effa2ab742654f708",
     "atlas": "2bc2316212a33fe644221af811ae9666ed72068c014e27ea32687965e0f950a9"
   },
+  "hero-magic-archer-decoy": {
+    "inputs": {
+      "sc3d/characters/hero/hero_magic_archer/model/hero_magicarcher_decoy_rig.glb": "62d24d99442201cc1d46a86386f61b1c7e11c3dfce00b877376f84e0784a22f6",
+      "sc3d/characters/hero/hero_magic_archer/animation/hero_magicarcher_decoyidle.glb": "7c2c743d113396455c38de102464e976033d4ea0d28029626560bdc48b00f59c",
+      "sc3d/characters/hero/hero_magic_archer/animation/hero_magicarcher_decoydeploy.glb": "fb2cde27cd76bdca11e24e61a0c047376974cc63fccbf4c33755e0ba3f4d4d64",
+      "sc3d/characters/hero/hero_magic_archer/animation/hero_magicarcher_decoy_hit.glb": "b11167eee80a122ac24bf74edd4fc0e12874e9080f9b3514cfd56340e5eca81e",
+      "sc3d/characters/hero/hero_magic_archer/material/hero_magicarcher_main_diff.sctx": "24ec71bbca6534c6fe4090c1021b26c575056d6f7ab239275502c5bbec383f00",
+      "sc3d/characters/hero/hero_magic_archer/material/hero_magicarcher_main_spec.sctx": "7d46942d805db2ffdc2bc6bacf832c398feb2cabfe8c9583164705a0ba98b7a3"
+    },
+    "data": "fbad9fbb3e094f87de9577e42beaa9e1896098db64455e4b81a87f898c3db843",
+    "atlas": "b6edfbc6fddc08f3e0fbc50c480918fd19739d68d0dbfc1d2b5e96f726c469d9"
+  },
   "hero-magic-archer": {
     "inputs": {
       "sc3d/characters/hero/hero_magic_archer/model/hero_magicarcher_lod1_rig.glb": "1c55a9047ffcb5057496706db1d3c89b9e216a475090ba92977b90d7d220b853",

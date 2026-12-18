@@ -73,7 +73,7 @@ export function cook(
       u.team !== king.team ||
       u.kind !== "troop" ||
       u.deploy > 0 ||
-      u.clone ||
+      u.clone || u.heroAppearance === "magic-archer-decoy" ||
       (version >= SUMMON_LEVEL_RULES &&
         (u.battleLevel ?? 11) + Number(!!u.mirrorBoost) >=
           collection.upgrades.Common.power.length) ||

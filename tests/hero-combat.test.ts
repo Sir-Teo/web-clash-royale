@@ -173,3 +173,69 @@ it("uses the extended Rare curve and caps Breakfast Boost at its last entry", ()
   old.cast();
   expect(old.actor.damage).toBe(Math.floor(755*1.1**5));
 });
+
+it("leaves a stationary decoy, briefly vanishes and retreats before recovering", () => {
+  const {b,actor} = deploy("magic-archer");
+  actor.x=9;
+  const {x,y} = actor;
+  expect(b.activateAbility("blue","magic-archer").ok).toBe(true);
+  const step = (count:number) => { for(let i=0;i<count;i++) b.step(); };
+  step(9);
+  const dummy = b.entities.find(e=>e.heroAppearance==="magic-archer-decoy")!;
+  expect(dummy).toMatchObject({damage:0,speed:0,maxHp:271,radius:0.335});
+  expect(dummy.deploy).toBeGreaterThan(0.9);
+  expect(actor.invisibleUntil).toBeUndefined();
+  step(2);
+  expect(actor.invisibleUntil).toBeGreaterThan(b.time);
+  step(2);
+  expect(actor.y).toBeCloseTo(y+3.5,1);
+  step(40);
+  expect(dummy.x).toBeCloseTo(x,1);
+  expect(dummy.y).toBeCloseTo(y,1);
+  expect(dummy.target).toBeNull();
+  b["hurt"](dummy,10);
+  const hit = dummy.decoyHitAt;
+  expect(hit).toBe(b.time);
+  step(2);
+  b["hurt"](dummy,10);
+  expect(dummy.decoyHitAt).toBe(hit);
+  actor.speed=0;
+  step(168);
+  expect(dummy.hp).toBe(0);
+  expect(actor.triple).toBeUndefined();
+});
+
+it("sweeps three parallel lanes once per body with matching flight predictions", () => {
+  const {b,actor,cast} = deploy("magic-archer");
+  actor.x=9; actor.y=27;
+  cast();
+  const targets = [[9,26],[9,20],[10.5,16],[7.5,15],[9,12]].map(([x,y],i)=>{
+    const v=b["spawn"](i===2?"mega-minion":"knight","red",x,y,false,0);
+    v.radius=0.3;
+    return v;
+  });
+  b["releaseAttack"](actor,targets[1],actor.damage);
+  expect(b.projectiles.map(p=>[p.x,p.tx,p.ty,p.damage,p.speed])).toEqual([
+    [7.5,7.5,13.5,46,1000/60],[9,9,13.5,46,1100/60],[10.5,10.5,13.5,46,1000/60],
+  ]);
+  const packets=targets.map(v=>projectileDamagePackets(v,b.projectiles));
+  expect(packets.map(hits=>hits.map(hit=>hit.damage))).toEqual([[46],[46],[46],[46],[]]);
+  for(let tick=1;tick<=26;tick++) {
+    b["updateProjectiles"]();
+    targets.forEach((v,i)=>expect(v.maxHp-v.hp).toBe(packets[i].filter(p=>p.step<=tick).length*46));
+  }
+  expect(b.projectiles).toHaveLength(0);
+  b["releaseAttack"](actor,targets[1],actor.damage);
+  expect(b.projectiles).toHaveLength(1);
+  expect(b.projectiles[0]).toMatchObject({damage:135,arrowRadius:0.25,ty:16});
+});
+
+it("retains the attacking decoy and instant fan for earlier replays",()=>{
+  const {b,actor,cast}=deploy("magic-archer",undefined,true);
+  cast();
+  expect(b.entities.find(e=>e.heroAppearance==="magic-archer")?.damage).toBe(46);
+  const target=b["spawn"]("knight","red",actor.x,actor.y-2,false,0);
+  b["releaseAttack"](actor,target,actor.damage);
+  expect(target.hp).toBeLessThan(target.maxHp);
+  expect(b.projectiles).toHaveLength(0);
+});

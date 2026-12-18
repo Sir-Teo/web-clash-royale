@@ -56,7 +56,7 @@ function collectOneProjectile(
     isNonDamageStyle(style)
   )
     return;
-  const rolling = isRollingStyle(style) && !(style === "bowler" && p.splash);
+  const rolling = p.arrowRadius !== undefined || (isRollingStyle(style) && !(style === "bowler" && p.splash));
   const logLaunch = style === "log-launch";
   // Reject static misses before constructing a rolling child or walking its
   // ticks. Keep the exact step test at rounded edges and for moving bodies.
@@ -177,7 +177,7 @@ function collectOneProjectile(
     const axe = style === "executioner";
     // Only an axe with a return leg left can strike the same body twice.
     if (struck && (!axe || returning)) return;
-    const hitRadius = specialAttacks()[axe ? "executioner" : "bowler"].radius + target.radius;
+    const hitRadius = (p.arrowRadius ?? specialAttacks()[axe ? "executioner" : "bowler"].radius) + target.radius;
     if (!path && style !== "log") {
       // Reject stationary misses before walking every tick. Pad the whole
       // segment for accumulated rounding, then use exact contacts below.
@@ -244,7 +244,7 @@ function collectOneProjectile(
       const ddx = destX - px;
       const ddy = destY - py;
       const gap = Math.hypot(ddx, ddy);
-      const travel = gap < stepSpeed ? gap : stepSpeed;
+      const travel = Math.min(gap, stepSpeed + (step === 1 ? p.muzzleTravel ?? 0 : 0));
       const nx = gap > 0 ? px + (ddx / gap) * travel : px;
       const ny = gap > 0 ? py + (ddy / gap) * travel : py;
       const dx = nx - px, dy = ny - py;

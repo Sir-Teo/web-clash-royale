@@ -29,8 +29,16 @@ combat = {
     "freeze": ("AEO.IceWizardHero_FreezeAeo.Damage", "BaseDamage TowerDamage"),
     "freezeArea": ("AEO.IceWizardHero_FreezeAeo", "Radius"),
     "queen": ("CHARACTER.TombstoneHero_Monster_Active", "Hitpoints HitSpeed Range Speed Damage"),
-    "decoy": ("CHARACTER.EliteArcherHero_Dummy", "Hitpoints"),
-    "triple": ("EXT.EliteArcherHero_Ability_Triple_Shot_Projectile", "Damage"),
+    "decoy": ("CHARACTER.EliteArcherHero_Dummy", "Hitpoints DeployTime CollisionRadius"),
+    "decoyDuration": ("ACTION.EliteArcherHero_Dummy_Duration", "Interval"),
+    "decoyReaction": ("ACTION.EliteArcherHero_Dummy_Hit_Threshold", "TimeThreshold"),
+    "archerWarp": ("ACTION.EliteArcherHero_Ability_Warp", "WarpY ResetTarget"),
+    "archerDelay": ("ACTION.EliteArcherHero_Ability_Action", "WarpDelay"),
+    "archerHide": ("ACTION.EliteArcherHero_Ability_Spawn_Buff", "SpawnTime"),
+    "triple": ("EXT.EliteArcherHero_Ability_Triple_Shot_Projectile", "Damage ProjectileRange ProjectileRadius"),
+    "tripleMiddle": ("EXT.EliteArcherHero_Ability_Power_Shot_Projectile_Middle", "Speed"),
+    "tripleGroup": ("ACTION.EliteArcherHero_Triple_Shot_Action", "ProjectileCount ProjectileDistance"),
+    "tripleWindow": ("ACTION.EliteArcherHero_Enable_Triple_Shot", "ActionDuration"),
     "warp": ("EXT.MegaMinionSpit_DoubleDamage", "Damage"),
     "stun": ("ACTION.GiantHero_Slap_Apply_Stun", "SpawnTime"),
     "slap": ("AEO.GiantHero_LandingAEO.Damage", "BaseDamage"),
@@ -76,6 +84,16 @@ def extract(pack):
         require((w,h) == (197,250), "Unexpected Hero card dimensions")
         files["public/assets/ui/cards/portrait-hero-"+key+".webp"] = face
         unit = read(path.replace("_spell.toml",".toml"))
+        if key == "magic-archer":
+            require("NO_MOVE_ALLOW_ATTRACT, AVOIDANCE_AS_OBSTACLE, NO_GIANTBUFFER_CHEF_ENCHANTMENT, NO_ATTACK" in unit
+                    and "SubActionsDelay=[50,50,0,0,0,0,0,7000]" in unit, "Review Triple Threat actions")
+            base = read("csv_logic/characters/elitearcher.toml")
+            arrow = base.split("[PROJECTILE.EliteArcherArrow]")[1]
+            stats["magicArrow"] = {field:int(re.search(r"^ +"+field+"=(\d+)$",arrow,re.M)[1])
+                                   for field in ("ProjectileRange","ProjectileRadius","Speed","ConstantHeight")}
+            stats["magicArrow"]["start"] = int(re.search(r"ProjectileStartRadius=(\d+)",base)[1])
+            stats["magicArrow"]["heroStart"] = int(re.search(r"ProjectileStartRadius=(\d+)",unit)[1])
+            stats["magicArrow"]["buffDelay"] = 50
         if key == "goblins":
             group = unit.split("[ACTION.GoblinHero_Ability_Activated_Group]")[1].split(".StatsTags]")[0]
             waves = re.findall(r"Spawn_Second_Wave_(\d+)",group)
@@ -134,7 +152,7 @@ def extract(pack):
         heroes[key] = dict(name=texts[fields["TID"]], description=texts[fields["TID_INFO"]],
                            cost=int(fields["ManaCost"]), cast=int(fields["CastTime"]),
                            trigger=int(fields["TriggerDelay"]), charges=int(fields["MaxCharges"]))
-    expected = combat.keys() | {"siegeAttack","breakfast","banner"}
+    expected = combat.keys() | {"siegeAttack","breakfast","banner","magicArrow"}
     require(stats.keys() == expected, "Missing Hero combat section: "+str(expected-stats.keys()))
     files["src/game/apk-hero-combat.json"] = json.dumps(stats, indent=2, sort_keys=True)+"\n"
     require(len(heroes)==18,"Hero spell count changed")
