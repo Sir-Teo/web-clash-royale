@@ -237,7 +237,6 @@ import {
   recordedDecks, recordedCard, recordedTower,
   recordedPractice,
   restoreDeckSelection,
-  useRecordedDeck,
   useDeck,
   isActiveDeck,
   type PracticeOpponent,
@@ -5998,42 +5997,81 @@ function recordingActionsHTML(source: RecordingSource, editable: boolean, slot: 
       </select>${icon("chevron-down")}
     </div>
     <p id="${source}-copy-note">Replaces battle deck ${slot+1} and selects it.</p>
-  </div>` : ""}
+  </div>
+  <div id="${source}-deck-status" class="match-deck-status" role="status" hidden></div>` : ""}
   <div class="recording-tools">${controls("yours")}${controls("opponent")}</div>
   ${editable ? `<p class="match-practice-note" id="${source}-try-note">Try either deck in practice without changing your saved slots.</p>` : ""}`;
 }
 
-interface SharedReplayView extends MatchDeckView {
-  practiceSide: "yours" | "opponent";
-}
-function showSharedReplay(
-  shared: SharedReplay,
-  state: Partial<SharedReplayView> = {},
-) {
-  if (screen !== "lobby") return;
-  const view: SharedReplayView = {
-    slot: profile.activeDeck,
-    practiceSide: "opponent",
-    ...state,
+function bindRecordingActions(source: RecordingSource, decks: ReturnType<typeof recordedDecks>) {
+  const destination = $<HTMLSelectElement>(`#${source}-deck-slot`);
+  const note = $(`#${source}-copy-note`);
+  const status = $(`#${source}-deck-status`);
+  let undo: DeckSelection | undefined;
+
+  function report(message: string) {
+    for (const option of destination.options) {
+      setText(option, `Battle deck ${option.index + 1}${option.index === profile.activeDeck ? " (active)" : ""}`);
+    }
+    status.hidden = false;
+    status.innerHTML = `<span id="${source}-deck-notice">${esc(message)}</span>${undo
+      ? `<button class="text-button" id="undo-${source}-deck" aria-describedby="${source}-deck-notice">Undo deck change</button>` : ""}`;
+    const button = status.querySelector("button");
+    if (button) button.onclick = restore;
+    const focus = button ?? destination;
+    focus.focus({ preventScroll: true });
+    status.scrollIntoView({ block: "nearest" });
+    focus.scrollIntoView({ block: "nearest" });
+  }
+
+  function prepare() {
+    return screen === "lobby" && destination.isConnected && prepareDeckChange(() => {
+      undo = undefined;
+      report(deckPreviewConflictNotice);
+    });
+  }
+
+  function restore() {
+    if (!undo || !prepare()) return;
+    restoreDeckSelection(profile, undo);
+    undo = undefined;
+    saveProfile(profile);
+    refreshDeck();
+    report(storageAvailable
+      ? "Previous decks restored."
+      : "Previous decks restored for this session. Browser storage is unavailable.");
+  }
+
+  destination.onchange = () => {
+    setText(note, `Replaces battle deck ${destination.selectedIndex + 1} and selects it.`);
   };
+  for (const side of ["yours", "opponent"] as const) {
+    $(`[data-use-${source}-deck="${side}"]`).onclick = () => {
+      const slot = destination.selectedIndex;
+      if (!prepare() || !profile.decks[slot]) return;
+      if (!undo || !isActiveDeck(profile, decks[side], slot)) {
+        undo = useDeck(profile, decks[side], slot);
+      }
+      saveProfile(profile);
+      refreshDeck();
+      report(storageAvailable
+        ? `Battle deck ${slot + 1} selected and saved.`
+        : `Battle deck ${slot + 1} selected for this session. Browser storage is unavailable.`);
+    };
+  }
+}
+
+function showSharedReplay(shared: SharedReplay) {
+  if (screen !== "lobby") return;
   const { record, playerName } = shared,
     decks = recordedDecks(record);
   const dailyDay = recordedDailyDate(record);
-  const prepareChange = () =>
-    prepareDeckChange(() => {
-      showSharedReplay(shared, {
-        ...view,
-        undo: undefined,
-        notice: deckPreviewConflictNotice,
-      });
-      $("#shared-deck-slot").focus();
-    });
   modal(
     "Shared replay",
     `<div class="shared-replay"><div class="recording-scroll"><p class="shared-replay-names"><strong>${esc(playerName)}</strong><span>vs</span><strong>${esc(record.opponent ?? "Royal Trainer")}</strong></p><p class="shared-replay-meta">${esc(recordModeName(record))} · ${clock(record.replay.duration * STEP)} played<br>${esc(new Date(record.date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }))}</p><p class="shared-replay-result">Recorded result: ${record.winner === "blue" ? "Victory" : record.winner === "red" ? "Defeat" : "Draw"} · ${record.crowns[0]} – ${record.crowns[1]}</p>
       ${recordingDecksHTML(record, decks, "shared", playerName)}
-      ${recordingActionsHTML("shared", true, view.slot)}
-      ${view.notice ? `<div class="match-deck-status" role="status"><span id="shared-deck-notice">${esc(view.notice)}</span>${view.undo ? `<button class="text-button" id="undo-shared-deck" aria-describedby="shared-deck-notice">Undo deck change</button>` : ""}</div>` : ""}<section class="shared-replay-practice" aria-label="Practice a recorded deck"><label class="practice-choice" for="practice-shared-side">Practice opponent deck<span><select id="practice-shared-side" aria-describedby="practice-shared-note"><option value="opponent" ${view.practiceSide === "opponent" ? "selected" : ""}>Recorded opponent · ${esc(record.opponent ?? "Royal Trainer")}</option><option value="yours" ${view.practiceSide === "yours" ? "selected" : ""}>Recorded player · ${esc(playerName)}</option></select>${icon("chevron-down")}</span></label>${practiceOptionsHTML()}<button class="secondary-button" id="practice-shared-replay" aria-describedby="practice-shared-note">${icon("target")} Practice against this deck</button><p class="match-practice-note" id="practice-shared-note">AI uses the selected recorded deck against your active battle deck. No trophies or rewards.</p></section>${dailyDay ? dailyRecordButtonHTML(dailyDay) : ""}<p class="modal-footnote">Watching this file does not add battles, rewards or decks to your progress.</p></div><div class="match-details-actions"><button class="text-button" id="shared-replay-back">Back to battle log</button><button class="primary-button" id="watch-shared-replay">${icon("play")} Watch shared replay</button></div></div>`,
+      ${recordingActionsHTML("shared", true, profile.activeDeck)}
+      <section class="shared-replay-practice" aria-label="Practice a recorded deck"><label class="practice-choice" for="practice-shared-side">Practice opponent deck<span><select id="practice-shared-side" aria-describedby="practice-shared-note"><option value="opponent">Recorded opponent · ${esc(record.opponent ?? "Royal Trainer")}</option><option value="yours">Recorded player · ${esc(playerName)}</option></select>${icon("chevron-down")}</span></label>${practiceOptionsHTML()}<button class="secondary-button" id="practice-shared-replay" aria-describedby="practice-shared-note">${icon("target")} Practice against this deck</button><p class="match-practice-note" id="practice-shared-note">AI uses the selected recorded deck against your active battle deck. No trophies or rewards.</p></section>${dailyDay ? dailyRecordButtonHTML(dailyDay) : ""}<p class="modal-footnote">Watching this file does not add battles, rewards or decks to your progress.</p></div><div class="match-details-actions"><button class="text-button" id="shared-replay-back">Back to battle log</button><button class="primary-button" id="watch-shared-replay">${icon("play")} Watch shared replay</button></div></div>`,
     "shared-replay",
     true,
   );
@@ -6045,36 +6083,7 @@ function showSharedReplay(
   bindDailyRecordButton(dailyDay, "Back to shared replay");
   bindDeckCodeButtons(decks, "Back to shared replay");
   $("#shared-replay-back").onclick = showHistory;
-  $("#shared-deck-slot").onchange = () => {
-    const slot = Number($<HTMLSelectElement>("#shared-deck-slot").value);
-    if (!Number.isInteger(slot) || !profile.decks[slot]) return;
-    view.slot = slot;
-    $("#shared-copy-note").textContent =
-      `Replaces battle deck ${slot + 1} and selects it.`;
-  };
-  document
-    .querySelectorAll<HTMLButtonElement>("[data-use-shared-deck]")
-    .forEach((button) => {
-      button.onclick = () => {
-        if (screen !== "lobby") return;
-        if (!prepareChange()) return;
-        const side = button.dataset.useSharedDeck as "yours" | "opponent";
-        const undo =
-          view.undo && isActiveDeck(profile, decks[side], view.slot)
-            ? view.undo
-            : useDeck(profile, decks[side], view.slot);
-        saveProfile(profile);
-        refreshDeck();
-        showSharedReplay(shared, {
-          ...view,
-          undo,
-          notice: storageAvailable
-            ? `Battle deck ${view.slot + 1} selected and saved.`
-            : `Battle deck ${view.slot + 1} selected for this session. Browser storage is unavailable.`,
-        });
-        $("#undo-shared-deck").focus();
-      };
-    });
+  bindRecordingActions("shared", decks);
   document
     .querySelectorAll<HTMLButtonElement>("[data-try-shared-deck]")
     .forEach((button) => {
@@ -6095,31 +6104,11 @@ function showSharedReplay(
         );
       };
     });
-  if (view.undo)
-    $("#undo-shared-deck").onclick = () => {
-      if (screen !== "lobby" || !view.undo) return;
-      if (!prepareChange()) return;
-      restoreDeckSelection(profile, view.undo);
-      saveProfile(profile);
-      refreshDeck();
-      showSharedReplay(shared, {
-        slot: view.slot,
-        practiceSide: view.practiceSide,
-        notice: storageAvailable
-          ? "Previous decks restored."
-          : "Previous decks restored for this session. Browser storage is unavailable.",
-      });
-      $("#shared-deck-slot").focus();
-    };
   bindPracticeOptions();
-  $("#practice-shared-side").onchange = () => {
-    const side = $<HTMLSelectElement>("#practice-shared-side").value;
-    if (side === "yours" || side === "opponent") view.practiceSide = side;
-  };
   $("#practice-shared-replay").onclick = () => {
     if (screen !== "lobby") return;
     const practice = recordedPractice(record, practiceMode);
-    if (view.practiceSide === "yours") {
+    if ($<HTMLSelectElement>("#practice-shared-side").value === "yours") {
       practice.name = playerName;
       practice.deck = [...decks.yours];
     }
@@ -6146,39 +6135,17 @@ function showSharedReplay(
         );
     });
 }
-interface MatchDeckView {
-  slot: number;
-  undo?: DeckSelection;
-  notice?: string;
-}
-interface LocalMatchDeckView extends MatchDeckView {
-  record: RecordEntry;
+interface LocalMatchDeckView {
+  record?: RecordEntry;
   backToResult?: () => void;
   backToLog?: () => void;
 }
-function showMatchDetails(
-  index: number,
-  state: Partial<LocalMatchDeckView> = {},
-) {
-  const record = state.record ?? profile.history[index];
+function showMatchDetails(index: number, view: LocalMatchDeckView = {}) {
+  const record = view.record ?? profile.history[index];
   if (!record) return;
-  const view: LocalMatchDeckView = {
-    slot: profile.activeDeck,
-    ...state,
-    record,
-  };
   const decks = recordedDecks(record);
   const editable = screen === "lobby";
   const dailyDay = editable ? recordedDailyDate(record) : undefined;
-  const prepareChange = () =>
-    prepareDeckChange(() => {
-      showMatchDetails(index, {
-        ...view,
-        undo: undefined,
-        notice: deckPreviewConflictNotice,
-      });
-      $("#match-deck-slot").focus();
-    });
   const backToResultButton = view.backToResult
     ? '<button class="text-button" id="match-result-back">Back to result</button>'
     : "";
@@ -6188,8 +6155,8 @@ function showMatchDetails(
     "Battle details",
     `<div class="match-details"><div class="recording-scroll"><div class="match-result ${record.winner === "blue" ? "win" : record.winner === "red" ? "loss" : "draw"}"><div><strong>${record.winner === "blue" ? "Victory" : record.winner === "red" ? "Defeat" : "Draw"}</strong><span>vs ${esc(record.opponent ?? "Royal Trainer")}</span></div><b aria-label="Your crowns ${record.crowns[0]}, opponent crowns ${record.crowns[1]}">${record.crowns[0]} ${lobbyIcon("crown")} ${record.crowns[1]}</b></div><p class="match-metadata">${recordModeName(record)} · ${clock(record.replay.duration * STEP)} played<br>${esc(new Date(record.date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }))}</p>
       ${recordingDecksHTML(record, decks, "match", record.playerName ?? "Your starting eight")}
-      ${recordingActionsHTML("match", editable, view.slot)}
-      ${view.notice ? `<div class="match-deck-status" role="status"><span id="match-deck-notice">${esc(view.notice)}</span>${view.undo ? `<button class="text-button" id="undo-match-deck" aria-describedby="match-deck-notice">Undo deck change</button>` : ""}</div>` : ""}${editable ? `<section class="recording-practice">
+      ${recordingActionsHTML("match", editable, profile.activeDeck)}
+      ${editable ? `<section class="recording-practice">
         ${practiceOptionsHTML()}
         <button class="secondary-button" id="practice-recorded-deck" aria-describedby="practice-recorded-note">${icon("target")} Practice against this deck</button>
         <p class="match-practice-note" id="practice-recorded-note">AI uses the recorded opponent deck against your active deck. No trophies or rewards.</p>
@@ -6252,50 +6219,7 @@ function showMatchDetails(
     if (screen === "lobby")
       startBattle(false, recordedPractice(record, practiceMode));
   };
-  $("#match-deck-slot").onchange = () => {
-    view.slot = Number($<HTMLSelectElement>("#match-deck-slot").value);
-    $("#match-copy-note").textContent =
-      `Replaces battle deck ${view.slot + 1} and selects it.`;
-  };
-  document
-    .querySelectorAll<HTMLButtonElement>("[data-use-match-deck]")
-    .forEach((button) => {
-      button.onclick = () => {
-        if (screen !== "lobby") return;
-        if (!prepareChange()) return;
-        const side = button.dataset.useMatchDeck as "yours" | "opponent";
-        const undo =
-          view.undo && isActiveDeck(profile, decks[side], view.slot)
-            ? view.undo
-            : useRecordedDeck(profile, record, side, view.slot);
-        saveProfile(profile);
-        refreshDeck();
-        showMatchDetails(index, {
-          ...view,
-          undo,
-          notice: storageAvailable
-            ? `Battle deck ${view.slot + 1} selected and saved.`
-            : `Battle deck ${view.slot + 1} selected for this session. Browser storage is unavailable.`,
-        });
-        $("#undo-match-deck").focus();
-      };
-    });
-  if (view.undo)
-    $("#undo-match-deck").onclick = () => {
-      if (screen !== "lobby") return;
-      if (!prepareChange()) return;
-      restoreDeckSelection(profile, view.undo!);
-      saveProfile(profile);
-      refreshDeck();
-      showMatchDetails(index, {
-        ...view,
-        undo: undefined,
-        notice: storageAvailable
-          ? "Previous decks restored."
-          : "Previous decks restored for this session. Browser storage is unavailable.",
-      });
-      $("#match-deck-slot").focus();
-    };
+  bindRecordingActions("match", decks);
 }
 function showSettings(opener: HTMLElement) {
   const recordedReplay = screen === "replay" ? replayRecord : null;

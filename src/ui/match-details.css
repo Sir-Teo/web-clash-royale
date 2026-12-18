@@ -460,3 +460,9 @@
   .recording-scroll .match-deck-heading h3 { margin-bottom: 2px; }
   .recording-scroll .match-deck-panel { padding: 5px; }
 }
+.recording-scroll .match-deck-status[hidden] { display: none; }
+.recording-scroll .match-deck-status {
+  margin: 0 0 8px;
+  padding: 8px;
+  gap: 6px;
+}

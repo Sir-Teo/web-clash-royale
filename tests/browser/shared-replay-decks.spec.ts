@@ -97,6 +97,7 @@ for (const red of [false, true])
       page.on("pageerror", (error) => errors.push(error.message));
       const before = await saved(page);
       await open(page, red);
+      const grid = await page.locator(".match-decks").elementHandle();
       const destination = page.getByRole("combobox", {
         name: "Destination battle deck",
         exact: true,
@@ -209,6 +210,7 @@ for (const red of [false, true])
         "Previous decks restored.",
       );
       await expect(undo).toHaveCount(0);
+      expect(await grid!.evaluate(el => el.isConnected)).toBe(true);
       expect(await saved(page)).toEqual(before);
       await page.reload();
       await expect

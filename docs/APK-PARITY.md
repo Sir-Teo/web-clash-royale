@@ -23,7 +23,7 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 
 ### Lobby navigation
 
-Battle Log uses the package title, empty-state heading and Replay label. The browser preview puts the local player's starting deck first even in red-side recordings. Portraits follow the saved rules and forms. The responsive layout and filter placement are local choices pending comparison with device captures.
+Battle Log uses the package title, empty-state heading and Replay label. The browser preview puts the local player's starting deck first even in red-side recordings. Portraits follow the saved rules and forms. Local and shared replays show both decks side by side. The card grids use two columns per player on narrow phones and four on wider displays. Playback and return controls stay outside the scroll area. Copying or undoing a deck updates the slot and confirmation in place. The responsive layout and filter placement are local choices pending comparison with device captures.
 
 The results dialog uses the package outcome and Play Again labels. A two-sided scoreboard shows the saved participants and their crowns. On short landscape screens it places rewards beside the actions. Portrait uses one column. Practice shows its no-reward notice without an empty payout row. The layout is a local adaptation pending device captures.
 

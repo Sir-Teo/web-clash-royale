@@ -57,12 +57,18 @@ for (const index of [0, 1])
   }) => {
     const before = await saved(page);
     await open(page, index);
+    const grid = await page.locator(".match-decks").elementHandle();
+    await expect(page.locator("#match-deck-status")).toBeHidden();
     await page.locator("#match-deck-slot").selectOption("2");
     const use = page.locator('[data-use-match-deck="opponent"]');
     await use.click();
     expect((await saved(page)).activeDeck).toBe(2);
+    expect(await grid!.evaluate(el => el.isConnected)).toBe(true);
+    await expect(page.locator("#match-deck-slot option:checked")).toHaveText("Battle deck 3 (active)");
     await use.click();
     await page.locator("#undo-match-deck").click();
+    expect(await grid!.evaluate(el => el.isConnected)).toBe(true);
+    await expect(page.locator("#match-deck-slot option:checked")).toHaveText("Battle deck 3");
     const after = await saved(page);
     for (const field of ["activeDeck", "deck", "decks"])
       expect(after[field]).toEqual(before[field]);
