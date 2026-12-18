@@ -1,0 +1,222 @@
+{
+  "AttackSingleDeploy": {
+    "description": "Land <num_single> attacks with a single deploy a total of <num> times!",
+    "title": "Efficient Attacker"
+  },
+  "CloneUnits": {
+    "description": "Clone a total of <num> friendly Troops",
+    "title": "Magnificent, Aren't They?"
+  },
+  "DealBuildingHitsSingleBattle": {
+    "description": "Hit buildings at least <num_single> times within a single battle a total of <num> times",
+    "title": "Demolition Expert"
+  },
+  "DealDamage": {
+    "description": "Deal a total of <num> Damage to enemy Troops or buildings",
+    "title": "Damage Dealer"
+  },
+  "DealTowerHitsSingleBattle": {
+    "description": "Hit towers at least <num_single> times within a single battle a total of <num> times",
+    "title": "Siege Weapon"
+  },
+  "DebuffUnitsSingleDeploy": {
+    "description": "Debuff <num_single> enemy Troops with a single deploy a total of <num> times",
+    "title": "Debilitator"
+  },
+  "EnrageUnits": {
+    "description": "Affect a total of <num> Troops and Buildings with Rage",
+    "title": "Rage of Empires"
+  },
+  "GenerateElixir": {
+    "description": "Generate <num> Elixir in battle",
+    "title": "Pump It Up!"
+  },
+  "HealAmount": {
+    "description": "Heal a total of <num> friendly Troops' Hitpoints",
+    "title": "Healer"
+  },
+  "HealUnits": {
+    "description": "Heal a total of <num> Troops",
+    "title": "Medic"
+  },
+  "HitAnythingWithCharge": {
+    "description": "Hit a total of <num> Troops or buildings with the Charge ability",
+    "title": "CHARGE!!!"
+  },
+  "HitBuildings": {
+    "description": "Hit enemy buildings a total of <num> times",
+    "title": "Building Basher"
+  },
+  "HitGroundUnits": {
+    "description": "Hit ground Troops a total of <num> times",
+    "title": "Low Blow"
+  },
+  "HitTowers": {
+    "description": "Hit enemy Crown Towers a total of <num> times",
+    "title": "Tower Tapper"
+  },
+  "HitUnits": {
+    "description": "Hit enemy Troops a total of <num> times",
+    "title": "Hit Maker"
+  },
+  "HitUnitsAndBuildings": {
+    "description": "Hit Troops or buildings a total of <num> times",
+    "title": "Greatest Hits"
+  },
+  "HitUnitsSingleDeploy": {
+    "description": "Hit <num_single> Troops with a single deploy a total of <num> times",
+    "title": "No Escape"
+  },
+  "HitUnitsWithMaxStrength": {
+    "description": "Hit Troops a total of <num> times with a fully charged Inferno beam",
+    "title": "Inferno Master"
+  },
+  "HitUnitsWithSpawn": {
+    "description": "Hit <num> enemy Troops with Spawn Damage",
+    "title": "Crash Landing"
+  },
+  "HitsFullDamage": {
+    "description": "Land hits for the full Damage amount <num> times",
+    "title": "Armor Breaker"
+  },
+  "KillUnits": {
+    "description": "Destroy <num> enemy Troops",
+    "title": "Troop Destroyer"
+  },
+  "KillUnitsAndBuildings": {
+    "description": "Destroy <num> enemy Troops or buildings",
+    "title": "Arena Destroyer"
+  },
+  "KillUnitsSingleDeploy": {
+    "description": "Destroy <num_single> enemy Troops with a single deploy a total of <num> times",
+    "title": "Assassin's Greed"
+  },
+  "KnockbackUnits": {
+    "description": "Knock back enemy Troops a total of <num> times",
+    "title": "Keep Your Distance"
+  },
+  "PlayCard": {
+    "description": "Play this card a total of <num> times",
+    "title": "Card Expert"
+  },
+  "ReceiveDamageIncludingOverkill": {
+    "description": "Receive a total of <num> Damage from enemy Troops or buildings",
+    "title": "Pain's An Old Friend"
+  },
+  "ReceiveHits": {
+    "description": "Receive a total of <num> hits from enemy Troops",
+    "title": "Punching Bag"
+  },
+  "ReceiveHitsTower": {
+    "description": "Receive a total of <num> hits from enemy Towers",
+    "title": "Pincushion"
+  },
+  "SneakAttack": {
+    "description": "Hit Troops a total of <num> times whilst invisible",
+    "title": "Such Stealth!"
+  },
+  "SpawnUnits": {
+    "description": "Spawn a total of <num> Troops",
+    "title": "Spawner"
+  },
+  "SpendElixir": {
+    "description": "Spend a total of <num> Elixir playing this card",
+    "title": "Big Spender"
+  },
+  "WinMatches": {
+    "description": "Win <num> battles in which you have played this card",
+    "title": "Win Battles"
+  },
+  "barbarian-hut/DealDamage": {
+    "description": "Deal a total of <num> Damage to enemy Troops or buildings with spawned Barbarians",
+    "title": "Damage Dealer"
+  },
+  "battle-healer/BuffedUnitsDealDamage": {
+    "description": "Deal a total of <num> Damage with Troops while they are being healed!",
+    "title": "Walk It Off"
+  },
+  "battle-ram/HitAnythingWithCharge": {
+    "description": "Hit a total of <num> buildings with the Charge ability",
+    "title": "CHARGE!!!"
+  },
+  "bowler/KnockbackUnitsSingleDeploy": {
+    "description": "Knock back <num_single> or more units with a single deploy a total of <num> times",
+    "title": "I'm Throwing Rocks Tonight!"
+  },
+  "electro-spirit/DebuffUnitsSingleDeploy": {
+    "description": "Zap <num_single> targets with a single deploy a total of <num> times",
+    "title": "Shocking Behavior"
+  },
+  "fisherman/HitUnits": {
+    "description": "Pull a total of <num> Troops with this card's Ranged Attack",
+    "title": "Get Over Here!"
+  },
+  "freeze/DebuffedUnitHitsReceived": {
+    "description": "Hit frozen Troops or Buildings a total of <num> times",
+    "title": "Breaking the Ice"
+  },
+  "furnace/DealDamage": {
+    "description": "Deal a total of <num> Damage to enemy Troops or buildings with spawned Fire Spirits",
+    "title": "Damage Dealer"
+  },
+  "goblin-drill/DealDamage": {
+    "description": "Deal a total of <num> Damage to enemy Troops or buildings with Goblin Drill and spawned Goblins",
+    "title": "Damage Dealer"
+  },
+  "goblin-hut/DealDamage": {
+    "description": "Deal a total of <num> Damage to enemy Troops or buildings with spawned Goblins",
+    "title": "Damage Dealer"
+  },
+  "goblinstein/HitAnythingWithCharge": {
+    "description": "Hit a total of <num> Troops or buildings with Lightning Link",
+    "title": "Line 'em Up!"
+  },
+  "ice-golem/HitUnits": {
+    "description": "Hit enemy Troops a total of <num> times with Death Damage",
+    "title": "Collateral Damage"
+  },
+  "ice-spirit/DebuffUnits": {
+    "description": "Slow enemy Troops a total of <num> times",
+    "title": "Speed Limit"
+  },
+  "ice-wizard/DebuffUnits": {
+    "description": "Slow enemy Troops a total of <num> times",
+    "title": "Speed Limit"
+  },
+  "little-prince/HitAnythingWithCharge": {
+    "description": "Hit a total of <num> Troops or buildings with Guardian's Charge Damage",
+    "title": "Royal Rescue"
+  },
+  "log/KnockbackUnitsSingleDeploy": {
+    "description": "Knock back <num_single> or more units with a single deploy a total of <num> times",
+    "title": "Steamroller"
+  },
+  "mega-knight/KnockbackUnitsSingleDeploy": {
+    "description": "Knock back <num_single> or more units with a single deploy a total of <num> times",
+    "title": "Superhero Landing"
+  },
+  "mighty-miner/HitUnitsWithMaxStrength": {
+    "description": "Hit Troops or buildings a total of <num> times with a fully charged drill attack",
+    "title": "Drill Master"
+  },
+  "rage/BuffedUnitsDealDamage": {
+    "description": "Deal a total of <num> Damage with friendly 'Raged' Units",
+    "title": "All the Rage"
+  },
+  "ram-rider/HitAnythingWithCharge": {
+    "description": "Hit a total of <num> buildings with the Charge ability",
+    "title": "CHARGE!!!"
+  },
+  "tombstone/DealDamage": {
+    "description": "Deal a total of <num> Damage to enemy Troops or buildings with spawned Skeletons",
+    "title": "Damage Dealer"
+  },
+  "wall-breakers/HitUnitsSingleDeploy": {
+    "description": "Deal Area Damage to at least one Troop a total of <num> times",
+    "title": "No Escape"
+  },
+  "zappies/DebuffUnits": {
+    "description": "Zap a total of <num> enemy Troops",
+    "title": "Shocking"
+  }
+}

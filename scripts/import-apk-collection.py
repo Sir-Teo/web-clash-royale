@@ -9,8 +9,8 @@ from lib.apk import ROOT, require, run
 
 
 def extract(pack):
-    def text(path):
-        data = pack.read("csv_logic/" + path)
+    def text(path, folder="csv_logic"):
+        data = pack.read(folder + "/" + path)
         return lzma.decompress(data[:9] + bytes(4) + data[9:], format=lzma.FORMAT_ALONE,
                                memlimit=64 << 20).decode("utf-8-sig")
 
@@ -141,11 +141,21 @@ def extract(pack):
     tasks = {ids[x["CardName"]]: [int(x["Objective1"]), int(x["RewardAmount1"])]
              for x in rows("card_masteries") if x["TaskType"] == "WinMatches" and x["IsTaskActive"] == "TRUE"
              and x["CardName"] in ids and x["RewardType1"] == "Gold"}
+    texts = {row[0]: row[1] for row in csv.reader(io.StringIO(text("texts.csv", "csv_client")))
+             if len(row) > 1 and row[0].startswith("TID_MASTERY_")}
+    labels = {}
     mastery = {}
     for row in rows("card_masteries"):
         if row["CardName"]:
             card = ids.get(row["CardName"])
-        if card and row["IsTaskActive"]=="TRUE" and row["TaskType"]!="WinMatches":
+        if not card or row["IsTaskActive"] != "TRUE":
+            continue
+        kind = row["TaskType"]
+        override = row["TaskOverrideTID"]
+        tid = override or "TID_MASTERY_TASK_" + kind.upper()
+        key = card + "/" + kind if override else kind
+        labels[key] = dict(title=texts[tid], description=texts[tid + "_DESCRIPTION"])
+        if kind != "WinMatches":
             tiers = []
             for i in ("1","2","3"):
                 if row["Objective"+i]:
@@ -188,7 +198,8 @@ def extract(pack):
     require(len(towerDrops)>=32, "Missing tower troop drops")
     data = dict(crystals=crystals, wildRates=wild_rates, mastery=mastery, towerArena=towerArena, towerDrops=towerDrops, shop=shop, track=track, evoPoints=evoPoints, gems=gems, tasks=tasks, unlock=unlock, rewards=rewards, upgrades=upgrades, drops=drops,
                 rolls=rolls, amounts=amounts, shardPool=pool)
-    return {"src/game/apk-collection.json": json.dumps(data, sort_keys=True, ensure_ascii=False, indent=2)+"\n"}
+    return {f"src/game/{name}.json": json.dumps(payload, sort_keys=True, ensure_ascii=False, indent=2)+"\n"
+            for name, payload in [("apk-collection", data), ("apk-mastery-text", labels)]}
 
 
 if __name__ == "__main__":
