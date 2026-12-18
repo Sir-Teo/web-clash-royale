@@ -1731,8 +1731,10 @@ export class Arena {
   get targetFps() {
     return this.quality.targetFps;
   }
-  point(clientX: number, clientY: number): Point | null {
+  point(clientX: number, clientY: number, requireInside = false): Point | null {
     const rect = this.renderer.domElement.getBoundingClientRect();
+    if (requireInside && (clientX < rect.left || clientX > rect.right ||
+        clientY < rect.top || clientY > rect.bottom)) return null;
     this.scratchVec2D.set(
       ((clientX - rect.left) / rect.width) * 2 - 1,
       (-(clientY - rect.top) / rect.height) * 2 + 1,

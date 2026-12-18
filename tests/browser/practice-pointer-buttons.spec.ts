@@ -131,3 +131,35 @@ test("auxiliary hand presses do not select or begin a drag, while a later primar
   expect((await state(page)).hand).not.toEqual(hand);
   await finishAndCheck(page);
 });
+
+test("returning a drag to the tray disarms the card and Escape clears both hints", async ({page}, info) => {
+  const card = page.locator('#hand [data-native-card="knight"]');
+  const point = await page.evaluate(() => (window as any).__arena.project(9, 24));
+  const hand = (await state(page)).hand;
+  const ghost = page.locator("#drag-card");
+  for (const cancel of ["tray", "escape"]) {
+    const box = (await card.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(point.x, point.y, {steps:4});
+    await expect(page.locator(".placement-feedback")).toBeVisible();
+    if (cancel === "tray") {
+      await page.mouse.move(2, page.viewportSize()!.height - 2);
+      await expect(ghost).toBeInViewport({ratio:1});
+      await expect(page.locator(".placement-feedback")).toBeHidden();
+      await page.screenshot({path:info.outputPath("return-to-hand.png")});
+    } else {
+      await page.keyboard.press("Escape");
+    }
+    await page.mouse.up();
+    await expect(ghost).toBeHidden();
+    await expect(page.locator("#deploy-hint")).toHaveText("Select a card to deploy");
+    await expect(page.locator("#hand-caption")).toContainText("Select a card");
+    expect((await state(page)).selected).toBe(-1);
+    await page.mouse.click(point.x, point.y);
+    expect((await state(page)).hand).toEqual(hand);
+  }
+  await card.click();
+  await page.mouse.click(point.x, point.y);
+  await finishAndCheck(page);
+});

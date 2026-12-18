@@ -2680,6 +2680,19 @@ label.setting-row {
   filter: drop-shadow(0 7px 10px #0009);
   opacity: 0.95;
 }
+.drag-card::after {
+  content: "Release to cancel";
+  position: absolute;
+  inset: auto 0 5px;
+  z-index: 2;
+  padding: 3px;
+  border-radius: 5px;
+  background: #17283eef;
+  color: white;
+  text-align: center;
+  font: 800 11px/1.2 "Clash Text", sans-serif;
+  text-wrap: balance;
+}
 .drag-card img {
   width: 100%;
   height: 100%;

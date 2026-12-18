@@ -153,6 +153,24 @@ test("phone controls fit six sizes, rotate during play, and accept real touch in
     })),
   );
   const card = cards.sort((a, b) => a.cost - b.cost)[0];
+  if (browserName === "chromium") {
+    const button = page.locator(`[data-slot="${card.slot}"]`);
+    const box = (await button.boundingBox())!;
+    const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const tile = await page.evaluate(() => (window as any).__arena.project(4, 21));
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [tile] });
+    await expect(page.locator(".placement-feedback")).toBeVisible();
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [start] });
+    await expect(page.locator("#drag-card")).toBeInViewport({ ratio: 1 });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await cdp.detach();
+    await expect(button).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("#drag-card")).toBeHidden();
+    await page.touchscreen.tap(tile.x, tile.y);
+    await expect(button).toBeEnabled();
+  }
   await tap(page, `[data-slot="${card.slot}"]`);
   await expect(page.locator(`[data-slot="${card.slot}"]`)).toHaveAttribute(
     "aria-pressed",

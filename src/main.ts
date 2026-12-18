@@ -3405,6 +3405,8 @@ function syncHandSlot(i: number, id: CardId, form: CardForm): HandSlotCache {
     activePointerId = event.pointerId;
     pointerStart = { x: event.clientX, y: event.clientY };
     selectCard(activeSlot);
+    // Keep receiving the release even if a mouse leaves the game window.
+    if (event.isTrusted) e.setPointerCapture(event.pointerId);
     event.preventDefault();
   });
   return createHandSlot(e, id);
@@ -3773,6 +3775,18 @@ function placementHint(id: CardId) {
     ? "Target anywhere"
     : "Deploy on your side or opened territory";
 }
+function resetDeploymentHints() {
+  setText(handCaptionEl, "Select a card, then tap your side of the arena");
+  setText($("#deploy-hint"), "Select a card to deploy");
+}
+function cancelSelection() {
+  const announce = keyboardAiming;
+  cancelPointer();
+  selected = -1;
+  resetDeploymentHints();
+  if (announce) keyboardDeployStatusEl.textContent = "Deployment cancelled.";
+  updateBattleUI();
+}
 function selectCard(slot: number, keyboard = false) {
   if (
     !graphicsAvailable ||
@@ -3793,9 +3807,7 @@ function selectCard(slot: number, keyboard = false) {
   }
   if (selected >= 0) audio.play(handSounds.select, 0.2);
   if (selected < 0) {
-    $("#hand-caption").textContent =
-      "Select a card, then tap your side of the arena";
-    $("#deploy-hint").textContent = "Select a card to deploy";
+    resetDeploymentHints();
     arena.showPlacement(null, null);
   } else {
     const id = battle.players.blue.hand[selected];
@@ -3891,9 +3903,7 @@ function deploy(point: Point, touch = false) {
         : `${CARD_MAP[id].name} deployed.`;
     selected = -1;
     arena.showPlacement(null, null);
-    $("#hand-caption").textContent =
-      "Select a card, then tap your side of the arena";
-    $("#deploy-hint").textContent = "Select a card to deploy";
+    resetDeploymentHints();
     updateBattleUI();
   } else {
     hover = point;
@@ -8663,9 +8673,7 @@ try {
     network.setGameplayAvailable(false);
     cancelPointer();
     selected = -1;
-    $("#hand-caption").textContent =
-      "Select a card, then tap your side of the arena";
-    $("#deploy-hint").textContent = "Select a card to deploy";
+    resetDeploymentHints();
     accumulator = 0;
     audio.stopMusic();
     audio.stopEffects();
@@ -8748,6 +8756,10 @@ arena.host.addEventListener("pointerdown", (e) => {
   const p = arena.point(e.clientX, e.clientY);
   if (p) deploy(p, e.pointerType === "touch");
 });
+function dragTarget(e: PointerEvent) {
+  const point = arena.point(e.clientX, e.clientY, true);
+  return point && point.x >= 0 && point.x <= 18 && point.y >= 0 && point.y <= 32 ? point : null;
+}
 document.addEventListener("pointermove", (e) => {
   if (!pointerDown || e.pointerId !== activePointerId) return;
   if (
@@ -8775,17 +8787,16 @@ document.addEventListener("pointermove", (e) => {
     nativeCards.draw(dragCardEl);
   }
   if (!dragging) return;
-  const point = arena.point(e.clientX, e.clientY);
-  const onBoard = !!point && point.x >= 0 && point.x <= 18 && point.y >= 0 && point.y <= 32;
-  dragCardEl.classList.toggle("hidden", onBoard);
-  if (!onBoard) {
+  const point = dragTarget(e);
+  dragCardEl.classList.toggle("hidden", !!point);
+  if (!point) {
     dragCardEl.style.transform =
-      `translate(${e.clientX}px,${e.clientY - 45}px) translate(-50%,-50%)`;
+      `translate(clamp(42px,${e.clientX}px,100vw - 42px),clamp(47px,${e.clientY - 45}px,100dvh - 47px)) translate(-50%,-50%)`;
     // Clear the board preview once when returning to the hand. Further
     // movement over the tray only moves the floating card.
     if (!hover) return;
   }
-  hover = onBoard ? point : null;
+  hover = point;
   refreshPlacement();
 });
 document.addEventListener("pointerup", (e) => {
@@ -8796,19 +8807,9 @@ document.addEventListener("pointerup", (e) => {
   dragging = false;
   dragCardEl.classList.add("hidden");
   if (wasDragging) {
-    const rect = arena.host.getBoundingClientRect();
-    if (
-      e.clientX >= rect.left &&
-      e.clientX <= rect.right &&
-      e.clientY >= rect.top &&
-      e.clientY <= rect.bottom
-    ) {
-      const p = arena.point(e.clientX, e.clientY);
-      if (p) deploy(p, e.pointerType === "touch");
-    } else {
-      hover = null;
-      refreshPlacement();
-    }
+    const point = dragTarget(e);
+    if (point && selected === activeSlot) deploy(point, e.pointerType === "touch");
+    else cancelSelection();
   }
 });
 function cancelPointer() {
@@ -9190,9 +9191,8 @@ document.addEventListener("keydown", (e) => {
   }
   if (pointerDown) {
     if (e.key === "Escape") {
-      cancelPointer();
-      selected = -1;
-      updateBattleUI();
+      e.preventDefault();
+      cancelSelection();
     }
     return;
   }
@@ -9214,13 +9214,8 @@ document.addEventListener("keydown", (e) => {
       return;
     }
     if (selected >= 0) {
-      const fromKeyboard = keyboardAiming;
-      clearKeyboardAim();
-      if (fromKeyboard)
-        $("#keyboard-deployment-status").textContent = "Deployment cancelled.";
-      selected = -1;
-      arena.showPlacement(null, null);
-      updateBattleUI();
+      e.preventDefault();
+      cancelSelection();
       return;
     }
     togglePause();
