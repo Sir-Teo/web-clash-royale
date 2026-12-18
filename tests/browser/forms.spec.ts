@@ -84,7 +84,8 @@ test("a Hero fires from the match controls", async ({ page }) => {
   expect(hand).toContain("knight");
   const knight = page.locator('#hand [data-native-card="knight"]');
   await expect(knight).toHaveAttribute("data-cycle", "★");
-  expect(await knight.evaluate(el=>getComputedStyle(el,"::after").display)).toBe("block");
+  expect(await knight.evaluate(el => getComputedStyle(el, "::after").backgroundImage))
+    .toContain("hero-ability.webp");
   await expect(knight.locator('image[href$="portrait-hero-knight.webp"]')).toHaveCount(1);
   await knight.click();
   const point = await page.evaluate(() =>
@@ -106,7 +107,7 @@ test("a Hero fires from the match controls", async ({ page }) => {
 test("a one-cycle Evolution shows a single socket in the live hand", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("browser-royale.profile.v1", JSON.stringify({
-      version: 1, seenTutorial: true, sound: false, music: false, evolution: "giant",
+      version: 1, seenTutorial: true, sound: false, music: false, evolution: "giant", hero: "mini-pekka",
       inventory: {
         gems: 0, bank: 0, prestige: 0, claimed: [], copies: {}, levels: {},
         wild: {}, shards: { giant: 6 }, wins: {}, tower: {},
@@ -121,6 +122,10 @@ test("a one-cycle Evolution shows a single socket in the live hand", async ({ pa
   await expect(giant).toHaveAccessibleName(/Evolution 0\/1/);
   expect(await giant.evaluate(el => getComputedStyle(el, "::after").backgroundImage))
     .toContain("cycle-0-1.webp");
+  const next = page.locator(".next-card-picture");
+  await expect(next).toHaveAccessibleName(/, Hero$/);
+  expect(await next.evaluate(el => getComputedStyle(el, "::after").backgroundImage))
+    .toContain("hero-ability.webp");
 });
 
 test("collection level battles preserve the deck and expose saved levels", async ({

@@ -17,6 +17,7 @@ clips = {
     "trophy": "UI_icon_trophy",
     "crown": "icon_crowns",
     "gems": "icon_gems",
+    "hero-ability": "card_ability_type_hero",
     "evolution-top": "card_item_evolution_top",
     "cycle-0-1": "card_item_evolution_cycle",
     "cycle-0-2": "card_item_evolution_cycle",

@@ -71,6 +71,15 @@
     ],
     "sha256": "94952fc8e14513ca2fd6310dc935fb997758dc664d6e2166d66f7d98447598fa"
   },
+  "hero-ability": {
+    "library": "sc/ui.sc",
+    "clip": "card_ability_type_hero",
+    "sheets": [
+      3,
+      4
+    ],
+    "sha256": "58efe359cd25cd4bef347173bba5bfd9ee88890c40d83da6bacb5be8a9bd2e45"
+  },
   "evolution-top": {
     "library": "sc/ui.sc",
     "clip": "card_item_evolution_top",

@@ -159,3 +159,15 @@
   filter: saturate(0.25) brightness(0.65);
 }
 .next-card-picture[data-cycle]::after { inset: -14% 0 auto; height: 30%; }
+
+:is(.game-card.hand-card, .next-card-picture)[data-card-form="hero"]::after {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: -12% -8% auto auto;
+  width: 42%;
+  aspect-ratio: 1;
+  background: url("/assets/ui/lobby/hero-ability.webp") center / contain no-repeat;
+  pointer-events: none;
+  z-index: 3;
+}

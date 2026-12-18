@@ -4136,7 +4136,7 @@ body.in-replay {
   }
 }
 
-.game-card.hand-card:is([data-cycle="★"], [data-cycle^="Lv "])::after {
+.game-card.hand-card[data-cycle^="Lv "]::after {
   content: attr(data-cycle);
   position: absolute;
   display: block;
