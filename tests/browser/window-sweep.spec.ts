@@ -4,6 +4,8 @@ const cards = '[data-nav="cards"]';
 const detail = '[data-collection="goblin-demolisher"]';
 const windows = [
   ["#open-road"],
+  ...["#open-inventory","#open-lessons","#open-shop","#hero-picker","#evolution-picker","#tower-picker"]
+    .map(button=>["#open-road",button]),
   [".mode-select"],
   [".mode-select", "#choose-practice-opponent"],
   [".mode-select", "#choose-daily-practice"],
@@ -21,6 +23,7 @@ const windows = [
 test("lobby dialogs keep their controls reachable across phone, tablet and desktop sizes", async ({
   page,
 }) => {
+  test.setTimeout(90000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() =>
     localStorage.setItem(
@@ -78,10 +81,10 @@ test("lobby dialogs keep their controls reachable across phone, tablet and deskt
         if (panel.scrollWidth > panel.clientWidth + 1)
           errors.push("horizontal overflow");
         for (const button of panel.querySelectorAll<HTMLElement>(
-          ".close-modal, #card-search, [data-filter]",
+          ".close-modal, #card-search, [data-filter], #form-search, #upgrade-search, #opponent-tower, .road-details button",
         )) {
           const r = button.getBoundingClientRect();
-          if (Math.min(r.width, r.height) < 44)
+          if (r.width && r.height && Math.min(r.width, r.height) < 44)
             errors.push(button.outerHTML.slice(0, 80));
         }
         const rect = panel.getBoundingClientRect();

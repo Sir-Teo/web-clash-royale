@@ -982,6 +982,8 @@ body:not(.in-battle) .modal:has(> .chest-reward) {
   border-radius:50%;background:#ff5745;border:2px solid white;box-shadow:0 2px 1px #09182b;
 }
 .road-details p {margin:0}
+/* WebKit gives native selectors a 21px height despite min-height. */
+.road-details select {height:48px}
 .road-details button {min-height:44px;white-space:normal;line-height:1.3}
 .road-details .road-receipt {background:#104c48;border:1px solid #59dca9;border-radius:9px;padding:12px;color:white}
 .bag-balances,.road-pages {display:flex;flex-wrap:wrap;gap:8px}
