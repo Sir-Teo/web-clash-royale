@@ -1,6 +1,6 @@
 # APK comparison · 17.456.261206
 
-## Current status · rules 100
+## Current status · rules 103
 
 The sections under **Original audit** preserve the findings from rules 97. Use this update for the current build.
 
@@ -9,12 +9,15 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 | Base combat | All 124 base cards selectable. The ordered-pair audit completed 15,376 simulations without errors. Earthquake reduced the control Knight’s travel by half. All nine Champions could pay and trigger under Freeze. | The audit checks simulation stability. Target selection, hit frames, knockback, sight and collision outcomes still need synchronized Android comparisons. |
 | Special actions | Separate trigger and cast clocks, Monk reflection, Mighty Miner bomb, Goblinstein partner selection, Skeleton King summon timing, Snowball flight and Royal Delivery delay. | Miner fuse, Golden Knight chaining, Champion return order, deck limits and some spell interactions still need validation. |
 | Tower troops | Four choices for solo play. The loadout survives reloads and replays. Dagger Duchess reloads individual charges and Royal Chef cooks for friendly troops. | Chef uses an estimated 10% boost. The new choices use portraits on existing bases. Tower leveling, dedicated animations and opponent loadouts remain open. |
-| Evolutions | Cycle costs imported for 45 enabled entries. Eight have playable effects, listed below. Mirror and failed placements do not advance the cycle. | 37 effects, the conflicting Archer Queen entry and the 18 Hero definitions remain unresolved. The current forms use base animations and a purple indicator. |
-| Trophy Road | 56 automatic gold awards plus 161 claimable entries. Claims, choices, inventory, bank, mastery, prestige and upgrades persist. All 262 victory chest positions are tested. | Collection levels do not scale battle stats. XP, Training Camp progression, broader mastery, seasonal leagues, shop and live rewards remain open. Emote claims record ownership only. |
-| UI and art | Six package font files, compact chooser and chest dialog fixes, inventory, upgrade confirmation, tower and Evolution selection. | Native layouts, localized text, cosmetics, arena art and individual movement and sound for newer units remain incomplete. |
-| Modes | Local solo, practice, replays and private 1v1. Peers require protocol 48. | Draft, picks, event decks, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
+| Forms | All 45 enabled Evolution cycles have playable local effects. Mirror uses the two-cycle override. All 18 Hero spells have solo actions with package prices and clocks. Form choices and actions persist in replays. | The conflicting Archer Queen Evolution entry remains excluded. Summon substitutions, secondary hits, pushes and other special effects are approximations. Forms share base animations. |
+| Trophy Road | 56 automatic gold awards plus 161 claimable entries. Claims, choices, inventory, bank, mastery, prestige and upgrades persist. All 262 victory chest positions are tested. Three earned emotes have animation and audio in solo play. | Account XP, Training Camp, broader mastery, seasonal leagues, shop and live rewards remain open. |
+| Levels | Opt-in ranked solo levels use rarity power curves for primary health, shields, damage and spell effects. Replays store deck levels. | Tournament 11 remains the default. Opponents and towers use estimates. Some summons and secondary effects retain fixed stats. |
+| UI and art | Six package fonts, compact dialogs, searchable forms, 32 ladder icons, 100 animated character families and 138 selected cues for the 50 added cards. | Battles still use Goblin Stadium. Ronin, Minion Giant, Barbarian King, Goblin Cage, Goblin Drill, the broken cannon and Phoenix egg use fallback art. Native window layouts, localization, animation layers, scale and sound mixing need comparison. |
+| Modes | Local solo, practice, replays, private 1v1 (protocol 51), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
 
-### Supported Evolutions
+### Evolution examples
+
+The [Evolution tests](../tests/evolutions.test.ts) exercise activation across the full enabled list. These eight examples describe the initial forms.
 
 | Card | Base deployments before activation | Effect |
 |---|---:|---|
@@ -34,7 +37,7 @@ The solo slot, six-shard ranked gate and open practice access are browser rules.
 Run the importers with the pinned package and the asset dependencies described in [Assets](ASSETS.md).
 
 ```sh
-for part in progression interactions collection towers evolutions; do
+for part in progression interactions collection towers evolutions heroes drafts arenas units reactions unit-audio; do
   python3 "scripts/import-apk-$part.py" /path/to/game.xapk --check || exit 1
 done
 node scripts/audit-card-interactions.mjs
