@@ -1147,20 +1147,99 @@ body:not(.in-battle) .modal:has(> .chest-reward) {
 .mastery-list p {padding:6px 0;border-top:1px solid #ffffff38;overflow-wrap:anywhere}
 .mastery-list b {text-transform:capitalize}
 
-.collector-styles {
+.collector-styles, .style-preview { display: grid; gap: 10px; }
+.collector-item {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
-  gap: 6px;
-  margin: 10px 0;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  background: #10294e;
+  border-radius: 10px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
 }
+.collector-item small { display: block; margin-top: 4px; }
+.collector-item .secondary-button { padding: 6px; font-size: 13px; }
+.collector-item [aria-pressed="true"] { outline: 2px solid #ffdc62; }
+.style-thumb {
+  position: relative;
+  display: grid;
+  align-items: center;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid #6096c8;
+  border-radius: 7px;
+  background: #243966;
+  height: 52px;
+  width: 100%;
+}
+#collection-list .style-thumb { flex: 0 0 60px; }
+.style-thumb img, #collection-list .style-thumb img {
+  width: 100%;
+  height: 50px;
+  object-fit: cover;
+}
+.style-thumb.foreground img { object-position: 85%; }
+.style-thumb.skin img, #collection-list .style-thumb.skin img { object-fit: contain; }
+.style-thumb span {
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: white;
+  background: #1061af;
+  border: 1px solid white;
+  font-size: 12px;
+}
+.style-preview { text-align: center; padding-bottom: 12px; }
+.style-preview + .card-detail-footer {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.style-preview + .card-detail-footer button { min-height: 44px; padding: 6px; font-size: 14px; }
+.style-preview > strong { color: #ffdc7e; }
+.style-preview > img { width: min(100%, 260px); margin: auto; }
+.style-preview p { margin: 0; color: #bfdbef; }
 .collector-preview {
-  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
   aspect-ratio: 4;
-  background: #243966 center / contain no-repeat;
+  margin-top: 5px;
+  padding: 4px 28% 4px 5%;
+  background: #243966 center / 100% 100% no-repeat;
   border-radius: 8px;
+  text-shadow: 0 2px 2px #101632, 0 0 3px #101632;
 }
-.collector-styles [aria-pressed="true"] {
-  outline: 2px solid #ffdc62;
+.collector-preview[hidden] { display: none; }
+.collector-preview strong { max-width: 100%; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.collector-preview span { font-size: 13px; color: #ffdc7e; }
+.collector-preview svg { width: 18px; height: 18px; vertical-align: middle; }
+@media (max-width: 380px) {
+  .collector-item { grid-template-columns: 80px minmax(0, 1fr); }
+  .collector-item .style-thumb { grid-row: span 2; height: 100%; }
+  .collector-item .style-thumb img { position: absolute; height: 100%; }
+  .collector-item .style-thumb.foreground img { height: 60px; object-position: 88%; }
+}
+@media (min-width: 480px) and (max-height: 460px) {
+  .style-preview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 10px;
+    padding-bottom: 6px;
+    font-size: 13px;
+  }
+  .style-preview > :is(strong, p) { grid-column: 1 / -1; }
+  .style-preview > img {
+    grid-column: 1 / -1;
+    width: clamp(78px, 100dvh - 216px, 190px);
+  }
+  .style-preview .collector-preview { margin-top: 2px; }
 }
 .player-card.has-banner {
   width: 100%;

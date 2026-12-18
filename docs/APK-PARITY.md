@@ -51,6 +51,8 @@ Card portraits open a read-only comparison before claiming a Trophy Road reward.
 
 Under **Card upgrades**, the **Rewards** list covers all 349 collection milestones. It opens at the next unclaimed reward or the last range on a completed save. The web interface renders up to ten rows at a time. Browsing is independent of claim order. Only the next eligible milestone can be claimed.
 
+Collection cosmetics can be previewed before unlocking. Banner previews combine the candidate layer with the other equipped layer. The **True Collector** preview uses the package’s `high_res_towerskin` clip. Its combat model continues to use the separate King and Princess tower shells. Run `python scripts/import-apk-cosmetics.py /path/to/game.xapk --check` to verify the English titles, banner layers, preview and combat assets.
+
 ### Shop and upgrade windows
 
 The web shop shows two offers per row on compact phones and three on wider screens. Card portraits open a read-only inspection with stats, the projected copy count, the next upgrade requirement or the max-level Crystal conversion. Selecting a price expands the offer to show the resulting balance and both actions. Returning to the shop resumes the countdown and retains the quote unless the day or save changed. Rotating the screen keeps the focused quote visible. Unaffordable offers show the shortfall.

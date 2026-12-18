@@ -9,7 +9,7 @@ import {heroes, heroStats, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution, type Evolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
 import {masteryProgress, masteryText} from "./game/mastery";
-import {upgradeAvailable, towerChances, victoryCardInfo, type Inventory,type MasteryChange,type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopDay,shopOffers,collectionTrack,collectionScore,emptyInventory,cardCrystals,milestoneLabel,roadChest,milestones,upgradeInfo} from "./game/collection";
+import {upgradeAvailable, towerChances, victoryCardInfo, type Inventory,type CosmeticSlot,type MasteryChange,type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopDay,shopOffers,collectionTrack,collectionScore,emptyInventory,cardCrystals,milestoneLabel,roadChest,milestones,upgradeInfo} from "./game/collection";
 import {updateInventory,type InventoryAction} from "./game/profile";
 import {
   arenaAt,
@@ -1840,8 +1840,7 @@ function showTowers(receipt="",pending?:TowerTroop,backToBuilder?:()=>void){
     };
 }
 
-function bannerLayers() {
-  const equipped = profile.inventory?.equipped;
+function bannerLayers(equipped = profile.inventory?.equipped) {
   return [equipped?.foreground, equipped?.background]
     .filter(Boolean).map(id => `url("${import.meta.env.BASE_URL}assets/collection/${id}.webp")`).join(",");
 }
@@ -2001,6 +2000,59 @@ function confirmCardUpgrade(
   };
 }
 
+const cosmeticLabels = {
+  foreground: "Banner decoration",
+  background: "Banner background",
+  skin: "Tower skin",
+};
+
+function cosmeticThumb(id: string) {
+  const item = cosmetic(id)!;
+  const skin = item.slot === "skin";
+  return `<button class="style-thumb ${item.slot}" data-try-style="${id}" aria-haspopup="dialog"
+    aria-label="Preview ${esc(item.title)}">
+    ${roadRewardArt({ kind: skin ? "skin" : "banner" }, id)}
+    <span aria-hidden="true">i</span></button>`;
+}
+
+function showCosmeticPreview(button: HTMLElement, apply: (id: string, enabled: boolean) => void) {
+  const id = button.dataset.tryStyle!;
+  const item = cosmetic(id)!;
+  const slot = item.slot as CosmeticSlot;
+  const bag = profile.inventory ?? emptyInventory();
+  const equipped = bag.equipped ?? {};
+  const active = equipped[slot] === id;
+  const index = collectionTrack.findIndex(r => r.key === id);
+  const owned = index < (bag.collectionClaimed ?? 0);
+  const at = collectionTrack[index].at;
+  const remaining = at - collectionScore(bag);
+  const restore = returnToModal(button);
+  const banner = (layers: Inventory["equipped"], label: string) => `
+    <div class="style-sample"><small>${label}</small>
+    <div class="collector-preview" style="background-image:${esc(bannerLayers(layers) || "none")}">
+      <strong>${esc(profile.name)}</strong><span>${lobbyIcon("trophy")}${fmt(profile.trophies)}</span>
+    </div></div>`;
+  const state = active ? "Equipped" : owned ? "Owned" : remaining > 0
+    ? `${fmt(remaining)} more points to unlock` : "Claim in collection rewards";
+  modal(esc(item.title), `
+    <section class="style-preview">
+      <strong>${cosmeticLabels[slot]} · ${fmt(at)} pts</strong>
+      ${slot === "skin" ? roadRewardArt(collectionTrack[index], id) :
+        banner(equipped, "Current banner") +
+        banner({ ...equipped, [slot]: active ? undefined : id }, active ? "After removal" : "Preview")}
+      <p>${state}</p>
+    </section>
+    <div class="card-detail-footer">
+      <button class="secondary-button" id="style-back" data-dismiss-back>${icon("arrow-left")} Back</button>
+      ${owned ? `<button class="primary-button" id="style-apply">${active ? "Remove" : "Equip"}</button>` : ""}
+    </div>`, "style-preview");
+  $("#style-back").onclick = restore;
+  if (owned) $("#style-apply").onclick = () => {
+    restore();
+    apply(id, !active);
+  };
+}
+
 const collectionPageSize = 10;
 const collectionRanges = Array.from({ length: Math.ceil(collectionTrack.length / collectionPageSize) }, (_, page) => {
   const start = page * collectionPageSize;
@@ -2028,7 +2080,7 @@ function wireCollectionRewards(points: number, cursor: number, initialPage?: num
       const status = state === "claimed" ? "Claimed" : state === "ready" ? "Ready to claim"
         : state === "earned" ? "Claim earlier rewards first" : `${fmt(r.at - points)} more points`;
       return `<li data-collection-at="${r.at}" class="${state}">
-        ${roadRewardArt(r, r.key)}
+        ${cosmetic(r.key) ? cosmeticThumb(r.key) : roadRewardArt(r, r.key)}
         <div><strong>${esc(milestoneLabel(r))}</strong><small>${fmt(r.at)} pts · ${status}</small></div>
       </li>`;
     }).join("");
@@ -2109,11 +2161,17 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
  <ul id="collection-list" aria-live="polite"></ul>
  </details></div>
  ${cosmetics.length ? `<section class="collector-styles" aria-label="Collection cosmetics">
- <div class="collector-preview" aria-label="Banner preview"></div>
+ <strong>Collection cosmetics</strong>
+ <div class="collector-preview" id="equipped-banner" role="img" aria-label="Equipped banner"></div>
  ${cosmetics.map(r => {
-   const active = Object.values(bag.equipped ?? {}).includes(r.key);
-   return `<button class="secondary-button" data-cosmetic="${r.key}" aria-pressed="${active}">
-   ${esc(cosmetic(r.key)!.title)} · ${active ? "Remove" : "Equip"}</button>`;
+   const item = cosmetic(r.key)!;
+   const active = bag.equipped?.[item.slot as CosmeticSlot] === r.key;
+   return `<div class="collector-item">
+     ${cosmeticThumb(r.key)}
+     <div><strong>${esc(item.title)}</strong><small>${cosmeticLabels[item.slot as CosmeticSlot]}</small></div>
+     <button class="secondary-button" data-cosmetic="${r.key}" aria-pressed="${active}"
+       aria-label="${active ? "Remove" : "Equip"} ${esc(item.title)}">${active ? "Remove" : "Equip"}</button>
+   </div>`;
  }).join("")}</section>` : ""}
  <div class="road-actions">
  <button class="secondary-button" id="inventory-back">Trophy Road</button>
@@ -2152,17 +2210,42 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
   };
   const rewardView = wireCollectionRewards(points, cursor, rewardPage);
   const redraw = (message: string) => showInventory(message, search.input.value, opener, scope, expanded, rewardView());
-  if (cosmetics.length) {
-    $(".collector-preview").style.backgroundImage = bannerLayers();
-    for (const button of document.querySelectorAll<HTMLButtonElement>("[data-cosmetic]")) {
-      button.onclick = () => {
-        const id = button.dataset.cosmetic!;
-        const receipt = spend({ type:"cosmetic", id, enabled: button.getAttribute("aria-pressed") !== "true" });
-        redraw(receipt);
-        $(`[data-cosmetic="${id}"]`).focus();
-      };
+  const updateBanner = () => {
+    const preview = $("#equipped-banner");
+    const layers = bannerLayers();
+    preview.hidden = !layers;
+    preview.style.backgroundImage = layers;
+  };
+  if (cosmetics.length) updateBanner();
+  const changeStyle = (id: string, enabled: boolean) => {
+    const saved = readProfileUpdate(profile);
+    if (saved) {
+      Object.assign(profile, saved);
+      applyProfilePreferences();
+      refreshProfile();
+      redraw("Progress changed. Review your collection.");
+      return;
     }
-  }
+    const receipt = applyInventoryAction({ type: "cosmetic", id, enabled });
+    if (!receipt) return redraw(purchaseError());
+    // A style change leaves the 124 upgrade rows and their mastery disclosures intact.
+    for (const control of document.querySelectorAll<HTMLButtonElement>("[data-cosmetic]")) {
+      const key = control.dataset.cosmetic!;
+      const item = cosmetic(key)!;
+      const active = profile.inventory?.equipped?.[item.slot as CosmeticSlot] === key;
+      control.setAttribute("aria-pressed", String(active));
+      const action = active ? "Remove" : "Equip";
+      setText(control, action);
+      control.setAttribute("aria-label", action + " " + item.title);
+    }
+    updateBanner();
+    toast(receipt);
+  };
+  $("#inventory-info").onclick = event => {
+    const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-try-style], [data-cosmetic]") : null;
+    if (button?.dataset.tryStyle) showCosmeticPreview(button, changeStyle);
+    else if (button?.dataset.cosmetic) changeStyle(button.dataset.cosmetic, button.getAttribute("aria-pressed") !== "true");
+  };
   if (prize) $("#claim-collection").onclick = () => {
     const message = spend({ type: "collection", at: prize.at });
     redraw(message);
