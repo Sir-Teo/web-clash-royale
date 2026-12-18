@@ -598,6 +598,20 @@ function displayPreferences() {
   }
 }
 const startupDisplay = displayPreferences();
+const deviceKey = "browser-royale.device";
+function readDeviceSettings(): DeviceSettings {
+  const defaults = { highFrameRate: !matchMedia("(pointer: coarse)").matches, haptics: false };
+  try {
+    const saved = JSON.parse(localStorage.getItem(deviceKey) ?? "null");
+    return {
+      highFrameRate: typeof saved?.highFrameRate === "boolean" ? saved.highFrameRate : defaults.highFrameRate,
+      haptics: saved?.haptics === true,
+    };
+  } catch {
+    return defaults;
+  }
+}
+let device = readDeviceSettings();
 const nativeCards = new NativeCards(wakeFrame, startupDisplay.all);
 const updateHost = document.createElement("aside");
 updateHost.className = "offline-update";
@@ -2897,7 +2911,7 @@ function refreshPlacement() {
 function playDropError(unaffordable = false) {
   audio.play(unaffordable ? handSounds.unaffordable : handSounds.invalid, 0.2);
 }
-function deploy(point: Point) {
+function deploy(point: Point, touch = false) {
   if (
     !graphicsAvailable ||
     selected < 0 ||
@@ -2917,6 +2931,9 @@ function deploy(point: Point) {
       ? practiceRewind.play(selected, point.x, point.y)
       : battle.play("blue", selected, point.x, point.y);
   if (result.ok) {
+    if (touch && device.haptics) {
+      try { navigator.vibrate?.(12); } catch { /* Device policy can block vibration. */ }
+    }
     const fromKeyboard = keyboardAiming;
     clearKeyboardAim();
     if (multiplayer || fromKeyboard)
@@ -6367,7 +6384,7 @@ function showAudioSettings(levels: MixerLevels, apply: (levels: MixerLevels) => 
       </div>
       <p>Zero mutes a channel. Choose Save settings on the next screen to apply changes.</p>
     </div>
-    <div class="volume-actions">
+    <div class="settings-actions">
       <button id="volume-cancel" class="secondary-button" data-dismiss-back>Cancel</button>
       <button id="volume-done" class="primary-button">Done ${icon("check")}</button>
     </div>`,
@@ -6393,7 +6410,44 @@ function showAudioSettings(levels: MixerLevels, apply: (levels: MixerLevels) => 
   };
 }
 
+interface DeviceSettings {
+  highFrameRate: boolean;
+  haptics: boolean;
+}
+
+function showMoreSettings(settings: DeviceSettings, apply: (value: DeviceSettings) => void, back: () => void) {
+  const canVibrate = typeof navigator.vibrate === "function";
+  modal(
+    "More Settings",
+    `<div class="device-settings">
+      <label class="setting-row">
+        <span><span><b>High Frame Rate</b><small id="fps-note">Target 60 FPS instead of 30 in battle. Higher rates can use more battery.</small></span></span>
+        <span class="switch"><input id="high-frame-rate" type="checkbox" aria-label="High Frame Rate" aria-describedby="fps-note" ${settings.highFrameRate ? "checked" : ""}/><span></span></span>
+      </label>
+      <label class="setting-row">
+        <span><span><b>Haptic Feedback</b><small id="haptics-note">${canVibrate ? "Vibrate briefly when you play a card by touch." : "This feature is not supported on your device."}</small></span></span>
+        <span class="switch"><input id="haptic-feedback" type="checkbox" aria-label="Haptic Feedback" aria-describedby="haptics-note" ${canVibrate && settings.haptics ? "checked" : ""} ${canVibrate ? "" : "disabled"}/><span></span></span>
+      </label>
+      <p>Choose Save settings to apply changes on this device.</p>
+    </div>
+    <div class="settings-actions">
+      <button id="device-cancel" class="secondary-button" data-dismiss-back>Cancel</button>
+      <button id="device-done" class="primary-button">Done ${icon("check")}</button>
+    </div>`,
+    "more-settings",
+  );
+  $("#device-cancel").onclick = back;
+  $("#device-done").onclick = () => {
+    apply({
+      highFrameRate: $<HTMLInputElement>("#high-frame-rate").checked,
+      haptics: canVibrate ? $<HTMLInputElement>("#haptic-feedback").checked : settings.haptics,
+    });
+    back();
+  };
+}
+
 function showSettings(opener: HTMLElement) {
+  let deviceDraft = device;
   const recordedReplay = screen === "replay" ? replayRecord : null;
   const recordedName = replayRecordedName ?? profile.name;
   const original = {
@@ -6430,9 +6484,10 @@ function showSettings(opener: HTMLElement) {
         ${audioSetting("sound", "Sound effects", "SFX", "Sound effects")}
         ${audioSetting("music", "Battle music", "Music", "Battle soundtrack")}
       </div>
-      <button type="button" class="secondary-button" id="open-audio-settings" aria-haspopup="dialog">
-        Audio Settings ${icon("arrow-right")}
-      </button>
+      <div class="settings-actions">
+        <button type="button" class="secondary-button" id="open-audio-settings" aria-haspopup="dialog">Audio Settings</button>
+        <button type="button" class="secondary-button" id="open-more-settings" aria-haspopup="dialog">More Settings</button>
+      </div>
       <div class="fullscreen-setting">
         <div class="setting-row"><div>${icon("maximize")}<span><b>Fullscreen</b><small>Use the whole screen</small></span></div>
           <button type="button" class="icon-button" id="fullscreen" aria-label="Toggle fullscreen" aria-describedby="fullscreen-error">${icon("expand")}</button>
@@ -6470,6 +6525,8 @@ function showSettings(opener: HTMLElement) {
       syncFullscreenControl();
     };
   };
+  const more = $("#open-more-settings");
+  more.onclick = () => showMoreSettings(deviceDraft, draft => { deviceDraft = draft; }, returnToSettings(more));
   const mixer = $("#open-audio-settings");
   const checks = {
     sound: $<HTMLInputElement>("#sound-setting"),
@@ -6580,6 +6637,20 @@ function showSettings(opener: HTMLElement) {
         return;
       }
     }
+    let deviceSaved = true;
+    if (deviceDraft.highFrameRate !== device.highFrameRate || deviceDraft.haptics !== device.haptics) {
+      try {
+        localStorage.setItem(deviceKey, JSON.stringify(deviceDraft));
+      } catch {
+        deviceSaved = false;
+      }
+      if (deviceDraft.highFrameRate !== device.highFrameRate) {
+        arena.setHighFrameRate(deviceDraft.highFrameRate);
+        fpsFrames = 0;
+        lastFpsTime = performance.now();
+      }
+      device = deviceDraft;
+    }
     applySettingsDraft(
       profile,
       original,
@@ -6609,9 +6680,9 @@ function showSettings(opener: HTMLElement) {
     refreshProfile();
     closeModal();
     toast(
-      storageAvailable
-        ? "Settings saved."
-        : "Settings applied for this session. Browser storage is unavailable.",
+      !storageAvailable
+        ? "Settings applied for this session. Browser storage is unavailable."
+        : deviceSaved ? "Settings saved." : "Device preferences apply for this session only.",
     );
   };
   const fullscreen = $<HTMLButtonElement>("#fullscreen");
@@ -6775,6 +6846,7 @@ try {
     stream: !startupDisplay.all,
     antialias: startupDisplay.smooth,
   });
+  arena.setHighFrameRate(device.highFrameRate);
   arena.onFrameRequested = wakeFrame;
   arena.crownTarget = (team) => {
     const target =
@@ -6873,7 +6945,7 @@ arena.host.addEventListener("pointerdown", (e) => {
   if (screen !== "battle" || selected < 0 || paused || pointerDown) return;
   clearKeyboardAim();
   const p = arena.point(e.clientX, e.clientY);
-  if (p) deploy(p);
+  if (p) deploy(p, e.pointerType === "touch");
 });
 document.addEventListener("pointermove", (e) => {
   if (!pointerDown || e.pointerId !== activePointerId) return;
@@ -6931,7 +7003,7 @@ document.addEventListener("pointerup", (e) => {
       e.clientY <= rect.bottom
     ) {
       const p = arena.point(e.clientX, e.clientY);
-      if (p) deploy(p);
+      if (p) deploy(p, e.pointerType === "touch");
     } else {
       hover = null;
       refreshPlacement();

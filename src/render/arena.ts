@@ -1724,6 +1724,9 @@ export class Arena {
       this.requestFrame();
     }
   }
+  setHighFrameRate(enabled: boolean) {
+    this.quality.setHighFrameRate(enabled);
+  }
   get targetFps() {
     return this.quality.targetFps;
   }

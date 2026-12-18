@@ -188,3 +188,18 @@ describe("bounded phone atlas storage", () => {
     expect(texture.image).toBe(original);
   });
 });
+
+it("changes the battle target while keeping texture budgets and resetting old performance samples", () => {
+  const q = new RenderQuality(true, 3);
+  q.setHighFrameRate(true);
+  expect(q.targetFps).toBe(60);
+  expect(q.sample(42, true, 1)).toBe(1);
+  q.setHighFrameRate(false);
+  expect(q.targetFps).toBe(30);
+  expect(q.sample(23, true, 1)).toBe(1);
+  expect(q.sample(23, true, 1)).toBe(0.75);
+  q.setHighFrameRate(true);
+  expect(q.sample(24, true, 0.75)).toBe(0.65);
+  expect(q.textureLimit).toBe(1024);
+  expect(q.maximumRatio).toBe(1);
+});

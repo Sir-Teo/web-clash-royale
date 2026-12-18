@@ -23,7 +23,15 @@ export class FramePacer {
 
 /** Presentation budgets; simulation and authored animation clocks stay independent. */
 export class RenderQuality {
-  readonly targetFps: number;
+  private highFrameRate: boolean;
+  get targetFps() { return this.highFrameRate ? 60 : 30; }
+
+  setHighFrameRate(enabled: boolean) {
+    if (enabled === this.highFrameRate) return;
+    this.highFrameRate = enabled;
+    this.slow = this.fast = this.cooldown = 0;
+  }
+
   readonly maximumRatio: number;
   readonly minimumRatio: number;
   readonly textureLimit: number;
@@ -37,7 +45,7 @@ export class RenderQuality {
   ) {
     const ratio =
       Number.isFinite(deviceRatio) && deviceRatio > 0 ? deviceRatio : 1;
-    this.targetFps = mobile ? 30 : 60;
+    this.highFrameRate = !mobile;
     this.maximumRatio = Math.min(ratio, mobile ? 1 : 2);
     this.minimumRatio = Math.min(this.maximumRatio, mobile ? 0.65 : 0.625);
     this.textureLimit = mobile ? 1024 : Infinity;
