@@ -2063,9 +2063,11 @@ function updateAbilities() {
     button.classList.toggle("tower-in-range", towerInRange);
     const remaining = id === "boss-bandit" ? abilityCharges(id) - (actor?.abilityUses ?? unit.abilityUses ?? 0) : 0;
     const boost = id === "mini-pekka" ? battle.breakfastBoost(actor ?? unit) : 0;
-    if (boost || remaining) setAttribute(button, "data-charges", boost ? "+" + boost : String(remaining));
+    const seconds = actor?.banner ? Math.ceil(actor.bannerUntil! - battle.time) : 0;
+    if (seconds) setAttribute(button, "data-charges", seconds + "s");
+    else if (boost || remaining) setAttribute(button, "data-charges", boost ? "+" + boost : String(remaining));
     else button.removeAttribute("data-charges");
-    const hint = boost ? `, +${boost} ${boost === 1 ? "level" : "levels"}` : towerInRange ? ", Crown Tower in range" :
+    const hint = seconds ? `, ${seconds} seconds left` : boost ? `, +${boost} ${boost === 1 ? "level" : "levels"}` : towerInRange ? ", Crown Tower in range" :
       remaining ? `, ${remaining} ${remaining===1 ? "use" : "uses"} left` : "";
     setAttribute(button, "aria-label", button.title + hint);
     button.disabled = paused || !actor || battle.players.blue.elixir < definition.cost;
@@ -4181,7 +4183,7 @@ function showCard(
     const c = cardsForRules(version)[id];
     const details = resolveDetails(id, version);
     const abilityInfo = form === "hero" && isHero(id)
-      ? `<div class="ability-info"><strong>${abilityIcon(id)}${esc(heroes[id].name)}</strong><span>Hero · ${heroes[id].cost} elixir</span><p>${esc(heroes[id].description)}</p>${version >= HERO_COMBAT_RULES ? heroDetails(id).map(row => `<span class="hero-detail">${esc(row)}</span>`).join("") : ""}</div>`
+      ? `<div class="ability-info"><strong>${abilityIcon(id)}${esc(heroes[id].name)}</strong><span>Hero · ${heroes[id].cost} elixir</span><p>${esc(heroes[id].description)}</p>${version >= HERO_COMBAT_RULES ? heroDetails(id, version).map(row => `<span class="hero-detail">${esc(row)}</span>`).join("") : ""}</div>`
       : form === "evo" && isEvolution(id)
       ? `<div class="ability-info"><strong>Evolution</strong><span>${evo.cycles[id]} cycle${evo.cycles[id] === 1 ? "" : "s"}</span><p>${esc(evo.descriptions[id])}</p></div>`
       : isChampion(id)

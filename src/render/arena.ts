@@ -3102,7 +3102,9 @@ export class Arena {
       }
       v.art.renderOrder = 1;
     }
-    if (v.nativeHealth) {
+    if (v.nativeHealth && e.banner) {
+      v.nativeHealth.mesh.visible = false;
+    } else if (v.nativeHealth) {
       const nh = v.nativeHealth;
       if (
         nh.lastVisible === false &&

@@ -1,4 +1,18 @@
 {
+  "banner": {
+    "delays": [
+      0,
+      200
+    ],
+    "deploy": 1000,
+    "forward": 500,
+    "offsets": [
+      1000,
+      -1000
+    ],
+    "remove": 450,
+    "window": 5000
+  },
   "breakfast": {
     "boosts": [
       1,

@@ -68,7 +68,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -179,6 +179,8 @@ export interface Entity extends Point {
   heroAppearance?: "musketeer-turret" | "balloon-skydiver" | "dark-prince-dismounted" |
     "ice-wizard-snowman" | "tombstone-skeleton" | "goblins" | "magic-archer";
   bannerUntil?: number;
+  bannerGroup?: number;
+  banner?: { secondAt?: number };
   invincibleUntil?: number;
   frozenBy?: number;
   taunt?: number;
@@ -1515,7 +1517,7 @@ export class Battle {
     if (isHero(card)) return this.entities.find(e => e.hero === card && e.team === team &&
       e.hp > 0 && e.deploy <= 0 && !e.clone && !e.abilityUses &&
       (card !== "goblins" || e.bannerUntil !== undefined) &&
-      (e.stun <= 0 || e.freezeTick === this.tick));
+      (e.banner ? this.time < e.bannerUntil! : e.stun <= 0 || e.freezeTick === this.tick));
     return this.entities.find(e => {
       if (e.team !== team || e.card !== card || e.hp <= 0 || e.clone || e.deploy > 0 ||
           (e.abilityUses ?? 0) >= abilityCharges(card) || (e.abilityReady ?? 0) > this.time) return false;
@@ -1797,6 +1799,12 @@ export class Battle {
         break;
       }
       case "goblins":
+        if (a.banner) {
+          this.deployBrigade(a, 0);
+          a.banner.secondAt = now + heroStats.banner.delays[1]/1000;
+          a.bannerUntil = now + heroStats.banner.remove/1000;
+          break;
+        }
         for(let i=0;i<4;i++) summon(id,a.x+Math.cos(i*Math.PI/2),a.y+Math.sin(i*Math.PI/2)).heroAppearance="goblins";
         a.hp=0; this.markStepEntityDead(a);
         break;
@@ -1870,7 +1878,23 @@ export class Battle {
     this.emit("hit",a.team,a.x,a.y,id,0);
   }
 
+  private deployBrigade(flag: Entity, wave: number) {
+    const { offsets, forward, deploy } = heroStats.banner;
+    const x = flag.x + (flag.x > 9 ? -1 : 1) * offsets[wave]/1000;
+    const y = flag.y + (flag.team === "blue" ? -1 : 1) * forward/1000;
+    const troop = this.spawnChild(flag, "goblins", clamp(x,0.6,17.4), clamp(y,0.7,31.3), true, deploy/1000);
+    troop.heroAppearance = "goblins";
+  }
+
   private advanceHero(e: Entity) {
+    if (e.banner) {
+      // A payment inside the window protects both waves through cast recovery.
+      if (e.triggerTick !== undefined) return;
+      if (e.banner.secondAt !== undefined && this.time + 1e-8 >= e.banner.secondAt) {
+        this.deployBrigade(e, 1);
+        e.banner.secondAt = undefined;
+      }
+    }
     if (e.heroQueen !== undefined && e.heroQueen <= this.time) {
       this.spawnChild(e,"skeletons",e.x,e.y,true,0.2);
       e.heroQueen=this.time+1;
@@ -2194,7 +2218,10 @@ export class Battle {
         );
         this.mastery?.bind(deployed,played);
         if(this.levels) this.scaleBody(deployed,id);
-        if (team === "blue" && this.hero === played) deployed.hero=this.hero;
+        if (team === "blue" && this.hero === played) {
+          deployed.hero=this.hero;
+          if (played === "goblins" && this.rulesVersion >= BANNER_RULES) deployed.bannerGroup = squadId;
+        }
         if (evolved) {
           deployed.evolved = true;
           if(id==="minion-horde") deployed.veil=true;
@@ -2357,6 +2384,9 @@ export class Battle {
   }
   private markStepEntityDead(e: Entity) {
     this.stepHasDeaths = true;
+    this.excludeFromCombatIndex(e);
+  }
+  private excludeFromCombatIndex(e: Entity) {
     if (!this.stepActive) return;
     const entityIdx = this.indexedSlot(e.id);
     if (entityIdx < 0) return;
@@ -2534,8 +2564,8 @@ export class Battle {
       }
       if (!hasBuffed && (entity.rage || entity.slow || entity.heal || entity.poison))
         hasBuffed = true;
-      const alive = entity.hp > 0;
-      if (!alive) hasDeaths = true;
+      const alive = entity.hp > 0 && !entity.banner;
+      if (entity.hp <= 0) hasDeaths = true;
       const flags =
         (entity.air ? 1 : 0) | (kind === "tower" ? 2 : 0) | (alive ? 0 : 4);
       const ex = entity.x;
@@ -3561,7 +3591,7 @@ export class Battle {
     this.projectiles = this.projectiles.filter((p) => p.remaining > 0);
   }
   private validTarget(e: Entity, target: Entity) {
-    if (target.hp <= 0 || target.team === e.team || (target.invisibleUntil ?? 0) > this.time) return false;
+    if (target.banner || target.hp <= 0 || target.team === e.team || (target.invisibleUntil ?? 0) > this.time) return false;
     if ((!this.stepActive || this.stepHasBurrow) && this.isHidden(target))
       return false;
     if (e.card === "tower") return true;
@@ -4072,7 +4102,7 @@ export class Battle {
     }
   }
   private isHidden(e: Entity) {
-    return e.deploy <= 0 && e.burrow?.phase === "hidden";
+    return !!e.banner || (e.deploy <= 0 && e.burrow?.phase === "hidden");
   }
   private outsideEnemyBounds(e: Entity, isBlue: boolean, reach: number) {
     return e.y + reach < (isBlue ? this.redIndex.minY : this.blueIndex.minY) ||
@@ -6283,6 +6313,7 @@ export class Battle {
     resetMovement(e);
   }
   private displace(e: Entity, origin: Point, distance: number) {
+    if (e.banner) return;
     const dx = e.x - origin.x,
       dy = e.y - origin.y,
       length = Math.hypot(dx, dy);
@@ -6330,7 +6361,7 @@ export class Battle {
     const entities = this.entities;
     for (let i = 0; i < entities.length; i++) {
       const e = entities[i];
-      if (e.hp <= 0) continue;
+      if (e.hp <= 0 || e.banner) continue;
       if (e.kind === "troop") {
         if (e.deploy > 0) continue;
         if (e.jumpGoal) continue;
@@ -6566,7 +6597,7 @@ export class Battle {
     this.hurt(target,amount,decay,bypassHidden,bypassDash,source);
   }
   private hurt(e: Entity, amount: number, decay = false, bypassHidden = false, bypassDash = false, source?:Entity|Projectile|string) {
-    if (e.hp <= 0 || (!decay && ((!bypassHidden && this.isHidden(e)) || (!bypassDash && e.dash)))) return;
+    if (e.banner || e.hp <= 0 || (!decay && ((!bypassHidden && this.isHidden(e)) || (!bypassDash && e.dash)))) return;
     if (!decay && (e.invincibleUntil??0)>this.time) return;
     if(!decay && amount>0 && e.veil) {
       e.veil=undefined;
@@ -6644,10 +6675,17 @@ export class Battle {
         if (ally.runeSource === e.id) ally.runeSource = ally.runeHits = undefined;
     }
     if (e.hero==="goblins" && e.bannerUntil===undefined &&
-        !this.entities.some(other=>other.hero==="goblins" && other.hp>0 && other.bannerUntil===undefined)) {
+        !this.entities.some(other=>other.hero==="goblins" && other.hp>0 && other.bannerUntil===undefined &&
+          other.bannerGroup===e.bannerGroup)) {
       const banner=this.spawnChild(e,"goblins",e.x,e.y,false,0);
       banner.hero="goblins";
-      banner.bannerUntil=this.time+5;
+      if (this.rulesVersion >= BANNER_RULES) {
+        banner.banner = {};
+        banner.kind = "building";
+        banner.bannerUntil = this.time + heroStats.banner.window/1000;
+        // The flag remains visible, but is absent from combat queries even on its first tick.
+        this.excludeFromCombatIndex(banner);
+      } else banner.bannerUntil=this.time+5;
       banner.hp=banner.maxHp=1000;
     }
     if(e.witchId!==undefined) {

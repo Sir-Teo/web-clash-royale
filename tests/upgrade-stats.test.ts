@@ -2,7 +2,7 @@ import { it, expect } from "vitest";
 import { CARDS, STARTER_DECK } from "../src/game/cards";
 import { deckLevels } from "../src/game/battle-levels";
 import { Battle } from "../src/game/engine";
-import { upgradeStats } from "../src/ui/upgrade-stats";
+import { heroDetails, upgradeStats } from "../src/ui/upgrade-stats";
 import { stageCard } from "./fixtures/hand";
 import config from "../src/game/apk-collection.json" with { type: "json" };
 
@@ -29,4 +29,12 @@ it("matches the upgraded Knight body and shield at each collection level", () =>
     b["resolveHero"](knight,"knight");
     expect(rows.map(r=>r.after)).toEqual([knight.maxHp,knight.damage,knight.shield]);
   }
+});
+
+it("describes the two active banner waves and cooking quest only in matching replays", () => {
+  expect(heroDetails("goblins")).toContain("Reinforcements · 2 Goblins");
+  expect(heroDetails("goblins",111)).toEqual([]);
+  expect(heroDetails("mini-pekka")).toContain("Heal · 30% of missing health");
+  expect(heroDetails("mini-pekka",110)).toEqual([]);
+  expect(heroDetails("bowler",109)).toEqual([]);
 });

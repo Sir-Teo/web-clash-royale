@@ -76,6 +76,22 @@ def extract(pack):
         require((w,h) == (197,250), "Unexpected Hero card dimensions")
         files["public/assets/ui/cards/portrait-hero-"+key+".webp"] = face
         unit = read(path.replace("_spell.toml",".toml"))
+        if key == "goblins":
+            group = unit.split("[ACTION.GoblinHero_Ability_Activated_Group]")[1].split(".StatsTags]")[0]
+            waves = re.findall(r"Spawn_Second_Wave_(\d+)",group)
+            require(waves == ["0","1"] and "NO_DAMAGE,NO_CHECKCOLLISIONS,UNTARGETABLE" in unit,
+                    "Review Banner Brigade actions")
+            delays = json.loads(re.search(r"SubActionsDelay=(.+)",group)[1])
+            offsets = []
+            for wave in waves:
+                block = unit.split("[ACTION.GoblinHero_Spawn_Second_Wave_"+wave+"]")[1].split("[")[0]
+                require("UseDeploy=true" in block and "SpawnData='Goblin_dummy'" in block and
+                        "y - (-500 * team_y_direction(team_index))" in block, "Review Goblin deployment")
+                sign, x = re.search(r"XPositionExpression='x ([+-]) \((\d+) ",block).groups()
+                offsets.append(int(sign+x))
+            stats["banner"] = dict(window=int(re.search(r"Intervals=\[(\d+)\]",unit)[1]),
+                deploy=int(re.search(r"\[EXT.Goblin_dummy\][^[]+DeployTime=(\d+)",unit)[1]),
+                offsets=offsets, forward=500, delays=delays[1:-1], remove=delays[-1])
         if key == "mini-pekka":
             quest = re.search(r"\[ACTION.MiniPekkaHero_run_timer_continuous\](.*?)\n *\[ACTION",unit,re.S)[1]
             def field(name):
@@ -118,7 +134,7 @@ def extract(pack):
         heroes[key] = dict(name=texts[fields["TID"]], description=texts[fields["TID_INFO"]],
                            cost=int(fields["ManaCost"]), cast=int(fields["CastTime"]),
                            trigger=int(fields["TriggerDelay"]), charges=int(fields["MaxCharges"]))
-    expected = combat.keys() | {"siegeAttack","breakfast"}
+    expected = combat.keys() | {"siegeAttack","breakfast","banner"}
     require(stats.keys() == expected, "Missing Hero combat section: "+str(expected-stats.keys()))
     files["src/game/apk-hero-combat.json"] = json.dumps(stats, indent=2, sort_keys=True)+"\n"
     require(len(heroes)==18,"Hero spell count changed")

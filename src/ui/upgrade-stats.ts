@@ -1,3 +1,4 @@
+import { BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
 import { copyLevel } from "../game/mirror";
 import { levelAmount } from "../game/battle-levels";
 import { CARD_MAP, type CardId } from "../game/cards";
@@ -31,7 +32,17 @@ function heroAmounts(id: Hero): Values {
   return (heroValues[id] ?? []).map(([label, base]) => [label, Math.floor(base * 256 / 100)]);
 }
 
-export function heroDetails(id: Hero) {
+export function heroDetails(id: Hero, version: number = CURRENT_RULES) {
+  if (id === "bowler" && version < SIEGE_RULES) return [];
+  if (id === "goblins" && version >= BANNER_RULES) {
+    const { window, offsets, deploy } = stats.banner;
+    return [`Banner · ${window/1000} s`, `Reinforcements · ${offsets.length} Goblins`, `Deploy time · ${deploy/1000} s`];
+  }
+  if (id === "mini-pekka" && version >= BREAKFAST_RULES) {
+    const { boosts, interval, hit } = stats.breakfast;
+    return [`Levels · +${boosts.join(" / +")}`, `Cooking time · ${interval/1000} s per stage`,
+      `Progress per hit · ${hit/1000} s`, `Heal · ${stats.breakfastHeal.DefaultValue}% of missing health`];
+  }
   const clocks: Partial<Record<Hero, [string, number]>> = {
     knight: ["Taunt", stats.taunt.ValidDuration],
     musketeer: ["Turret lifetime", stats.turret.LifeTime],
