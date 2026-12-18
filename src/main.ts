@@ -246,6 +246,8 @@ import {
 import {
   decodeDeckCode,
   encodeDeckCode,
+  encodeArenaDeckLink,
+  encodeGameDeckLink,
   MAX_DECK_CODE_BYTES,
 } from "./game/deck-code";
 import type { DeckSelection } from "./game/match-decks";
@@ -3310,6 +3312,17 @@ function showBattleDeck(back: () => void) {
   if (select) select.onchange = () => inspect(select.value === "opponent" ? "opponent" : "yours");
 }
 
+function shareFormatHTML(field: string, label: string) {
+  return `<div class="deck-share-format">
+    <label class="field-label" for="${field}">${label}</label>
+    <select aria-label="Share format" id="deck-share-format">
+      <option value="code">Deck code</option>
+      <option value="arena">Browser Arena link</option>
+      <option value="game">Clash Royale link</option>
+    </select>
+  </div>`;
+}
+
 function showDeckCode(
   deck: readonly CardId[],
   title: string,
@@ -3320,10 +3333,10 @@ function showDeckCode(
   modal(
     `${esc(title)} code`,
     `<div class="deck-codes deck-share">
-      <p id="battle-code-note">Paste this code into Cards → Deck codes to preview or try the deck.</p>
+      <p id="battle-code-note">Share eight cards in order. Levels and loadouts stay local.</p>
       <div class="deck-code-copy">
-        <label class="field-label" for="battle-deck-code-value">Deck code</label>
-        <textarea class="name-input deck-code-text" id="battle-deck-code-value" readonly rows="4" spellcheck="false" aria-describedby="battle-code-note">${esc(encodeDeckCode(deck))}</textarea>
+        ${shareFormatHTML("battle-deck-code-value", "Deck code")}
+        <textarea class="name-input deck-code-text" id="battle-deck-code-value" readonly rows="4" spellcheck="false" aria-describedby="battle-code-note"></textarea>
         <p id="battle-code-status" role="status" aria-live="polite"></p>
       </div>
       <div class="deck-code-footer">
@@ -3339,6 +3352,7 @@ function showDeckCode(
     "#battle-deck-code-value",
     "#copy-battle-deck-code",
     "#battle-code-status",
+    deck,
   );
   $("#battle-code-back").onclick = onBack;
 }
@@ -4021,17 +4035,34 @@ function bindDeckCodeCopy(
   fieldSelector: string,
   buttonSelector: string,
   statusSelector: string,
+  deck: readonly CardId[],
+  state: { format?: string } = {},
 ) {
   const field = $<HTMLTextAreaElement>(fieldSelector);
   const copy = $<HTMLButtonElement>(buttonSelector);
   const status = $(statusSelector);
+  const format = $<HTMLSelectElement>("#deck-share-format");
+  format.value = state.format ?? "code";
+  const render = () => {
+    state.format = format.value;
+    field.value = format.value === "game" ? encodeGameDeckLink(deck)
+      : format.value === "arena" ? encodeArenaDeckLink(deck, location.href)
+      : encodeDeckCode(deck);
+    if (field.id === "battle-deck-code-value")
+      setText($("label[for=battle-deck-code-value]"), format.value === "code" ? "Deck code" : "Deck link");
+    field.scrollTop = 0;
+    field.setSelectionRange(0, 0);
+    copy.innerHTML = icon("copy") + (format.value === "code" ? " Copy deck code" : " Copy deck link");
+    setText(status, "");
+  };
+  format.onchange = render;
+  render();
   copy.onclick = async () => {
+    const value = field.value;
     const copied = await copyTextValue(field, copy);
-    if (!status.isConnected) return;
-    setText(
-      status,
-      copied ? "Deck code copied." : "Select and copy the code above.",
-    );
+    if (!status.isConnected || field.value !== value) return;
+    const type = format.value === "code" ? "code" : "link";
+    setText(status, copied ? `Deck ${type} copied.` : `Select and copy the ${type} above.`);
     if (document.activeElement === field || document.activeElement === copy)
       status.parentElement?.scrollIntoView({
         block: "nearest",
@@ -5788,12 +5819,32 @@ function showDeckCopy(back: () => void) {
 }
 
 interface DeckCodeView {
+  format?: string;
   code: string;
   slot: number;
   preview?: CardId[];
   undo?: DeckSelection;
   notice?: string;
 }
+function revealDeckPreview() {
+  $("#shared-deck-preview [data-code-card]").focus({ preventScroll: true });
+  $("#shared-deck-preview").scrollIntoView({ block: "start", inline: "nearest" });
+}
+function openDeckLink() {
+  if (screen !== "lobby" || modalKey || !location.hash.startsWith("#deck=")) return;
+  let preview: CardId[];
+  try {
+    preview = decodeDeckCode(location.origin + location.pathname + location.hash, location.href);
+  } catch {
+    toast("Couldn’t open this deck link. Check that it contains eight different supported cards.");
+    return;
+  }
+  // Consume the invitation once so a reload after adoption returns to the lobby.
+  history.replaceState(history.state, "", location.pathname + location.search);
+  showDeckCodes(() => showDeckBuilder(lobbyEditDeckButton), { code: encodeDeckCode(preview), preview });
+  revealDeckPreview();
+}
+
 function showDeckCodes(back: () => void, state: Partial<DeckCodeView> = {}) {
   if (screen !== "lobby") return;
   const view: DeckCodeView = { code: "", slot: profile.activeDeck, ...state };
@@ -5809,9 +5860,26 @@ function showDeckCodes(back: () => void, state: Partial<DeckCodeView> = {}) {
         $("#shared-deck-code")
       ).focus();
     });
+  const notice = view.notice ? `<div class="deck-code-notice" role="status"><span>${esc(view.notice)}</span>${view.undo ? '<button class="text-button" id="undo-code-deck">Undo deck change</button>' : ""}</div>` : "";
   modal(
     "Deck codes",
-    `<div class="deck-codes"><section class="deck-code-copy"><label class="field-label" for="current-deck-code">YOUR CURRENT DECK</label><textarea class="name-input deck-code-text" id="current-deck-code" readonly rows="3" spellcheck="false">${esc(encodeDeckCode(profile.deck))}</textarea><button class="secondary-button" id="copy-deck-code">Copy deck code</button><p id="deck-code-copy-status" role="status" aria-live="polite"></p></section><form id="deck-code-form"><label class="field-label" for="shared-deck-code">PASTE A SHARED DECK CODE</label><textarea class="name-input deck-code-text" id="shared-deck-code" rows="3" maxlength="${MAX_DECK_CODE_BYTES}" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="BRA-DECK-1:knight,…">${esc(view.code)}</textarea><button class="secondary-button" type="submit">Preview deck</button><p id="deck-code-error" class="deck-code-error" role="alert" hidden></p></form>${view.preview ? `<section id="shared-deck-preview" class="match-deck-panel"><div class="match-deck-heading"><h3>Shared deck</h3><span><i class="tiny-drop"></i> ${deckAverageCostLabel(view.preview)} average</span></div>${deckCompositionHTML(view.preview)}<div class="match-deck-grid">${view.preview.map((id) => cardHTML(id, `data-code-card="${id}"`)).join("")}</div><div class="code-practice">${practiceOptionsHTML()}<button class="secondary-button" id="practice-code-deck" aria-describedby="practice-code-note">${icon("target")} Practice against this deck</button><p id="practice-code-note">AI uses these shared cards against your active battle deck. No trophies or rewards.</p><button class="secondary-button" id="try-code-deck" aria-describedby="try-code-note">${icon("swords")} Try this deck in practice</button><p id="try-code-note">Choose a matchup with these shared cards as your deck. Your saved slots stay the same.</p></div><div class="match-copy-target"><label for="code-deck-slot">Destination battle deck</label><div class="match-deck-choice"><select id="code-deck-slot" aria-describedby="code-deck-note">${profile.decks.map((_, slot) => `<option value="${slot}" ${slot === view.slot ? "selected" : ""}>Battle deck ${slot + 1}${slot === profile.activeDeck ? " (active)" : ""}</option>`).join("")}</select>${icon("chevron-down")}</div><p id="code-deck-note">Replaces battle deck ${view.slot + 1} and selects it.</p></div><button class="primary-button" id="use-code-deck">Use this deck</button></section>` : ""}${view.notice ? `<div class="deck-code-notice" role="status"><span>${esc(view.notice)}</span>${view.undo ? '<button class="text-button" id="undo-code-deck">Undo deck change</button>' : ""}</div>` : ""}<div class="deck-code-footer"><button class="text-button" id="deck-code-back">Back to deck builder</button></div></div>`,
+    `<div class="deck-codes">
+      <section class="deck-code-copy">${shareFormatHTML("current-deck-code", "YOUR CURRENT DECK")}
+      <textarea class="name-input deck-code-text" id="current-deck-code" readonly rows="3" spellcheck="false"></textarea>
+      <button class="secondary-button" id="copy-deck-code">Copy deck code</button><p id="deck-code-copy-status" role="status" aria-live="polite"></p></section>
+      <form id="deck-code-form"><div><label class="field-label" for="shared-deck-code">PASTE A SHARED DECK CODE</label><p class="deck-link-hint">Browser Arena and Clash Royale links work here. Only the eight cards and their order are imported.</p></div>
+      <textarea class="name-input deck-code-text" id="shared-deck-code" rows="3" maxlength="${MAX_DECK_CODE_BYTES}" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Paste a deck code or link">${esc(view.code)}</textarea>
+      <button class="secondary-button" type="submit">Preview deck</button><p id="deck-code-error" class="deck-code-error" role="alert" hidden></p></form>
+      ${view.preview ? `<section id="shared-deck-preview" class="match-deck-panel"><div class="match-deck-heading"><h3>Shared deck</h3><span><i class="tiny-drop"></i> ${deckAverageCostLabel(view.preview)} average</span></div>${deckCompositionHTML(view.preview)}
+      <div class="match-deck-grid">${view.preview.map((id) => cardHTML(id, `data-code-card="${id}"`)).join("")}</div>
+      <div class="deck-adoption"><div class="match-copy-target"><label for="code-deck-slot">Destination battle deck</label><div class="match-deck-choice"><select id="code-deck-slot" aria-describedby="code-deck-note">${profile.decks.map((_, slot) => `<option value="${slot}" ${slot === view.slot ? "selected" : ""}>Battle deck ${slot + 1}${slot === profile.activeDeck ? " (active)" : ""}</option>`).join("")}</select>${icon("chevron-down")}</div><p id="code-deck-note">Replaces battle deck ${view.slot + 1} and selects it.</p></div>
+      <button class="primary-button" id="use-code-deck">Use this deck</button></div>
+      ${notice}
+      <div class="code-practice">${practiceOptionsHTML()}
+      <button class="secondary-button" id="practice-code-deck" aria-describedby="practice-code-note">${icon("target")} Practice against this deck</button><p id="practice-code-note">AI uses these shared cards against your active battle deck. No trophies or rewards.</p>
+      <button class="secondary-button" id="try-code-deck" aria-describedby="try-code-note">${icon("swords")} Try this deck in practice</button><p id="try-code-note">Choose a matchup with these shared cards as your deck. Your saved slots stay the same.</p></div></section>` : notice}
+      <div class="deck-code-footer">
+      <button class="text-button" id="deck-code-back">Back to deck builder</button></div></div>`,
     "deck-codes",
     true,
   );
@@ -5819,6 +5887,8 @@ function showDeckCodes(back: () => void, state: Partial<DeckCodeView> = {}) {
     "#current-deck-code",
     "#copy-deck-code",
     "#deck-code-copy-status",
+    profile.deck,
+    view,
   );
   const input = $<HTMLTextAreaElement>("#shared-deck-code");
   input.oninput = () => {
@@ -5831,13 +5901,17 @@ function showDeckCodes(back: () => void, state: Partial<DeckCodeView> = {}) {
       error.hidden = true;
     }
     const old = document.querySelector<HTMLElement>("#shared-deck-preview");
-    if (old) old.hidden = true;
+    if (old) {
+      const receipt = old.querySelector(".deck-code-notice");
+      if (receipt) old.after(receipt);
+      old.hidden = true;
+    }
   };
   $("#deck-code-form").onsubmit = (event) => {
     event.preventDefault();
     view.code = input.value;
     try {
-      view.preview = decodeDeckCode(view.code);
+      view.preview = decodeDeckCode(view.code, location.href);
     } catch (cause) {
       const error = $("#deck-code-error");
       error.textContent =
@@ -5851,11 +5925,7 @@ function showDeckCodes(back: () => void, state: Partial<DeckCodeView> = {}) {
       return;
     }
     showDeckCodes(back, view);
-    $("#shared-deck-preview [data-code-card]").focus({ preventScroll: true });
-    $("#shared-deck-preview").scrollIntoView({
-      block: "start",
-      inline: "nearest",
-    });
+    revealDeckPreview();
   };
   $("#deck-code-back").onclick = back;
   if (view.preview) {
@@ -5914,6 +5984,7 @@ function showDeckCodes(back: () => void, state: Partial<DeckCodeView> = {}) {
               button.dataset.codeCard as CardId,
               returnToModal(button),
               "Back to deck codes",
+              { afterRender: () => $("#card-back").setAttribute("data-dismiss-back", "") },
             )),
       );
   }
@@ -5931,6 +6002,10 @@ function showDeckCodes(back: () => void, state: Partial<DeckCodeView> = {}) {
           ? "Previous decks restored."
           : "Previous decks restored for this session. Browser storage is unavailable.",
       });
+      const receipt = $(".deck-code-notice");
+      receipt.tabIndex = -1;
+      receipt.focus({preventScroll:true});
+      receipt.scrollIntoView({block:"nearest"});
     };
   }
 }
@@ -8064,6 +8139,8 @@ window.addEventListener("storage", (event) => {
 lobby();
 initialized = true;
 if (peerDraft) showPeerMultiplayer();
+else openDeckLink();
+window.addEventListener("hashchange", openDeckLink);
 if (!storageAvailable)
   toast("Browser storage is unavailable. Progress lasts for this session.");
 let uiSyncBattle: Battle | null = null;

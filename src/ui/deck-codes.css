@@ -127,3 +127,81 @@
     line-height: 1.25;
   }
 }
+
+.deck-share-format {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 158px);
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.deck-share-format .field-label { margin: 0; }
+.deck-share-format select {
+  width: 100%;
+  min-height: 44px;
+  font: inherit;
+  font-size: 12px;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid #679ad4;
+  color: #eef7ff;
+  background: #122e53;
+}
+.deck-link-hint { margin-bottom: 8px; }
+.deck-codes .deck-code-text::placeholder { color: #a7c4e3; opacity: 1; }
+@media (max-height: 355px) and (max-width: 519px) {
+  .deck-share #battle-code-note { display: none; }
+  .deck-share .deck-code-text { height: 69px; min-height: 0; }
+  .deck-share { gap: 4px; }
+}
+
+.deck-codes:not(.deck-share) .deck-code-text { word-break: break-all; padding: 9px; }
+.deck-codes:not(.deck-share) :is(#copy-deck-code, #deck-code-form button) { width: 100%; }
+@media (min-width: 640px) {
+  .deck-codes:not(.deck-share) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 18px;
+  }
+  .deck-codes > :is(#shared-deck-preview, .deck-code-notice, .deck-code-footer) {
+    grid-column: 1 / -1;
+  }
+  .deck-codes > :is(.deck-code-copy, #deck-code-form) {
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    align-items: start;
+    align-content: start;
+  }
+  #deck-code-form .field-label { margin-bottom: 4px; }
+  .deck-codes:not(.deck-share) .deck-code-text { height: 118px; }
+  .deck-codes .deck-link-hint { line-height: 1.25; }
+}
+@media (max-height: 355px) {
+  .deck-codes:not(.deck-share) .deck-code-text {
+    height: 68px;
+    min-height: 0;
+    padding: 6px;
+    margin-bottom: 6px;
+    line-height: 1.2;
+  }
+}
+
+#shared-deck-preview { container: shared-preview / inline-size; }
+#shared-deck-preview .match-deck-heading { margin-bottom: 6px; }
+#shared-deck-preview .match-deck-grid { row-gap: 6px; }
+#shared-deck-preview .game-card { aspect-ratio: 142 / 177; }
+#shared-deck-preview .game-card:hover { transform: none; }
+.deck-adoption { margin-top: 12px; display: grid; gap: 8px; }
+.deck-adoption .match-copy-target { margin: 0; padding: 10px; }
+.deck-adoption button { padding-inline: 8px; }
+@container shared-preview (min-width: 410px) {
+  #shared-deck-preview .match-deck-grid .game-card {
+    flex-basis: calc((100% - 49px) / 8);
+    width: calc((100% - 49px) / 8);
+  }
+}
+@container shared-preview (min-width: 530px) {
+  .deck-adoption { grid-template-columns: minmax(0, 1fr) 156px; align-items: center; }
+  .deck-adoption .match-copy-target { grid-template-columns: auto minmax(0, 1fr); }
+}
