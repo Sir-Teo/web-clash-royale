@@ -1,0 +1,17 @@
+{
+  "magic_arrow_projectile_blue": {
+    "library": "sc/chr_magic_archer_dl.sc",
+    "layers": 1,
+    "sha256": "6572b2c7cedff533bca9134629990a7a181e2637a62e06d9c56edcde3dedf3e2"
+  },
+  "magic_arrow_projectile_red": {
+    "library": "sc/chr_magic_archer_dl.sc",
+    "layers": 1,
+    "sha256": "2802019aecfd6272ee95e8ab2744befa96992c279e70adb3f3a31528d8052732"
+  },
+  "vmc_magicarcher_hero_projectile_arrow": {
+    "library": "sc/chr_magic_archer_hero.sc",
+    "layers": 4,
+    "sha256": "1d7667342da3f2e71d0de158082b96802da8f037cb521a3624471d1987f378e7"
+  }
+}

@@ -41,12 +41,15 @@ const combatAudioManifest = JSON.parse(
 const assetManifest = JSON.parse(
   await readFile("public/assets/manifest.json", "utf8"),
 );
+const magicArrows = Object.keys(JSON.parse(await readFile("reference/client/apk-magic-arrows.json","utf8")));
 const expectedEffects = JSON.parse(
   await readFile("public/assets/effects/manifest.json", "utf8"),
-).clips;
+).clips + magicArrows.length;
 // Verify every lazy match asset, including replay-only models, without
 // constructing an entire roster of WebGL materials on the lobby screen.
 const offlineMatchArt = new Set();
+for (const clip of magicArrows)
+  offlineMatchArt.add(new URL(`assets/effects/${clip}.png`,gameUrl).href);
 for (const card of ["heal", "furnace", "three-musketeers"])
   offlineMatchArt.add(new URL(`assets/ui/cards/portrait-${card}.webp`, gameUrl).href);
 for (const dir of ["animations", "buildings"]) {

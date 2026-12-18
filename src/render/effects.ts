@@ -9,6 +9,24 @@ export interface EffectSprite {
   frame: number;
   source?: SpriteAsset;
 }
+// The three package exports are rasterized around their centers. Keep the
+// original effect sheet indexes intact for the other projectile families.
+export function addMagicArrows(data: SpriteData) {
+  let shape = Math.max(...Object.keys(data.shapes).map(Number));
+  for (const source of ["magic_arrow_projectile_blue","magic_arrow_projectile_red","vmc_magicarcher_hero_projectile_arrow"]) {
+    const sheet = data.textures.length;
+    data.textures.push({file:source+".png",width:512,height:512});
+    const radius = source.startsWith("vmc_") ? 30 : 23;
+    data.shapes[++shape] = [{
+      sheet, xy:[[-radius,-radius],[radius,-radius],[radius,radius],[-radius,radius]],
+      uv:[[0,0],[1,0],[1,1],[0,1]],
+    }];
+    const frame = data.frames.length;
+    data.frames.push([{shape, matrix:[1,0,0,1,...data.anchor], color:[0,0,0,255,255,255,255]}]);
+    data.clips[source] = {source, fps:1, frames:[frame]};
+  }
+}
+
 export class EffectLibrary {
   asset: SpriteAsset | null = null;
   readonly atlases: AtlasLoader;
@@ -23,6 +41,7 @@ export class EffectLibrary {
       );
       if (!response.ok) throw new Error("Missing native effects");
       const data: SpriteData = await response.json();
+      addMagicArrows(data);
       if (this.disposed) return;
       const textures: T.Texture[] = [];
       await loadLimited(

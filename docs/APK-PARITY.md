@@ -67,7 +67,7 @@ The solo slot, six-shard ranked gate and open practice access are browser rules.
 Run the importers with the pinned package and the asset dependencies described in [Assets](ASSETS.md).
 
 ```sh
-for part in battle progression training chests form-units interactions collection towers evolutions heroes hero-units ability-icons drafts arenas fields cosmetics units rigs reactions unit-audio; do
+for part in battle progression training chests form-units interactions collection towers evolutions heroes hero-units magic-arrows ability-icons drafts arenas fields cosmetics units rigs reactions unit-audio; do
   python3 "scripts/import-apk-$part.py" /path/to/game.xapk --check || exit 1
 done
 node scripts/audit-card-interactions.mjs

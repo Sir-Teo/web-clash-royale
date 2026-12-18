@@ -19,12 +19,12 @@ let cachedCamQx = NaN;
 let cachedCamQy = NaN;
 let cachedCamQz = NaN;
 let cachedCamQw = NaN;
-const ARROW_STYLES = new Set(["arrow", "arrows", "archers", "x-bow", "magic-archer"]);
+const ARROW_STYLES = new Set(["arrow", "arrows", "archers", "x-bow"]);
 const SMALL_CANNON_STYLES = new Set(["musketeer", "three-musketeers", "mega-minion", "minions", "minion-horde"]);
 const BOMB_STYLES = new Set(["bomber", "balloon"]);
 const CANNON_STYLES = new Set(["cannon", "cannonball", "royal-giant"]);
 const ARROW_SHADOW_STYLES = new Set([
-  ...SMALL_CANNON_STYLES, "archers", "baby-dragon", "bomber", "dart-goblin",
+  ...SMALL_CANNON_STYLES, "magic-archer", "archers", "baby-dragon", "bomber", "dart-goblin",
   "fire-spirits", "ice-spirit", "lava-hound", "lava-pup", "princess", "royal-giant",
   "spear-goblins", "cannon", "mortar", "bomb-tower", "x-bow",
 ]);
@@ -84,7 +84,9 @@ export function executionerFlightPoint(p: Projectile, seconds: number) {
   return new T.Vector3(p.x + ux * offset - 9,
     p.fromHeight ?? 3, p.y + uy * offset - 16);
 }
-export function projectileArt(p: Pick<Projectile, "style" | "team">) {
+export function projectileArt(p: Pick<Projectile, "style" | "team" | "heroArrow">) {
+  if (p.style === "magic-archer")
+    return p.heroArrow ? "vmc_magicarcher_hero_projectile_arrow" : "magic_arrow_projectile_" + p.team;
   const style = p.style;
   if (ARROW_STYLES.has(style))
     return p.team === "blue"
@@ -251,7 +253,10 @@ export function updateProjectile(
       continue;
     }
     sprite.mesh.quaternion.copy(cq);
-    if (name.includes("arrow_basic")) {
+    if (p.style === "magic-archer") {
+      // The normal arrow export points slightly below the horizontal.
+      sprite.mesh.rotateZ(angle + (p.heroArrow ? 0 : 0.064));
+    } else if (name.includes("arrow_basic")) {
       library.frame(sprite, 7);
       sprite.mesh.rotateZ(angle);
     } else if (name === "projectile_spear_360") {

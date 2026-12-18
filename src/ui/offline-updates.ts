@@ -49,7 +49,7 @@ export class OfflineUpdates {
     if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
     parent.insertAdjacentHTML(
       "beforeend",
-      `<section class="progress-backup"><h3>Offline play</h3><p>Save all decks, sounds and replays for offline use. Allow about 230 MB of storage. Keep this tab open until ready.</p><button type="button" class="secondary-button" id="offline-download" aria-live="polite"></button></section>`,
+      `<section class="progress-backup"><h3>Offline play</h3><p>Save all decks, sounds and replays for offline use. Allow about 240 MB of storage. Keep this tab open until ready.</p><button type="button" class="secondary-button" id="offline-download" aria-live="polite"></button></section>`,
     );
     parent.querySelector<HTMLButtonElement>("#offline-download")!.onclick =
       () => void this.register();

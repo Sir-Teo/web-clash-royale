@@ -5,7 +5,9 @@ import { readFileSync } from "node:fs";
 // its exact exports, source geometry and hashes.
 export const expectedEffects: number = JSON.parse(
   readFileSync("public/assets/effects/manifest.json", "utf8"),
-).clips;
+).clips + Object.keys(JSON.parse(
+  readFileSync("reference/client/apk-magic-arrows.json", "utf8"),
+)).length;
 
 import { CARDS } from "../../src/game/cards";
 export const expectedCards = CARDS.length;

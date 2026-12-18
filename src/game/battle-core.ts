@@ -382,6 +382,7 @@ export interface Projectile extends Point {
   evolved?: true;
   decoy?: true;
   arrowRadius?: number;
+  heroArrow?: true;
   muzzleTravel?: number;
   chainCount?: number;
   reflected?: true;
@@ -5489,6 +5490,7 @@ export class Battle {
         x,y, tx:x+ux*reach, ty:y+uy*reach, target:null, flight:{x,y},
         speed, duration, remaining:duration, elapsed:0, homing:false,
         damage, splash:0, arrowRadius:profile.ProjectileRadius/1000, muzzleTravel:launch,
+        ...(e.hero && {heroArrow:true as const}),
         fromHeight:height, toHeight:height, arc:0, air:true, stun:0, rollHits:[],
       });
     }
