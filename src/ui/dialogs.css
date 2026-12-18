@@ -658,13 +658,43 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   font-size: 13px;
   line-height: 1.35;
 }
-#card-upgrade:enabled {
-  background: linear-gradient(#65c746,#227731);
+#modal-root button[data-payment]:enabled {
+  min-height: 44px;
+  height: auto;
+  white-space: normal;
+  padding: 7px;
+  gap: 5px;
+}
+#modal-root button[data-payment="gold"] {
   color: white;
-  text-shadow: 0 1px 2px #163b1e;
+  background: #208332;
+  border: 0;
+  border-image: url("/assets/ui/lobby/upgrade-button.webp") 24 32 fill / 14px 18px;
+  box-shadow: none;
+  text-shadow: 0 2px 1px #16431d, 0 0 3px #12381b;
+}
+#modal-root button[data-payment="gems"] {
+  color: white;
+  background: linear-gradient(#2c91dd, #15509d);
+  text-shadow: 0 2px 1px #082957;
+}
+button[data-payment="gold"]::before, button[data-payment="gems"]::before {
+  content: "";
+  width: 19px;
+  height: 21px;
+  flex: none;
+  background: url("/assets/ui/lobby/gold.webp") center / contain no-repeat;
+}
+button[data-payment="gems"]::before { background-image: url("/assets/ui/lobby/gems.webp"); }
+.upgrade-list .upgrade-entry:has([data-payment="gold"]) { border-color: #61cf76; }
+.upgrade-list .upgrade-entry:has([data-payment="gems"], [data-payment="preview"]) progress {
+  accent-color: #54b8ff;
 }
 .upgrade-quote, .upgrade-comparison, .upgrade-payment { display: grid; gap: 8px; align-content: start; }
-.upgrade-quote .upgrade-card-heading img { border-radius: 6px; }
+.upgrade-entry > .offer-inspect img, .upgrade-quote .upgrade-card-heading img {
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px #091b31, 0 2px 3px #071427;
+}
 #modal-root .modal[data-view="confirm-upgrade"] { padding-bottom: 0; }
 .upgrade-decisions {
   position: sticky;
@@ -684,8 +714,14 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   .upgrade-quote li { padding-block: 4px; }
 }
 @media (min-width: 530px) and (max-height: 540px) {
-  .upgrade-quote { grid-template-columns: 1fr 1fr; column-gap: 12px; }
-  .upgrade-quote .upgrade-balance { padding: 6px; }
+  #modal-root .modal[data-view="confirm-upgrade"] { max-width: 640px; padding-inline: 12px; }
+  .upgrade-quote { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 10px; grid-template-rows: auto 1fr; }
+  .upgrade-payment { grid-area: 1 / 2 / 3; }
+  .upgrade-quote .upgrade-balance { padding: 5px 7px; }
+  .upgrade-quote .upgrade-resource { grid-template-columns: 18px minmax(0, 1fr) minmax(0, 2fr); gap: 4px; }
+  .upgrade-quote .upgrade-resource :is(img, .lobby-icon) { width: 17px; height: 19px; }
+  .upgrade-quote .upgrade-rewards { padding-top: 3px; margin-top: 3px; }
+  .upgrade-mode { font-size: 12px; color: #c7e4ff; }
 }
 #upgrade-price span { white-space: nowrap; }
 

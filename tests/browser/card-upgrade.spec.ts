@@ -28,12 +28,20 @@ test("inspect, cancel, upgrade and return to the same filtered collection", asyn
   await knight.click();
   const buy = page.locator("#card-upgrade");
   await expect(buy).toContainText("5 gold + 1 wild");
+  await expect(buy).toHaveAttribute("data-payment","gold");
+  await expect(buy).toHaveCSS("border-image-source", /upgrade-button.*webp/);
   const before = await saved(page);
   await buy.click();
   await expect(page.locator("#upgrade-price")).toHaveText("5 gold · 1 copy · 1 Common Wild Card");
   await expect(page.locator(".upgrade-balance")).toContainText("0 Common Wild Cards");
   for (const [width,height] of [[320,568],[568,320],[320,300]]) {
     await page.setViewportSize({width,height});
+    if (width === 568) {
+      const footer = await page.locator(".upgrade-decisions").evaluate(el => el.getBoundingClientRect().top);
+      for (const selector of [".upgrade-mode",".upgrade-rewards"]) {
+        expect(await page.locator(selector).evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(footer);
+      }
+    }
     for (const selector of [".upgrade-decisions strong","#confirm-upgrade","#cancel-upgrade"]) {
       await expect(page.locator(selector)).toBeInViewport({ratio:1});
     }
@@ -44,6 +52,7 @@ test("inspect, cancel, upgrade and return to the same filtered collection", asyn
   await buy.click();
   await page.locator("#confirm-upgrade").click();
   await expect(page.locator(".card-upgrade [role=status]")).toContainText("level 2 · 495 gold · 100 gems");
+  await expect(buy).toHaveAttribute("data-payment","gems");
   await expect(page.locator(".ranked-stats")).toContainText("759");
   await expect(page.locator(".detail-art")).toHaveAttribute("data-card-level","2");
   await page.locator("#card-back").click();
@@ -82,6 +91,7 @@ test("lobby upgrade quotes reject changed balances and keep tournament stats at 
   expect(await saved(page)).toEqual(latest);
   await expect(buy).toContainText("20 gold + 100 gems");
   await buy.click();
+  await expect(page.locator("#confirm-upgrade")).toHaveAttribute("data-payment","gems");
   await expect(page.locator(".upgrade-decisions")).toContainText("20 gold · 100 gems");
   await page.locator("#confirm-upgrade").click();
   await expect(page.locator(".card-upgrade")).toContainText("Collection Lv. 3");
@@ -168,6 +178,7 @@ test("unaffordable upgrades show the stat gain and exact shortfall without spend
   await page.locator('[data-nav="upgrades"]').click();
   await page.locator("#upgrade-search").fill("knight");
   const entry = page.locator('[data-buy="knight"]');
+  await expect(entry).toHaveAttribute("data-payment","preview");
   await expect(entry).toContainText("Preview");
   await entry.click();
   await expect(page.locator("#upgrade-price")).toHaveText("20 gold · 1 copy · 1 Common Wild Card · 50 gems");

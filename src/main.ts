@@ -2028,6 +2028,11 @@ function upgradePrice(u: ReturnType<typeof upgradeInfo>) {
     (u.gems ? " + " + fmt(u.gems) + " gems" : "");
 }
 
+function upgradePayment(u: ReturnType<typeof upgradeInfo>, gems: number) {
+  if (profile.gold < u.cost || gems < u.gems) return "preview";
+  return u.gems ? "gems" : "gold";
+}
+
 function bankAction(id = "mastery-bank") {
   const bank = profile.inventory?.bank ?? 0;
   if (!bank) return "";
@@ -2099,7 +2104,7 @@ function cardUpgradeHTML(id: CardId, receipt: string) {
     <div><strong>Collection Lv. ${u.level}</strong>
       ${u.required ? `<small>${fmt(u.owned)}/${fmt(u.required)} copies</small>
         <progress aria-label="Card copies" value="${Math.min(u.owned,u.required)}" max="${u.required}"></progress>` : ""}</div>
-    ${u.required ? `<button id="card-upgrade" class="secondary-button" aria-haspopup="dialog" ${missing.length ? "disabled" : ""}>
+    ${u.required ? `<button id="card-upgrade" data-payment="${upgradePayment(u, bag.gems)}" class="secondary-button" aria-haspopup="dialog" ${missing.length ? "disabled" : ""}>
       Upgrade · ${upgradePrice(u)}</button>` : "<strong>Max level</strong>"}
     ${missing.length ? `<small id="upgrade-needed">Still needed · ${missing.join(" and ")}</small>
       <button id="preview-upgrade" class="secondary-button" aria-haspopup="dialog" aria-describedby="upgrade-needed">Preview upgrade</button>` : ""}
@@ -2155,10 +2160,11 @@ function confirmCardUpgrade(
    ${balances.join("")}
    <div class="upgrade-rewards">${rewards.join(" · ")}</div>
  </div>
- <small>${profile.useLevels?"Applies in your next ranked battle.":"Tournament battles stay at level 11."}</small>
- </div></section><div class="upgrade-decisions"><strong id="upgrade-price">${materials.map(item => `<span>${item}</span>`).join(" · ")}</strong>
+ </div>
+ <small class="upgrade-mode">${profile.useLevels?"Applies in your next ranked battle.":"Tournament battles stay at level 11."}</small>
+ </section><div class="upgrade-decisions"><strong id="upgrade-price">${materials.map(item => `<span>${item}</span>`).join(" · ")}</strong>
  ${missing.length ? `<span class="upgrade-shortfall">Short by ${missing.join(" and ")}</span>` :
-   '<button class="primary-button" id="confirm-upgrade" aria-describedby="upgrade-price">Confirm upgrade</button>'}
+   `<button class="primary-button" id="confirm-upgrade" data-payment="${upgradePayment(u, bag.gems)}" aria-describedby="upgrade-price">Confirm upgrade</button>`}
  <button class="secondary-button" id="cancel-upgrade" data-dismiss-back>${missing.length ? "Back" : "Cancel"}</button></div>`,
     "confirm-upgrade",
     false,
@@ -2394,15 +2400,18 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
  </div>
  <div class="upgrade-list">${cards
    .map(
-     (c) => `<div class="upgrade-entry" data-upgrade="${c.id}">
+     (c) => {
+       const payment = upgradePayment(c, bag.gems);
+       return `<div class="upgrade-entry" data-upgrade="${c.id}">
  <button class="offer-inspect" data-inspect-upgrade="${c.id}" aria-label="Inspect ${esc(c.name)}" aria-haspopup="dialog">
  <img src="${formArt(c.id, CURRENT_RULES, equippedForm(profile,c.id))}" alt="" loading="lazy"><span aria-hidden="true">i</span></button>
  <div><strong>${esc(c.name)} · Lv. ${c.level}</strong>
  <small>${fmt(c.owned)}${c.required ? "/" + fmt(c.required) : ""} copies · ${bag.wins[c.id] ?? 0}/3 wins</small>
  ${c.required ? `<progress aria-label="Copies for ${esc(c.name)}" value="${Math.min(c.owned,c.required)}" max="${c.required}"></progress>` : ""}
  </div><details class="mastery-list"><summary>Card Mastery</summary></details>
- ${c.required ? `<button class="secondary-button" data-buy="${c.id}" aria-haspopup="dialog">${profile.gold < c.cost || bag.gems < c.gems ? "Preview" : "Upgrade"} · ${upgradePrice(c)}</button>` : "<b>Max level</b>"}
- </div>`,
+ ${c.required ? `<button class="secondary-button" data-buy="${c.id}" data-payment="${payment}" aria-haspopup="dialog">${payment === "preview" ? "Preview" : "Upgrade"} · ${upgradePrice(c)}</button>` : "<b>Max level</b>"}
+ </div>`;
+     },
    )
    .join("")}</div></section>`,
     "inventory",
