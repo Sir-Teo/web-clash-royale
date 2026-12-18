@@ -992,9 +992,22 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   accent-color: #87e153;
 }
 .received-sources { margin: 0; list-style: none; }
-.received-sources li {
+.received-sources button, button.reward-tower {
+  width: 100%;
+  text-align: left;
+  color: white;
+  border: 1px solid #4482bb;
+  border-radius: 8px;
+}
+.received-sources button svg, .reward-tower svg { width: 14px; color: #9fdcff; }
+.received-sources button:is(:hover,:focus-visible), .reward-tower:is(:hover,:focus-visible) { background: #245289; }
+.received-sources button {
+  background: #193d68;
+  padding: 6px;
+  font: inherit;
+  overflow-wrap: anywhere;
   display: grid;
-  grid-template-columns: 38px 1fr auto;
+  grid-template-columns: 38px minmax(0,1fr) auto 14px;
   align-items: center;
   gap: 8px;
 }

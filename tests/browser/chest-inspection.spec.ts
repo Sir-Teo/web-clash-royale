@@ -138,6 +138,40 @@ test("mixed receipts show both card and Crystal totals and itemize conversions",
   });
 });
 
+test("Crystal sources open collection stats and return through both receipt levels", async ({page}) => {
+  await open(page, true);
+  for (const sources of [["Musketeer", "Arrows"], ["Tower Princess"]]) {
+    const prior = await saved(page);
+    const crystals = page.locator('[data-reward-id="crystals"] button');
+    await crystals.click();
+    for (const name of sources) {
+      const row = page.locator(".received-sources button").filter({hasText:name});
+      const amount = await row.locator("b").innerText();
+      await row.click();
+      await expect(page.locator(".received-balance")).toContainText(amount+" Crystals");
+      if (name === "Tower Princess") {
+        await expect(page.locator(".received-stats")).toContainText("Max level");
+        await expect(page.locator(".received-stats")).not.toContainText("Level 17");
+      } else {
+        await expect(page.locator(".ranked-stats")).toContainText("Collection · Level 16");
+      }
+      await page.setViewportSize({width:568,height:300});
+      const back = page.getByRole("button", {name:"Back to Crystals"});
+      await expect(back).toBeInViewport({ratio:1});
+      if (name === "Arrows") await page.keyboard.press("Escape");
+      else await back.click();
+      await expect(row).toBeFocused();
+      await expect(row).toBeInViewport();
+      await page.setViewportSize({width:320,height:568});
+    }
+    await page.locator("#stack-back").click();
+    await expect(crystals).toBeFocused();
+    expect(await saved(page)).toEqual(prior);
+    await page.locator("#claim-done").click();
+    if (sources.length === 2) await page.locator('[data-chest="0"]').click();
+  }
+});
+
 test("five high-arena stacks, bank overflow and mixed totals fit together", async ({
   page,
 }) => {

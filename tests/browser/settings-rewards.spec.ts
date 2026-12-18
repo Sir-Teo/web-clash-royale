@@ -32,6 +32,14 @@ test("reward chances follow the saved cycle and arena without committing a Setti
     expect(await scroll.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     expect(await scroll.evaluate(el => el.scrollTop)).toBe(0);
     await page.screenshot({ path: test.info().outputPath(`rewards-${size.width}.png`), animations: "disabled" });
+    const chef = page.locator('[data-reward-tower="chef"]');
+    await chef.click();
+    await expect(page.locator(".received-balance")).toContainText("Arena 20 · 12.5%");
+    await expect(page.locator(".received-stats")).toContainText("Level 9");
+    await page.locator(".close-modal").click();
+    await expect(chef).toBeFocused();
+    await expect(chef).toBeInViewport();
+    await expect(page.locator("#reward-arena")).toHaveValue("20");
     await page.locator("#reward-arena").selectOption("1");
   }
   await page.keyboard.press("Escape");
