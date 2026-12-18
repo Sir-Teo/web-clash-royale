@@ -5737,7 +5737,7 @@ function chooseReplacement(id: CardId, opener: HTMLElement) {
     button.onclick = () => replaceDeckCard(id, Number(button.dataset.replaceSlot));
 }
 
-function replaceDeckCard(id: CardId, slot: number) {
+function replaceDeckCard(id: CardId, slot: number, keyboardCard?: HTMLElement) {
   if (!prepareDeckEdit()) return;
   if (profile.deck.includes(id)) {
     toast("That card is already in your deck.");
@@ -5758,7 +5758,10 @@ function replaceDeckCard(id: CardId, slot: number) {
   audio.play("button_click_02");
   editSlot = -1;
   renderDeckBuilder();
-  $(`[data-edit-slot="${slot}"]`).focus();
+  if (keyboardCard?.isConnected) {
+    keyboardCard.focus({ preventScroll: true });
+    keyboardCard.scrollIntoView({ block: "nearest" });
+  } else $(`[data-edit-slot="${slot}"]`).focus();
 }
 
 function renderCollection() {
@@ -5781,7 +5784,7 @@ function renderCollection() {
   if (!rows) {
     collectionRows.set(grid, (rows = new Map()));
     rememberCollectionProgress(grid);
-    grid.onclick = ({ target }) => {
+    grid.onclick = ({ target, detail }) => {
       if (!(target instanceof Element)) return;
       const e = target.closest<HTMLButtonElement>("[data-collection]");
       if (!e || !grid.contains(e)) return;
@@ -5808,7 +5811,7 @@ function renderCollection() {
         });
         return;
       }
-      replaceDeckCard(id, editSlot);
+      replaceDeckCard(id, editSlot, detail === 0 ? e : undefined);
     };
   }
   const matches = collectionMatches(collectionFilters);
