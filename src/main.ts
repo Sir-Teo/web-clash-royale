@@ -3,7 +3,7 @@ import {Draft,formats,type Format} from "./game/draft";
 import { HERO_COMBAT_RULES } from "./game/match-pacing";
 import { playChestOpening } from "./ui/chest-opening";
 import { collectionStats, upgradeStats, heroDetails } from "./ui/upgrade-stats";
-import {deckLevels} from "./game/battle-levels";
+import {deckLevels, levelAmount} from "./game/battle-levels";
 import {heroes, heroStats, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution, type Evolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
@@ -1217,25 +1217,31 @@ function showTowers(receipt="",pending?:TowerTroop){
   const descriptions={
     princess:"Fast, consistent arrows.",
     cannoneer:"Powerful cannonballs with a long reload.",
-    duchess:"Eight daggers. Reloads one every 0.9 seconds.",
+    duchess:`${towers.duchess.charges} daggers. Reloads one every ${towers.duchess.recharge} seconds.`,
     chef:"Cooks pancakes to strengthen healthy friendly troops.",
   };
   const selected=profile.towerTroop??"princess";
   modal("Tower troops", `<section class="road-details">
     <p>Choose both side towers for solo battles. Daily practice, drafts and friendlies use Tower Princess.</p>
-    <p>Stats shown at level 11. Upgrades apply to your ranked collection battles.</p>
-    <div class="bag-balances"><b>${fmt(profile.gold)} gold</b></div>
+    <p>${profile.useLevels ? "Ranked battles use your collection levels." : "Ranked battles currently use tournament level 11."}</p>
+    <div class="bag-balances"><b>${fmt(profile.gold)} gold</b>${crystalBalance(bag.crystals)}</div>
     ${receipt?`<p class="road-receipt" role="status">${esc(receipt)}</p>`:""}
     <label>Opponent towers
       <select class="name-input" id="opponent-tower">${(Object.keys(towers) as TowerTroop[]).map(id=>`<option value="${id}" ${opponent===id?"selected":""}>${towers[id].name}</option>`).join("")}</select>
     </label>
     ${(Object.keys(towers) as TowerTroop[]).map(id=>{
       const t=towers[id],u=towerUpgradeInfo(bag,id);
-      return `<div class="upgrade-entry">
+      const stats=(level:number)=>`${fmt(levelAmount("tower",level,t.hp))} HP · ${fmt(levelAmount("tower",level,t.damage))} damage`;
+      return `<div class="upgrade-entry" data-tower-stats="${id}">
         <img alt="" src="${import.meta.env.BASE_URL}assets/ui/cards/portrait-tower-${id}.webp">
-        <div><strong>${t.name}</strong><small>${fmt(t.hp)} HP · ${t.damage} damage · ${t.interval}s</small>
+        <div><strong>${t.name}</strong>
+        <small>Collection Lv. ${u.level} · ${stats(u.level)}</small>
+        ${pending===id && u.required ? `<small><strong>Lv. ${u.level+1} · ${stats(u.level+1)}</strong></small>
+          <small>After upgrade · ${fmt(profile.gold-u.cost)} gold · ${fmt(u.crystals ? 0 : u.owned-u.required)} copies</small>` : ""}
+        <small>Tournament Lv. 11 · ${stats(11)}</small>
+        <small>${t.range} tiles · ${t.interval}s per hit</small>
         <small>${descriptions[id]}</small>
-        <small>Level ${u.level} · ${u.required?fmt(u.owned)+"/"+fmt(u.required)+" copies":"Max level"}</small>
+        <small>${u.required?fmt(u.owned)+"/"+fmt(u.required)+" copies":"Max level"}</small>
         ${u.crystals ? `<small>Extra copies convert to ${fmt(u.crystals)} Crystals.</small>` : ""}</div>
         ${u.required?`<button class="secondary-button" data-tower-upgrade="${id}" ${u.owned<u.required||profile.gold<u.cost?"disabled":""}>${pending===id?"Confirm":"Upgrade"} · ${fmt(u.cost)} gold</button>`:""}
         <button class="${id===selected?"secondary-button":"primary-button"}" data-tower="${id}" ${id===selected?"disabled":""}>${id===selected?"Equipped":"Equip "+t.name}</button></div>`
@@ -1247,7 +1253,13 @@ function showTowers(receipt="",pending?:TowerTroop){
   for(const button of document.querySelectorAll<HTMLButtonElement>("[data-tower-upgrade]")){
     const id=button.dataset.towerUpgrade as TowerTroop;
     const level=towerUpgradeInfo(bag,id).level;
-    button.onclick=()=>pending===id?showTowers(spend({type:"towerUpgrade",id,level})):showTowers("",id);
+    button.onclick=()=>{
+      if (pending===id) showTowers(spend({type:"towerUpgrade",id,level}));
+      else showTowers("",id);
+      const row = $(`[data-tower-stats="${id}"]`);
+      row.scrollIntoView({block:"nearest"});
+      row.querySelector<HTMLButtonElement>("button:enabled")?.focus({preventScroll:true});
+    };
   }
   $("#tower-back").onclick=()=>showRoad();
   for(const button of document.querySelectorAll<HTMLButtonElement>("[data-tower]"))

@@ -304,14 +304,20 @@ test("tower copies upgrade the player independently of the selected opponent", a
   await open();
   await page.locator("#opponent-tower").selectOption("chef");
   const button = page.locator('[data-tower-upgrade="princess"]');
+  const row = page.locator('[data-tower-stats="princess"]');
+  await expect(row).toContainText("Collection Lv. 1 · 1,192 HP · 43 damage");
+  await expect(row).toContainText("Tournament Lv. 11 · 3,052 HP · 109 damage");
   await button.click();
   await expect(button).toContainText("Confirm");
+  await expect(row).toContainText("Lv. 2 · 1,311 HP · 47 damage");
+  await expect(row).toContainText("After upgrade · 495 gold · 0 copies");
   await button.click();
   await expect(button).toBeDisabled();
   await page.reload();
   await open();
   await expect(page.locator("#opponent-tower")).toHaveValue("chef");
-  await expect(button.locator("..")).toContainText("Level 2");
+  await expect(row).toContainText("Collection Lv. 2 · 1,311 HP · 47 damage");
+  await expect(row).toContainText("0/4 copies");
 });
 
 test("collection claims clear the lobby indicator and preserve mastery details on compact phones", async ({
