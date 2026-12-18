@@ -51,7 +51,7 @@ export function isActiveDeck(
 export function recordedCard(replay: RecordEntry["replay"], side: "yours" | "viewed" | "opponent", id: CardId) {
   const blue = (side !== "opponent") === (replay.perspective !== "red");
   const levels = replay.levels;
-  const level = !levels ? undefined : blue ? levels[id] :
+  const level = replay.lesson && !blue ? 1 : !levels ? undefined : blue ? levels[id] :
     Math.round(replay.deck.reduce((sum, card) => sum + levels[card]!, 0) / replay.deck.length);
   const form = !blue ? "" : replay.hero === id ? "hero" : replay.evolution === id ? "evo" : "";
   return { version: replay.version, level, form } as const;
@@ -64,8 +64,8 @@ export function recordedTower(game: TowerSetup, side: "yours" | "viewed" | "oppo
   const blue = (side !== "opponent") === (game.perspective !== "red");
   const id = (blue ? game.towerTroop : game.opponentTower) ?? "princess";
   const levels = game.levels;
-  if (!levels) return { id, level: 11 };
   if (game.lesson) return { id, level: 1 };
+  if (!levels) return { id, level: 11 };
   const average = Math.round(game.deck.reduce((sum, card) => sum + levels[card]!, 0) / game.deck.length);
   return { id, level: blue ? game.towerLevel ?? average : average };
 }

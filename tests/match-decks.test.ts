@@ -1,3 +1,4 @@
+import { lessonOptions } from "../src/game/training";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Battle } from "../src/game/engine";
 import { PRESETS, STARTER_DECK } from "../src/game/cards";
@@ -18,6 +19,17 @@ it("inspects the recorded owner's level and form from either replay perspective"
   expect(recordedCard(guest,"viewed","knight")).toMatchObject({level:2,form:""});
   expect(recordedCard(guest,"opponent","knight")).toMatchObject({level:9,form:"hero"});
   expect(recordedCard(record().replay,"yours","knight").level).toBeUndefined();
+});
+
+it("shows Training Camp wave levels even when the player has upgrades", () => {
+  const battle = new Battle(lessonOptions(1, { knight: 8 }));
+  const replay = battle.exportReplay();
+  const enemy = replay.enemyDeck[0];
+  expect(battle.battleLevel("blue", "knight")).toBeGreaterThan(1);
+  expect(recordedCard(replay, "viewed", "knight").level).toBe(battle.battleLevel("blue", "knight"));
+  expect(recordedCard(replay, "opponent", enemy).level).toBe(battle.battleLevel("red", enemy));
+  expect(recordedCard({...replay, perspective: "red"}, "viewed", enemy).level).toBe(1);
+  expect(recordedTower(replay, "viewed").level).toBe(battle.battleLevel("blue", "tower"));
 });
 
 it("shows the actual side tower and level when changing replay perspective", () => {
