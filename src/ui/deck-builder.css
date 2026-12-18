@@ -332,8 +332,8 @@ body:not(.in-battle) .modal[data-view="deck"] {
   display: block;
   margin-top: 4px;
   border: 1px solid #4479a9;
-  border-radius: 5px;
-  background: linear-gradient(to right, var(--fill) var(--copies), #0b203c var(--copies));
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--fill) var(--copies), #0b203c var(--copies)) padding-box;
   color: #e8f6ff;
   font-size: clamp(10px, 2.6vw, 12px);
   font-variant-numeric: tabular-nums;
