@@ -8,7 +8,7 @@ import {heroes, heroStats, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution, type Evolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
 import {objectives,objectiveName} from "./game/mastery";
-import {type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopDay,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,milestones,upgradeInfo} from "./game/collection";
+import {type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopDay,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,roadChest,milestones,upgradeInfo} from "./game/collection";
 import {updateInventory,type InventoryAction} from "./game/profile";
 import {
   arenaAt,
@@ -68,7 +68,7 @@ import "./ui/lobby.css";
 import "./ui/ending.css";
 import { crownSound, handSounds } from "./game/apk-audio";
 import { NativeEnding } from "./ui/ending";
-import { NativeEmotes } from "./ui/emotes";
+import { NativeEmotes, rewardEmotePreview } from "./ui/emotes";
 import { isEmote } from "./game/emotes";
 import { endResult } from "./ui/ending-data";
 import { network, signalLink } from "./network/session";
@@ -1014,39 +1014,58 @@ function showLessons(receipt = "", fromPractice = false) {
   }
 }
 
-function showRoad(receipt = "", offset = 0) {
+type RoadReward = (typeof milestones)[number];
+const roadEntries = [
+  ...milestones.map(reward => ({ at: reward.at, reward })),
+  ...road.map(({ trophies, gold }) => ({ at: trophies, gold })),
+].sort((a, b) => a.at - b.at);
+const arenaRewards = arenas.map(arena =>
+  roadEntries.filter(r => r.at >= arena.floor && r.at < arena.upper),
+);
+
+function roadRewardArt(reward: RoadReward, key: string) {
+  if (reward.kind === "gems") return lobbyIcon("gems");
+  if (reward.kind === "card" || reward.kind === "shards")
+    return `<img src="${cardArt(key as CardId)}" alt="">`;
+  if (reward.kind === "wild") return `<img src="${wildArt(key)}" alt="">`;
+  if (reward.kind === "emote") return `<span class="road-emote" aria-hidden="true" style="${esc(rewardEmotePreview(key))}"></span>`;
+  const chest = roadChest(key);
+  if (chest) return `<img src="${import.meta.env.BASE_URL}assets/chests/road-${chest.art}.webp" alt="">`;
+  return icon("crown");
+}
+
+function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, claimedAt?: number) {
   if (screen !== "lobby") return;
   const arena = arenaAt(profile.trophies);
   const next = arenas[arena.number];
   const peak = Math.max(profile.trophies, profile.best);
   const bag = profile.inventory ?? emptyInventory();
-  const pending = milestones.filter(
-    (r) => r.at <= peak && !bag.claimed.includes(r.at),
-  );
-  const upcoming = [
-    ...milestones
-      .filter((r) => r.at > peak)
-      .map((r) => ({
-        at: r.at,
-        label:
-          milestoneLabel(r) + (r.alt ? " or " + milestoneLabel(r, r.alt) : ""),
-      })),
-    ...road
-      .filter((r) => r.trophies > peak)
-      .map((r) => ({ at: r.trophies, label: "+" + fmt(r.gold) + " gold" })),
-  ].sort((a, b) => a.at - b.at);
+  const claimed = new Set(bag.claimed);
+  const pending = milestones.filter(r => r.at <= peak && !claimed.has(r.at));
+  const ready = new Map<number, number>();
+  for (const r of pending) {
+    const number = arenaAt(r.at).number;
+    ready.set(number, (ready.get(number) ?? 0) + 1);
+  }
   const cursor =
     profile.chestCursor ?? (profile.rankedWins ?? profile.wins) % cycleLength;
   const nextChest = chestName({ index: cursor, arena: arena.number, roll: 0 });
   modal(
     "Trophy Road",
     `<section class="road-details">
-    <h3>Arena ${arena.number} · ${esc(arena.name)}</h3>
-    <p>${fmt(profile.trophies)} trophies · Best ${fmt(peak)}</p>
-    <progress aria-label="Arena progress" max="${arena.upper - arena.floor}" value="${Math.min(arena.upper, profile.trophies) - arena.floor}"></progress>
-    <p>${next ? `${esc(next.name)} unlocks at ${fmt(next.floor)} trophies.` : `Trophy limit · ${fmt(trophyCap)}`} Ranked losses stop at ${fmt(arena.demotion)} trophies.</p>
-    <div class="bag-balances"><b>${icon("coins")} ${fmt(profile.gold)} gold</b><b>${fmt(bag.gems)} gems</b></div>
-    ${receipt ? `<p class="road-receipt" role="status">${esc(receipt)}</p>` : ""}
+    <div class="road-overview">
+      <img src="${import.meta.env.BASE_URL}assets/ladder/arena${arena.number}.png" alt="">
+      <div><h3>Arena ${arena.number} · ${esc(arena.name)}</h3>
+      <strong>${icon("trophy")} ${fmt(profile.trophies)} · Best ${fmt(peak)}</strong>
+      <progress aria-label="Arena progress" max="${arena.upper - arena.floor}" value="${Math.min(arena.upper, profile.trophies) - arena.floor}"></progress></div>
+      <small>${next ? `${esc(next.name)} unlocks at ${fmt(next.floor)} trophies.` : `Trophy limit · ${fmt(trophyCap)}.`} Ranked losses stop at ${fmt(arena.demotion)} trophies.</small>
+    </div>
+    <div class="bag-balances"><b>${lobbyIcon("gold")} ${fmt(profile.gold)} gold</b><b>${lobbyIcon("gems")} ${fmt(bag.gems)} gems</b></div>
+    ${receipt && !claimedAt ? `<p class="road-receipt" role="status">${esc(receipt)}</p>` : ""}
+    <div class="road-actions road-jumps">
+      <button class="secondary-button" id="road-current">Arena rewards</button>
+      <button class="primary-button" id="road-ready" ${pending.length ? "" : "disabled"}>Ready to claim · ${pending.length}</button>
+    </div>
     ${bag.bank ? `<button class="primary-button" id="bank-claim" ${profile.gold >= goldCap ? "disabled" : ""}>Collect ${fmt(bag.bank)} banked gold</button><small>Includes mastery rewards and overflow. Wallet limit ${fmt(goldCap)}.</small>` : ""}
     <div class="road-actions">
     <button class="secondary-button" id="open-inventory">Card upgrades &amp; inventory${collectionRewardReady() ? " · Claim reward" : ""}</button>
@@ -1056,34 +1075,17 @@ function showRoad(receipt = "", offset = 0) {
     <button class="secondary-button" id="evolution-picker">Evolution · ${profile.evolution ? CARD_MAP[profile.evolution].name : "None"}</button>
     <button class="secondary-button" id="tower-picker">Tower troop · ${towers[profile.towerTroop??"princess"].name}</button>
     </div>
-    ${
-      pending.length
-        ? `<h3>Ready to claim · ${pending.length}</h3>
-    ${pending
-      .slice(0, 4)
-      .map(
-        (
-          r,
-        ) => `<div class="reward-choice"><strong>${fmt(r.at)} trophies${r.alt ? " · Choose one" : ""}</strong>
-    ${(r.alt ? [r.key, r.alt] : [r.key]).map((key) => `<button class="secondary-button" data-claim="${r.at}" data-choice="${esc(key)}">${r.kind === "card" || r.kind === "shards" ? `<img alt="" src="${cardArt(key as CardId)}">` : ""}${esc(milestoneLabel(r, key))}</button>`).join("")}</div>`,
-      )
-      .join("")}`
-        : ""
-    }
-    <h3>Next ranked win · ${chestTitle(nextChest).toLowerCase()}</h3>
+    <div class="road-browser">
+      <div class="road-selector">
+        <button class="secondary-button" id="road-prev" aria-label="Previous arena">${icon("arrow-left")}</button>
+        <select id="road-arena" aria-label="Browse arena rewards">${arenas.map(a =>
+          `<option value="${a.number}">${a.number} · ${esc(a.name)}${ready.has(a.number) ? " (" + ready.get(a.number) + " ready)" : ""}</option>`).join("")}</select>
+        <button class="secondary-button" id="road-next" aria-label="Next arena">${icon("arrow-right")}</button>
+      </div>
+      <div id="road-track"></div>
+    </div>
+    <h3 class="road-chest"><img alt="" src="${import.meta.env.BASE_URL}assets/chests/${chestArt(nextChest)}.png">Next ranked win · ${chestTitle(nextChest).toLowerCase()}</h3>
     <p>${profile.chests.length === CHEST_SLOTS ? "Open a chest to free a slot. Your next chest waits while all slots are full." : "Open victory chests in the lobby for gold and cards."} Practice, training and friendly matches give no rewards.</p>
-    <h3>Upcoming rewards</h3>
-    <p>Gold is credited automatically. Return here to claim the other rewards.</p>
-    <ul>${
-      upcoming
-        .slice(offset, offset + 8)
-        .map(
-          (r) =>
-            `<li><span>${fmt(r.at)} trophies</span><b>${esc(r.label)}</b></li>`,
-        )
-        .join("") || "<li>All milestones reached</li>"
-    }</ul>
-    <div class="road-pages">${offset ? `<button class="secondary-button" id="road-prev">Earlier</button>` : ""}${offset + 8 < upcoming.length ? `<button class="secondary-button" id="road-next">Later</button>` : ""}</div>
     <button id="road-done" class="primary-button">Done</button>
   </section>`,
     "road",
@@ -1100,26 +1102,80 @@ function showRoad(receipt = "", offset = 0) {
   $("#tower-picker").onclick = () => showTowers();
   if (bag.bank)
     $("#bank-claim").onclick = () => showRoad(spend({ type: "bank" }));
-  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-claim]"))
-    b.onclick = () =>
-      showRoad(
-        spend({
-          type: "claim",
-          at: Number(b.dataset.claim),
-          choice: b.dataset.choice!,
-        }),
-      );
-  for (const [id, step] of [
-    ["road-prev", -8],
-    ["road-next", 8],
-  ] as const) {
-    const b = document.getElementById(id);
-    if (b)
-      b.onclick = () => {
-        showRoad("", offset + step);
-        $(".road-details ul").scrollIntoView({ block: "center" });
+  const picker = $<HTMLSelectElement>("#road-arena");
+  const track = $("#road-track");
+  const prev = $<HTMLButtonElement>("#road-prev");
+  const later = $<HTMLButtonElement>("#road-next");
+  const renderTrack = (number: number) => {
+    const target = arenas[number - 1];
+    picker.value = String(number);
+    prev.disabled = number === 1;
+    later.disabled = number === arenas.length;
+    const rows = arenaRewards[number - 1].map(entry => {
+      const { at } = entry;
+      const locked = at > peak;
+      const done = claimed.has(at);
+      const state = locked ? "locked" : "gold" in entry ? "automatic" : done ? "claimed" : "ready";
+      const status = locked ? icon("lock-keyhole") + " Locked" : "gold" in entry ? "Automatic"
+        : done ? icon("check") + (entry.reward.alt ? " Choice claimed" : " Claimed")
+        : entry.reward.alt ? "Choose one" : "Claim";
+      const chosen = bag.roadChoices?.[at];
+      const message = claimedAt === at ? receipt : "";
+      let prizes: string;
+      if ("gold" in entry) {
+        prizes = `<span>${lobbyIcon("gold")} ${fmt(entry.gold)} gold</span>`;
+      } else {
+        const { reward } = entry;
+        const keys = chosen ? [chosen] : reward.alt ? [reward.key, reward.alt] : [reward.key];
+        prizes = keys.map(key => {
+          const label = roadRewardArt(reward, key) + esc(milestoneLabel(reward, key));
+          if (state === "ready")
+            return `<button class="primary-button" data-claim="${at}" data-choice="${esc(key)}" aria-describedby="reward-${at}">${label}</button>`;
+          if (done && message && keys.length === 1) {
+            const extra = message === milestoneLabel(reward, key) ? "" : `<small>${esc(message)}</small>`;
+            return `<p tabindex="-1" class="road-receipt road-award" role="status">${label}${extra}</p>`;
+          }
+          return `<span>${label}</span>`;
+        }).join("");
+      }
+      return `<li data-threshold="${at}" class="${state}">
+        <div id="reward-${at}"><strong>${icon("trophy")} ${fmt(at)}</strong><small>${status}</small></div>
+        <div class="road-prizes">${prizes}</div>
+        ${message && (!done || ("reward" in entry && entry.reward.alt && !chosen)) ? `<p tabindex="-1" class="road-receipt" role="status">${esc(message)}</p>` : ""}
+      </li>`;
+    });
+    track.innerHTML = `<div class="road-destination" role="status">
+      <img alt="" src="${import.meta.env.BASE_URL}assets/ladder/arena${number}.png">
+      <div><h3>${esc(target.name)}</h3><strong>${fmt(target.floor)} – ${fmt(target.upper)} trophies</strong>
+      <small>${peak < target.floor ? fmt(target.floor - profile.trophies) + " more to unlock" : number === arena.number ? "Current arena" : "Unlocked"} · ${ready.get(number) ?? 0} ready</small></div>
+      </div><ol>${rows.join("")}</ol>`;
+    for (const button of track.querySelectorAll<HTMLButtonElement>("[data-claim]")) {
+      button.onclick = () => {
+        const at = Number(button.dataset.claim);
+        showRoad(spend({ type: "claim", at, choice: button.dataset.choice! }), number, at);
       };
-  }
+    }
+  };
+  const reveal = (element: HTMLElement) => {
+    element.focus({ preventScroll: true });
+    element.scrollIntoView({ block: "center" });
+  };
+  const browse = (number: number, control: HTMLButtonElement | HTMLSelectElement) => {
+    renderTrack(number);
+    const focus = control.disabled ? picker : control;
+    focus.focus({ preventScroll: true });
+    $(".road-selector").scrollIntoView({ block: "start" });
+  };
+  picker.onchange = () => browse(Number(picker.value), picker);
+  prev.onclick = () => browse(Number(picker.value) - 1, prev);
+  later.onclick = () => browse(Number(picker.value) + 1, later);
+  $("#road-current").onclick = () => browse(arena.number, picker);
+  if (pending.length) $("#road-ready").onclick = () => {
+    renderTrack(arenaAt(pending[0].at).number);
+    reveal($("[data-claim]"));
+  };
+  renderTrack(selected);
+  if (claimedAt) reveal($(".road-receipt"));
 }
 
 function abilityIcon(id: CardId) {

@@ -30,6 +30,12 @@ import {
 import "./emotes.css";
 
 const path = `${import.meta.env.BASE_URL}assets/ui/emotes`;
+
+export function rewardEmotePreview(name: string) {
+  const clip = rewards[name as keyof typeof rewards];
+  const rows = Math.ceil(clip.frames / 12);
+  return `background-image:url("${path}/${clip.file}.webp");background-size:1200% ${rows * 100}%;background-position:0% ${300 / (rows - 1)}%`;
+}
 const chatFont = '"SC CCBackBeat",sans-serif';
 const fallback: Record<EmoteKind, string> = {
   laugh: "Ha ha!",
@@ -290,9 +296,7 @@ export class NativeEmotes {
       button.type = "button";
       button.dataset.reward = String(clip.at);
       button.setAttribute("aria-label", "Send " + name);
-      button.style.backgroundImage = `url("${path}/${clip.file}.webp")`;
-      button.style.backgroundSize = `1200% ${Math.ceil(clip.frames / 12) * 100}%`;
-      button.style.backgroundPosition = `0% ${300 / (Math.ceil(clip.frames / 12) - 1)}%`;
+      button.style.cssText = rewardEmotePreview(name);
       button.disabled = !!this.reactionsDisabled;
       button.onclick = () => {
         if (

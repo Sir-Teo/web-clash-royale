@@ -31,6 +31,12 @@ The lobby shows gold and gems together. Shop highlights unclaimed free offers, i
 
 Players can switch among all three saved decks in Cards. A card outside the current deck has a Use card action with eight possible replacements and their projected average elixir costs. Cancel returns to the inspected card. Undo and redo work across deck switches and replacements within the builder visit. The slot previews and toolbar arrangement are browser UI choices.
 
+### Trophy Road browsing
+
+The arena selector groups all 217 thresholds by the 32 package arena ranges. Gold milestones pay automatically during ranked progression. The other 161 entries use the saved best trophy count for eligibility. **Ready to claim** jumps to the oldest available reward. Players can also claim a later reward directly, and the receipt stays at that threshold. New claims retain the selected card. Older saves only record the threshold, so the road marks the choice as claimed and shows both original options.
+
+Run `python scripts/import-apk-road.py /path/to/game.xapk --check` with the artwork importer dependencies to verify the 13 reward images and 21 chest and box names. The importer follows the package chest exports and box themes and fills in the English star-count template for tiered Lucky Chests. The arena picker and jump buttons are web-specific controls.
+
 ### Shop and upgrade windows
 
 The web shop shows two offers per row on compact phones and three on wider screens. Selecting a price expands the offer to show the resulting balance and both actions. Rotating the screen keeps the focused quote visible. Unaffordable offers show the shortfall.

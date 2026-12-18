@@ -1021,15 +1021,15 @@ body:not(.in-battle) .modal:has(> .chest-reward) {
 .road-details select {height:48px}
 .road-details button {min-height:44px;white-space:normal;line-height:1.3}
 .road-details .road-receipt {background:#104c48;border:1px solid #59dca9;border-radius:9px;padding:12px;color:white}
-.bag-balances,.road-pages {display:flex;flex-wrap:wrap;gap:8px}
+.bag-balances {display:flex;flex-wrap:wrap;gap:8px}
 .bag-balances b {background:#112849;box-shadow:inset 0 2px #071932;border-radius:8px;padding:7px 10px;display:flex;gap:6px;align-items:center}
 .bag-balances b:nth-child(2){color:#8bff8f}
 .bag-balances svg {width:19px;height:19px}
-.reward-choice,.upgrade-entry:not([hidden]) {
+.upgrade-entry:not([hidden]) {
  display:grid;align-items:center;gap:8px;background:#112b4e;border:1px solid #4c78a4;border-radius:12px;padding:10px;
 }
-.reward-choice img,.upgrade-entry img {width:38px;aspect-ratio:0.83;object-fit:contain}
-.reward-choice strong,.upgrade-entry strong {color:white}
+.upgrade-entry img {width:38px;aspect-ratio:0.83;object-fit:contain}
+.upgrade-entry strong {color:white}
 .upgrade-list {display:grid;gap:10px}
 .upgrade-entry {grid-template-columns:40px minmax(0,1fr)}
 .upgrade-entry button {grid-column:1/-1}
