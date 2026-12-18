@@ -1,7 +1,7 @@
 import { isHero, type Hero } from "./heroes";
-import { isEvolution, type Evolution } from "./evolutions";
+import { firstForms, isEvolution, type Evolution } from "./evolutions";
 import { isTowerTroop, type TowerTroop } from "./tower-troops";
-import { HERO_RULES, EVOLUTION_RULES, SUPPORT_RULES } from "./match-pacing";
+import { FORM_RULES, HERO_RULES, EVOLUTION_RULES, SUPPORT_RULES } from "./match-pacing";
 import {
   type Inventory,
   validInventory,
@@ -204,7 +204,7 @@ export function validRecordEntry(value: unknown): value is RecordEntry {
     r.replay.version <= CURRENT_RULES &&
     (r.replay.hero === undefined || (r.replay.version >= HERO_RULES && isHero(r.replay.hero) && r.replay.hero !== r.replay.evolution)) &&
     (r.replay.evolution === undefined ||
-      (r.replay.version >= EVOLUTION_RULES && isEvolution(r.replay.evolution))) &&
+      (r.replay.version >= EVOLUTION_RULES && isEvolution(r.replay.evolution) && (r.replay.version>=FORM_RULES || firstForms.includes(r.replay.evolution)))) &&
     (r.replay.towerTroop === undefined ||
       (r.replay.version >= SUPPORT_RULES &&
         isTowerTroop(r.replay.towerTroop))) &&

@@ -1033,30 +1033,27 @@ function showHeroes() {
 }
 
 function showEvolutions() {
-  const descriptions = {
-    skeletons: "Hits summon another Skeleton, up to eight in the same squad.",
-    bats: "Hits restore health up to twice their starting HP.",
-    wizard: "A fire shield explodes and pushes enemies back when broken.",
-    valkyrie: "Each swing pulls nearby enemies into a whirlwind.",
-    pekka: "Defeated troops restore health after a short delay, up to 150%.",
-    knight: "Takes 60% less damage outside attack range.",
-    archers: "Longer range. Power shots from 4.5 tiles deal 25% more damage.",
-    barbarians: "Each hit boosts movement and attack speed by 30% for 5 seconds.",
-  };
+  const descriptions=evo.descriptions;
   modal("Evolutions", `<section class="road-details">
     <p>Equip one card and add it to your deck. Try it in Training or open practice. Six shards unlock it for ranked battles. Friendlies and Daily use base cards.</p>
-    ${evolutions.map(id => {
+    <input type="search" class="name-input" id="form-search" placeholder="Find an Evolution" aria-label="Find an Evolution">
+    ${[...evolutions].sort((a,b)=>Number(profile.deck.includes(b))-Number(profile.deck.includes(a))).map(id => {
       const shards = profile.inventory?.shards[id] ?? 0;
       const cycles = evo.cycles[id];
       return `<div class="upgrade-entry">
         <img alt="" src="${import.meta.env.BASE_URL}assets/ui/cards/portrait-evo-${id}.webp">
         <div><strong>${CARD_MAP[id].name} · ${cycles} cycle${cycles === 1 ? "" : "s"}</strong>
-        <small>${descriptions[id]}</small>
+        <small>${esc(descriptions[id])}</small>
         <small>${shards >= 6 ? "Ranked unlocked" : shards + "/6 shards"} · ${profile.deck.includes(id) ? "In deck" : "Outside deck"}</small></div>
         <button class="${profile.evolution === id ? "secondary-button" : "primary-button"}" data-evolution="${id}">${profile.evolution === id ? "Remove" : "Equip " + CARD_MAP[id].name}</button></div>`;
     }).join("")}
     <button class="secondary-button" id="evolution-back">Trophy Road</button>
   </section>`, "evolutions", false, wallet);
+  const search=$<HTMLInputElement>("#form-search");
+  search.oninput=()=>{
+    for(const button of document.querySelectorAll<HTMLButtonElement>("[data-evolution]"))
+      button.parentElement!.hidden=!CARD_MAP[button.dataset.evolution as CardId].name.toLowerCase().includes(search.value.trim().toLowerCase());
+  };
   $("#evolution-back").onclick = () => showRoad();
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-evolution]"))
     button.onclick = () => {

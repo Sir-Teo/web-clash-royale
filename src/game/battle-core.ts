@@ -1,5 +1,5 @@
 import { heroes, isHero, type Hero } from "./heroes";
-import { evo, isEvolution, type Evolution } from "./evolutions";
+import { firstForms, evo, isEvolution, type Evolution } from "./evolutions";
 import {cook,towers,tickDaggers,isTowerTroop,type TowerTroop} from "./tower-troops";
 import interaction from "./apk-interactions.json" with { type: "json" };
 import { abilities, abilityCharges, isChampion, type Champion } from "./champions";
@@ -65,6 +65,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
+  FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
   isMode,
@@ -174,6 +175,21 @@ export interface Entity extends Point {
   returnY?: number;
   cooked?: number;
   triple?: true;
+  formAt?: number;
+  formAttacks?: number;
+  shots?: number;
+  leader?: number;
+  witchId?: number;
+  fadeAt?: number;
+  tank?: number;
+  tankUntil?: number;
+  recruitCharge?: boolean;
+  deleveled?: true;
+  veil?: true;
+  poisonStacks?: number;
+  poisonAt?: number;
+  poisonEnd?: number;
+  poisonTeam?: Team;
   evolved?: true;
   fortifyAt?: number;
   frenzyUntil?: number;
@@ -345,6 +361,9 @@ export interface Entity extends Point {
   };
 }
 export interface Projectile extends Point {
+  evolved?: true;
+  decoy?: true;
+  chainCount?: number;
   reflected?: true;
   mirrorBoost?: true;
   id: number;
@@ -1149,7 +1168,7 @@ export class Battle {
       throw new Error("Replay contains an unplayable card.");
     this.rulesVersion = r?.version ?? CURRENT_RULES;
     const form = r ? r.evolution : options.evolution;
-    if (form !== undefined && (!isEvolution(form) || this.rulesVersion < EVOLUTION_RULES))
+    if (form !== undefined && (!isEvolution(form) || this.rulesVersion < EVOLUTION_RULES || (this.rulesVersion < FORM_RULES && !firstForms.includes(form))))
       throw new Error("Unavailable Evolution.");
     this.evolution = form;
     const hero = r ? r.hero : options.hero;
@@ -1693,6 +1712,7 @@ export class Battle {
       const charge = p.evolutionCharge ?? 0;
       evolved = charge >= evo.cycles[this.evolution];
       p.evolutionCharge = evolved ? 0 : charge + 1;
+      if (played === "mirror" && !isEvolution(id)) evolved=false;
     }
     p.elixir -= cost;
     cycle(p, slot, this.tick, this.timeline.phaseAt(this.tick));
@@ -1721,7 +1741,8 @@ export class Battle {
             ...origin, id: this.nextId++, team, tx:x, ty:y, target:null, source:0,
             speed, duration, remaining:duration, elapsed:0, flight:{...origin},
             damage:mirrorAmount(c.damage,boosted), towerDamage:mirrorAmount(45,boosted),
-            splash:c.radius!, air:true, style:id, stun:0, slow:3, knockback:1.8,
+            splash:c.radius!, air:true, style:id, stun:0, slow:3, knockback:evolved?0:1.8,
+            ...(evolved && {evolved:true as const}),
             fromHeight:2.4, toHeight:0.25, arc:4,
           });
           return {ok:true,reason:""};
@@ -1768,6 +1789,10 @@ export class Battle {
           arc: 6,
         });
         this.audioProjectiles.set(this.projectiles.at(-1)!.id, id);
+        if (evolved) {
+          const barrel=this.projectiles.at(-1)!;
+          this.projectiles.push({...barrel,id:this.nextId++,tx:18-x,flight:{...origin},decoy:true});
+        }
         return { ok: true, reason: "" };
       }
       if (id === "log") {
@@ -1843,6 +1868,10 @@ export class Battle {
       }
       const waves = appendDirectShots(this.projectiles, this.nextId, c, team, { x, y }, this.rulesVersion, boosted);
       for (let i = 0; i < waves; i++) this.audioProjectiles.set(this.nextId++, id);
+      if(evolved && id==="zap") {
+        const zap=this.projectiles.at(-1)!;
+        this.projectiles.push({...zap,id:this.nextId++,splash:zap.splash+0.5,delay:1.45,flight:{x,y}});
+      }
     } else if (id === "miner") {
       const origin = { x: 9, y: team === "blue" ? 29 : 3 };
       const duration = Math.max(STEP, dist(origin, { x, y }) / miner.travelSpeed);
@@ -1893,6 +1922,18 @@ export class Battle {
         if (team === "blue" && this.hero === played) deployed.hero=this.hero;
         if (evolved) {
           deployed.evolved = true;
+          if(id==="minion-horde") deployed.veil=true;
+          if(id==="royal-hogs") deployed.air=true;
+          if(id==="witch") deployed.healingLimit=Math.floor(deployed.maxHp*1.73);
+          if(id==="skeleton-army") {
+            if(index===0) {
+              deployed.hp=deployed.maxHp=deployed.hp*4;
+              deployed.shield=deployed.maxShield=180;
+            } else {
+              deployed.leader=squadId;
+              deployed.invincibleUntil=deployed.invisibleUntil=1e6;
+            }
+          }
           if (id === "skeletons") deployed.evolutionGroup = squadId;
           if (id === "wizard") deployed.shield = deployed.maxShield = evo.shield;
           if (id === "bats") {
@@ -4090,7 +4131,186 @@ export class Battle {
     }
     return false;
   }
+  // Secondary effects have independent flights so the parent can die before impact.
+  private evolutionHit(team: Team, point: Point, style: CardId, damage: number, radius: number,
+    delay: number, modifiers: Partial<Projectile> = {}) {
+    this.projectiles.push({
+      id:this.nextId++, team, style, source:0, target:null, damage, splash:radius,
+      x:point.x,y:point.y,tx:point.x,ty:point.y,air:true,stun:0,
+      remaining:STEP,duration:STEP,delay,...modifiers,
+    });
+  }
+
+  private formAttack(e: Entity, aim: Point, target: Entity | undefined, damage: number) {
+    const count = e.formAttacks = (e.formAttacks??0)+1;
+    const now = this.time;
+    switch(e.card) {
+      case "royal-giant":
+        this.extraBlast(e,81,3,1);
+        break;
+      case "bomber": {
+        const length=Math.max(0.1,dist(e,aim));
+        for(let i=1;i<=2;i++) {
+          const x=aim.x+(aim.x-e.x)*2.6*i/length, y=aim.y+(aim.y-e.y)*2.6*i/length;
+          if(x>=0 && x<18 && y>=0 && y<32)
+            this.evolutionHit(e.team,{x,y},"bomber",212,1.5,0.35+i*0.4,{air:false,source:e.id});
+        }
+        break;
+      }
+      case "baby-dragon":
+        for(const v of this.entities) if (v.kind==="troop" && v.hp>0 && dist(e,v)<=4) {
+          if(v.team===e.team) v.frenzyUntil=now+1.8;
+          else this.chill(v,1.8);
+        }
+        break;
+      case "princess":
+        if(count%2===0) this.evolutionHit(e.team,aim,"ice-wizard",0,2,0.45,{slow:2});
+        break;
+      case "hunter":
+        if(target?.kind==="troop" && (e.formAt??0)<=now && dist(e,target)<=4+target.radius) {
+          this.shock(target,3);
+          if(target.air) { target.air=false; target.groundedUntil=now+3; }
+          e.formAt=now+5;
+        }
+        break;
+      case "mega-knight":
+        if(count%2===0 && target?.kind==="troop") {
+          const crown=this.entities.filter(v=>v.team===target.team && v.kind==="tower" && v.hp>0)
+            .sort((a,b)=>dist(target,a)-dist(target,b))[0];
+          if(crown) this.displace(target,crown,-Math.min(4,dist(target,crown)));
+          this.shock(target,0.6);
+        }
+        break;
+      case "royal-ghost":
+        if((e.invisibleUntil??0)>now) {
+          this.extraBlast(e,95,1.8);
+          for(const dx of [-1,1]) {
+            const guard=this.spawnChild(e,"guards",clamp(e.x+dx,0.6,17.4),e.y,true,0.2);
+            guard.fadeAt=now+3;
+          }
+        }
+        break;
+      case "firecracker":
+        for(let i=0;i<5;i++) this.evolutionHit(e.team,aim,"firecracker",35,2.5,0.4+i*0.4,{slow:0.5});
+        break;
+      case "royal-hogs":
+        if(e.air) { e.air=false; this.extraBlast(e,84,1.6); }
+        break;
+      case "royal-recruits":
+        if(e.recruitCharge) {e.speed/=1.7;e.recruitCharge=false; return damage*2;}
+        break;
+    }
+    return damage;
+  }
+
+  private advanceForm(e: Entity) {
+    const now=this.time;
+    if(e.leader !== undefined && !this.entities.some(v=>v.id===e.leader && v.hp>0)) {
+      e.leader=e.invincibleUntil=e.invisibleUntil=undefined;
+    }
+    if(e.deploy>0 || e.stun>0 || (e.formAt??0)>now) return;
+    switch(e.card) {
+      case "giant":
+        if(e.hp<=e.maxHp/2) {
+          const radius=Math.min(3.5,2+(e.formAttacks??0)*0.5);
+          this.areas.push({id:this.nextId++,team:e.team,x:e.x,y:e.y,card:"rage",
+            radius,duration:1.5,remaining:1.5,rageAffectsStructures:true});
+          e.formAt=now+0.5;
+        }
+        break;
+      case "goblin-giant":
+        if(e.hp<=e.maxHp/2) {
+          this.spawnChild(e,"goblins",e.x,e.y,true,0.3);
+          e.formAt=now+1.5;
+        }
+        break;
+      case "musketeer": {
+        if((e.shots??0)>=3) break;
+        const v=this.entities.filter(v=>v.hp>0 && v.team!==e.team && v.kind!=="tower" &&
+          Math.abs(v.x-e.x)<1.1+v.radius && v.y<e.y-e.range && !this.isHidden(v))
+          .sort((a,b)=>b.y-a.y)[0];
+        if(v) {
+          this.releaseProjectileAttack(e,v,v,Math.floor(e.damage*1.8));
+          e.shots=(e.shots??0)+1;
+          e.formAt=now+1.1;
+          e.cooldown=e.interval;
+        }
+        break;
+      }
+      case "elite-barbarians": {
+        const v=this.entities.find(v=>v.team!==e.team && v.hp>0 && !v.air && dist(e,v)>2 && dist(e,v)<7);
+        if(!v) break;
+        for(let i=0;i<=3;i++) this.areas.push({id:this.nextId++,team:e.team,
+          x:e.x+(v.x-e.x)*i/3,y:e.y+(v.y-e.y)*i/3,card:"rage",radius:1.4,
+          duration:2,remaining:2,rageAffectsStructures:true});
+        this.hurt(v,Math.floor(e.damage/2));
+        e.formAt=now+5;
+        break;
+      }
+      case "cannon":
+        for(const offset of [-3,0,3]) for(const lane of [4,9,14])
+          this.evolutionHit(e.team,{x:lane,y:clamp(e.y-5+offset,1,31)},"cannon",160,2,
+            0.2+lane/24+offset/20,{knockback:1,air:false});
+        e.formAt=Infinity;
+        break;
+      case "tesla":
+        if(this.entities.some(v=>v.team!==e.team && v.hp>0 && dist(e,v)<5)) {
+          this.evolutionHit(e.team,e,"tesla",148,5,0.1,{stun:0.5});
+          e.formAt=now+3;
+        }
+        break;
+      case "battle-ram":
+        if((e.chargeDistance??0)>1.5) {
+          for(const v of this.entities) if(v.team!==e.team && v.kind==="troop" &&
+              !v.air && v.hp>0 && dist(v,e)<1+v.radius) {
+            this.hurt(v,212);
+            this.knockback(v,e,1.5);
+            e.formAt=now+0.4;
+          }
+        }
+        break;
+      case "goblin-cage": {
+        const v=this.entities.find(v=>v.hp>0 && v.team!==e.team && v.kind==="troop" &&
+          !v.air && !v.dash && dist(e,v)<3+v.radius && !this.isHidden(v));
+        if(v) {
+          v.x=e.x;v.y=e.y;
+          this.stepPositionsDirty=true;
+          this.shock(v,0.9);
+          this.hurt(v,260);
+          e.formAt=now+0.8;
+        }
+        break;
+      }
+      case "goblin-drill": {
+        const digs=e.shots??0;
+        if(digs>=2 || e.hp>e.maxHp*(2-digs)/3) break;
+        const crown=this.entities.find(v=>v.hp>0 && v.team!==e.team && v.kind==="tower" && dist(v,e)<5);
+        if(crown) {
+          this.spawnChild(e,"goblins",e.x,e.y,true,0.2);
+          e.x=clamp(crown.x+(digs?2.5:-2.5),0.6,17.4);
+          e.y=crown.y;
+          e.deploy=0.6;
+          e.shots=digs+1;
+          this.stepPositionsDirty=true;
+        }
+        break;
+      }
+      case "electro-giant":
+        for(const v of this.entities) if(v.team!==e.team && v.kind==="troop" && v.hp>0 &&
+          dist(e,v)<=5 && !v.deleveled) {
+          v.deleveled=true;
+          v.damage=Math.floor(v.damage/1.1);
+          v.maxHp=Math.max(1,Math.floor(v.maxHp/1.1));
+          v.hp=Math.min(v.hp,v.maxHp);
+          this.shock(v);
+        }
+        e.formAt=now+3;
+        break;
+    }
+  }
+
   private tickEvolution(e: Entity) {
+    if (this.rulesVersion >= FORM_RULES) this.advanceForm(e);
     if (e.duplicateAt !== undefined && this.time + 1e-8 >= e.duplicateAt) {
       e.duplicateAt = undefined;
       let count = 0;
@@ -4130,6 +4350,14 @@ export class Battle {
       }
       if (e.hero || e.heroQueen !== undefined || e.frozenBy !== undefined) this.advanceHero(e);
       if (e.bannerUntil !== undefined) continue;
+      if(e.fadeAt!==undefined && e.fadeAt<=now) {
+        this.hurt(e,e.hp,true);
+        continue;
+      }
+      if (e.poisonAt!==undefined && e.poisonAt<=now && e.poisonEnd!>=now) {
+        this.evolutionHit(e.poisonTeam!,e,"dart-goblin",20*e.poisonStacks!,1.5,0);
+        e.poisonAt=now+0.5;
+      }
       if (e.evolved) this.tickEvolution(e);
       if (e.towerTroop === "duchess") tickDaggers(e);
       if (this.towerTroop === "chef" && e.king && e.team === "blue") {
@@ -4369,7 +4597,7 @@ export class Battle {
         const spawn = advanceSummonClock(
           e,
           summoner,
-          this.#rage.spawnStep(raged, slowed),
+          this.#rage.spawnStep(raged, slowed) * (e.evolved && e.card==="furnace" && e.attack>0 ? 2 : 1),
         );
         if (spawn) this.emitSummon(e, summoner, spawn);
         if (e.kind === "building") continue;
@@ -4743,12 +4971,17 @@ export class Battle {
         if (e.card === "furnace") deploy = furnace.spiritDeployTime;
         if (e.card === "barbarian-hut") deploy = barbarianHut.unitDeployTime;
       }
-      this.spawnChild(e, profile.child as CardId, x, y, true, deploy);
+      const child=this.spawnChild(e, profile.child as CardId, x, y, true, deploy);
+      if(e.evolved && e.card==="witch") child.witchId=e.id;
     }
   }
   private updateInferno(e: Entity, meta: CardHotMeta, hitSpeed: number) {
     const card = e.card === "inferno-tower" ? "inferno-tower" : "inferno-dragon";
     const target = this.acquireForAttack(e, meta);
+    if(e.evolved && e.inferno && e.stun<=0) {
+      e.tank=e.inferno.elapsed;
+      e.tankUntil=this.time+3;
+    }
     if (!target || !this.lastAcquiredInRange) {
       this.cancelAttack(e);
       if (target) this.moveToward(e, target);
@@ -4759,7 +4992,7 @@ export class Battle {
       this.cancelAttack(e);
       e.inferno = {
         target: target.id,
-        elapsed: 0,
+        elapsed: (e.tankUntil??0)>this.time ? e.tank! : 0,
         hitTimer: e.interval,
         stage: 0,
       };
@@ -4817,6 +5050,17 @@ export class Battle {
   }
 
   private chainHit(p: Projectile, first: Entity) {
+    if(p.evolved && p.style==="electro-dragon") {
+      this.hurt(first,p.damage);
+      this.shock(first);
+      const next=this.entities.filter(v=>v!==first && v.hp>0 && v.team!==p.team && !this.isHidden(v) &&
+        !v.dash && dist(v,first)<=4).sort((a,b)=>dist(first,a)-dist(first,b))[0];
+      const index=(p.chainCount??0)+1;
+      if(next) this.projectiles.push({...p,id:this.nextId++,target:next.id,tx:next.x,ty:next.y,
+        x:first.x,y:first.y,flight:{x:first.x,y:first.y},damage:index>=3?64:p.damage,chainCount:index,
+        remaining:0.2,duration:0.2,speed:undefined,elapsed:0,homing:true});
+      return;
+    }
     const spirit = p.style === "electro-spirit";
     const limit = spirit ? 9 : 3;
     const struck = new Set<Entity>();
@@ -4895,6 +5139,7 @@ export class Battle {
     this.audioAttacks.delete(e.id);
     const aim = target ?? point;
     if (!aim || (!target && !e.nativeLostAttack)) return;
+    if(e.evolved && this.rulesVersion>=FORM_RULES) damage=this.formAttack(e,aim,target,damage);
     if(e.hero==="mini-pekka") e.cooked=(e.cooked??0)+1;
     if(e.hero==="wizard" && e.air && target) {
       for(const v of this.entities) if(v.team!==e.team && v.hp>0 && dist(target,v)<4) {
@@ -4920,7 +5165,7 @@ export class Battle {
         id: this.nextId++, team: e.team, x: e.x, y: e.y,
         tx: turn.x, ty: turn.y, turn, target: null, damage,
         remaining: duration, duration, splash: 0, air: true,
-        style: "executioner", stun: 0, source: e.id,
+        style: "executioner", stun: 0, source: e.id, ...(e.evolved && {evolved:true as const}),
         flight: start, speed,
         elapsed: 0, homing: false,
         fromHeight: height,
@@ -5018,6 +5263,12 @@ export class Battle {
       this.hurt(target, damage);
       this.emit("hit", e.team, target.x, target.y, "battle-ram", damage);
       this.emitImpactAudio(e, damage);
+      if(e.evolved && e.card==="battle-ram") {
+        this.displace(e,target,3);
+        resetMovement(e);
+        e.cooldown=e.interval;
+        return;
+      }
       this.hurt(e, e.hp);
       return;
     }
@@ -5174,6 +5425,7 @@ export class Battle {
       stun: e.card === "ice-spirit" ? deathEffects(this.rulesVersion).freeze : 0,
       ...(e.card === "heal" && e.mirrorBoost && { mirrorBoost: true as const }),
       source: e.id,
+      ...(e.evolved && {evolved:true as const}),
       ...(e.card === "ice-wizard" ? { slow: this.rulesVersion >= WIZARD_RULES ? wizards.slowDuration : iceWizard.slowDuration } : {}),
       flight: { x: launchX, y: launchY },
       speed,
@@ -5458,7 +5710,9 @@ export class Battle {
                 !touchesSegment(prevFx, prevFy, dx, dy, segment, victim.x, victim.y, profile.radius + victim.radius) ||
                 this.isHidden(victim) || hits.includes(victim.id)) continue;
             hits.push(victim.id);
-            this.hurt(victim, p.damage);
+            const close=axe && p.evolved && dist(victim,p)<=3.5;
+            this.hurt(victim, close ? Math.floor(p.damage*1.5) : p.damage);
+            if(close && victim.kind==="troop" && victim.hp>0) this.knockback(victim,p,1.5);
             this.emit("hit", p.team, victim.x, victim.y, style, p.damage);
             this.emitAudio("impact", p.team, style, p.source);
             if (!axe && victim.hp > 0 && victim.kind === "troop")
@@ -5494,6 +5748,7 @@ export class Battle {
               const point = formation[i];
               const child = this.spawn(goblinBarrel.spawnCard as CardId, p.team, point.x, point.y,
                 true, deploy, { laneHintX: p.tx, boosted: p.mirrorBoost });
+              if(p.decoy) child.hp=child.maxHp=1;
               if (this.rulesVersion >= APK_CARD_RULES) child.barrelGoblin = true;
               if (this.rulesVersion >= 29) {
                 child.targetScoreBias = barrelTargetScoreBias(i);
@@ -5518,6 +5773,9 @@ export class Battle {
         if (attacker && attacker.team !== target.team) this.hurt(attacker, p.damage);
         continue;
       }
+      if(p.evolved && style==="mortar") this.spawn("goblins",p.team,ptx,pty,true,0.4);
+      if(p.evolved && style==="ice-spirit")
+        for(const delay of [1.5,3]) this.evolutionHit(p.team,{x:ptx,y:pty},"ice-spirit",110,2,delay,{stun:1});
       if (p.splash > 0) {
         // A death-triggered spawn begins after this impact. Do not include
         // newborn troops in the same damage packet that killed their parent.
@@ -5547,6 +5805,11 @@ export class Battle {
             this.interruptAttackForStun(e);
             resetMovement(e);
           }
+          if(p.evolved && style==="giant-snowball" && e.kind==="troop") {
+            e.x=ptx; e.y=clamp(pty+(p.team==="blue"?-3:3),0.8,31.2);
+            this.shock(e,0.8);
+            this.stepPositionsDirty=true;
+          }
           if (p.slow) this.chill(e, p.slow);
           if (p.knockback) {
             kbPoint ??= { x: ptx, y: pty };
@@ -5565,6 +5828,12 @@ export class Battle {
             target = candidate;
         }
         if (target) {
+          if(p.evolved && style==="dart-goblin") {
+            target.poisonStacks=Math.min(4,(target.poisonEnd??0)>this.time ? target.poisonStacks!+1 : 1);
+            target.poisonAt=this.time+0.25;
+            target.poisonEnd=this.time+3;
+            target.poisonTeam=p.team;
+          }
           if (style === "mother-witch" && target.kind === "troop") target.cursedHogUntil = this.time + 5;
           if (style === "electro-spirit" || style === "electro-dragon") this.chainHit(p, target);
           else this.hurt(target, p.damage);
@@ -5833,6 +6102,15 @@ export class Battle {
   private hurt(e: Entity, amount: number, decay = false, bypassHidden = false, bypassDash = false) {
     if (e.hp <= 0 || (!decay && ((!bypassHidden && this.isHidden(e)) || (!bypassDash && e.dash)))) return;
     if (!decay && (e.invincibleUntil??0)>this.time) return;
+    if(!decay && amount>0 && e.veil) {
+      e.veil=undefined;
+      e.invincibleUntil=this.time+3;
+      return;
+    }
+    if(e.evolved && !decay && amount>0 && e.card==="royal-hogs" && e.air) {
+      e.air=false;
+      this.extraBlast(e,84,1.6);
+    }
     if (!decay && !e.pendingAttack && e.fortifyAt !== undefined && e.fortifyAt <= this.time)
       amount = Math.ceil(amount * (100 - evo.reduction) / 100);
     if (!decay && (e.protectedUntil ?? 0) > this.time) amount = Math.ceil(amount * 0.35);
@@ -5855,6 +6133,10 @@ export class Battle {
         this.emit("hit", e.team, e.x, e.y, e.card, 0, {
           effect: e.card === "guards" ? "shield:guards" : "shield:dark-prince",
         });
+        if(e.evolved && e.card==="royal-recruits") {
+          e.speed*=1.7;
+          e.recruitCharge=true;
+        }
         if (e.evolved && e.card === "wizard")
           this.extraBlast(e, evo.burst, evo.burstRadius / 1000, evo.push / 1000, true);
         this.emitAudio("shield-lost", e.team, audioProfile(e), e.id,
@@ -5863,6 +6145,11 @@ export class Battle {
       return;
     }
     e.hp -= amount;
+    if(e.evolved && e.card==="skeleton-barrel" && !e.shots && e.hp<=e.maxHp/2) {
+      e.shots=1;
+      this.extraBlast(e,163,2,0.5);
+      for(let i=0;i<7;i++) this.spawnChild(e,"skeletons",e.x+0.5*Math.cos(i),e.y+0.5*Math.sin(i),true,0.4);
+    }
     if (e.card === "goblin-demolisher" && !e.rushing && e.hp > 0 && e.hp <= e.maxHp / 2) {
       this.cancelAttack(e);
       e.rushing = true;
@@ -5895,6 +6182,26 @@ export class Battle {
       banner.hero="goblins";
       banner.bannerUntil=this.time+5;
       banner.hp=banner.maxHp=1000;
+    }
+    if(e.witchId!==undefined) {
+      const witch=this.findEntity(e.witchId);
+      if(witch && witch.hp>0) {
+        witch.hp=Math.min(witch.healingLimit!,witch.hp+153);
+        witch.maxHp=Math.max(witch.maxHp,witch.hp);
+      }
+    }
+    if(e.evolved) {
+      if(e.card==="wall-breakers") {
+        const runner=this.spawnChild(e,"wall-breakers",e.x,e.y,true,0.2);
+        runner.hp=runner.maxHp=Math.floor(runner.hp/2);
+        runner.speed*=1.3;
+      }
+      if(e.card==="princess") for(let i=0;i<5;i++)
+        this.evolutionHit(e.team,e,"ice-wizard",40,3,i*0.5,{slow:1});
+      if(e.card==="lumberjack") {
+        const ghost=this.spawnChild(e,"lumberjack",e.x,e.y,true,0.2);
+        ghost.fadeAt=ghost.invisibleUntil=ghost.invincibleUntil=this.time+6;
+      }
     }
     this.extraDeath(e);
     if (e.goblinCurseUntil && e.goblinCurseUntil >= this.time)
@@ -5993,7 +6300,7 @@ export class Battle {
         );
       }
     }
-    if (e.card === "lumberjack") {
+    if (e.card === "lumberjack" && !e.fadeAt) {
       this.dropRage(e.team, e.x, e.y, e.id, e.mirrorBoost);
       this.emitAudio("death-spawn", e.team, "lumberjack", e.id);
     }

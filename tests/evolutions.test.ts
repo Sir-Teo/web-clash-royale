@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
 import { Battle } from "../src/game/engine";
-import { evo, evolutions, type Evolution } from "../src/game/evolutions";
+import { evo, firstForms, type Evolution } from "../src/game/evolutions";
 import { stageCard } from "./fixtures/hand";
 
 function deploy(id: Evolution) {
@@ -12,7 +12,7 @@ function deploy(id: Evolution) {
   return { b, squad };
 }
 
-it.each(evolutions)(
+it.each(firstForms)(
   "counts successful %s plays and resets the entire evolved squad",
   (evolution) => {
     const b = new Battle({ evolution, ai: false });
@@ -30,18 +30,17 @@ it.each(evolutions)(
         true,
       );
       const spawned = b.entities.slice(before);
-      expect(spawned).toHaveLength(
-        {
-          archers: 2,
-          knight: 1,
-          barbarians: 5,
-          skeletons: 3,
-          bats: 5,
-          wizard: 1,
-          valkyrie: 1,
-          pekka: 1,
-        }[evolution],
-      );
+      const initialCounts: Partial<Record<Evolution, number>> = {
+        archers: 2,
+        knight: 1,
+        barbarians: 5,
+        skeletons: 3,
+        bats: 5,
+        wizard: 1,
+        valkyrie: 1,
+        pekka: 1,
+      };
+      expect(spawned).toHaveLength(initialCounts[evolution]!);
       expect(spawned.every((e) => !!e.evolved === (i === cycles))).toBe(true);
     }
     expect(p.evolutionCharge).toBe(0);
@@ -197,4 +196,59 @@ it("recreates an evolved deployment through normal rotation and replay", () => {
   while (replay.tick < b.tick && !replay.winner) replay.step();
   expect(replay.players.blue).toEqual(b.players.blue);
   expect(replay.entities).toEqual(b.entities);
+});
+
+import { evolutions } from "../src/game/evolutions";
+import { CARD_MAP } from "../src/game/cards";
+
+it.each(evolutions)(
+  "activates %s and resolves combat without corrupting the board",
+  (evolution) => {
+    const b = new Battle({ evolution, seed: 404, ai: false });
+    const p = b.players.blue;
+    p.elixir = 10;
+    p.evolutionCharge = evo.cycles[evolution];
+    if (evolution === "mirror") p.lastPlayed = "knight";
+    const spell =
+      CARD_MAP[evolution].kind === "spell" && evolution !== "mirror";
+    const result = b.play(
+      "blue",
+      stageCard(b, "blue", evolution),
+      4,
+      spell ? 10 : 21,
+    );
+    expect(result.ok, result.reason).toBe(true);
+    expect(p.evolutionCharge).toBe(0);
+    if (!spell) expect(b.entities.some((e) => e.evolved)).toBe(true);
+    if (evolution === "zap" || evolution === "goblin-barrel")
+      expect(b.projectiles).toHaveLength(2);
+    if (evolution === "giant-snowball")
+      expect(b.projectiles[0].evolved).toBe(true);
+    b.players.red.elixir = 10;
+    b.play("red", stageCard(b, "red", "knight"), 4, 11);
+    b.play("red", stageCard(b, "red", "archers"), 4, 10);
+    for (let i = 0; i < 550 && !b.winner; i++) {
+      b.step();
+      if (b.entities.some((e) => !Number.isFinite(e.x + e.y + e.hp + e.maxHp)))
+        throw Error("Non-finite entity at " + b.tick);
+    }
+    expect(b.entities.length).toBeLessThan(200);
+  },
+);
+
+it("drops a second barrel with fragile decoys in the opposite lane", () => {
+  const b = new Battle({ evolution: "goblin-barrel", ai: false });
+  b.players.blue.evolutionCharge = 2;
+  b.play("blue", stageCard(b, "blue", "goblin-barrel"), 4, 10);
+  for (
+    let i = 0;
+    i < 100 && b.projectiles.some((p) => p.style === "goblin-barrel");
+    i++
+  )
+    b.step();
+  const bodies = b.entities.filter(
+    (e) => e.team === "blue" && e.kind === "troop",
+  );
+  expect(bodies.filter((e) => e.x > 9 && e.hp === 1)).toHaveLength(3);
+  expect(bodies.filter((e) => e.x < 9 && e.hp > 1)).toHaveLength(3);
 });

@@ -1,0 +1,76 @@
+import { expect, test } from "@playwright/test";
+import { waitForOpening } from "./battle-ready";
+
+test("Hero and Evolution pickers persist and allow one form per card", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => {
+    const key = "browser-royale.profile.v1";
+    if (!localStorage.getItem(key))
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          version: 1,
+          seenTutorial: true,
+          sound: false,
+          music: false,
+        }),
+      );
+  });
+  await page.goto("/");
+  await page.locator("#open-road").click();
+  await page.locator("#evolution-picker").click();
+  await expect(page.locator("[data-evolution]")).toHaveCount(45);
+  await page.locator("#form-search").fill("Knight");
+  await expect(page.locator("[data-evolution]:visible")).toHaveCount(2);
+  await page.locator('[data-evolution="knight"]').click();
+  await page.locator("#hero-picker").click();
+  await expect(page.locator("[data-hero]")).toHaveCount(18);
+  const panel = page.getByRole("dialog");
+  expect(
+    await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  await page.locator('[data-hero="knight"]').click();
+  await page.reload();
+  await page.locator("#open-road").click();
+  await expect(page.locator("#hero-picker")).toContainText("Knight");
+  await expect(page.locator("#evolution-picker")).toContainText("None");
+});
+
+test("a Hero fires from the match controls", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "browser-royale.profile.v1",
+      JSON.stringify({
+        version: 1,
+        seenTutorial: true,
+        sound: false,
+        music: false,
+        hero: "knight",
+      }),
+    );
+  });
+  await page.goto("/");
+  await page.evaluate(() => {
+    Math.random = () => 0;
+  });
+  await page.locator("#battle-button").click();
+  await waitForOpening(page);
+  const state = () => page.evaluate(() => (window as any).__arena.state);
+  const hand: string[] = (await state()).hand;
+  expect(hand).toContain("knight");
+  const knight = page.locator('#hand [data-native-card="knight"]');
+  await expect(knight).toHaveAttribute("data-cycle", "★");
+  await knight.click();
+  const point = await page.evaluate(() =>
+    (window as any).__arena.project(9, 22),
+  );
+  await page.mouse.click(point.x, point.y);
+  const button = page.locator('[data-ability="knight"]');
+  await expect(button).toBeEnabled({ timeout: 15000 });
+  const before = await state();
+  await button.click();
+  await expect(button).toHaveCount(0);
+  expect((await state()).hand).toEqual(before.hand);
+});
