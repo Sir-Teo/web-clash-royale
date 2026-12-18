@@ -785,3 +785,42 @@ test("a stale gold payout returns to the revised deal without charging gems", as
   await expect(offer).toBeDisabled();
   await expect(message).toContainText("80 gems left");
 });
+
+test("chest confirmation refreshes a changed wallet before spending", async ({page}) => {
+  await page.setViewportSize({width:320,height:300});
+  await page.addInitScript(inventory => {
+    const key = "browser-royale.profile.v1";
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({
+      version:1, seenTutorial:true, music:false, sound:false, inventory,
+      chests:[{index:7,arena:1,roll:5}],
+    }));
+  }, emptyInventory());
+  await page.goto("/");
+  await page.locator('[data-chest="0"]').click();
+  await page.evaluate(() => {
+    const key = "browser-royale.profile.v1";
+    const saved = JSON.parse(localStorage.getItem(key)!);
+    saved.chests[0].readyAt = Date.now() + 3600000;
+    localStorage.setItem(key, JSON.stringify(saved));
+  });
+  await page.reload();
+  await page.locator('[data-chest="0"]').click();
+  const finish = page.locator("#finish-chest");
+  await expect(page.locator("#chest-price")).toContainText("100 → 94");
+  for (const gems of [80, 2]) {
+    await page.evaluate(gems => {
+      const key = "browser-royale.profile.v1";
+      const saved = JSON.parse(localStorage.getItem(key)!);
+      saved.inventory.gems = gems;
+      localStorage.setItem(key, JSON.stringify(saved));
+    }, gems);
+    await finish.click();
+    await expect(page.locator("#chest-price")).toContainText(
+      gems === 80 ? "Balance changed · 80 → 74" : "You need 4 more",
+    );
+    await expect(page.locator("#wait-chest")).toBeInViewport({ratio:1});
+  }
+  await expect(finish).toBeDisabled();
+  await page.locator("#wait-chest").click();
+  await expect(page.locator('[data-chest="0"]')).toBeFocused();
+});

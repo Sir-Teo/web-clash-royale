@@ -17,7 +17,7 @@ import {
   chestArt,
   chestName,
   chestTitle,
-  chestSpeedUp, type ChestQuote,
+  chestSpeedUp, nextChestPriceChange, type ChestQuote,
   unlockRemaining,
   cycleLength,
   victoryCycle,
@@ -2118,6 +2118,14 @@ function unlockClock(seconds: number) {
     Math.floor(seconds / 3600) + "h " + Math.floor(seconds % 3600 / 60) + "m";
 }
 
+// The long clock drops a minute just below each whole minute. Gem prices
+// change at whole ten-minute boundaries, one second before that display tick.
+function nextChestTick(readyAt: number, seconds: number) {
+  const clockChange = seconds < 3600 ? seconds - 1 : seconds - seconds % 60 - 1;
+  const priceChange = nextChestPriceChange(seconds);
+  return Math.max(1, readyAt - Date.now() - Math.max(clockChange, priceChange) * 1000);
+}
+
 function bindChest(button: HTMLButtonElement) {
   const index = Number(button.dataset.chest);
   const slot = profile.chests[index];
@@ -2132,7 +2140,7 @@ function bindChest(button: HTMLButtonElement) {
     setText(label, text);
     button.setAttribute("aria-label", !seconds ? "Open " + title.toLowerCase() :
       (slot.readyAt ? title + " ready in " : "Unlock " + title.toLowerCase() + " in ") + unlockClock(seconds));
-    if (seconds && slot.readyAt) setTimeout(update, 1000);
+    if (seconds && slot.readyAt) setTimeout(update, nextChestTick(slot.readyAt, seconds));
   };
   update();
 }
@@ -2145,34 +2153,39 @@ function chestReturnTarget(index: number) {
     ) ?? $("#chest-title")
   );
 }
-function showChestTimer(index: number, opener: HTMLElement) {
+function showChestTimer(index: number, opener: HTMLElement, refreshed = false) {
   const slot = profile.chests[index];
+  if (typeof slot === "string" || !slot.readyAt) return;
+  const readyAt = slot.readyAt;
   const name = chestName(slot);
   const balance = profile.inventory?.gems ?? emptyInventory().gems;
   modal(chestTitle(name), `<section class="road-details">
     <div class="upgrade-card-heading"><img src="${import.meta.env.BASE_URL}assets/chests/${chestArt(name)}.png" alt="">
       <h3 id="chest-countdown"></h3></div>
-    <p id="chest-price"></p>
-    <button id="finish-chest" class="primary-button"></button>
+    <p id="chest-price" role="status"></p>
+    <button id="finish-chest" aria-describedby="chest-price" class="primary-button"></button>
     <button id="wait-chest" class="secondary-button">Keep unlocking</button>
     </section>`, "chest-timer", false, opener);
   const finish = $<HTMLButtonElement>("#finish-chest");
+  const countdown = $("#chest-countdown");
+  const priceLabel = $("#chest-price");
+  let price = chestSpeedUp(slot)!;
+  finish.onclick = () => {
+    if (!finish.isConnected || finish.disabled) return;
+    closeModal();
+    claimChest(index, { ...price, quotedBalance: balance });
+  };
   const update = () => {
     if (!finish.isConnected) return;
-    const price = chestSpeedUp(slot)!;
+    price = chestSpeedUp(slot)!;
     const remaining = balance - price.gems;
-    setText($("#chest-countdown"), price.seconds ? unlockClock(price.seconds) + " left" : "Ready to open");
-    setText($("#chest-price"), remaining < 0
+    setText(countdown, price.seconds ? unlockClock(price.seconds) + " left" : "Ready to open");
+    setText(priceLabel, !price.gems ? "No gems needed." : remaining < 0
       ? `You have ${fmt(balance)} gems. You need ${fmt(-remaining)} more to open now.`
-      : `Gem balance · ${fmt(balance)} → ${fmt(remaining)}`);
+      : `${refreshed ? "Balance changed" : "Gem balance"} · ${fmt(balance)} → ${fmt(remaining)}`);
     setText(finish, price.gems ? `Open now · ${fmt(price.gems)} ${price.gems === 1 ? "gem" : "gems"}` : "Open free");
-    finish.disabled = remaining < 0;
-    finish.onclick = () => {
-      if (!finish.isConnected || finish.disabled) return;
-      closeModal();
-      claimChest(index, price);
-    };
-    if (price.seconds) setTimeout(update, 1000);
+    if (finish.disabled !== (remaining < 0)) finish.disabled = remaining < 0;
+    if (price.seconds) setTimeout(update, nextChestTick(readyAt, price.seconds));
     else $("#wait-chest").textContent = "Later";
   };
   $("#wait-chest").onclick = closeModal;
@@ -2193,7 +2206,7 @@ function claimChest(index: number, quote?: ChestQuote) {
   if (!reward) {
     if (result.status === "busy") toast("Another chest is unlocking.");
     if (result.status === "waiting") return showChestTimer(index, returnTarget);
-    if (result.status === "funds") toast("Gem balance changed. Keep unlocking for free.");
+    if (result.status === "funds") return showChestTimer(index, returnTarget, true);
     if (result.status === "unsaved") toast("Could not save. No gems spent.");
     if (result.status === "started")
       toast(chestTitle(chestName(profile.chests[index])) + " ready in " + unlockClock(unlockRemaining(profile.chests[index])));

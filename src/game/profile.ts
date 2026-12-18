@@ -619,7 +619,9 @@ export function claimSavedChest(p: Profile, index: number, quote?: ChestQuote) {
     // the same save. A lower price or a completed timer benefits the player.
     const next = { ...p, chests: [...p.chests], inventory: structuredClone(p.inventory) };
     const bag = inventory(next);
-    if (bag.gems < current.gems) return { status: "funds" as const, reward: null };
+    if (bag.gems < current.gems ||
+        (current.gems > 0 && quote.quotedBalance !== undefined && bag.gems !== quote.quotedBalance))
+      return { status: "funds" as const, reward: null };
     bag.gems -= current.gems;
     const reward = grantChest(next, index);
     if (!storageAvailable) return { status: "unsaved" as const, reward: null };

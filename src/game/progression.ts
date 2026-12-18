@@ -91,6 +91,10 @@ export function unlockRemaining(slot: Chest, now = Date.now()) {
   if (typeof slot === "string" || !slot.readyAt) return unlockSeconds(slot);
   return Math.max(0, Math.ceil((slot.readyAt - now) / 1000));
 }
+export function nextChestPriceChange(seconds: number) {
+  const rate = tables.chestGemsPerHour;
+  return Math.floor((Math.ceil(seconds * rate / 3600) - 1) * 3600 / rate);
+}
 export function chestSpeedUp(slot: Chest, now = Date.now()) {
   if (typeof slot === "string" || !slot.readyAt) return;
   const seconds = unlockRemaining(slot, now);
@@ -100,7 +104,7 @@ export function chestSpeedUp(slot: Chest, now = Date.now()) {
     gems: Math.ceil(seconds * tables.chestGemsPerHour / 3600),
   };
 }
-export type ChestQuote = NonNullable<ReturnType<typeof chestSpeedUp>>;
+export type ChestQuote = NonNullable<ReturnType<typeof chestSpeedUp>> & { quotedBalance?: number };
 export const chestName = (chest: Chest) =>
   typeof chest === "string" ? chest : labels[source(chest.index)];
 export type ChestName = ReturnType<typeof chestName>;

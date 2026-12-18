@@ -14,6 +14,7 @@ import {
   chestName,
   unlockRemaining,
   chestSpeedUp,
+  nextChestPriceChange,
   creditGold,
   cycleLength,
   goldCap,
@@ -159,12 +160,13 @@ it("quotes remaining time at six gems per hour and never charges an expired time
   const slot = {index:7,arena:1,roll:5,readyAt:86400000};
   for(const [seconds,gems] of [[86400,144],[3600,6],[601,2],[600,1],[1,1],[0,0]]) {
     expect(chestSpeedUp(slot,slot.readyAt-seconds*1000)?.gems).toBe(gems);
+    if (seconds) expect(nextChestPriceChange(seconds)).toBe((gems - 1) * 600);
   }
   const p=loadProfile();
   p.chests=[slot];
   saveProfile(p);
   const quote=chestSpeedUp(slot,0)!;
-  expect(claimSavedChest(p,0,quote).status).toBe("opened");
+  expect(claimSavedChest(p,0,{...quote,quotedBalance:99}).status).toBe("opened");
   expect(loadProfile().inventory?.gems).toBe(100);
 });
 

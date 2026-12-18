@@ -682,3 +682,13 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
 }
 .device-settings .switch:has(:disabled) { opacity: .55; }
 .device-settings .switch > input:disabled { cursor: default; }
+
+[data-view="chest-timer"] .upgrade-card-heading { justify-content: center; }
+[data-view="chest-timer"] #chest-price { text-align: center; }
+@media (max-height: 370px) {
+  [data-view="chest-timer"].modal { padding: 6px 12px 10px; }
+  [data-view="chest-timer"] .modal-heading { margin-bottom: 4px; }
+  [data-view="chest-timer"] .road-details { gap: 7px; }
+  [data-view="chest-timer"] .upgrade-card-heading img { width: 36px; }
+  [data-view="chest-timer"] #chest-price { font-size: 14px; }
+}
