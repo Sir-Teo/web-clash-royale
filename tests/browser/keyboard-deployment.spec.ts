@@ -310,3 +310,36 @@ test("a new touch selection clears a rejected target without playing either card
   await expect.poll(async () => (await state(page)).actions).toBe(before.actions + 1);
   await expect(label).toBeHidden();
 });
+
+test("idle pointer movement skips arena projection and preserves deployment announcements", async ({page}) => {
+  await select(page, "knight");
+  await page.keyboard.press("Escape");
+  const status = page.locator("#keyboard-deployment-status");
+  await expect(status).toHaveText("Deployment cancelled.");
+  const reads = await page.locator("#arena-canvas canvas").evaluate(canvas => {
+    const bounds = canvas.getBoundingClientRect.bind(canvas);
+    const rect = bounds();
+    let count = 0;
+    canvas.getBoundingClientRect = () => {
+      count++;
+      return bounds();
+    };
+    try {
+      for (let i = 0; i < 60; i++)
+        canvas.dispatchEvent(new PointerEvent("pointermove", {
+          bubbles: true, isPrimary: true, pointerType: "mouse",
+          clientX: rect.left + i, clientY: rect.top + 50,
+        }));
+      return count;
+    } finally {
+      Reflect.deleteProperty(canvas, "getBoundingClientRect");
+    }
+  });
+  expect(reads).toBe(0);
+  await expect(status).toHaveText("Deployment cancelled.");
+  await select(page, "knight");
+  const target = await page.evaluate(() => (window as any).__arena.project(5, 22));
+  await page.mouse.move(target.x, target.y);
+  await expect(status).toBeEmpty();
+  expect((await state(page)).placement.point.x).toBeCloseTo(5, 0);
+});

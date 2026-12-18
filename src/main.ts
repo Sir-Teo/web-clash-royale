@@ -3761,7 +3761,7 @@ function clearKeyboardAim(reset = false) {
   if (keyboardAiming) hover = null;
   keyboardAiming = false;
   if (reset) keyboardTarget = null;
-  $("#keyboard-deployment-status").textContent = "";
+  setText(keyboardDeployStatusEl, "");
 }
 function beginKeyboardAim() {
   keyboardAiming = true;
@@ -3808,22 +3808,17 @@ function selectCard(slot: number, keyboard = false) {
   if (selected >= 0) audio.play(handSounds.select, 0.2);
   if (selected < 0) {
     resetDeploymentHints();
-    arena.showPlacement(null, null);
   } else {
     const id = battle.players.blue.hand[selected];
     const repeated = battle.cardForPlay("blue", id);
     const c = CARD_MAP[repeated ?? id];
     const cost = battle.cardCost("blue", id);
-    $("#hand-caption").textContent =
-      cost === null
-        ? "Play another card before Mirror"
-        : `${id === "mirror" ? `Mirror → ${c.name}` : c.name} · ${cost} elixir · ${placementHint(c.id)}`;
     $("#deploy-hint").textContent =
       cost === null
         ? "Play another card before Mirror"
         : `${c.name} · ${placementHint(c.id)}`;
-    refreshPlacement();
   }
+  // updateBattleUI refreshes the placement and caption once for this selection.
   updateBattleUI();
 }
 function refreshPlacement() {
@@ -8734,8 +8729,9 @@ arena.renderer.domElement.addEventListener("blur", () => {
 });
 arena.host.addEventListener("pointermove", (e) => {
   // The document listener projects drag coordinates, including over the arena.
-  if (!e.isPrimary || pointerDown || emotes.pickerOpen) return;
-  clearKeyboardAim();
+  if (!e.isPrimary || pointerDown || emotes.pickerOpen || selected < 0 ||
+      screen !== "battle" || paused || battle.winner || !graphicsAvailable) return;
+  if (keyboardAiming) clearKeyboardAim();
   hover = arena.point(e.clientX, e.clientY);
   refreshPlacement();
 });
