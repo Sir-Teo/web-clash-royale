@@ -1729,20 +1729,25 @@ function cardMasteryHTML(id: CardId, bag: Inventory, level: number) {
   </details>`;
 }
 
-function cardUpgradeHTML(id: CardId, receipt: string) {
-  const bag = profile.inventory ?? emptyInventory();
-  const u = upgradeInfo(bag,id);
-  const missing = [
+function upgradeShortfall(u: ReturnType<typeof upgradeInfo>, bag: Inventory) {
+  return [
     profile.gold < u.cost ? fmt(u.cost - profile.gold) + " gold" : "",
     bag.gems < u.gems ? fmt(u.gems - bag.gems) + " gems" : "",
   ].filter(Boolean);
+}
+
+function cardUpgradeHTML(id: CardId, receipt: string) {
+  const bag = profile.inventory ?? emptyInventory();
+  const u = upgradeInfo(bag,id);
+  const missing = upgradeShortfall(u, bag);
   return `<section class="card-upgrade" aria-label="Collection upgrade">
     <div><strong>Collection Lv. ${u.level}</strong>
       ${u.required ? `<small>${fmt(u.owned)}/${fmt(u.required)} copies</small>
         <progress aria-label="Card copies" value="${Math.min(u.owned,u.required)}" max="${u.required}"></progress>` : ""}</div>
     ${u.required ? `<button id="card-upgrade" class="secondary-button" aria-haspopup="dialog" ${missing.length ? "disabled" : ""}>
       Upgrade · ${upgradePrice(u)}</button>` : "<strong>Max level</strong>"}
-    ${missing.length ? `<small>Still needed · ${missing.join(" and ")}</small>` : ""}
+    ${missing.length ? `<small id="upgrade-needed">Still needed · ${missing.join(" and ")}</small>
+      <button id="preview-upgrade" class="secondary-button" aria-haspopup="dialog" aria-describedby="upgrade-needed">Preview upgrade</button>` : ""}
     ${receipt ? `<small role="status" tabindex="-1">${esc(receipt)} · ${fmt(profile.gold)} gold · ${fmt(bag.gems)} gems</small>` : ""}
   </section>${cardMasteryHTML(id, bag, u.level)}`;
 }
@@ -1750,6 +1755,7 @@ function cardUpgradeHTML(id: CardId, receipt: string) {
 function confirmCardUpgrade(id: CardId, back: (message: string) => void, form = equippedForm(profile, id)) {
   const bag = profile.inventory ?? emptyInventory();
   const u = upgradeInfo(bag, id);
+  const missing = upgradeShortfall(u, bag);
   const quote = upgradeQuote(profile,{type:"upgrade",id});
   const changes = upgradeStats(id, u.level, form === "hero");
   const copies = Math.min(u.required, u.owned);
@@ -1759,33 +1765,48 @@ function confirmCardUpgrade(id: CardId, back: (message: string) => void, form = 
     u.wild ? fmt(u.wild) + " " + u.rarity + (u.wild === 1 ? " Wild Card" : " Wild Cards") : "",
     u.gems ? fmt(u.gems) + " gems" : "",
   ].filter(Boolean);
-  const remaining = [
-    fmt(profile.gold - u.cost) + " gold",
-    fmt(bag.gems - u.gems) + " gems",
-    fmt(u.crystals ? 0 : Math.max(0, u.owned - u.required)) + " copies",
+  const balance = (art: string, name: string, have: number, after: number) => {
+    const short = after < 0;
+    return `<div class="upgrade-resource${short ? " short" : ""}">${art}
+      <span>${fmt(have)}${short ? " " + name : ""}</span>
+      <b>${short ? "Need " + fmt(-after) + " more" : fmt(after) + " " + name}</b></div>`;
+  };
+  const balances = [
+    balance(lobbyIcon("gold"), "gold", profile.gold, profile.gold - u.cost),
+    balance(lobbyIcon("gems"), "gems", bag.gems, bag.gems - u.gems),
+    balance(`<img src="${cardArt(id)}" alt="">`, "copies", u.owned, u.crystals ? 0 : u.owned - copies),
+    u.wild ? balance(`<img src="${wildArt(u.rarity)}" alt="">`, u.rarity + " Wild Cards", bag.wild[u.rarity], bag.wild[u.rarity] - u.wild) : "",
+  ];
+  const rewards = [
     fmt(bag.prestige + u.prestige) + " prestige",
     ...(u.crystals ? [fmt((bag.crystals ?? 0) + u.crystals) + " Crystals"] : []),
-    ...(u.wild ? [fmt(bag.wild[u.rarity] - u.wild) + " " + u.rarity + " Wild Cards"] : []),
   ];
   modal(
-    "Upgrade " + esc(CARD_MAP[id].name) + "?",
+    missing.length ? esc(CARD_MAP[id].name) + " upgrade preview" : "Upgrade " + esc(CARD_MAP[id].name) + "?",
     `<section class="road-details upgrade-quote">
  <div class="upgrade-comparison"><div class="upgrade-card-heading"><img src="${formArt(id, CURRENT_RULES, form)}" alt="">
    <div><h3>Level ${u.level} → ${u.level + 1}</h3><small>${form ? formName(form) + " preview · " : ""}${u.finalUpgrade ? "Max level" : "+" + fmt(u.prestige) + " prestige"}</small></div></div>
  ${changes.length ? `<ul class="upgrade-stats" aria-label="Collection level changes">${changes.map(row =>
    `<li><span>${esc(row.label)}</span><b>${fmt(row.before)} → <strong>${fmt(row.after)}</strong></b></li>`).join("")}</ul>` : ""}
  </div><div class="upgrade-payment">
- ${u.gems ? `<p>Spend ${fmt(u.gems)} gems for ${fmt(u.missing)} missing ${u.missing === 1 ? "copy" : "copies"}.</p>` : ""}
+ ${u.gems ? `<p>${fmt(u.gems)} gems for ${fmt(u.missing)} missing ${u.missing === 1 ? "copy" : "copies"}.</p>` : ""}
  ${u.crystals ? `<p>Extra copies convert to ${fmt(u.crystals)} Crystals.</p>` : ""}
- <p class="upgrade-balance">After upgrade · ${remaining.join(" · ")}</p>
+ <div class="upgrade-balance">
+   <div class="upgrade-columns"><span>Now</span><span>After upgrade</span></div>
+   ${balances.join("")}
+   <div class="upgrade-rewards">${rewards.join(" · ")}</div>
+ </div>
  <small>${profile.useLevels?"Applies in your next ranked battle.":"Tournament battles stay at level 11."}</small>
- </div></section><div class="upgrade-decisions"><strong id="upgrade-price">${materials.map(item => `<span>${item}</span>`).join(" · ")}</strong><button class="primary-button" id="confirm-upgrade" aria-describedby="upgrade-price">Confirm upgrade</button>
- <button class="secondary-button" id="cancel-upgrade" data-dismiss-back>Cancel</button></div>`,
+ </div></section><div class="upgrade-decisions"><strong id="upgrade-price">${materials.map(item => `<span>${item}</span>`).join(" · ")}</strong>
+ ${missing.length ? `<span class="upgrade-shortfall">Short by ${missing.join(" and ")}</span>` :
+   '<button class="primary-button" id="confirm-upgrade" aria-describedby="upgrade-price">Confirm upgrade</button>'}
+ <button class="secondary-button" id="cancel-upgrade" data-dismiss-back>${missing.length ? "Back" : "Cancel"}</button></div>`,
     "confirm-upgrade",
     false,
     wallet,
   );
   $("#cancel-upgrade").onclick = () => back("");
+  if (missing.length) return;
   $("#confirm-upgrade").onclick = () =>
     back(spend({ type: "upgrade", id, level: u.level, gems: u.gems, quote }));
 }
@@ -1869,7 +1890,7 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
  <small>${fmt(c.owned)}${c.required ? "/" + fmt(c.required) : ""} copies · ${bag.wins[c.id] ?? 0}/3 wins</small>
  ${c.required ? `<progress aria-label="Copies for ${esc(c.name)}" value="${Math.min(c.owned,c.required)}" max="${c.required}"></progress>` : ""}
  </div><details class="mastery-list"><summary>Card Mastery</summary></details>
- ${c.required ? `<button class="secondary-button" data-buy="${c.id}" ${profile.gold < c.cost || bag.gems < c.gems ? "disabled" : ""}>Upgrade · ${upgradePrice(c)}</button>` : "<b>Max level</b>"}
+ ${c.required ? `<button class="secondary-button" data-buy="${c.id}" aria-haspopup="dialog">${profile.gold < c.cost || bag.gems < c.gems ? "Preview" : "Upgrade"} · ${upgradePrice(c)}</button>` : "<b>Max level</b>"}
  </div>`,
    )
    .join("")}</div></section>`,
@@ -5127,7 +5148,7 @@ function showCard(
     };
     const bank = document.getElementById("mastery-bank");
     if (bank) bank.onclick = () => showReceipt(spend({type:"bank"}));
-    const upgrade = document.getElementById("card-upgrade");
+    const upgrade = document.getElementById("preview-upgrade") ?? document.getElementById("card-upgrade");
     if (upgrade) upgrade.onclick = () => {
       if (!upgrade.isConnected || screen !== "lobby") return;
       const restore = returnToModal(upgrade);

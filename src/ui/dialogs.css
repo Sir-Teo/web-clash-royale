@@ -708,3 +708,42 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   border-radius: 8px;
   text-decoration: underline;
 }
+
+#preview-upgrade { grid-column: 1 / -1; }
+.upgrade-shortfall {
+  align-self: center;
+  color: #ffcfad;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: center;
+}
+.upgrade-resource {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1.6fr);
+  align-items: center;
+  gap: 6px;
+  padding-top: 3px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.upgrade-resource img, .upgrade-resource .lobby-icon {
+  width: 22px;
+  height: 25px;
+  object-fit: contain;
+}
+.upgrade-resource.short b { color: #ffcfad; }
+.upgrade-columns {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #c0dcff;
+}
+.upgrade-resource > b { text-align: right; }
+.upgrade-rewards {
+  padding-top: 5px;
+  margin-top: 5px;
+  border-top: 1px solid #ffffff26;
+  color: #bbdbff;
+  text-align: right;
+  font-size: 12px;
+}

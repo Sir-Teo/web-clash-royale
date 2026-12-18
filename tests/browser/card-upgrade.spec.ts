@@ -155,3 +155,46 @@ test("the final card upgrade shows its Crystal conversion and retires the upgrad
   await expect(page.locator("#copies-knight")).toHaveText("Max");
   expect(await saved(page)).toMatchObject({gold:0,inventory:{crystals:8,copies:{knight:0},levels:{knight:15}}});
 });
+
+test("unaffordable upgrades show the stat gain and exact shortfall without spending", async ({page}) => {
+  await page.setViewportSize({width:320,height:568});
+  await page.addInitScript(key => localStorage.setItem(key, JSON.stringify({
+    version:1, seenTutorial:true, sound:false, music:false, gold:3,
+    inventory:{gems:20, bank:0, prestige:0, claimed:[], copies:{knight:1}, levels:{knight:1},
+      wild:{Common:1}, shards:{}, wins:{}, tower:{}},
+  })),key);
+  await page.goto("/");
+  const before = await saved(page);
+  await page.locator('[data-nav="upgrades"]').click();
+  await page.locator("#upgrade-search").fill("knight");
+  const entry = page.locator('[data-buy="knight"]');
+  await expect(entry).toContainText("Preview");
+  await entry.click();
+  await expect(page.locator("#upgrade-price")).toHaveText("20 gold · 1 copy · 1 Common Wild Card · 50 gems");
+  await expect(page.locator(".upgrade-shortfall")).toHaveText("Short by 17 gold and 30 gems");
+  await expect(page.locator(".upgrade-stats")).toContainText("759 → 835");
+  await expect(page.locator(".upgrade-resource.short")).toHaveCount(2);
+  await expect(page.locator(".upgrade-balance")).toContainText("0 Common Wild Cards");
+  await expect(page.locator("#confirm-upgrade")).toHaveCount(0);
+  for (const [width,height] of [[320,568],[568,320],[320,300]]) {
+    await page.setViewportSize({width,height});
+    const panel = page.getByRole("dialog");
+    await panel.evaluate(el=>el.scrollTop=el.scrollHeight);
+    expect(await panel.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    for (const selector of ["#upgrade-price",".upgrade-shortfall","#cancel-upgrade"])
+      await expect(page.locator(selector)).toBeInViewport({ratio:1});
+  }
+  await page.keyboard.press("Escape");
+  await expect(entry).toBeFocused();
+  await expect(page.locator("#upgrade-search")).toHaveValue("knight");
+  await page.locator(".close-modal").click();
+  await page.locator('[data-nav="cards"]').click();
+  await page.locator('[data-collection="knight"]').click();
+  await expect(page.locator("#card-upgrade")).toBeDisabled();
+  await page.locator("#preview-upgrade").click();
+  await expect(page.locator("#confirm-upgrade")).toHaveCount(0);
+  await expect(page.locator(".upgrade-shortfall")).toHaveText("Short by 17 gold and 30 gems");
+  await page.locator("#cancel-upgrade").click();
+  await expect(page.locator("#preview-upgrade")).toBeFocused();
+  expect(await saved(page)).toEqual(before);
+});

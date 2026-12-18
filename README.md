@@ -47,6 +47,8 @@ The lobby loads shared graphics and each match loads the art it needs. In **Batt
 
 **Collection.** Open the gold wallet to claim the 161 other milestones, including card choices. Use **Card upgrades & inventory** to check copies, wild cards, gems, shards and upgrade costs. Play a card in three ranked wins to bank a one-time 1,000 gold reward. Each card counts once per win, even if played multiple times. Open **Mastery** below a card to see the next task, level requirement and gold payout. Task rewards and overflow gold also go into the bank. Collection upgrades earn prestige. Enable **Ranked levels** here to use your collection levels in ranked solo battles. The lobby and deck builder then show your saved levels. Inspect a card to compare its ranked values with the level 11 tournament stats. Your side towers use the selected troop’s upgrade level. Your King and opponent use estimates based on deck strength. Other modes stay at tournament level 11.
 
+**Preview an upgrade.** In **Upgrades** or a card’s details, compare the next level’s stats and see how copies, Wild Cards, gold, and gems affect your balances. If you’re short, **Preview** shows exactly what you need. Only **Confirm upgrade** spends resources.
+
 **Inspect a deck card.** In **Cards**, select a slot and tap **Info**. You can compare forms, upgrade the card or try it in practice. **Back to deck** restores your selection and collection search.
 
 **Reorder a deck.** In **Cards**, drag a card to its new slot. On touchscreens, hold the card until it lifts, then drag. The other cards shift to preview the new order. Release outside the deck or press Escape to cancel. Undo restores the entire move.
