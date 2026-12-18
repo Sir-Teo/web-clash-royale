@@ -8,6 +8,38 @@ import runpy
 from lib.apk import ROOT, require, run
 
 
+# Explicit fields avoid treating display tags, dummy characters or inactive
+# attack sequences as the combat values for an ability.
+combat = {
+    "shield": ("EXT.KnightHero", "ShieldHitpoints"),
+    "shieldBuff": ("ACTION.Knight_hero_ApplySelfBuff", "SpawnTime"),
+    "taunt": ("ACTION.Knight_hero_ApplyTaunt", "ValidDuration CrownTowerDuration"),
+    "tauntArea": ("AEO.Knight_hero_TauntAEO", "Radius"),
+    "turret": ("BUILDING.MusketeerTurret", "Hitpoints HitSpeed Range LifeTime AttacksAir"),
+    "shot": ("EXT.MusketeerTurret_Projectile", "Damage"),
+    "turretDeploy": ("PROJECTILE.MusketeerTurret_KnockBack", "Damage Radius Pushback"),
+    "cadet": ("CHARACTER.SkeletonTrooper", "Hitpoints HitSpeed Range Speed Damage CrownTowerDamagePercent"),
+    "landing": ("AEO.SkeletonTrooper_Landing_AEO.Damage", "BaseDamage TowerDamage"),
+    "landingArea": ("AEO.SkeletonTrooper_Landing_AEO", "Radius"),
+    "walker": ("CHARACTER.DarkPrinceHero_Walking", "Hitpoints HitSpeed Range Speed Damage DamageSpecial"),
+    "rhino": ("CHARACTER.DarkPrinceHero_Mount", "Hitpoints HitSpeed Range Speed Damage DamageSpecial"),
+    "dismount": ("PROJECTILE.DarkPrinceHero_Mount_Spawn_Damage", "Damage Radius CrownTowerDamagePercent"),
+    "snowman": ("CHARACTER.IceWizardHero_IceCube", "Hitpoints LifeTime"),
+    "freeze": ("AEO.IceWizardHero_FreezeAeo.Damage", "BaseDamage TowerDamage"),
+    "freezeArea": ("AEO.IceWizardHero_FreezeAeo", "Radius"),
+    "queen": ("CHARACTER.TombstoneHero_Monster_Active", "Hitpoints HitSpeed Range Speed Damage"),
+    "decoy": ("CHARACTER.EliteArcherHero_Dummy", "Hitpoints"),
+    "triple": ("EXT.EliteArcherHero_Ability_Triple_Shot_Projectile", "Damage"),
+    "warp": ("EXT.MegaMinionSpit_DoubleDamage", "Damage"),
+    "stun": ("ACTION.GiantHero_Slap_Apply_Stun", "SpawnTime"),
+    "slap": ("AEO.GiantHero_LandingAEO.Damage", "BaseDamage"),
+    "siege": ("ACTION.BowlerHero_spawn_ability_buff", "SpawnTime"),
+    "rage": ("ACTION.BerserkerHero_spawn_buff", "SpawnTime"),
+    "flight": ("ACTION.WizardHero_self_buff", "SpawnTime"),
+    "tornado": ("AEO.WizardHero_DamageAEO.Damage", "BaseDamage"),
+}
+
+
 def extract(pack):
     def read(path):
         data = pack.read(path)
@@ -20,6 +52,7 @@ def extract(pack):
     texts = {r["Name"]:r["EN"].replace("\\n"," ") for r in
              csv.DictReader(io.StringIO(read("csv_client/texts.csv")))}
     heroes = {}
+    stats = {}
     files = {}
     sc = runpy.run_path(str(ROOT / "scripts/import-apk-sprites.py"))
     for path in sorted(pack.hashes):
@@ -39,11 +72,19 @@ def extract(pack):
         require((w,h) == (197,250), "Unexpected Hero card dimensions")
         files["public/assets/ui/cards/portrait-hero-"+key+".webp"] = face
         unit = read(path.replace("_spell.toml",".toml"))
+        for name, (source, keys) in combat.items():
+            block = re.search(r"\[" + re.escape(source) + r"\]([^\[]+)", unit)
+            if block:
+                require(name not in stats, "Duplicate Hero combat source: "+source)
+                values = dict(re.findall(r"^ +(\w+)=(-?\d+|true|false)$", block[1], re.M))
+                stats[name] = {key:json.loads(values[key]) for key in keys.split()}
         section = re.search(r"\[ABILITY\.[^\]]+\]([^\[]+)",unit,re.I)[1]
         fields = dict(re.findall(r"^ *(\w+)='?([^'\n]+)",section,re.M))
         heroes[key] = dict(name=texts[fields["TID"]], description=texts[fields["TID_INFO"]],
                            cost=int(fields["ManaCost"]), cast=int(fields["CastTime"]),
                            trigger=int(fields["TriggerDelay"]), charges=int(fields["MaxCharges"]))
+    require(stats.keys() == combat.keys(), "Missing Hero combat section: "+str(combat.keys()-stats.keys()))
+    files["src/game/apk-hero-combat.json"] = json.dumps(stats, indent=2, sort_keys=True)+"\n"
     require(len(heroes)==18,"Hero spell count changed")
     files["src/game/apk-heroes.json"] = json.dumps(heroes,indent=2,ensure_ascii=False)+"\n"
     return files

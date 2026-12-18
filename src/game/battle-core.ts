@@ -1,6 +1,7 @@
 import {MasteryTally} from "./mastery";
 import { lessons, validLesson, waveAt } from "./training";
 import { validTowerLevel, powerRatio, validLevels, type DeckLevels } from "./battle-levels";
+import heroStats from "./apk-hero-combat.json" with { type: "json" };
 import { heroes, isHero, type Hero } from "./heroes";
 import { firstForms, evo, isEvolution, type Evolution } from "./evolutions";
 import {cook,towers,tickDaggers,isTowerTroop,type TowerTroop} from "./tower-troops";
@@ -68,7 +69,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -1634,6 +1635,15 @@ export class Battle {
     }
   }
 
+  private heroStat(team: Team, id: Hero, base: number) {
+    return this.scaled(team, id, Math.floor(base * 256 / 100));
+  }
+
+  private turretHitsAir(e: Entity) {
+    return e.heroAppearance === "musketeer-turret" &&
+      this.rulesVersion >= HERO_COMBAT_RULES && heroStats.turret.AttacksAir;
+  }
+
   private resolveHero(a: Entity, id: Hero) {
     const enemies = this.entities.filter(e => e.team !== a.team && e.hp > 0 &&
       !this.isHidden(e) && !e.dash).sort((x,y) => dist(a,x)-dist(a,y) || x.id-y.id);
@@ -1641,24 +1651,42 @@ export class Battle {
     const summon = (card: CardId, x=a.x, y=a.y-1) =>
       this.scaledSpawn(id,card,a.team,clamp(x,0.6,17.4),clamp(y,0.7,31.3),true,0.25);
     const now = this.time;
+    const current = this.rulesVersion >= HERO_COMBAT_RULES;
+    const stat = (base: number) => this.heroStat(a.team, id, base);
+    const configure = (body: Entity, profile: typeof heroStats.queen) => {
+      body.hp = body.maxHp = stat(profile.Hitpoints);
+      body.damage = stat(profile.Damage);
+      body.interval = profile.HitSpeed / 1000;
+      body.range = profile.Range / 1000;
+      body.speed = profile.Speed / 60;
+    };
     switch (id) {
       case "knight":
-        a.shield = a.maxShield = 512;
-        a.heroUntil = now + 5;
-        for (const v of enemies) if (dist(a,v) <= 6.5 && this.validTarget(v,a)) {
+        a.shield = a.maxShield = current ? stat(heroStats.shield.ShieldHitpoints) : 512;
+        a.heroUntil = now + heroStats.shieldBuff.SpawnTime / 1000;
+        for (const v of enemies) if (dist(a,v) <= heroStats.tauntArea.Radius / 1000 && this.validTarget(v,a)) {
           this.cancelAttack(v);
           v.target = a.id;
           v.taunt = a.id;
-          v.tauntUntil = now + 1.1;
+          const clock = v.kind === "tower" ? heroStats.taunt.CrownTowerDuration : heroStats.taunt.ValidDuration;
+          v.tauntUntil = now + (current ? clock / 1000 : 1.1);
         }
         break;
       case "musketeer": {
         const turret = summon("cannon");
         turret.heroAppearance = "musketeer-turret";
-        turret.hp = turret.maxHp = 1536;
-        turret.range = 4;
-        turret.damage = 148;
-        turret.interval = 0.5;
+        const { turret: profile, shot, turretDeploy } = heroStats;
+        turret.hp = turret.maxHp = current ? stat(profile.Hitpoints) : 1536;
+        turret.range = profile.Range / 1000;
+        turret.damage = current ? stat(shot.Damage) : 148;
+        turret.interval = profile.HitSpeed / 1000;
+        if (current) {
+          turret.lifetime = profile.LifeTime / 1000;
+          turret.decayStep = turret.maxHp * STEP / turret.lifetime;
+          turret.sightRange = turret.range;
+          this.extraBlast(turret, Math.floor(turretDeploy.Damage * 256 / 100),
+            turretDeploy.Radius / 1000, turretDeploy.Pushback / 1000);
+        }
         break;
       }
       case "giant": {
@@ -1667,8 +1695,8 @@ export class Battle {
         if(victim) {
           this.cancelAttack(victim);
           victim.x = victim.x < 9 ? 14 : 4;
-          this.shock(victim,1);
-          this.hitFrom(a, victim,135);
+          this.shock(victim,current ? heroStats.stun.SpawnTime / 1000 : 1);
+          this.hitFrom(a, victim,current ? stat(heroStats.slap.BaseDamage) : 135);
         }
         break;
       }
@@ -1676,9 +1704,15 @@ export class Battle {
         const goal = enemies.find(v=>!v.air && dist(a,v)<=6.5);
         const cadet = summon("skeletons",goal?.x,goal?.y);
         cadet.heroAppearance = "balloon-skydiver";
-        cadet.hp = cadet.maxHp = 473;
-        cadet.damage = 204;
-        this.extraBlast(cadet,230,2);
+        if (current) {
+          configure(cadet, heroStats.cadet);
+          this.extraBlast(cadet, Math.floor(heroStats.landing.BaseDamage * 2.56),
+            heroStats.landingArea.Radius / 1000, 0, false, Math.floor(heroStats.landing.TowerDamage * 2.56));
+        } else {
+          cadet.hp = cadet.maxHp = 473;
+          cadet.damage = 204;
+          this.extraBlast(cadet,230,2);
+        }
         break;
       }
       case "barbarian-barrel":
@@ -1687,23 +1721,32 @@ export class Battle {
         a.hp = 0; this.markStepEntityDead(a);
         break;
       case "berserker":
-        a.heroUntil = a.invincibleUntil = a.frenzyUntil = now + 3.5;
+        a.heroUntil = a.invincibleUntil = a.frenzyUntil = now + heroStats.rage.SpawnTime / 1000;
         break;
       case "bowler":
-        a.heroUntil = now + 7.3;
+        a.heroUntil = now + heroStats.siege.SpawnTime / 1000;
         a.range += 4;
         a.interval /= 2;
         break;
       case "dark-prince": {
-        this.extraBlast(a,307,3);
+        const blast = heroStats.dismount;
+        if (current) this.extraBlast(a, Math.floor(blast.Damage * 2.56), blast.Radius / 1000,
+          0, false, Math.floor(blast.Damage * 2.56 * (100 + blast.CrownTowerDamagePercent) / 100));
+        else this.extraBlast(a,307,3);
         const mount = summon("battle-ram");
-        mount.hp = mount.maxHp = 1356;
-        mount.damage = 179;
+        if (current) {
+          configure(mount, heroStats.rhino);
+          configure(a, heroStats.walker);
+          resetMovement(a);
+        } else {
+          mount.hp = mount.maxHp = 1356;
+          mount.damage = 179;
+          a.hp = a.maxHp = 1200;
+          a.damage = 266;
+        }
         mount.heroMount = true;
         a.heroAppearance = "dark-prince-dismounted";
         a.shield = 0;
-        a.hp = a.maxHp = 1200;
-        a.damage = 266;
         break;
       }
       case "electro-wizard":
@@ -1716,8 +1759,8 @@ export class Battle {
       case "magic-archer": {
         const decoy = summon(id,a.x,a.y);
         decoy.heroAppearance = "magic-archer";
-        decoy.hp = decoy.maxHp = 271;
-        decoy.damage = 46;
+        decoy.hp = decoy.maxHp = current ? stat(heroStats.decoy.Hitpoints) : 271;
+        decoy.damage = current ? stat(heroStats.triple.Damage) : 46;
         a.y = Math.min(31,a.y+2);
         a.triple = true;
         break;
@@ -1735,8 +1778,14 @@ export class Battle {
         const snowman = summon("ice-golem");
         snowman.heroAppearance = "ice-wizard-snowman";
         snowman.speed = snowman.damage = 0;
-        snowman.hp = snowman.maxHp = 266;
-        for(const v of troops) if (dist(a,v)<=2.5+v.radius) {
+        snowman.hp = snowman.maxHp = current ? stat(heroStats.snowman.Hitpoints) : 266;
+        if (current) snowman.fadeAt = now + heroStats.snowman.LifeTime / 1000;
+        const radius = heroStats.freezeArea.Radius / 1000;
+        for (const v of current ? enemies : troops) if (dist(a,v)<=radius+v.radius) {
+          if (current) {
+            this.hitFrom(a, v, stat(v.kind === "tower" ? heroStats.freeze.TowerDamage : heroStats.freeze.BaseDamage));
+            if (v.kind !== "troop" || v.hp <= 0) continue;
+          }
           v.frozenBy = snowman.id;
           this.shock(v);
         }
@@ -1748,7 +1797,7 @@ export class Battle {
           a.returnX=a.x; a.returnY=a.y;
           a.heroUntil=now+0.5;
           a.x=v.x; a.y=v.y;
-          this.hitFrom(a, v,422);
+          this.hitFrom(a, v,current ? stat(heroStats.warp.Damage) : 422);
         }
         break;
       }
@@ -1762,14 +1811,15 @@ export class Battle {
       }
       case "tombstone": {
         const queen = summon("giant");
-        queen.hp = queen.maxHp = 4224;
+        if (current) configure(queen, heroStats.queen);
+        else queen.hp = queen.maxHp = 4224;
         queen.heroQueen = now+1;
         a.hp=0; this.markStepEntityDead(a);
         break;
       }
       case "wizard":
         a.air=true;
-        a.heroUntil=now+3.5;
+        a.heroUntil=now+heroStats.flight.SpawnTime/1000;
         break;
     }
     this.stepPositionsDirty=true;
@@ -3455,7 +3505,7 @@ export class Battle {
     if (e.card === "tower") return true;
     const cf = this.#metadata[e.card].flags;
     return (
-      (!target.air || (cf & CF_HITS_AIR) !== 0) &&
+      (!target.air || (cf & CF_HITS_AIR) !== 0 || this.turretHitsAir(e)) &&
       ((cf & CF_BUILDINGS_ONLY) === 0 || target.kind !== "troop") &&
       ((cf & CF_MORTAR) === 0 ||
         dist(e, target) >= minimumAttackDistance(e, target, mortar.minimumRange))
@@ -3482,7 +3532,7 @@ export class Battle {
           : PRINCESS_PROFILE_META
         : this.#metadata[e.card]);
     const cf = meta ? meta.flags : 0;
-    const hitsAir = (cf & CF_HITS_AIR) !== 0 || e.kind === "tower";
+    const hitsAir = (cf & CF_HITS_AIR) !== 0 || e.kind === "tower" || this.turretHitsAir(e);
     const buildingsOnly = (cf & CF_BUILDINGS_ONLY) !== 0;
     const isMortar = (cf & CF_MORTAR) !== 0;
     let current: Entity | undefined;
@@ -5356,7 +5406,7 @@ export class Battle {
     if(e.hero==="mini-pekka") e.cooked=(e.cooked??0)+1;
     if(e.hero==="wizard" && e.air && target) {
       for(const v of this.entities) if(v.team!==e.team && v.hp>0 && dist(target,v)<4) {
-        this.hitFrom(e, v,44);
+        this.hitFrom(e, v,this.rulesVersion >= HERO_COMBAT_RULES ? this.heroStat(e.team,"wizard",heroStats.tornado.BaseDamage) : 44);
         if(v.kind==="troop") this.displace(v,target,-Math.min(1,dist(v,target)));
       }
     }
@@ -5487,6 +5537,10 @@ export class Battle {
       this.hitFrom(e, target, damage);
       this.emit("hit", e.team, target.x, target.y, "battle-ram", damage);
       this.emitImpactAudio(e, damage);
+      if (e.heroMount && this.rulesVersion >= HERO_COMBAT_RULES) {
+        resetMovement(e);
+        return;
+      }
       if(e.evolved && e.card==="battle-ram") {
         this.displace(e,target,3);
         resetMovement(e);
@@ -5570,7 +5624,9 @@ export class Battle {
     if (splash) {
       this.releaseAreaAttack(e, damage, splash);
     } else {
-      const dealt = e.card === "miner" && target.kind === "tower"
+      const dealt = e.heroAppearance === "balloon-skydiver" && target.kind === "tower" && this.rulesVersion >= HERO_COMBAT_RULES
+        ? Math.floor(damage * (100 + heroStats.cadet.CrownTowerDamagePercent) / 100)
+        : e.card === "miner" && target.kind === "tower"
         ? minerCrownDamage(damage, this.rulesVersion)
         : damage;
       const before = target.hp + (target.shield ?? 0);
@@ -5644,7 +5700,7 @@ export class Battle {
       remaining: duration,
       duration,
       splash,
-      air: e.kind === "tower" || !!card?.hitsAir,
+      air: e.kind === "tower" || !!card?.hitsAir || this.turretHitsAir(e),
       style: e.kind === "tower" ? (e.king || e.towerTroop === "cannoneer" ? "cannonball" : "arrow") : e.card,
       stun: e.card === "ice-spirit" ? deathEffects(this.rulesVersion).freeze : 0,
       ...(e.card === "heal" && e.mirrorBoost && { mirrorBoost: true as const }),
@@ -6363,13 +6419,15 @@ export class Battle {
     return true;
   }
 
-  private extraBlast(e: Entity, damage: number, radius: number, push = 0, air = false) {
+  private extraBlast(e: Entity, damage: number, radius: number, push = 0, air = false, towerDamage?: number) {
+    if (towerDamage !== undefined && e.levelSource) towerDamage = this.scaled(e.team,e.levelSource,towerDamage);
     if (e.levelSource) damage = this.scaled(e.team,e.levelSource,damage);
     for (const v of this.entities) {
       if (v.hp <= 0 || v.team === e.team || (v.air && !air) || !distLe(e.x, e.y, v.x, v.y, radius + v.radius)) continue;
       if(e.team==="blue"&&e.card==="little-prince")this.mastery?.add(e.card,"HitAnythingWithCharge");
       if(e.team==="blue"&&v.kind==="troop"&&e.card==="mega-knight"&&damage===430)this.mastery?.add(e.card,"HitUnitsWithSpawn");
-      this.hitFrom(e, v, mirrorAmount(damage, e.mirrorBoost));
+      const dealt = v.kind === "tower" ? towerDamage ?? damage : damage;
+      if (dealt) this.hitFrom(e, v, mirrorAmount(dealt, e.mirrorBoost));
       if (push && v.hp > 0 && v.kind === "troop") this.knockback(v, e, push);
     }
     this.emit("hit", e.team, e.x, e.y, e.card, damage);
@@ -6566,7 +6624,8 @@ export class Battle {
       this.emitAudio("death-spawn", e.team, falling ? "balloon" : "giant-skeleton", e.id,
         undefined, falling ? undefined : { x: e.x, y: e.y });
     }
-    if (e.card === "ice-golem" || e.card === "golem" || e.card === "golemite") {
+    if ((e.card === "ice-golem" && (e.heroAppearance !== "ice-wizard-snowman" ||
+        this.rulesVersion < HERO_COMBAT_RULES)) || e.card === "golem" || e.card === "golemite") {
       const effects = deathEffects(this.rulesVersion);
       const blast = e.card === "ice-golem" ? undefined : effects.blasts[e.card];
       const { radius } = blast ?? effects.ice;

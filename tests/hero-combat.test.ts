@@ -1,0 +1,83 @@
+import { expect, it } from "vitest";
+import { Battle } from "../src/game/engine";
+import { deckLevels } from "../src/game/battle-levels";
+import { STARTER_DECK } from "../src/game/cards";
+import { chargedAttackDamage } from "../src/game/charge";
+import type { Hero } from "../src/game/heroes";
+import { stageCard } from "./fixtures/hand";
+
+function deploy(hero: Hero, upgrades?: number, legacy = false) {
+  const deck = [...STARTER_DECK];
+  if (!deck.includes(hero)) deck[0] = hero;
+  const levels = upgrades === undefined ? undefined : deckLevels(deck, { [hero]: upgrades });
+  const game = new Battle({ hero, deck, levels, seed: 123, ai: false });
+  const b = legacy ? new Battle({replay: {...game.exportReplay(), version:106}}) : game;
+  b.players.blue.elixir = 10;
+  expect(b.play("blue", stageCard(b,"blue",hero), 4,22).ok).toBe(true);
+  for (let i=0; i<40; i++) b.step();
+  const actor = b.abilityActor("blue", hero)!;
+  const cast = () => b["resolveHero"](actor, hero);
+  return { b, actor, cast };
+}
+
+it("applies the Knight level curve and separate taunt and shield clocks", () => {
+  for (const legacy of [true,false]) {
+    const { b,actor,cast } = deploy("knight",0,legacy);
+    const enemy = b["spawn"]("knight","red",actor.x,actor.y-3,false,0);
+    cast();
+    expect(actor.shield).toBe(legacy ? 512 : 200);
+    expect(actor.heroUntil! - b.time).toBeCloseTo(5);
+    expect(enemy.taunt).toBe(actor.id);
+    expect(enemy.tauntUntil! - b.time).toBeCloseTo(legacy ? 1.1 : 4);
+  }
+});
+
+it("turret targets flyers, decays on its own clock and respects upgrades", () => {
+  const {b,cast} = deploy("musketeer");
+  cast();
+  const turret = b.entities.find(e=>e.heroAppearance==="musketeer-turret")!;
+  expect(turret).toMatchObject({maxHp:1536,damage:148,interval:0.5,lifetime:10});
+  const bat = b["spawn"]("bats","red",turret.x,turret.y-2,false,0);
+  expect(b["validTarget"](turret,bat)).toBe(true);
+  for(let i=0;i<50;i++) b.step();
+  expect(bat.hp).toBeLessThanOrEqual(0);
+  while (b.time < 13) b.step();
+  expect(turret.hp).toBeLessThanOrEqual(0);
+  const lower = deploy("musketeer",0);
+  lower.cast();
+  const basic = lower.b.entities.find(e=>e.heroAppearance==="musketeer-turret")!;
+  expect(basic.damage).toBeLessThan(turret.damage);
+  expect(basic.maxHp).toBeLessThan(turret.maxHp);
+});
+
+it("keeps the Rhino fighting after a building hit and charges with its own damage", () => {
+  const {b,actor,cast} = deploy("dark-prince");
+  const tower = b.entities.find(e=>e.team==="red" && e.kind==="tower")!;
+  actor.x=tower.x;
+  actor.y=tower.y+1;
+  const before = tower.hp;
+  cast();
+  expect(tower.hp).toBe(before);
+  const mount = b.entities.find(e=>e.heroMount)!;
+  expect(mount).toMatchObject({damage:179,interval:1.6,range:0.8});
+  const hit = chargedAttackDamage({...mount,chargeDistance:10});
+  expect(hit).toBe(358);
+  b["releaseAttack"](mount,tower,hit);
+  expect(before-tower.hp).toBe(hit);
+  expect(mount.hp).toBeGreaterThan(0);
+});
+
+it("ends the snowman's freeze without an Ice Golem death blast", () => {
+  const {b,actor,cast} = deploy("ice-wizard");
+  const enemy = b["spawn"]("knight","red",actor.x,actor.y-1,false,0);
+  cast();
+  const snowman=b.entities.find(e=>e.heroAppearance==="ice-wizard-snowman")!;
+  expect(snowman.fadeAt! - b.time).toBeCloseTo(5);
+  expect(enemy.frozenBy).toBe(snowman.id);
+  const hp=enemy.hp;
+  b["hurt"](snowman,10000);
+  b.step();
+  expect(enemy.frozenBy).toBeUndefined();
+  expect(enemy.hp).toBe(hp);
+  expect(b.areas.some(a=>a.card==="ice-golem")).toBe(false);
+});

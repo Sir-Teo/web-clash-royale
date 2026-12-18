@@ -1,0 +1,111 @@
+{
+  "cadet": {
+    "CrownTowerDamagePercent": -90,
+    "Damage": 80,
+    "HitSpeed": 1100,
+    "Hitpoints": 185,
+    "Range": 800,
+    "Speed": 120
+  },
+  "decoy": {
+    "Hitpoints": 106
+  },
+  "dismount": {
+    "CrownTowerDamagePercent": -100,
+    "Damage": 120,
+    "Radius": 3000
+  },
+  "flight": {
+    "SpawnTime": 3500
+  },
+  "freeze": {
+    "BaseDamage": 18,
+    "TowerDamage": 15
+  },
+  "freezeArea": {
+    "Radius": 2500
+  },
+  "landing": {
+    "BaseDamage": 90,
+    "TowerDamage": 10
+  },
+  "landingArea": {
+    "Radius": 2000
+  },
+  "queen": {
+    "Damage": 165,
+    "HitSpeed": 2100,
+    "Hitpoints": 1650,
+    "Range": 1600,
+    "Speed": 60
+  },
+  "rage": {
+    "SpawnTime": 3500
+  },
+  "rhino": {
+    "Damage": 70,
+    "DamageSpecial": 140,
+    "HitSpeed": 1600,
+    "Hitpoints": 530,
+    "Range": 800,
+    "Speed": 60
+  },
+  "shield": {
+    "ShieldHitpoints": 200
+  },
+  "shieldBuff": {
+    "SpawnTime": 5000
+  },
+  "shot": {
+    "Damage": 58
+  },
+  "siege": {
+    "SpawnTime": 7300
+  },
+  "slap": {
+    "BaseDamage": 53
+  },
+  "snowman": {
+    "Hitpoints": 104,
+    "LifeTime": 5000
+  },
+  "stun": {
+    "SpawnTime": 2000
+  },
+  "taunt": {
+    "CrownTowerDuration": 4000,
+    "ValidDuration": 4000
+  },
+  "tauntArea": {
+    "Radius": 6500
+  },
+  "tornado": {
+    "BaseDamage": 17
+  },
+  "triple": {
+    "Damage": 18
+  },
+  "turret": {
+    "AttacksAir": true,
+    "HitSpeed": 500,
+    "Hitpoints": 600,
+    "LifeTime": 10000,
+    "Range": 4000
+  },
+  "turretDeploy": {
+    "Damage": 80,
+    "Pushback": 1000,
+    "Radius": 2000
+  },
+  "walker": {
+    "Damage": 104,
+    "DamageSpecial": 208,
+    "HitSpeed": 1400,
+    "Hitpoints": 469,
+    "Range": 1200,
+    "Speed": 60
+  },
+  "warp": {
+    "Damage": 165
+  }
+}

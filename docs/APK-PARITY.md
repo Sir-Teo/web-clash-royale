@@ -1,6 +1,6 @@
 # APK comparison · 17.456.261206
 
-## Current status · rules 106
+## Current status · rules 107
 
 The sections under **Original audit** preserve the findings from rules 97. Use this update for the current build.
 
@@ -19,7 +19,11 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 | Levels | Opt-in ranked solo levels use rarity power curves for primary health, shields, damage, summons, death effects and Clone damage. Replays store deck levels. | Tournament 11 remains the default. Opponent and King levels use deck averages. Some secondary effects retain fixed stats. |
 | UI and art | Six package fonts, compact dialogs, searchable forms, 32 ladder icons, 110 base animation families and 35 Evolution sets, 31 Hero sets and 138 selected cues for the 50 added cards. | Three base units and the Hero rigs use sampled poses. Native window layouts, localization, animation layers, scale and sound mixing need comparison. |
 | Battlefields | Solo play uses the current ladder field or Training Camp. All 33 field IDs survive replay file export and import. Reversing the view keeps collector towers on the recorded owner’s side. | Scenery is static. Ten layouts reference unresolved decorative clips. Older recordings without a field ID use Goblin Stadium or Training Camp. Private 1v1 uses Goblin Stadium. |
-| Modes | Local solo, practice, replays, private 1v1 (protocol 54), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
+| Modes | Local solo, practice, replays, private 1v1 (protocol 55), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
+
+### Hero combat
+
+Rules 107 use the [Hero combat data](../src/game/apk-hero-combat.json) for Knight’s separate four-second taunt and five-second buff, turret targeting and ten-second decay, cadet landing and tower damage, dismounted fighters, the five-second snowman, Tomb Queen and several direct ability hits. The selected card’s level scales these health and damage values. [Combat tests](../tests/hero-combat.test.ts) also cover a rules 106 replay. The underlying skeleton, ram and cannon bodies still supply some pathfinding and animation timing. Exact displacement, target priority and buff sequencing need reference battles.
 
 ### Training Camp assumptions
 
