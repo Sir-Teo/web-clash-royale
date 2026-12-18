@@ -4,6 +4,54 @@
   "commit": "7fc7687e6de74690e902543ee4b59f562121e225",
   "files": [
     {
+      "id": "ronin",
+      "source": "ronin_vanilla",
+      "metadataSha256": "3cac99b7b976641b1dc958044640a9901dcca5abbc097ccd152997e47a1d7df8",
+      "dataSha256": "d123fff1374a1946d8ba7f8ae6313c746449248e5ce20478f7c02ca52cc42c5d",
+      "textures": [
+        {
+          "file": "ronin-0.webp",
+          "sha256": "2712f70f24c0c36a0c47ab1f6842df6c8f9ee569242d090e9a9b42015c07c304"
+        }
+      ],
+      "shapes": 648,
+      "clips": 54,
+      "frames": 1836,
+      "uniqueFrames": 648
+    },
+    {
+      "id": "minion-giant",
+      "source": "miniongiant",
+      "metadataSha256": "734dd616c002e384f0c45c7b3e4f9e4ebec664918225036d6f32a7fcf7b01fa1",
+      "dataSha256": "9a11ba8e6165e4763e12ee216e881d47b1d075fa1f284b459cfdf8f8e9b6cd57",
+      "textures": [
+        {
+          "file": "minion-giant-0.webp",
+          "sha256": "cd45117e4b5fefc3ba49912f96ce4884775fb4edfc026cf7da06ded14600e067"
+        }
+      ],
+      "shapes": 648,
+      "clips": 54,
+      "frames": 1224,
+      "uniqueFrames": 648
+    },
+    {
+      "id": "barbarian-king",
+      "source": "barbarianking_vanilla",
+      "metadataSha256": "007b38b9f3ce33bd086c66c42190c0bc29e1f4cf2bf8b87230e9db83d4f47628",
+      "dataSha256": "50ddcc86fb4fed5e5457f436ce7dd04eaacc0e43b0e876e58375397e561cd6c7",
+      "textures": [
+        {
+          "file": "barbarian-king-0.webp",
+          "sha256": "e6212b7d14b4fc6cb16c291dd2d29c9d3d7b1127ae9b348f2320fc4cd131e143"
+        }
+      ],
+      "shapes": 648,
+      "clips": 54,
+      "frames": 2160,
+      "uniqueFrames": 648
+    },
+    {
       "id": "knight",
       "source": "chr_knight",
       "metadataSha256": "dfb22ff4f3de91521616aea81ac79f5c786fd336ba6fc3ccc26652d089810cbc",

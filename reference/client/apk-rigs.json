@@ -1,0 +1,26 @@
+{
+  "ronin": {
+    "sc3d/characters/ronin_vanilla/model/chr_ronin_lod1_rig.glb": "0d0a7777e54007e7ee33580233a756d442c3b7ac1e313f49b7391d6c80d665f3",
+    "sc3d/characters/ronin_vanilla/animation/chr_ronin_idle.glb": "e1d09a689e09d0594b5805f9a02bc316d1ba4e4d2eadcae7ee2f7bcc4f16ed8e",
+    "sc3d/characters/ronin_vanilla/animation/chr_ronin_walk.glb": "24da451036e29560d1a1ef678987cd940431d7ef2bd86402115ce7bde10c9469",
+    "sc3d/characters/ronin_vanilla/animation/chr_ronin_attack01.glb": "9cfac0c876f874d37d7f3f08841e056f14bf2ca4fe157cc78b267b2b5a652b71",
+    "sc3d/characters/ronin_vanilla/material/rul_ronin_lod1_main_diff.sctx": "163648c51b2674f35e12bfd19dfe3fc089dfcff0290c15a4527c45ea1a72351b",
+    "sc3d/characters/ronin_vanilla/material/rul_ronin_lod1_main_spec.sctx": "61b5027fdfaebe90492a5bb447ba45bfc42de622c0c0cc6b0922f8ce32d321d3"
+  },
+  "minion-giant": {
+    "sc3d/characters/miniongiant/model/chr_minion_giant_lod1_rig.glb": "bbcfab2d07ef0c9abdcb5c223b00957dbba81358926e07dfd27a9f5c51a36e37",
+    "sc3d/characters/miniongiant/animation/chr_minion_giant_idle.glb": "f9d6af6492c6c66a95fdc507373bb2e25311d6d9cb1494317dc6cf7c27f83202",
+    "sc3d/characters/miniongiant/animation/chr_minion_giant_walk.glb": "76fa6284083c04fb51ed8fccc6bfab62045454772cc624d719addf0b2780bcd2",
+    "sc3d/characters/miniongiant/animation/chr_minion_giant_attack.glb": "e0547a09a48dcd7e26baf87d5ad5e60505c0822754d5e9723f33a82e5532a0fb",
+    "sc3d/characters/miniongiant/material/chr_minion_giant_lod1_main_diff.sctx": "48836c82fa81f99ab33cb480b381a3b19ed986eb337bfb515c13fd4973231441",
+    "sc3d/characters/miniongiant/material/chr_minion_giant_lod1_main_spec.sctx": "31b81d9a297e8251ebc2f4c5b85e0e46291a2c34d824f9ed15fd5c56d3723f16"
+  },
+  "barbarian-king": {
+    "sc3d/characters/barbarianking_vanilla/model/chr_barbarian_king_lod1_rig.glb": "ec95c6c95675aed85a5adf44e5f0a88077e30f721dfa253d90f5a11e506350b5",
+    "sc3d/characters/barbarianking_vanilla/animation/chr_barbarian_king_idle.glb": "9b08359ba6e82a0160aaba1cf39dcd70ddd15e9f2dfb6cf30c093795bbaacb29",
+    "sc3d/characters/barbarianking_vanilla/animation/chr_barbarian_king_walk.glb": "633d8fe56c7f750593a35a9a0f0c604215b966e1f757fe61b3630891793e8d0b",
+    "sc3d/characters/barbarianking_vanilla/animation/chr_barbarian_king_attack.glb": "c805bb2f0ed223e35cae314c45f4e8252a69c45b1f799682768742073397d1d3",
+    "sc3d/characters/barbarianking_vanilla/material/chr_barbarian_king_lod1_main_diff.sctx": "86eb27afb3ec14c30471d48751d14ac3b5b9b46b983e5c54134dcffef7c5df6b",
+    "sc3d/characters/barbarianking_vanilla/material/chr_barbarian_king_lod1_main_spec.sctx": "ea5fbe43246702e4b320c8cfe4c5a157e4ffffa111ee32f378e5dd46b9673bd4"
+  }
+}

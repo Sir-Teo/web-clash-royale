@@ -159,3 +159,63 @@ test("a Champion ability spends elixir without replacing a hand slot", async ({
   expect(after.hand).toEqual(before.hand);
   expect(after.elixir).toBeLessThan(before.elixir);
 });
+
+test("package rigs and stationary subjects load and deploy during a live battle", async ({
+  page,
+}, info) => {
+  const cards = [
+    "ronin",
+    "minion-giant",
+    "goblin-cage",
+    "goblin-drill",
+    "barbarian-king",
+    "phoenix",
+    "cannon-cart",
+    "archers",
+  ];
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.text().includes("Using fallback model")) errors.push(m.text());
+  });
+  await page.addInitScript(
+    (deck) =>
+      localStorage.setItem(
+        "browser-royale.profile.v1",
+        JSON.stringify({
+          deck,
+          version: 1,
+          seenTutorial: true,
+          sound: false,
+          music: false,
+        }),
+      ),
+    cards,
+  );
+  await page.goto("/");
+  await page.evaluate(() => {
+    Math.random = () => 0;
+  });
+  await page.locator("#battle-button").click();
+  await waitForOpening(page);
+  const hand: string[] = await page.evaluate(
+    () => (window as any).__arena.state.hand,
+  );
+  const slot = hand.findIndex((id) =>
+    ["ronin", "minion-giant", "goblin-cage", "goblin-drill"].includes(id),
+  );
+  expect(slot).toBeGreaterThanOrEqual(0);
+  await page.locator(`#hand [data-slot="${slot}"]`).click();
+  const point = await page.evaluate(() =>
+    (window as any).__arena.project(9, 22),
+  );
+  await page.mouse.click(point.x, point.y);
+  await page.waitForFunction(
+    (id) =>
+      !(window as any).__arena.state.hand.includes(id) &&
+      (window as any).__arena.state.time > 2.3,
+    hand[slot],
+  );
+  await page.screenshot({ path: info.outputPath(hand[slot] + ".jpg") });
+  expect(errors).toEqual([]);
+});

@@ -164,7 +164,9 @@ describe("bundled game artwork", () => {
       ), `${file} must remain byte-identical to ${canonical}`).toBe(true);
     const expanded=json("reference/client/apk-unit-sources.json");
     expect(Object.keys(expanded)).toHaveLength(52);
-    expect(manifest.files.length).toBe(104);
+    const rigs=json("reference/client/apk-rigs.json");
+    expect(Object.keys(rigs).sort()).toEqual(["barbarian-king","minion-giant","ronin"]);
+    expect(manifest.files.length).toBe(107);
     const conversions = new Map([
       ["heal", ["spirit", "heal-spirit"]],
       ["furnace", ["furnace", "furnace-rework"]],
@@ -174,7 +176,14 @@ describe("bundled game artwork", () => {
     for (const file of manifest.files) {
       const bytes = readFileSync(`public/assets/animations/${file.id}.json`);
       const converted = conversions.get(file.id);
-      if (expanded[file.id]) {
+      if (rigs[file.id]) {
+        const inputs = rigs[file.id];
+        expect(Object.keys(inputs)).toHaveLength(6);
+        const canonical = JSON.stringify(inputs, Object.keys(inputs).sort());
+        expect(createHash("sha256").update(canonical).digest("hex")).toBe(file.metadataSha256);
+        expect(file.uniqueFrames).toBe(648);
+        expect(file.clips).toBe(54);
+      } else if (expanded[file.id]) {
         expect(expanded[file.id]).toEqual({source:file.source,metadata:file.metadataSha256,atlas:file.textures[0].originalSha256});
       } else if (converted) {
         const [label, portrait] = converted;

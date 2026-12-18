@@ -281,6 +281,9 @@ export type SpriteState = Pick<
 > & { animationTime?: number };
 const heights: Partial<Record<SpriteId, number>> = {
   ...extraHeights,
+  ronin: 2.55,
+  "barbarian-king": 3.35,
+  "minion-giant": 3.3,
   knight: 1.65,
   barbarians: 1.75,
   "elite-barbarians": 1.75,
