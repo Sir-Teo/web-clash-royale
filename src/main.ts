@@ -1083,7 +1083,9 @@ const arenaRewards = arenas.map(arena =>
 );
 
 function roadRewardArt(reward: Pick<RoadReward, "kind">, key: string) {
-  if (reward.kind === "banner" || reward.kind === "skin")
+  if (reward.kind === "skin")
+    return `<img src="${import.meta.env.BASE_URL}assets/collection/${key}-preview.png" alt="">`;
+  if (reward.kind === "banner")
     return `<img src="${import.meta.env.BASE_URL}assets/collection/${key}.webp" alt="">`;
   if (reward.kind === "gems") return lobbyIcon("gems");
   if (reward.kind === "card" || reward.kind === "shards")

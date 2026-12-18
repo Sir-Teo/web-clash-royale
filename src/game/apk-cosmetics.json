@@ -5,7 +5,7 @@
   },
   "Chronos1019": {
     "slot": "foreground",
-    "title": "Calling All Collectors"
+    "title": "Calling All Collectors!"
   },
   "Chronos1022": {
     "slot": "background",
@@ -25,6 +25,6 @@
   },
   "1057": {
     "slot": "skin",
-    "title": "Collector towers"
+    "title": "True Collector"
   }
 }

@@ -26,6 +26,7 @@ def extract(pack):
     files = {}
     track = json.loads((ROOT / "src/game/apk-collection.json").read_text())["track"]
     banners = {r["Name"]:r for r in fields["records"](pack,"banners")}
+    texts = {r[0]: r[1] for r in fields["rows"](pack, "csv_client/texts.csv") if len(r) > 1}
     metadata = {}
     for reward in track:
         if reward["kind"] != "banner":
@@ -45,14 +46,21 @@ def extract(pack):
             ["node","scripts/render-apk-icon.mjs"],cwd=ROOT,input=meta+b"\n"+pixels,
             stdout=subprocess.PIPE,check=True).stdout
         metadata[key] = dict(slot=row["Type"].lower(),
-                             title=row["TID"].split("_NAME_")[1].replace("_"," ").title())
+                             title=texts[row["TID"]])
     skin = next(r for r in track if r["kind"] == "skin")
-    file = next(r["SC"] for r in fields["records"](pack,"tower_skin_sets_base")
+    tower = next(r for r in fields["records"](pack,"tower_skin_sets_base")
                 if r["Id"] == skin["key"])
     require(skin["key"] == "1057" and len(metadata)==6, "Unexpected collector rewards")
-    metadata[skin["key"]] = dict(slot="skin",title="Collector towers")
+    file = tower["SC"]
+    metadata[skin["key"]] = dict(slot="skin",title=texts[tower["TID"]])
     files["src/game/apk-cosmetics.json"] = (json.dumps(metadata,indent=2)+"\n").encode()
     w,h,pixels = texture(pack,file)
+    preview = sc["animation"](pack.read(file),w,h,None,still="high_res_towerskin")
+    require(preview, "Missing collector skin preview")
+    files[base+"1057-preview.png"] = subprocess.run(
+        ["node","scripts/render-apk-icon.mjs"], cwd=ROOT,
+        input=json.dumps([w,h,preview]).encode()+b"\n"+pixels,
+        stdout=subprocess.PIPE, check=True).stdout
     # Replace only the shell polygons. Keep the original King, turret,
     # activation tracks and Tower Princess independently animated.
     shapes = {}
