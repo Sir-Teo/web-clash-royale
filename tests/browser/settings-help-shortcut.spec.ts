@@ -112,7 +112,7 @@ test("question mark opens lobby/replay controls and protects typing, repeats, mo
   await page.locator("#player-name").press("Shift+Slash");
   await expect(page.locator("#player-name")).toHaveValue("Who?");
   await expect(page.locator("#modal-title")).toHaveText(
-    "Make yourself at home",
+    "Settings",
   );
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Battle log", exact: true }).click();

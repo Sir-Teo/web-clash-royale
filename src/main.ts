@@ -6283,9 +6283,32 @@ function showSettings(opener: HTMLElement) {
     : screen === "lobby"
       ? "Browser storage is unavailable. Export a backup below to keep your progress."
       : "Browser storage is unavailable. Progress lasts for this session.";
+  const audioSetting = (id: "sound" | "music", name: string, label: string, note: string) =>
+    `<label class="setting-row audio-setting">
+      <span>${icon(id === "sound" ? "volume-2" : "music-2")}<span><b>${label}</b><small id="${id}-setting-note">${note}</small></span></span>
+      <span class="switch">
+        <input type="checkbox" aria-describedby="${id}-setting-note" id="${id}-setting" aria-label="${name}" ${profile[id] ? "checked" : ""}/>
+        <span aria-hidden="true"></span>
+      </span>
+    </label>`;
   modal(
-    "Make yourself at home",
-    `<form id="settings-form"><label class="field-label" for="player-name">PLAYER NAME</label><input class="name-input" id="player-name" maxlength="18" value="${esc(profile.name)}" required/><label class="setting-row"><span>${icon("volume-2")}<span><b>Sound effects</b><small id="sound-setting-note">Deploys, spells, and a familiar king laugh</small></span></span><span class="switch"><input type="checkbox" aria-describedby="sound-setting-note" id="sound-setting" aria-label="Sound effects" ${profile.sound ? "checked" : ""}/><span></span></span></label><label class="setting-row"><span>${icon("music-2")}<span><b>Battle music</b><small id="music-setting-note">The soundtrack to your next victory</small></span></span><span class="switch"><input type="checkbox" aria-describedby="music-setting-note" id="music-setting" aria-label="Battle music" ${profile.music ? "checked" : ""}/><span></span></span></label><div class="fullscreen-setting"><div class="setting-row"><div>${icon("maximize")}<span><b>More room for the arena</b><small>Toggle fullscreen mode</small></span></div><button type="button" class="icon-button" id="fullscreen" aria-label="Toggle fullscreen" aria-describedby="fullscreen-error">${icon("expand")}</button></div><p id="fullscreen-error" role="status"></p></div><div class="save-note">${icon(storageAvailable ? "shield-check" : "hard-drive-download")}<span>${saveNote}</span></div><button type="submit" class="primary-button">Save settings ${icon("check")}</button></form>`,
+    "Settings",
+    `<form id="settings-form">
+      <label class="field-label" for="player-name">PLAYER NAME</label>
+      <input class="name-input" id="player-name" maxlength="18" value="${esc(profile.name)}" required/>
+      <div class="settings-audio">
+        ${audioSetting("sound", "Sound effects", "Sfx", "Sound effects")}
+        ${audioSetting("music", "Battle music", "Music", "Battle soundtrack")}
+      </div>
+      <div class="fullscreen-setting">
+        <div class="setting-row"><div>${icon("maximize")}<span><b>Fullscreen</b><small>Use the whole screen</small></span></div>
+          <button type="button" class="icon-button" id="fullscreen" aria-label="Toggle fullscreen" aria-describedby="fullscreen-error">${icon("expand")}</button>
+        </div>
+        <p id="fullscreen-error" role="status"></p>
+      </div>
+      <div class="save-note">${icon(storageAvailable ? "shield-check" : "hard-drive-download")}<span>${saveNote}</span></div>
+    </form>
+    <div class="settings-footer"><button type="submit" form="settings-form" class="primary-button">Save settings ${icon("check")}</button></div>`,
     "settings",
     false,
     opener,

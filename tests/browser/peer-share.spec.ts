@@ -78,7 +78,7 @@ test("phone shares a usable invite code from a localhost game", async ({
   await delayedShare.evaluate((reject) => reject());
   await delayedShare.dispose();
   await expect(page.getByRole("dialog")).toHaveAccessibleName(
-    "Make yourself at home",
+    "Settings",
   );
   await expect(page.locator("#toast")).not.toHaveClass(/visible/);
 });

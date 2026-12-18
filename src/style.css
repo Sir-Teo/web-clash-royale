@@ -2198,9 +2198,6 @@ label.setting-row {
   width: 17px;
   color: #89b49c;
 }
-#settings-form > .primary-button {
-  width: 100%;
-}
 .progress-backup {
   margin-top: 24px;
   padding-top: 22px;

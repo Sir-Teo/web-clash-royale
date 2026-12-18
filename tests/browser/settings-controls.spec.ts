@@ -47,6 +47,19 @@ test("settings expose named audio controls with independent 44-pixel touch targe
       .getByRole("dialog")
       .evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth + 1),
   ).toBe(true);
+  const save = page.getByRole("button", { name: "Save settings", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Settings", exact: true });
+  for (const size of [{ width: 320, height: 568 }, { width: 568, height: 320 }]) {
+    await page.setViewportSize(size);
+    for (const control of [sound, music, page.locator("#fullscreen"), save])
+      await control.click({ trial: true });
+    for (const end of [true, false]) {
+      await dialog.evaluate((el, bottom) => el.scrollTop = bottom ? el.scrollHeight : 0, end);
+      await expect(save).toBeInViewport({ ratio: 1 });
+      await expect(page.locator(".close-modal")).toBeInViewport({ ratio: 1 });
+    }
+  }
+  await page.setViewportSize({ width: 320, height: 740 });
   const soundNote = page.locator("#sound-setting-note");
   await expect(sound).toHaveAccessibleDescription(await soundNote.innerText());
   await expect(soundNote).toHaveCSS("font-size", "12px");
