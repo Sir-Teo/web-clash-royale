@@ -30,6 +30,16 @@ const v4 = JSON.parse(
 const payload = () => JSON.parse(exportReplayFile(record(v4), "Sender King"));
 
 describe("individual replay files", () => {
+  it.each(["draft", "picks", "classic"] as const)("preserves %s only for AI practice", practiceFormat => {
+    const file = exportReplayFile({ ...record(v4), practice: true, practiceFormat }, "Sender King");
+    expect(importReplayFile(file).record.practiceFormat).toBe(practiceFormat);
+    for (const invalid of [{ practice: undefined }, { opponentType: "friend" }, { practiceFormat: "constructor" }]) {
+      const shared = JSON.parse(file);
+      Object.assign(shared.match, invalid);
+      expect(() => importReplayFile(JSON.stringify(shared))).toThrow();
+    }
+  });
+
   it("round-trips all supported rules and only exports the recording", () => {
     const storage = { setItem: vi.fn() };
     vi.stubGlobal("localStorage", storage);

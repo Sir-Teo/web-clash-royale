@@ -68,6 +68,7 @@ function validateReplayFile(saved: unknown): SharedReplay {
       "opponent",
       "opponentType",
       "practice",
+      "practiceFormat",
       "replay",
     ]) ||
     typeof match.date !== "string" ||
@@ -178,6 +179,7 @@ export function exportReplayFile(
       ? { opponentType: record.opponentType }
       : {}),
     ...(record.practice === true ? { practice: true } : {}),
+    ...(record.practiceFormat ? { practiceFormat: record.practiceFormat } : {}),
     replay,
   };
   const file = {

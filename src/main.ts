@@ -4183,6 +4183,7 @@ function showResult() {
           }
         : {
             practice: !!completedPractice,
+            practiceFormat: completedPractice?.format,
             playerName: battlePlayerName,
             opponent: opponentName,
             opponentType: "ai",
@@ -4221,7 +4222,7 @@ function showResult() {
               <div>${lobbyIcon("gold")}<b>+${fmt(reward.gold)}</b><small>${reward.gold ? "ROAD GOLD" : resultText.GOLD.toUpperCase()}</small></div>
               ${reward.chest ? `<div><img src="${import.meta.env.BASE_URL}assets/chests/${chestArt(reward.chest)}.png" alt="${chestTitle(reward.chest)}"/><b>+1</b><small>${chestTitle(reward.chest).toUpperCase()}</small></div>` : ""}
             </div>`}
-            ${completedPractice ? '<p class="practice-result-note">Practice AI · no trophies or rewards</p>' :
+            ${completedPractice ? `<p class="practice-result-note">${completedPractice.format ? formats[completedPractice.format] + " · " : ""}Practice AI · no trophies or rewards</p>` :
               !wasMultiplayer && battle.mode !== "training" && win && !reward.chest && profile.chests.length === CHEST_SLOTS
               ? '<p class="practice-result-note">Chest slots full. Open one before your next win.</p>' : ""}
           </div>
@@ -4351,7 +4352,7 @@ function playReplay(
   multiplayer = false;
   peerStatusEl.classList.add("hidden");
   $(".competitor.enemy div > span").textContent = record.practice
-    ? "Practice AI replay"
+    ? record.practiceFormat ? formats[record.practiceFormat] + " replay" : "Practice AI replay"
     : record.opponentType === "ai"
       ? "AI battle replay"
       : record.opponent
@@ -4507,6 +4508,7 @@ function inspectReplayCard(slot: number) {
 function showReplayDecks(back: () => void) {
   if (screen !== "replay" || !replayRecord || !replayData) return;
   const source = replayData;
+  const format = replayRecord.practiceFormat;
   const decks = {
     viewed: [...battle.deck],
     opponent: [...battle.enemyDeck],
@@ -4525,7 +4527,7 @@ function showReplayDecks(back: () => void) {
       <div class="recording-scroll">
         <div class="match-decks">${(["viewed", "opponent"] as const).map((side) => `
           <section class="match-deck-panel" data-replay-deck-side="${side}" aria-label="${side === "viewed" ? "Viewed side starting deck" : "Opponent starting deck"}">
-            <div class="match-deck-heading"><div><h3>${esc(names[side])}</h3><p>${side === "viewed" ? "Viewed side" : "Opponent"}</p></div><span><i class="tiny-drop"></i> ${deckAverageCostLabel(decks[side], battle.rulesVersion)} average</span></div>
+            <div class="match-deck-heading"><div><h3>${esc(names[side])}</h3><p>${side === "viewed" ? "Viewed side" : "Opponent"}</p>${classicTitle(format, decks[side])}</div><span><i class="tiny-drop"></i> ${deckAverageCostLabel(decks[side], battle.rulesVersion)} average</span></div>
             <div class="match-deck-grid">${decks[side].map((id, index) => recordedCardHTML(source, side, id, `data-replay-deck-card="${index}"`)).join("")}</div>
             <div>
               <p class="replay-deck-play-total">${usage[side].total} ${usage[side].total === 1 ? "card play" : "card plays"} so far</p>
@@ -5313,7 +5315,10 @@ function practiceOptionsHTML() {
   return `<div class="practice-pace"><label class="practice-choice" for="practice-pace">Practice pace<span><select id="practice-pace" aria-describedby="practice-pace-help">${MODES.map((pace) => `<option value="${pace}" ${pace === practiceMode ? "selected" : ""}>${modeNames[pace]}</option>`).join("")}</select>${icon("chevron-down")}</span></label><p class="practice-pace-help" id="practice-pace-help">Training uses relaxed AI. Classic and Training start with 6 elixir. Ramp Up starts with 3 and speeds up each minute. Fixed 2×, 3× and 7× modes start empty.</p></div>${practiceSpeedHTML()}`;
 }
 function recordModeName(record: RecordEntry) {
-  return `${modeNames[record.mode]}${record.practice ? " · Practice" : ""}`;
+  if (record.practiceFormat && record.mode === "classic")
+    return formats[record.practiceFormat] + " · Practice";
+  const format = record.practiceFormat ? formats[record.practiceFormat] + " · " : "";
+  return `${format}${modeNames[record.mode]}${record.practice ? " · Practice" : ""}`;
 }
 function bindPracticeOptions(onChange?: () => void) {
   bindPracticeSpeed();
@@ -7272,7 +7277,7 @@ function showHistory() {
           <label>Result<span class="history-select"><select id="history-result"><option value="all">All results</option><option value="blue">Victory</option><option value="red">Defeat</option><option value="draw">Draw</option></select>${icon("chevron-down")}</span></label>
           <label>Mode<span class="history-select"><select id="history-mode"><option value="all">All modes</option>${modeOptions}</select>${icon("chevron-down")}</span></label>
           <label>Battle type<span class="history-select"><select id="history-type"><option value="all">All battles</option><option value="practice">Practice</option><option value="ai">AI battles</option><option value="friend">Friends</option></select>${icon("chevron-down")}</span></label>
-          <p class="history-search-help" id="history-search-help">Search recorded player names, opponents and cards in either starting deck.</p>
+          <p class="history-search-help" id="history-search-help">Search players, cards, draft formats and Classic deck names.</p>
         </div>
       </div>
       <div class="history-filter-status">
@@ -7480,7 +7485,7 @@ function recordingDecksHTML(record: RecordEntry, decks: ReturnType<typeof record
       recordedCardHTML(record.replay, side, id, `data-${source}-card="${id}"`)).join("");
     return `<section class="match-deck-panel" data-${source}-side="${side}" aria-label="${side === "opponent" ? "Opponent recorded deck" : source === "match" ? "Your recorded deck" : "Recorded player deck"}">
       <div class="match-deck-heading">
-        <div><h3>${title}</h3><p>${esc(name)}</p></div>
+        <div><h3>${title}</h3><p>${esc(name)}</p>${classicTitle(record.practiceFormat, decks[side])}</div>
         <span><i class="tiny-drop"></i> ${deckAverageCostLabel(decks[side], record.replay.version)} average</span>
       </div>
       <div class="match-deck-grid">${cards}</div>

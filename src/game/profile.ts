@@ -56,6 +56,7 @@ export interface RecordEntry {
   opponent?: string;
   opponentType?: "ai" | "friend";
   practice?: true;
+  practiceFormat?: import("./draft").Format;
   matchId?: string;
   id: number;
   winner: "blue" | "red" | "draw";
@@ -215,6 +216,9 @@ export function validRecordEntry(value: unknown): value is RecordEntry {
       ["ai", "friend"].includes(r.opponentType)) &&
     (r.matchId === undefined || typeof r.matchId === "string") &&
     (r.practice === undefined || r.practice === true) &&
+    (r.practiceFormat === undefined ||
+      (r.practice === true && r.opponentType !== "friend" &&
+        ["draft", "picks", "classic"].includes(r.practiceFormat))) &&
     (r.replay?.perspective === undefined ||
       ["blue", "red"].includes(r.replay.perspective)) &&
     ["blue", "red", "draw"].includes(r.winner) &&
@@ -493,6 +497,7 @@ export function recordBattle(
   options?: {
     friendly?: boolean;
     practice?: boolean;
+    practiceFormat?: RecordEntry["practiceFormat"];
     playerName?: string;
     opponent?: string;
     opponentType?: "ai" | "friend";
@@ -552,6 +557,7 @@ export function recordBattle(
     opponent: options?.opponent,
     opponentType: options?.opponentType,
     ...(options?.practice ? { practice: true as const } : {}),
+    ...(options?.practice && options.practiceFormat ? { practiceFormat: options.practiceFormat } : {}),
     matchId: options?.matchId,
     date: new Date().toISOString(),
   });

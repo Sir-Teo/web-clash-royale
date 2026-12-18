@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { classicDecks } from "../src/game/draft";
 import { PRESETS, STARTER_DECK } from "../src/game/cards";
 import type { Replay } from "../src/game/engine";
 import type { RecordEntry } from "../src/game/profile";
@@ -217,4 +218,15 @@ describe("battle log browsing", () => {
     expect(filtered[1].record).toBe(mixedHistory[6]);
     expect(mixedHistory).toEqual(before);
   });
+});
+
+it("finds Classic titles on both sides without relabeling ordinary matches", () => {
+  const decks = { ...replay, deck: classicDecks[1], enemyDeck: classicDecks[2] };
+  const rows = [
+    record({ replay: decks }),
+    record({ replay: decks, practice: true, practiceFormat: "classic" }),
+    record({ practice: true, practiceFormat: "picks" }),
+  ];
+  expect(historyMatches(rows, { search: "Muskets Beatdown" }).map(m => m.index)).toEqual([1]);
+  expect(historyMatches(rows, { search: "Mega Draft" }).map(m => m.index)).toEqual([2]);
 });

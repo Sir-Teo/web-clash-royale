@@ -1,3 +1,4 @@
+import { classicDeckName, formats } from "../game/draft";
 import { cardsForRules } from "../game/cards";
 import type { Mode } from "../game/engine";
 import type { RecordEntry } from "../game/profile";
@@ -28,6 +29,9 @@ function searchText(record: RecordEntry) {
   const { replay } = record;
   const cards = cardsForRules(replay.version);
   const fields = [record.playerName ?? "", record.opponent ?? "Royal Trainer"];
+  if (record.practiceFormat) fields.push(formats[record.practiceFormat]);
+  if (record.practiceFormat === "classic")
+    fields.push(classicDeckName(replay.deck) ?? "", classicDeckName(replay.enemyDeck) ?? "");
   for (const id of replay.deck) fields.push(cards[id].name);
   for (const id of replay.enemyDeck) fields.push(cards[id].name);
   return fields.map(searchable).join("\0");

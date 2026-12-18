@@ -1,3 +1,6 @@
+import { checkDeckWindow } from "./deck-window";
+import { CURRENT_RULES } from "../../src/game/match-pacing";
+import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 import { waitForOpening } from "./battle-ready";
 for (const format of ["draft", "picks", "classic"])
@@ -66,7 +69,22 @@ for (const format of ["draft", "picks", "classic"])
       await page.locator("#battle-inspect-side").selectOption("opponent");
       await expect(title).toHaveText(titles[1]);
       await page.locator("#battle-deck-back").click();
+    } else {
+      await page.locator("#pause-button").click();
     }
+    await page.locator("#surrender-button").click();
+    const label = format === "classic" ? "Classic decks" : format === "picks" ? "Mega Draft" : "Draft";
+    const note = page.locator(".practice-result-note");
+    const next = page.locator(".ending-continue:visible");
+    await expect(next.or(note)).toBeVisible({timeout:20000});
+    if (await next.isVisible()) await next.click();
+    await expect(note).toContainText(label + " · Practice AI");
+    await page.locator("#return-home").click();
+    await page.getByRole("button", { name:"Battle log", exact:true }).click();
+    await expect(page.locator(".history-record-meta")).toContainText(label);
+    await page.locator('[data-match-details="0"]').click();
+    await expect(page.locator(".match-metadata")).toContainText(label);
+    await expect(page.locator(".match-decks .classic-deck-name")).toHaveText(titles);
   });
 
 test("Mega Draft retains the pool, picks and practice setup across inspection and rotation", async ({page}) => {
@@ -125,4 +143,35 @@ test("Mega Draft retains the pool, picks and practice setup across inspection an
   await expect(opener).toBeInViewport();
   await expect(page.locator("#practice-pace")).toHaveValue("triple");
   expect(await page.evaluate(key => localStorage.getItem(key),key)).toBe(before);
+});
+
+test("Classic deck names follow replay perspective and stay aligned after rotation", async ({ page }) => {
+  const { classic } = JSON.parse(readFileSync("src/game/apk-drafts.json", "utf8"));
+  await page.addInitScript(replay => localStorage.setItem("browser-royale.profile.v1", JSON.stringify({
+    version:1, seenTutorial:true, music:false, sound:false,
+    history:[{
+      id:1, date:"2026-10-28T12:00:00Z", mode:"classic", winner:"red", crowns:[0,3],
+      opponent:"Classic decks AI", playerName:"Recorded Pilot", practice:true,
+      practiceFormat:"classic", opponentType:"ai", replay,
+    }],
+  })), {
+    version:CURRENT_RULES, rulesFamily:"origin", seed:44, mode:"classic",
+    deck:classic.Champ_AQ_EBARBS, enemyDeck:classic.GSkellyLoon, actions:[], duration:2400,
+  });
+  await page.goto("/");
+  await page.locator("[data-nav=history]").click();
+  await page.locator("#history-toggle").click();
+  await page.locator("#history-search").fill("Queenly Fishin");
+  await page.locator("[data-replay]").click();
+  await page.locator("#replay-play").click();
+  const titles = ["Queenly Bridge Spam", "Fishin' for 'Loons"];
+  for (const reverse of [false,true]) {
+    if (reverse) await page.locator("#replay-side").click();
+    await page.locator("#arena-settings").click();
+    await page.locator("#settings-replay-decks").click();
+    await expect(page.locator(".match-decks .classic-deck-name")).toHaveText(reverse ? [...titles].reverse() : titles);
+    if (!reverse) await checkDeckWindow(page, 16);
+    await page.locator("#replay-decks-back").click();
+    await page.locator(".close-modal").click();
+  }
 });
