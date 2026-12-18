@@ -997,7 +997,50 @@ body:not(.in-battle) .modal:has(> .chest-reward) {
 .upgrade-entry {grid-template-columns:40px minmax(0,1fr)}
 .upgrade-entry button {grid-column:1/-1}
 .upgrade-entry small {display:block;margin-top:3px;color:#bedfff}
-.chest-reward .chest-cards {grid-column:1/-1;margin:0;font-size:13px;color:#def2ff}
+.chest-reward .chest-cards {
+  grid-column:1/-1;display:flex;justify-content:center;gap:5px;
+  list-style:none;margin:0;padding:0;color:#def2ff;
+}
+.chest-cards li {
+  display:grid;grid-template-rows:auto auto 1fr;justify-items:center;
+  min-width:0;flex:0 1 76px;gap:3px;
+}
+.chest-cards img {width:100%;max-width:56px;height:clamp(46px,10dvh,67px);object-fit:contain}
+.chest-cards b {
+  font:12px var(--display);padding:3px 5px;border-radius:6px;
+  background:#112849;color:white;box-shadow:0 2px #071932;
+}
+.chest-cards small {font-size:11px;overflow-wrap:anywhere;line-height:1.1;margin-top:2px}
+.wild-balances {display:flex;flex-wrap:wrap;gap:10px}
+.wild-balances span {display:flex;align-items:center;gap:3px;color:white;font-weight:bold}
+.wild-balances img {width:30px;height:30px}
+@media (max-height:680px) {
+  .modal:has(.chest-cards) {padding:12px 14px}
+  .modal:has(.chest-cards) .modal-heading {margin-bottom:6px}
+  .modal:has(.chest-cards) .eyebrow {display:none}
+  .chest-reward:has(.chest-cards) {gap:10px}
+  .chest-reward:has(.chest-cards) .reward-chest {height:clamp(65px,18dvh,118px)}
+  .chest-reward:has(.chest-cards) .reward-items > span {padding:6px 4px}
+  .chest-reward:has(.chest-cards) .reward-copy h3 {font-size:20px}
+}
+@media (max-height:480px) {
+  .chest-reward:has(.chest-cards) {gap:6px}
+  .chest-reward:has(.chest-cards) .reward-chest {height:50px}
+  .chest-cards img {height:36px}
+  .chest-cards small {font-size:10px}
+  .chest-cards b {font-size:10px;padding:2px 4px}
+}
+@media (max-height:370px) {
+  /* A solid panel avoids gradient tile seams when the viewport rotates. */
+  body:not(.in-battle) .modal:has(> .chest-reward) {background:#203f6e}
+  .modal:has(.chest-cards) {padding:6px 10px}
+  .modal:has(.chest-cards) .modal-heading {margin-bottom:0}
+  .chest-reward:has(.chest-cards) .reward-copy h3 {font-size:16px}
+  .chest-reward:has(.chest-cards) .reward-copy p {margin:0;font-size:11px}
+  .chest-reward:has(.chest-cards) .reward-items > span {padding:2px 4px;row-gap:0}
+  .chest-cards small {font-size:9px}
+  .chest-cards img {height:30px}
+}
 
 .collection-prize {
   display:grid;

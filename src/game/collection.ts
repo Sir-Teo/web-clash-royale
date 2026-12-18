@@ -279,6 +279,10 @@ function randomCard(
   const pool = unlocked.length ? unlocked : same;
   return pool[roll(pool.length)];
 }
+export type ChestStack = { count: number; name: string } & (
+  { kind: "card"; id: CardId } | { kind: "wild"; id: Rarity } | { kind: "tower"; id: TowerTroop }
+);
+const stackLabel = (s:ChestStack) => s.count + " × " + s.name;
 type Drop = keyof typeof data.drops;
 function chestContents(
   p: Profile,
@@ -286,6 +290,7 @@ function chestContents(
   arena: number,
   seed: number,
   includeGold: boolean,
+  stacksOut?: ChestStack[],
 ) {
   const bag = inventory(p),
     drop = data.drops[key],
@@ -302,14 +307,17 @@ function chestContents(
     rewardGold(p, gold);
     items.gold = gold;
   }
-  const wild = (rarity: string, copies: number) => {
+  const rewards: ChestStack[] = [];
+  const wild = (rarity: Rarity, copies: number) => {
     increment(bag.wild, rarity, copies);
-    increment(items, rarity + " Wild Card", copies);
+    const existing = rewards.find(s=>s.kind==="wild" && s.id===rarity);
+    if (existing) existing.count += copies;
+    else rewards.push({kind:"wild",id:rarity,name:rarity+" Wild Card",count:copies});
   };
   // Reserve guaranteed Wild Cards before rolling the remaining copies.
   let randomCount = count;
   for (const [rarity, copies] of Object.entries<number>(drop.fixedWild)) {
-    wild(rarity, copies);
+    wild(rarity as Rarity, copies);
     randomCount -= copies;
   }
   const stacks = Math.min(randomCount, Math.max(1, drop.stacks));
@@ -359,11 +367,12 @@ function chestContents(
     const pool = pools.get(rarity)!;
     const [card] = pool.splice(roll(pool.length),1);
     increment(bag.copies, card.id, copies);
-    increment(items, card.name, copies);
+    rewards.push({kind:"card",id:card.id,name:card.name,count:copies});
   }
-  return Object.entries(items).map(([name, n]) => n + " × " + name);
+  stacksOut?.push(...rewards);
+  return [...Object.entries(items).map(([name, n]) => n + " × " + name), ...rewards.map(stackLabel)];
 }
-export function victoryCards(p: Profile, chest: Chest) {
+export function victoryCards(p: Profile, chest: Chest, stacksOut?: ChestStack[]) {
   if (typeof chest === "string") return [];
   const { arena, index, roll } = chest,
     name = chestName(chest);
@@ -383,7 +392,9 @@ export function victoryCards(p: Profile, chest: Chest) {
     const id = pool[random(pool.length)];
     const n = min + random(max - min + 1);
     increment(inventory(p).tower, towerKey(id), n);
-    return [n + " × " + towers[id].name];
+    const stack = {kind:"tower",id,count:n,name:towers[id].name} as const;
+    stacksOut?.push(stack);
+    return [stackLabel(stack)];
   }
   return chestContents(
     p,
@@ -394,7 +405,7 @@ export function victoryCards(p: Profile, chest: Chest) {
         : "Star",
     arena,
     roll ^ Math.imul(index + 1, 2654435761),
-    false,
+    false, stacksOut,
   );
 }
 

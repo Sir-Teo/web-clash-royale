@@ -10,7 +10,7 @@ import {
   validInventory,
   masteryWins, settleMastery,
   rewardGold,
-  victoryCards,
+  victoryCards, type ChestStack,
   takeBank,
   inventory,
   upgradeTower,
@@ -650,11 +650,13 @@ export function openChest(p: Profile, index: number) {
 function grantChest(p: Profile, index: number) {
   const slot = p.chests[index];
   const type = chestName(slot);
-  const gold = rewardGold(p, chestGold(slot));
-  const cards = victoryCards(p, slot);
+  const amount = chestGold(slot);
+  const gold = rewardGold(p, amount);
+  const stacks: ChestStack[] = [];
+  const cards = victoryCards(p, slot, stacks);
   p.chests.splice(index, 1);
   saveProfile(p);
-  return { type, gold, ...(cards.length ? { cards } : {}) };
+  return { type, gold, banked:amount-gold, stacks, ...(cards.length ? { cards } : {}) };
 }
 
 export type InventoryAction =

@@ -50,6 +50,8 @@ test("package typefaces, arena progression and a saved chest survive reload", as
   await expect(wallet).toBeFocused();
   await page.locator('[data-chest="0"]').click();
   await expect(page.locator(".reward-items")).toContainText("+22");
+  await expect(page.locator(".chest-cards [data-reward-kind=card]")).toHaveCount(3);
+  await page.locator(".chest-cards img").evaluateAll(imgs=>Promise.all(imgs.map(img=>(img as HTMLImageElement).decode())));
   await page.reload();
   await expect(wallet).toContainText("122");
   await expect(page.locator("[data-chest]")).toHaveCount(0);
@@ -425,9 +427,43 @@ test("Crown Chest speed-up quotes, cancels and collects for the displayed gems",
   await page.emulateMedia({reducedMotion:"reduce"});
   await expect(page.locator(".chest-opening")).toHaveCount(0);
   await expect(page.locator(".reward-chest")).toBeVisible();
+  await expect(page.locator(".chest-cards li")).toHaveCount(5);
+  await expect(page.locator(".reward-items")).toContainText("+32");
   await expect(page.locator("#claim-done")).toBeVisible();
+  for (const [width,height] of [[320,568],[568,320],[320,300]]) {
+    await page.setViewportSize({width,height});
+    await expect(page.locator("#claim-done")).toBeInViewport({ratio:1});
+    await expect.poll(()=>page.locator(".chest-cards").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  }
+  await page.setViewportSize({width:320,height:568});
   await page.reload();
   await expect(page.locator("[data-chest]")).toHaveCount(0);
   await page.locator("#open-road").click();
   await expect(page.locator(".bag-balances")).toContainText("94 gems");
+});
+
+test("the chest receipt separates Wild Cards and banked gold and survives reload",async({page})=>{
+  await page.setViewportSize({width:320,height:568});
+  await page.addInitScript(()=>{
+    const key="browser-royale.profile.v1";
+    if (!localStorage.getItem(key)) localStorage.setItem(key,JSON.stringify({
+      version:1,seenTutorial:true,sound:false,music:false,trophies:1100,best:1100,
+      gold:4999999,chests:[{index:0,arena:4,roll:1}],chestCursor:1,
+    }));
+  });
+  await page.goto("/");
+  await page.locator('[data-chest="0"]').click();
+  const wild=page.locator(".chest-cards [data-reward-kind=wild]");
+  await expect(wild).toContainText("×3");
+  await expect(wild.locator("img")).toHaveAttribute("src",/wild-common.png$/);
+  await wild.locator("img").evaluate(img=>(img as HTMLImageElement).decode());
+  await expect(page.locator(".reward-copy")).toContainText("42 gold sent to your bank.");
+  await expect(page.locator(".reward-items b")).toHaveText(["+43","+6"]);
+  await expect(page.locator("#claim-done")).toBeInViewport({ratio:1});
+  await page.reload();
+  await page.locator("#open-road").click();
+  await expect(page.locator("#bank-claim")).toContainText("42");
+  await page.locator("#open-inventory").click();
+  await expect(page.locator(".wild-balances")).toContainText("×3");
+  await expect(page.locator(".wild-balances img")).toHaveAttribute("alt","Common Wild Cards");
 });

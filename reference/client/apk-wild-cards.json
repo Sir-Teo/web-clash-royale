@@ -1,0 +1,27 @@
+{
+  "Champion": {
+    "clip": "icon_consumable_wildcard_champion_hires",
+    "library": "sc/ui_spells.sc",
+    "sha256": "c899273bd1657214c15d2c66beca8837e0c114352833e610dbdcf505e91e96d8"
+  },
+  "Common": {
+    "clip": "icon_consumable_wildcard_common_hires",
+    "library": "sc/ui_spells.sc",
+    "sha256": "4ca55030d61329536291f0e77bb3272f0d0c35c02da48910d229448aabd560d4"
+  },
+  "Epic": {
+    "clip": "icon_consumable_wildcard_epic_hires",
+    "library": "sc/ui_spells.sc",
+    "sha256": "a7e61eb8caf1998559753dac450a951eccadc9a2359624010b58b9f1f9801b71"
+  },
+  "Legendary": {
+    "clip": "icon_consumable_wildcard_legendary_hires",
+    "library": "sc/ui_spells.sc",
+    "sha256": "2ce488af3b3c726ec5e299a1e9790a99475a022f975d01387180e42bdb71c98b"
+  },
+  "Rare": {
+    "clip": "icon_consumable_wildcard_rare_hires",
+    "library": "sc/ui_spells.sc",
+    "sha256": "9d848ed62df77db20ad482125839aed8aae729c624b77f98d4bfdbae5dac4142"
+  }
+}
