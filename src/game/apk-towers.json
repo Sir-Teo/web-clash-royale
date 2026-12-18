@@ -1,6 +1,7 @@
 {
   "princess": {
     "name": "Tower Princess",
+    "description": "The gold standard for Tower Troops. A Tower Princess can defend against anything, one arrow at a time.",
     "rarity": "Common",
     "hp": 3052,
     "damage": 109,
@@ -13,6 +14,7 @@
   },
   "cannoneer": {
     "name": "Cannoneer",
+    "description": "Slow but powerful. What could be better than a giant cannon on your Tower?",
     "rarity": "Epic",
     "hp": 2616,
     "damage": 272,
@@ -25,6 +27,7 @@
   },
   "duchess": {
     "name": "Dagger Duchess",
+    "description": "This Royal stockpiles her daggers when enemies are far away. When they dare to draw near, she unleashes her daggers in a rapid flurry!\n\nOh, one more thing. Don't call her Princess.",
     "rarity": "Legendary",
     "hp": 2768,
     "damage": 91,
@@ -39,6 +42,7 @@
   },
   "chef": {
     "name": "Royal Chef",
+    "description": "Royal Chef cooks a mean Pancake and throws it to your Troop with the most Hitpoints, increasing their Level by 1.\n\nPancakes take longer to cook when he's attacking, and he serves Troops who haven't eaten yet.",
     "rarity": "Legendary",
     "hp": 2703,
     "damage": 109,

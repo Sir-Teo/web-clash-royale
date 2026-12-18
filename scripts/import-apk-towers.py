@@ -19,22 +19,25 @@ def extract(pack):
         return {k: v.strip().strip("'") for k, v in re.findall(r"^ *(\w+)=(.+)$", block, re.M)}
 
     support = read("support_cards")
+    rows = runpy.run_path(str(ROOT / "scripts/import-apk-fields.py"))["rows"]
+    texts = {row[0]: row[1] for row in rows(pack, "csv_client/texts.csv") if len(row) > 1}
     portraits = {}
     stats = {}
     # Match the package Crown scaling rather than the mobile troop multiplier.
     crown = json.loads((ROOT / "src/game/apk-crown-settings.json").read_text())["princess"]
-    for section, file, key, title in [
-        ("King_PrincessTowers", "princesstower", "princess", "Tower Princess"),
-        ("King_CannonTowers", "cannoneer", "cannoneer", "Cannoneer"),
-        ("King_KnifeTowers", "dagger_duchess", "duchess", "Dagger Duchess"),
-        ("King_ChefTowers", "chef_tower", "chef", "Royal Chef"),
+    for section, file, key in [
+        ("King_PrincessTowers", "princesstower", "princess"),
+        ("King_CannonTowers", "cannoneer", "cannoneer"),
+        ("King_KnifeTowers", "dagger_duchess", "duchess"),
+        ("King_ChefTowers", "chef_tower", "chef"),
     ]:
         item = fields(support, section)
         require(item["NotInUse"] == item["NotVisible"] == "false", "Tower disabled")
         source = read("characters/"+file)
         body = fields(source, "BUILDING."+item["StatCharacter"])
         shot = fields(source, ("EXT." if key=="chef" else "PROJECTILE.")+body["Projectile"])
-        stats[key] = dict(name=title, rarity=item["Rarity"], hp=int(body["Hitpoints"])*crown["hp"]//1400,
+        stats[key] = dict(name=texts[item["TID"]], description=texts[item["TID_INFO"]].replace("\\n", "\n"),
+                          rarity=item["Rarity"], hp=int(body["Hitpoints"])*crown["hp"]//1400,
                           damage=int(shot["Damage"])*crown["damage"]//50, radius=int(body["CollisionRadius"])/1000,
                           range=int(body["Range"])/1000, interval=int(body["HitSpeed"])/1000,
                           windup=(int(body["HitSpeed"])-int(body.get("LoadTime", 0)))/1000,
