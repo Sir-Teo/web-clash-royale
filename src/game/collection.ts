@@ -685,11 +685,13 @@ export function shopOffers(p: Profile, day = shopDay()) {
   });
 }
 
-export function buyOffer(p: Profile, token: string) {
+export function buyOffer(p: Profile, token: string, quotedBalance?: number) {
   const o = shopOffers(p).find((x) => x.token === token);
   if (
     !o ||
     o.sold ||
+    // A second tab may have changed the displayed balance since confirmation opened.
+    (quotedBalance !== undefined && quotedBalance !== (o.gold ? p.gold : p.inventory?.gems ?? data.gems)) ||
     p.gold < o.gold ||
     (p.inventory?.gems ?? data.gems) < o.gems
   )

@@ -8,7 +8,7 @@ import {heroes, heroStats, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution, type Evolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
 import {objectives,objectiveName} from "./game/mastery";
-import {type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,milestones,upgradeInfo} from "./game/collection";
+import {type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopDay,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,milestones,upgradeInfo} from "./game/collection";
 import {updateInventory,type InventoryAction} from "./game/profile";
 import {
   arenaAt,
@@ -413,6 +413,7 @@ let hover: Point | null = null;
 let keyboardTarget: Point | null = null;
 let keyboardAiming = false;
 let modalKey = "";
+let shopTimer: number | undefined;
 let editSlot = -1;
 let filter: CollectionKind = "all";
 let search = "";
@@ -815,6 +816,7 @@ function modal(
     audio.stopMusic();
     audio.stopEffects();
   }
+  clearTimeout(shopTimer);
   modalKey = key;
   modalRevision++;
   const root = $("#modal-root");
@@ -835,6 +837,7 @@ function modal(
   wakeFrame();
 }
 function closeModal() {
+  clearTimeout(shopTimer);
   modalRevision++;
   const revealDeck = screen === "lobby" && !!modalKey;
   const wasResult = modalKey === "result";
@@ -1219,31 +1222,64 @@ function crystalBalance(count = 0) {
   return `<b title="Earn Crystals from copies of max-level cards"><img width="19" height="19" src="${crystalArt}" alt="">${fmt(count)} Crystals</b>`;
 }
 function showShop(receipt="",confirm=""){
-  const offers=shopOffers(profile);
-  const gems=profile.inventory?.gems??emptyInventory().gems;
+  const day = shopDay();
+  const offers = shopOffers(profile, day);
+  const gold = profile.gold;
+  const gems = profile.inventory?.gems ?? emptyInventory().gems;
   modal("Daily shop",`<section class="road-details">
     <div class="bag-balances"><b>${fmt(profile.gold)} gold</b><b>${fmt(gems)} gems</b>${crystalBalance(profile.inventory?.crystals)}</div>
-    <p>New offers at midnight UTC. One purchase per offer.</p>
+    <p>New offers in <b id="shop-countdown"></b> · Midnight UTC. One purchase per offer.</p>
     ${receipt?`<p class="road-receipt" role="status">${esc(receipt)}</p>`:""}
     ${offers.map(o=>{
       const price=o.gold?fmt(o.gold)+" gold":o.gems?fmt(o.gems)+" gems":"Free";
-      const pending=confirm===o.token;
+      const pending = confirm === o.token && !o.sold;
+      const balance = o.gold ? fmt(gold - o.gold) + " gold" : fmt(gems - o.gems) + " gems";
       return `<div class="upgrade-entry">
       ${o.card?`<img src="${cardArt(o.card)}" alt="">`:icon(o.kind==="chest"?"crown":"coins")}
-      <div><strong>${esc(o.label)}</strong><small>${o.slot===6?"Epic Sunday":pending?"Tap again to buy":o.card?CARD_MAP[o.card].rarity:""}</small></div>
-      <button class="${pending||!o.gold&&!o.gems?"primary":"secondary"}-button" data-offer="${o.slot}" ${o.sold||profile.gold<o.gold||gems<o.gems?"disabled":""}>${o.sold?"Collected":pending?"Confirm "+price:price}</button></div>`;
+      <div><strong>${esc(o.label)}</strong><small>${o.slot===6?"Epic Sunday":pending?"After purchase · "+balance:o.card?CARD_MAP[o.card].rarity:""}</small></div>
+      <button class="${pending||!o.gold&&!o.gems?"primary":"secondary"}-button" data-offer="${o.slot}" ${o.sold||profile.gold<o.gold||gems<o.gems?"disabled":""}>${o.sold?"Collected":pending?"Confirm "+price:price}</button>
+      ${pending ? '<button class="secondary-button" id="cancel-offer">Cancel purchase</button>' : ""}</div>`;
     }).join("")}
     <button class="secondary-button" id="shop-back">Trophy Road</button>
   </section>`,"shop",false,wallet);
+  const countdown = $("#shop-countdown");
+  const renew = () => showShop("New daily offers are available.");
+  const update = () => {
+    if (!countdown.isConnected) return;
+    const now = Date.now();
+    const remaining = (day + 1) * 86400000 - now;
+    if (remaining <= 0 || remaining > 86400000) return renew();
+    const seconds = remaining >= 3600000 ? Math.floor(remaining / 1000) : Math.ceil(remaining / 1000);
+    setText(countdown, unlockClock(seconds));
+    // The label omits seconds above one hour.
+    const interval = remaining > 3600000 ? 60000 : 1000;
+    const delay = interval === 60000 ? remaining % interval + 1 : remaining % interval || interval;
+    shopTimer = window.setTimeout(update, delay);
+  };
+  const focusOffer = (slot: number) => {
+    const button = document.querySelector<HTMLButtonElement>(`[data-offer="${slot}"]`);
+    if (!button || button.disabled) return;
+    button.scrollIntoView({ block: "nearest" });
+    button.focus({ preventScroll: true });
+  };
+  const cancel = document.getElementById("cancel-offer");
+  const pending = offers.find(o => o.token === confirm);
+  if (cancel && pending) cancel.onclick = () => {
+    showShop();
+    focusOffer(pending.slot);
+  };
   $("#shop-back").onclick=()=>showRoad();
   for(const o of offers) $(`[data-offer="${o.slot}"]`).onclick=()=>{
+    if (shopDay() !== day) return renew();
     if ((o.gold || o.gems) && confirm !== o.token) {
       showShop("", o.token);
-      const button = $<HTMLButtonElement>(`[data-offer="${o.slot}"]`);
-      button.scrollIntoView({ block: "nearest" });
-      button.focus({ preventScroll: true });
-    } else showShop(spend({type:"shop",token:o.token}));
+      focusOffer(o.slot);
+    } else {
+      const quotedBalance = o.gold ? gold : o.gems ? gems : undefined;
+      showShop(spend({ type: "shop", token: o.token, quotedBalance }));
+    }
   };
+  update();
 }
 
 const wildArt = (rarity: string) => `${import.meta.env.BASE_URL}assets/ui/cards/wild-${rarity.toLowerCase()}.png`;

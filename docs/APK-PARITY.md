@@ -23,6 +23,8 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 
 ### Daily shop quantities
 
+An open shop refreshes at the local UTC day boundary and drops unconfirmed purchases. Confirmations show the projected balance. If another tab changes the quoted currency, the purchase is rejected and the updated wallet is shown. The countdown and cancellation controls are local UI choices.
+
 The collection importer reads `Epic_Stack_Offset_By_Trophies` from `shop_cycle.csv`. Paid Epic stacks gain two copies at 4,000 trophies, three at 4,300 and four at 4,900. The local shop applies the highest reached offset once to the selected arena stack and uses the resulting quantity for the price, receipt and Crystal conversion. Using peak trophies and adding the offset to the paid stack are inferred. Epic Sunday uses the separate gift table. The package provides 90 account levels in `exp_levels.csv`, but the upgrade rows in `rarities.csv` give zero `UpgradeExp`. Prestige awards remain separate from account XP.
 
 ### Chest contents

@@ -667,7 +667,7 @@ export type InventoryAction =
   | { type: "claim"; at: number; choice: string }
   | {type:"towerUpgrade"; id:TowerTroop; level:number; quote?:string}
   | {type:"opponentTower";id:TowerTroop}
-  | {type:"shop"; token:string}
+  | {type:"shop"; token:string; quotedBalance?:number}
   | { type: "cosmetic"; id: string; enabled: boolean }
   | { type: "lessonName"; name: string; previous: string }
   | { type: "lessonChest"; id: number }
@@ -709,7 +709,7 @@ export function updateInventory(p: Profile, action: InventoryAction) {
     inventory(next).opponentTower=action.id;
     receipt="Opponent tower equipped";
   } else if (action.type === "shop") {
-    receipt = buyOffer(next,action.token);
+    receipt = buyOffer(next, action.token, action.quotedBalance);
   } else if (action.type === "cosmetic") {
     receipt = equipCosmetic(inventory(next), action.id, action.enabled);
   } else if (action.type === "lessonName") {

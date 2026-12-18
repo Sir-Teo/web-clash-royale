@@ -286,6 +286,49 @@ test("daily shop confirms purchases and persists claimed slots across reloads", 
   await expect(page.locator("#open-inventory")).toBeVisible();
 });
 
+test("daily shop cancels an Epic quote, refreshes at midnight and charges the new price once", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.clock.install({ time: new Date("2026-12-19T23:58:00Z") });
+  await page.addInitScript(() => {
+    const key = "browser-royale.profile.v1";
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({
+      version: 1, seenTutorial: true, music: false, sound: false,
+      best: 4900, trophies: 4900, gold: 10000,
+    }));
+  });
+  await page.goto("/");
+  await page.locator("#open-road").click();
+  await page.locator("#open-shop").click();
+  const epic = page.locator('[data-offer="3"]');
+  const sunday = page.locator('[data-offer="6"]');
+  const cancel = page.locator("#cancel-offer");
+  await expect(sunday).toHaveCount(0);
+  await epic.click();
+  await expect(epic.locator("..")).toContainText("After purchase");
+  await cancel.click();
+  await expect(epic).toBeFocused();
+  await expect(epic).not.toContainText("Confirm");
+  await epic.click();
+  await expect(cancel).toBeVisible();
+  await page.clock.fastForward(125000);
+  await expect(cancel).toHaveCount(0);
+  await expect(page.locator(".road-receipt")).toContainText("New daily offers");
+  await expect(sunday).toHaveText("Free");
+  await expect(page.locator(".bag-balances")).toContainText("10,000 gold");
+  const count = Number((await epic.locator("..").locator("strong").innerText()).split(" ")[0]);
+  expect([5, 7, 9]).toContain(count);
+  const cost = count * 200;
+  await epic.click();
+  await expect(epic).toHaveText("Confirm " + cost.toLocaleString("en-US") + " gold");
+  await epic.click();
+  await expect(epic).toBeDisabled();
+  await expect(page.locator(".bag-balances")).toContainText((10000 - cost).toLocaleString("en-US") + " gold");
+  await page.reload();
+  await page.locator("#open-road").click();
+  await page.locator("#open-shop").click();
+  await expect(epic).toBeDisabled();
+});
+
 test("tower copies upgrade the player independently of the selected opponent", async ({
   page,
 }) => {

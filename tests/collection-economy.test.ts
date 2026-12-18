@@ -258,6 +258,23 @@ it("rejects expired Epic amounts within an arena and converts the full purchased
   expect(shopOffers(saved).find(o => o.slot === 3)?.sold).toBe(true);
 });
 
+it.each([1, 5])("requires a fresh confirmation when another tab changes the currency for slot %i", slot => {
+  const p = loadProfile();
+  p.gold = 10000;
+  inventory(p).gems = 100;
+  saveProfile(p);
+  const other = loadProfile();
+  const offer = shopOffers(p).find(o => o.slot === slot)!;
+  const quotedBalance = offer.gold ? p.gold : inventory(p).gems;
+  if (offer.gold) other.gold--;
+  else inventory(other).gems--;
+  saveProfile(other);
+  const action = { type: "shop", token: offer.token, quotedBalance } as const;
+  expect(updateInventory(p, action)).toBeNull();
+  expect(loadProfile().inventory?.shop).toBeUndefined();
+  expect(updateInventory(p, { ...action, quotedBalance: quotedBalance - 1 })).toBe(offer.label);
+});
+
 it("rechecks the shop day, price, balance and slot before saving", async () => {
   const { shopDay } = await import("../src/game/collection");
   const p = loadProfile();
