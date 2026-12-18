@@ -1440,12 +1440,28 @@ function revealDialogAction() {
     target.scrollIntoView({ block: "center", inline: "nearest" });
 }
 
+function shopCardProgress(id: CardId, count: number, sold: boolean) {
+  const { level, owned, required } = upgradeInfo(profile.inventory ?? emptyInventory(), id);
+  if (!required) return { level, summary: "Max level", target: "", bar: "" };
+  const after = sold ? owned : owned + count;
+  const summary = sold ? `${fmt(owned)} copies` : `${fmt(owned)} → ${fmt(after)} copies`;
+  const target = `${fmt(required)} copies required for Level ${level + 1}`;
+  const percent = (value: number) => Math.min(100, value * 100 / required);
+  const bar = `<div class="offer-progress" aria-hidden="true">
+    <span style="width:${percent(after)}%"></span><b style="width:${percent(owned)}%"></b>
+  </div>`;
+  return { level, summary, target, bar };
+}
+
 function showShop(opener = wallet, receipt = "", purchasedSlot?: number) {
   const day = shopDay();
   const offers = shopOffers(profile, day);
   const gold = profile.gold;
   const gems = profile.inventory?.gems ?? emptyInventory().gems;
   const settled = offers.find(o => o.slot === purchasedSlot && o.sold);
+  const projections = new Map(offers.flatMap(o => o.card
+    ? [[o.card, shopCardProgress(o.card, o.count, o.sold)] as const]
+    : []));
   modal("Daily Deals",`<section class="road-details shop-details">
     <div class="bag-balances"><b>${lobbyIcon("gold")}${fmt(gold)} gold</b><b>${lobbyIcon("gems")}${fmt(gems)} gems</b>${crystalBalance(profile.inventory?.crystals)}</div>
     <div class="shop-refresh">New offers in <b id="shop-countdown"></b> · Midnight UTC</div>
@@ -1461,10 +1477,11 @@ function showShop(opener = wallet, receipt = "", purchasedSlot?: number) {
       const split = !o.sold && o.banked ? `${fmt(o.count - o.banked)} to wallet · ${fmt(o.banked)} to bank` : "";
       const state = o === settled ? "settled" : o.sold ? "sold" : currency ? "" : "gift";
       return `<div class="shop-offer ${state}">
-        ${art}
+        ${o.card ? `<button class="offer-inspect" data-offer-card="${o.card}" aria-label="Inspect ${esc(CARD_MAP[o.card].name)}" aria-haspopup="dialog">${art}<span aria-hidden="true">i</span></button>` : art}
         <div id="offer-label-${o.slot}"><strong>${esc(o.label)}</strong>
           ${detail ? `<small class="offer-detail">${detail}</small>` : ""}
           ${split ? `<small>${split}</small>` : ""}
+          ${o.card && !o.sold ? `<small class="offer-copies">${projections.get(o.card)!.summary}</small>` : ""}
           ${currency && !o.sold && remaining >= 0 ? `<small class="offer-balance">After purchase · ${fmt(remaining)} ${currency}</small>` : ""}
         </div>
         <button class="${currency ? "secondary" : "primary"}-button" data-offer="${o.slot}" aria-describedby="offer-label-${o.slot}" ${o.sold || remaining < 0 ? "disabled" : ""}>${o.sold ? currency ? "Purchased!" : "Collected!" : price}</button>
@@ -1502,6 +1519,42 @@ function showShop(opener = wallet, receipt = "", purchasedSlot?: number) {
     const button = $<HTMLButtonElement>(`[data-offer="${o.slot}"]`);
     const tile = button.closest<HTMLElement>(".shop-offer")!;
     const price = button.textContent!;
+    const inspect = tile.querySelector<HTMLButtonElement>("[data-offer-card]");
+    const id = o.card;
+    if (inspect && id) inspect.onclick = () => {
+      if (!inspect.isConnected) return;
+      if (shopDay() !== day) return renew();
+      const restore = returnToModal(inspect);
+      const progress = projections.get(id)!;
+      const back = () => {
+        const saved = readProfileUpdate(profile);
+        if (saved) {
+          Object.assign(profile, saved);
+          applyProfilePreferences();
+          refreshProfile();
+        }
+        if (shopDay() !== day) return renew();
+        if (saved) return showShop(opener, "Progress changed. Review the updated offers.");
+        restore();
+        if (tile.matches(".quoting, .settled")) revealDialogAction();
+        // Opening a card stops the shop clock. Resume from wall time on return.
+        update();
+      };
+      showCard(id, back, "Back to Daily Deals", {
+        form: equippedForm(profile, id),
+        level: rankedLevel(id),
+        afterRender: () => {
+          $("#card-back").setAttribute("data-dismiss-back", "");
+          $(".card-detail").insertAdjacentHTML("afterend", `<section class="offer-preview" aria-label="Daily Deal">
+            <strong>${esc(o.label)} · ${esc(price)}</strong>
+            <div>Collection Lv. ${progress.level} · ${progress.summary}</div>
+            ${progress.bar}
+            ${progress.target ? `<small>${progress.target}</small>` : ""}
+            ${!o.sold && gold < o.gold ? `<small class="offer-shortfall">Need ${fmt(o.gold - gold)} more gold</small>` : ""}
+          </section>`);
+        },
+      });
+    };
     button.onkeydown = event => {
       if (event.key === "Enter" && event.repeat) event.preventDefault();
     };

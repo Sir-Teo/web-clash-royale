@@ -130,7 +130,7 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
 }
 .shop-offer.gift { border-color: #ffce52; }
 .shop-offer.sold { opacity: .75; }
-.shop-offer > :is(img, svg) {
+.shop-offer > :is(img, svg, .offer-inspect) {
   width: 54px;
   height: 64px;
   justify-self: center;
@@ -145,6 +145,67 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   padding: 6px 2px;
   font-size: 13px;
 }
+.shop-offer .offer-inspect {
+  position: relative;
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: 7px;
+  z-index: 1;
+}
+.offer-inspect img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: transform 120ms ease-out;
+}
+.offer-inspect span {
+  position: absolute;
+  bottom: 0;
+  right: -5px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid #dcf4ff;
+  border-radius: 50%;
+  background: #1061af;
+  color: white;
+  font-size: 14px;
+  line-height: 1;
+}
+.offer-inspect:is(:hover, :focus-visible) img { transform: scale(1.08); }
+.offer-inspect:active img { transform: scale(.96); }
+.offer-preview {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  margin: 12px 0;
+  background: #112b4e;
+  color: #d4ebff;
+  border: 1px solid #598bbe;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.offer-preview strong { color: #ffe08e; }
+.offer-shortfall { color: #ffccac; }
+.offer-progress {
+  display: grid;
+  overflow: hidden;
+  height: 10px;
+  border-radius: 5px;
+  background: #061a31;
+}
+.offer-progress > * {
+  grid-area: 1 / 1;
+  background: #9de85e;
+}
+.offer-progress b { background: #63caff; }
+@media (prefers-reduced-motion: reduce) {
+  .offer-inspect img { transition: none; }
+}
+.shop-offer:not(.quoting) .offer-copies,
 .shop-offer:not(.quoting) .offer-balance,
 .shop-offer.quoting .offer-detail { display: none; }
 .shop-offer:is(.quoting, .settled) {
@@ -154,7 +215,7 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   border: 2px solid #ffce52;
   gap: 8px;
 }
-.shop-offer:is(.quoting, .settled) > :is(img, svg) {
+.shop-offer:is(.quoting, .settled) > :is(img, svg, .offer-inspect) {
   grid-column: 1 / -1;
   grid-row: 1;
   justify-self: start;

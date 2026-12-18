@@ -49,7 +49,7 @@ Run `python scripts/import-apk-road.py /path/to/game.xapk --check` with the artw
 
 ### Shop and upgrade windows
 
-The web shop shows two offers per row on compact phones and three on wider screens. Selecting a price expands the offer to show the resulting balance and both actions. Rotating the screen keeps the focused quote visible. Unaffordable offers show the shortfall.
+The web shop shows two offers per row on compact phones and three on wider screens. Card portraits open a read-only inspection with stats, the projected copy count, the next upgrade requirement or the max-level Crystal conversion. Selecting a price expands the offer to show the resulting balance and both actions. Returning to the shop resumes the countdown and retains the quote unless the day or save changed. Rotating the screen keeps the focused quote visible. Unaffordable offers show the shortfall.
 
 The upgrade window combines name search with **My deck** and **Ready**. Ready counts upgrades affordable with current gold, copies and Wild Cards without spending gems. Recalculating the list after each purchase accounts for resources shared by multiple cards. A receipt follows the upgraded card through reordering. If it leaves the Ready results, the receipt appears next to the result count. These filters and responsive layouts are browser design choices.
 
