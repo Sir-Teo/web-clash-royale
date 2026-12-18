@@ -88,6 +88,9 @@ export interface Profile {
   history: RecordEntry[];
   sound: boolean;
   music: boolean;
+  // Last nonzero percentages. Omitted values use the original full mix.
+  soundVolume?: number;
+  musicVolume?: number;
   emotesMuted: boolean;
   seenTutorial: boolean;
 }
@@ -140,6 +143,8 @@ const base = (): Profile => ({
   history: [],
   sound: true,
   music: false,
+  soundVolume: undefined,
+  musicVolume: undefined,
   emotesMuted: false,
   seenTutorial: false,
 });
@@ -150,7 +155,7 @@ export function normalizePlayerName(value: string) {
   const limit = (name.codePointAt(17) ?? 0) > 0xffff ? 17 : 18;
   return name.slice(0, limit).trimEnd() || "Sir Teo";
 }
-type ProfileSettings = Readonly<Pick<Profile, "name" | "sound" | "music">>;
+type ProfileSettings = Readonly<Pick<Profile, "name" | "sound" | "music" | "soundVolume" | "musicVolume">>;
 
 /** Apply edited fields to current saved progress without discarding session-only state. */
 export function applySettingsDraft(
@@ -163,7 +168,11 @@ export function applySettingsDraft(
   const nameChanged = name !== normalizePlayerName(original.name);
   const soundChanged = draft.sound !== original.sound;
   const musicChanged = draft.music !== original.music;
+  const soundVolumeChanged = draft.soundVolume !== undefined && draft.soundVolume !== (original.soundVolume ?? 100);
+  const musicVolumeChanged = draft.musicVolume !== undefined && draft.musicVolume !== (original.musicVolume ?? 100);
   if (latest) Object.assign(profile, latest);
+  if (soundVolumeChanged) profile.soundVolume = draft.soundVolume;
+  if (musicVolumeChanged) profile.musicVolume = draft.musicVolume;
   if (!latest || nameChanged) profile.name = name;
   if (!latest || soundChanged) profile.sound = draft.sound;
   if (!latest || musicChanged) profile.music = draft.music;
@@ -330,6 +339,13 @@ function decodeProfile(value: unknown, recover = false): Profile | null {
     if (typeof n === "number" && Number.isFinite(n) && n >= 0)
       p[key] = Math.floor(n);
     if (!recover && p[key] !== n) return null;
+  }
+  for (const key of ["soundVolume", "musicVolume"] as const) {
+    const n = saved[key];
+    if (n === undefined) continue;
+    if (typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 100)
+      p[key] = n;
+    else if (!recover) return null;
   }
   if (typeof saved.name === "string") p.name = normalizePlayerName(saved.name);
   if (!recover && p.name !== saved.name) return null;

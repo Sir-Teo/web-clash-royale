@@ -91,3 +91,11 @@ it("does not treat formatting-equivalent names as an edit over a newer saved nam
   );
   expect(profile).toEqual(latest);
 });
+
+it("merges just the edited volume with another tab's mute and music changes", () => {
+  const { profile, latest } = profiles();
+  profile.soundVolume = 35;
+  latest.musicVolume = 75;
+  applySettingsDraft(profile, profile, { ...profile, soundVolume: 100, musicVolume: 100 }, latest);
+  expect(profile).toEqual({ ...latest, soundVolume: 100 });
+});

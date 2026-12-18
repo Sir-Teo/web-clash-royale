@@ -382,3 +382,23 @@ describe("battle cue audio", () => {
     expect(fetchSound).toHaveBeenCalledTimes(5);
   });
 });
+
+it("scales active and new effects independently of streamed music across phases", () => {
+  const audio = new GameAudio();
+  audio.unlock();
+  audio.musicEnabled = true;
+  audio.setVolumes(25, 50);
+  audio.startMusic(1);
+  audio.play("dummy_01", 0.4, { group: "a" });
+  expect(sources[0].gain!.gain.value).toBeCloseTo(0.1);
+  expect(instances[0].volume).toBeCloseTo(0.06);
+  audio.setVolumes(80, 25);
+  expect(sources[0].gain!.gain.value).toBeCloseTo(0.32);
+  expect(instances[0].volume).toBeCloseTo(0.03);
+  audio.syncMusic(122, true);
+  expect(instances[1].volume).toBeCloseTo(0.03);
+  audio.setEnabled(false);
+  audio.setEnabled(true);
+  audio.play("dummy_01", 0.5, { group: "b" });
+  expect(sources[1].gain!.gain.value).toBeCloseTo(0.4);
+});

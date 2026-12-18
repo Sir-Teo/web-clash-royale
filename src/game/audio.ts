@@ -7,6 +7,8 @@ export interface SoundOptions {
 interface EffectVoice {
   options: SoundOptions;
   source?: AudioBufferSourceNode;
+  gain?: GainNode;
+  level: number;
   stop: () => void;
 }
 
@@ -48,12 +50,27 @@ export class GameAudio {
   private last = new Map<string, number>();
   private active = new Set<EffectVoice>();
   private rate = 1;
+  private effectScale = 1;
+  private musicScale = 1;
+
+  setVolumes(sound = 100, music = 100) {
+    const effects = sound / 100;
+    if (this.effectScale !== effects) {
+      this.effectScale = effects;
+      for (const voice of this.active)
+        if (voice.gain) voice.gain.gain.value = voice.level * effects;
+    }
+    this.musicScale = music / 100;
+    if (this.music) this.music.volume = 0.12 * this.musicScale;
+  }
+
   get musicState() {
     return {
       file: this.musicFile || null,
       position: this.music?.currentTime ?? 0,
       paused: this.music?.paused ?? true,
       rate: this.music?.playbackRate ?? this.rate,
+      volume: this.music?.volume ?? 0.12 * this.musicScale,
     };
   }
   unlock() {
@@ -180,21 +197,20 @@ export class GameAudio {
     }
     // Short effects should not enter WebKit's media-session/Now Playing scan.
     // Music still uses a streaming media element for phase changes and seeking.
-    let gain: GainNode | undefined;
     const release = () => {
       if (!this.active.delete(voice)) return;
       if (voice.source) {
         voice.source.onended = null;
         voice.source.disconnect();
       }
-      gain?.disconnect();
+      voice.gain?.disconnect();
     };
     const stop = () => {
       if (!this.active.has(voice)) return;
       voice.source?.stop();
       release();
     };
-    const voice: EffectVoice = { options, stop };
+    const voice: EffectVoice = { options, stop, level: Math.max(0, Math.min(1, volume)) };
     const failed = (error: unknown) => {
       release();
       console.warn(`Cannot play sound effect ${name}`, error);
@@ -207,8 +223,8 @@ export class GameAudio {
       }
       try {
         const source = voice.source = context.createBufferSource();
-        gain = context.createGain();
-        gain.gain.value = Math.max(0, Math.min(1, volume));
+        const gain = voice.gain = context.createGain();
+        gain.gain.value = voice.level * this.effectScale;
         source.buffer = buffer;
         source.playbackRate.value = this.rate * (options.pitch ?? 1);
         source.connect(gain).connect(context.destination);
@@ -263,7 +279,7 @@ export class GameAudio {
       this.music?.pause();
       const track = new Audio(`${import.meta.env.BASE_URL}assets/audio/${cue.file}.ogg`);
       track.loop = true;
-      track.volume = 0.12;
+      track.volume = 0.12 * this.musicScale;
       track.playbackRate = this.rate;
       track.addEventListener("loadedmetadata", () => {
         if (this.music === track) this.seekMusic(track);

@@ -111,3 +111,11 @@ it("accepts the exact byte limit on old formatted backups, including multibyte n
   expect(() => importProgress(padded + " ")).toThrow("smaller than 2 MB");
   expect(localStorage.setItem).not.toHaveBeenCalled();
 });
+
+it("round-trips muted volume preferences and rejects invalid mixer levels", () => {
+  const profile = { ...loadProfile(), sound: false, soundVolume: 40, musicVolume: 80 };
+  expect(importProgress(exportProgress(profile))).toEqual(profile);
+  for (const musicVolume of [0, -1, 101, 1.5]) {
+    expect(() => importProgress(exportProgress({ ...profile, musicVolume }))).toThrow(/invalid progress/);
+  }
+});

@@ -334,6 +334,7 @@ let battlePlayerName = profile.name;
 const deathAudio = new NativeDeathAudio(audio);
 const combatAudio = new NativeCombatAudio(audio);
 const deploymentFeedback = new DeploymentFeedback();
+audio.setVolumes(profile.soundVolume, profile.musicVolume);
 audio.setEnabled(profile.sound);
 audio.musicEnabled = profile.music;
 document.addEventListener("pointerdown", (event) => {
@@ -1895,6 +1896,7 @@ function refreshWalletRewards() {
   wallet.setAttribute("aria-label", `Trophy Road, ${fmt(profile.gold)} gold, ${gems} gems${ready ? ", Training Camp chest ready" : ""}`);
 }
 function applyProfilePreferences() {
+  audio.setVolumes(profile.soundVolume, profile.musicVolume);
   audio.setEnabled(profile.sound);
   audio.musicEnabled = profile.music;
   emotes.setMuted(profile.emotesMuted, false);
@@ -6515,12 +6517,10 @@ function showSettings(opener: HTMLElement) {
       },
       readProfileUpdate(profile),
     );
-    emotes.setMuted(profile.emotesMuted, false);
     const soundWasEnabled = audio.enabled;
-    audio.setEnabled(profile.sound);
+    applyProfilePreferences();
     audio.unlock();
     if (!soundWasEnabled && screen !== "lobby") preloadBattleEffects();
-    audio.musicEnabled = profile.music;
     if (
       graphicsAvailable &&
       screen !== "lobby" &&
@@ -6532,7 +6532,6 @@ function showSettings(opener: HTMLElement) {
     if (!profile.music) audio.stopMusic();
     saveProfile(profile);
     refreshProfile();
-    refreshSound();
     closeModal();
     toast(
       storageAvailable
