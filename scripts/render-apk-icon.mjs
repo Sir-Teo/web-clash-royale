@@ -4,10 +4,10 @@ import { readFileSync } from "node:fs";
 import sharp from "sharp";
 const bytes = readFileSync(0);
 const split = bytes.indexOf(10);
-const [w, h, parts, frames] = JSON.parse(bytes.subarray(0, split));
+const [w, h, parts, frames, field] = JSON.parse(bytes.subarray(0, split));
 const texture = bytes.subarray(split + 1);
 if (texture.length !== w * h * 4) throw Error("Invalid icon atlas");
-const side = frames ? 320 : 1024;
+const side = field ? 1920 : frames ? 320 : 1024;
 const layersFor = (parts) =>
   parts.map(([{ xy, uv }, [a, b, c, d, x, y], color]) => ({
     color,
@@ -23,9 +23,11 @@ const xs = all.map((p) => p[0]),
   ys = all.map((p) => p[1]);
 const width = Math.max(...xs) - Math.min(...xs),
   height = Math.max(...ys) - Math.min(...ys);
-const scale = (side - 8) / Math.max(width, height);
-const left = (side - width * scale) / 2 - Math.min(...xs) * scale,
-  top = (side - height * scale) / 2 - Math.min(...ys) * scale;
+const scale = field ? 2 : (side - 8) / Math.max(width, height);
+const left = field
+    ? side / 2
+    : (side - width * scale) / 2 - Math.min(...xs) * scale,
+  top = field ? 192 : (side - height * scale) / 2 - Math.min(...ys) * scale;
 function draw(layers) {
   const canvas = Buffer.alloc(side * side * 4);
   const stamp = new Uint32Array(side * side);
@@ -48,6 +50,7 @@ function draw(layers) {
         right = Math.ceil(Math.max(ax, bx, cx));
       for (let y = Math.floor(Math.min(ay, by, cy)); y < bottom; y++) {
         for (let x = Math.floor(Math.min(ax, bx, cx)); x < right; x++) {
+          if (x < 0 || x >= side || y < 0 || y >= side) continue;
           const pixel = y * side + x;
           if (stamp[pixel] === layer) continue;
           const u =
@@ -100,6 +103,15 @@ if (frames) {
   process.stdout.write(
     await sharp(atlas, { raw: { width, height, channels: 4 } })
       .resize(width / 2, height / 2)
+      .webp({ quality: 90 })
+      .toBuffer(),
+  );
+} else if (field) {
+  process.stdout.write(
+    await sharp(draw(sequence[0]), {
+      raw: { width: side, height: side, channels: 4 },
+    })
+      .resize(960)
       .webp({ quality: 90 })
       .toBuffer(),
   );

@@ -101,8 +101,10 @@ def animation(data, width, height, card, still=None, sequence=False, teams=None)
         key = u16(f[0]) if f[0] else 0
         shapes[key] = []
         for index in range(u32(ptr(f[1]))):
-            sheet, _, count, offset = unpack("4I", ptr(f[1]) + 4 + 16*index)
-            require(sheet == 0, "Unexpected sheet layout")
+            bank_id, sheet, count, offset = unpack("4I", ptr(f[1]) + 4 + 16*index)
+            require(bank_id == 0, "Unexpected sheet layout")
+            if not isinstance(still, set):
+                sheet = 0  # Existing single-atlas importers.
             # Native strips become convex perimeters for the renderer's triangle fan.
             order = [*range(0, count, 2), *reversed(range(1, count, 2))]
             points = [unpack("ffHH", vertices + (offset+i)*12) for i in order]
@@ -151,7 +153,13 @@ def animation(data, width, height, card, still=None, sequence=False, teams=None)
                 yield (child, matrix, color)
 
     if still:
-        key = next(key for key, (name, _, _) in records.items() if name == still)
+        exports = {name:key for key, (name, _, _) in records.items() if name}
+        if isinstance(still, set):
+            return {name: [(shape, matrix, color)
+                           for child, matrix, color in expand(exports[name], 0)
+                           for shape in shapes[child]]
+                    for name in sorted(still) if name in exports}
+        key = exports[still]
         def sample(tick):
             return [(shape, matrix, color) for child, matrix, color in expand(key, tick)
                     for shape in shapes[child]]
