@@ -3,7 +3,7 @@ import {deckLevels} from "./game/battle-levels";
 import {heroes, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
-import {shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,milestones,upgradeInfo} from "./game/collection";
+import {towerUpgradeInfo,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,milestones,upgradeInfo} from "./game/collection";
 import {updateInventory,type InventoryAction} from "./game/profile";
 import {
   arenaAt,
@@ -989,7 +989,7 @@ function showRoad(receipt = "", offset = 0) {
   $("#open-inventory").onclick = () => showInventory();
   $("#hero-picker").onclick = showHeroes;
   $("#evolution-picker").onclick = showEvolutions;
-  $("#tower-picker").onclick = showTowers;
+  $("#tower-picker").onclick = () => showTowers();
   if (bag.bank)
     $("#bank-claim").onclick = () => showRoad(spend({ type: "bank" }));
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-claim]"))
@@ -1090,7 +1090,9 @@ function showShop(receipt="",confirm=""){
   };
 }
 
-function showTowers(){
+function showTowers(receipt="",pending?:TowerTroop){
+  const bag=profile.inventory??emptyInventory();
+  const opponent=bag.opponentTower??"princess";
   const descriptions={
     princess:"Fast, consistent arrows.",
     cannoneer:"Powerful cannonballs with a long reload.",
@@ -1099,17 +1101,32 @@ function showTowers(){
   };
   const selected=profile.towerTroop??"princess";
   modal("Tower troops", `<section class="road-details">
-    <p>Choose both side towers for solo battles. Daily practice and friendlies use Tower Princess.</p>
+    <p>Choose both side towers for solo battles. Daily practice, drafts and friendlies use Tower Princess.</p>
+    <p>Stats shown at level 11. Upgrades apply to your ranked collection battles.</p>
+    <div class="bag-balances"><b>${fmt(profile.gold)} gold</b></div>
+    ${receipt?`<p class="road-receipt" role="status">${esc(receipt)}</p>`:""}
+    <label>Opponent towers
+      <select class="name-input" id="opponent-tower">${(Object.keys(towers) as TowerTroop[]).map(id=>`<option value="${id}" ${opponent===id?"selected":""}>${towers[id].name}</option>`).join("")}</select>
+    </label>
     ${(Object.keys(towers) as TowerTroop[]).map(id=>{
-      const t=towers[id];
+      const t=towers[id],u=towerUpgradeInfo(bag,id);
       return `<div class="upgrade-entry">
         <img alt="" src="${import.meta.env.BASE_URL}assets/ui/cards/portrait-tower-${id}.webp">
         <div><strong>${t.name}</strong><small>${fmt(t.hp)} HP · ${t.damage} damage · ${t.interval}s</small>
-        <small>${descriptions[id]}</small></div>
+        <small>${descriptions[id]}</small>
+        <small>Level ${u.level} · ${u.required?fmt(u.owned)+"/"+fmt(u.required)+" copies":"Max level"}</small></div>
+        ${u.required?`<button class="secondary-button" data-tower-upgrade="${id}" ${u.owned<u.required||profile.gold<u.cost?"disabled":""}>${pending===id?"Confirm":"Upgrade"} · ${fmt(u.cost)} gold</button>`:""}
         <button class="${id===selected?"secondary-button":"primary-button"}" data-tower="${id}" ${id===selected?"disabled":""}>${id===selected?"Equipped":"Equip "+t.name}</button></div>`
     }).join("")}
     <button class="secondary-button" id="tower-back">Trophy Road</button>
   </section>`,"towers",false,wallet);
+  const select=$<HTMLSelectElement>("#opponent-tower");
+  select.onchange=()=>showTowers(spend({type:"opponentTower",id:select.value as TowerTroop}));
+  for(const button of document.querySelectorAll<HTMLButtonElement>("[data-tower-upgrade]")){
+    const id=button.dataset.towerUpgrade as TowerTroop;
+    const level=towerUpgradeInfo(bag,id).level;
+    button.onclick=()=>pending===id?showTowers(spend({type:"towerUpgrade",id,level})):showTowers("",id);
+  }
   $("#tower-back").onclick=()=>showRoad();
   for(const button of document.querySelectorAll<HTMLButtonElement>("[data-tower]"))
     button.onclick=()=>showRoad(spend({type:"tower",id:button.dataset.tower as TowerTroop}));
@@ -1147,12 +1164,12 @@ function showInventory(receipt = "", selected?: CardId) {
  ${prize ? `<progress aria-label="Next collection reward" value="${Math.min(prize.at,points)}" max="${prize.at}"></progress>
  <button class="primary-button" id="claim-collection" ${points<prize.at?"disabled":""}>${points<prize.at?"At "+fmt(prize.at)+" points":"Claim"} · ${esc(milestoneLabel(prize))}</button>`:"All rewards collected"}
  <details><summary>Rewards · ${cursor} of ${collectionTrack.length}</summary>
- <p>Starter and collected cards add their levels. Each complete set of six Evolution shards adds five points.</p>
+ <p>Starter cards, collected cards and tower troops add their levels. Each complete set of six Evolution shards adds five points.</p>
  ${collectionTrack.slice(cursor,cursor+5).map(r=>`<p>${fmt(r.at)} · ${esc(milestoneLabel(r))}</p>`).join("")}
  ${cosmetics.length?`<p>Collected · ${cosmetics.map(r=>esc(milestoneLabel(r))).join(" · ")}</p>`:""}
  </details></div>
  <button class="secondary-button" id="level-toggle" aria-pressed="${!!profile.useLevels}">Ranked levels · ${profile.useLevels?"Collection":"Tournament (11)"}</button>
- <p>Tap to switch. Collection levels scale your main units and spells. Towers and the AI use your average deck level. Practice, Training and friendlies stay at 11.</p>
+ <p>Tap to switch. Collection levels scale your main units and spells. Side towers use their own levels. The King and AI use your average deck level. Practice, Training and friendlies stay at 11.</p>
  <p>Win three ranked matches with a card to bank 1,000 gold once.</p>
  ${list(bag.wild) ? `<p>Wild cards · ${list(bag.wild)}</p>` : ""}
  ${list(bag.shards) ? `<p>Evolution shards · ${list(bag.shards, true)}</p>` : ""}
@@ -1575,6 +1592,9 @@ function startBattle(
     evolution: !online && !practiceMatch?.format && practiceMatch?.openingSeed === undefined && profile.evolution &&
       (practiceMatch || mode === "training" || (profile.inventory?.shards[profile.evolution] ?? 0) >= 6)
       ? profile.evolution : undefined,
+    opponentTower: online || practiceMatch?.format || practiceMatch?.openingSeed !== undefined ? undefined : profile.inventory?.opponentTower,
+    towerLevel: !online && !practiceMatch && mode!=="training" && profile.useLevels
+      ? towerUpgradeInfo(profile.inventory??emptyInventory(),profile.towerTroop??"princess").level : undefined,
     towerTroop: online || practiceMatch?.format || practiceMatch?.openingSeed !== undefined ? undefined : profile.towerTroop,
     deck: loadout?.deck ?? practiceMatch?.playerDeck ?? profile.deck,
     enemyDeck: opponent?.deck,

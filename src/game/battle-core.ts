@@ -1,4 +1,4 @@
-import { powerRatio, validLevels, type DeckLevels } from "./battle-levels";
+import { validTowerLevel, powerRatio, validLevels, type DeckLevels } from "./battle-levels";
 import { heroes, isHero, type Hero } from "./heroes";
 import { firstForms, evo, isEvolution, type Evolution } from "./evolutions";
 import {cook,towers,tickDaggers,isTowerTroop,type TowerTroop} from "./tower-troops";
@@ -66,7 +66,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -465,6 +465,8 @@ type ReplayVersions<Previous extends number[] = []> =
     : ReplayVersions<[...Previous, Previous["length"]]>;
 
 export interface Replay {
+  towerLevel?:number;
+  opponentTower?:TowerTroop;
   levels?: DeckLevels;
   hero?: Hero;
   evolution?: Evolution;
@@ -497,6 +499,8 @@ export interface PlayResult {
 }
 
 export interface EngineOptions {
+  towerLevel?:number;
+  opponentTower?:TowerTroop;
   levels?: DeckLevels;
   hero?: Hero;
   evolution?: Evolution;
@@ -1080,6 +1084,8 @@ export class Battle {
   readonly hero?: Hero;
   readonly evolution?: Evolution;
   readonly towerTroop?: TowerTroop;
+  readonly opponentTower?:TowerTroop;
+  readonly towerLevel?:number;
   readonly deck: CardId[];
   readonly enemyDeck: CardId[];
   readonly rulesFamily: "origin" = "origin";
@@ -1221,6 +1227,14 @@ export class Battle {
     if (!validDeck(this.deck) || !validDeck(this.enemyDeck))
       throw new Error("A deck must contain eight unique valid cards.");
     const levels = r ? r.levels : options.levels;
+    const opponentTower=r?r.opponentTower:options.opponentTower;
+    const towerLevel=r?r.towerLevel:options.towerLevel;
+    if(opponentTower!==undefined && (this.rulesVersion<TOWER_LEVEL_RULES||!isTowerTroop(opponentTower)))
+      throw new Error("Invalid opponent tower.");
+    if(towerLevel!==undefined && (this.rulesVersion<TOWER_LEVEL_RULES||!levels||!validTowerLevel(troop,towerLevel)))
+      throw new Error("Invalid tower level.");
+    if(opponentTower!=="princess")this.opponentTower=opponentTower;
+    this.towerLevel=towerLevel;
     if(levels !== undefined) {
       if(this.rulesVersion<LEVEL_RULES || !validLevels(levels,this.deck))
         throw new Error("Invalid deck levels.");
@@ -1282,16 +1296,17 @@ export class Battle {
     king: boolean,
     lane?: "left" | "right",
   ) {
-    const equipped = !king && team === "blue" ? this.towerTroop : undefined;
+    const equipped = king ? undefined : team==="blue" ? this.towerTroop : this.opponentTower;
     const profile = equipped ? towers[equipped] : !king ? crowns.princess :
       this.rulesVersion >= CROWN_RULES ? crowns.king : sharedScaleKing;
     const tower = createTowerEntity(
       this.nextId++, team, x, y, profile, king ? KING_PROFILE_META : PRINCESS_PROFILE_META, king, lane,
     );
     if (this.levels) {
-      tower.battleLevel = this.averageLevel;
-      tower.hp=tower.maxHp=this.scaled(team,"tower",tower.hp);
-      tower.damage=this.scaled(team,"tower",tower.damage);
+      tower.battleLevel = !king && team==="blue" ? this.towerLevel??this.averageLevel : this.averageLevel;
+      const ratio=powerRatio("tower",tower.battleLevel);
+      tower.hp=tower.maxHp=Math.max(1,Math.round(tower.hp*ratio));
+      tower.damage=Math.max(1,Math.round(tower.damage*ratio));
     }
     if (equipped) {
       tower.towerTroop = equipped;
@@ -4400,7 +4415,7 @@ export class Battle {
       }
       if (e.evolved) this.tickEvolution(e);
       if (e.towerTroop === "duchess") tickDaggers(e);
-      if (this.towerTroop === "chef" && e.king && e.team === "blue") {
+      if (e.king && (e.team==="blue"?this.towerTroop:this.opponentTower)==="chef") {
         const boosted = cook(e, entities, now);
         if (boosted) this.emit("hit", e.team, boosted.x, boosted.y, "heal", 1);
       }
@@ -6404,6 +6419,8 @@ export class Battle {
       ...(this.levels ? {levels:{...this.levels}} : {}),
       ...(this.hero ? {hero:this.hero} : {}),
       ...(this.evolution ? {evolution:this.evolution} : {}),
+      ...(this.towerLevel!==undefined?{towerLevel:this.towerLevel}:{}),
+      ...(this.opponentTower?{opponentTower:this.opponentTower}:{}),
       ...(this.towerTroop ? {towerTroop:this.towerTroop} : {}),
       seed: this.seed,
       mode: this.mode,

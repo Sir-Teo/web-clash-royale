@@ -1,3 +1,4 @@
+import { isTowerTroop, towers, type TowerTroop } from "./tower-troops";
 import data from "./apk-collection.json" with { type: "json" };
 import { STARTER_DECK, CARDS, CARD_MAP, type CardId } from "./cards";
 import { isPlayableCard } from "./playable-cards";
@@ -26,6 +27,8 @@ export interface Inventory {
   shards: Counts;
   wins: Counts;
   tower: Counts;
+  towerLevels?: Counts;
+  opponentTower?: TowerTroop;
   claimed: number[];
   collectionClaimed?: number;
   shop?: { day: number; slots: number[] };
@@ -83,7 +86,16 @@ export function validInventory(value: unknown): value is Inventory {
       (id, n) => isPlayableCard(id) && n <= data.tasks[id as BaseId][0],
     ) &&
     counts(bag.wild, (id) => rarities.includes(id)) &&
-    counts(bag.tower, (id) => id === "Princess") &&
+    counts(
+      bag.tower,
+      (id) => id === "Princess" || (id !== "princess" && isTowerTroop(id)),
+    ) &&
+    (bag.opponentTower === undefined || isTowerTroop(bag.opponentTower)) &&
+    (bag.towerLevels === undefined ||
+      counts(
+        bag.towerLevels,
+        (id, n) => isTowerTroop(id) && n <= towerTable(id).steps.length,
+      )) &&
     Array.isArray(bag.claimed) &&
     new Set(bag.claimed).size === bag.claimed.length &&
     bag.claimed.every((t) => milestones.some((m) => m.at === t))
@@ -239,10 +251,22 @@ export function victoryCards(p: Profile, chest: Chest) {
   const { arena, index, roll } = chest,
     name = chestName(chest);
   if (name === "tower") {
-    const a = arenas[arena - 1],
-      n = a.supportMin + (roll % (a.supportMax - a.supportMin + 1));
-    increment(inventory(p).tower, "Princess", n);
-    return [n + " × Tower Princess"];
+    const options: Record<string, number[]> =
+      data.towerDrops[String(arena) as keyof typeof data.towerDrops];
+    const random = roller(roll ^ Math.imul(index + 1, 2654435761));
+    let ticket = random(
+      Object.values(options).reduce((sum, [weight]) => sum + weight, 0),
+    );
+    const [rarity, [, min, max]] = Object.entries(options).find(
+      ([, [weight]]) => (ticket -= weight) < 0,
+    )!;
+    const pool = towerIds.filter(
+      (id) => towers[id].rarity === rarity && data.towerArena[id] <= arena,
+    );
+    const id = pool[random(pool.length)];
+    const n = min + random(max - min + 1);
+    increment(inventory(p).tower, towerKey(id), n);
+    return [n + " × " + towers[id].name];
   }
   return chestContents(
     p,
@@ -375,6 +399,10 @@ export function collectionScore(bag: Inventory) {
       score += data.upgrades[rarity].first + (bag.levels[id] ?? 0);
     if ((bag.shards[id] ?? 0) >= 6) score += data.evoPoints;
   }
+  for (const id of towerIds) {
+    const u = towerUpgradeInfo(bag, id);
+    if (id === "princess" || u.owned || bag.towerLevels?.[id]) score += u.level;
+  }
   return score;
 }
 
@@ -506,4 +534,39 @@ export function buyOffer(p: Profile, token: string) {
       true,
     ).join(" · ");
   return o.label;
+}
+
+const towerIds = Object.keys(towers) as TowerTroop[];
+const towerKey = (id: TowerTroop) => (id === "princess" ? "Princess" : id);
+const towerTable = (id: TowerTroop) =>
+  data.upgrades[towers[id].rarity as Rarity];
+export function towerUpgradeInfo(bag: Inventory, id: TowerTroop) {
+  const table = towerTable(id),
+    index = bag.towerLevels?.[id] ?? 0;
+  const [required = 0, cost = 0, prestige = 0] = table.steps[index] ?? [];
+  return {
+    level: table.first + index,
+    required,
+    cost,
+    prestige,
+    owned: bag.tower[towerKey(id)] ?? 0,
+  };
+}
+export function upgradeTower(p: Profile, id: TowerTroop, level: number) {
+  if (!isTowerTroop(id)) return null;
+  const bag = inventory(p),
+    u = towerUpgradeInfo(bag, id);
+  if (
+    u.level !== level ||
+    !u.required ||
+    u.owned < u.required ||
+    p.gold < u.cost
+  )
+    return null;
+  p.gold -= u.cost;
+  bag.tower[towerKey(id)] -= u.required;
+  bag.prestige += u.prestige;
+  const levels = (bag.towerLevels ??= {});
+  levels[id] = (levels[id] ?? 0) + 1;
+  return towers[id].name + " upgraded to level " + (level + 1);
 }

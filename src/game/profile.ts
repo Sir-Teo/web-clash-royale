@@ -1,8 +1,8 @@
-import {validLevels} from "./battle-levels";
+import {validTowerLevel,validLevels} from "./battle-levels";
 import { isHero, type Hero } from "./heroes";
 import { firstForms, isEvolution, type Evolution } from "./evolutions";
 import { isTowerTroop, type TowerTroop } from "./tower-troops";
-import { LEVEL_RULES, FORM_RULES, HERO_RULES, EVOLUTION_RULES, SUPPORT_RULES } from "./match-pacing";
+import { TOWER_LEVEL_RULES, LEVEL_RULES, FORM_RULES, HERO_RULES, EVOLUTION_RULES, SUPPORT_RULES } from "./match-pacing";
 import {
   type Inventory,
   validInventory,
@@ -10,6 +10,8 @@ import {
   rewardGold,
   victoryCards,
   takeBank,
+  inventory,
+  upgradeTower,
   buyOffer,
   claimCollection,
   claimMilestone,
@@ -207,6 +209,8 @@ export function validRecordEntry(value: unknown): value is RecordEntry {
     Number.isInteger(r.replay?.version) &&
     r.replay.version >= 1 &&
     r.replay.version <= CURRENT_RULES &&
+    (r.replay.towerLevel===undefined || (r.replay.version>=TOWER_LEVEL_RULES && !!r.replay.levels && validTowerLevel(r.replay.towerTroop,r.replay.towerLevel))) &&
+    (r.replay.opponentTower===undefined || (r.replay.version>=TOWER_LEVEL_RULES && isTowerTroop(r.replay.opponentTower))) &&
     (r.replay.levels === undefined || (r.replay.version>=LEVEL_RULES && validLevels(r.replay.levels,r.replay.deck))) &&
     (r.replay.hero === undefined || (r.replay.version >= HERO_RULES && isHero(r.replay.hero) && r.replay.hero !== r.replay.evolution)) &&
     (r.replay.evolution === undefined ||
@@ -614,6 +618,8 @@ export type InventoryAction =
   | { type: "evolution"; id?: Evolution }
   | { type: "tower"; id: TowerTroop }
   | { type: "claim"; at: number; choice: string }
+  | {type:"towerUpgrade"; id:TowerTroop; level:number}
+  | {type:"opponentTower";id:TowerTroop}
   | {type:"shop"; token:string}
   | { type: "collection"; at: number }
   | { type: "bank" }
@@ -644,6 +650,12 @@ export function updateInventory(p: Profile, action: InventoryAction) {
     if (!isTowerTroop(action.id)) return null;
     next.towerTroop = action.id;
     receipt = "Tower troop equipped";
+  } else if (action.type === "towerUpgrade") {
+    receipt=upgradeTower(next,action.id,action.level);
+  } else if (action.type === "opponentTower") {
+    if(!isTowerTroop(action.id))return null;
+    inventory(next).opponentTower=action.id;
+    receipt="Opponent tower equipped";
   } else if (action.type === "shop") {
     receipt = buyOffer(next,action.token);
   } else if (action.type === "collection") {

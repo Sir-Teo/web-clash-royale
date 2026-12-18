@@ -45,3 +45,10 @@ export function powerRatio(id: CardId | "tower", level: number) {
     table.power[11 - table.first]
   );
 }
+
+import { isTowerTroop, towers, type TowerTroop } from "./tower-troops";
+export function validTowerLevel(id: TowerTroop = "princess", level: number) {
+  if (!isTowerTroop(id) || !Number.isInteger(level)) return false;
+  const table = data.upgrades[towers[id].rarity as keyof typeof data.upgrades];
+  return level >= table.first && level < table.first + table.power.length;
+}

@@ -131,7 +131,7 @@ it("claims collection rewards in order across tabs without consuming cards", asy
   const p = loadProfile(),
     bag = inventory(p);
   expect(collectionTrack).toHaveLength(349);
-  expect(collectionScore(bag)).toBe(16);
+  expect(collectionScore(bag)).toBe(17);
   expect(updateInventory(p, { type: "collection", at: 20 })).toBeNull();
   for (const c of CARDS) bag.copies[c.id] = 1;
   saveProfile(p);
@@ -213,4 +213,30 @@ it("rechecks the shop day, price, balance and slot before saving", async () => {
   expect(shopOffers(loadProfile(), shopDay() + 1).some((o) => o.sold)).toBe(
     false,
   );
+});
+
+it("draws eligible tower rarities and spends saved tower copies once", async () => {
+  const { chestName } = await import("../src/game/progression");
+  const index = Array.from({ length: cycleLength }, (_, i) => i).find(
+    (index) => chestName({ arena: 1, roll: 1, index }) === "tower",
+  )!;
+  for (const [arena, expected] of [
+    [7, 1],
+    [8, 2],
+    [11, 3],
+    [13, 4],
+  ] as const) {
+    const p = loadProfile();
+    for (let i = 0; i < 300; i++)
+      victoryCards(p, { index, arena, roll: i * 991 });
+    expect(Object.keys(inventory(p).tower)).toHaveLength(expected);
+  }
+  const p = loadProfile();
+  inventory(p).tower.Princess = 2;
+  saveProfile(p);
+  const order = { type: "towerUpgrade", id: "princess", level: 1 } as const;
+  expect(updateInventory(p, order)).toBeTruthy();
+  expect(updateInventory(p, order)).toBeNull();
+  expect(inventory(loadProfile()).towerLevels?.princess).toBe(1);
+  expect(inventory(loadProfile()).tower.Princess).toBe(0);
 });

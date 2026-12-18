@@ -90,6 +90,8 @@ function validateReplayFile(saved: unknown): SharedReplay {
       "hero",
       "evolution",
       "towerTroop",
+      "towerLevel",
+      "opponentTower",
       "actions",
       "duration",
       "perspective",
@@ -146,6 +148,8 @@ export function exportReplayFile(
     ...(r.levels?{levels:{...r.levels}}:{}),
     ...(r.hero?{hero:r.hero}:{}),
     ...(r.evolution?{evolution:r.evolution}:{}),
+    ...(r.towerLevel!==undefined?{towerLevel:r.towerLevel}:{}),
+    ...(r.opponentTower?{opponentTower:r.opponentTower}:{}),
     ...(r.towerTroop?{towerTroop:r.towerTroop}:{}),
     actions: Array.from(r.actions, ({ tick, team, card, x, y, ability }) => ({
       ...(ability && { ability }),

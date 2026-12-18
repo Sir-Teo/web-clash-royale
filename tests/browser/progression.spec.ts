@@ -250,3 +250,50 @@ test("daily shop confirms purchases and persists claimed slots across reloads", 
   await page.locator("#shop-back").click();
   await expect(page.locator("#open-inventory")).toBeVisible();
 });
+
+test("tower copies upgrade the player independently of the selected opponent", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const key = "browser-royale.profile.v1";
+    if (!localStorage.getItem(key))
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          version: 1,
+          seenTutorial: true,
+          gold: 500,
+          sound: false,
+          music: false,
+          inventory: {
+            gems: 100,
+            bank: 0,
+            prestige: 0,
+            claimed: [],
+            tower: { Princess: 2 },
+            copies: {},
+            levels: {},
+            wins: {},
+            wild: {},
+            shards: {},
+          },
+        }),
+      );
+  });
+  await page.goto("/");
+  const open = async () => {
+    await page.locator("#open-road").click();
+    await page.locator("#tower-picker").click();
+  };
+  await open();
+  await page.locator("#opponent-tower").selectOption("chef");
+  const button = page.locator('[data-tower-upgrade="princess"]');
+  await button.click();
+  await expect(button).toContainText("Confirm");
+  await button.click();
+  await expect(button).toBeDisabled();
+  await page.reload();
+  await open();
+  await expect(page.locator("#opponent-tower")).toHaveValue("chef");
+  await expect(button.locator("..")).toContainText("Level 2");
+});

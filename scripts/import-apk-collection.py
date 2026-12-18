@@ -140,7 +140,19 @@ def extract(pack):
                          ("Common_Stack_Size","Rare_Stack_Size","Epic_Stack_Size","Epic_Sunday_Stack_Size",
                           "Gold_Free","Gem_Free","Free_Common_Stack_Size","Free_Rare_Stack_Size","Gold_Purchase")}
                         for i in range(33)])
-    data = dict(shop=shop, track=track, evoPoints=evoPoints, gems=gems, tasks=tasks, unlock=unlock, rewards=rewards, upgrades=upgrades, drops=drops,
+    support = text("support_cards.toml")
+    towerArena = {}
+    for key, section in [("princess","Princess"), ("cannoneer","Cannon"), ("duchess","Knife"), ("chef","Chef")]:
+        body = support.split("[King_"+section+"Towers]")[1].split("[")[0]
+        towerArena[key] = arenas[re.search(r"UnlockArena='([^']+)'",body)[1]]
+    towerDrops = {}
+    for row in chests.values():
+        if row["BaseChest"]=="TowerTroopCycleChest" and row["Arena"] in arenas:
+            towerDrops[arenas[row["Arena"]]] = {r:[int(row["SupportCards"+r+k])
+                for k in ("Chance","QuantityMin","QuantityMax")] for r in ("Common","Epic","Legendary")
+                if int(row["SupportCards"+r+"Chance"] or 0)}
+    require(len(towerDrops)>=32, "Missing tower troop drops")
+    data = dict(towerArena=towerArena, towerDrops=towerDrops, shop=shop, track=track, evoPoints=evoPoints, gems=gems, tasks=tasks, unlock=unlock, rewards=rewards, upgrades=upgrades, drops=drops,
                 rolls=rolls, amounts=amounts, shardPool=pool)
     return {"src/game/apk-collection.json": json.dumps(data, sort_keys=True, ensure_ascii=False, indent=2)+"\n"}
 
