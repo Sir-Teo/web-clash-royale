@@ -47,7 +47,7 @@ import {
 import { replayCardPlays } from "./ui/replay-card-plays";
 import { dailyPractice, recordedDailyDate, dailyPracticeResults } from "./ui/daily-practice";
 import { DeckEditHistory, copyDeckSelection } from "./ui/deck-edit-history";
-import { collectionCards } from "./ui/card-collection";
+import { collectionCards, cardRarities, cardTraits, emptyFilters, collectionArena, type CardFilters, type CardTrait } from "./ui/card-collection";
 import type { CollectionKind, CollectionOrder } from "./ui/card-collection";
 import { historyMatches, type HistoryQuery } from "./ui/battle-history";
 import "./ui/fonts.css";
@@ -418,6 +418,7 @@ let shopTimer: number | undefined;
 let editSlot = -1;
 let filter: CollectionKind = "all";
 let search = "";
+let collectionFilters = emptyFilters();
 let collectionCost: number | "all" = "all";
 let collectionOrder: CollectionOrder = "collection";
 let deckCurveOpen = false;
@@ -5000,6 +5001,7 @@ function showDeckBuilder(opener?: HTMLElement) {
   editSlot = -1;
   filter = "all";
   search = "";
+  collectionFilters = emptyFilters();
   collectionCost = "all";
   collectionOrder = "collection";
   deckCurveOpen = false;
@@ -5145,6 +5147,70 @@ function builderTowerHTML() {
   return `<img width="31" height="38" alt="" src="${import.meta.env.BASE_URL}assets/ui/cards/portrait-tower-${id}.webp">
     <span><strong>${towers[id].name}</strong><small>Lv. ${level} · Change</small></span>`;
 }
+function collectionMatches(filters: CardFilters, order: CollectionOrder = collectionOrder) {
+  return collectionCards({
+    kind: filter, search, cost: collectionCost, order, filters,
+    inventory: profile.inventory, gold: profile.gold,
+  });
+}
+
+function showCollectionFilter(opener: HTMLElement, grid: HTMLElement) {
+  const back = returnToModal(opener, grid);
+  const draft: CardFilters = {
+    traits: new Set(collectionFilters.traits),
+    rarities: new Set(collectionFilters.rarities),
+  };
+  const choice = (value: string, label: string, checked: boolean) =>
+    `<button type="button" class="filter-choice" data-choice="${value}" aria-pressed="${checked}">${icon("check")}${esc(label)}</button>`;
+  modal("Filter", `<div class="card-filter-options">
+    <fieldset><legend>Rarity · match any</legend>
+      <div>${cardRarities.map(r => choice(r, r, draft.rarities.has(r))).join("")}</div>
+    </fieldset>
+    <fieldset><legend>Card traits · match all</legend>
+      <div>${(Object.keys(cardTraits) as CardTrait[]).map(t => choice(t, cardTraits[t], draft.traits.has(t))).join("")}</div>
+    </fieldset>
+    <p>Upgrade Available includes Wild Cards and requires enough gold. No gems needed.</p>
+    </div>
+    <div class="card-filter-actions">
+      <button class="secondary-button" data-dismiss-back id="filter-cancel">Cancel</button>
+      <button class="text-button" id="filter-reset">Reset</button>
+      <button class="primary-button" id="filter-apply"><span role="status"></span></button>
+    </div>`, "card-filter");
+  const count = () => {
+    const n = collectionMatches(draft, "collection").length;
+    setText($("#filter-apply span"), `Show ${n} ${n === 1 ? "card" : "cards"}`);
+  };
+  const buttons = document.querySelectorAll<HTMLButtonElement>(".filter-choice");
+  const bind = <T extends string>(button: HTMLButtonElement, values: Set<T>, value: T) => {
+    button.onclick = () => {
+      if (!values.delete(value)) values.add(value);
+      button.setAttribute("aria-pressed", String(values.has(value)));
+      count();
+    };
+  };
+  for (const button of buttons) {
+    const value = button.dataset.choice!;
+    if (Object.hasOwn(cardTraits, value)) bind(button, draft.traits, value as CardTrait);
+    else bind(button, draft.rarities, value as typeof cardRarities[number]);
+  }
+  $("#filter-reset").onclick = () => {
+    draft.traits.clear();
+    draft.rarities.clear();
+    for (const button of buttons) button.setAttribute("aria-pressed", "false");
+    count();
+  };
+  $("#filter-cancel").onclick = back;
+  $("#filter-apply").onclick = () => {
+    collectionFilters = draft;
+    back();
+    renderCollection();
+    $(".collection-results-row").scrollIntoView({ block: "start" });
+    const target = grid.querySelector<HTMLElement>("[data-collection]") ?? $("#clear-collection-filters");
+    target.focus({ preventScroll: true });
+  };
+  count();
+}
+
 function renderDeckBuilder(opener?: HTMLElement) {
   if (deckEdits.sync(profile))
     deckEditNotice =
@@ -5182,7 +5248,7 @@ function renderDeckBuilder(opener?: HTMLElement) {
     <div class="builder-history" role="group" aria-label="Deck edit history"><div class="builder-history-actions"><button class="secondary-button" id="deck-undo" aria-describedby="deck-edit-status" aria-keyshortcuts="Control+z Meta+z" title="${esc(deckEdits.undoLabel ? `Undo: ${deckEdits.undoLabel}` : "No deck edit to undo")}" ${deckEdits.undoLabel ? "" : "disabled"}>Undo</button><button class="secondary-button" id="deck-redo" aria-describedby="deck-edit-status" aria-keyshortcuts="Control+Shift+z Meta+Shift+z Control+y" title="${esc(deckEdits.redoLabel ? `Redo: ${deckEdits.redoLabel}` : "No deck edit to redo")}" ${deckEdits.redoLabel ? "" : "disabled"}>Redo</button></div></div>
     <div class="builder-sharing"><button class="secondary-button" id="deck-codes" aria-describedby="sharing-help">Deck codes</button><p id="sharing-help" class="sr-only">Copy your deck or preview a shared code.</p></div>
     </div>
-    <div class="builder-controls"><div class="collection-label"><h3>Card collection</h3><span>${CARDS.length} / ${CARDS.length} unlocked</span></div><label class="search-input">${icon("search")}<input id="card-search" placeholder="Find a card…" value="${esc(search)}" aria-label="Search cards"/></label><div class="filter-row" role="group" aria-label="Card type">${["all", "troop", "spell", "building"].map((f) => `<button class="${filter === f ? "active" : ""}" data-filter="${f}" aria-pressed="${filter === f}">${f === "all" ? "All cards" : f === "troop" ? "Troops" : f === "spell" ? "Spells" : "Buildings"}</button>`).join("")}</div><div class="collection-options"><div><label for="collection-cost">Elixir cost</label><div class="match-deck-choice"><select id="collection-cost"><option value="all" ${collectionCost === "all" ? "selected" : ""}>Any elixir</option>${[
+    <div class="builder-controls"><div class="collection-label"><div><h3>Card collection</h3><span>${CARDS.length} / ${CARDS.length} unlocked</span></div></div><label class="search-input">${icon("search")}<input id="card-search" placeholder="Find a card…" value="${esc(search)}" aria-label="Search cards"/></label><div class="filter-row" role="group" aria-label="Card type">${["all", "troop", "spell", "building"].map((f) => `<button class="${filter === f ? "active" : ""}" data-filter="${f}" aria-pressed="${filter === f}">${f === "all" ? "All cards" : f === "troop" ? "Troops" : f === "spell" ? "Spells" : "Buildings"}</button>`).join("")}</div><div class="collection-options"><div><label for="collection-cost">Elixir cost</label><div class="match-deck-choice"><select id="collection-cost"><option value="all" ${collectionCost === "all" ? "selected" : ""}>Any elixir</option>${[
       ...new Set(CARDS.map((c) => c.cost)),
     ]
       .sort((a, b) => a - b)
@@ -5200,6 +5266,10 @@ function renderDeckBuilder(opener?: HTMLElement) {
         ["rarity", "Rarity: Common first"],
         ["rarity-desc", "Rarity: Champion first"],
         ["name", "Name: A to Z"],
+        ["arena", "By Arena"],
+        ["level", "By Level"],
+        ["evolution", "By Evolution"],
+        ["hero", "By Hero"],
       ] as const
     )
       .map(
@@ -5208,7 +5278,7 @@ function renderDeckBuilder(opener?: HTMLElement) {
       )
       .join(
         "",
-      )}</select>${icon("chevron-down")}</div></div></div></div><div class="collection-results-row"><p id="collection-results" role="status" aria-live="polite"></p><button class="text-button" id="clear-collection-filters" aria-controls="collection-grid" aria-describedby="collection-results">Clear filters</button></div><div class="collection-grid" id="collection-grid" data-collection-mode="${selection.mode}"></div><div class="builder-footer"><button id="find-card" type="button" aria-controls="card-search" aria-label="Jump to card search">${icon("search")}<span id="builder-hint">${esc(selection.hint)}</span></button><button class="primary-button" id="deck-done">${icon("check")} Done</button></div>`,
+      )}</select>${icon("chevron-down")}</div></div></div></div><div class="collection-results-row"><button class="secondary-button" id="card-filter" aria-haspopup="dialog">Filter</button><p id="collection-results" role="status" aria-live="polite"></p><button class="text-button" id="clear-collection-filters" aria-controls="collection-grid" aria-describedby="collection-results">Clear filters</button></div><p id="active-card-filters" hidden></p><div class="collection-grid" id="collection-grid" data-collection-mode="${selection.mode}"></div><div class="builder-footer"><button id="find-card" type="button" aria-controls="card-search" aria-label="Jump to card search">${icon("search")}<span id="builder-hint">${esc(selection.hint)}</span></button><button class="primary-button" id="deck-done">${icon("check")} Done</button></div>`,
     "deck",
     true,
     opener,
@@ -5303,6 +5373,8 @@ function renderDeckBuilder(opener?: HTMLElement) {
         renderCollection();
       }),
   );
+  const filterOpener = $("#card-filter");
+  filterOpener.onclick = () => showCollectionFilter(filterOpener, grid);
   const cardSearch = $<HTMLInputElement>("#card-search");
   $("#find-card").onclick = () => {
     cardSearch.focus({ preventScroll: true });
@@ -5336,6 +5408,7 @@ function renderDeckBuilder(opener?: HTMLElement) {
     search = "";
     filter = "all";
     collectionCost = "all";
+    collectionFilters = emptyFilters();
     cardSearch.value = "";
     $<HTMLSelectElement>("#collection-cost").value = "all";
     for (const button of filterButtons) {
@@ -5654,7 +5727,16 @@ function replaceDeckCard(id: CardId, slot: number) {
 
 function renderCollection() {
   $<HTMLButtonElement>("#clear-collection-filters").disabled =
-    !search && filter === "all" && collectionCost === "all";
+    !search && filter === "all" && collectionCost === "all" &&
+    !collectionFilters.traits.size && !collectionFilters.rarities.size;
+  const active = [...collectionFilters.rarities, ...Array.from(collectionFilters.traits, t => cardTraits[t])];
+  const filterButton = $("#card-filter");
+  setText(filterButton, active.length ? "Filter · " + active.length : "Filter");
+  filterButton.classList.toggle("active", !!active.length);
+  const summary = $("#active-card-filters");
+  summary.hidden = !active.length;
+  setText(summary, active.join(" · "));
+  setAttribute(filterButton, "aria-describedby", "active-card-filters");
   const grid = $("#collection-grid");
   // Each new filter or sort starts at the first result. Inspection restores
   // the original grid separately, including its scroll position.
@@ -5669,11 +5751,18 @@ function renderCollection() {
       const id = e.dataset.collection as CardId;
       if (editSlot < 0) {
         const restore = returnToModal(e, grid);
-        const { hero, evolution, useLevels, inventory } = profile;
+        const { hero, evolution, useLevels, inventory, gold } = profile;
         showCard(id, () => {
+          const changed = inventory !== profile.inventory || gold !== profile.gold;
           if (hero !== profile.hero || evolution !== profile.evolution ||
-              useLevels !== profile.useLevels || inventory !== profile.inventory) syncBuilderCards(grid);
+              useLevels !== profile.useLevels || changed) syncBuilderCards(grid);
           restore();
+          if (changed && (collectionOrder === "level" || collectionFilters.traits.has("upgrade"))) {
+            renderCollection();
+            const target = e.isConnected ? e : grid.querySelector<HTMLElement>("[data-collection]") ?? $("#clear-collection-filters");
+            target.focus({ preventScroll: true });
+            target.scrollIntoView({ block: "nearest" });
+          }
         }, "Back to collection", {
           allowPracticeTrial: true,
           allowUpgrade: true,
@@ -5685,14 +5774,10 @@ function renderCollection() {
       replaceDeckCard(id, editSlot);
     };
   }
-  const matches = collectionCards({
-    kind: filter,
-    search,
-    cost: collectionCost,
-    order: collectionOrder,
-  });
+  const matches = collectionMatches(collectionFilters);
   setText($("#collection-results"), `Showing ${matches.length} of ${CARDS.length} cards.`);
   const bag = profile.inventory ?? emptyInventory();
+  const showSortLabel = ["arena", "level", "evolution", "hero"].includes(collectionOrder);
   const children = matches.map((c) => {
     let row = rows.get(c.id);
     if (!row) {
@@ -5708,6 +5793,27 @@ function renderCollection() {
         <span class="collection-card-label">${c.name}${profile.deck.includes(c.id) ? " <b>IN DECK</b>" : ""}</span>`;
       updateCopyProgress(row, bag, c.id);
       rows.set(c.id, row);
+    }
+    if (!showSortLabel && !row.hasAttribute("data-sort-label")) return row;
+    const detail = collectionOrder === "arena" ? "Arena " + collectionArena(c)
+      : collectionOrder === "level" ? "Owned Lv. " + upgradeInfo(bag, c.id).level
+      : collectionOrder === "evolution" && isEvolution(c.id) ? "Evolution"
+      : collectionOrder === "hero" && isHero(c.id) ? "Hero"
+      : collectionOrder === "hero" && isChampion(c.id) ? "Champion" : "";
+    if (detail || row.hasAttribute("data-sort-label")) {
+      let label = row.querySelector<HTMLElement>(".sort-label");
+      if (detail) {
+        if (!label) {
+          label = document.createElement("span");
+          label.className = "sort-label";
+          row.append(label);
+          row.setAttribute("data-sort-label", "");
+        }
+        setText(label, detail);
+      } else {
+        label?.remove();
+        row.removeAttribute("data-sort-label");
+      }
     }
     return row;
   });

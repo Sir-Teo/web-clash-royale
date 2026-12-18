@@ -353,3 +353,82 @@ body:not(.in-battle) .modal[data-view="deck"] {
   .collection-card-label { margin-inline: -5px; text-wrap: balance; }
   .copy-progress { font-size: 10px; }
 }
+
+.builder-controls .collection-label { justify-content: space-between; }
+#card-filter { min-height: 44px; padding: 6px 14px; font-size: 13px; }
+#card-filter.active { color: #ffe280; background: #31547e; }
+.collection-grid .sort-label {
+  display: block;
+  text-align: center;
+  font-size: 11px;
+  color: #ffdc80;
+  margin-top: 3px;
+}
+#modal-root .modal[data-view="card-filter"] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0 12px 9px;
+}
+.modal[data-view="card-filter"] .modal-heading { flex: none; margin-bottom: 4px; }
+.card-filter-options {
+  display: grid;
+  gap: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+}
+.card-filter-options fieldset {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.card-filter-options legend { font-size: 13px; margin-bottom: 7px; color: #dfebff; }
+.card-filter-options fieldset > div {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 7px;
+}
+.filter-choice {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  text-align: left;
+  padding: 5px 6px;
+  border-radius: 8px;
+  background: #112f53;
+  color: #d2e5ff;
+  font-size: 12px;
+  line-height: 1.35;
+  border: 1px solid #588ac0;
+  min-height: 44px;
+}
+.filter-choice svg { flex: none; width: 15px; visibility: hidden; }
+.filter-choice[aria-pressed="true"] {
+  color: #fff;
+  border-color: #ffdb70;
+  background: #2364a1;
+}
+.filter-choice[aria-pressed="true"] svg { visibility: visible; color: #ffdf75; }
+.card-filter-options p { font-size: 12px; color: #cee4ff; line-height: 1.4; margin: 0; }
+.card-filter-actions {
+  display: grid;
+  grid-template-columns: auto auto minmax(0,1fr);
+  gap: 6px;
+  padding-top: 9px;
+  border-top: 1px solid #ffffff30;
+}
+.card-filter-actions button { min-height: 44px; padding: 6px; font-size: 12px; white-space: normal; }
+@media (min-width: 540px) and (max-height: 440px) {
+  #modal-root .modal[data-view="card-filter"] { max-width: 720px; }
+  .card-filter-options { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .card-filter-options p { grid-column: 1 / -1; }
+}
+#active-card-filters { font-size: 12px; color: #ffde7e; margin: 6px 0 0; }
+@media (max-width: 480px) {
+  .collection-results-row { gap: 6px; }
+  .collection-results-row #card-filter, #clear-collection-filters { padding: 6px; font-size: 12px; }
+  .collection-results-row #card-filter { flex: none; }
+  #collection-results { text-align: center; line-height: 1.3; }
+}
