@@ -158,6 +158,10 @@ export class Arena {
   private camRot = new Float64Array(16);
   private worldVersionSerial = 1;
   private readonly nextWorldVersion = () => ++this.worldVersionSerial;
+  private stadiumProps?: T.Mesh;
+  private field?: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>;
+  private requestedField?: number;
+  private fieldRevision = 0;
   private sceneryTextures: T.Texture[] = [];
   private sceneryMaterials: T.Material[] = [];
   private spriteBatcher = new SpriteBatcher(this.scene);
@@ -1030,6 +1034,8 @@ export class Arena {
     mesh.matrixWorldAutoUpdate = false;
     this.sceneryTextures.push(atlasTexture);
     this.sceneryMaterials.push(material);
+    this.stadiumProps = mesh;
+    mesh.visible = this.root.visible;
     this.scene.add(mesh);
     mesh.updateMatrixWorld(true);
     this.requestFrame();
@@ -1308,7 +1314,52 @@ export class Arena {
         (this.waveUniforms.uWaveShift.value + dt * 0.35) % 20;
     this.waveUniforms.uWaveTime.value = time;
   }
+  private async selectField(id: number) {
+    if (id === this.requestedField) return;
+    this.requestedField = id;
+    const revision = ++this.fieldRevision;
+    let texture: T.Texture;
+    try {
+      texture = await new T.TextureLoader().loadAsync(
+        `${import.meta.env.BASE_URL}assets/fields/arena${id}.webp`,
+      );
+    } catch {
+      if (this.destroyed || revision !== this.fieldRevision) return;
+      this.requestedField = undefined;
+      this.root.visible = true;
+      if (this.stadiumProps) this.stadiumProps.visible = true;
+      if (this.field) this.field.visible = false;
+      delete this.renderer.domElement.dataset.battlefield;
+      this.requestFrame();
+      return;
+    }
+    if (this.destroyed || revision !== this.fieldRevision) {
+      texture.dispose();
+      return;
+    }
+    texture.colorSpace = T.SRGBColorSpace;
+    texture.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+    if (!this.field) {
+      // Export coordinates use 30 horizontal and 24 vertical pixels per tile.
+      this.field = new T.Mesh(
+        new T.PlaneGeometry(960 / 30, 960 / 24),
+        new T.MeshBasicMaterial({ map: texture, toneMapped: false }),
+      );
+      this.field.rotation.x = -Math.PI / 2;
+      this.field.position.y = 0.16;
+      this.scene.add(this.field);
+    } else {
+      this.field.material.map?.dispose();
+      this.field.material.map = texture;
+      this.field.visible = true;
+    }
+    this.root.visible = false;
+    if (this.stadiumProps) this.stadiumProps.visible = false;
+    this.renderer.domElement.dataset.battlefield = String(id);
+    this.requestFrame();
+  }
   setBattle(battle: Battle, scope: ArtScope = "match") {
+    void this.selectField(battle.battlefield ?? (battle.mode === "training" ? 0 : 1));
     this.requestFrame();
     this.spriteBatcher.clear();
     this.groundBatcher.clear();
@@ -3149,6 +3200,8 @@ export class Arena {
   }
   destroy() {
     this.destroyed = true;
+    this.field?.material.map?.dispose();
+    this.field?.material.dispose();
     this.reducedMotion.removeEventListener?.(
       "change",
       this.onReducedMotionChange,

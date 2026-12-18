@@ -1253,7 +1253,6 @@ function refreshProfile() {
     const heading = $(".arena-heading h1");
     setText(heading, current.name);
     heading.classList.toggle("long-arena-name", current.name.length > 14);
-    // Only the first eight arena tiles are bundled. Later arenas preview the playable battlefield.
     $(".stadium-tile image").setAttribute(
       "href",
       `${import.meta.env.BASE_URL}assets/ladder/arena${current.number}.png`,
@@ -1485,7 +1484,7 @@ function enterLobby(keepPeerConnection: boolean) {
   document.body.classList.remove("in-battle", "in-replay");
   arena.showPlacement(null, null);
   closeModal();
-  battle = new Battle({ ai: false, seed: 1, deck: profile.deck, towerTroop: profile.towerTroop });
+  battle = new Battle({ ai: false, seed: 1, battlefield: arenaAt(profile.trophies).number, deck: profile.deck, towerTroop: profile.towerTroop });
   arena.setBattle(battle, "lobby");
   arenaPreview.setAttribute("aria-pressed", "false");
   $(".lobby-bottom").classList.remove("hidden");
@@ -1604,6 +1603,8 @@ function startBattle(
     : (practiceMatch ??
       soloOpponent(seed, mode, previousSoloOpponent(profile.history)));
   battle = new Battle({
+    battlefield: online ? undefined : (practiceMatch?.mode ?? mode) === "training"
+      ? 0 : arenaAt(profile.trophies).number,
     trackMastery: !online && !practiceMatch && mode!=="training",
     showPayments: true,
     levels: !online && !practiceMatch && mode !== "training" && profile.useLevels
@@ -2010,7 +2011,7 @@ function syncKeyboardArena() {
         ? "Battle arena. Select a card to deploy."
         : screen === "battle"
           ? "Completed battle arena."
-          : "Goblin Stadium arena preview.",
+          : `${arenaAt(profile.trophies).name} arena preview.`,
   );
   if (live || replay) {
     setAttribute(

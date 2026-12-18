@@ -468,7 +468,12 @@ type ReplayVersions<Previous extends number[] = []> =
     ? Exclude<Previous[number], 0> | typeof CURRENT_RULES
     : ReplayVersions<[...Previous, Previous["length"]]>;
 
+export function validBattlefield(id: number) {
+  return Number.isInteger(id) && id >= 0 && id <= 32;
+}
+
 export interface Replay {
+  battlefield?: number;
   towerLevel?:number;
   opponentTower?:TowerTroop;
   levels?: DeckLevels;
@@ -503,6 +508,7 @@ export interface PlayResult {
 }
 
 export interface EngineOptions {
+  battlefield?: number;
   trackMastery?:boolean;
   towerLevel?:number;
   opponentTower?:TowerTroop;
@@ -1090,6 +1096,7 @@ export class Battle {
   readonly hero?: Hero;
   readonly evolution?: Evolution;
   readonly towerTroop?: TowerTroop;
+  readonly battlefield?: number;
   readonly opponentTower?:TowerTroop;
   readonly towerLevel?:number;
   readonly deck: CardId[];
@@ -1207,6 +1214,11 @@ export class Battle {
     this.nativeGroundDeployment = this.rulesVersion >= 36 ? true : undefined;
     this.seed = r?.seed ?? options.seed ?? Date.now() % 2147483647;
     this.randomState = this.seed || 1;
+    const field = r ? r.battlefield : options.battlefield;
+    if (field !== undefined) {
+      if (!validBattlefield(field)) throw new Error("Invalid battlefield.");
+      this.battlefield = field;
+    }
     this.mode = r?.mode ?? options.mode ?? "classic";
     if (!isMode(this.mode, this.rulesVersion))
       throw new Error("Invalid battle mode for this rules version.");
@@ -6570,6 +6582,7 @@ export class Battle {
       ...(this.levels ? {levels:{...this.levels}} : {}),
       ...(this.hero ? {hero:this.hero} : {}),
       ...(this.evolution ? {evolution:this.evolution} : {}),
+      ...(this.battlefield !== undefined && { battlefield: this.battlefield }),
       ...(this.towerLevel!==undefined?{towerLevel:this.towerLevel}:{}),
       ...(this.opponentTower?{opponentTower:this.opponentTower}:{}),
       ...(this.towerTroop ? {towerTroop:this.towerTroop} : {}),

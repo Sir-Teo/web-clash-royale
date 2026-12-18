@@ -226,3 +226,16 @@ describe("individual replay files", () => {
     expect(shared.record.opponent).toBe(p.match.opponent);
   });
 });
+
+it("preserves Training Camp and each ladder field across file export and playback", () => {
+  for (let battlefield = 0; battlefield <= 32; battlefield++) {
+    const live = new Battle({ battlefield, seed: 5, ai: false });
+    const file = exportReplayFile(record(live.exportReplay()), "King");
+    const replay = importReplayFile(file).record.replay;
+    expect(new Battle({ replay }).battlefield).toBe(battlefield);
+  }
+  for (const battlefield of [-1, 33, 1.5, NaN]) {
+    expect(() => new Battle({ battlefield })).toThrow(/battlefield/i);
+    expect(() => exportReplayFile(record({ ...v4, battlefield }), "King")).toThrow();
+  }
+});
