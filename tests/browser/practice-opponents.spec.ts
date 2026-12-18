@@ -877,3 +877,24 @@ test("keeps practice controls and deck cards usable on narrow and rotated screen
     animations: "disabled",
   });
 });
+
+test("practice towers and both rows of cards line up after rotation and opponent changes", async ({ page }) => {
+  await open(page);
+  for (const width of [820, 320, 601, 1200]) {
+    await resizePractice(page, width, 740);
+    await choose(page).selectOption({ index: width === 820 ? 0 : 1 });
+    const style = page.locator(".opponent-style");
+    if (width === 320) {
+      await expect(style).toBeHidden();
+      continue;
+    }
+    await expect(style).toBeVisible();
+    for (const part of [".deck-tower", "[data-practice-card$='-0']", "[data-practice-card$='-4']"]) {
+      const rows = page.locator("#practice-decks " + part);
+      await expect(rows).toHaveCount(2);
+      await expect.poll(() => rows.evaluateAll(nodes =>
+        Math.abs(nodes[0].getBoundingClientRect().top - nodes[1].getBoundingClientRect().top),
+      )).toBeLessThan(1);
+    }
+  }
+});

@@ -353,3 +353,20 @@
 .draft-side div {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;margin-top:5px}
 .draft-side img {width:100%;aspect-ratio:.8;object-fit:contain}
 @media(max-width:520px){.draft-grid {grid-template-columns:repeat(4,minmax(0,1fr));padding:8px}}
+
+/* Keep both sets of cards aligned when names or selector labels wrap. */
+.opponent-style { display: none; }
+@media (min-width: 601px) {
+  #practice-opponent-preview { display: grid; grid-template-columns: minmax(0,1fr); }
+  #practice-decks .match-deck-panel { display: flex; flex-direction: column; }
+  #practice-decks .deck-composition { margin-top: auto; }
+  .opponent-style { display: block; font-size: 13px; color: #cbd8e8; margin-bottom: 20px; }
+  .opponent-style strong {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 6px;
+    font-size: 15px;
+    color: #ffdb78;
+  }
+}
