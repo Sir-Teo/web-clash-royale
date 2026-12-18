@@ -356,7 +356,7 @@ test("collection claims clear the lobby indicator and preserve mastery details o
   ).toBeLessThanOrEqual(1);
 });
 
-test("Star chest unlock persists before the reward is collected", async ({
+test("Crown Chest unlock persists before the reward is collected", async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -374,8 +374,8 @@ test("Star chest unlock persists before the reward is collected", async ({
       );
   });
   await page.goto("/");
-  await page.getByRole("button", { name: /Unlock star chest/ }).click();
-  const timer = page.getByRole("button", { name: /Star chest ready in/ });
+  await page.getByRole("button", { name: /Unlock crown chest/ }).click();
+  const timer = page.getByRole("button", { name: /Crown Chest ready in/ });
   await expect(timer.locator("img")).toHaveAttribute("src", /cycle-star.png$/);
   await expect(timer).toBeVisible();
   await page.reload();
@@ -387,7 +387,7 @@ test("Star chest unlock persists before the reward is collected", async ({
     localStorage.setItem(k, JSON.stringify(saved));
   });
   await page.reload();
-  await page.getByRole("button", { name: "Open star chest" }).click();
+  await page.getByRole("button", { name: "Open crown chest" }).click();
   await expect(page.locator("#claim-done")).toBeVisible();
   await expect(page.locator("[data-chest]")).toHaveCount(0);
 });

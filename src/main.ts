@@ -12,6 +12,7 @@ import {
   arenas,
   chestArt,
   chestName,
+  chestTitle,
   unlockRemaining,
   cycleLength,
   goldCap,
@@ -1013,7 +1014,7 @@ function showRoad(receipt = "", offset = 0) {
       .join("")}`
         : ""
     }
-    <h3>Next ranked win · ${nextChest} chest</h3>
+    <h3>Next ranked win · ${chestTitle(nextChest).toLowerCase()}</h3>
     <p>${profile.chests.length === CHEST_SLOTS ? "Open a chest to free a slot. Your next chest waits while all slots are full." : "Open victory chests in the lobby for gold and cards."} Practice, training and friendly matches give no rewards.</p>
     <h3>Upcoming rewards</h3>
     <p>Gold is credited automatically. Return here to claim the other rewards.</p>
@@ -1374,7 +1375,7 @@ function refreshProfile() {
     slots.innerHTML = Array.from({ length: CHEST_SLOTS }, (_, i) => {
       const type = profile.chests[i] && chestName(profile.chests[i]);
       return type
-        ? `<button class="chest-slot filled ${type}" data-chest="${i}" aria-label="Open ${type} chest"><img src="${import.meta.env.BASE_URL}assets/chests/${chestArt(type)}.png" alt=""/><span>Open chest</span><b>${type}</b></button>`
+        ? `<button class="chest-slot filled ${type}" data-chest="${i}" aria-label="Open ${chestTitle(type).toLowerCase()}"><img src="${import.meta.env.BASE_URL}assets/chests/${chestArt(type)}.png" alt=""/><span>Open chest</span><b>${type === "star" ? "crown" : type}</b></button>`
         : `<div class="chest-slot empty">${i === 0 ? `<img src="${import.meta.env.BASE_URL}assets/chests/cycle-wooden.png" alt=""/>` : icon("plus")}<b>${i === 0 ? "Win a battle" : "Empty slot"}</b></div>`;
     }).join("");
     slots
@@ -1493,13 +1494,14 @@ function bindChest(button: HTMLButtonElement) {
   button.onclick = () => claimChest(index);
   if (typeof slot === "string" || !unlockRemaining(slot)) return;
   const label = button.querySelector("span")!;
+  const title = chestTitle(chestName(slot));
   const update = () => {
     if (!button.isConnected) return;
     const seconds = unlockRemaining(slot);
     const text = !seconds ? "Open chest" : slot.readyAt ? unlockClock(seconds) : "Unlock";
     setText(label, text);
-    button.setAttribute("aria-label", !seconds ? "Open star chest" :
-      (slot.readyAt ? "Star chest ready in " : "Unlock star chest in ") + unlockClock(seconds));
+    button.setAttribute("aria-label", !seconds ? "Open " + title.toLowerCase() :
+      (slot.readyAt ? title + " ready in " : "Unlock " + title.toLowerCase() + " in ") + unlockClock(seconds));
     if (seconds && slot.readyAt) setTimeout(update, 1000);
   };
   update();
@@ -1528,14 +1530,14 @@ function claimChest(index: number) {
   if (!reward) {
     if (result.status === "busy") toast("Another chest is unlocking.");
     if (result.status === "started" || result.status === "waiting")
-      toast("Star chest ready in " + unlockClock(unlockRemaining(profile.chests[index])));
+      toast(chestTitle(chestName(profile.chests[index])) + " ready in " + unlockClock(unlockRemaining(profile.chests[index])));
     returnTarget.focus({ preventScroll: true });
     return;
   }
   audio.play("gold_chest_open_01");
   modal(
     "Victory tastes golden.",
-    `<div class="chest-reward"><div class="reward-art"><div class="reward-rays"></div><img class="reward-chest" src="${import.meta.env.BASE_URL}assets/chests/${chestArt(reward.type)}.png" alt=""/></div><div class="reward-copy"><h3>${reward.type} chest</h3><p>${profile.gold >= goldCap ? "Gold overflow is banked." : "Added to your wallet."}</p></div><div class="reward-items"><span>${icon("coins")}<b>+${reward.gold}</b><small>Gold</small></span><span>${icon("crown")}<b>Well played!</b><small>Reward claimed</small></span></div>${reward.cards?`<p class="chest-cards">${esc(reward.cards.join(" · "))}</p>`:""}<button class="primary-button" id="claim-done">Collect rewards ${icon("check")}</button></div>`,
+    `<div class="chest-reward"><div class="reward-art"><div class="reward-rays"></div><img class="reward-chest" src="${import.meta.env.BASE_URL}assets/chests/${chestArt(reward.type)}.png" alt=""/></div><div class="reward-copy"><h3>${chestTitle(reward.type)}</h3><p>${profile.gold >= goldCap ? "Gold overflow is banked." : "Added to your wallet."}</p></div><div class="reward-items"><span>${icon("coins")}<b>+${reward.gold}</b><small>Gold</small></span><span>${icon("crown")}<b>Well played!</b><small>Reward claimed</small></span></div>${reward.cards?`<p class="chest-cards">${esc(reward.cards.join(" · "))}</p>`:""}<button class="primary-button" id="claim-done">Collect rewards ${icon("check")}</button></div>`,
     "chest",
     false,
     returnTarget,
@@ -2603,7 +2605,7 @@ function showResult() {
           : win
             ? "Victory is yours!"
             : "A crown to chase.",
-        `<div class="result-content ${win ? "victory" : "defeat"}"><div class="result-crown">${icon("crown")}</div><span class="eyebrow">${esc(battle.reason)}</span><div class="result-score"><span class="blue">${icon("crown")} ${battle.players.blue.crowns}</span><b>–</b><span class="red">${battle.players.red.crowns} ${icon("crown")}</span></div><p>${win ? "Your kingdom stands tall. Well played." : draw ? "An even battle. A rematch awaits." : "Every great king learns from a battle."}</p><div class="result-rewards"><div>${icon("trophy")}<b>${reward.trophies > 0 ? "+" : ""}${reward.trophies}</b><small>TROPHIES</small></div><div>${icon("coins")}<b>+${reward.gold}</b><small>${reward.gold ? "ROAD GOLD" : "GOLD"}</small></div>${reward.chest ? `<div><img src="${import.meta.env.BASE_URL}assets/chests/${chestArt(reward.chest)}.png" alt="${reward.chest} chest"/><b>+1</b><small>${reward.chest.toUpperCase()} CHEST</small></div>` : ""}</div>${completedPractice ? `<p class="practice-result-note">Practice AI · no trophies or rewards</p>` : !wasMultiplayer && battle.mode !== "training" && win && !reward.chest && profile.chests.length === CHEST_SLOTS ? '<p class="practice-result-note">Chest slots full. Open one before your next win.</p>' : ""}${wasMultiplayer ? `<p id="rematch-status" role="status"></p>` : ""}<p id="result-graphics-note" role="status" hidden></p><button class="primary-button" id="rematch">${icon("swords")} ${completedPractice ? "Practice again" : "Battle again"}</button>${completedPractice ? `<button class="secondary-button practice-change-matchup" id="change-practice-matchup">${icon("target")} Change practice matchup</button>` : ""}${practiceRecord ? `<button class="secondary-button practice-change-matchup" id="practice-result-decks">${icon("layers-2")} View practice decks</button>` : ""}<div class="result-links"><button class="text-button" id="watch-replay">${icon("play")} Watch replay</button><button class="text-button" id="return-home">Back to arena ${icon("arrow-right")}</button></div></div>`,
+        `<div class="result-content ${win ? "victory" : "defeat"}"><div class="result-crown">${icon("crown")}</div><span class="eyebrow">${esc(battle.reason)}</span><div class="result-score"><span class="blue">${icon("crown")} ${battle.players.blue.crowns}</span><b>–</b><span class="red">${battle.players.red.crowns} ${icon("crown")}</span></div><p>${win ? "Your kingdom stands tall. Well played." : draw ? "An even battle. A rematch awaits." : "Every great king learns from a battle."}</p><div class="result-rewards"><div>${icon("trophy")}<b>${reward.trophies > 0 ? "+" : ""}${reward.trophies}</b><small>TROPHIES</small></div><div>${icon("coins")}<b>+${reward.gold}</b><small>${reward.gold ? "ROAD GOLD" : "GOLD"}</small></div>${reward.chest ? `<div><img src="${import.meta.env.BASE_URL}assets/chests/${chestArt(reward.chest)}.png" alt="${chestTitle(reward.chest)}"/><b>+1</b><small>${chestTitle(reward.chest).toUpperCase()}</small></div>` : ""}</div>${completedPractice ? `<p class="practice-result-note">Practice AI · no trophies or rewards</p>` : !wasMultiplayer && battle.mode !== "training" && win && !reward.chest && profile.chests.length === CHEST_SLOTS ? '<p class="practice-result-note">Chest slots full. Open one before your next win.</p>' : ""}${wasMultiplayer ? `<p id="rematch-status" role="status"></p>` : ""}<p id="result-graphics-note" role="status" hidden></p><button class="primary-button" id="rematch">${icon("swords")} ${completedPractice ? "Practice again" : "Battle again"}</button>${completedPractice ? `<button class="secondary-button practice-change-matchup" id="change-practice-matchup">${icon("target")} Change practice matchup</button>` : ""}${practiceRecord ? `<button class="secondary-button practice-change-matchup" id="practice-result-decks">${icon("layers-2")} View practice decks</button>` : ""}<div class="result-links"><button class="text-button" id="watch-replay">${icon("play")} Watch replay</button><button class="text-button" id="return-home">Back to arena ${icon("arrow-right")}</button></div></div>`,
         "result",
       );
       if (completedBattle.lesson) {

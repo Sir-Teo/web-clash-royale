@@ -126,7 +126,7 @@ test("ranked victory fits all three rewards and result actions on compact phones
   await result(page, true);
   const dialog = page.getByRole("dialog", { name: "Victory is yours!" });
   const rewards = dialog.locator(".result-rewards");
-  const chest = rewards.getByRole("img", { name: "star chest" });
+  const chest = rewards.getByRole("img", { name: "Crown Chest" });
   await expect(rewards.locator(":scope > div")).toHaveCount(3);
   await expect(rewards).toContainText("+400");
   await expect(chest).toBeVisible();
@@ -159,7 +159,11 @@ test("ranked victory fits all three rewards and result actions on compact phones
   }
   await page.locator("#return-home").click();
   await expect(page.locator("#gold")).toHaveText("500");
-  await page.getByRole("button", { name: "Open star chest" }).click();
+  await page.getByRole("button", { name: /Unlock crown chest/ }).click();
+  await expect(page.locator("#gold")).toHaveText("500");
+  const readyAt = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).chests[0].readyAt, key);
+  await page.clock.setFixedTime(new Date(readyAt));
+  await page.getByRole("button", { name: "Open crown chest" }).click();
   await expect(page.locator(".reward-items")).toContainText("+480");
   await page.locator("#claim-done").click();
   await expect(page.locator("#gold")).toHaveText("980");

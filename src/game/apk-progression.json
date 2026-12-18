@@ -913,6 +913,7 @@
   ],
   "chests": {
     "Star": {
+      "title": "Crown Chest",
       "cards": 32,
       "low": 15,
       "high": 15,
@@ -920,6 +921,7 @@
       "fixed": false
     },
     "TowerTroopCycleChest": {
+      "title": "Tower Troop Chest",
       "cards": 0,
       "low": 1,
       "high": 1,
@@ -927,6 +929,7 @@
       "fixed": true
     },
     "FreeNoUnlock": {
+      "title": "Wooden Chest",
       "cards": 3,
       "low": 7,
       "high": 8,
@@ -934,6 +937,7 @@
       "fixed": false
     },
     "SilverNoUnlock": {
+      "title": "Silver Chest",
       "cards": 4,
       "low": 21,
       "high": 24,

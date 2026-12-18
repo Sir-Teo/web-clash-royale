@@ -45,7 +45,7 @@ def extract(pack):
     for row in treasure:
         if row["Name"] not in cycle:
             continue
-        chests[row["Name"]] = dict(cards=int(row["RandomSpells"] or 0),
+        chests[row["Name"]] = dict(title=text[row["TID"]], cards=int(row["RandomSpells"] or 0),
                                     low=int(row["MinGoldPerCard"]), high=int(row["MaxGoldPerCard"]),
                                     seconds=int(row["UnlockTimeSeconds"] or 0),
                                     fixed=bool(row["UseFixedSpellCount"]))

@@ -12,7 +12,8 @@ const labels = {
 type LegacyChest = "silver" | "gold" | "magical";
 // Capture the arena and roll at award time. Opening later or reloading can't reroll a slot.
 export type Chest =
-  LegacyChest | { index: number; arena: number; roll: number; readyAt?: number };
+  | LegacyChest
+  | { index: number; arena: number; roll: number; readyAt?: number };
 export function validChest(value: unknown): value is Chest {
   if (typeof value === "string")
     return ["silver", "gold", "magical"].includes(value);
@@ -28,8 +29,11 @@ export function validChest(value: unknown): value is Chest {
     Number.isInteger(roll) &&
     roll >= 0 &&
     roll <= 0xffffffff &&
-    (readyAt === undefined || (Number.isSafeInteger(readyAt) && readyAt > 0 &&
-      readyAt <= 8640000000000000 && tables.chests[source(index)].seconds > 0))
+    (readyAt === undefined ||
+      (Number.isSafeInteger(readyAt) &&
+        readyAt > 0 &&
+        readyAt <= 8640000000000000 &&
+        tables.chests[source(index)].seconds > 0))
   );
 }
 
@@ -79,7 +83,9 @@ export function creditGold(wallet: { gold: number }, amount: number) {
 
 const source = (index: number) => tables.cycle[index] as keyof typeof labels;
 export function unlockSeconds(slot: Chest) {
-  return typeof slot === "string" ? 0 : tables.chests[source(slot.index)].seconds;
+  return typeof slot === "string"
+    ? 0
+    : tables.chests[source(slot.index)].seconds;
 }
 export function unlockRemaining(slot: Chest, now = Date.now()) {
   if (typeof slot === "string" || !slot.readyAt) return unlockSeconds(slot);
@@ -88,6 +94,14 @@ export function unlockRemaining(slot: Chest, now = Date.now()) {
 export const chestName = (chest: Chest) =>
   typeof chest === "string" ? chest : labels[source(chest.index)];
 export type ChestName = ReturnType<typeof chestName>;
+export function chestTitle(name: ChestName) {
+  if (name === "gold" || name === "magical")
+    return name === "gold" ? "Gold Chest" : "Magical Chest";
+  const source = (Object.keys(labels) as (keyof typeof labels)[]).find(
+    (k) => labels[k] === name,
+  )!;
+  return tables.chests[source].title;
+}
 export const chestArt = (name: ChestName) =>
   name === "magical" || name === "gold" ? name : "cycle-" + name;
 
