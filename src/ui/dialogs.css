@@ -394,3 +394,50 @@ body:not(.in-battle) #modal-root .modal:not(:has(> .result-content)) {
   .upgrade-quote .upgrade-balance { padding: 6px; }
 }
 #upgrade-price span { white-space: nowrap; }
+
+.upgrade-entry > .mastery-list { grid-column: 1/-1; }
+.upgrade-entry:has(.mastery-list) { grid-template-rows: auto 1fr auto; align-items: start; }
+.upgrade-entry .mastery-list summary { min-height: 44px; padding: 12px 0; }
+.card-mastery {
+  margin: 10px 0;
+  padding-inline: 10px;
+  border-radius: 10px;
+  background: #112c4e;
+  font-size: 13px;
+  color: #cbe3ff;
+}
+.card-mastery[open] { padding-bottom: 10px; }
+.card-mastery summary { min-height: 44px; line-height: 24px; }
+.card-mastery summary strong { float: right; color: #ffe191; }
+.card-mastery .lobby-icon, #mastery-bank .lobby-icon {
+  width: 22px;
+  height: 22px;
+  vertical-align: middle;
+  margin-right: 5px;
+}
+#mastery-bank { width: 100%; min-height: 44px; font-size: 13px; padding: 6px; white-space: normal; }
+.card-mastery #mastery-bank { margin-top: 8px; }
+.mastery-list .mastery-task {
+  display: grid;
+  gap: 5px;
+  padding: 10px 0;
+  margin: 6px 0 0;
+  border-top: 1px solid #ffffff26;
+  line-height: 1.35;
+  font-size: 13px;
+}
+.mastery-list .mastery-task b { text-transform: none; color: white; }
+.mastery-task progress { width: 100%; height: 10px; accent-color: #74df6e; }
+.mastery-task small { font-size: 12px; margin: 0; color: #c6def7; }
+.mastery-task .mastery-lock { color: #ffd48f; }
+.mastery-count { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; }
+.mastery-count span { color: #ffdc73; }
+.mastery-tiers { display: flex; gap: 4px; font-size: 11px; }
+.mastery-target > span:not([hidden]) { display: grid; gap: 5px; }
+.mastery-tiers button {
+  flex: 1; min-height: 44px; min-width: 44px; padding: 4px;
+  background: #091d37; border: 1px solid #386289; color: #cde5ff;
+  border-radius: 7px; font-size: 12px;
+}
+.mastery-tiers .earned { background: #12554a; color: #96f6ad; }
+.mastery-tiers [aria-pressed="true"] { background: #24538a; color: white; border-color: #ffe187; }

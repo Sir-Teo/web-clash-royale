@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { Battle } from "../src/game/engine";
 import { CARDS, STARTER_DECK } from "../src/game/cards";
-import { limits, MasteryTally, objectives } from "../src/game/mastery";
+import { limits, masteryProgress, MasteryTally, objectives } from "../src/game/mastery";
 import {
   inventory,
   settleMastery,
@@ -114,4 +114,37 @@ it("credits a live Princess Tower projectile inside a paid Rage area", () => {
   expect(b.mastery!.counts.get("rage/BuffedUnitsDealDamage")).toBeGreaterThan(
     0,
   );
+});
+
+it("renders every mastery tier with package instructions and card overrides", () => {
+  const bag = inventory(loadProfile());
+  for (const { id } of CARDS) {
+    const progress = masteryProgress(id, 1, bag);
+    expect(progress.earned).toBe(0);
+    expect(progress.rows).toHaveLength(objectives(id).length + 1);
+    for (const row of progress.rows) {
+      expect(row.title).toBeTruthy();
+      for (const tier of row.tiers) {
+        expect(tier.description).toBeTruthy();
+        expect(tier.description).not.toMatch(/<[^>]+>/);
+      }
+    }
+  }
+  const { rows } = masteryProgress("goblinstein", 16, bag);
+  expect(rows.find(row => row.kind === "HitAnythingWithCharge")?.target.description)
+    .toContain("Lightning Link");
+});
+
+it("reports gold for newly completed damage tiers even in ranked losses", () => {
+  const p = loadProfile(), bag = inventory(p);
+  bag.wins.knight = 3;
+  bag.levels.knight = 6;
+  bag.mastery = { "knight/DealDamage": 36999 };
+  for (const gold of [4000, 0]) {
+    const b = new Battle({ ai: false, seed: 3, trackMastery: true, deck: STARTER_DECK });
+    b.mastery!.add("knight", "DealDamage", 10);
+    b.finish("red", "End");
+    expect(recordBattle(p, b).masteryGold ?? 0).toBe(gold);
+    expect(bag.bank).toBe(4000);
+  }
 });

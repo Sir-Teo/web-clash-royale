@@ -7,7 +7,7 @@ import {deckLevels, levelAmount} from "./game/battle-levels";
 import {heroes, heroStats, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution, type Evolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
-import {objectives,objectiveName} from "./game/mastery";
+import {masteryProgress} from "./game/mastery";
 import {type Inventory,type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopDay,shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,roadChest,milestones,upgradeInfo} from "./game/collection";
 import {updateInventory,type InventoryAction} from "./game/profile";
 import {
@@ -1095,7 +1095,7 @@ function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, cla
       <button class="secondary-button" id="road-current">Arena rewards</button>
       <button class="primary-button" id="road-ready" ${pending.length ? "" : "disabled"}>Ready to claim · ${pending.length}</button>
     </div>
-    ${bag.bank ? `<button class="primary-button" id="bank-claim" ${profile.gold >= goldCap ? "disabled" : ""}>Collect ${fmt(bag.bank)} banked gold</button><small>Includes mastery rewards and overflow. Wallet limit ${fmt(goldCap)}.</small>` : ""}
+    ${bag.bank ? `${bankAction("bank-claim")}<small>Includes mastery rewards and overflow. Wallet limit ${fmt(goldCap)}.</small>` : ""}
     <div class="road-actions">
     <button class="secondary-button" id="open-inventory">Card upgrades &amp; inventory${collectionRewardReady() ? " · Claim reward" : ""}</button>
     <button class="secondary-button" id="open-lessons">Training Camp · ${bag.lessonChests?.length ?? 0}/${lessons.length}</button>
@@ -1547,6 +1547,62 @@ function upgradePrice(u: ReturnType<typeof upgradeInfo>) {
     (u.gems ? " + " + fmt(u.gems) + " gems" : "");
 }
 
+function bankAction(id = "mastery-bank") {
+  const bank = profile.inventory?.bank ?? 0;
+  if (!bank) return "";
+  const available = Math.min(bank, Math.max(0, goldCap - profile.gold));
+  return `<button class="${id === "bank-claim" ? "primary-button" : "secondary-button"}" id="${id}" ${available ? "" : "disabled"}>
+    ${lobbyIcon("gold")}${available ? "Collect " + fmt(available) + " banked gold" : "Gold full · " + fmt(bank) + " banked"}</button>`;
+}
+
+function masteryTasks(progress: ReturnType<typeof masteryProgress>) {
+  return progress.rows.map(row => {
+    const tag = row.kind === "WinMatches" ? "div" : "p";
+    const requirements = [
+      row.needsWins && progress.winsRequired + " wins",
+      row.needsLevel && "level " + row.unlockLevel,
+    ].filter(Boolean).join(" and ");
+    return `<${tag} class="mastery-task" data-task="${row.kind}">
+      <b>${esc(row.title)}</b>
+      <span class="mastery-target" aria-live="polite">${row.tiers.map(tier =>
+        `<span ${tier === row.target ? "" : "hidden"}>
+          <small>${esc(tier.description)}</small>
+          <span class="mastery-count">${tier.earned ? "Complete" : fmt(row.score) + " / " + fmt(tier.goal)}
+            <span>${tier.earned ? "✓ " : "+"}${fmt(tier.gold)} gold</span></span>
+          <progress aria-label="${esc(row.title)}" value="${Math.min(row.score,tier.goal)}" max="${tier.goal}"></progress>
+        </span>`).join("")}</span>
+      ${requirements ? `<small class="mastery-lock">Requires ${requirements}</small>` : ""}
+      ${row.tiers.length > 1 ? `<span class="mastery-tiers" role="group" aria-label="${esc(row.title)} tiers">${row.tiers.map((tier,i) =>
+        `<button type="button" data-tier="${i}" class="${tier.earned ? "earned" : ""}" aria-pressed="${tier === row.target}">
+        ${tier.earned ? "✓ " : ""}Tier ${i+1}</button>`).join("")}</span>` : ""}
+    </${tag}>`;
+  }).join("");
+}
+
+function bindMastery(details: Element) {
+  details.addEventListener("click", event => {
+    const button = event.target instanceof Element ? event.target.closest("button[data-tier]") : null;
+    const task = button?.closest(".mastery-task");
+    if (!task || !button) return;
+    const index = Number(button.getAttribute("data-tier"));
+    task.querySelectorAll("[data-tier]").forEach(item =>
+      setAttribute(item, "aria-pressed", String(item === button)));
+    task.querySelectorAll<HTMLElement>(".mastery-target > span").forEach((target, i) => {
+      target.hidden = i !== index;
+    });
+    task.scrollIntoView({ block: "nearest" });
+  });
+}
+
+function cardMasteryHTML(id: CardId, bag: Inventory, level: number) {
+  const progress = masteryProgress(id,level,bag);
+  return `<details class="mastery-list card-mastery">
+    <summary>${lobbyIcon("upgrades")}Card Mastery <strong>${progress.earned} / ${progress.total}</strong></summary>
+    <small>Ranked solo battles · Rewards go to the bank.</small>
+    ${bankAction()}${masteryTasks(progress)}
+  </details>`;
+}
+
 function cardUpgradeHTML(id: CardId, receipt: string) {
   const bag = profile.inventory ?? emptyInventory();
   const u = upgradeInfo(bag,id);
@@ -1562,7 +1618,7 @@ function cardUpgradeHTML(id: CardId, receipt: string) {
       Upgrade · ${upgradePrice(u)}</button>` : "<strong>Max level</strong>"}
     ${missing.length ? `<small>Still needed · ${missing.join(" and ")}</small>` : ""}
     ${receipt ? `<small role="status" tabindex="-1">${esc(receipt)} · ${fmt(profile.gold)} gold · ${fmt(bag.gems)} gems</small>` : ""}
-  </section>`;
+  </section>${cardMasteryHTML(id, bag, u.level)}`;
 }
 
 function confirmCardUpgrade(id: CardId, back: (message: string) => void, form = equippedForm(profile, id)) {
@@ -1639,6 +1695,7 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
     `<section class="road-details">
  <div class="bag-balances"><b>${lobbyIcon("gold")}${fmt(profile.gold)} gold</b><b>${lobbyIcon("gems")}${fmt(bag.gems)} gems</b><b>${fmt(bag.prestige)} prestige</b>${crystalBalance(bag.crystals)}</div>
  ${receipt ? `<p role="status" class="road-receipt">${esc(receipt)}</p>` : ""}
+ ${bankAction()}
  <input id="upgrade-search" class="name-input" type="search" aria-label="Search upgrades" placeholder="Search ${cards.length} cards" autocomplete="off">
  <div class="upgrade-filters" role="group" aria-label="Show upgrades">
  ${filters.map(([value,label]) => `<button class="secondary-button" data-upgrade-filter="${value}" aria-pressed="${value === scope}">${label}</button>`).join("")}
@@ -1681,7 +1738,7 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
  <div><strong>${esc(c.name)} · Lv. ${c.level}</strong>
  <small>${fmt(c.owned)}${c.required ? "/" + fmt(c.required) : ""} copies · ${bag.wins[c.id] ?? 0}/3 wins</small>
  ${c.required ? `<progress aria-label="Copies for ${esc(c.name)}" value="${Math.min(c.owned,c.required)}" max="${c.required}"></progress>` : ""}
- <details class="mastery-list"><summary>Mastery</summary></details></div>
+ </div><details class="mastery-list"><summary>Card Mastery</summary></details>
  ${c.required ? `<button class="secondary-button" data-buy="${c.id}" ${profile.gold < c.cost || bag.gems < c.gems ? "disabled" : ""}>Upgrade · ${upgradePrice(c)}</button>` : "<b>Max level</b>"}
  </div>`,
    )
@@ -1716,20 +1773,16 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
     search.refresh();
     button.scrollIntoView({ block: "nearest" });
   };
+  const bank = document.getElementById("mastery-bank");
+  if (bank) bank.onclick = () => showInventory(spend({type:"bank"}), search.input.value, opener, scope);
   const listRoot = $(".upgrade-list");
   listRoot.addEventListener("toggle", event => {
     const details = event.target;
     if (!(details instanceof HTMLDetailsElement) || !details.open || details.childElementCount > 1) return;
     const id = details.closest<HTMLElement>("[data-upgrade]")!.dataset.upgrade as CardId;
     const {level} = upgradeInfo(bag,id);
-    details.insertAdjacentHTML("beforeend", objectives(id).map(task => {
-      const progress = bag.mastery?.[id+"/"+task.kind] ?? 0;
-      const tier = task.tiers.find(([goal])=>goal>progress);
-      const locked = (bag.wins[id]??0)<3 || level<task.level;
-      const label = locked ? "Requires 3 wins and level "+task.level
-        : tier ? fmt(progress)+" / "+fmt(tier[0])+" · "+fmt(tier[1])+" gold" : "Complete";
-      return `<p><b>${esc(objectiveName(task))}</b><small>${label}</small></p>`;
-    }).join(""));
+    details.insertAdjacentHTML("beforeend", masteryTasks(masteryProgress(id, level, bag)));
+    bindMastery(details);
   }, true);
   listRoot.onclick = event => {
     const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-buy]") : null;
@@ -4691,25 +4744,29 @@ function showCard(
       false,
       opener,
     );
+    const mastery = document.querySelector(".card-mastery");
+    if (mastery) bindMastery(mastery);
+    const showReceipt = (message: string) => {
+      if (back && !deckEdits.matches(profile)) {
+        editSlot = -1;
+        renderDeckBuilder();
+        toast(message);
+        return;
+      }
+      upgradeReceipt = message;
+      level = rankedLevel(id);
+      renderCardModal(resolveDetails);
+      const receipt = $('.card-upgrade [role="status"]');
+      receipt.focus({preventScroll:true});
+      receipt.scrollIntoView({block:"nearest"});
+    };
+    const bank = document.getElementById("mastery-bank");
+    if (bank) bank.onclick = () => showReceipt(spend({type:"bank"}));
     const upgrade = document.getElementById("card-upgrade");
     if (upgrade) upgrade.onclick = () => {
       if (!upgrade.isConnected || screen !== "lobby") return;
       const restore = returnToModal(upgrade);
-      confirmCardUpgrade(id, message => {
-        if (!message) return restore();
-        if (back && !deckEdits.matches(profile)) {
-          editSlot = -1;
-          renderDeckBuilder();
-          toast(message);
-          return;
-        }
-        upgradeReceipt = message;
-        level = rankedLevel(id);
-        renderCardModal(resolveDetails);
-        const receipt = $('.card-upgrade [role="status"]');
-        receipt.focus({preventScroll:true});
-        receipt.scrollIntoView({block:"nearest"});
-      }, form);
+      confirmCardUpgrade(id, message => message ? showReceipt(message) : restore(), form);
     };
     if (picker) {
       const redraw = (selected: CardForm, message = "") => {

@@ -1,4 +1,6 @@
 import data from "./apk-collection.json" with { type: "json" };
+import labels from "./apk-mastery-text.json" with { type: "json" };
+import type { Inventory } from "./collection";
 import type { CardId } from "./cards";
 import type { Entity, Projectile } from "./battle-core";
 
@@ -8,19 +10,38 @@ export function objectives(id: string): Task[] {
     ? data.mastery[id as keyof typeof data.mastery]
     : [];
 }
-export function objectiveName(task: Task) {
-  const title = task.kind
-    .replace(/Single(Deploy|Battle)$/, "")
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .toLowerCase();
-  return task.single
-    ? task.single +
-        " " +
-        title +
-        " per " +
-        (task.kind.endsWith("Battle") ? "battle" : "deployment")
-    : title;
+const numbers = new Intl.NumberFormat();
+const titles: Record<string, {title: string; description: string}> = labels;
+
+/** The first badge unlocks the card's level-gated tasks. Tiers use cumulative targets. */
+export function masteryProgress(id: CardId, level: number, bag: Inventory) {
+  const wins = bag.wins[id] ?? 0;
+  const unlock = data.tasks[id as keyof typeof data.tasks];
+  const tasks = [{ kind: "WinMatches", level: 0, single: 0, tiers: [unlock] }, ...objectives(id)];
+  const rows = tasks.map(task => {
+    const key = id + "/" + task.kind;
+    const text = titles[key] ?? titles[task.kind];
+    const first = task.kind === "WinMatches";
+    const score = first ? wins : bag.mastery?.[key] ?? 0;
+    const tiers = task.tiers.map(([goal,gold]) => ({
+      goal, gold, earned: score >= goal,
+      description: text.description.replace("<num>", numbers.format(goal))
+        .replace("<num_single>", numbers.format(task.single)),
+    }));
+    const next = tiers.find(t => !t.earned);
+    const target = next ?? tiers[tiers.length - 1];
+    return {
+      kind: task.kind, title: text.title,
+      score, target, tiers,
+      needsWins: !first && wins < unlock[0],
+      needsLevel: level < task.level,
+      unlockLevel: task.level,
+    };
+  });
+  const tiers = rows.flatMap(row => row.tiers);
+  return { rows, winsRequired: unlock[0], earned: tiers.filter(t => t.earned).length, total: tiers.length };
 }
+
 export const limits = new Map<string, number>();
 for (const [id, tasks] of Object.entries(data.mastery))
   for (const task of tasks)
