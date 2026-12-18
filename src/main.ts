@@ -912,6 +912,13 @@ function spend(action: InventoryAction) {
   );
 }
 
+function collectionRewardReady() {
+  const bag = profile.inventory;
+  if (!bag) return false;
+  const prize = collectionTrack[bag.collectionClaimed ?? 0];
+  return !!prize && collectionScore(bag) >= prize.at;
+}
+
 function showRoad(receipt = "", offset = 0) {
   if (screen !== "lobby") return;
   const arena = arenaAt(profile.trophies);
@@ -946,7 +953,7 @@ function showRoad(receipt = "", offset = 0) {
     <div class="bag-balances"><b>${icon("coins")} ${fmt(profile.gold)} gold</b><b>${fmt(bag.gems)} gems</b></div>
     ${receipt ? `<p class="road-receipt" role="status">${esc(receipt)}</p>` : ""}
     ${bag.bank ? `<button class="primary-button" id="bank-claim" ${profile.gold >= goldCap ? "disabled" : ""}>Collect ${fmt(bag.bank)} banked gold</button><small>Includes mastery rewards and overflow. Wallet limit ${fmt(goldCap)}.</small>` : ""}
-    <button class="secondary-button" id="open-inventory">Card upgrades &amp; inventory</button>
+    <button class="secondary-button" id="open-inventory">Card upgrades &amp; inventory${collectionRewardReady() ? " · Claim reward" : ""}</button>
     <button class="secondary-button" id="open-shop">Daily shop</button>
     <button class="secondary-button" id="hero-picker">Hero · ${profile.hero ? CARD_MAP[profile.hero].name : "None"}</button>
     <button class="secondary-button" id="evolution-picker">Evolution · ${profile.evolution ? CARD_MAP[profile.evolution].name : "None"}</button>
@@ -1258,7 +1265,11 @@ function refreshProfile() {
     setText($(".road-line b"), String(current.number));
     setText($(".road-line b:last-child"), next ? String(next.number) : "★");
   }
-  wallet.classList.toggle("reward-ready",!!profile.inventory?.bank||milestones.some(r=>r.at<=Math.max(profile.trophies,profile.best)&&!profile.inventory?.claimed.includes(r.at)));
+  wallet.classList.toggle(
+    "reward-ready",
+    !!profile.inventory?.bank || collectionRewardReady() ||
+      milestones.some(r => r.at <= Math.max(profile.trophies, profile.best) && !profile.inventory?.claimed.includes(r.at)),
+  );
   wallet.setAttribute("aria-label", `Trophy Road, ${fmt(profile.gold)} gold`);
   $("#gold").textContent = fmt(profile.gold);
   $("#trophies").textContent = fmt(profile.trophies);

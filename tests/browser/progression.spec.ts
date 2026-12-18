@@ -297,3 +297,61 @@ test("tower copies upgrade the player independently of the selected opponent", a
   await expect(page.locator("#opponent-tower")).toHaveValue("chef");
   await expect(button.locator("..")).toContainText("Level 2");
 });
+
+test("collection claims clear the lobby indicator and preserve mastery details on compact phones", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 300 });
+  await page.addInitScript(() => {
+    const key = "browser-royale.profile.v1";
+    if (!localStorage.getItem(key))
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          version: 1,
+          seenTutorial: true,
+          sound: false,
+          music: false,
+          inventory: {
+            gems: 0,
+            bank: 0,
+            prestige: 0,
+            claimed: [],
+            tower: {},
+            copies: {},
+            levels: { knight: 7 },
+            wins: { knight: 3 },
+            mastery: { "knight/DealDamage": 123 },
+            wild: {},
+            shards: {},
+          },
+        }),
+      );
+  });
+  await page.goto("/");
+  const wallet = page.locator("#open-road");
+  await expect(wallet).toHaveClass(/reward-ready/);
+  await wallet.click();
+  const inventory = page.locator("#open-inventory");
+  await expect(inventory).toContainText("Claim reward");
+  await inventory.click();
+  await page.locator("#claim-collection").click();
+  await expect(page.locator(".road-receipt")).toContainText("50");
+  await page.reload();
+  await expect(wallet).not.toHaveClass(/reward-ready/);
+  await wallet.click();
+  await inventory.click();
+  await expect(page.locator("#claim-collection")).toBeDisabled();
+  await expect(page.locator(".collection-prize summary")).toContainText(
+    "1 of 349",
+  );
+  await page.locator("#upgrade-search").fill("Knight");
+  const details = page.locator('[data-upgrade="knight"] .mastery-list');
+  await details.locator("summary").click();
+  await expect(details.locator("p").first()).toContainText("123 /");
+  expect(
+    await page
+      .getByRole("dialog")
+      .evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
+});
