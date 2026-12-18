@@ -723,6 +723,7 @@ export function shopOffers(p: Profile, day = shopDay()) {
     const crystals = o.card
       ? conversion(CARD_MAP[o.card].rarity, p.inventory?.levels[o.card] ?? 0, o.count)
       : 0;
+    const banked = o.kind === "gold" ? o.count - creditGold({ gold: p.gold }, o.count) : 0;
     const label = o.card
       ? o.count + " × " + CARD_MAP[o.card].name
       : o.kind === "chest" ? "Free chest" : o.count + " " + o.kind;
@@ -731,8 +732,9 @@ export function shopOffers(p: Profile, day = shopDay()) {
       arena,
       day,
       label: crystals ? label + " → " + crystals + " Crystals" : label,
-      // Reject a quote for copies if another tab maxed this card before confirmation.
-      token: [day, arena, o.slot, o.kind, o.card, o.count, o.gold, o.gems, crystals].join("-"),
+      banked,
+      // A changed payout (max-level copies or a full wallet) needs a new quote.
+      token: [day, arena, o.slot, o.kind, o.card, o.count, o.gold, o.gems, crystals, banked].join("-"),
       sold: !!saved &&
         (saved.day > day || (saved.day === day && saved.slots.includes(o.slot))),
     };
@@ -766,7 +768,7 @@ export function buyOffer(p: Profile, token: string, quotedBalance?: number) {
       Math.imul(o.day, 2654435761),
       true,
     ).join(" · ");
-  return o.label;
+  return o.banked ? `${o.label} · ${o.banked} banked` : o.label;
 }
 
 const towerIds = Object.keys(towers) as TowerTroop[];

@@ -288,6 +288,29 @@ it.each([1, 5])("requires a fresh confirmation when another tab changes the curr
   expect(updateInventory(p, { ...action, quotedBalance: quotedBalance - 1 })).toBe(offer.label);
 });
 
+it("requotes a gold purchase when another tab changes the wallet overflow", () => {
+  const p = loadProfile();
+  p.gold = progression.goldCap;
+  inventory(p).gems = 100;
+  saveProfile(p);
+  const offer = shopOffers(p).find(o => o.slot === 5)!;
+  expect(offer.banked).toBe(offer.count);
+  const other = loadProfile();
+  other.gold -= 10;
+  saveProfile(other);
+  const action = { type: "shop", token: offer.token, quotedBalance: 100 } as const;
+  expect(updateInventory(p, action)).toBeNull();
+  expect(loadProfile().inventory?.gems).toBe(100);
+  const revised = shopOffers(p).find(o => o.slot === 5)!;
+  expect(revised.banked).toBe(offer.count - 10);
+  expect(updateInventory(p, { ...action, token: revised.token })).toContain(`${revised.banked} banked`);
+  const saved = loadProfile();
+  expect(saved.gold).toBe(progression.goldCap);
+  expect(saved.inventory?.bank).toBe(revised.banked);
+  expect(saved.inventory?.gems).toBe(100 - offer.gems);
+  expect(updateInventory(p, { ...action, token: revised.token })).toBeNull();
+});
+
 it("rechecks the shop day, price, balance and slot before saving", async () => {
   const { shopDay } = await import("../src/game/collection");
   const p = loadProfile();
