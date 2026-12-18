@@ -1072,19 +1072,8 @@ button:active {
   width: 30px;
   height: 30px;
 }
-.deploy-hint {
-  position: absolute;
-  left: 50%;
-  bottom: 16px;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  color: #deecd0;
-  font-size: 11px;
-  text-shadow: 0 1px 4px #102315;
-  z-index: 5;
-  pointer-events: none;
-  letter-spacing: 0.2px;
-}
+/* Only the sideways hand needs a separate, shorter prompt. */
+.deploy-hint { display: none; }
 .battle-tray {
   padding: 15px 20px 10px;
   background: linear-gradient(#263951, #1b2c43);
@@ -3158,13 +3147,6 @@ label.setting-row {
   .tray-caption > span:last-child {
     display: none;
   }
-  .deploy-hint {
-    font-size: 11px;
-    bottom: 18px;
-    max-width: min(80%, 320px);
-    text-align: center;
-    white-space: normal;
-  }
   .match-top {
     top: 10px;
     left: 11px;
@@ -3555,8 +3537,11 @@ body.in-replay {
   margin-top: 7px;
   margin-bottom: 2px;
 }
-.in-battle .tray-caption {
-  min-height: 12px;
+.in-battle:not(.in-replay) .tray-caption {
+  /* Switching cards must not resize the arena under the pointer. */
+  min-height: 26px;
+  line-height: 13px;
+  color: #c3d6ee;
 }
 .in-battle .battle-tools > button {
   width: 44px;
@@ -3564,9 +3549,6 @@ body.in-replay {
 }
 .in-battle .match-bottom {
   bottom: 8px;
-}
-.in-battle .deploy-hint {
-  bottom: 61px;
 }
 .in-battle .match-crowns {
   top: 69px;
@@ -4064,7 +4046,13 @@ body.in-replay {
     right: 10px;
   }
   .in-battle .deploy-hint {
-    display: none;
+    display: grid;
+    place-items: center;
+    min-height: 26px;
+    text-align: center;
+    font-size: 11px;
+    line-height: 13px;
+    color: #c3d6ee;
   }
 }
 /* Placement labels stay above the troop formation and clear of touch input. */

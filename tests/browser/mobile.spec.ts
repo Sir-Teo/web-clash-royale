@@ -63,6 +63,10 @@ test("phone controls fit six sizes, rotate during play, and accept real touch in
         }),
       )
       .toBeLessThan(1);
+    const sideways = size.width > size.height;
+    const instruction = page.locator(sideways ? "#deploy-hint" : "#hand-caption");
+    await expect(instruction).toBeInViewport({ratio: 1});
+    await expect(page.locator(sideways ? "#hand-caption" : "#deploy-hint")).toBeHidden();
     const measurements = await page.evaluate(() => {
       const box = (e: Element) => {
         const r = e.getBoundingClientRect();
@@ -78,6 +82,7 @@ test("phone controls fit six sizes, rotate during play, and accept real touch in
           ),
         ].map(box),
         arena: box(document.querySelector("#arena-canvas")!),
+        prompt: box(document.querySelector(innerWidth > innerHeight ? "#deploy-hint" : "#hand-caption")!),
         corners: [
           [0, 0],
           [18, 0],
@@ -86,6 +91,10 @@ test("phone controls fit six sizes, rotate during play, and accept real touch in
         ].map(([x, y]) => (window as any).__arena.project(x, y)),
       };
     });
+    const { prompt, arena } = measurements;
+    expect(sideways ? prompt.x : prompt.y).toBeGreaterThanOrEqual(
+      sideways ? arena.x + arena.w : arena.y + arena.h,
+    );
     expect(measurements.scrollX).toBe(0);
     expect(measurements.scrollY).toBe(0);
     expect(measurements.width).toBeLessThanOrEqual(size.width);

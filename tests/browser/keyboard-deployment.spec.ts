@@ -120,6 +120,8 @@ test("placement feedback stays inside a rotating arena without measuring the lab
   await select(page, "knight");
   const label = page.locator(".placement-feedback");
   await expect(label).toHaveText("Knight · Level 11");
+  await expect(label).toHaveAttribute("data-cost", "3");
+  expect(await label.evaluate(el => getComputedStyle(el, "::before").content)).toContain("3");
   await label.evaluate((element) => {
     const height = Object.getOwnPropertyDescriptor(
       HTMLElement.prototype,
@@ -153,6 +155,7 @@ test("placement feedback stays inside a rotating arena without measuring the lab
   for (let i = 0; i < 5; i++) await page.keyboard.press("Shift+ArrowRight");
   for (let i = 0; i < 9; i++) await page.keyboard.press("Shift+ArrowUp");
   await expect(label).toHaveClass(/invalid/);
+  await expect(label).not.toHaveAttribute("data-cost", /.+/);
   await expect(label).toContainText("your side");
   await expectContained();
   await page.setViewportSize({ width: 320, height: 568 });
@@ -277,4 +280,33 @@ test("keyboard spells can target the enemy half and keep the exact chosen point 
   expect(
     record.replay.actions.filter((action: any) => action.team === "blue"),
   ).toEqual([expect.objectContaining({ card: "arrows", x: 9, y: 10 })]);
+});
+
+test("a new touch selection clears a rejected target without playing either card", async ({page}, info) => {
+  test.skip(!info.project.use.hasTouch, "Requires touch events");
+  await page.setViewportSize({width:320,height:568});
+  const before = await state(page);
+  const knight = page.locator('#hand [data-native-card="knight"]');
+  const arena = page.locator("#arena-canvas");
+  const resting = await arena.boundingBox();
+  await knight.tap();
+  expect(await arena.boundingBox()).toEqual(resting);
+  const enemy = await page.evaluate(() => (window as any).__arena.project(8, 8));
+  await page.touchscreen.tap(enemy.x, enemy.y);
+  const label = page.locator(".placement-feedback");
+  await expect(label).toBeVisible();
+  await expect(label).toContainText("your side");
+  await expect(knight).toHaveAttribute("aria-pressed", "true");
+  const next = page.locator('#hand [data-slot]:not([data-native-card="knight"]):enabled').first();
+  const id = await next.getAttribute("data-native-card");
+  await next.tap();
+  await expect(next).toHaveAttribute("aria-pressed", "true");
+  await expect(label).toBeHidden();
+  expect((await state(page)).placement).toMatchObject({card:id,point:null});
+  expect((await state(page)).actions).toBe(before.actions);
+  await knight.tap();
+  const friendly = await page.evaluate(() => (window as any).__arena.project(5, 23));
+  await page.touchscreen.tap(friendly.x, friendly.y);
+  await expect.poll(async () => (await state(page)).actions).toBe(before.actions + 1);
+  await expect(label).toBeHidden();
 });
