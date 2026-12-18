@@ -1,3 +1,4 @@
+import { CARD_MAP, type CardId } from "../../src/game/cards";
 import { checkDeckWindow } from "./deck-window";
 import { CURRENT_RULES } from "../../src/game/match-pacing";
 import { readFileSync } from "node:fs";
@@ -26,9 +27,11 @@ for (const format of ["draft", "picks", "classic"])
     );
     if (format === "draft") {
       const original = page.viewportSize()!;
-      await page.setViewportSize({width:320,height:300});
-      await expect.poll(() => page.locator(".draft-scroll").evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
-      for (const card of await cards.all()) await expect(card).toBeInViewport({ratio:1});
+      for (const [width,height] of [[740,300],[511,481],[359,481],[320,300]]) {
+        await page.setViewportSize({width,height});
+        await expect.poll(() => page.locator(".draft-scroll").evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+        for (const card of await cards.all()) await expect(card).toBeInViewport({ratio:1});
+      }
       const pair = await cards.evaluateAll(nodes => nodes.map(el => el.getAttribute("data-pick")));
       const inspect = page.locator("#draft-inspect");
       await inspect.click();
@@ -329,3 +332,57 @@ test("Classic Evolution cards stay equipped in the deal, pause and both recorded
     await page.locator("#card-back").click();
   }
 });
+
+test("Mega Draft shows all 36 choices on typical phones and desktop with usable touch targets", async ({page}) => {
+  await page.addInitScript(() => localStorage.setItem("browser-royale.profile.v1",
+    JSON.stringify({version:1,seenTutorial:true,music:false,sound:false})));
+  await page.goto("/");
+  await page.locator(".mode-select").click();
+  await page.locator('[data-format="picks"]').click();
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width,height] of [[375,667],[360,740],[390,844],[412,915],[768,1024],[1280,800]]) {
+    await page.setViewportSize({width,height});
+    await expect.poll(() => page.locator(".draft-scroll").evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return [...el.querySelectorAll("[data-pick]")].filter(card => {
+        const r = card.getBoundingClientRect();
+        return r.width >= 44 && r.height >= 44 && r.top >= box.top && r.bottom <= box.bottom &&
+          r.left >= box.left && r.right <= box.right;
+      }).length;
+    }), {message: width + "×" + height}).toBe(36);
+  }
+});
+
+for (const format of ["draft","picks"]) {
+  test(format + " shows both live decks and resets them on a fresh deal", async ({page}) => {
+    await page.setViewportSize({width:390,height:844});
+    await page.addInitScript(() => localStorage.setItem("browser-royale.profile.v1",
+      JSON.stringify({version:1,seenTutorial:true,music:false,sound:false})));
+    await page.goto("/");
+    await page.locator(".mode-select").click();
+    await page.locator(`[data-format="${format}"]`).click();
+    const progress = page.locator(".draft-progress");
+    const picks = page.locator("[data-pick]");
+    await expect(progress.locator("span")).toHaveCount(16);
+    for (let turn = 1; turn <= 3; turn++) {
+      const choice = await picks.first().getAttribute("data-pick");
+      await picks.first().click();
+      const names = await progress.locator("img").evaluateAll(async images => {
+        await Promise.all(images.map(image => (image as HTMLImageElement).decode()));
+        return images.map(image => (image as HTMLImageElement).alt);
+      });
+      const count = format === "draft" ? turn * 2 : turn;
+      expect(names).toHaveLength(count + (format === "draft" ? count : Math.ceil(turn/2)*2));
+      expect(names[format === "draft" ? count-2 : count-1]).toBe(CARD_MAP[choice as CardId].name);
+      if (format === "draft") await expect(page.locator("#draft-turn")).toContainText("Received " + names[count-1]);
+      await page.locator("#draft-review").click();
+      await expect(progress).toBeHidden();
+      const review = await page.locator("[data-drafted]").evaluateAll(cards => cards.map(card => card.getAttribute("data-drafted")));
+      expect(review.map(id => CARD_MAP[id as CardId].name)).toEqual(names);
+      await page.locator("#draft-review").click();
+    }
+    await page.locator("#draft-again").click();
+    await expect(progress.locator("img")).toHaveCount(0);
+    await expect(page.locator("#draft-turn")).not.toContainText("Picked");
+  });
+}

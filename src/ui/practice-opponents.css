@@ -404,6 +404,37 @@
 .draft-panel [hidden] { display: none; }
 .draft-panel p { margin: 0; color: #d7ecff; font-size: 13px; line-height: 1.45; }
 .draft-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; scroll-padding: 8px; }
+.draft-progress {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.draft-progress > div {
+  display: grid;
+  grid-template-columns: 76px repeat(8, minmax(0, 1fr));
+  align-items: center;
+  gap: 3px;
+  background: #134a83;
+  border: 1px solid #53baf7;
+  border-radius: 8px;
+  padding: 4px 6px;
+  font-size: 12px;
+}
+.draft-progress > div + div { background: #772e49; border-color: #ff8990; }
+.draft-progress span {
+  aspect-ratio: .8;
+  border-radius: 4px;
+  background: #07193280;
+  box-shadow: inset 0 1px 2px #06132399;
+}
+.draft-progress img { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: inherit; }
+@media (max-width: 610px) {
+  .draft-progress { grid-template-columns: minmax(0, 1fr); }
+  .draft-progress > div { grid-template-columns: 76px repeat(8, minmax(0, 30px)); justify-content: space-between; }
+}
+@media (max-height: 480px) {
+  .draft-progress { display: none; }
+}
 .draft-status, .draft-actions { display: flex; align-items: center; gap: 6px; }
 .draft-status { justify-content: space-between; color: #ffdc7e; font-size: 15px; }
 .draft-status small { display: block; margin-top: 3px; color: white; font-size: 12px; }
@@ -471,13 +502,36 @@
   .draft-side { padding: 5px; }
   .draft-side p { font-size: 11px; }
 }
-@media (max-width: 410px) {
-  .draft-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+/* Keep the shared 36-card pool in complete rows where touch targets fit. */
+.draft-grid:not(.draft-pair) {
+  grid-template-columns: repeat(6, minmax(44px, 1fr));
+  gap: 8px 5px;
+}
+@media (min-width: 360px) and (max-width: 510px) and (max-height: 780px) {
+  .draft-progress > div { padding-block: 1px; }
+  .draft-grid:not(.draft-pair) {
+    grid-template-columns: repeat(6, minmax(44px, clamp(44px, 12dvh - 36px, 58px)));
+    justify-content: space-between;
+    row-gap: 6px;
+    padding-block: 8px 4px;
+  }
+}
+@media (max-width: 359px) {
+  .draft-grid:not(.draft-pair) { grid-template-columns: repeat(5, minmax(44px, 1fr)); }
+}
+@media (min-width: 511px) {
+  .draft-grid:not(.draft-pair) { grid-template-columns: repeat(9, minmax(44px, 1fr)); }
+}
+@media (min-width: 660px) and (max-height: 610px) {
+  .draft-grid:not(.draft-pair) { grid-template-columns: repeat(12, minmax(44px, 1fr)); }
 }
 @media (max-height: 400px) {
   .draft-panel { gap: 4px; }
   .draft-panel p { font-size: 11px; }
-  .draft-grid.draft-pair { grid-template-columns: repeat(2,clamp(46px, calc(40dvh - 70px), 84px)); padding-block: 9px 3px; }
+  .draft-grid.draft-pair { grid-template-columns: repeat(2,clamp(46px, calc(38dvh - 70px), 84px)); padding-block: 9px 3px; }
+}
+@media (min-height: 401px) and (max-height: 540px) {
+  .draft-grid.draft-pair { grid-template-columns: repeat(2,clamp(76px, 40dvh - 90px, 124px)); }
 }
 @media (min-width: 511px) and (max-height: 440px) {
   #draft-decks:not([hidden]) {

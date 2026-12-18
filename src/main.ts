@@ -5549,9 +5549,12 @@ function showDraft(
       <div id="draft-turn" role="status"></div>
       <button class="secondary-button" id="draft-review" aria-pressed="false">Decks</button>
     </div>
+    <div class="draft-progress" hidden>
+      <div role="group" aria-label="Your picks"></div><div role="group" aria-label="Opponent picks"></div>
+    </div>
     <div class="draft-scroll">
       <div id="draft-pool">
-        <p>${esc(draftDescriptions[format])}${pair ? "" : ". After your first pick, each side picks two at a time."}</p>
+        <p>${pair ? esc(draftDescriptions[format]) : "Pick one, then take turns picking two."}</p>
         <div class="draft-grid ${pair ? "draft-pair" : ""}"></div>
       </div>
       <div id="draft-decks" hidden></div>
@@ -5566,6 +5569,20 @@ function showDraft(
   const scroll = $(".draft-scroll"), pool = $("#draft-pool"), grid = $(".draft-grid");
   const decks = $("#draft-decks"), review = $<HTMLButtonElement>("#draft-review");
   const start = $("#start-draft");
+  const progress = $(".draft-progress");
+  const sides = Array.from(progress.children);
+  function updateProgress() {
+    [draft.player, draft.rival].forEach((cards, side) => {
+      const row = sides[side];
+      if (!row.childElementCount) {
+        row.innerHTML = `<strong>${side ? "Opponent" : "You"}</strong>${"<span></span>".repeat(8)}`;
+      }
+      cards.forEach((id, i) => {
+        const slot = row.children[i+1];
+        if (!slot.firstChild) slot.innerHTML = `<img src="${cardArt(id)}" alt="${esc(CARD_MAP[id].name)}">`;
+      });
+    });
+  }
   const inspect = $("#draft-inspect");
   let inspecting = false;
   let poolScroll = 0;
@@ -5603,6 +5620,7 @@ function showDraft(
   function showDecks(open: boolean) {
     if (open && !pool.hidden) poolScroll = scroll.scrollTop;
     pool.hidden = open;
+    progress.hidden = open;
     inspect.hidden = open;
     decks.hidden = !open;
     review.setAttribute("aria-pressed", String(open));
@@ -5616,11 +5634,13 @@ function showDraft(
     }
     scroll.scrollTop = open ? 0 : poolScroll;
   }
+  let lastPicks = "";
   function showTurn() {
     const turn = pair ? draft.player.length / 2 + 1 : draft.player.length + 1;
     const action = inspecting ? "Inspect a card" : `Pick ${turn} of ${pair ? 4 : 8}`;
-    $("#draft-turn").innerHTML = draft.complete ? "Decks ready · Practice only" :
+    const status = draft.complete ? "Decks ready · Practice only" :
       `${action}<small>You · ${draft.player.length}/8 &nbsp; Opponent · ${draft.rival.length}/8</small>`;
+    $("#draft-turn").innerHTML = status + (lastPicks ? `<span class="sr-only">${esc(lastPicks)}</span>` : "");
   }
   function update(initial: boolean) {
     decks.replaceChildren();
@@ -5635,6 +5655,7 @@ function showDraft(
       if (!initial) start.focus({preventScroll:true});
       return;
     }
+    updateProgress();
     if (initial || pair) {
       grid.innerHTML = draft.choices.map(id => cardHTML(id, `data-pick="${id}"`)).join("");
       nativeCards.hydrate(grid);
@@ -5660,6 +5681,8 @@ function showDraft(
     if (format === "classic" && lastDeck && draft.player.every((id, i) => id === lastDeck[i]))
       draft = new Draft(format, seed + 1, classicPool);
     poolScroll = 0;
+    lastPicks = "";
+    for (const row of sides) row.replaceChildren();
     showDecks(false);
     update(true);
   }
@@ -5667,7 +5690,12 @@ function showDraft(
     const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>(".game-card") : null;
     if (!button || pool.hidden || !grid.isConnected) return;
     if (inspecting) return inspectCard(button, button.dataset.nativeCard as CardId);
+    const previous = draft.rival.length;
     if (!button.dataset.pick || !draft.pick(button.dataset.pick as CardId)) return;
+    const taken = draft.rival.slice(previous).map(id => CARD_MAP[id].name);
+    lastPicks = `Picked ${CARD_MAP[button.dataset.pick as CardId].name}.`;
+    if (pair) lastPicks += ` Received ${CARD_MAP[draft.player[draft.player.length - 1]].name}.`;
+    if (taken.length) lastPicks += ` Opponent received ${taken.join(" and ")}.`;
     const nextSlot = button.nextElementSibling;
     update(false);
     if (!draft.complete && !event.detail) {
