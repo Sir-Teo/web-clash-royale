@@ -211,3 +211,42 @@ test("Evolution selection survives reload and can be removed", async ({
   await page.locator('[data-evolution="archers"]').click();
   await expect(page.locator("#evolution-picker")).toContainText("None");
 });
+
+test("daily shop confirms purchases and persists claimed slots across reloads", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const key = "browser-royale.profile.v1";
+    if (!localStorage.getItem(key))
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          version: 1,
+          seenTutorial: true,
+          gold: 10000,
+          sound: false,
+          music: false,
+        }),
+      );
+  });
+  await page.goto("/");
+  const open = async () => {
+    await page.locator("#open-road").click();
+    await page.locator("#open-shop").click();
+  };
+  await open();
+  const gift = page.locator('[data-offer="0"]'),
+    card = page.locator('[data-offer="1"]');
+  await gift.click();
+  await expect(gift).toBeDisabled();
+  await card.click();
+  await expect(card).toContainText("Confirm");
+  await card.click();
+  await expect(card).toBeDisabled();
+  await page.reload();
+  await open();
+  await expect(card).toBeDisabled();
+  await expect(gift).toBeDisabled();
+  await page.locator("#shop-back").click();
+  await expect(page.locator("#open-inventory")).toBeVisible();
+});

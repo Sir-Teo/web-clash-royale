@@ -163,3 +163,54 @@ it("resolves every reachable collection track drop, including fixed chest arenas
     expect(claimCollection(p, at)).toBeTruthy();
   expect(validInventory(bag)).toBe(true);
 });
+
+it("deals all 30 daily gifts with arena stacks, Sunday epics and five legendary offers", async () => {
+  const { shopOffers } = await import("../src/game/collection");
+  const p = loadProfile();
+  for (const best of [0, 14000]) {
+    p.best = best;
+    const days = Array.from({ length: 30 }, (_, i) => shopOffers(p, i));
+    const gifts = days.map((d) => d.find((o) => o.slot === 0)!);
+    expect(gifts.filter((o) => o.kind === "gold")).toHaveLength(10);
+    expect(gifts.filter((o) => o.kind === "card")).toHaveLength(12);
+    expect(gifts.filter((o) => o.kind === "gems")).toHaveLength(4);
+    expect(gifts.filter((o) => o.kind === "chest")).toHaveLength(4);
+    for (const offers of days)
+      for (const offer of offers) expect(offer.count).toBeGreaterThan(0);
+    if (best) {
+      expect(days.flat().filter((o) => o.slot === 4)).toHaveLength(5);
+      expect(days.flat().filter((o) => o.slot === 6)).toHaveLength(4);
+    }
+  }
+});
+it("rechecks the shop day, price, balance and slot before saving", async () => {
+  const { shopOffers, shopDay } = await import("../src/game/collection");
+  const p = loadProfile();
+  p.gold = 0;
+  saveProfile(p);
+  const offer = shopOffers(p).find((o) => o.slot === 1)!;
+  const stale = loadProfile();
+  expect(updateInventory(p, { type: "shop", token: offer.token })).toBeNull();
+  p.gold = 10000;
+  saveProfile(p);
+  expect(
+    updateInventory(p, {
+      type: "shop",
+      token: shopOffers(p, shopDay() - 1)[0].token,
+    }),
+  ).toBeNull();
+  expect(
+    updateInventory(p, { type: "shop", token: offer.token + "1" }),
+  ).toBeNull();
+  expect(updateInventory(p, { type: "shop", token: offer.token })).toBe(
+    offer.label,
+  );
+  expect(
+    updateInventory(stale, { type: "shop", token: offer.token }),
+  ).toBeNull();
+  expect(loadProfile().gold).toBe(10000 - offer.gold);
+  expect(inventory(loadProfile()).copies[offer.card!]).toBe(offer.count);
+  expect(shopOffers(loadProfile(), shopDay() + 1).some((o) => o.sold)).toBe(
+    false,
+  );
+});

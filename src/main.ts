@@ -3,7 +3,7 @@ import {deckLevels} from "./game/battle-levels";
 import {heroes, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
-import {collectionTrack,collectionScore,emptyInventory,milestoneLabel,milestones,upgradeInfo} from "./game/collection";
+import {shopOffers,collectionTrack,collectionScore,emptyInventory,milestoneLabel,milestones,upgradeInfo} from "./game/collection";
 import {updateInventory,type InventoryAction} from "./game/profile";
 import {
   arenaAt,
@@ -946,6 +946,7 @@ function showRoad(receipt = "", offset = 0) {
     ${receipt ? `<p class="road-receipt" role="status">${esc(receipt)}</p>` : ""}
     ${bag.bank ? `<button class="primary-button" id="bank-claim" ${profile.gold >= goldCap ? "disabled" : ""}>Collect ${fmt(bag.bank)} banked gold</button><small>Includes mastery rewards and overflow. Wallet limit ${fmt(goldCap)}.</small>` : ""}
     <button class="secondary-button" id="open-inventory">Card upgrades &amp; inventory</button>
+    <button class="secondary-button" id="open-shop">Daily shop</button>
     <button class="secondary-button" id="hero-picker">Hero · ${profile.hero ? CARD_MAP[profile.hero].name : "None"}</button>
     <button class="secondary-button" id="evolution-picker">Evolution · ${profile.evolution ? CARD_MAP[profile.evolution].name : "None"}</button>
     <button class="secondary-button" id="tower-picker">Tower troop · ${towers[profile.towerTroop??"princess"].name}</button>
@@ -984,6 +985,7 @@ function showRoad(receipt = "", offset = 0) {
     wallet,
   );
   $("#road-done").onclick = closeModal;
+  $("#open-shop").onclick=()=>showShop();
   $("#open-inventory").onclick = () => showInventory();
   $("#hero-picker").onclick = showHeroes;
   $("#evolution-picker").onclick = showEvolutions;
@@ -1062,6 +1064,30 @@ function showEvolutions() {
       const id = button.dataset.evolution;
       if (isEvolution(id)) showRoad(spend({ type: "evolution", id: id === profile.evolution ? undefined : id }));
     };
+}
+
+function showShop(receipt="",confirm=""){
+  const offers=shopOffers(profile);
+  const gems=profile.inventory?.gems??emptyInventory().gems;
+  modal("Daily shop",`<section class="road-details">
+    <div class="bag-balances"><b>${fmt(profile.gold)} gold</b><b>${fmt(gems)} gems</b></div>
+    <p>New offers at midnight UTC. One purchase per offer.</p>
+    ${receipt?`<p class="road-receipt" role="status">${esc(receipt)}</p>`:""}
+    ${offers.map(o=>{
+      const price=o.gold?fmt(o.gold)+" gold":o.gems?fmt(o.gems)+" gems":"Free";
+      const pending=confirm===o.token;
+      return `<div class="upgrade-entry">
+      ${o.card?`<img src="${cardArt(o.card)}" alt="">`:icon(o.kind==="chest"?"crown":"coins")}
+      <div><strong>${esc(o.label)}</strong><small>${o.slot===6?"Epic Sunday":pending?"Tap again to buy":o.card?CARD_MAP[o.card].rarity:""}</small></div>
+      <button class="${pending||!o.gold&&!o.gems?"primary":"secondary"}-button" data-offer="${o.slot}" ${o.sold||profile.gold<o.gold||gems<o.gems?"disabled":""}>${o.sold?"Collected":pending?"Confirm "+price:price}</button></div>`;
+    }).join("")}
+    <button class="secondary-button" id="shop-back">Trophy Road</button>
+  </section>`,"shop",false,wallet);
+  $("#shop-back").onclick=()=>showRoad();
+  for(const o of offers) $(`[data-offer="${o.slot}"]`).onclick=()=>{
+    if((o.gold||o.gems)&&confirm!==o.token)showShop("",o.token);
+    else showShop(spend({type:"shop",token:o.token}));
+  };
 }
 
 function showTowers(){

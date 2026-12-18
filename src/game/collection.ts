@@ -28,6 +28,7 @@ export interface Inventory {
   tower: Counts;
   claimed: number[];
   collectionClaimed?: number;
+  shop?: { day: number; slots: number[] };
 }
 export function emptyInventory(): Inventory {
   return {
@@ -57,6 +58,12 @@ export function validInventory(value: unknown): value is Inventory {
   if (!value || typeof value !== "object") return false;
   const bag = value as Inventory;
   return (
+    (bag.shop === undefined ||
+      (!!bag.shop &&
+        amount(bag.shop.day) &&
+        Array.isArray(bag.shop.slots) &&
+        bag.shop.slots.every((i) => amount(i) && i <= 6) &&
+        new Set(bag.shop.slots).size === bag.shop.slots.length)) &&
     (bag.collectionClaimed === undefined ||
       (amount(bag.collectionClaimed) &&
         bag.collectionClaimed <= data.track.length)) &&
@@ -384,4 +391,119 @@ export function claimCollection(p: Profile, at: number) {
   // Banners and skins are owned by virtue of the saved cursor.
   bag.collectionClaimed = index + 1;
   return receipt;
+}
+
+type Offer = {
+  slot: number;
+  kind: "gold" | "gems" | "card" | "chest";
+  card?: CardId;
+  count: number;
+  gold: number;
+  gems: number;
+};
+export const shopDay = () => Math.floor(Date.now() / 86400000);
+const rotation = Object.entries(data.shop.free).flatMap(([key, n]) =>
+  Array<string>(n).fill(key),
+);
+
+// The package supplies frequencies and prices. Use a stable UTC schedule locally.
+// Multiplication by seven permutes all 30 days without grouping identical gifts.
+export function shopOffers(p: Profile, day = shopDay()) {
+  const cycle = day % rotation.length,
+    free = rotation[(cycle * 7) % rotation.length];
+  const arena = arenaAt(Math.max(p.best, p.trophies)).number;
+  const config = data.shop.arenas[arena];
+  const roll = roller(Math.imul(day + 1, 2654435761));
+  const offers: Offer[] = [];
+  const add = (
+    slot: number,
+    kind: Offer["kind"],
+    count: number,
+    card?: CardId,
+    gold = 0,
+    gems = 0,
+  ) => {
+    offers.push({ slot, kind, count, card, gold, gems });
+  };
+  const stack = (slot: number, rarity: Rarity, count: number) => {
+    const pool = CARDS.filter(
+      (c) =>
+        c.rarity === rarity &&
+        data.unlock[c.id as BaseId] <= arena &&
+        !offers.some((o) => o.card === c.id),
+    );
+    if (!pool.length) return;
+    add(
+      slot,
+      "card",
+      count,
+      pool[roll(pool.length)].id,
+      slot === 0 || slot === 6
+        ? 0
+        : count * data.shop.prices[rarity as keyof typeof data.shop.prices],
+    );
+  };
+  if (free === "Gold") add(0, "gold", config.Gold_Free[0]);
+  else if (free === "Gems") add(0, "gems", config.Gem_Free[0]);
+  else if (free === "Chest") add(0, "chest", 1);
+  else if (free === "Common_Stacks")
+    stack(0, "Common", config.Free_Common_Stack_Size[0]);
+  else stack(0, "Rare", config.Free_Rare_Stack_Size[0]);
+  if (day % 7 === 3) stack(6, "Epic", config.Epic_Sunday_Stack_Size[0]);
+  for (const [index, rarity] of (
+    ["Common", "Rare", "Epic"] as const
+  ).entries()) {
+    const sizes = config[`${rarity}_Stack_Size`];
+    stack(index + 1, rarity, sizes[roll(sizes.length)]);
+  }
+  if (cycle % (rotation.length / data.shop.legendary) === 0)
+    stack(4, "Legendary", 1);
+  const [gold, gems] = config.Gold_Purchase;
+  add(5, "gold", gold, undefined, 0, gems);
+  const saved = p.inventory?.shop;
+  return offers.map((o) => ({
+    ...o,
+    arena,
+    day,
+    label:
+      o.kind === "card"
+        ? o.count + " × " + CARD_MAP[o.card!].name
+        : o.kind === "chest"
+          ? "Free chest"
+          : o.count + " " + o.kind,
+    token: [day, arena, o.slot, o.kind, o.card, o.count, o.gold, o.gems].join(
+      "-",
+    ),
+    sold:
+      !!saved &&
+      (saved.day > day || (saved.day === day && saved.slots.includes(o.slot))),
+  }));
+}
+
+export function buyOffer(p: Profile, token: string) {
+  const o = shopOffers(p).find((x) => x.token === token);
+  if (
+    !o ||
+    o.sold ||
+    p.gold < o.gold ||
+    (p.inventory?.gems ?? data.gems) < o.gems
+  )
+    return null;
+  const bag = inventory(p);
+  if (bag.shop?.day !== o.day) bag.shop = { day: o.day, slots: [] };
+  bag.shop.slots.push(o.slot);
+  p.gold -= o.gold;
+  bag.gems -= o.gems;
+  if (o.kind === "card") increment(bag.copies, o.card!, o.count);
+  else if (o.kind === "gold") rewardGold(p, o.count);
+  else if (o.kind === "gems") bag.gems += o.count;
+  else
+    return chestContents(
+      p,
+      "FreeNoUnlock",
+      o.arena,
+      Math.imul(o.day, 2654435761),
+      true,
+    ).join(" · ");
+  return o.label;
 }

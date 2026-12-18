@@ -124,7 +124,23 @@ def extract(pack):
     tasks = {ids[x["CardName"]]: [int(x["Objective1"]), int(x["RewardAmount1"])]
              for x in rows("card_masteries") if x["TaskType"] == "WinMatches" and x["IsTaskActive"] == "TRUE"
              and x["CardName"] in ids and x["RewardType1"] == "Gold"}
-    data = dict(track=track, evoPoints=evoPoints, gems=gems, tasks=tasks, unlock=unlock, rewards=rewards, upgrades=upgrades, drops=drops,
+    cycle = {}
+    for row in rows("shop_cycle"):
+        if row["Name"]:
+            group = row["Name"]
+            cycle[group] = []
+        cycle[group].append([int(row[k]) for k in "ABC" if row[k]])
+    def first(key):
+        return cycle[key][0][0]
+    free = {k:first("Cycle_Free_"+k) for k in ("Gold","Chest","Gems","Common_Stacks","Rare_Stacks")}
+    require(sum(free.values())==first("Cycle_Duration"), "Incomplete free rotation")
+    shop = dict(free=free, legendary=first("Cycle_Legendary"),
+                prices={k:first(k+"_Cost") for k in ("Common","Rare","Epic","Legendary")},
+                arenas=[{key:cycle[key][i] for key in
+                         ("Common_Stack_Size","Rare_Stack_Size","Epic_Stack_Size","Epic_Sunday_Stack_Size",
+                          "Gold_Free","Gem_Free","Free_Common_Stack_Size","Free_Rare_Stack_Size","Gold_Purchase")}
+                        for i in range(33)])
+    data = dict(shop=shop, track=track, evoPoints=evoPoints, gems=gems, tasks=tasks, unlock=unlock, rewards=rewards, upgrades=upgrades, drops=drops,
                 rolls=rolls, amounts=amounts, shardPool=pool)
     return {"src/game/apk-collection.json": json.dumps(data, sort_keys=True, ensure_ascii=False, indent=2)+"\n"}
 
