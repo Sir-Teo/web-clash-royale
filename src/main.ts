@@ -1254,7 +1254,7 @@ function wireCardSearch(
   return { input, refresh: () => filter(true) };
 }
 
-function showForms(kind: "hero" | "evolution") {
+function showForms(kind: "hero" | "evolution", backToBuilder?: () => void, notice = "") {
   const hero = kind === "hero";
   const title = hero ? "Heroes" : "Evolutions";
   const prompt = hero ? "Find a Hero or ability" : "Find an Evolution";
@@ -1297,7 +1297,8 @@ function showForms(kind: "hero" | "evolution") {
   });
   modal(title, `<section class="road-details form-picker">
     <div class="form-summary"><span>${equipped ? "Equipped · " + esc(CARD_MAP[equipped].name) : "None equipped"}</span>
-      <button class="secondary-button" id="${kind}-back">Trophy Road</button></div>
+      <button class="secondary-button" id="${kind}-back" ${backToBuilder ? "data-dismiss-back" : ""}>${backToBuilder ? "Back to deck" : "Trophy Road"}</button></div>
+    ${notice ? `<p class="road-receipt" role="status">${esc(notice)}</p>` : ""}
     <input type="search" class="name-input" id="form-search" placeholder="${prompt}" aria-label="${prompt}">
     <div class="form-filters" role="group" aria-label="Filter ${title}">${filters.map(filter =>
       `<button class="secondary-button" data-form-filter="${filter.key}" aria-pressed="${filter.key === "all"}">${filter.label}</button>`
@@ -1319,14 +1320,27 @@ function showForms(kind: "hero" | "evolution") {
     buttons.forEach(item => item.setAttribute("aria-pressed", String(item === button)));
     search.refresh();
   });
-  $(`#${kind}-back`).onclick = () => showRoad();
+  $(`#${kind}-back`).onclick = backToBuilder ?? (() => showRoad());
   for (const id of cards) {
     const trial = $(`[data-form-trial="${id}"]`);
     trial.onclick = () => showCardTrial(id, trial, hero ? "hero" : "evo", "Back to " + title);
     $(`[data-${kind}="${id}"]`).onclick = () => {
+      if (refreshProfileForDeckEdit(profile) !== "none") {
+        applyProfilePreferences();
+        refreshProfile();
+        if (equipped !== profile[kind] || other !== (hero ? profile.evolution : profile.hero)) {
+          showForms(kind, backToBuilder, "Forms changed in another tab. Review your selection.");
+          return;
+        }
+      }
       const remove = id === equipped;
-      if (hero && isHero(id)) showRoad(spend({ type: "hero", id: remove ? undefined : id }));
-      if (!hero && isEvolution(id)) showRoad(spend({ type: "evolution", id: remove ? undefined : id }));
+      let message: string;
+      if (hero && isHero(id)) message = spend({ type: "hero", id: remove ? undefined : id });
+      else if (!hero && isEvolution(id)) message = spend({ type: "evolution", id: remove ? undefined : id });
+      else return;
+      if (!backToBuilder) showRoad(message);
+      else if (profile[kind] === (remove ? undefined : id)) backToBuilder();
+      else showForms(kind, backToBuilder, message);
     };
   }
 }
@@ -4844,6 +4858,17 @@ function deckBuilderSelection() {
     disableLater: !card || editSlot >= profile.deck.length - 1,
   };
 }
+function builderFormHTML(kind: "hero" | "evolution") {
+  const id = profile[kind];
+  const label = kind === "hero" ? "Hero" : "Evolution";
+  if (!id) return `${icon(kind === "hero" ? "crown" : "layers-2")}<span><strong>${label}</strong><small>Choose</small></span>`;
+  const shards = profile.inventory?.shards[id] ?? 0;
+  const status = !profile.deck.includes(id) ? "Outside deck"
+    : kind === "hero" ? "In deck"
+    : shards < 6 ? `${shards}/6 · Practice` : "Ranked";
+  return `<img width="31" height="38" alt="" src="${import.meta.env.BASE_URL}assets/ui/cards/portrait-${kind === "hero" ? "hero" : "evo"}-${id}.webp">
+    <span><small>${label}</small><strong>${esc(CARD_MAP[id].name)}</strong><small>${status}</small></span>`;
+}
 function builderTowerHTML() {
   const id = profile.towerTroop ?? "princess";
   const level = profile.useLevels ? towerUpgradeInfo(profile.inventory ?? emptyInventory(),id).level : 11;
@@ -4873,7 +4898,9 @@ function renderDeckBuilder(opener?: HTMLElement) {
     "Build your winning eight",
     `<div class="builder-deck">${deckCards}</div>${slotDescriptions}
     <div class="builder-top"><p class="deck-composition">${deckCompositionParts(profile.deck).map(part => `<span>${part}</span>`).join('<i> · </i>')}</p><span><i class="tiny-drop"></i> ${deckAverageCostLabel(profile.deck)} average</span>
-      <button id="builder-tower" aria-haspopup="dialog" aria-description="Change the Tower Troop for all solo decks">${builderTowerHTML()}</button></div>
+      <button id="builder-tower" aria-haspopup="dialog" aria-description="Change the Tower Troop for all solo decks">${builderTowerHTML()}</button>
+      <button id="builder-hero" aria-haspopup="dialog">${builderFormHTML("hero")}</button>
+      <button id="builder-evolution" aria-haspopup="dialog">${builderFormHTML("evolution")}</button></div>
     <div class="builder-switch">
       <div class="saved-decks" role="group" aria-label="Saved battle decks">
         ${profile.decks.map((_, i) => `<button data-builder-deck="${i}" aria-label="Battle deck ${i + 1}" aria-pressed="${i === profile.activeDeck}">${i + 1}</button>`).join("")}
@@ -5055,28 +5082,37 @@ function renderDeckBuilder(opener?: HTMLElement) {
     renderCollection();
   };
   const tower = $("#builder-tower");
-  tower.onclick = () => {
-    const restore = returnToModal(tower, grid);
-    // Reuse the hydrated collection unless another tab changed the cards.
-    const cardState = () => JSON.stringify([storageAvailable, profile.hero, profile.evolution,
-      profile.useLevels, profile.inventory?.levels ?? {}]);
-    const original = cardState();
-    if (!prepareDeckEdit()) return;
-    showTowers("", undefined, () => {
-      if (refreshProfileForDeckEdit(profile) !== "none") {
-        applyProfilePreferences();
-        refreshProfile();
-      }
-      if (deckEdits.matches(profile) && cardState() === original) {
-        tower.innerHTML = builderTowerHTML();
-        restore();
-      } else {
-        if (!deckEdits.matches(profile)) editSlot = -1;
-        renderDeckBuilder();
-        $("#builder-tower").focus();
-      }
-    });
-  };
+  for (const kind of ["tower", "hero", "evolution"] as const) {
+    const button = $("#builder-" + kind);
+    button.onclick = () => {
+      const restore = returnToModal(button, grid);
+      const cardState = () => JSON.stringify([storageAvailable, profile.useLevels, profile.inventory?.levels ?? {}]);
+      const original = cardState();
+      const { hero, evolution } = profile;
+      const shards = evolution && profile.inventory?.shards[evolution];
+      if (!prepareDeckEdit()) return;
+      const back = () => {
+        if (refreshProfileForDeckEdit(profile) !== "none") {
+          applyProfilePreferences();
+          refreshProfile();
+        }
+        if (deckEdits.matches(profile) && cardState() === original) {
+          if (hero !== profile.hero || evolution !== profile.evolution ||
+              (evolution && shards !== profile.inventory?.shards[evolution])) syncBuilderForms(grid);
+          tower.innerHTML = builderTowerHTML();
+          restore();
+          // Long names can add a line even without a viewport change.
+          if (kind !== "tower") button.scrollIntoView({ block: "nearest" });
+        } else {
+          if (!deckEdits.matches(profile)) editSlot = -1;
+          renderDeckBuilder();
+          $("#builder-" + kind).focus();
+        }
+      };
+      if (kind === "tower") showTowers("", undefined, back);
+      else showForms(kind, back);
+    };
+  }
   const codes = $("#deck-codes");
   codes.onclick = () => {
     const restore = returnToModal(codes, grid);
@@ -5258,7 +5294,12 @@ function syncBuilderForms(grid: HTMLElement) {
   };
   for (const row of collectionRows.get(grid)?.values() ?? [])
     update(row.firstElementChild as HTMLElement);
-  grid.closest(".modal")?.querySelectorAll<HTMLElement>("[data-edit-slot]").forEach(update);
+  const panel = grid.closest(".modal");
+  panel?.querySelectorAll<HTMLElement>("[data-edit-slot]").forEach(update);
+  for (const kind of ["hero", "evolution"] as const) {
+    const button = panel?.querySelector("#builder-" + kind);
+    if (button) button.innerHTML = builderFormHTML(kind);
+  }
 }
 
 function chooseReplacement(id: CardId, opener: HTMLElement) {

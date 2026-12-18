@@ -369,3 +369,27 @@ test("changing the solo tower keeps the active edit, filters, scroll, and undo h
   await page.locator("#deck-done").click();
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).towerTroop, key)).toBe("duchess");
 });
+
+test("long equipped names stay readable above the footer when the deck rotates", async ({ page }) => {
+  for (const [kind,id] of [["hero","barbarian-barrel"], ["evolution","elite-barbarians"]]) {
+    await resize(page, portrait);
+    const button = page.locator("#builder-" + kind);
+    await button.click();
+    await resize(page, narrowLandscape);
+    await page.locator(`[data-${kind}="${id}"]`).click();
+    await expect(button).toBeFocused();
+    await expect.poll(() => unobscured(button)).toBe(true);
+    await expect(button).toContainText(kind === "hero" ? "Outside deck" : "0/6 · Practice");
+  }
+  for (const size of [portrait, short, narrowLandscape, landscape]) {
+    await resize(page, size);
+    const errors = await dialog(page).evaluate(panel => {
+      const bad = panel.scrollWidth > panel.clientWidth + 1 ? ["panel"] : [];
+      for (const button of panel.querySelectorAll<HTMLButtonElement>(".builder-top button")) {
+        if (button.scrollWidth > button.clientWidth + 1 || button.offsetHeight < 44) bad.push(button.id);
+      }
+      return bad;
+    });
+    expect(errors).toEqual([]);
+  }
+});

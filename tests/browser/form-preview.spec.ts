@@ -115,3 +115,55 @@ test("the form pickers keep trials, search and ranked eligibility separate from 
   await expect(page.locator('[data-form-trial="knight"]')).toBeFocused();
   await expect(page.locator(".form-summary")).toContainText("Archers");
 });
+
+test("builder form controls keep filters, active edits and both sets of portraits in sync", async ({page}) => {
+  const hero = page.locator("#builder-hero");
+  const evolution = page.locator("#builder-evolution");
+  await expect(hero).toContainText("Giant");
+  await expect(evolution).toContainText("0/6 · Practice");
+  await page.locator('[data-edit-slot="2"]').click();
+  const search = page.locator("#card-search");
+  await search.fill("knight");
+  const grid = await page.locator("#collection-grid").elementHandle();
+  await hero.click();
+  await page.locator('[data-hero="knight"]').click();
+  await expect(hero).toBeFocused();
+  await expect(hero).toContainText("Knight");
+  await expect(search).toHaveValue("knight");
+  await expect(page.locator('[data-edit-slot="2"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('[data-collection="knight"]')).toHaveAttribute("data-card-form","hero");
+  await evolution.click();
+  await expect(page.locator("#conflict-knight")).toContainText("Removes this card’s Hero");
+  await page.locator('[data-evolution="knight"]').click();
+  await expect(evolution).toBeFocused();
+  await expect(evolution).toContainText("Knight");
+  await expect(hero).toContainText("Choose");
+  await search.clear();
+  for (const [id, form] of [["giant",""],["archers",""],["knight","evo"]]) {
+    await expect(page.locator(`[data-collection="${id}"]`)).toHaveAttribute("data-card-form",form);
+    await expect(page.locator(`[data-edit-slot][data-native-card="${id}"]`)).toHaveAttribute("data-card-form",form);
+  }
+  await evolution.click();
+  await page.locator('[data-evolution="knight"]').click();
+  await expect(evolution).toContainText("Choose");
+  await hero.click();
+  await page.keyboard.press("Escape");
+  await expect(hero).toBeFocused();
+  expect(await grid!.evaluate(el => el.isConnected)).toBe(true);
+});
+
+test("a stale form picker cannot remove another tab’s newly equipped Hero", async ({page,context}) => {
+  await page.locator("#builder-hero").click();
+  const newer = await context.newPage();
+  await newer.goto("/");
+  await newer.locator('[data-nav="cards"]').click();
+  await newer.locator("#builder-hero").click();
+  await newer.locator('[data-hero="knight"]').click();
+  await expect(newer.locator("#builder-hero")).toContainText("Knight");
+  await page.bringToFront();
+  await page.locator('[data-hero="giant"]').click();
+  await expect(page.locator(".road-receipt")).toContainText("Forms changed in another tab");
+  await page.locator("#hero-back").click();
+  await expect(page.locator("#builder-hero")).toContainText("Knight");
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).hero, key)).toBe("knight");
+});
