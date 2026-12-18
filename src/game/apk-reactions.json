@@ -1,0 +1,20 @@
+{
+  "Happy Knight": {
+    "at": 2200,
+    "file": "road-2200",
+    "frames": 145,
+    "fps": 60
+  },
+  "Clap": {
+    "at": 4000,
+    "file": "road-4000",
+    "frames": 140,
+    "fps": 60
+  },
+  "Firecracker Kisses": {
+    "at": 4700,
+    "file": "road-4700",
+    "frames": 139,
+    "fps": 60
+  }
+}

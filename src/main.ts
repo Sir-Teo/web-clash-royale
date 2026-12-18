@@ -1479,6 +1479,7 @@ function startBattle(
   resetEnding();
   if (!online) network.leave();
   multiplayer = online;
+  emotes.setRewards(online ? [] : profile.inventory?.claimed ?? []);
   networkReplay = undefined;
   replayTimeline = null;
   closeModal();

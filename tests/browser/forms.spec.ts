@@ -104,3 +104,43 @@ test("collection level battles preserve the deck and expose saved levels", async
   await waitForOpening(page);
   await expect(page.locator('#hand [data-cycle^="Lv "]')).toHaveCount(4);
 });
+
+test("claimed road emotes animate offline-capable solo reactions", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "browser-royale.profile.v1",
+      JSON.stringify({
+        version: 1,
+        seenTutorial: true,
+        best: 4800,
+        trophies: 4800,
+        music: false,
+        sound: false,
+        inventory: {
+          gems: 100,
+          prestige: 0,
+          bank: 0,
+          copies: {},
+          levels: {},
+          wild: {},
+          shards: {},
+          wins: {},
+          tower: {},
+          claimed: [2200, 4000, 4700],
+        },
+      }),
+    ),
+  );
+  await page.goto("/");
+  await page.locator("#battle-button").click();
+  await waitForOpening(page);
+  await page.locator("#emote-button").click();
+  await expect(page.locator("[data-reward]")).toHaveCount(3);
+  await page.locator('[data-reward="4000"]').click();
+  const bubble = page.locator(".reward-reaction");
+  await expect(bubble).toBeVisible();
+  await expect(bubble).toHaveAttribute("aria-label", "Clap");
+  await expect(bubble).toBeHidden({ timeout: 8000 });
+});

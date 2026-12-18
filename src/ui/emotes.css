@@ -251,3 +251,30 @@
   src: url("/assets/ui/emotes/sc-ccbackbeat.ttf") format("truetype");
   font-display: swap;
 }
+
+.reward-reactions {
+  position:relative;
+  display:flex;
+  justify-content:center;
+  gap:6px;
+  margin:6px 0;
+}
+.reward-reactions button, .reward-reaction {
+  width:var(--emote-option-height,56px);
+  aspect-ratio:1;
+  background-color:#fff9e9;
+  background-repeat:no-repeat;
+  border-radius:12px;
+  border:2px solid #23233b;
+  background-origin:border-box;
+}
+.reward-reactions button {cursor:pointer}
+.reward-reactions button:disabled {filter:grayscale(1);opacity:.6}
+.reward-reaction {
+  position:absolute;
+  left:12px;
+  bottom:58px;
+  width:min(100px,26vw);
+  pointer-events:none;
+  box-shadow:0 3px 0 #16243799;
+}

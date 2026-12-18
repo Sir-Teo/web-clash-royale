@@ -59,7 +59,7 @@ process.stdout.write(await image.webp(options).toBuffer());
     return webp, *size
 
 
-def animation(data, width, height, card, still=None):
+def animation(data, width, height, card, still=None, sequence=False):
     # This split uses size-prefixed FlatBuffers and a single matrix bank.
     buf = decompress(data)
 
@@ -146,8 +146,12 @@ def animation(data, width, height, card, still=None):
 
     if still:
         key = next(key for key, (name, _, _) in records.items() if name == still)
-        return [(shape, matrix, color) for child, matrix, color in expand(key, 0)
-                for shape in shapes[child]]
+        def sample(tick):
+            return [(shape, matrix, color) for child, matrix, color in expand(key, tick)
+                    for shape in shapes[child]]
+        if sequence:
+            return records[key][1], [sample(tick) for tick in range(len(records[key][2]))]
+        return sample(0)
 
     used = set()
     for key, (name, fps, timeline) in records.items():

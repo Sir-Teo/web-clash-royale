@@ -1,3 +1,4 @@
+import rewards from "../game/apk-reactions.json" with { type: "json" };
 import { preloadNativeImages } from "./native-assets";
 import {
   EMOTES,
@@ -78,6 +79,9 @@ export class NativeEmotes {
       red: host.querySelector(".red")!,
     };
     this.menu = host.querySelector(".emote-selector")!;
+    this.rewardBubble.setAttribute("role", "img");
+    this.rewardBubble.className = "reward-reaction hidden";
+    host.append(this.rewardBubble);
     this.muteButton = host.querySelector(".emote-mute")!;
     this.reactionButtons = Array.from(
       this.menu.querySelectorAll<HTMLButtonElement>(
@@ -266,10 +270,89 @@ export class NativeEmotes {
     this.syncReactionButtons();
     if (notify) this.onMute(muted);
   }
+  private reward?: {
+    elapsed: number;
+    file: string;
+    frames: number;
+    fps: number;
+  };
+  private rewardButtons: HTMLButtonElement[] = [];
+  private readonly rewardBubble = document.createElement("div");
+
+  setRewards(claims: readonly number[]) {
+    this.menu.querySelector(".reward-reactions")?.remove();
+    this.rewardButtons = [];
+    const row = document.createElement("div");
+    row.className = "reward-reactions";
+    for (const [name, clip] of Object.entries(rewards)) {
+      if (!claims.includes(clip.at)) continue;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.reward = String(clip.at);
+      button.setAttribute("aria-label", "Send " + name);
+      button.style.backgroundImage = `url("${path}/${clip.file}.webp")`;
+      button.style.backgroundSize = `1200% ${Math.ceil(clip.frames / 12) * 100}%`;
+      button.style.backgroundPosition = `0% ${300 / (Math.ceil(clip.frames / 12) - 1)}%`;
+      button.disabled = !!this.reactionsDisabled;
+      button.onclick = () => {
+        if (
+          !this.available ||
+          this.muted ||
+          document.hidden ||
+          performance.now() < this.nextSend
+        )
+          return;
+        const now = performance.now();
+        this.nextSend = now + EMOTE_COOLDOWN * 1000;
+        this.stops.blue?.();
+        delete this.stops.blue;
+        if (now >= this.nextVoice.blue) {
+          const stop = this.onCue(clip.file, 0.65);
+          if (stop) this.stops.blue = stop;
+          this.nextVoice.blue = now + EMOTE_SOUND_COOLDOWN_MS;
+        }
+        delete this.clock.active.blue;
+        this.bubbles.blue.classList.add("hidden");
+        this.bubbleVisible.blue = false;
+        this.reward = { ...clip, elapsed: 0 };
+        this.rewardBubble.setAttribute("aria-label", name);
+        this.rewardBubble.style.backgroundImage = button.style.backgroundImage;
+        this.rewardBubble.style.backgroundSize = button.style.backgroundSize;
+        this.rewardBubble.className = "reward-reaction";
+        this.updateReward(0);
+        this.setOpen(false);
+        this.syncReactionButtons();
+        this.button.focus({ preventScroll: true });
+      };
+      this.rewardButtons.push(button);
+      row.append(button);
+    }
+    if (this.rewardButtons.length)
+      this.menu.querySelector(".emote-options")!.after(row);
+  }
+
+  private updateReward(delta: number) {
+    const clip = this.reward;
+    if (!clip) return;
+    clip.elapsed += delta;
+    const index = Math.floor(clip.elapsed * clip.fps);
+    if (index >= clip.frames) {
+      this.clearReward();
+      return;
+    }
+    const i = this.reducedValue ? 36 : index;
+    this.rewardBubble.style.backgroundPosition = `${(100 * (i % 12)) / 11}% ${(100 * Math.floor(i / 12)) / (Math.ceil(clip.frames / 12) - 1)}%`;
+  }
+  private clearReward() {
+    this.reward = undefined;
+    this.rewardBubble.classList.add("hidden");
+  }
+
   show(team: Team, kind: ReactionKind) {
     if (this.muted || document.hidden) return false;
     this.stops[team]?.();
     delete this.stops[team];
+    if (team === "blue") this.clearReward();
     this.clock.show(team, kind);
     delete this.signatures[team];
     const voice = isEmote(kind) ? this.data?.voices[kind] : null;
@@ -288,6 +371,7 @@ export class NativeEmotes {
     return true;
   }
   clear() {
+    this.clearReward();
     this.clock.reset();
     for (const team of ["blue", "red"] as const) {
       this.stops[team]?.();
@@ -323,7 +407,12 @@ export class NativeEmotes {
     }
     if (this.nextSend && performance.now() >= this.nextSend) this.nextSend = 0;
     this.syncReactionButtons();
-    if (!this.clock.hasActive && !this.bubbleVisible.blue && !this.bubbleVisible.red)
+    this.updateReward(delta);
+    if (
+      !this.clock.hasActive &&
+      !this.bubbleVisible.blue &&
+      !this.bubbleVisible.red
+    )
       return;
     this.clock.advance(delta);
     this.render();
@@ -333,6 +422,7 @@ export class NativeEmotes {
     if (disabled === this.reactionsDisabled) return;
     this.reactionsDisabled = disabled;
     for (const control of this.reactionButtons) control.disabled = disabled;
+    for (const control of this.rewardButtons) control.disabled = disabled;
   }
   private render() {
     const reduced = this.reducedValue;
