@@ -35,6 +35,12 @@ export function cloneEntityFast(e: Entity): Entity {
   // Spread uses V8 CloneObjectIC so cloned entities retain fast-property maps
   // instead of transitioning into slow dictionary mode.
   const out = { ...e };
+  if (e.heals) out.heals = e.heals.map(hit => ({ ...hit }));
+  if (e.vineHits) out.vineHits = e.vineHits.map(hit => ({ ...hit }));
+  if (e.mountAim) out.mountAim = e.mountAim.map(point => ({ ...point }));
+  if (e.chain) out.chain = { ...e.chain, visited: e.chain.visited.slice() };
+  if (e.banner) out.banner = { ...e.banner };
+  if (e.siege) out.siege = { ...e.siege };
   if (out.burrow !== undefined) out.burrow = { ...out.burrow };
   if (out.pendingAttack !== undefined) {
     const pa = { ...out.pendingAttack };
@@ -72,6 +78,12 @@ export function cloneProjectileFast(p: Projectile): Projectile {
 
 export function cloneAreaFast(a: AreaEffect): AreaEffect {
   const out = { ...a };
+  if (a.fieldContacts) {
+    out.fieldContacts = {};
+    for (const key in a.fieldContacts) out.fieldContacts[key] = { ...a.fieldContacts[key] };
+  }
+  if (a.roll) out.roll = { ...a.roll };
+  if (a.sparks) out.sparks = { ...a.sparks };
   if (out.struck !== undefined) out.struck = out.struck.slice();
   return out;
 }

@@ -3122,6 +3122,7 @@ function startBattle(
     toast("Wait for the arena graphics to recover before starting a battle.");
     return;
   }
+  if (practice?.openingSeed !== undefined) openingSeed = practice.openingSeed;
   if (!online && !lesson && !aiThink) {
     openingSeed ??= Math.floor(Math.random() * 2147483646) + 1;
     modal(
@@ -3769,8 +3770,8 @@ function beginKeyboardAim() {
   hover = { ...keyboardTarget };
 }
 function placementHint(id: CardId) {
-  if (id === "log") return "Deploy on your side";
-  if (id === "miner") return "Deploy on either half";
+  if (id === "log" || id === "royal-delivery" || id === "barbarian-barrel") return "Deploy on your side";
+  if (id === "miner" || id === "goblin-drill") return "Deploy on either half";
   return CARD_MAP[id].kind === "spell"
     ? "Target anywhere"
     : "Deploy on your side or opened territory";
@@ -3861,6 +3862,7 @@ function refreshPlacement() {
     !place.ok ? place.reason : !affordable ? `You need ${cost} elixir` : "",
     mirrorBoost(id, battle.rulesVersion),
     cost,
+    battleForm(id) === "evo",
   );
 }
 function playDropError(unaffordable = false) {
@@ -4008,6 +4010,7 @@ function bindNewDeal(practice: PracticeOpponent, backLabel: string) {
 
 function showBattlePause() {
   const rewind = intro.clock.blocking ? null : practiceRewind;
+  const fixedOpening = practiceMatch?.openingSeed !== undefined;
   // All pause subviews share the same resume behavior when closed.
   modalPausedBattle = true;
   modal(
@@ -4020,9 +4023,9 @@ function showBattlePause() {
           <div class="pause-options">
             ${practiceSpeedHTML(true)}
             <label class="practice-choice" for="practice-opening">Opening shuffle
-              <span><select id="practice-opening" aria-describedby="practice-restart-note">
-                <option value="repeat" ${repeatPracticeOpening ? "selected" : ""}>Repeat opening shuffle</option>
-                <option value="fresh" ${repeatPracticeOpening ? "" : "selected"}>Fresh opening shuffle</option>
+              <span><select id="practice-opening" ${fixedOpening ? "disabled" : ""} aria-describedby="practice-restart-note">
+                <option value="repeat" ${fixedOpening || repeatPracticeOpening ? "selected" : ""}>Repeat opening shuffle</option>
+                <option value="fresh" ${fixedOpening || repeatPracticeOpening ? "" : "selected"}>Fresh opening shuffle</option>
               </select>${icon("chevron-down")}</span>
             </label>
           </div>
@@ -4031,7 +4034,7 @@ function showBattlePause() {
             ${practiceMatch.format ? newDealButton() : ""}
             <button class="secondary-button" id="change-paused-practice" aria-describedby="practice-restart-note">${icon("target")} Change practice matchup</button>
           </div>
-          <p class="room-note" id="practice-restart-note">${practiceMatch.format ? "Restart keeps these decks. Starting a new battle discards this attempt." : "Restart or change decks. This attempt won’t be saved."}</p>` : ""}
+          <p class="room-note" id="practice-restart-note">${fixedOpening ? "Daily practice keeps the same opening shuffle. Restarting discards this attempt." : practiceMatch.format ? "Restart keeps these decks. Starting a new battle discards this attempt." : "Restart or change decks. This attempt won’t be saved."}</p>` : ""}
         <div class="pause-pair">
           <button class="secondary-button" id="pause-help">${icon("scroll-text")} How to play</button>
           <button class="secondary-button" id="inspect-battle-deck">${icon("layers-2")} Inspect battle deck</button>
@@ -8719,8 +8722,11 @@ try {
     updateCombatAudio();
   };
 } catch (error) {
-  $("#arena-canvas").innerHTML =
-    `<div class="webgl-error">${icon("monitor-x")}<h2>We need a little graphics power.</h2><p>Enable hardware acceleration or open this game in a browser with WebGL support.</p></div>`;
+  $("#app").innerHTML =
+    `<div id="startup" class="webgl-error" role="alert">${icon("monitor-x")}<h2>We need a little graphics power.</h2><p>Enable hardware acceleration or open this game in a browser with WebGL support.</p><button type="button">Try again</button></div>`;
+  const retry = $("#startup button");
+  retry.onclick = () => location.reload();
+  retry.focus();
   throw error;
 }
 arena.renderer.domElement.addEventListener("blur", () => {
@@ -9754,6 +9760,7 @@ Object.defineProperty(window, "__arena", {
         renderPixelRatio: arena.renderer.getPixelRatio(),
         renderTargetFps: arena.targetFps,
         loadedEffects: arena.loadedEffects,
+        effectWarmups: arena.effectWarmupCount,
         projectileArtwork: arena.projectileState,
         infernoBeams: arena.infernoBeamState,
         minerTrails: arena.minerTrailState,

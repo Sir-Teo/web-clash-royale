@@ -8,7 +8,7 @@ const ALIASES = ${JSON.stringify(aliases)};
 const keyFor = (path, hash) => hash ? path + '?v=' + hash : path;
 const group = (path, hash) => hash + ':' + path.slice(path.lastIndexOf('.'));
 
-async function matchesLegacy(response, hash) {
+async function matchesRelease(response, hash) {
   const bytes = new Uint8Array(await crypto.subtle.digest(
     'SHA-256', await response.clone().arrayBuffer()));
   return Array.from(bytes.slice(0, 6), (byte) =>
@@ -68,11 +68,14 @@ async function precache() {
         const previous = older[i];
         const index = indexes[i];
         const sameContent = index.versioned.get(id);
-        if (sameContent) saved = await previous.match(sameContent);
+        if (sameContent) {
+          const candidate = await previous.match(sameContent);
+          if (candidate && await matchesRelease(candidate, hash)) saved = candidate;
+        }
         if (saved) break;
         for (const previousRequest of index.legacy.get(path) ?? []) {
           const candidate = await previous.match(previousRequest);
-          if (candidate && await matchesLegacy(candidate, hash)) {
+          if (candidate && await matchesRelease(candidate, hash)) {
             saved = candidate;
             break;
           }
@@ -84,12 +87,12 @@ async function precache() {
       // the decoded bytes with this release before assigning a versioned key.
       if (!saved && hash && !older.length) {
         const local = await fetch(path, {cache:'force-cache'});
-        if (local.ok && await matchesLegacy(local, hash)) saved = local;
+        if (local.ok && await matchesRelease(local, hash)) saved = local;
       }
       if (!saved) {
         saved = await fetch(key);
         if (!saved.ok) throw new Error('Offline asset ' + path + ': ' + saved.status);
-        if (hash && !(await matchesLegacy(saved, hash)))
+        if (hash && !(await matchesRelease(saved, hash)))
           throw new Error('Release changed while installing ' + path);
       }
       await cache.put(key, saved);
@@ -144,7 +147,10 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(caches.open(CACHE).then(async (cache) => {
     const saved = await cache.match(key, { ignoreVary: true });
     if (saved) return saved;
-    const response = await fetch(event.request);
+    // A partial eviction must never mix a new release into the active one.
+    const response = await fetch(key, { cache: 'reload' });
+    if (response.ok && hash && !(await matchesRelease(response, hash)))
+      return new Response('Offline release unavailable', { status: 503 });
     if (response.ok) await cache.put(key, response.clone());
     return response;
   }));

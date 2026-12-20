@@ -5,7 +5,7 @@ import { STARTER_DECK } from "../src/game/cards";
 import { Battle, STEP } from "../src/game/engine";
 import type { Team } from "../src/game/engine";
 import type { ServerMessage } from "../src/network/protocol";
-import { perspective, snapshot } from "../src/network/perspective";
+import { applySnapshot, perspective, snapshot } from "../src/network/perspective";
 import {
   battleEventCursor,
   workerEventCursor,
@@ -256,6 +256,53 @@ describe("manual peer signaling and bounded data packets", () => {
       matchId: mode, events: previous.state.events, state: previous.state,
     }, packet);
     expect(restored.state.players).toEqual(next.state.players);
+  });
+  it("includes ability state and its removal in wire deltas", () => {
+    const b = new Battle({ ai: false, seed: 42 });
+    const actor = b["spawn"]("archer-queen", "red", 4, 10, false, 0);
+    const read = () => ({
+      type: "state" as const, matchId: "abilities", countdownMs: 0,
+      state: structuredClone(snapshot(b)),
+    });
+    let previous = read();
+    expect(b.activateAbility("red", "archer-queen").ok).toBe(true);
+    for (const active of [true, false]) {
+      if (active) {
+        actor.invisibleUntil = 4;
+        actor.invincibleUntil = 2;
+      } else {
+        delete actor.invisibleUntil;
+        delete actor.invincibleUntil;
+        delete actor.abilityUses;
+        delete actor.abilityReady;
+      }
+      b.tick += 2;
+      const next = read();
+      const packet = JSON.parse(JSON.stringify(packPeerState(next, battleEventCursor(previous, true), true)));
+      expect(packet.delta).toBeDefined();
+      const restored = unpackPeerState(packet.message, packet.eventWindow, {
+        matchId: next.matchId, events: previous.state.events, state: previous.state,
+      }, packet);
+      expect(restored.state.entities).toEqual(next.state.entities);
+      previous = next;
+    }
+  });
+  it("rotates Void targets and agrees on the center lane after a tower falls", () => {
+    const b = new Battle({ ai: false });
+    const guest = new Battle({ ai: false });
+    b.entities.find(e => e.kind === "tower" && e.team === "blue" && e.lane === "right")!.hp = 0;
+    const state = snapshot(b);
+    state.events = [{ id: 1, team: "red", x: 3.5, y: 6.5, type: "hit", time: 0,
+      voidPulse: { targets: [{ x: 4, y: 7 }], last: false, exitDelay: 0 } }];
+    expect(perspective(state, "red").events[0]).toMatchObject({
+      x: 14.5, y: 25.5, voidPulse: { targets: [{ x: 14, y: 25 }] },
+    });
+    applySnapshot(guest, state, "red");
+    for (const x of [8.5, 9, 9.5]) {
+      const allowed = b.canPlace("red", "knight", x, 19).ok;
+      expect(allowed).toBe(x >= 9);
+      expect(guest.canPlace("blue", "knight", 18 - x, 13).ok).toBe(allowed);
+    }
   });
   it("round-trips the Barrel Goblin attack profile through changes and removal", () => {
     const b = new Battle({ seed: 7, ai: false });

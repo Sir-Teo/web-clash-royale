@@ -210,10 +210,30 @@ it("fires a rocket before spawning the five Firecracker fragments",()=>{
   actor.cooldown=10;
   b["releaseAttack"](actor,v,actor.damage);
   expect(b.projectiles.filter(p=>p.burst)).toHaveLength(1);
+  const rocket = b.projectiles.find(p => p.burst)!;
+  expect(b["audioProjectiles"].has(rocket.id)).toBe(true);
   expect(v.hp).toBe(v.maxHp);
   for(let i=0;i<30 && !b.areas.length;i++) b.step();
   expect(b.projectiles.filter(p=>p.pellet)).toHaveLength(5);
+  expect(b["audioProjectiles"].has(rocket.id)).toBe(false);
   expect(b.areas.some(a=>a.sparks && a.radius===2.5)).toBe(true);
+});
+
+it("uses Mirror's level for the central and fragment Firecracker sparks", () => {
+  const b = new Battle({ ai: false, seed: 17, evolution: "firecracker",
+    deck: ["firecracker", "mirror", "knight", "skeletons", "goblins", "bats", "arrows", "archers"],
+    levels: { firecracker: 1, mirror: 16, knight: 1, skeletons: 1, goblins: 1, bats: 1, arrows: 1, archers: 1 },
+  });
+  const actor = b["spawn"]("firecracker", "blue", 4, 22, false, 0, { boosted: true });
+  actor.evolved = true;
+  actor.cooldown = 10;
+  const v = enemy(b, actor, 4);
+  b["releaseAttack"](actor, v, actor.damage);
+  step(b, 60);
+  const sparks = b.areas.filter(a => a.sparks);
+  expect(sparks.length).toBeGreaterThan(1);
+  // Base 5 at the copied level (17) uses 450% power.
+  expect(new Set(sparks.map(a => a.sparks!.damage))).toEqual(new Set([22]));
 });
 
 it("sweeps up a second troop beyond the original Snowball landing area",()=>{

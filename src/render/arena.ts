@@ -248,6 +248,12 @@ export class Arena {
   private waterWaves: T.InstancedMesh | null = null;
   private grassMesh: T.InstancedMesh | null = null;
   private prewarmMaterials: T.Material[] = [];
+  private effectWarmups: T.Material[] = [];
+  private releaseEffectWarmups() {
+    for (const material of this.effectWarmups) material.dispose();
+    this.effectWarmups.length = 0;
+    this.warmedEffectShaders = false;
+  }
   private waveUniforms = {
     uWaveShift: { value: 0 },
     uWaveTime: { value: 0 },
@@ -276,6 +282,7 @@ export class Arena {
     reason: string;
     boosted: boolean;
     cost: number | null;
+    evolved: boolean;
   } | null = null;
   private lastEvent = 0;
   private battle: Battle | null = null;
@@ -499,11 +506,11 @@ export class Arena {
     if (id === "heal" || id === "furnace" || id === "hero-balloon-drop") this.upgradeProjectileArt(id);
     const placement = this.placement;
     if (!placement?.point || !this.deployment.object.visible) return;
-    const { card, point, valid, reason, boosted, cost } = placement;
-    if (id !== card && card !== "goblin-gang" &&
+    const { card, point, valid, reason, boosted, cost, evolved } = placement;
+    if (id !== card && !["goblin-gang", "rascals", "goblinstein", "spirit-empress", "skeleton-army"].includes(card) &&
         id !== troopSpriteId(card, true) && id !== troopSpriteId(card)) return;
     this.deployment.clear();
-    this.showPlacement(card, point, valid, reason, boosted, cost);
+    this.showPlacement(card, point, valid, reason, boosted, cost, evolved);
   };
   private trimInactiveArt() {
     // Limit spare base-level RGBA textures between matches. Never release
@@ -512,9 +519,9 @@ export class Arena {
     const budget = this.streamLobby ? 0 : (this.quality.mobile ? 16 : 32) * 1024 * 1024;
     this.sprites.trimInactive(this.art.sprites, budget * 0.75);
     trimInactiveArt(this.buildings.assets, this.art.buildings, budget * 0.25);
-    if (this.streamLobby && !this.loadingEffects && this.effects.asset) {
+    if (this.streamLobby && !this.loadingEffects) {
       this.effects.release();
-      this.warmedEffectShaders = false;
+      this.releaseEffectWarmups();
     }
   }
   private loadMatchArt() {
@@ -665,7 +672,7 @@ export class Arena {
         this.prewarmMaterials[i].dispose();
       this.prewarmMaterials.length = 0;
       this.warmedCoreShaders = false;
-      this.warmedEffectShaders = false;
+      this.releaseEffectWarmups();
     }
     const needCore = !this.warmedCoreShaders && this.sprites.assets.size > 0;
     const needEffects =
@@ -740,7 +747,7 @@ export class Arena {
           const instParticle = new T.InstancedMesh(geo, pMat, 1);
           warmupScene.add(instParticle);
           tempDisposables.push(instParticle);
-          this.prewarmMaterials.push(pMat);
+          this.effectWarmups.push(pMat);
         }
         this.warmedEffectShaders = true;
       }
@@ -1510,6 +1517,7 @@ export class Arena {
   get effectTime() {
     return this.destruction.time;
   }
+  get effectWarmupCount() { return this.effectWarmups.length; }
   get loadedEffects() {
     return Object.keys(this.effects.asset?.data.clips ?? {}).length;
   }
@@ -1793,11 +1801,12 @@ export class Arena {
     reason = "",
     boosted = false,
     cost: number | null = null,
+    evolved = false,
   ) {
     // The HUD repeatedly hides an already absent preview while paused or idle.
     if (!id && !this.placement) return;
     this.requestFrame();
-    this.placement = id ? { card: id, point, valid, reason, boosted, cost } : null;
+    this.placement = id ? { card: id, point, valid, reason, boosted, cost, evolved } : null;
     this.block.visible = !!id;
     this.riverBlock.visible = placementTerritory(id, true).river;
     this.cursor.visible = !!id && !!point;
@@ -1833,7 +1842,7 @@ export class Arena {
     );
     const yBounds = this.battle?.nativeGroundDeployment
       ? deploymentYBounds(id, this.battle.entities, "blue", point.x, this.battle.nativeArmyViewMirrored, previewVersion) : undefined;
-    if (card.kind !== "spell") this.deployment.show(id, point, valid, previewVersion, this.battle?.nativeArmyViewMirrored, yBounds);
+    if (card.kind !== "spell") this.deployment.show(id, point, valid, previewVersion, this.battle?.nativeArmyViewMirrored, yBounds, cost, evolved);
     else this.deployment.object.visible = false;
     this.placementFeedback.classList.toggle("invalid", !valid);
     // Use the quoted hand cost, including Mirror and variable-cost cards.
@@ -3359,6 +3368,7 @@ export class Arena {
     for (let i = 0; i < this.prewarmMaterials.length; i++)
       this.prewarmMaterials[i].dispose();
     this.prewarmMaterials.length = 0;
+    this.releaseEffectWarmups();
     for (let i = 0; i < this.sceneryMaterials.length; i++)
       this.sceneryMaterials[i].dispose();
     this.sceneryMaterials.length = 0;

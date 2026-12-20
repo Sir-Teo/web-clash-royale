@@ -61,7 +61,12 @@ export class MasteryTally {
   private ragedUntil = new Map<number, number>();
   private healed = new Map<number, number>();
   private frozen = new Map<number, number>();
+  private enemyTroops = new Set<number>();
   private deployments = 0;
+  observeSpawn(entity: Entity) {
+    // Remember the source kind even after a ranged troop dies.
+    if (entity.team === "red" && entity.kind === "troop") this.enemyTroops.add(entity.id);
+  }
   constructor(private readonly deck: readonly CardId[]) {}
   add(id: string, kind: string, amount = 1, group?: number) {
     if (!(amount > 0)) return;
@@ -139,14 +144,15 @@ export class MasteryTally {
     const id =
       typeof source === "string"
         ? source
-        : (owner?.id ??
+        : (owner?.id ?? (shot?.mirrorBoost ? "mirror" : undefined) ??
           actor?.card ??
           (shot?.style === "rage-bottle" ? "rage" : (shot?.style ?? "")));
     const tower = v.kind === "tower",
       unit = v.kind === "troop";
     if (v.team === "blue") {
       const target = this.sources.get(v.id)?.id ?? v.card;
-      this.add(target, "ReceiveHits");
+      if (actor?.kind === "troop" || (shot && this.enemyTroops.has(shot.source)))
+        this.add(target, "ReceiveHits");
       this.add(target, "ReceiveDamageIncludingOverkill", damage);
       if (
         actor?.kind === "tower" ||
@@ -189,7 +195,6 @@ export class MasteryTally {
             "zappies",
             "electro-wizard",
             "electro-spirit",
-            "vines",
           ].includes(id)
         ) {
           this.add(id, "DebuffUnits");

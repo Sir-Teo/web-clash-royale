@@ -60,7 +60,7 @@ On a long jump, the clock and slider show your destination while the arena holds
 
 ## Controls & shortcuts
 
-- **Battle**: click/tap/drag with primary pointer to deploy; `1`–`4` select hand cards; `Arrow` / `WASD` aim keyboard placement; `Enter` / `Space` deploy; `Escape` cancels or pauses.
+- **Battle** — Click, tap or drag to deploy. Use `1`–`4` to select a card, arrow keys to aim, `Shift` to move farther and `Enter` to deploy. Press `Escape` to cancel or pause.
 - **Card draws** — Mirror and Elixir Collector start in the queue. A replacement takes 1 second at 1×, 0.5 seconds at 2× and 11 simulation ticks at 3×. Other hand slots stay available.
 - **Battle pace** — Classic and Training start with 6 elixir. Regeneration doubles after two minutes and triples for the final minute of overtime. Fixed 2×, 3× and 7× modes start empty. Ramp Up starts with 3 elixir and increases the rate by 1× each minute, up to 5×. A tie after three minutes adds two minutes of sudden death.
 - **Replays**: `Space` pause/resume/restart; `Left` / `Right` skip 10 s (`Shift` for 1 s); `,` / `.` step one simulation frame; `[` / `]` jump between recorded card plays; `Home` / `End` jump to bounds; `-` / `+` change speed; `1`–`4` inspect hand cards.

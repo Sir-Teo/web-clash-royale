@@ -83,6 +83,7 @@ test("streams a fresh lobby, starts a match and releases unused art", async ({
   await page.locator("#replay-exit").click();
   await expect.poll(async () => (await state(page)).loadedAnimations).toBe(1);
   await expect.poll(async () => (await state(page)).loadedEffects).toBe(0);
+  expect((await state(page)).effectWarmups).toBe(0);
   expect((await state(page)).atlasBytes).toBe(sample.atlasBytes);
   expect(errors).toEqual([]);
 });

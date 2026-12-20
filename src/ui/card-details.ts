@@ -119,6 +119,33 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
     "crosshair",
   );
   const radius = stat("Radius", tiles(c.radius ?? 0), "scan");
+  if (id === "rascals" || id === "goblinstein" || id === "spirit-empress") {
+    const members: [string, Card][] = id === "rascals"
+      ? [["Boy", c], ["Girl", cards["rascal-girl"]]]
+      : id === "goblinstein"
+        ? [["Monster", c], ["Doctor", cards["goblinstein-doctor"]]]
+        : [["Ground (3 elixir)", cards["merge-maiden-normal"]], ["Flying (6 elixir)", c]];
+    return {
+      stats: [
+        id === "spirit-empress" ? stat("Elixir", "3 / 6", "droplet") : cost,
+        ...(id === "spirit-empress" ? [] : [stat("Move speed", speed(c.speed), "timer")]),
+        stat("Deploy time", seconds(deploymentTime(id, version)), "timer"),
+        stat("Count", c.count, "users"),
+        ...members.flatMap(([name, body]) => [
+          stat(name + " hitpoints", body.hp, "heart"),
+          stat(name + " damage", body.damage, "swords"),
+          stat(name + " hit interval", seconds(body.interval), "timer"),
+          stat(name + " range", tiles(body.range), "scan"),
+          ...(id === "spirit-empress" ? [stat(name + " move speed", speed(body.speed), "timer")] : []),
+          ...attackStats(body, version, name),
+          stat(name + " targets", body.buildingsOnly ? "Buildings" : body.hitsAir ? "Air & ground" : "Ground", "crosshair"),
+        ]),
+      ],
+      note: id === "rascals" ? "One boy and two girls. Each girl has the listed stats."
+        : id === "goblinstein" ? "The Monster and Doctor deploy together."
+        : "Deploys on the ground below 6 elixir. At 6 or more, deploys in the air.",
+    };
+  }
   if (id === "elixir-collector") {
     const economy = collectorProfile(version);
     return {
@@ -520,7 +547,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
     };
   }
   const shield = cardShieldHitpoints(id, version);
-  const charge = chargeRange(id, version);
+  const charge = id === "royal-recruits" ? Infinity : chargeRange(id, version);
   const jumps = version >= RIVER_JUMP_RULES && canJumpRiver(id, version);
   const dash = id === "bandit" ? dashProfile(version) : undefined;
   const inferno = id === "inferno-tower" || id === "inferno-dragon" ? id : undefined;

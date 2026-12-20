@@ -83,7 +83,7 @@ for (const {blue, evolution, hero} of variants)
           }
         if (tick % 15 === 0)
           for (const entity of battle.entities)
-            if (!Number.isFinite(entity.x + entity.y + entity.hp))
+            if (!Number.isFinite(entity.x + entity.y + entity.hp + (entity.inferno?.elapsed ?? 0) + (entity.inferno?.hitTimer ?? 0)))
               throw new Error(
                 "Non-finite position or HP for " + entity.card + " at " + tick,
               );

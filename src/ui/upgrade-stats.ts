@@ -1,4 +1,4 @@
-import { REROLL_RULES, WARP_RULES, CADET_RULES, CUBE_RULES, HURL_RULES, SURGE_RULES, WHIRLWIND_RULES, STORM_RULES, ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
+import { CARD_EFFECT_RULES, REROLL_RULES, WARP_RULES, CADET_RULES, CUBE_RULES, HURL_RULES, SURGE_RULES, WHIRLWIND_RULES, STORM_RULES, ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
 import { drillStats } from "../game/champions";
 import { copyLevel } from "../game/mirror";
 import { levelAmount } from "../game/battle-levels";
@@ -58,7 +58,7 @@ export function heroDetails(id: Hero, version: number = CURRENT_RULES) {
     "ice-wizard": ["Snowman lifetime", stats.snowman.LifeTime],
     giant: ["Stun", stats.stun.SpawnTime],
     bowler: ["Siege", stats.siege.SpawnTime],
-    berserker: ["Invulnerability", stats.rage.SpawnTime],
+    berserker: [version >= CARD_EFFECT_RULES ? "Cannot fall below 1 HP" : "Invulnerability", stats.rage.SpawnTime],
     wizard: ["Flight", stats.flight.SpawnTime],
   };
   const clock = clocks[id];
@@ -148,6 +148,9 @@ export function collectionStats(id: CardId, level: number, hero: boolean): Value
   } else if (id === "goblinstein") {
     body(id, "Monster · ");
     body("goblinstein-doctor", "Doctor · ");
+  } else if (id === "spirit-empress") {
+    body("merge-maiden-normal", "Ground · ");
+    body(id, "Flying · ");
   } else if (id === "goblin-barrel") body("goblins", "Goblin · ");
   else if (id === "barbarian-barrel") body("barbarians", "Barbarian · ");
   else if (id === "graveyard") body("skeletons", "Skeleton · ");

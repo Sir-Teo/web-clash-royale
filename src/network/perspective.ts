@@ -45,6 +45,7 @@ function rotateEvent(e: BattleEvent): BattleEvent {
     x: rx,
     y: ry,
     team: rteam,
+    ...(e.voidPulse && { voidPulse: { ...e.voidPulse, targets: e.voidPulse.targets.map(rotatePoint) } }),
     origin: e.origin ? rotatePoint(e.origin) : undefined,
   };
   eventCacheSrc[slot] = e;
@@ -291,6 +292,10 @@ export function perspective(s: BattleSnapshot, team: Team): BattleSnapshot {
         rotated.nativeDistantMirrored = true;
       }
     }
+    if (e.returnX !== undefined) rotated.returnX = 18 - e.returnX;
+    if (e.returnY !== undefined) rotated.returnY = 32 - e.returnY;
+    if (e.mountAim) rotated.mountAim = e.mountAim.map(rotatePoint);
+    if (e.cubeAim) rotated.cubeAim = rotatePoint(e.cubeAim);
     const pa = e.pendingAttack;
     if (pa && (pa.lastPoint || pa.recovery)) {
       const nextPa = { ...pa };

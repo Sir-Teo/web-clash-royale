@@ -1,13 +1,13 @@
 import * as T from "three";
-import { CURRENT_RULES } from "../game/match-pacing";
+import { CARD_EFFECT_RULES, CURRENT_RULES } from "../game/match-pacing";
 import { cardsForRules } from "../game/cards";
 import type { CardId } from "../game/cards";
 import { entityVisualHeight } from "../game/battle-core";
 import type { Point } from "../game/engine";
-import { deployedBody, deploymentPositions, goblinGangCharacter } from "../game/deployment";
+import { deploymentBody, deploymentPositions } from "../game/deployment";
 import type { DeploymentYBounds } from "../game/placement-bounds";
 import { troopModel } from "./models";
-import { SpriteLibrary } from "./sprites";
+import { evolutionSprite, SpriteLibrary } from "./sprites";
 import type { AnimatedSprite, SpriteState } from "./sprites";
 
 export class DeploymentPreview {
@@ -21,6 +21,8 @@ export class DeploymentPreview {
     low?: number;
     high?: number;
     valid: boolean;
+    first: CardId;
+    general: boolean;
   };
   private units: {
     object: T.Group;
@@ -42,11 +44,13 @@ export class DeploymentPreview {
   get count() {
     return this.units.length;
   }
-  show(id: CardId, point: Point, valid: boolean, rulesVersion = CURRENT_RULES, armyViewMirrored?: true, yBounds?: DeploymentYBounds) {
+  show(id: CardId, point: Point, valid: boolean, rulesVersion = CURRENT_RULES, armyViewMirrored?: true, yBounds?: DeploymentYBounds, cost?: number | null, evolved = false) {
     // Aim can stay fixed while the match advances. Keep the animation running
     // but only reposition bodies when the formation or its legal bounds move.
     const last = this.layout;
-    if (last && this.card === id && this.version === rulesVersion &&
+    const first = deploymentBody(id, 0, rulesVersion, cost);
+    const general = evolved && id === "skeleton-army" && rulesVersion >= CARD_EFFECT_RULES;
+    if (last && last.first === first && last.general === general && this.card === id && this.version === rulesVersion &&
         last.x === point.x && last.y === point.y && last.mirrored === armyViewMirrored &&
         last.low === yBounds?.[0] && last.high === yBounds?.[1]) {
       this.object.visible = true;
@@ -57,19 +61,21 @@ export class DeploymentPreview {
       return;
     }
     const points = deploymentPositions(id, point, "blue", undefined, rulesVersion, armyViewMirrored, yBounds);
+    if (general) points.unshift({ x: point.x, y: Math.min(31.2, point.y + 1) });
     const cards = cardsForRules(rulesVersion);
-    if (this.card !== id || this.version !== rulesVersion || this.units.length !== points.length) {
+    if (last?.first !== first || last.general !== general || this.card !== id || this.version !== rulesVersion || this.units.length !== points.length) {
       this.clear();
       this.card = id;
       this.version = rulesVersion;
       const card = cards[id],
         materialCopies = new Map<T.Material, T.Material>();
       for (let i = 0; i < points.length; i++) {
-        const body = id === "goblin-gang" ? goblinGangCharacter(i, rulesVersion) : deployedBody(id, rulesVersion);
+        const body = deploymentBody(id, i, rulesVersion, cost);
         let object: T.Group, sprite: AnimatedSprite | undefined;
         if (card.kind === "building") object = this.building(id);
         else {
-          sprite = this.library.make(body, true) ?? undefined;
+          const leader = general && i === 0 ? evolutionSprite(id, 1) : undefined;
+          sprite = (leader && this.library.make(leader)) || this.library.make(body, true) || undefined;
           object = sprite ? new T.Group() : troopModel(body, "blue").group;
           if (sprite) object.add(sprite.mesh);
           else object.rotation.y = Math.PI;
@@ -118,16 +124,17 @@ export class DeploymentPreview {
       }
     }
     this.object.visible = true;
-    const height = entityVisualHeight({ card: id, air: !!cards[id].air }, rulesVersion);
     for (let i = 0; i < points.length; i++) {
       const unit = this.units[i], { x, y } = points[i];
+      const body = unit.state.card as CardId;
+      const height = entityVisualHeight({ card: body, air: !!cards[body].air }, rulesVersion);
       unit.object.position.set(x - 9, height, y - 16);
       unit.state.x = x;
       unit.state.y = y;
     }
     if (!this.layout || this.layout.valid !== valid) this.tint(valid);
     this.layout = {
-      x: point.x, y: point.y, mirrored: armyViewMirrored,
+      first, general, x: point.x, y: point.y, mirrored: armyViewMirrored,
       low: yBounds?.[0], high: yBounds?.[1], valid,
     };
   }

@@ -74,7 +74,9 @@ export class EffectLibrary {
       const [data, extra]: [SpriteData, SpellClips | null] = await Promise.all([
         read("effects"), read("apk-spells").catch(()=>null),
       ]);
+      const projectileStart = data.textures.length;
       addProjectileArt(data);
+      const projectileEnd = data.textures.length;
       if (extra) addSpellClips(data,extra);
       if (this.disposed) return;
       const textures: T.Texture[] = [];
@@ -82,7 +84,20 @@ export class EffectLibrary {
         data.textures,
         Number.isFinite(this.textureLimit) ? 2 : Infinity,
         async (t, index) => {
-          if (!this.disposed) textures[index] = await this.atlases.load(t.file);
+          if (this.disposed) return;
+          try {
+            textures[index] = await this.atlases.load(t.file).catch(() => this.atlases.load(t.file));
+          } catch (error) {
+            if (this.disposed) return;
+            // Preserve sheet offsets. Missing standalone projectiles use fallback art.
+            if (index >= projectileStart && index < projectileEnd)
+              delete data.clips[t.file.replace(/\.png$/, "")];
+            const empty = new T.DataTexture(new Uint8Array(4), 1, 1);
+            empty.needsUpdate = true;
+            this.atlases.textures.add(empty);
+            textures[index] = empty;
+            console.warn("Missing effect sheet", t.file, error);
+          }
         },
       );
       if (this.disposed) return;
@@ -107,8 +122,9 @@ export class EffectLibrary {
   }
   frame(sprite: EffectSprite, index: number) {
     const a = sprite.source ?? this.asset;
-    if (!a) return;
-    const frames = a.data.clips[sprite.name].frames;
+    // Keep the previous frame if a clock is invalid or a clip was dropped on reload.
+    const frames = a?.data.clips[sprite.name]?.frames;
+    if (!a || !frames?.length || !Number.isFinite(index)) return;
     const frame =
       frames[Math.max(0, Math.min(frames.length - 1, Math.floor(index)))];
     if (frame !== sprite.frame) {

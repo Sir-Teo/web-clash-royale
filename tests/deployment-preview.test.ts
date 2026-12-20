@@ -38,3 +38,25 @@ it("keeps a stationary preview positioned while refreshing validity, terrain and
   expect(preview.object.children[0]).not.toBe(body);
   preview.clear();
 });
+
+it("selects each deployed body and updates a stationary preview when elixir changes", () => {
+  const make = vi.fn(() => ({ mesh: new Group() }));
+  const preview = new DeploymentPreview({ make } as unknown as SpriteLibrary, () => new Group());
+  const point = { x: 4, y: 22 };
+  const bodies = () => preview["units"].map(u => u.state.card);
+  preview.show("rascals", point, true);
+  expect(bodies()).toEqual(["rascals", "rascal-girl", "rascal-girl"]);
+  preview.show("goblinstein", point, true);
+  expect(bodies()).toEqual(["goblinstein", "goblinstein-doctor"]);
+  preview.show("spirit-empress", point, true, CURRENT_RULES, undefined, undefined, 3);
+  expect(bodies()).toEqual(["merge-maiden-normal"]);
+  const ground = preview.object.children[0].position.y;
+  preview.show("spirit-empress", point, true, CURRENT_RULES, undefined, undefined, 6);
+  expect(bodies()).toEqual(["spirit-empress"]);
+  expect(preview.object.children[0].position.y).toBeGreaterThan(ground);
+  preview.show("skeleton-army", point, true);
+  const standard = preview.count;
+  preview.show("skeleton-army", point, true, CURRENT_RULES, undefined, undefined, 3, true);
+  expect(preview.count).toBe(standard + 1);
+  preview.clear();
+});

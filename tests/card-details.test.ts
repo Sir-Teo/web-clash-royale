@@ -92,7 +92,7 @@ describe("current card detail stats", () => {
       expect(units.length, card.id).toBe(card.count);
       const details = rows(card.id);
       for (const unit of units) {
-        const label = card.id !== "goblin-gang" ? "Move speed"
+        const label = card.id === "spirit-empress" ? "Flying (6 elixir) move speed" : card.id !== "goblin-gang" ? "Move speed"
           : unit.card === "goblins" ? "Goblin move speed" : "Spear Goblin move speed";
         expect(parseFloat(details[label]), card.id).toBeCloseTo(unit.speed, 2);
         expect(parseFloat(details["Deploy time"]), card.id).toBeCloseTo(unit.deploy, 2);
@@ -121,12 +121,12 @@ describe("current card detail stats", () => {
           (row) => row.value && !/NaN|undefined|Infinity/.test(row.value),
         ),
       ).toBe(true);
-      expect(rows(c.id).Elixir).toBe(c.id === "mirror" ? "Previous card + 1" : String(c.cost));
+      expect(rows(c.id).Elixir).toBe(c.id === "mirror" ? "Previous card + 1" : c.id === "spirit-empress" ? "3 / 6" : String(c.cost));
       expect(rows(c.id)).not.toHaveProperty("Area damage");
     }
   });
   it("identifies swarm health and damage as per troop rather than a combined pool", () => {
-    for (const c of CARDS.filter((c) => c.kind === "troop" && c.count > 1 && c.id !== "goblin-gang")) {
+    for (const c of CARDS.filter((c) => c.kind === "troop" && c.count > 1 && !["goblin-gang", "rascals", "goblinstein"].includes(c.id))) {
       expect(numeric(rows(c.id)["Hitpoints per troop"])).toBe(c.hp);
       expect(numeric(rows(c.id)["Damage per troop"])).toBe(c.damage);
       expect(rows(c.id).Count).toBe(String(c.count));
@@ -137,6 +137,28 @@ describe("current card detail stats", () => {
       "Hit interval": "1.2 s",
       Count: "6",
     });
+  });
+  it("reports stats separately for every mixed deployment and Empress form", () => {
+    for (const [id, elixir, labels] of [
+      ["rascals", 5, ["Boy", "Girl", "Girl"]],
+      ["goblinstein", 5, ["Monster", "Doctor"]],
+      ["spirit-empress", 3, ["Ground (3 elixir)"]],
+      ["spirit-empress", 6, ["Flying (6 elixir)"]],
+    ] as const) {
+      const battle = new Battle({ ai: false });
+      battle.players.blue.hand[0] = id;
+      battle.players.blue.elixir = elixir;
+      expect(battle.play("blue", 0, 5, 22).ok).toBe(true);
+      const bodies = battle.entities.filter(e => e.kind === "troop");
+      const stats = rows(id);
+      expect(bodies).toHaveLength(labels.length);
+      bodies.forEach((body, i) => {
+        expect(numeric(stats[labels[i] + " hitpoints"])).toBe(body.maxHp);
+        expect(numeric(stats[labels[i] + " damage"])).toBe(body.damage);
+        expect(parseFloat(stats[labels[i] + " range"])).toBeCloseTo(body.range, 2);
+        expect(parseFloat(stats[id === "spirit-empress" ? labels[i] + " move speed" : "Move speed"])).toBeCloseTo(body.speed, 2);
+      });
+    }
   });
   it("distinguishes Goblin Gang's two troop types using their actual deployed bodies", () => {
     const battle = cast("goblin-gang", 4, 22);

@@ -266,6 +266,14 @@ function client() {
   return c;
 }
 describe("peer client round isolation", () => {
+  it("rotates the guest keyboard edge to a legal host row", () => {
+    const c = client();
+    c.team = "red";
+    c.room!.phase = "playing";
+    const sent = vi.spyOn(c, "send").mockReturnValue(true);
+    expect(c.play("knight", 4, 31.3)).toBe(true);
+    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ x: 14, y: 0.7 }));
+  });
   it.each(["blue", "red"] as const)(
     "tags outgoing %s commands and retains an explicitly captured vote identity",
     (team) => {

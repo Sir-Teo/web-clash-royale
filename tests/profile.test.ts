@@ -1,7 +1,7 @@
 import { CURRENT_RULES } from "../src/game/match-pacing";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
-  loadProfile,
+  loadProfile, exportProgress, importProgress,
   saveProfile,
   recordBattle,
   openChest,
@@ -207,6 +207,25 @@ describe("local progress", () => {
     expect(loadProfile().history.map((r) => r.replay.version)).toEqual([
       7, 8, 9, 10, 11, 12, 13, 14, 15,
     ]);
+  });
+  it("keeps newer recordings out of playback through save and backup recovery", () => {
+    const profile = loadProfile();
+    const battle = new Battle({ ai: false, seed: 1 });
+    battle.finish("blue", "Win");
+    recordBattle(profile, battle);
+    const raw = JSON.parse(JSON.stringify(profile));
+    raw.history[0].replay.version = CURRENT_RULES + 1;
+    data.set("browser-royale.profile.v1", JSON.stringify(raw));
+    const recovered = loadProfile();
+    expect(recovered.history).toEqual([]);
+    expect(recovered.deferredHistory).toEqual(raw.history);
+    saveProfile(recovered);
+    const restored = importProgress(exportProgress(loadProfile()));
+    expect(restored.deferredHistory).toEqual(raw.history);
+    restored.deferredHistory![0].replay.version = CURRENT_RULES;
+    saveProfile(restored);
+    expect(loadProfile().history).toHaveLength(1);
+    expect(loadProfile().deferredHistory).toBeUndefined();
   });
   it("recovers from corrupt data and rejects duplicate deck cards", () => {
     data.set("browser-royale.profile.v1", "{broken");

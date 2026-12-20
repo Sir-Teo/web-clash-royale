@@ -186,6 +186,10 @@ describe("native Fireball explosion", () => {
     };
     const scene = new T.Scene(),
       camera = new T.Camera();
+    const sprite = library.make("explosion_cloud_1")!;
+    const initialFrame = sprite.frame;
+    library.frame(sprite, Number.NaN);
+    expect(sprite.frame).toBe(initialFrame);
     const effects = new DestructionEffects(scene, library);
     effects.burst("fireball", new T.Vector3(), 42);
     effects.burst("fireball", new T.Vector3(4, 0, 0), 23, "red");

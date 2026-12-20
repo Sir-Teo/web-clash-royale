@@ -237,7 +237,19 @@ try {
     ).length;
   });
   assert.equal(cachedCopies, 1);
+  // A partial eviction must not let a different release fill this cache.
+  assert.equal(await coldPage.evaluate(async () => {
+    const name = (await caches.keys()).find(key => key.startsWith("browser-royale-"));
+    const cache = await caches.open(name);
+    const entry = (await cache.keys()).find(req => new URL(req.url).pathname === "/changed.txt");
+    return entry && cache.delete(entry);
+  }), true);
+  await writeFile(join(dist, "changed.txt"), "wrong");
+  assert.equal(await coldPage.evaluate(() => fetch("/changed.txt").then(r => r.status)), 503);
+  await writeFile(join(dist, "changed.txt"), "newer");
+  assert.equal(await coldPage.evaluate(() => fetch("/changed.txt").then(r => r.text())), "newer");
   await coldContext.setOffline(true);
+  assert.equal(await coldPage.evaluate(() => fetch("/changed.txt").then(r => r.text())), "newer");
   assert.deepEqual(
     await coldPage.evaluate(async () => [
       await fetch("/duplicate.txt").then((response) => response.text()),

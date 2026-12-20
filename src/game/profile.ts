@@ -87,6 +87,8 @@ export interface Profile {
   chests: Chest[];
   chestCursor?: number;
   history: RecordEntry[];
+  // Retain newer recordings through local recovery without offering playback.
+  deferredHistory?: RecordEntry[];
   sound: boolean;
   music: boolean;
   // Last nonzero percentages. Omitted values use the original full mix.
@@ -431,7 +433,29 @@ function decodeProfile(value: unknown, recover = false): Profile | null {
   if (!history) return null;
   p.chests = chests;
   p.history = history;
+  const capacity = historyCapacity(p);
+  const deferred = savedList(saved.deferredHistory ?? [], capacity, (item): item is RecordEntry =>
+    validRecordEntry(item) || futureRecording(item), recover);
+  if (!deferred) return null;
+  if (recover && Array.isArray(saved.history)) {
+    for (const item of saved.history) {
+      if (deferred.length === capacity) break;
+      if (futureRecording(item)) deferred.push(item);
+    }
+  }
+  for (const item of deferred) {
+    if (validRecordEntry(item) && history.length < capacity) history.push(item);
+    else (p.deferredHistory ??= []).push(item);
+  }
   return p;
+}
+
+function futureRecording(value: unknown): value is RecordEntry {
+  const record = value as RecordEntry | null;
+  const version = record?.replay?.version ?? 0;
+  // Only quarantine a structurally valid record whose rules are too new.
+  return !!record && Number.isSafeInteger(version) && version > CURRENT_RULES &&
+    validRecordEntry({ ...record, replay: { ...record.replay, version: CURRENT_RULES } });
 }
 
 export const MAX_BACKUP_BYTES = 2_000_000;

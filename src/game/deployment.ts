@@ -81,6 +81,14 @@ export const deployedBody = (id: CardId, version: number) =>
   id === "minion-horde" ? "minions" :
   id === "three-musketeers" && version < SQUAD_RULES ? "musketeer" : id;
 
+export function deploymentBody(id: CardId, index: number, version: number, cost?: number | null): CardId {
+  if (id === "goblin-gang") return goblinGangCharacter(index, version);
+  if (id === "rascals" && index > 0) return "rascal-girl";
+  if (id === "goblinstein" && index > 0) return "goblinstein-doctor";
+  if (id === "spirit-empress" && cost === 3) return "merge-maiden-normal";
+  return deployedBody(id, version);
+}
+
 /** Native mixed groups select the child before collision/edge adjustment. */
 export function goblinGangCharacter(index: number, rulesVersion = 22): "goblins" | "spear-goblins" {
   const secondary = rulesVersion >= 22

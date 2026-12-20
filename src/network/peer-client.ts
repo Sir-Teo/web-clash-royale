@@ -593,7 +593,8 @@ export class PeerRoomClient {
       seq: ++this.seq,
       card,
       x: this.team === "red" ? 18 - x : x,
-      y: this.team === "red" ? 32 - y : y,
+      // Subtracting the last legal row gives 0.6999999999999993.
+      y: this.team === "red" ? (y === 31.3 ? 0.7 : 32 - y) : y,
     });
     if (sent) {
       this.pendingSince = performance.now();

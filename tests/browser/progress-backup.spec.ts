@@ -174,12 +174,17 @@ test("backup controls fit narrow screens, keep keyboard focus in the dialog and 
   if (info.project.name !== "desktop")
     await page.setViewportSize({ width: 320, height: 568 });
   const first = page.getByRole("button", { name: "Close dialog", exact: true });
+  // The sticky Save action follows the backup section in keyboard order.
   const last = page.getByRole("button", {
-    name: "Restore backup",
+    name: "Save settings",
     exact: true,
   });
   await first.focus();
   await page.keyboard.press("Shift+Tab");
+  await expect(last).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("button", { name: "Restore backup", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(last).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(first).toBeFocused();

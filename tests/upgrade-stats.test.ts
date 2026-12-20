@@ -41,3 +41,11 @@ it("describes the two active banner waves and cooking quest only in matching rep
   expect(heroDetails("mini-pekka",110)).toEqual([]);
   expect(heroDetails("bowler",109)).toEqual([]);
 });
+
+it("reports both Empress bodies and the versioned Berserker health floor", () => {
+  const labels = collectionStats("spirit-empress", 11, false).map(([label]) => label);
+  expect(labels).toContain("Ground · Hitpoints");
+  expect(labels).toContain("Flying · Hitpoints");
+  expect(heroDetails("berserker", 127).join()).toContain("Invulnerability");
+  expect(heroDetails("berserker").join()).toContain("Cannot fall below 1 HP");
+});

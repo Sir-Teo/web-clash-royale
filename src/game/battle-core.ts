@@ -29,6 +29,7 @@ import { canPauseAttack, hasOrdinaryStunPause, resumeAttackTarget } from "./atta
 import { electroExtraTarget, surgeTowerDamage } from "./electro-bolts";
 import { advanceSummonClock, collectorProfile, summonProfile, type SummonProfile } from "./summon-clock";
 import { deathBombFor, deathEffects } from "./death-effects";
+import { recruitCharge } from "./movement-step";
 import { chargeRange, chargedAttackDamage, ramBreakup, resetMovement } from "./charge";
 import { advanceMovement } from "./movement";
 import { deal, cycle } from "./hand";
@@ -37,7 +38,7 @@ import { captureReplayState, clonePoison, type CheckpointLog } from "./replay-ch
 import { cardsForRules, CARD_MAP, STARTER_DECK } from "./cards";
 import { replayEntity } from "./replay-entities";
 import type { CardId } from "./cards";
-import { cloneForRules, cloneParentY, clonePosition, cloneShield, deployedBody, deploymentRadius, mortarMinimum, deploymentPositions, deploymentTime, deploymentVisualDelay, goblinGangCharacter } from "./deployment";
+import { cloneForRules, cloneParentY, clonePosition, cloneShield, deployedBody, deploymentRadius, mortarMinimum, deploymentPositions, deploymentTime, deploymentVisualDelay, deploymentBody } from "./deployment";
 import { BRIDGE_HALF_WIDTH, bridgeCenter, canJumpRiver, overWater, NORTH_BANK, passedRider, SOUTH_BANK } from "./river";
 import { displacedY, deploymentYBounds } from "./placement-bounds";
 import { sparkyLoadRate } from "./sparky-preload";
@@ -70,7 +71,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES, FIELD_RULES, TUNNEL_RULES, OPPONENT_EVOLUTION_RULES, MOUNTED_RULES, CARD_EFFECT_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES, FIELD_RULES, TUNNEL_RULES, OPPONENT_EVOLUTION_RULES, MOUNTED_RULES, CARD_EFFECT_RULES, COMBAT_FIX_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -156,8 +157,9 @@ export interface Entity extends Point {
   goblinCurseUntil?: number;
   curseBoost?: true;
   vineStarted?: number;
-  vineHits?: { due: number; damage: number }[];
+  vineHits?: { due: number; damage: number; mirrorBoost?: true }[];
   groundedUntil?: number;
+  cloneFlightUntil?: number;
   specialAt?: number;
   mountReload?: number;
   mountAim?: (Point & { id: number })[];
@@ -726,7 +728,7 @@ function cardMeta(card: (typeof CARD_MAP)[CardId], version: number): CardHotMeta
     projectileRange: isUnit && hasProjectileRange(id) ? true : undefined,
     lostAttack: attack ? targetLossMode(attack) : undefined,
     ordinaryStunPause: isUnit && card.damage > 0 && hasOrdinaryStunPause(id) ? true : undefined,
-    isCharger: isUnit && Number.isFinite(chargeRange(id, version)),
+    isCharger: isUnit && id !== "royal-recruits" && Number.isFinite(chargeRange(id, version)),
     decayStep: version >= DEFENSE_RULES && card.lifetime && id in defense.deploy
       ? (card.hp / card.lifetime) * STEP : undefined,
     spawnTimer,
@@ -1430,6 +1432,7 @@ export class Battle {
       return copiedAmount(amount,copyLevel(this.battleLevel(team,"mirror")));
     return levelAmount(id, this.battleLevel(team,id), amount);
   }
+  private get combatFixes() { return this.rulesVersion >= COMBAT_FIX_RULES; }
   private get cardEffects() { return this.rulesVersion >= CARD_EFFECT_RULES; }
 
   private effectAmount(e: Entity, base: number) {
@@ -1564,7 +1567,7 @@ export class Battle {
         };
       return { ok: true, reason: "" };
     }
-    const lane = x < 9 ? "left" : "right";
+    const lane = x < 9 || (x === 9 && this.nativeArmyViewMirrored) ? "left" : "right";
     const entities = this.entities;
     let enemyPrincess = false;
     for (let i = 0; i < entities.length; i++) {
@@ -1623,17 +1626,21 @@ export class Battle {
       (this.rulesVersion < INTERACTION_RULES || (actor.partnerId === e.id && e.deploy <= 0)));
   }
 
+  private captive(e?: Entity) {
+    return this.combatFixes && e?.capturedBy !== undefined && (this.findEntity(e.capturedBy)?.hp ?? 0) > 0;
+  }
+
   abilityActor(team: Team, card: Champion | Hero) {
-    if (isHero(card)) return this.entities.find(e => e.hero === card && e.team === team &&
+    if (isHero(card)) return this.entities.find(e => e.hero === card && e.team === team && !this.captive(e) &&
       e.hp > 0 && e.deploy <= 0 && !e.clone && !e.abilityUses && !e.queuedBarrel &&
       (card !== "goblins" || e.bannerUntil !== undefined) &&
       (card !== "mega-minion" || this.rulesVersion < WARP_RULES || !!this.warpMark(e)) &&
       (e.banner ? this.time < e.bannerUntil! : e.stun <= 0 || e.freezeTick === this.tick));
     return this.entities.find(e => {
-      if (e.team !== team || e.card !== card || e.hp <= 0 || e.clone || e.deploy > 0 ||
+      if (e.team !== team || e.card !== card || e.hp <= 0 || e.clone || e.deploy > 0 || this.captive(e) ||
           (e.abilityUses ?? 0) >= abilityCharges(card) || (e.abilityReady ?? 0) > this.time) return false;
       const caster = card === "goblinstein" && this.rulesVersion >= INTERACTION_RULES ? this.doctorFor(e) : e;
-      return caster && (caster.stun <= 0 || (caster.freezeTick === this.tick && caster.stun <= STEP + 1e-8));
+      return caster && !this.captive(caster) && (caster.stun <= 0 || (caster.freezeTick === this.tick && caster.stun <= STEP + 1e-8));
     });
   }
 
@@ -1649,7 +1656,7 @@ export class Battle {
     if (this.rulesVersion < BARREL_QUEUE_RULES || this.hero !== "barbarian-barrel") return;
     return this.areas.find(a=>a.team===team && a.roll?.turnY === undefined && a.heroBarrel && !a.queuedBarrel) ??
       this.entities.find(e=>e.team===team && e.hero==="barbarian-barrel" && e.hp>0 &&
-        e.deploy>0 && !e.clone && !e.abilityUses && !e.queuedBarrel);
+        e.deploy>0 && !this.captive(e) && !e.clone && !e.abilityUses && !e.queuedBarrel);
   }
 
   activateAbility(team: Team, card: CardId): PlayResult {
@@ -2427,6 +2434,13 @@ export class Battle {
   private resolveCasts() {
     for (const actor of this.entities) {
       if (actor.hp <= 0 || actor.clone) continue;
+      if (this.captive(actor) || (actor.card === "goblinstein" && this.combatFixes &&
+          this.captive(this.doctorFor(actor)))) {
+        // A paid cast waits for release rather than moving a captive out of its cage.
+        for (const key of ["triggerTick", "castUntil", "vanishTick", "warpTick", "guardianTick"] as const)
+          if (actor[key] !== undefined && actor[key] >= this.tick) actor[key]++;
+        continue;
+      }
       if (actor.queuedBarrel && actor.deploy <= 0 && actor.stun <= 0) {
         actor.queuedBarrel = undefined;
         actor.abilityUses = 1;
@@ -2535,6 +2549,7 @@ export class Battle {
           this.projectiles.push({
             ...origin, id: this.nextId++, team, tx:x, ty:y, target:null, source:0,
             speed, duration, remaining:duration, elapsed:0, flight:{...origin},
+            ...(this.combatFixes && boosted && {mirrorBoost: true as const}),
             damage:this.scaled(team,id,mirrorAmount(c.damage,boosted),boosted), towerDamage:this.scaled(team,id,mirrorAmount(45,boosted),boosted),
             splash:c.radius!, air:true, style:id, stun:0, slow:3, knockback:evolved?0:1.8,
             ...(evolved && {evolved:true as const}),
@@ -2601,6 +2616,7 @@ export class Battle {
           log.damage = this.scaled(team,id,log.damage,boosted);
           log.towerDamage = this.scaled(team,id,log.towerDamage!,boosted);
         }
+        if (this.combatFixes && boosted) log.mirrorBoost = true;
         this.projectiles.push(log);
         return { ok: true, reason: "" };
       }
@@ -2672,7 +2688,10 @@ export class Battle {
         return { ok: true, reason: "" };
       }
       const waves = appendDirectShots(this.projectiles, this.nextId, c, team, { x, y }, this.rulesVersion, boosted);
-      for (let i = 0; i < waves; i++) this.audioProjectiles.set(this.nextId++, id);
+      for (let i = this.projectiles.length - waves; i < this.projectiles.length; i++) {
+        this.audioProjectiles.set(this.nextId++, id);
+        if (this.combatFixes && boosted) this.projectiles[i].mirrorBoost = true;
+      }
       if(this.levels) for(let i=this.projectiles.length-waves;i<this.projectiles.length;i++) {
         const shot=this.projectiles[i];
         shot.damage=this.scaled(team,id,shot.damage,boosted);
@@ -2714,12 +2733,7 @@ export class Battle {
       for (let index = 0; index < positions.length; index++) {
         const point = positions[index];
         const deployed = this.spawn(
-          id === "goblin-gang"
-            ? goblinGangCharacter(index, this.rulesVersion)
-            : id === "rascals" && index > 0 ? "rascal-girl"
-            : id === "goblinstein" && index > 0 ? "goblinstein-doctor"
-            : id === "spirit-empress" && cost === 3 ? "merge-maiden-normal"
-            : unitId,
+          deploymentBody(id, index, this.rulesVersion, cost),
           team,
           point.x,
           point.y,
@@ -2818,7 +2832,7 @@ export class Battle {
   }
   private scaledSpawn(source: CardId, ...args: Parameters<Battle["spawn"]>) {
     const body = this.spawn(...args);
-    this.mastery?.bind(body,source);
+    this.mastery?.bind(body,body.mirrorBoost ? "mirror" : source);
     if (this.levels && this.rulesVersion >= SUMMON_LEVEL_RULES) this.scaleBody(body, source);
     return body;
   }
@@ -2931,6 +2945,7 @@ export class Battle {
     index.markDead(this.entityTeamSlot[entityIdx]);
   }
   private addEntity(entity: Entity) {
+    this.mastery?.observeSpawn(entity);
     const entityIdx = this.entities.length;
     this.entities.push(entity);
     if (!this.stepActive) return;
@@ -3543,7 +3558,7 @@ export class Battle {
       contact.next += profile.tick;
       const damage = e.kind==="tower" ? profile.TowerDamage :
         quake && e.kind==="building" ? fields.quake.BuildingDamage : profile.BaseDamage;
-      this.hitFrom(id,e,this.scaled(area.team,id,mirrorAmount(damage,area.mirrorBoost),area.mirrorBoost),false,quake);
+      this.hitFrom(area.mirrorBoost ? "mirror" : id,e,this.scaled(area.team,id,mirrorAmount(damage,area.mirrorBoost),area.mirrorBoost),false,quake);
       hit = true;
     }
     if (hit) this.emit("hit",area.team,area.x,area.y,id,profile.BaseDamage);
@@ -3600,16 +3615,19 @@ export class Battle {
         if (tower) damage = 10;
         if (e.kind === "troop") e.goblinCurseUntil = this.time + 1;
       }
-      if(id==="royal-delivery"&&area.team==="blue"&&e.kind==="troop")this.mastery?.add(id,"HitUnitsWithSpawn");
+      if(id==="royal-delivery" && !area.mirrorBoost && area.team==="blue" && e.kind==="troop")this.mastery?.add(id,"HitUnitsWithSpawn");
       const scaled = this.scaled(area.roll?.owner ?? area.team,id,mirrorAmount(damage, area.mirrorBoost),area.mirrorBoost);
-      this.hitFrom(id,e,scaled,false,id==="earthquake");
+      this.hitFrom(area.mirrorBoost ? "mirror" : id,e,scaled,false,id==="earthquake");
       if (e.hp <= 0) continue;
       if (id === "vines") {
+        // area.struck admits a target only once. Damage pulses are not new debuffs.
+        if (area.team === "blue" && !area.mirrorBoost && e.kind === "troop")
+          this.mastery?.add("vines", "DebuffUnitsSingleDeploy", 1, area.id);
         e.vineStarted = this.time;
         const duration = fields.vines.duration/1000;
         if (current) {
           for (let ms=fields.vines.tick; ms<fields.vines.duration; ms+=fields.vines.tick)
-            (e.vineHits ??= []).push({due:this.time+ms/1000,damage:scaled});
+            (e.vineHits ??= []).push({due:this.time+ms/1000,damage:scaled,...(this.combatFixes && area.mirrorBoost && { mirrorBoost: true as const })});
         }
         if (e.air || e.groundedUntil !== undefined) {
           e.air = false;
@@ -3644,7 +3662,7 @@ export class Battle {
       const body=this.spawn(barrel ? "barbarians" : "royal-recruits", area.team, area.x,
         clamp(y, 0.8, 31.2), true, area.roll || (area.heroBarrel && this.rulesVersion >= REROLL_RULES) ?
           heroStats.barrel.SpawnCharacterDeployTime/1000 : 0.25, { boosted: area.mirrorBoost });
-      this.mastery?.bind(body,id);
+      this.mastery?.bind(body,area.mirrorBoost ? "mirror" : id);
       if (this.levels && this.rulesVersion >= SUMMON_LEVEL_RULES) this.scaleBody(body,id,area.roll?.owner);
       if (area.heroBarrel && area.roll?.turnY !== undefined) body.rerolled = true;
       else if (barrel && area.heroBarrel) {
@@ -3675,7 +3693,7 @@ export class Battle {
             if (v.hp <= 0 || v.team === area.team || this.isHidden(v) || v.dash ||
                 dist(area,v) > area.radius + v.radius || (v.emberUntil??0) > this.time+1e-8) continue;
             v.emberUntil = this.time + effects.fire.HitFrequency/1000;
-            this.hitFrom("firecracker",v,v.kind === "tower" ? towerDamage : damage);
+            this.hitFrom(area.mirrorBoost ? "mirror" : "firecracker",v,v.kind === "tower" ? towerDamage : damage);
           }
         }
         continue;
@@ -3800,6 +3818,11 @@ export class Battle {
               delete copy.dashCooldown;
             }
           }
+          if (this.combatFixes) {
+            if (entity.groundedUntil !== undefined) copy.groundedUntil = entity.groundedUntil;
+            if (entity.hero === "wizard" && entity.heroUntil !== undefined)
+              copy.cloneFlightUntil = entity.heroUntil;
+          }
           // A Clone spell sets the copy level independently of the parent.
           if (area.mirrorBoost || entity.mirrorBoost) {
             // A rotated guest may have copied the parent's flag along with its lane.
@@ -3811,8 +3834,8 @@ export class Battle {
             copy.damage = mirrorAmount(this.cards[entity.card as CardId].damage, area.mirrorBoost);
             this.scaleBody(copy,"clone");
           }
-          this.mastery?.bind(copy,"clone");
-          if(copy.team==="blue")this.mastery?.add("clone","CloneUnits");
+          this.mastery?.bind(copy,area.mirrorBoost ? "mirror" : "clone");
+          if(copy.team==="blue" && !area.mirrorBoost)this.mastery?.add("clone","CloneUnits");
           this.addEntity(copy);
           this.emit("deploy", area.team, x, y, entity.card, 0, {
             effect: "clone-appear",
@@ -3864,7 +3887,7 @@ export class Battle {
           if (target) {
             struck.push(target.id);
             const damage = this.scaled(area.team,"lightning",lightningDamage(target, area.nativeStrikes, area.mirrorBoost),area.mirrorBoost);
-            this.hitFrom("lightning", target, damage);
+            this.hitFrom(area.mirrorBoost ? "mirror" : "lightning", target, damage);
             if (target.hp > 0 && !target.dash) {
               target.stun = Math.max(target.stun, lightning.stunDuration);
               target.move = 0;
@@ -3923,7 +3946,7 @@ export class Battle {
                 this.stepPositionsDirty = true;
               }
             }
-            if (damage) this.hitFrom(vortex?"valkyrie":"tornado",entity, vortex
+            if (damage) this.hitFrom(area.mirrorBoost ? "mirror" : vortex?"valkyrie":"tornado",entity, vortex
               ? entity.kind === "tower" ? evo.windTower : evo.windDamage
               : this.scaled(area.team,"tornado",tornadoDamage(entity, area),area.mirrorBoost));
           }
@@ -3947,8 +3970,8 @@ export class Battle {
               distLt(entity.x, entity.y, area.x, area.y, area.radius + entity.radius)
             ) {
               area.struck.push(entity.id);
-              if (area.team==="blue") this.mastery?.freeze(entity.id,this.time+area.remaining);
-              if (area.nativeStrikes) this.hitFrom("freeze", entity, this.scaled(area.team,"freeze",freezeDamage(entity, area.mirrorBoost),area.mirrorBoost), false, true);
+              if (area.team==="blue" && !area.mirrorBoost) this.mastery?.freeze(entity.id,this.time+area.remaining);
+              if (area.nativeStrikes) this.hitFrom(area.mirrorBoost ? "mirror" : "freeze", entity, this.scaled(area.team,"freeze",freezeDamage(entity, area.mirrorBoost),area.mirrorBoost), false, true);
             }
           }
         }
@@ -4052,7 +4075,7 @@ export class Battle {
       const hits = advancePoison(entity, this.#poisonLevels);
       for (let i = 0; i < hits && entity.hp > 0; i++) {
         const damage = poisonTickDamage(entity, status.source !== undefined, this.#poisonLevels[i]);
-        this.hitFrom("poison", entity, this.scaled(entity.team==="red"?"blue":"red","poison",damage,this.#poisonLevels[i]), false, !!entity.nativeRetainedPoison, !!entity.nativeBanditDash);
+        this.hitFrom(this.#poisonLevels[i] ? "mirror" : "poison", entity, this.scaled(entity.team==="red"?"blue":"red","poison",damage,this.#poisonLevels[i]), false, !!entity.nativeRetainedPoison, !!entity.nativeBanditDash);
       }
     }
   }
@@ -4769,7 +4792,7 @@ export class Battle {
       e.combo = 0;
       if (e.card === "little-prince") e.interval = 1.2;
     }
-    if (!canPauseAttack(e)) this.cancelAttack(e);
+    if (!canPauseAttack(e, this.rulesVersion)) this.cancelAttack(e);
     else if (!e.attackPausedByStun && (e.pendingAttack || e.cooldown > 0 || e.attack > 0)) {
       this.cancelAudio(e);
       e.attackPausedByStun = true;
@@ -5493,13 +5516,19 @@ export class Battle {
       }
       if (e.vineStarted !== undefined && now+1e-8 >= e.vineStarted+fields.vines.duration/1000) e.vineStarted = undefined;
       if (e.vineHits) {
-        while (e.vineHits.length && now+1e-8 >= e.vineHits[0].due && e.hp>0)
-          this.hitFrom("vines",e,e.vineHits.shift()!.damage);
+        while (e.vineHits.length && now+1e-8 >= e.vineHits[0].due && e.hp>0) {
+          const pulse = e.vineHits.shift()!;
+          this.hitFrom(pulse.mirrorBoost ? "mirror" : "vines", e, pulse.damage);
+        }
         if (!e.vineHits.length) e.vineHits = undefined;
         if (e.hp<=0) continue;
       }
+      if (e.cloneFlightUntil !== undefined && now + 1e-8 >= e.cloneFlightUntil) {
+        e.air = false;
+        e.cloneFlightUntil = undefined;
+      }
       if (e.groundedUntil !== undefined && now + 1e-8 >= e.groundedUntil) {
-        e.air = true;
+        e.air = !this.combatFixes || e.card !== "wizard" || (e.heroUntil ?? e.cloneFlightUntil ?? 0) > now;
         e.groundedUntil = undefined;
       }
       if (e.cubeFreezeAt !== undefined || e.cubeCheckAt !== undefined) this.advanceCube(e);
@@ -5609,7 +5638,7 @@ export class Battle {
               ((e.veilUntil ?? 0) > now ? 1 + effects.veil.HitSpeedMultiplier/100 : 1) *
               (e.card === "archer-queen" && (e.invisibleUntil ?? 0) > this.time ? (this.cardEffects ? effects.queen.HitSpeedMultiplier/100 : 3.8) : 1);
       const nextStun = e.stun > 0 ? Math.max(0, e.stun - STEP) : e.stun;
-      const paused = nextStun > 0 && canPauseAttack(e);
+      const paused = nextStun > 0 && canPauseAttack(e, this.rulesVersion);
       e.age += STEP;
       if (!paused && e.attack > 0) {
         const nextAttack = e.attack - STEP * hitSpeed;
@@ -5984,7 +6013,7 @@ export class Battle {
             ? Math.floor(e.damage * evo.power / 100)
             : e.squadSlot !== undefined ? beginSquadAttack(e, target) :
             this.cardEffects && e.card === "royal-recruits" && e.evolved &&
-              (e.chargeDistance ?? 0) >= effects.charge.OverrideChargeRange/100 ?
+              (e.chargeDistance ?? 0) >= recruitCharge.range ?
               this.effectAmount(e,effects.charge.DamageSpecial) :
             meta && meta.isCharger ? chargedAttackDamage(e, this.rulesVersion) : e.damage;
           if (e.move !== 0 || e.chargeDistance !== undefined) resetMovement(e);
@@ -6219,7 +6248,7 @@ export class Battle {
     const target = this.acquireForAttack(e, meta);
     if(!this.cardEffects && e.evolved && e.inferno && e.stun<=0) {
       e.tank=e.inferno.elapsed;
-      e.tankUntil=this.time+(this.cardEffects ? effects.tank.DefaultValue/1000 : 3);
+      e.tankUntil=this.time+3;
     }
     if (!target || !this.lastAcquiredInRange) {
       this.cancelAttack(e);
@@ -6231,7 +6260,8 @@ export class Battle {
       this.cancelAttack(e);
       e.inferno = {
         target: target.id,
-        elapsed: (e.tankUntil??0)>this.time ? e.tank! : 0,
+        // Rules 128+ carry damage via beamHits, independently of the new visual clock.
+        elapsed: !this.cardEffects && (e.tankUntil ?? 0) > this.time ? e.tank ?? 0 : 0,
         hitTimer: e.interval,
         stage: 0,
       };
@@ -6386,7 +6416,7 @@ export class Battle {
   // Resolve each ray against the front of the nearest eligible body. A piercing
   // arrow can cross several bodies. Hunter pellets stop at the first one.
   private launchPellets(team: Team, source: number, origin: Point, aim: Point, damage: number,
-    style: "hunter" | "firecracker", evolved = false) {
+    style: "hunter" | "firecracker", evolved = false, boosted?: true) {
     const hunter = style === "hunter";
     const profile = hunter ? effects.trap : effects.fragments;
     const count = hunter ? effects.trap.MultipleProjectiles : effects.fragments.SpawnCount;
@@ -6402,6 +6432,7 @@ export class Battle {
         delay:hunter ? i*effects.trap.RandomDelay/(count-1)/1000 : 0,
         target:null,speed,homing:false,remaining:duration,duration,stun:0,splash:0,
         arrowRadius:profile.ProjectileRadius/1000,rollHits:[],pellet:true,
+        ...(boosted && { mirrorBoost: boosted }),
         ...(evolved && {evolved:true as const})});
     }
   }
@@ -6409,9 +6440,10 @@ export class Battle {
   private leaveSparks(p: Projectile, at: Point) {
     const field = p.burst ? effects.sparks : effects.sparkEnds;
     const duration = field.LifeDuration/1000;
-    const amount = (value: number) => this.scaled(p.team,"firecracker",Math.floor(value*2.56),p.mirrorBoost);
+    const amount = (value: number) => this.scaled(p.team,"firecracker",mirrorAmount(Math.floor(value*2.56), this.combatFixes && p.mirrorBoost),p.mirrorBoost);
     this.areas.push({ id:this.nextId++,team:p.team,card:"firecracker",x:at.x,y:at.y,
       radius:field.Radius/1000,duration,remaining:duration,
+      ...(this.combatFixes && p.mirrorBoost && {mirrorBoost: p.mirrorBoost}),
       sparks:{damage:amount(effects.fire.BaseDamage),towerDamage:amount(effects.fire.TowerDamage)} });
   }
 
@@ -6451,6 +6483,7 @@ export class Battle {
     if (!e.mountAim) {
       const nearby = this.entities.filter(v => {
         if (v.team === e.team || v.hp <= 0 || v.dash || this.isHidden(v) ||
+            (this.combatFixes && (v.invisibleUntil ?? 0) > this.time) ||
             (rider && v.kind !== "troop")) return false;
         const distance = dist(e, v);
         return distance >= shot.minimum && distance <= shot.range + v.radius;
@@ -6529,7 +6562,7 @@ export class Battle {
     }
     if(e.team==="blue" && this.mastery) {
       this.mastery.add(e.card,"AttackSingleDeploy",1,e.id);
-      if(e.card==="royal-ghost"&&(e.invisibleUntil??0)>this.time)this.mastery.add(e.card,"SneakAttack");
+      if(e.card==="royal-ghost" && target?.kind === "troop" && (e.invisibleUntil??0)>this.time)this.mastery.add(e.card,"SneakAttack");
       if(e.chargeDistance!==undefined&&damage>e.damage)this.mastery.add(e.card,"HitAnythingWithCharge");
     }
     if(e.evolved && this.rulesVersion>=FORM_RULES) damage=this.formAttack(e,aim,target,damage);
@@ -7004,6 +7037,7 @@ export class Battle {
       id, team, x, y, tx: x, ty: y, target: null, damage: amount(card.damage),
       ...((boosted || leveled) && { towerDamage: amount(bottle.towerDamage) }),
       remaining: duration, duration, splash: live ? card.radius! : 0,
+      ...(this.combatFixes && boosted && { mirrorBoost: true as const }),
       air: live, style: "rage-bottle", stun: 0, source, flight: { x, y },
       elapsed: 0, fromHeight: 0.2, toHeight: 0.2, arc: 0,
     });
@@ -7198,7 +7232,7 @@ export class Battle {
             hasExpired = true;
             const minerBody=this.spawn("miner", p.team, p.tx, p.ty, true,
               deploymentTime("miner", this.rulesVersion), { boosted: p.mirrorBoost });
-            this.mastery?.bind(minerBody,"miner");
+            this.mastery?.bind(minerBody,p.mirrorBoost ? "mirror" : "miner");
             if(this.levels) this.scaleBody(minerBody,"miner");
             this.emit("deploy", p.team, p.tx, p.ty, "miner");
           }
@@ -7321,7 +7355,7 @@ export class Battle {
               const point = formation[i];
               const child = this.spawn(goblinBarrel.spawnCard as CardId, p.team, point.x, point.y,
                 true, deploy, { laneHintX: p.tx, boosted: p.mirrorBoost });
-              this.mastery?.bind(child,"goblin-barrel");
+              this.mastery?.bind(child,p.mirrorBoost ? "mirror" : "goblin-barrel");
               if(this.levels) this.scaleBody(child,"goblin-barrel");
               if(p.decoy) child.hp=child.maxHp=1;
               if (this.rulesVersion >= APK_CARD_RULES) child.barrelGoblin = true;
@@ -7349,7 +7383,9 @@ export class Battle {
         continue;
       }
       if (p.burst) {
-        this.launchPellets(p.team,p.source,{x:ptx,y:pty},{x:2*ptx-p.x,y:2*pty-p.y},p.damage,"firecracker",p.evolved);
+        this.launchPellets(p.team,p.source,{x:ptx,y:pty},{x:2*ptx-p.x,y:2*pty-p.y},p.damage,"firecracker",p.evolved, this.combatFixes ? p.mirrorBoost : undefined);
+        if (this.combatFixes) this.projectileAudio(p);
+        else this.audioProjectiles.delete(p.id);
         if (p.evolved) this.leaveSparks(p,{x:ptx,y:pty});
         continue;
       }

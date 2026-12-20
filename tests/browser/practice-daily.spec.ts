@@ -208,6 +208,12 @@ test("daily practice repeats its captured opening through result replay and reta
   expect((await state(page)).enemyDeck).toEqual(expected.practice.deck);
   expect((await state(page)).speed).toBe(2);
   await page.locator("#pause-button").click();
+  await expect(page.locator("#practice-opening")).toBeDisabled();
+  await expect(page.locator("#practice-opening")).toHaveValue("repeat");
+  await page.locator("#restart-practice").click();
+  await waitForBattle(page);
+  expect((await state(page)).seed).toBe(expected.practice.openingSeed);
+  await page.locator("#pause-button").click();
   await page.locator("#inspect-battle-deck").click();
   expect(await ids(page, "[data-battle-card]")).toEqual(
     expected.practice.playerDeck,

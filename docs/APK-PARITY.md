@@ -1,6 +1,10 @@
 # APK comparison · 17.456.261206
 
-## Current status · rules 128
+## Current status · rules 129
+
+Rules 129 correct temporary flight after grounding, mounted targeting of invisible troops, Recruit charge handling, abilities during capture and copied Firecracker damage. Friendly matches require protocol 74. Rules 128 recordings also get a finite visual clock when an evolved Inferno Dragon changes targets. The retained damage counter remains independent of that clock.
+
+### Rules 128
 
 The [secondary effect importer](../scripts/import-apk-card-effects.py) reads the package values used for healing, death and deployment effects, secondary attacks, transformations and ability modifiers. [Combat tests](../tests/card-effects.test.ts) cover cases such as the Skeleton Army’s additional General, the two Skeleton Barrel drops and Hero Berserker’s health floor. Replays through rules 127 retain their earlier combat behavior.
 

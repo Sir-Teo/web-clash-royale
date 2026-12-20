@@ -109,6 +109,7 @@ export function rollingLog(launch: Projectile, id = -1): Projectile {
     splash: 0,
     air: false,
     style: "log",
+    ...(launch.mirrorBoost && { mirrorBoost: launch.mirrorBoost }),
     stun: 0,
     source: 0,
     flight: { x, y },

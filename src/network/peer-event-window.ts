@@ -1576,7 +1576,9 @@ function packEntities(
     }
     if (allUnchanged && prev !== prevList[i]) allUnchanged = false;
     computeEntityPrediction(prev, ticks, prevList, sorted, mirrored);
-    if (prev.nativeAttackClock === true && next.nativeAttackClock === true) {
+    // The shortcut only compares the normalized schema. Entering or leaving
+    // an ability state needs the generic diff, including key removals.
+    if (canNormalizeEntity(prev) && canNormalizeEntity(next)) {
       const fast = diffModernEntity(prev, next);
       if (fast !== undefined) {
         out[i] = fast;

@@ -1,5 +1,5 @@
 import type { Entity, Point } from "./engine";
-import { COMBAT_STEP, CHARGE_RULES, CURRENT_RULES, RIVER_JUMP_RULES } from "./match-pacing";
+import { COMBAT_STEP, CHARGE_RULES, COMBAT_FIX_RULES, CURRENT_RULES, RIVER_JUMP_RULES } from "./match-pacing";
 import { bridgeCenter, canJumpRiver, needsBridge, NORTH_BANK, overWater, riverJump, SOUTH_BANK } from "./river";
 import effects from "./apk-card-effects.json" with { type: "json" };
 import motion from "./apk-movement-settings.json" with { type: "json" };
@@ -12,7 +12,10 @@ const archived = {
   "battle-ram": { range: 3, multiplier: 2 },
 };
 
+export const recruitCharge = { range: effects.charge.OverrideChargeRange / 100, multiplier: effects.charge.ChargeSpeedMultiplier / 100 };
+
 export function chargeProfile(card: Entity["card"], version = CURRENT_RULES) {
+  if (card === "royal-recruits" && version >= COMBAT_FIX_RULES) return recruitCharge;
   if (card === "ram-rider") return { range: 2.5, multiplier: 2 };
   if (card === "prince" || card === "dark-prince" || card === "battle-ram")
     return (version >= CHARGE_RULES ? motion : archived)[card];
@@ -63,7 +66,7 @@ export function advancePosition(e: MovingBody, target: Point, speed = e.speed, v
     if (d < 0.001) return;
   }
   const charge = e.chargeDistance === undefined ? undefined : e.card === "royal-recruits"
-    ? { range: effects.charge.OverrideChargeRange/100, multiplier:effects.charge.ChargeSpeedMultiplier/100 }
+    ? recruitCharge
     : chargeProfile(e.card, version);
   // Inside the river band the only ground bodies exempt from bridge
   // routing are jumpers. Keep status multipliers but don't double the leap

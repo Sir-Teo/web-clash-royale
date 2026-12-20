@@ -1,4 +1,4 @@
-import { chromium } from "playwright";
+import { chromium, devices } from "playwright";
 import { build } from "esbuild";
 import { readFile } from "node:fs/promises";
 import scenery from "../src/render/scenery-assets.json" with { type: "json" };
@@ -137,7 +137,9 @@ const browser = await chromium.launch({
   ],
 });
 try {
-  const context = await browser.newContext({
+  const context = await browser.newContext(process.env.ARENA_PHONE === "1" ? {
+    ...devices["iPhone 13"], deviceScaleFactor: 1,
+  } : {
     viewport: { width: 1280, height: 900 },
   });
   const page = await context.newPage();

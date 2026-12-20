@@ -14,9 +14,9 @@ export function hasOrdinaryStunPause(card: Entity["card"]) {
       card !== "inferno-tower" && card !== "bandit");
 }
 
-export function canPauseAttack(body: Entity) {
+export function canPauseAttack(body: Entity, version = CURRENT_RULES) {
   return body.nativeStunPause && (!body.pendingAttack ||
-    body.pendingAttack.damage <= body.damage || !Number.isFinite(chargeRange(body.card)));
+    body.pendingAttack.damage <= body.damage || !Number.isFinite(chargeRange(body.card, version)));
 }
 
 /** Re-score legal targets at recovery, without borrowing the old attack's
