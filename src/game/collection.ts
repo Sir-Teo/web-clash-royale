@@ -632,16 +632,22 @@ export function claimMilestone(p: Profile, at: number, choice: string) {
 
 // Free access to the practice roster doesn't confer collection ownership.
 export const collectionTrack = data.track;
+// Local completion bonus. Derive it on read so existing upgrades count once,
+// including saves created before the full reward track was reachable.
+export const maxLevelBonus = 4;
+function levelPoints(table: (typeof data.upgrades)[Rarity], upgrades = 0) {
+  return table.first + upgrades + (upgrades === table.steps.length ? maxLevelBonus : 0);
+}
 export function collectionScore(bag: Inventory) {
   let score = 0;
   for (const { id, rarity } of CARDS) {
     if (STARTER_DECK.includes(id) || bag.copies[id] || bag.levels[id])
-      score += data.upgrades[rarity].first + (bag.levels[id] ?? 0);
+      score += levelPoints(data.upgrades[rarity], bag.levels[id]);
     if ((bag.shards[id] ?? 0) >= 6) score += data.evoPoints;
   }
   for (const id of towerIds) {
-    const u = towerUpgradeInfo(bag, id);
-    if (id === "princess" || u.owned || bag.towerLevels?.[id]) score += u.level;
+    if (id === "princess" || bag.tower[towerKey(id)] || bag.towerLevels?.[id])
+      score += levelPoints(towerTable(id), bag.towerLevels?.[id]);
   }
   return score;
 }
@@ -802,6 +808,7 @@ export function towerUpgradeInfo(bag: Inventory, id: TowerTroop) {
   const [required = 0, cost = 0, prestige = 0] = table.steps[index] ?? [];
   return {
     level: table.first + index,
+    finalUpgrade: index + 1 === table.steps.length,
     crystals: required ? conversion(towers[id].rarity as Rarity,index+1,
       Math.max(0,(bag.tower[towerKey(id)] ?? 0)-required)) : 0,
     required,

@@ -200,19 +200,51 @@ it("claims collection rewards in order across tabs without consuming cards", asy
   expect(validInventory({ ...saved, collectionClaimed: 350 })).toBe(false);
 });
 
-it("resolves every reachable collection track drop, including fixed chest arenas", async () => {
-  const { claimCollection, collectionScore, collectionTrack } =
+it("reaches all 349 prizes through actual upgrades without relying on shard drops", async () => {
+  const { claimCollection, collectionScore, collectionTrack, upgrade, upgradeTower, towerUpgradeInfo } =
     await import("../src/game/collection");
-  const p = loadProfile(),
-    bag = inventory(p);
+  const p = loadProfile(), bag = inventory(p);
+  expect(collectionScore(bag)).toBe(17);
   for (const { id } of CARDS) {
-    bag.levels[id] = 17 - upgradeInfo(bag, id).level - 1;
-    bag.shards[id] = 6;
+    // Supply the cost of each step, leaving levels and bonuses to the game.
+    for (let u = upgradeInfo(bag, id); u.required; u = upgradeInfo(bag, id)) {
+      bag.copies[id] = u.required;
+      p.gold = u.cost;
+      const before = collectionScore(bag);
+      expect(upgrade(p, id, u.level, 0)).toBe(true);
+      expect(collectionScore(bag) - before).toBe(u.finalUpgrade ? 5 : 1);
+    }
   }
-  expect(collectionScore(bag)).toBeGreaterThanOrEqual(2500);
-  for (const { at } of collectionTrack)
+  expect(collectionScore(bag)).toBe(2481);
+  const tower = "princess";
+  for (let u = towerUpgradeInfo(bag, tower); u.required; u = towerUpgradeInfo(bag, tower)) {
+    bag.tower.Princess = u.required;
+    p.gold = u.cost;
+    const before = collectionScore(bag);
+    expect(upgradeTower(p, tower, u.level)).toBeTruthy();
+    expect(collectionScore(bag) - before).toBe(u.finalUpgrade ? 5 : 1);
+  }
+  expect(bag.shards).toEqual({});
+  expect(collectionScore(bag)).toBe(2500);
+  expect(collectionScore(inventory(importProgress(exportProgress(p))))).toBe(2500);
+  for (const { at } of collectionTrack) {
     expect(claimCollection(p, at)).toBeTruthy();
+    expect(claimCollection(p, at)).toBeNull();
+  }
+  expect(bag.collectionClaimed).toBe(349);
   expect(validInventory(bag)).toBe(true);
+  expect(inventory(importProgress(exportProgress(p)))).toEqual(bag);
+});
+
+it("keeps the first six-shard bonus separate from the max-level bonus", async () => {
+  const { collectionScore } = await import("../src/game/collection");
+  const bag = inventory(loadProfile());
+  bag.levels.knight = table.upgrades.Common.steps.length;
+  const before = collectionScore(bag);
+  for (const [count, bonus] of [[5, 0], [6, 5], [12, 5]]) {
+    bag.shards.knight = count;
+    expect(collectionScore(bag)).toBe(before + bonus);
+  }
 });
 
 it("deals all 30 daily gifts with arena stacks, Sunday epics and five legendary offers", async () => {

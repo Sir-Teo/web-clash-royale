@@ -154,7 +154,7 @@ test("the final card upgrade shows its Crystal conversion and retires the upgrad
   await page.locator('[data-nav="cards"]').click();
   await page.locator('[data-collection="knight"]').click();
   await page.locator("#card-upgrade").click();
-  await expect(page.locator(".upgrade-card-heading")).toContainText("Max level");
+  await expect(page.locator(".upgrade-card-heading")).toContainText("Max level · +4 bonus collection points");
   await expect(page.locator("#upgrade-price")).toHaveText("120,000 gold · 7,500 copies");
   await expect(page.locator(".upgrade-balance")).toContainText("8 Crystals");
   await page.locator("#confirm-upgrade").click();

@@ -10,7 +10,7 @@ import {heroes, heroStats, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution, type Evolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
 import {masteryProgress, masteryText} from "./game/mastery";
-import {upgradeAvailable, towerChances, victoryCardInfo, type Inventory,type CosmeticSlot,type MasteryChange,type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopDay,shopOffers,collectionTrack,collectionScore,emptyInventory,cardCrystals,milestoneLabel,roadChest,milestones,upgradeInfo} from "./game/collection";
+import {upgradeAvailable, towerChances, victoryCardInfo, type Inventory,type CosmeticSlot,type MasteryChange,type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopDay,shopOffers,collectionTrack,collectionScore,maxLevelBonus,emptyInventory,cardCrystals,milestoneLabel,roadChest,milestones,upgradeInfo} from "./game/collection";
 import {updateInventory,type InventoryAction} from "./game/profile";
 import {
   arenaAt,
@@ -2005,6 +2005,7 @@ function showTowers(receipt="",target?:TowerTroop,onBack?:()=>void,fromInventory
         <div class="tower-actions ${quoting?"tower-quote":""}">
           ${receipt && target===id ? `<div class="road-receipt" role="status" tabindex="-1">${esc(receipt)}<small>${stats(u.level)} · ${fmt(profile.gold)} gold</small></div>` : ""}
           ${quoting?`<div id="tower-price"><strong>${t.name} · Lv. ${u.level+1} · ${stats(u.level+1)}</strong>
+            ${u.finalUpgrade ? `<small>Max level · +${maxLevelBonus} bonus collection points</small>` : ""}
             <small>After upgrade · ${fmt(profile.gold-u.cost)} gold · ${fmt(u.crystals ? 0 : u.owned-u.required)} copies · ${fmt(bag.prestige+u.prestige)} prestige${u.crystals ? " · "+fmt((bag.crystals??0)+u.crystals)+" Crystals" : ""}</small></div>`:""}
           ${u.required?`<button class="${quoting?"primary":"secondary"}-button" data-tower-upgrade="${id}" ${missing.length ? "disabled" : 'data-payment="gold"'} ${quoting ? 'aria-describedby="tower-price"' : ""}><span>${quoting?"Confirm":"Upgrade"} · ${fmt(u.cost)} gold</span></button>`:""}
           ${quoting?'<button class="secondary-button" id="cancel-tower-upgrade" data-dismiss-back>Cancel upgrade</button>':
@@ -2205,7 +2206,7 @@ function confirmCardUpgrade(
     missing.length ? esc(CARD_MAP[id].name) + " upgrade preview" : "Upgrade " + esc(CARD_MAP[id].name) + "?",
     `<section class="road-details upgrade-quote">
  <div class="upgrade-comparison"><div class="upgrade-card-heading"><img src="${formArt(id, CURRENT_RULES, form)}" alt="">
-   <div><h3>Level ${u.level} → ${u.level + 1}</h3><small>${form ? formName(form) + " preview · " : ""}${u.finalUpgrade ? "Max level" : "+" + fmt(u.prestige) + " prestige"}</small></div></div>
+   <div><h3>Level ${u.level} → ${u.level + 1}</h3><small>${form ? formName(form) + " preview · " : ""}${u.finalUpgrade ? "Max level · +" + maxLevelBonus + " bonus collection points" : "+" + fmt(u.prestige) + " prestige"}</small></div></div>
  ${changes.length ? `<ul class="upgrade-stats" aria-label="Collection level changes">${changes.map(row =>
    `<li><span>${esc(row.label)}</span><b>${fmt(row.before)} → <strong>${fmt(row.after)}</strong></b></li>`).join("")}</ul>` : ""}
  </div><div class="upgrade-payment">
@@ -2394,7 +2395,7 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
  <button class="primary-button" id="claim-collection" ${points<prize.at?"disabled":""}>
  ${roadRewardArt(prize, prize.key)}<span>${points < prize.at ? "At " + fmt(prize.at) + " points" : "Claim"}<br>${esc(milestoneLabel(prize))}</span></button>`:"All rewards collected"}
  <details id="collection-rewards"><summary>Rewards · ${cursor} of ${collectionTrack.length}</summary>
- <p>Starter cards, collected cards and tower troops add their levels. Each complete set of six Evolution shards adds five points.</p>
+ <p>Starter cards, collected cards and tower troops add their levels. Each max-level card or tower troop earns ${maxLevelBonus} bonus points. Collecting six Evolution shards earns five points once per card.</p>
  <div class="road-selector">
  <button class="secondary-button" id="collection-prev" aria-label="Previous collection rewards">${icon("arrow-left")}</button>
  <select id="collection-range" aria-label="Collection point range">${collectionRanges}</select>

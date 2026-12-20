@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { CARDS } from "../../src/game/cards";
 import { emptyInventory } from "../../src/game/collection";
 import economy from "../../src/game/apk-collection.json" with { type: "json" };
 
@@ -83,6 +84,29 @@ test("claiming keeps the point range, search and filter and anchors the receipt"
   await expect(picker).toBeInViewport({ ratio: 1 });
   await expect(page.locator('[data-collection-at="20"]')).toContainText("Claimed");
   await expect(page.locator('[data-collection-at="30"]')).toContainText("6 more points");
+});
+
+test("a maxed roster and Tower Princess can claim the final prize without shards", async ({ page }) => {
+  const bag = emptyInventory();
+  for (const card of CARDS) bag.levels[card.id] = economy.upgrades[card.rarity].steps.length;
+  bag.towerLevels = { princess: economy.upgrades.Common.steps.length };
+  bag.collectionClaimed = economy.track.length - 1;
+  await page.evaluate(inventory => {
+    const key = "browser-royale.profile.v1";
+    const save = JSON.parse(localStorage.getItem(key)!);
+    localStorage.setItem(key, JSON.stringify({ ...save, inventory }));
+  }, bag);
+  await page.reload();
+  await page.locator('[data-nav="upgrades"]').click();
+  await expect(page.locator(".collection-prize")).toContainText("2,500 points");
+  await page.locator("#collection-rewards summary").click();
+  await expect(page.locator('[data-collection-at="2500"]')).toContainText("Ready to claim");
+  await page.locator("#claim-collection").click();
+  await expect(page.locator(".collection-prize")).toContainText("All rewards collected");
+  await page.reload();
+  await page.locator('[data-nav="upgrades"]').click();
+  await expect(page.locator("#collection-rewards summary")).toContainText("349 of 349");
+  await expect(page.locator("#claim-collection")).toHaveCount(0);
 });
 
 test("a completed collection still opens on its final rewards and can review the first page", async ({ page }) => {
