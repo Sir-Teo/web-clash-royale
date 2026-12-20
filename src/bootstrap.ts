@@ -1,10 +1,11 @@
 try {
-  // Fetch and parse the app, simulation, renderer, and Three.js chunks in parallel.
+  // Fetch and parse the app, simulation, rules data, renderer and Three.js chunks in parallel.
   await Promise.all([
     import("./main"),
     import("./render/webgl"),
     import("./render/arena"),
     import("./game/battle-core"),
+    import("./game/match-pacing"),
   ]);
 } catch (error) {
   const app = document.querySelector("#app")!;

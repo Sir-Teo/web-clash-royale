@@ -57,6 +57,9 @@ function manualChunks(
       id.endsWith("/src/network/perspective.ts")) return "game";
   if (id.includes("/src/game/")) {
     if (isAiOnly(rawId, getModuleInfo)) return "ai";
+    // Cache the versioned rules and tables independently. The page and
+    // match worker both import this same chunk, including compacted JSON.
+    if (id.endsWith(".json") || id.endsWith("/src/game/match-pacing.ts")) return "rules-data";
     return "game";
   }
   return undefined;

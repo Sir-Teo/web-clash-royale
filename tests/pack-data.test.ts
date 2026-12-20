@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   buildChargeMarkerModule,
+  buildCollectionModule,
   buildCombatAudioModule,
   buildCombatDataModule,
   buildDeathAudioModule,
@@ -17,6 +18,15 @@ function evalDefaultExport<T>(code: string): T {
 }
 
 describe("compact game data packer", () => {
+  it("preserves every collection reward, price and mastery task", () => {
+    const raw = JSON.parse(readFileSync("src/game/apk-collection.json", "utf8"));
+    const code = buildCollectionModule(raw);
+    // Compare generated JS to the ordinary JSON.parse module, including string escaping.
+    const uncompressed = `export default JSON.parse(${JSON.stringify(JSON.stringify(raw))});`;
+    expect(code.length).toBeLessThan(uncompressed.length * 0.75);
+    expect(evalDefaultExport(code)).toStrictEqual(raw);
+  });
+
   it("preserves every runtime field of combat-audio-data.json", () => {
     const raw = JSON.parse(
       readFileSync("src/game/combat-audio-data.json", "utf8"),

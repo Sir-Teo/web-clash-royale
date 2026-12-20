@@ -46,6 +46,16 @@ test("streams a fresh lobby, starts a match and releases unused art", async ({
         0,
       ),
   );
+  const chunks = await page.evaluate(() =>
+    (performance.getEntriesByType("resource") as PerformanceResourceTiming[])
+      .filter(r => /\/assets\/(game|rules-data)-[^/]+\.js$/.test(r.name))
+      .map(r => r.decodedBodySize),
+  );
+  expect(chunks).toHaveLength(2);
+  for (const size of chunks) {
+    expect(size).toBeGreaterThan(0);
+    expect(size).toBeLessThanOrEqual(500_000);
+  }
   if (info.project.name === "mobile") {
     expect(bytes).toBeGreaterThan(0);
     expect(bytes).toBeLessThan(10_000_000);

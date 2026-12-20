@@ -677,6 +677,24 @@ function stripNonRuntimeProvenance(value: unknown): unknown {
   return value;
 }
 
+// Store the repeated column names once for the 510 prize rows and 274 tasks.
+// Keep the authored tables intact for tools and development builds.
+export function buildCollectionModule(raw: typeof import("../../src/game/apk-collection.json")) {
+  const packed = {
+    ...raw,
+    track: raw.track.map(r => [r.amount, r.arena, r.at, r.key, r.kind]),
+    rewards: raw.rewards.map(r => [r.alt, r.amount, r.at, r.key, r.kind]),
+    mastery: Object.fromEntries(Object.entries(raw.mastery).map(([card, tasks]) =>
+      [card, tasks.map(t => [t.kind, t.level, t.single, t.tiers])])),
+  };
+  return `const data=JSON.parse(${JSON.stringify(JSON.stringify(packed))});
+data.track=data.track.map(([amount,arena,at,key,kind])=>({amount,arena,at,key,kind}));
+data.rewards=data.rewards.map(([alt,amount,at,key,kind])=>({alt,amount,at,key,kind}));
+for(const id of Object.keys(data.mastery))
+  data.mastery[id]=data.mastery[id].map(([kind,level,single,tiers])=>({kind,level,single,tiers}));
+export default data;`;
+}
+
 const VIRTUAL_PREFIX = "\0compact-data:";
 
 /** Vite build plugin that compacts large static game data JSONs without touching files on disk. */
@@ -702,6 +720,8 @@ export function compactGameDataPlugin(): Plugin {
       const clean = filePath.replace(/\\/g, "/");
       const text = await readFile(filePath, "utf8");
       const data = JSON.parse(text);
+      if (clean.endsWith("/src/game/apk-collection.json"))
+        return buildCollectionModule(data);
       if (clean.endsWith("/src/game/combat-audio-data.json"))
         return buildCombatAudioModule(data);
       if (clean.endsWith("/src/game/death-audio-data.json"))
