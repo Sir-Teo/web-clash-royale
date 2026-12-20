@@ -4,6 +4,8 @@
 
 Pick 8 cards from a roster of 124. Take on 29 AI opponents or send a friend a link for a 1v1.
 
+**Collaborators welcome!** [Join Teo’s Browser Games on Discord](https://discord.gg/zAMzkMEWF6), then head to [#web-clash-royale](https://discord.com/channels/1584071860339871786/1584072065114185780) to find a 1v1, share replays, or help improve battles.
+
 <p align="center">
   <img src="docs/screenshots/lobby.png" width="72%" alt="Desktop main menu with Goblin Stadium, Trophy Road and the battle deck">
   <img src="docs/screenshots/phone-minion-horde-battle.png" width="26.4%" alt="Troops advance across both bridges in a Double Elixir battle at Goblin Stadium">
