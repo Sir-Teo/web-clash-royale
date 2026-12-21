@@ -252,8 +252,9 @@ test("a replacement counts down while other slots remain playable", async ({ pag
   await page.keyboard.press(String(slot + 1));
   await expect(card).toHaveAttribute("aria-pressed", "false");
   await expect(hand.nth((slot + 1) % 4)).toBeEnabled();
-  await page.screenshot({ path: info.outputPath("draw.png") });
+  // Pause first: a slow screenshot can outlast the one-second draw.
   await page.locator("#pause-button").click();
+  await page.screenshot({ path: info.outputPath("draw.png") });
   const frozen = await card.getAttribute("style");
   await page.waitForTimeout(250);
   expect(await card.getAttribute("style")).toBe(frozen);

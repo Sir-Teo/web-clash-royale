@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import bottle from "../../src/game/apk-rage-settings.json" with { type: "json" };
 import { expectedEffects } from "./native-assets";
 import { waitForCombatScene } from "./combat-ready";
 
@@ -28,9 +29,13 @@ test("Lumberjack drops the native bottle and leaves a friendly Rage area", async
   expect((await data()).areas).toHaveLength(1);
   const friends = (await data()).friends;
   expect(friends).toHaveLength(4);
-  expect(friends[0]).toEqual({ card: "knight", raged: true });
-  // Only one Minion in this formation is inside the smaller field.
-  expect(friends.filter((e: any) => e.card === "minions" && e.raged)).toHaveLength(1);
+  expect(friends[0]).toMatchObject({ card: "knight", raged: true });
+  // The Fireball knocks part of the Minion formation out of the smaller field.
+  const minions = friends.filter((e: any) => e.card === "minions");
+  expect(minions).toHaveLength(3);
+  for (const e of minions)
+    expect(e.raged, JSON.stringify(e)).toBe(Math.hypot(e.x - 4, e.y - 21) <= bottle.cards.rage.radius + e.radius);
+  expect(new Set(minions.map((e: any) => e.raged))).toEqual(new Set([true, false]));
   expect((await data()).enemies).toEqual([{ card: "knight", raged: false }]);
   await page.screenshot({ path: info.outputPath("lumberjack-rage.png"), fullPage: true });
   for (let i = 0; i < 5; i++) await page.locator("#second").click();

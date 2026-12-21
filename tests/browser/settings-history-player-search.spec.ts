@@ -89,7 +89,7 @@ test("finds captured player names with card and battle filters while preserving 
     name: "Search battles",
     exact: true,
   });
-  await expect(search).toHaveAccessibleDescription(/recorded player names/i);
+  await expect(search).toHaveAccessibleDescription(/search players/i);
   await search.fill("ELODIE king musketeer");
   await expect(search).toBeFocused();
   await expect(page.locator(".history-entry")).toHaveAttribute(

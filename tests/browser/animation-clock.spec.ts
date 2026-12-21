@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 import knight from "../../public/assets/animations/knight.json" with { type: "json" };
 import minion from "../../public/assets/animations/mega-minion.json" with { type: "json" };
+import bottle from "../../src/game/apk-rage-settings.json" with { type: "json" };
+import wizards from "../../src/game/apk-wizard-settings.json" with { type: "json" };
 import { leveledAreaDuration } from "../../src/game/combat";
 import { expectedEffects } from "./native-assets";
 
@@ -15,7 +17,8 @@ type Body = {
   native: boolean;
   stun: number;
 };
-const rates = { normal: 1, rage: 1.35, slow: 0.65, both: 1.35 * 0.65 };
+const rage = bottle.speedMultiplier, slow = wizards.slowMultiplier;
+const rates = { normal: 1, rage, slow, both: rage * slow };
 test("movement buffs and Freeze drive native troop loops through pause, rebuild and recovery", async ({
   page,
 }, info) => {

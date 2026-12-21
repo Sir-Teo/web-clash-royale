@@ -2174,7 +2174,7 @@ function render(now: number) {
       visuals: arena.projectileState.filter((shot) => shot.sprites.some((sprite) => sprite.name === "rage_bottle_fall")),
       areas: arena.rageAreaState,
       friends: battle.entities.filter((e) => e.team === "blue" && ["knight", "minions"].includes(e.card))
-        .map((e) => ({ card: e.card, raged: !!e.rage && e.rage.remaining > 0 })),
+        .map((e) => ({ card: e.card, x: e.x, y: e.y, radius: e.radius, raged: !!e.rage && e.rage.remaining > 0 })),
       enemies: battle.entities.filter((e) => e.team === "red" && e.card === "knight")
         .map((e) => ({ card: e.card, raged: !!e.rage && e.rage.remaining > 0 })),
       impacts: battle.events.filter((e) => e.effect === "bottle:lumberjack").length,

@@ -334,8 +334,9 @@ test("the stadium, rewards and live preview share the phone lobby", async ({
   const dock = (await page.locator(".primary-nav").boundingBox())!;
   const slots = (await page.locator("#chest-slots").boundingBox())!;
   expect(slots.y + slots.height).toBeLessThan(dock.y);
-  await expect(preview.locator("image")).toBeVisible();
-  const art = await preview.locator("image").getAttribute("href");
+  const stadium = preview.locator('image[href*="/ladder/"]');
+  await expect(stadium).toBeVisible();
+  const art = await stadium.getAttribute("href");
   expect(
     await page.evaluate(async (url) => {
       const image = new Image();

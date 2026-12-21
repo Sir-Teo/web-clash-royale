@@ -70,7 +70,7 @@ test("Minion Horde and Three Musketeers deploy from the real desktop and phone h
     .poll(
       async () =>
         (await state()).units.filter(
-          (e: any) => e.team === "blue" && e.card === "musketeer" && e.hp > 0,
+          (e: any) => e.team === "blue" && e.card === "three-musketeers" && e.hp > 0,
         ).length,
     )
     .toBe(3);

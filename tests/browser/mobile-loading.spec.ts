@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
+import { CARDS } from "../../src/game/cards";
+import { expectedCards } from "./native-assets";
 
 test.use({ serviceWorkers: "block" });
 
@@ -26,20 +28,14 @@ const libraries = [
     ),
   );
   if (data.portraits) {
-    for (const [old, current] of [
-      ["heal", "heal-spirit"],
-      ["furnace", "furnace-rework"],
-      ["three-musketeers", "three-musketeers-rework"],
-    ]) {
-      images.delete(`portrait-${old}.webp`);
-      images.add(`portrait-${current}.webp`);
-    }
+    // The archived sheet keeps the original portraits for old replays.
+    for (const { portrait } of CARDS) if (portrait) images.add(`portrait-${portrait}.webp`);
   }
   if (data.atlas) images.add(data.atlas.file);
   return {
     state,
     count: data.portraits
-      ? Object.keys(data.portraits).length
+      ? expectedCards
       : state === "loadedConnectionWarnings"
         ? 1
         : Object.keys(data.clips).length,

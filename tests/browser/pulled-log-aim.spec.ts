@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { expectedEffects } from "./native-assets";
 import { CARD_MAP } from "../../src/game/cards";
+import { mirrorAmount } from "../../src/game/mirror";
 
 for (const scene of [
   "ai-pulled-aim-log",
@@ -67,15 +68,16 @@ for (const scene of [
     for (let n = 0; n < 3; n++) await advance("#second", 1);
     const after = await defense();
     expect(after.actions).toEqual(actions);
+    const damage = mirrorAmount(CARD_MAP.log.damage, scene.endsWith("mirror"));
     const hits = after.logHits.filter(
-      (hit: any) => hit.y < 23 && hit.value === CARD_MAP.log.damage,
+      (hit: any) => hit.y < 23 && hit.value === damage,
     );
     expect(hits).toHaveLength(scene.endsWith("legal") ? 1 : 3);
     const survivors = (await state()).entities.filter((e: any) => e.card === "wizard");
     expect(survivors.map((e: any) => e.hp)).toEqual(
       scene.endsWith("legal")
-        ? [CARD_MAP.wizard.hp - CARD_MAP.log.damage - 168]
-        : Array(3).fill(500 - CARD_MAP.log.damage - (scene.endsWith("short") ? 84 : 168)),
+        ? [CARD_MAP.wizard.hp - damage - 168]
+        : Array(3).fill(500 - damage - (scene.endsWith("short") ? 84 : 168)),
     );
     expect(after.enemyKingActive).toBe(false);
     expect((await state()).winner).toBeNull();

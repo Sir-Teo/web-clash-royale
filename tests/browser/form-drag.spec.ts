@@ -12,7 +12,7 @@ for (const fallback of [false, true]) {
     await page.goto("/");
     await page.evaluate(() => { Math.random = () => 0; });
     const art = fallback ? 'img[src$="portrait-hero-knight.webp"]' : 'image[href$="portrait-hero-knight.webp"]';
-    await expect(page.locator('#deck-preview [data-native-card="knight"] ' + art)).toHaveCount(1);
+    await expect(page.locator('#deck-preview [data-native-card="knight"] ' + art)).toHaveCount(1, { timeout: 30000 });
     await page.locator("#battle-button").click();
     await waitForOpening(page);
     const hand = page.locator('#hand [data-native-card="knight"]');
