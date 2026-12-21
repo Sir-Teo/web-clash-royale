@@ -14,7 +14,6 @@ import { deploymentTime } from "./deployment";
 import { minerCrownDamage } from "./crown-damage";
 import miner from "./miner-data.json" with { type: "json" };
 
-export type { LandingTarget as MinerTarget } from "./landing-targeting";
 // Preserve ring and direction order so mirror ties break identically.
 const offsets = [2, 2.5, 3].flatMap(ring => Array.from({ length: 8 }, (_, index) => {
   const angle = index * Math.PI / 4;

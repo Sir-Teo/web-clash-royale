@@ -1,5 +1,5 @@
-import { Battle, type Replay } from "./game/engine";
-import { createReplayPlaybackWith } from "./replay-playback-core";
+import { Battle, type Replay } from "../src/game/engine";
+import { createReplayPlaybackWith } from "../src/replay-playback-core";
 
 /** Rebuild canonical rules first; only the destination needs a display copy. */
 export function createReplayPlayback(

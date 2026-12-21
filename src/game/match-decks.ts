@@ -108,15 +108,6 @@ export function recordedPractice(
   };
 }
 
-export function useRecordedDeck(
-  profile: Profile,
-  record: RecordEntry,
-  side: "yours" | "opponent",
-  slot: number,
-): DeckSelection {
-  return useDeck(profile, recordedDecks(record)[side], slot);
-}
-
 /** Adopt a validated deck without aliasing the source or another saved slot. */
 export function useDeck(
   profile: Profile,

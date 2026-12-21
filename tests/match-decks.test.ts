@@ -7,7 +7,7 @@ import type { RecordEntry } from "../src/game/profile";
 import {
   recordedDecks, recordedCard, recordedTower,
   restoreDeckSelection,
-  useRecordedDeck,
+  useDeck,
 } from "../src/game/match-decks";
 
 it("inspects the recorded owner's level and form from either replay perspective", () => {
@@ -93,7 +93,7 @@ describe("recorded match decks", () => {
       entry = record();
     profile.history = [entry];
     const before = structuredClone(profile);
-    useRecordedDeck(profile, entry, "opponent", 1);
+    useDeck(profile, recordedDecks(entry).opponent, 1);
     expect(profile.activeDeck).toBe(1);
     expect(profile.deck).toEqual(PRESETS[1].deck);
     expect(profile.decks[1]).toEqual(PRESETS[1].deck);
@@ -113,7 +113,7 @@ describe("recorded match decks", () => {
     const preview = recordedDecks(entry);
     preview.opponent[0] = "rage";
     expect(entry).toEqual(original);
-    useRecordedDeck(profile, entry, "yours", 2);
+    useDeck(profile, recordedDecks(entry).yours, 2);
     profile.deck[0] = "rage";
     expect(profile.decks[2]).toEqual(PRESETS[1].deck);
     expect(entry).toEqual(original);
@@ -124,7 +124,7 @@ describe("recorded match decks", () => {
     profile.activeDeck = 2;
     profile.deck = [...profile.decks[2]];
     const before = structuredClone(profile),
-      previous = useRecordedDeck(profile, record(), "opponent", 0);
+      previous = useDeck(profile, recordedDecks(record()).opponent, 0);
     restoreDeckSelection(profile, previous);
     expect(profile).toEqual(before);
     saveProfile(profile);
@@ -138,18 +138,18 @@ describe("recorded match decks", () => {
     const profile = loadProfile(),
       before = structuredClone(profile);
     for (const slot of [-1, 3, 0.5, NaN])
-      expect(() => useRecordedDeck(profile, record(), "yours", slot)).toThrow();
+      expect(() => useDeck(profile, recordedDecks(record()).yours, slot)).toThrow();
     const entry = record();
     entry.replay.enemyDeck[0] = "constructor" as never;
-    expect(() => useRecordedDeck(profile, entry, "opponent", 0)).toThrow();
+    expect(() => useDeck(profile, recordedDecks(entry).opponent, 0)).toThrow();
     entry.replay.enemyDeck = Array(8).fill("knight");
-    expect(() => useRecordedDeck(profile, entry, "opponent", 0)).toThrow();
+    expect(() => useDeck(profile, recordedDecks(entry).opponent, 0)).toThrow();
     expect(profile).toEqual(before);
   });
 
   it("rejects a corrupted undo snapshot without replacing the selected deck", () => {
     const profile = loadProfile(),
-      previous = useRecordedDeck(profile, record(), "opponent", 1),
+      previous = useDeck(profile, recordedDecks(record()).opponent, 1),
       before = structuredClone(profile);
     previous.activeDeck = 3;
     expect(() => restoreDeckSelection(profile, previous)).toThrow();

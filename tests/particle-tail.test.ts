@@ -8,11 +8,17 @@ import {
   DestructionEffects,
 } from "../src/render/destruction";
 import {
-  particleTailPose,
+  particleTailPoseInto,
   rotatedSpriteHeight,
 } from "../src/render/particle-tail";
 import { EffectLibrary } from "../src/render/effects";
 import { spriteGeometry } from "../src/render/sprites";
+
+function particleTailPose(current: T.Vector3, delayed: T.Vector3, view: T.Quaternion, baseHeight: number) {
+  const out = { position: new T.Vector3(), angle: NaN, stretch: NaN };
+  particleTailPoseInto(current, delayed, view.clone().invert(), baseHeight, out);
+  return out;
+}
 
 function asymmetricLibrary() {
   const library = new EffectLibrary();

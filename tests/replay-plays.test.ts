@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { Battle, type Replay, type Team } from "../src/game/engine";
 import { CARD_MAP, type CardId } from "../src/game/cards";
-import { createReplayPlayback } from "../src/replay-playback";
+import { createReplayPlayback } from "./rebuild-replay";
 import { buildReplayPlays, adjacentReplayPlay } from "../src/ui/replay-plays";
 
 const deck: CardId[] = [

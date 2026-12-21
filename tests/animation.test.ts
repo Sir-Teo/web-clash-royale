@@ -1,11 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { facing, selectClip, animationFrame } from "../src/render/animation";
+import { facing, selectClip, animationFrame, compressedFps } from "../src/render/animation";
 import type { AnimationClip } from "../src/render/animation";
 const clip: AnimationClip = {
   fps: 30,
   frames: Array.from({ length: 35 }, (_, i) => i),
   source: "Knight_attack1_1",
 };
+const attack = (elapsed: number, interval: number) =>
+  animationFrame(clip, elapsed, true, compressedFps(clip, interval));
 describe("native animation playback", () => {
   it("uses all nine facing angles and mirrors west-facing motion", () => {
     expect(facing(0, -1)).toEqual({ direction: 1, flip: false });
@@ -17,14 +19,14 @@ describe("native animation playback", () => {
     ).toBe(2);
   });
   it("preserves native timing and holds the last attack pose until recovery ends", () => {
-    expect(animationFrame(clip, 0.5, true, 1.2)).toBe(15);
-    expect(animationFrame(clip, 1.19, true, 1.2)).toBe(34);
-    expect(animationFrame(clip, 0.4, false, 1.2)).toBe(12);
-    expect(animationFrame(clip, 1.3, false, 1.2)).toBe(4);
+    expect(attack(0.5, 1.2)).toBe(15);
+    expect(attack(1.19, 1.2)).toBe(34);
+    expect(animationFrame(clip, 0.4, false, clip.fps)).toBe(12);
+    expect(animationFrame(clip, 1.3, false, clip.fps)).toBe(4);
   });
   it("compresses long source attacks only when the game attack interval is shorter", () => {
-    expect(animationFrame(clip, 0.4, true, 0.8)).toBe(17);
-    expect(animationFrame(clip, 0.79, true, 0.8)).toBe(34);
+    expect(attack(0.4, 0.8)).toBe(17);
+    expect(attack(0.79, 0.8)).toBe(34);
   });
   it("keeps team coloring when falling back to a one-direction Balloon sequence", () => {
     const red = { ...clip, source: "balloon1_enemy_run1_1" };

@@ -19,6 +19,7 @@
     "test:offline": "node scripts/check-offline.mjs",
     "test:cache-upgrade": "node scripts/check-cache-upgrade.mjs",
     "assets:sprites": "node scripts/import-sprites.mjs",
+    "assets:texture-aliases": "node scripts/import-texture-aliases.mjs",
     "assets:scenery": "node scripts/compose-scene.mjs",
     "assets:apk-sprites": "python3 scripts/import-apk-sprites.py",
     "assets:apk-audio": "python3 scripts/import-apk-audio.py",

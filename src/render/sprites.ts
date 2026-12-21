@@ -13,7 +13,7 @@ import type { Entity } from "../game/engine";
 import { specialAttacks } from "../game/special-attacks";
 import effectSheets from "./effect-texture-aliases.json" with { type: "json" };
 import textureAliases from "./texture-aliases.json" with { type: "json" };
-import { selectClip } from "./animation";
+import { animationFrame, compressedFps, selectClip } from "./animation";
 import { hasNativeDeployFilter } from "./deploy-filter";
 import type { AnimationClip } from "./animation";
 interface Polygon {
@@ -1126,8 +1126,7 @@ export class SpriteLibrary {
               ? attackAge - 1
               : (e.animationTime ?? time) + e.id * 0.13;
     const isOneShot = deploying || casting || (kindIdx === 2 && !spinning) || kindIdx === 3 || kindIdx === 5 || kindIdx === 6;
-    const clipFrames = clip.frames;
-    const clipLen = clipFrames.length;
+    const clipLen = clip.frames.length;
     let fps = clip.fps;
     if (isOneShot) {
       const interval =
@@ -1138,20 +1137,12 @@ export class SpriteLibrary {
             : kindIdx === 3
               ? specialAttacks(version).axeVisualTime
               : e.interval;
-      const needed = clipLen / interval;
       if (throwing) fps = clipLen * 1000 / heroStats.hurlLock.ActionDuration;
       else if (deploying || reacting) fps = clipLen / deployTime;
       else if (casting) fps = clipLen / (e.siege!.ready - e.siege!.start);
-      else if (needed > fps) fps = needed;
+      else fps = compressedFps(clip, interval);
     }
-    const rawFrame = Math.floor((elapsed > 0 ? elapsed : 0) * fps + 1e-6);
-    const frame = clipFrames[
-      isOneShot
-        ? rawFrame < clipLen
-          ? rawFrame
-          : clipLen - 1
-        : rawFrame % clipLen
-    ];
+    const frame = animationFrame(clip, elapsed, isOneShot, fps);
     if (frame !== sprite.lastFrame) {
       sprite.mesh.geometry = spriteGeometry(sprite.asset, frame);
       sprite.lastFrame = frame;

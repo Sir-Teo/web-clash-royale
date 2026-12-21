@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { Battle, type Replay } from "../src/game/engine";
 import { CARD_MAP } from "../src/game/cards";
 import { replayView } from "../src/ui/replay-view";
-import { createReplayPlayback } from "../src/replay-playback";
+import { createReplayPlayback } from "./rebuild-replay";
 import { completeRecordedReplay } from "../src/game/replay-completion";
 import { perspective, snapshot } from "../src/network/perspective";
 

@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import type { CheckpointLog } from "../src/game/replay-checkpoint";
 import { Battle, type Replay } from "../src/game/engine";
 import { CARD_MAP } from "../src/game/cards";
-import { createReplayPlayback } from "../src/replay-playback";
+import { createReplayPlayback } from "./rebuild-replay";
 import { ReplayTimeline } from "../src/replay-playback-core";
 import {
   applySnapshot,

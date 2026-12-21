@@ -99,7 +99,6 @@ export interface Profile {
 }
 export const PROFILE_STORAGE_KEY = "browser-royale.profile.v1";
 export const CHEST_SLOTS = settings.maxChestCount;
-export const HISTORY_LIMIT = 10;
 const base = (): Profile => ({
   version: 1,
   inventory: undefined,

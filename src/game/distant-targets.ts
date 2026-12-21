@@ -61,40 +61,6 @@ export function spawnLane(
   return mirrored ? ((3 - lane) as NativeLane) : lane;
 }
 
-export function distantTargetScore(
-  actor: Actor,
-  target: Point & Pick<Entity, "nativeLane">,
-) {
-  const rawDx = Math.abs(actor.x - target.x) * UNITS_PER_TILE;
-  const rdx = Math.round(rawDx);
-  const dx = Math.abs(rawDx - rdx) <= 1e-7 ? rdx : rawDx;
-  const rawDy = Math.abs(actor.y - target.y) * UNITS_PER_TILE;
-  const rdy = Math.round(rawDy);
-  const dy = Math.abs(rawDy - rdy) <= 1e-7 ? rdy : rawDy;
-  const maxD = dx >= dy ? dx : dy;
-  const minD = dx >= dy ? dy : dx;
-  const scaled = (minD * DIST_NUM) / DIST_DEN;
-  const rScaled = Math.round(scaled);
-  const distance =
-    maxD + Math.floor(Math.abs(scaled - rScaled) <= 1e-7 ? rScaled : scaled);
-  // Keep the host's quantized boundary side after a guest's 180-degree view
-  // rotation: truncation at exact half-cell boundaries is not symmetric.
-  let bias = 0;
-  if (actor.nativeLane === target.nativeLane) {
-    const rawY =
-      (actor.nativeDistantMirrored ? 32 - actor.y : actor.y) * UNITS_PER_TILE;
-    const ry = Math.round(rawY);
-    const gridY = Math.trunc(
-      (Math.abs(rawY - ry) <= 1e-7 ? ry : rawY) / UNITS_PER_CELL,
-    );
-    bias =
-      gridY >= BOUNDARY_CELLS && gridY < MAX_INTERIOR_Y
-        ? INTERIOR_LANE_BIAS
-        : BOUNDARY_LANE_BIAS;
-  }
-  return distance * distance - 2 * distance * bias - bias * bias;
-}
-
 const scoreWithLaneBias = (
   ax: number,
   ay: number,
@@ -117,6 +83,12 @@ const scoreWithLaneBias = (
   const bias = actorLane === target.nativeLane ? laneBias : 0;
   return distance * distance - 2 * distance * bias - bias * bias;
 };
+
+export const distantTargetScore = (
+  actor: Actor,
+  target: Point & Pick<Entity, "nativeLane">,
+) =>
+  scoreWithLaneBias(actor.x, actor.y, actor.nativeLane, laneBiasAt(actor, actor.y), target);
 
 /** Archived two-account regular arena: seed with the opposing King, then
  * consider alive Princess Towers in collection order. The caller separately

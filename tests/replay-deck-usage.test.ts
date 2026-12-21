@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { Battle, type Action, type Team } from "../src/game/engine";
 import { STARTER_DECK, CARD_MAP, type CardId } from "../src/game/cards";
-import { createReplayPlayback } from "../src/replay-playback";
+import { createReplayPlayback } from "./rebuild-replay";
 import { replayDeckUsage } from "../src/ui/replay-deck-usage";
 
 const action = (team: Team, card: CardId, tick = 0): Action => ({

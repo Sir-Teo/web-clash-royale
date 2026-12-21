@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { Battle, type Replay } from "../src/game/engine";
 import { ReplayTimeline } from "../src/replay-playback-core";
-import { createReplayPlayback } from "../src/replay-playback";
+import { createReplayPlayback } from "./rebuild-replay";
 import { snapshot } from "../src/network/perspective";
 
 const replay: Replay = JSON.parse(

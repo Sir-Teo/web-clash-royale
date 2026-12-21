@@ -15,7 +15,6 @@ import {
 } from "../src/game/replay-file";
 import { ReplayTimeline } from "../src/replay-playback-core";
 import { collectSprites, type SpriteId } from "../src/render/sprites";
-import { WorkerEventWindow } from "../src/network/worker-events";
 import { snapshot } from "../src/network/perspective";
 import { PeerRoomClient } from "../src/network/peer-client";
 
@@ -126,32 +125,6 @@ it("streams dependent characters and shield states once", () => {
       "golemite",
     ]),
   );
-});
-it("transmits only new worker events and resets across rematches", () => {
-  const sender = new WorkerEventWindow(),
-    receiver = new WorkerEventWindow();
-  const b = new Battle({ seed: 42 });
-  for (let i = 0; i < 1000; i++) b.step();
-  const send = (matchId: string) =>
-    structuredClone(
-      sender.encode("blue", {
-        type: "state",
-        state: snapshot(b),
-        countdownMs: 0,
-        matchId,
-      }),
-    );
-  const initial = send("one");
-  receiver.decode(initial);
-  expect(b.events.length).toBeGreaterThan(0);
-  const unchanged = send("one");
-  expect(unchanged.message).toMatchObject({ state: { events: [] } });
-  receiver.decode(unchanged);
-  for (let i = 0; i < 100; i++) b.step();
-  expect(receiver.decode(send("one"))).toMatchObject({
-    state: { events: b.events },
-  });
-  expect(send("two").overlap).toBeUndefined();
 });
 it("retains a pending command through old acks and in-flight snapshots", () => {
   vi.stubGlobal("document", { addEventListener: vi.fn() });

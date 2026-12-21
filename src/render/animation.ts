@@ -104,20 +104,18 @@ export function selectClip(
   }
   return resolveClip(clips, team, kind, direction);
 }
+/** Preserve source pacing unless a faster card hit interval requires compression. */
+export function compressedFps(clip: AnimationClip, interval: number) {
+  const needed = clip.frames.length / interval;
+  return needed > clip.fps ? needed : clip.fps;
+}
 export function animationFrame(
   clip: AnimationClip,
   elapsed: number,
-  attack: boolean,
-  interval: number,
+  oneShot: boolean,
+  fps: number,
 ) {
-  // Preserve source pacing unless a faster card hit interval requires compression.
-  const fps = attack
-    ? Math.max(clip.fps, clip.frames.length / interval)
-    : clip.fps;
-  const frame = Math.floor(Math.max(0, elapsed) * fps + 1e-6);
-  return clip.frames[
-    attack
-      ? Math.min(clip.frames.length - 1, frame)
-      : frame % clip.frames.length
-  ];
+  const length = clip.frames.length;
+  const frame = Math.floor((elapsed > 0 ? elapsed : 0) * fps + 1e-6);
+  return clip.frames[!oneShot ? frame % length : frame < length ? frame : length - 1];
 }

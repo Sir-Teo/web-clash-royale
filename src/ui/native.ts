@@ -390,71 +390,68 @@ const tinted = (part: Part) => {
   );
 };
 
+// Each updater remembers its last value and touches the DOM only on a change.
+function matrixUpdater(node: Element, [a, b, c, d, e, f]: Part["matrix"]) {
+  return (m: Part["matrix"]) => {
+    if (m[0] === a && m[1] === b && m[2] === c && m[3] === d && m[4] === e && m[5] === f) return;
+    a = m[0];
+    b = m[1];
+    c = m[2];
+    d = m[3];
+    e = m[4];
+    f = m[5];
+    node.setAttribute("transform", matrix(m));
+  };
+}
+function byteUpdater(node: Element, name: string, last: number) {
+  return (value: number) => {
+    if (value === last) return;
+    last = value;
+    node.setAttribute(name, BYTE_ALPHA_STR[value] ?? String(value / 255));
+  };
+}
+/** Everything but alpha, which has its own attribute. */
+function tintUpdater([r, g, b, , mr, mg, mb]: Part["color"], paint: (c: Part["color"]) => void) {
+  return (c: Part["color"]) => {
+    if (c[0] === r && c[1] === g && c[2] === b && c[4] === mr && c[5] === mg && c[6] === mb) return;
+    r = c[0];
+    g = c[1];
+    b = c[2];
+    mr = c[4];
+    mg = c[5];
+    mb = c[6];
+    paint(c);
+  };
+}
+function channelUpdater(node: Element, initial: Part["color"], channel: number) {
+  const slope = byteUpdater(node, "slope", initial[channel + 4]);
+  const intercept = byteUpdater(node, "intercept", initial[channel]);
+  return (c: Part["color"]) => {
+    slope(c[channel + 4]);
+    intercept(c[channel]);
+  };
+}
+
 function retainPart(
   group: Element,
   part: Part,
   data: NativeData,
   initialText: string | null,
 ) {
-  const im = part.matrix;
-  let pm0 = im[0],
-    pm1 = im[1],
-    pm2 = im[2],
-    pm3 = im[3],
-    pm4 = im[4],
-    pm5 = im[5];
+  const move = matrixUpdater(group, part.matrix);
   if (part.text !== undefined) {
     const text = group.firstElementChild!;
     const { color: fill, outlineColor, outlined } = data.texts[part.text];
-    const ic = part.color;
-    let pc0 = ic[0],
-      pc1 = ic[1],
-      pc2 = ic[2],
-      pc3 = ic[3],
-      pc4 = ic[4],
-      pc5 = ic[5],
-      pc6 = ic[6];
+    const fade = byteUpdater(group, "opacity", part.color[3]);
+    const paint = tintUpdater(part.color, (c) => {
+      text.setAttribute("fill", color(fill, c));
+      if (outlined) text.setAttribute("stroke", color(outlineColor, c));
+    });
     let lastText = initialText ?? "";
     return (next: Part, nextText: string | null) => {
-      const m = next.matrix;
-      if (
-        m[0] !== pm0 ||
-        m[1] !== pm1 ||
-        m[2] !== pm2 ||
-        m[3] !== pm3 ||
-        m[4] !== pm4 ||
-        m[5] !== pm5
-      ) {
-        pm0 = m[0];
-        pm1 = m[1];
-        pm2 = m[2];
-        pm3 = m[3];
-        pm4 = m[4];
-        pm5 = m[5];
-        group.setAttribute("transform", matrix(m));
-      }
-      const c = next.color;
-      if (c[3] !== pc3) {
-        pc3 = c[3];
-        group.setAttribute("opacity", BYTE_ALPHA_STR[pc3] ?? String(pc3 / 255));
-      }
-      if (
-        c[0] !== pc0 ||
-        c[1] !== pc1 ||
-        c[2] !== pc2 ||
-        c[4] !== pc4 ||
-        c[5] !== pc5 ||
-        c[6] !== pc6
-      ) {
-        pc0 = c[0];
-        pc1 = c[1];
-        pc2 = c[2];
-        pc4 = c[4];
-        pc5 = c[5];
-        pc6 = c[6];
-        text.setAttribute("fill", color(fill, c));
-        if (outlined) text.setAttribute("stroke", color(outlineColor, c));
-      }
+      move(next.matrix);
+      fade(next.color[3]);
+      paint(next.color);
       if (nextText !== null && nextText !== lastText) {
         lastText = nextText;
         text.textContent = nextText;
@@ -462,268 +459,50 @@ function retainPart(
     };
   }
   const shape = data.shapes[part.shape!];
-  const polys = shape.polygons;
-  const polyCount = polys ? polys.length : 1;
-  const ic = part.color;
+  const polygons = shape.polygons ?? [shape];
   const partIsTinted = tinted(part);
-  if (polyCount === 1) {
-    const polygon = polys ? polys[0] : shape;
-    if (polygon.solid !== undefined) {
-      const fill = polygon.solid;
-      const node = group.children[0];
-      let pc0 = ic[0],
-        pc1 = ic[1],
-        pc2 = ic[2],
-        pc3 = ic[3],
-        pc4 = ic[4],
-        pc5 = ic[5],
-        pc6 = ic[6];
-      return (next: Part) => {
-        const m = next.matrix;
-        if (
-          m[0] !== pm0 ||
-          m[1] !== pm1 ||
-          m[2] !== pm2 ||
-          m[3] !== pm3 ||
-          m[4] !== pm4 ||
-          m[5] !== pm5
-        ) {
-          pm0 = m[0];
-          pm1 = m[1];
-          pm2 = m[2];
-          pm3 = m[3];
-          pm4 = m[4];
-          pm5 = m[5];
-          group.setAttribute("transform", matrix(m));
-        }
-        const c = next.color;
-        if (
-          c[0] !== pc0 ||
-          c[1] !== pc1 ||
-          c[2] !== pc2 ||
-          c[4] !== pc4 ||
-          c[5] !== pc5 ||
-          c[6] !== pc6
-        ) {
-          pc0 = c[0];
-          pc1 = c[1];
-          pc2 = c[2];
-          pc4 = c[4];
-          pc5 = c[5];
-          pc6 = c[6];
-          node.setAttribute("fill", color(fill, c));
-        }
-        if (c[3] !== pc3) {
-          pc3 = c[3];
-          node.setAttribute("opacity", BYTE_ALPHA_STR[pc3] ?? String(pc3 / 255));
-        }
-      };
-    }
-    if (!partIsTinted) {
-      const node = group.children[1];
-      let pc3 = ic[3];
-      return (next: Part) => {
-        const m = next.matrix;
-        if (
-          m[0] !== pm0 ||
-          m[1] !== pm1 ||
-          m[2] !== pm2 ||
-          m[3] !== pm3 ||
-          m[4] !== pm4 ||
-          m[5] !== pm5
-        ) {
-          pm0 = m[0];
-          pm1 = m[1];
-          pm2 = m[2];
-          pm3 = m[3];
-          pm4 = m[4];
-          pm5 = m[5];
-          group.setAttribute("transform", matrix(m));
-        }
-        const c3 = next.color[3];
-        if (c3 !== pc3) {
-          pc3 = c3;
-          node.setAttribute("opacity", BYTE_ALPHA_STR[pc3] ?? String(pc3 / 255));
-        }
-      };
-    }
-    const defs = group.children[0];
-    const channels = defs.children[1].firstElementChild!.children;
-    const ch0 = channels[0],
-      ch1 = channels[1],
-      ch2 = channels[2],
-      ch3 = channels[3];
-    let pc0 = ic[0],
-      pc1 = ic[1],
-      pc2 = ic[2],
-      pc3 = ic[3],
-      pc4 = ic[4],
-      pc5 = ic[5],
-      pc6 = ic[6];
-    return (next: Part) => {
-      const m = next.matrix;
-      if (
-        m[0] !== pm0 ||
-        m[1] !== pm1 ||
-        m[2] !== pm2 ||
-        m[3] !== pm3 ||
-        m[4] !== pm4 ||
-        m[5] !== pm5
-      ) {
-        pm0 = m[0];
-        pm1 = m[1];
-        pm2 = m[2];
-        pm3 = m[3];
-        pm4 = m[4];
-        pm5 = m[5];
-        group.setAttribute("transform", matrix(m));
-      }
-      const c = next.color;
-      if (c[4] !== pc4) {
-        pc4 = c[4];
-        ch0.setAttribute("slope", BYTE_ALPHA_STR[pc4] ?? String(pc4 / 255));
-      }
-      if (c[0] !== pc0) {
-        pc0 = c[0];
-        ch0.setAttribute("intercept", BYTE_ALPHA_STR[pc0] ?? String(pc0 / 255));
-      }
-      if (c[5] !== pc5) {
-        pc5 = c[5];
-        ch1.setAttribute("slope", BYTE_ALPHA_STR[pc5] ?? String(pc5 / 255));
-      }
-      if (c[1] !== pc1) {
-        pc1 = c[1];
-        ch1.setAttribute("intercept", BYTE_ALPHA_STR[pc1] ?? String(pc1 / 255));
-      }
-      if (c[6] !== pc6) {
-        pc6 = c[6];
-        ch2.setAttribute("slope", BYTE_ALPHA_STR[pc6] ?? String(pc6 / 255));
-      }
-      if (c[2] !== pc2) {
-        pc2 = c[2];
-        ch2.setAttribute("intercept", BYTE_ALPHA_STR[pc2] ?? String(pc2 / 255));
-      }
-      if (c[3] !== pc3) {
-        pc3 = c[3];
-        ch3.setAttribute("slope", BYTE_ALPHA_STR[pc3] ?? String(pc3 / 255));
-      }
-    };
-  }
   let child = 0;
-  const paints = new Array<(next: Part) => void>(polyCount);
-  for (let p = 0; p < polyCount; p++) {
-    const polygon = polys![p];
+  const paints = polygons.map((polygon) => {
+    // Solid polygons own one node; textured ones own their defs and image.
     if (polygon.solid !== undefined) {
       const fill = polygon.solid;
       const node = group.children[child++];
-      let pc0 = ic[0],
-        pc1 = ic[1],
-        pc2 = ic[2],
-        pc3 = ic[3],
-        pc4 = ic[4],
-        pc5 = ic[5],
-        pc6 = ic[6];
-      paints[p] = (next: Part) => {
-        const c = next.color;
-        if (
-          c[0] !== pc0 ||
-          c[1] !== pc1 ||
-          c[2] !== pc2 ||
-          c[4] !== pc4 ||
-          c[5] !== pc5 ||
-          c[6] !== pc6
-        ) {
-          pc0 = c[0];
-          pc1 = c[1];
-          pc2 = c[2];
-          pc4 = c[4];
-          pc5 = c[5];
-          pc6 = c[6];
-          node.setAttribute("fill", color(fill, c));
-        }
-        if (c[3] !== pc3) {
-          pc3 = c[3];
-          node.setAttribute("opacity", BYTE_ALPHA_STR[pc3] ?? String(pc3 / 255));
-        }
+      const fade = byteUpdater(node, "opacity", part.color[3]);
+      const paint = tintUpdater(part.color, (c) => node.setAttribute("fill", color(fill, c)));
+      return (c: Part["color"]) => {
+        paint(c);
+        fade(c[3]);
       };
-      continue;
     }
     const defs = group.children[child++];
     const node = group.children[child++];
     if (!partIsTinted) {
-      let pc3 = ic[3];
-      paints[p] = (next: Part) => {
-        const c3 = next.color[3];
-        if (c3 !== pc3) {
-          pc3 = c3;
-          node.setAttribute("opacity", BYTE_ALPHA_STR[pc3] ?? String(pc3 / 255));
-        }
-      };
-      continue;
+      const fade = byteUpdater(node, "opacity", part.color[3]);
+      return (c: Part["color"]) => fade(c[3]);
     }
     const channels = defs.children[1].firstElementChild!.children;
-    const ch0 = channels[0],
-      ch1 = channels[1],
-      ch2 = channels[2],
-      ch3 = channels[3];
-    let pc0 = ic[0],
-      pc1 = ic[1],
-      pc2 = ic[2],
-      pc3 = ic[3],
-      pc4 = ic[4],
-      pc5 = ic[5],
-      pc6 = ic[6];
-    paints[p] = (next: Part) => {
-      const c = next.color;
-      if (c[4] !== pc4) {
-        pc4 = c[4];
-        ch0.setAttribute("slope", BYTE_ALPHA_STR[pc4] ?? String(pc4 / 255));
-      }
-      if (c[0] !== pc0) {
-        pc0 = c[0];
-        ch0.setAttribute("intercept", BYTE_ALPHA_STR[pc0] ?? String(pc0 / 255));
-      }
-      if (c[5] !== pc5) {
-        pc5 = c[5];
-        ch1.setAttribute("slope", BYTE_ALPHA_STR[pc5] ?? String(pc5 / 255));
-      }
-      if (c[1] !== pc1) {
-        pc1 = c[1];
-        ch1.setAttribute("intercept", BYTE_ALPHA_STR[pc1] ?? String(pc1 / 255));
-      }
-      if (c[6] !== pc6) {
-        pc6 = c[6];
-        ch2.setAttribute("slope", BYTE_ALPHA_STR[pc6] ?? String(pc6 / 255));
-      }
-      if (c[2] !== pc2) {
-        pc2 = c[2];
-        ch2.setAttribute("intercept", BYTE_ALPHA_STR[pc2] ?? String(pc2 / 255));
-      }
-      if (c[3] !== pc3) {
-        pc3 = c[3];
-        ch3.setAttribute("slope", BYTE_ALPHA_STR[pc3] ?? String(pc3 / 255));
-      }
+    const red = channelUpdater(channels[0], part.color, 0);
+    const green = channelUpdater(channels[1], part.color, 1);
+    const blue = channelUpdater(channels[2], part.color, 2);
+    const alpha = byteUpdater(channels[3], "slope", part.color[3]);
+    return (c: Part["color"]) => {
+      red(c);
+      green(c);
+      blue(c);
+      alpha(c[3]);
+    };
+  });
+  // Most parts are a single polygon.
+  if (paints.length === 1) {
+    const paint = paints[0];
+    return (next: Part) => {
+      move(next.matrix);
+      paint(next.color);
     };
   }
   return (next: Part) => {
-    const m = next.matrix;
-    if (
-      m[0] !== pm0 ||
-      m[1] !== pm1 ||
-      m[2] !== pm2 ||
-      m[3] !== pm3 ||
-      m[4] !== pm4 ||
-      m[5] !== pm5
-    ) {
-      pm0 = m[0];
-      pm1 = m[1];
-      pm2 = m[2];
-      pm3 = m[3];
-      pm4 = m[4];
-      pm5 = m[5];
-      group.setAttribute("transform", matrix(m));
-    }
-    for (let i = 0; i < paints.length; i++) paints[i](next);
+    move(next.matrix);
+    for (let i = 0; i < paints.length; i++) paints[i](next.color);
   };
 }
 

@@ -1,3 +1,5 @@
+// @ts-expect-error The importers are plain JavaScript.
+import { textureAliases } from "../scripts/lib/texture-aliases.mjs";
 import { verifyAnimation } from "./verify-animation";
 import { describe, it, expect } from "vitest";
 import { readFileSync, existsSync } from "node:fs";
@@ -156,13 +158,15 @@ describe("bundled game artwork", () => {
     for (const c of CARDS)
       expect(existsSync(c.portrait ? `public/assets/ui/cards/portrait-${c.portrait}.webp` : `public/assets/cards/${c.id}.png`), c.id).toBe(true);
   });
+  it("shares every byte-identical troop and effect sheet", async () => {
+    // Run `npm run assets:texture-aliases` when new art makes this fail.
+    expect(await textureAliases()).toEqual({
+      troops: json("src/render/texture-aliases.json"),
+      effects: json("src/render/effect-texture-aliases.json"),
+    });
+  });
   it("preserves full source animations and every referenced UV polygon", () => {
     const manifest = json("public/assets/animations/manifest.json");
-    const aliases = json("src/render/texture-aliases.json") as Record<string, string>;
-    for (const [file, canonical] of Object.entries(aliases))
-      expect(readFileSync(`public/assets/animations/${file}`).equals(
-        readFileSync(`public/assets/animations/${canonical}`),
-      ), `${file} must remain byte-identical to ${canonical}`).toBe(true);
     const expanded=json("reference/client/apk-unit-sources.json");
     expect(Object.keys(expanded)).toHaveLength(55);
     const rigs=json("reference/client/apk-rigs.json");

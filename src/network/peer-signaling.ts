@@ -46,13 +46,6 @@ export function decodeSignal(input: string): PeerSignal {
     );
   }
 }
-export function signalLink(signal: string) {
-  const url = new URL(location.href);
-  url.search = "";
-  url.hash = new URLSearchParams({ battle: signal }).toString();
-  return url.href;
-}
-
 const CHUNK_CHARS = 12000;
 const CHUNK_BYTES = 16384;
 const CHUNK_TEXT_BYTES = CHUNK_BYTES - 100;

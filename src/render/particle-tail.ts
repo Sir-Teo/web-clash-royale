@@ -41,21 +41,3 @@ export function particleTailPoseInto(
   out.angle = baseHeight > 0 ? Math.atan2(tmpTailDelta.y, tmpTailDelta.x) : 0;
   out.stretch = baseHeight > 0 ? (baseHeight + distance) / baseHeight : 1;
 }
-
-export function particleTailPose(
-  current: T.Vector3,
-  delayed: T.Vector3,
-  view: T.Quaternion,
-  baseHeight: number,
-) {
-  const delta = current
-    .clone()
-    .sub(delayed)
-    .applyQuaternion(view.clone().invert());
-  const distance = Math.hypot(delta.x, delta.y);
-  return {
-    position: current.clone().add(delayed).multiplyScalar(0.5),
-    angle: baseHeight > 0 ? Math.atan2(delta.y, delta.x) : 0,
-    stretch: baseHeight > 0 ? (baseHeight + distance) / baseHeight : 1,
-  };
-}

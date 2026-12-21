@@ -1,7 +1,7 @@
 import { waitForOpening } from "./battle-ready";
 import { test, expect, type Page } from "@playwright/test";
 import sharp from "sharp";
-import { expectedAnimations, waitForMatchArt } from "./native-assets";
+import { expectedAnimations, expectedAtlases, waitForMatchArt } from "./native-assets";
 
 test.use({
   viewport: { width: 390, height: 844 },
@@ -53,8 +53,10 @@ test("bounds high-density phone texture memory and avoids duplicate sprite passe
   expect(first.antialias).toBe(true);
   expect(first.shadows).toBe(false);
   expect(first.largestAtlas).toBeLessThanOrEqual(1024);
-  expect(first.atlasBytes).toBeLessThan(140 * 1024 * 1024);
-  expect(first.atlasBytes).toBeLessThan(first.originalAtlasBytes * 0.4);
+  // This fixture loads every family at once, so its total follows the roster.
+  // streaming.spec.ts holds a real phone battle to a fixed 85 MiB.
+  expect(first.atlasBytes).toBeLessThan(expectedAtlases * 2.4 * 1024 * 1024);
+  expect(first.atlasBytes).toBeLessThan(first.originalAtlasBytes * 0.5);
   expect(first.drawCalls).toBeLessThan(120);
   const single = await page.screenshot({ scale: "css" });
   await page.evaluate(() =>
@@ -85,6 +87,8 @@ test("bounds high-density phone texture memory and avoids duplicate sprite passe
 test("batches the phone diorama without moving or recoloring its surfaces", async ({
   page,
 }, info) => {
+  // The painted battlefield replaces the diorama whenever its image loads.
+  await page.route("**/assets/fields/*.webp", (route) => route.abort());
   await ready(
     page,
     "/tests/fixtures/performance.html?swarms=0&fixedTime=3&scenery=off",

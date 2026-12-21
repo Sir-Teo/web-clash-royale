@@ -13,7 +13,6 @@ import {
 import { barrelDeployTime, barrelLanding } from "./barrel-formation";
 import barrel from "./goblin-barrel-data.json" with { type: "json" };
 
-export type { LandingTarget as BarrelTarget } from "./landing-targeting";
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** Read-only quiet-field opportunities using the actual three-child factory. */

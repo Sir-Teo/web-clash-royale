@@ -327,14 +327,11 @@ Between matches the renderer retains up to 12 MiB of inactive character textures
 
 Battle Ram, Sparky and Valkyrie share byte-identical sheets with the effects library. In the high-density phone fixture with all 52 families, 11 building sets and 126 bodies, this reduced unique character, building and effect atlas storage from 146,889,088 to 138,292,400 bytes. The 1,024-pixel limit and 140 MiB test budget stayed unchanged.
 
-### Friendly battle updates
-
-A comparison with `3716b64a` used 10,517 guest updates across five
-seeded friendly battles. The worker sent 18,277 battle and audio records
-instead of 1,728,877. Serializing the local messages as JSON for a size estimate
-gave 137,881,398 characters, down from 341,759,745. The browser actually uses
-structured cloning. All 12,489,776 bytes of WebRTC payload matched the reference
-encoder. These savings apply to the local worker boundary.
+The 110 current families use 96 distinct atlases. Twelve more copies, including
+Cannon Cart, Phoenix, Goblin Cage and three Evolutions, used to load twice. With
+every family loaded, sharing them took the phone fixture from 227,020,440 to
+216,721,160 texture bytes. `tests/assets.test.ts` now hashes every sheet and fails
+if an identical pair is missing from the alias maps.
 
 ### Hand artwork during a draw
 
@@ -375,7 +372,7 @@ node scripts/profile-sprite-cache.mjs --spawns   # Add first-frame hashes and me
 node scripts/profile-collection.mjs --cycles     # Search and layout median on a warm collection
 node scripts/profile-native-ui.mjs               # Retained vs reference SVG construction (Vite :5188)
 node scripts/profile-runtime.mjs --phone         # Delivered renders, callback costs, gaps and tasks
-node scripts/profile-peer.mjs                    # Compare full and reduced worker messages
+node scripts/profile-peer.mjs                    # Friendly battle state and wire volume
 node scripts/profile-startup.mjs                 # Production preview on 5189, including the offline pack
 node scripts/profile-paused.mjs                  # Paused replay zero-redraw / zero-mutation probe (Vite :5188)
 ```

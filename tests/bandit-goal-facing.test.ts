@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import * as T from "three";
 import { SpriteLibrary, type SpriteAsset } from "../src/render/sprites";
-import { animationFrame, facing, selectClip } from "../src/render/animation";
+import { animationFrame, compressedFps, facing, selectClip } from "../src/render/animation";
 
 it("faces the committed goal in a paused or late snapshot before rendered motion exists", () => {
   const data = JSON.parse(readFileSync("public/assets/animations/bandit.json", "utf8"));
@@ -16,7 +16,7 @@ it("faces the committed goal in a paused or late snapshot before rendered motion
     new T.PerspectiveCamera(), { x: 0, y: 0 });
   expect([sprite.facingX, sprite.facingY]).toEqual([6, 0]);
   const clip = selectClip(data.clips, "blue", "dash", facing(6, 0).direction);
-  expect(sprite.lastFrame).toBe(animationFrame(clip, 0.1, true, 0.7));
+  expect(sprite.lastFrame).toBe(animationFrame(clip, 0.1, true, compressedFps(clip, 0.7)));
 });
 
 it("faces the charging target without showing protected dash travel", () => {
@@ -31,5 +31,5 @@ it("faces the charging target without showing protected dash travel", () => {
     new T.PerspectiveCamera(), { x: 0, y: 0 });
   expect([sprite.facingX, sprite.facingY]).toEqual([6, 0]);
   const clip = selectClip(data.clips, "blue", "idle", facing(6, 0).direction);
-  expect(sprite.lastFrame).toBe(animationFrame(clip, 9 * 0.13, false, 1));
+  expect(sprite.lastFrame).toBe(animationFrame(clip, 9 * 0.13, false, clip.fps));
 });

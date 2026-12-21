@@ -1,13 +1,11 @@
 // Deterministic volume comparison in Node. JSON sizes approximate object
 // volume. Wire sizes count one remote direction before transport overhead.
-import { strictEqual } from "node:assert";
 import { build } from "esbuild";
 const result = await build({
   stdin: {
     contents: `
  export {CARD_MAP} from "./src/game/cards";
  export {SOLO_OPPONENTS} from "./src/game/opponents";
- export {WorkerEventWindow} from "./src/network/worker-events";
  export {PeerMatch} from "./src/network/peer-match";
  export {packPeerState,battleEventCursor} from "./src/network/peer-event-window";
  export {peerChunks} from "./src/network/peer-signaling";
@@ -22,7 +20,6 @@ const result = await build({
 const {
   CARD_MAP,
   SOLO_OPPONENTS,
-  WorkerEventWindow,
   PeerMatch,
   packPeerState,
   battleEventCursor,
@@ -31,9 +28,6 @@ const {
   "data:text/javascript;base64," +
     Buffer.from(result.outputFiles[0].contents).toString("base64")
 );
-const send = { blue: new WorkerEventWindow(), red: new WorkerEventWindow() };
-const receive = { blue: new WorkerEventWindow(), red: new WorkerEventWindow() };
-let workerBytes = 0;
 let cursor,
   cloneBytes = 0,
   wireBytes = 0,
@@ -62,11 +56,8 @@ const p = new PeerMatch("sample", "classic", player(7), 1, (team, m) => {
   clones.push(j.length);
   eventsBytes += JSON.stringify(m.state.events).length;
   let t = performance.now();
-  const packet = send[team].encode(team, m);
-  const data = receive[team].decode(structuredClone(packet));
+  const data = structuredClone(m);
   cloneMs += performance.now() - t;
-  workerBytes += Buffer.byteLength(JSON.stringify(packet));
-  strictEqual(JSON.stringify(data), j);
   if (team === "red") {
     t = performance.now();
     let chunks = peerChunks(packPeerState(data, cursor, true), messages);
@@ -118,7 +109,6 @@ console.log({
   actions: replay.actions.length,
   messages,
   cloneBytes,
-  workerBytes,
   eventsBytes,
   wireBytes,
   cloneMs,
