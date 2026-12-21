@@ -29,7 +29,9 @@ That snapshot already belongs to the host page, so it needs no further copy.
 
 - **Indexed interleaved sprite geometry** (`src/render/sprites.ts`): Compiles each unique animation frame into one 12-float interleaved vertex buffer plus one index buffer allocated from 64-KiB `ArrayBuffer` slabs (49.2% fewer stored vertices, 45.0% fewer bytes across the 50,025 frames measured in rules 72, 100% Float32 golden-hash exact). Skips zero-initialized `z = 0` and zero `scAdd` stores, uses a 2D `boundingSphere` fast path for single-layer frames, and bounds inactive cache residency to 8 MiB via an O(N) LRU trimmer with a bulk whole-asset eviction fast path.
 - **Two-stage priority asset loading** (`src/render/arena.ts`, `buildings.ts`, `sprites.ts`):
-  - **Stage 1** loads arena floor, shelf-packed scenery billboard atlas, King/Princess towers, Tower Princess sprite, and health bars first so the lobby drops to native 16-draw-call rendering immediately. See the production artwork measurements below for the current image sizes.
+  - **Stage 1** loads King/Princess towers, Tower Princess sprite, and health bars first so the arena switches to native rendering immediately. Each battle requests its own battlefield image, which covers the original stadium. The arena floor and scenery billboards load only if that image is unavailable.
+  - `loadTexture` ([texture.ts](../src/render/texture.ts)) decodes sheets off the main thread with `createImageBitmap`. A two-pixel upload checks that the browser honors the orientation and alpha options. Any mismatch keeps the image element path. Sheets upload as they arrive, then release their decoded pixels. The encoded file stays in memory so a lost graphics context can be rebuilt before the next draw.
+  - The build resizes the sheets above 1024 pixels for phones ([phone-sheets.ts](../scripts/lib/phone-sheets.ts)). Coarse-pointer devices request those copies instead of shrinking the full sheets on the main thread. Each offline installation stores one resolution, chosen by the `?phone` worker URL. An existing installation keeps the resolution it downloaded.
   - The scenery atlas tries narrower shelves at full resolution and extrudes each tile's edges on a reusable tile-sized canvas. On desktop Chromium, the RGBA atlas went from 30.9 MiB (7678 × 1056) to 18.9 MiB (810 × 6118), and the combined source area of the 76 canvas self-copies went from 616 to 32 megapixels. The 1024 px phone atlas limit is unchanged.
   - **Stage 2** loads effects and the current [match artwork](#match-artwork-loading). Concurrent jobs are limited to four character families and three buildings on mobile or twelve families and six buildings on desktop. Overlapping requests for a family share a single job.
   - Fallback 3D models (`src/render/models.ts`) use vertex-color batching (`batchSceneryColors`), dropping early fallback draw calls from 101 to 11.
@@ -45,6 +47,23 @@ That snapshot already belongs to the host page, so it needs no further copy.
 - The match worker and the page import one hashed simulation module in production. The worker still runs in its own JavaScript context. In a rules 84 build this reduced the worker entry from 224,962 to 6,589 bytes. Total JavaScript in `dist/assets` fell from 1,629,475 to 1,411,455 bytes (476,943 to 413,229 bytes when each file was gzipped separately). These are release sizes, including modules used only in multiplayer.
 - The lobby imports `ai` (68.1 kB) on first solo play and `card-details` (16.5 kB) on first inspection. This avoids evaluating both modules during an idle visit. The service worker still caches the files for offline play. Multiplayer loads `peer-client` (44.4 kB) on demand.
 - `scripts/lib/pack-data.ts` compacts and lazily hydrates large static JSON tables (`destruction-data.json`, `combat-audio-data.json`, `death-audio-data.json`, `combat-data.json`, `placement-bounds-data.json`, `charge-marker-data.json`, `screen-shake-data.json`, and all 8 filter timelines) so cold lobby startup parses none of them eagerly.
+
+## Texture loading measurements
+
+Alternating Chromium runs compared production builds before and after the texture changes with a fixed random seed, 4× CPU throttling and SwiftShader. Both open the lobby, start a solo battle and stop a few seconds after the opening. The local preview does not compress responses, so a compressing host transfers less JSON and script in both columns. Decks still varied slightly between runs, so battle figures are ranges.
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| Phone lobby transfer | 8.8 MB, 196 requests | 4.6 MB, 175 requests |
+| Phone transfer through the opening | 20.7–21.3 MB | 14.6–15.6 MB |
+| Phone main thread blocked while a battle loads | 1,624–1,738 ms | 583–920 ms |
+| Phone renderer plus GPU process memory in battle | 661–681 MB | 523–543 MB |
+| Desktop lobby transfer | 8.8 MB | 5.6 MB |
+| Desktop main thread blocked while a battle loads | 1,349–1,557 ms | 1,254–1,432 ms |
+| Desktop renderer plus GPU process memory in battle | 630–636 MB | 669–683 MB |
+| Offline installation on a phone | 253 MB | 210 MB |
+
+Blocked time sums the part of each long task beyond 50 ms. Desktop memory is higher early in a match because every sheet uploads before its card is first played. Software rendering counts textures as process memory. These runs do not measure frame rate, battery use or memory on physical devices, or Safari.
 
 ## Historical benchmarks
 

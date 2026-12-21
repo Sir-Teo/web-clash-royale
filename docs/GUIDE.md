@@ -4,7 +4,7 @@
 
 ## Offline play and local progress
 
-In a production build on HTTPS or localhost, open **Battle settings → Download for offline play**. Keep the page open until it says **Ready to play offline**. Allow about 240 MB plus space for browser storage overhead. Phones downsample large textures when they load. Existing installations continue to check for updates.
+In a production build on HTTPS or localhost, open **Battle settings → Download for offline play**. Keep the page open until it says **Ready to play offline**. Allow about 250 MB, or 210 MB on phones, plus space for browser storage overhead. Phones download smaller copies of the large textures. Existing installations continue to check for updates.
 
 The lobby loads shared graphics and each match loads the art it needs. In **Battle settings → Graphics**, you can disable smooth edges or preload all battle art. Save and reload to apply either preference. Preloading costs more memory and does not install the offline pack.
 

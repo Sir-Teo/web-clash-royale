@@ -1,8 +1,11 @@
-export function serviceWorkerSource({ base, version, files, aliases = {} }) {
+export function serviceWorkerSource({ base, version, files, aliases = {}, phoneOnly = [], fullOnly = [] }) {
   const prefix = `browser-royale-${base}-`;
-  return `const CACHE = ${JSON.stringify(prefix + version)};
+  return `const PHONE = new URL(self.location.href).searchParams.has('phone');
+const CACHE = ${JSON.stringify(prefix + version)} + (PHONE ? '-phone' : '');
 const PREFIX = ${JSON.stringify(prefix)};
 const FILES = ${JSON.stringify(files)};
+// Phones install resized sheets in place of the originals.
+for (const path of PHONE ? ${JSON.stringify(fullOnly)} : ${JSON.stringify(phoneOnly)}) delete FILES[path];
 // Deduplication runs once during the build, not on every worker restart.
 const ALIASES = ${JSON.stringify(aliases)};
 const keyFor = (path, hash) => hash ? path + '?v=' + hash : path;
@@ -41,7 +44,7 @@ async function precache() {
   const priority = path => {
     if (path.endsWith('/ui/manifest.json') || path.endsWith('/index.html')) return 0;
     if (!path.includes('/assets/') || /[.](js|css|woff2?)$/.test(path)) return 1;
-    if (!/\\/(animations|audio|buildings|effects)\\//.test(path) ||
+    if (!/\\/(animations|audio|buildings|effects|phone)\\//.test(path) ||
         path.includes('/buildings/king') || path.includes('/animations/princess') ||
         path.includes('/animations/tower-princess')) return 2;
     return 3;

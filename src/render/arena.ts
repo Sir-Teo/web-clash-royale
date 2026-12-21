@@ -85,7 +85,7 @@ import { CrownEffects } from "./crowns";
 import { HealthLibrary, type HealthSprite } from "./health";
 import { NativeScreenShake } from "./screen-shake";
 import { RenderQuality } from "./quality";
-import { limitTexture } from "./texture";
+import { enableBitmaps, limitTexture, loadTexture, restoreTextures } from "./texture";
 import { WebGLRenderer } from "./webgl";
 import sceneryArtwork from "./scenery-assets.json" with { type: "json" };
 const noopUpdateMatrixWorld = () => {};
@@ -301,6 +301,7 @@ export class Arena {
     { texture: T.Texture; aspect: number; anchor: [number, number] }
   >();
   private contextLost = false;
+  private contextLosses = 0;
   private restoringContext = false;
   private frameRequested = true;
   private loadingCore = true;
@@ -328,6 +329,7 @@ export class Arena {
       alpha: true,
       powerPreference: "high-performance",
     });
+    enableBitmaps(this.renderer);
     // Skip synchronous getProgramInfoLog/getShaderInfoLog validation stalls on
     // mid-battle shader compiles; shader syntax is covered by tests.
     this.renderer.debug.checkShaderErrors = false;
@@ -349,10 +351,15 @@ export class Arena {
     this.renderer.domElement.addEventListener("webglcontextlost", (e) => {
       e.preventDefault();
       this.contextLost = true;
+      this.contextLosses++;
       this.restoringContext = false;
       this.onContextLost();
     });
-    this.renderer.domElement.addEventListener("webglcontextrestored", () => {
+    this.renderer.domElement.addEventListener("webglcontextrestored", async () => {
+      // Uploaded sheets keep no decoded copy. Rebuild them before drawing.
+      const loss = this.contextLosses;
+      await restoreTextures();
+      if (this.destroyed || loss !== this.contextLosses) return;
       this.contextLost = false;
       this.restoringContext = true;
       this.renderer.shadowMap.needsUpdate = true;
@@ -478,12 +485,10 @@ export class Arena {
     // Stage 1 scenery/native towers or waking paused replays before Stage 2 finishes.
     const healthTask = this.health.load();
     const fallbackTask = this.streamLobby ? undefined : this.loadFallbackArtwork(loader);
-    // Stage 1: load critical arena floor, scenery, and king/princess towers
-    // immediately so the arena transitions to native rendering within
-    // hundreds of milliseconds, before loading either deck.
+    // Stage 1: load king/princess towers immediately so the arena transitions
+    // to native rendering within hundreds of milliseconds, before loading
+    // either deck. Each battle requests its own battlefield.
     await Promise.all([
-      this.loadArenaFloor(loader),
-      this.loadSceneryBillboards(loader),
       this.buildings.load(["king"]),
       this.sprites.load(["tower-princess"]),
     ]);
@@ -766,6 +771,18 @@ export class Arena {
     } catch {
       /* Shader prewarming is best-effort; fallback to lazy compilation. */
     }
+  }
+  private loadingScenery?: Promise<void>;
+  /** Every battlefield covers the original stadium. Load that artwork only
+   * when a battlefield is unavailable, instead of on each visit. */
+  private loadFallbackField() {
+    return this.loadingScenery ??= (async () => {
+      const loader = new T.TextureLoader();
+      await Promise.all([
+        this.loadArenaFloor(loader),
+        this.loadSceneryBillboards(loader),
+      ]);
+    })();
   }
   private async loadSceneryTexture(loader: T.TextureLoader, file: string) {
     let texture: T.Texture;
@@ -1350,7 +1367,7 @@ export class Arena {
     const revision = ++this.fieldRevision;
     let texture: T.Texture;
     try {
-      texture = await new T.TextureLoader().loadAsync(
+      texture = await loadTexture(
         `${import.meta.env.BASE_URL}assets/fields/arena${id}.webp`,
       );
     } catch {
@@ -1360,6 +1377,7 @@ export class Arena {
       if (this.stadiumProps) this.stadiumProps.visible = true;
       if (this.field) this.field.visible = false;
       delete this.renderer.domElement.dataset.battlefield;
+      void this.loadFallbackField();
       this.requestFrame();
       return;
     }

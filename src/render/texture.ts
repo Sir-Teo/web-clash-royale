@@ -1,4 +1,5 @@
-import { LinearFilter, SRGBColorSpace, TextureLoader, type Texture } from "three";
+import { LinearFilter, SRGBColorSpace, Texture, TextureLoader, type WebGLRenderer } from "three";
+import { sheetPath } from "./phone-sheets";
 
 /** Keep normalized atlas UVs while bounding decoded and GPU texture memory. */
 export function textureSize(width: number, height: number, limit: number) {
@@ -24,6 +25,11 @@ export function limitTexture(texture: Texture, limit: number) {
   context.imageSmoothingQuality = "high";
   context.drawImage(image, 0, 0, size.width, size.height);
   texture.userData.sourceBytes = image.width * image.height * 4;
+  // The canvas inherits the row order of its source and outlives an upload.
+  if (typeof ImageBitmap !== "undefined" && texture.image instanceof ImageBitmap) {
+    encoded.delete(texture);
+    texture.image.close();
+  }
   texture.image = canvas;
   texture.needsUpdate = true;
   return texture;
@@ -34,7 +40,106 @@ export function prepareAtlas(texture: Texture, limit: number) {
   texture.colorSpace = SRGBColorSpace;
   texture.minFilter = texture.magFilter = LinearFilter;
   texture.generateMipmaps = false;
+  // Upload now instead of on the frame that first shows the unit. Waiting would
+  // also hold the decoded pixels of every card that has not been played.
+  if (encoded.has(texture)) upload?.(texture);
   return texture;
+}
+
+// Images decode while uploading, on the main thread. A bitmap decodes on a
+// worker thread, but its orientation and alpha are fixed at creation. Browsers
+// have shipped bugs in both options, so test an actual upload before using it.
+const BITMAP_OPTIONS: ImageBitmapOptions = {
+  imageOrientation: "flipY",
+  premultiplyAlpha: "none",
+  // Three disables conversion for sRGB images as well.
+  colorSpaceConversion: "none",
+};
+// One pixel wide: translucent (200, 100, 50, 128) above opaque blue.
+const PROBE =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAACCAYAAACZgbYnAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEklEQVQI12M4kWLUwMDA8P8/ABGNA917KrVeAAAAAElFTkSuQmCC";
+let bitmapUploads: Promise<boolean> | undefined;
+let upload: ((texture: Texture) => void) | undefined;
+
+async function probeBitmaps(gl: WebGLRenderingContext | WebGL2RenderingContext) {
+  const png = Uint8Array.from(atob(PROBE), (char) => char.charCodeAt(0));
+  const bitmap = await createImageBitmap(
+    new Blob([png], { type: "image/png" }),
+    BITMAP_OPTIONS,
+  );
+  const texture = gl.createTexture();
+  const framebuffer = gl.createFramebuffer();
+  const boundTexture = gl.getParameter(gl.TEXTURE_BINDING_2D);
+  const boundFramebuffer = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+  const pixels = new Uint8Array(8);
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+  gl.readPixels(0, 0, 1, 2, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, boundFramebuffer);
+  gl.bindTexture(gl.TEXTURE_2D, boundTexture);
+  gl.deleteFramebuffer(framebuffer);
+  gl.deleteTexture(texture);
+  bitmap.close();
+  return [0, 0, 255, 255, 200, 100, 50, 128].every(
+    (value, i) => Math.abs(value - pixels[i]) <= 2,
+  );
+}
+
+/** Check once per page. Image elements remain the fallback on any mismatch. */
+export function enableBitmaps(renderer: Pick<WebGLRenderer, "getContext" | "initTexture">) {
+  if (typeof createImageBitmap !== "function") return;
+  upload = (texture) => renderer.initTexture(texture);
+  bitmapUploads ??= probeBitmaps(renderer.getContext()).catch(() => false);
+}
+
+// After an upload only the encoded file stays in memory. The decoded pixels
+// return if the graphics context is lost and the texture needs to be rebuilt.
+const encoded = new Map<Texture, Blob>();
+
+function releaseBitmap(texture: Texture) {
+  const image = texture.image as ImageBitmap;
+  if (!(image instanceof ImageBitmap)) return;
+  const { width, height } = image;
+  texture.image = { width, height, complete: false };
+  image.close();
+}
+
+export async function loadTexture(url: string): Promise<Texture> {
+  if (!(await bitmapUploads)) return new TextureLoader().loadAsync(url);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Missing artwork ${url} (${response.status})`);
+  const blob = await response.blob();
+  const texture = new Texture(await createImageBitmap(blob, BITMAP_OPTIONS));
+  texture.flipY = false;
+  texture.needsUpdate = true;
+  encoded.set(texture, blob);
+  texture.onUpdate = () => releaseBitmap(texture);
+  texture.addEventListener("dispose", () => {
+    encoded.delete(texture);
+    releaseBitmap(texture);
+  });
+  return texture;
+}
+
+/** Decode released sheets again before drawing with a restored context. */
+export async function restoreTextures() {
+  await Promise.all(
+    [...encoded].map(async ([texture, blob]) => {
+      if (texture.image instanceof ImageBitmap) return;
+      try {
+        const bitmap = await createImageBitmap(blob, BITMAP_OPTIONS);
+        // Another loss or a deck change can overlap the decode.
+        if (!encoded.has(texture) || texture.image instanceof ImageBitmap)
+          return bitmap.close();
+        texture.image = bitmap;
+        texture.needsUpdate = true;
+      } catch (error) {
+        console.warn("Could not restore artwork", error);
+      }
+    }),
+  );
 }
 
 // Navigation may cancel in-flight jobs before destroying the document. Keep
@@ -55,7 +160,6 @@ export function setArtworkPaused(value: boolean) {
 /** Coalesce fetches and decodes, including requests from another library.
  * The owning library releases each texture once, even after partial failure. */
 export class AtlasLoader {
-  private readonly loader = new TextureLoader();
   private readonly requests = new Map<string, Promise<Texture>>();
   readonly textures = new Set<Texture>();
   private disposed = false;
@@ -65,7 +169,7 @@ export class AtlasLoader {
   load(file: string) {
     const pending = this.requests.get(file);
     if (pending) return pending;
-    const task = this.loadAtlas(`${import.meta.env.BASE_URL}assets/${this.folder}/${file}`)
+    const task = this.loadAtlas(`${import.meta.env.BASE_URL}assets/${sheetPath(`${this.folder}/${file}`)}`)
       .then(texture => {
         if (this.disposed) {
           texture.dispose();
@@ -82,7 +186,7 @@ export class AtlasLoader {
   private async loadAtlas(url: string) {
     while (paused) await paused;
     if (this.disposed) throw new Error("Atlas loader disposed");
-    return this.loader.loadAsync(url);
+    return loadTexture(url);
   }
 
   forget(file: string, texture: Texture) {

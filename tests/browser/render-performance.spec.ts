@@ -26,7 +26,19 @@ test("cold production startup requests the renderer before main finishes loading
   await expect(page.locator("#battle-button")).toBeVisible({ timeout: 60000 });
 });
 
+test("skips the original stadium while a battlefield covers it", async ({ page }) => {
+  const seen: string[] = [];
+  page.on("request", (request) => seen.push(new URL(request.url()).pathname));
+  await page.goto("/");
+  await expect(page.locator("#arena-canvas canvas"))
+    .toHaveAttribute("data-battlefield", /\d+/, { timeout: 60000 });
+  await expect(page.locator("#battle-button")).toBeVisible({ timeout: 60000 });
+  expect(seen.some((path) => path.startsWith("/assets/fields/"))).toBe(true);
+  expect(seen.filter((path) => /\/scenery\/(goblin|deco)/.test(path))).toEqual([]);
+});
+
 test("loads scenery while unrelated fallback art is pending", async ({ page }) => {
+  await page.route("**/assets/fields/*.webp", (route) => route.abort());
   const fallback = Promise.withResolvers<void>();
   const seen = new Set<string>();
   page.on("request", (request) => seen.add(new URL(request.url()).pathname));
@@ -67,6 +79,7 @@ test("scenery atlas stays compact without copying itself for padding", async ({
       value: (canvas: HTMLCanvasElement) => selfCopies.has(canvas),
     });
   });
+  await page.route("**/assets/fields/*.webp", (route) => route.abort());
   await page.goto("/tests/fixtures/performance.html?swarms=0");
   const stats = () => page.evaluate(() => {
     const probe = window as Window & {

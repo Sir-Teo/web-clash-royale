@@ -1,6 +1,7 @@
 import shells from "./collector-shells.json" with { type: "json" };
 import * as T from "three";
-import { AssetQueue, prepareAtlas } from "./texture";
+import { AssetQueue, loadTexture, prepareAtlas } from "./texture";
+import { sheetPath } from "./phone-sheets";
 import type { Entity, Team } from "../game/engine";
 import { makeMaterial, spriteGeometry } from "./sprites";
 import type { SpriteAsset, SpriteData } from "./sprites";
@@ -62,7 +63,7 @@ export class BuildingLibrary {
     const base = this.assets.get("king");
     if (!base || this.disposed) return;
     try {
-      const texture = await this.loader.loadAsync(
+      const texture = await loadTexture(
         `${import.meta.env.BASE_URL}assets/collection/1057.webp`,
       );
       if (this.disposed) {
@@ -89,7 +90,6 @@ export class BuildingLibrary {
       console.warn("Could not load collector towers", error);
     }
   }
-  private loader = new T.TextureLoader();
   private readonly loads: AssetQueue<string>;
   private disposed = false;
   constructor(private readonly textureLimit = Infinity) {
@@ -106,8 +106,8 @@ export class BuildingLibrary {
       if (this.disposed) return;
       const textures = await Promise.all(
         data.textures.map((t) =>
-          this.loader.loadAsync(
-            `${import.meta.env.BASE_URL}assets/buildings/${t.file}`,
+          loadTexture(
+            `${import.meta.env.BASE_URL}assets/${sheetPath(`buildings/${t.file}`)}`,
           ),
         ),
       );

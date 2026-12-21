@@ -149,8 +149,10 @@ test("keeps a running release coherent through a deploy and offline reload, then
   await page.waitForFunction(() => (window as any).appVersion === 2);
   expect(await lateWorker(page, 2)).toBe(2);
   await expect(page.getByRole("button", { name: "Update game" })).toBeHidden();
+  // Phones keep the resized sheets in a cache of their own.
+  const phone = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
   expect((await page.evaluate(() => caches.keys())).sort()).toEqual(
-    ["another-site-cache", `browser-royale-${base}-test-2`].sort(),
+    ["another-site-cache", `browser-royale-${base}-test-2${phone ? "-phone" : ""}`].sort(),
   );
 });
 

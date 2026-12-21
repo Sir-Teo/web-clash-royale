@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import { packArtwork } from "./scripts/lib/pack-artwork";
 import { compactGameDataPlugin } from "./scripts/lib/pack-data";
+import { phoneSheets } from "./scripts/lib/phone-sheets";
 
 const webglPath = fileURLToPath(
   new URL("./src/render/webgl.ts", import.meta.url),
@@ -87,7 +88,7 @@ function sharedHostWorker(): Plugin {
 
 export default defineConfig({
   base: process.env.VITE_BASE_PATH || "/",
-  plugins: [compactGameDataPlugin(), sharedHostWorker(), packArtwork()],
+  plugins: [compactGameDataPlugin(), sharedHostWorker(), packArtwork(), phoneSheets()],
   build: {
     target: "es2022",
     cssTarget: "es2022",

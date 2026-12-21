@@ -1,3 +1,5 @@
+import { usesPhoneSheets } from "../render/phone-sheets";
+
 /** Releases wait for a deliberate lobby update; active games keep their assets. */
 export class OfflineUpdates {
   private worker: ServiceWorker | null = null;
@@ -49,7 +51,7 @@ export class OfflineUpdates {
     if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
     parent.insertAdjacentHTML(
       "beforeend",
-      `<section class="progress-backup"><h3>Offline play</h3><p>Save all decks, sounds and replays for offline use. Allow about 240 MB of storage. Keep this tab open until ready.</p><button type="button" class="secondary-button" id="offline-download" aria-live="polite"></button></section>`,
+      `<section class="progress-backup"><h3>Offline play</h3><p>Save all decks, sounds and replays for offline use. Allow about ${usesPhoneSheets() ? 210 : 250} MB of storage. Keep this tab open until ready.</p><button type="button" class="secondary-button" id="offline-download" aria-live="polite"></button></section>`,
     );
     parent.querySelector<HTMLButtonElement>("#offline-download")!.onclick =
       () => void this.register();
@@ -86,7 +88,7 @@ export class OfflineUpdates {
         });
       }
       const registration = await navigator.serviceWorker.register(
-        `${import.meta.env.BASE_URL}sw.js`,
+        `${import.meta.env.BASE_URL}sw.js${usesPhoneSheets() ? "?phone" : ""}`,
       );
       const offer = (worker: ServiceWorker | null) => {
         if (

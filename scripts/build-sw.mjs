@@ -83,7 +83,20 @@ for (let start = 0; start < files.length; start += 8) {
   }
 }
 const version = hash.digest("hex").slice(0, 12);
-const source = serviceWorkerSource({ base, version, files: assets, aliases });
+// Each installation keeps one resolution: resized sheets on phones, or the
+// originals. Both lists share a release version and separate cache names.
+const phoneDir = "dist/assets/phone/";
+const phoneOnly = [], fullOnly = [];
+for (const p of files) {
+  if (!p.startsWith(phoneDir)) continue;
+  const full = "dist/assets/" + p.slice(phoneDir.length);
+  if (!outputPaths.has(full)) throw new Error(`Phone sheet without a source: ${p}`);
+  for (const [path, list] of [[p, phoneOnly], [full, fullOnly]]) {
+    const url = base + path.slice(5);
+    if (url in assets) list.push(url);
+  }
+}
+const source = serviceWorkerSource({ base, version, files: assets, aliases, phoneOnly, fullOnly });
 await writeFile("dist/sw.js", source);
 console.log(
   `Offline cache: ${files.length} URLs (${output.length - files.length} archive-only URLs excluded), ${contentGroups.size} unique files, ${(duplicateBytes / 1e6).toFixed(1)} MB of duplicate bytes omitted, version ${version}.`,

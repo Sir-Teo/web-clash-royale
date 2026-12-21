@@ -1,6 +1,6 @@
 import { chromium, devices } from "playwright";
 import { build } from "esbuild";
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import scenery from "../src/render/scenery-assets.json" with { type: "json" };
 // Compare the cached app against the source rules, independently of the
 // running page. Bundle the TypeScript module for Node 22.12 compatibility.
@@ -89,6 +89,20 @@ for (const chest of ["wooden", "silver", "star", "tower"]) {
   offlineMatchArt.add(new URL(`assets/chests/cycle-${chest}.png`, gameUrl).href);
   offlineMatchArt.add(new URL(`assets/chests/open-${chest}.webp`, gameUrl).href);
 }
+// A phone installs resized copies in place of the oversized sheets.
+const phone = process.env.ARENA_PHONE === "1";
+const otherResolution = [];
+for (const href of [...offlineMatchArt]) {
+  const path = href.slice(gameUrl.href.length).replace(/^assets\//, "assets/phone/");
+  if (!(await access("dist/" + path).then(() => true, () => false))) continue;
+  const resized = new URL(path, gameUrl).href;
+  if (phone) {
+    offlineMatchArt.delete(href);
+    offlineMatchArt.add(resized);
+  }
+  otherResolution.push(phone ? href : resized);
+}
+if (!otherResolution.length) throw new Error("Resized phone sheets are missing");
 const cardIds = Object.keys(
   JSON.parse(await readFile("public/assets/ui/cards/cards.json", "utf8"))
     .portraits,
@@ -137,7 +151,7 @@ const browser = await chromium.launch({
   ],
 });
 try {
-  const context = await browser.newContext(process.env.ARENA_PHONE === "1" ? {
+  const context = await browser.newContext(phone ? {
     ...devices["iPhone 13"], deviceScaleFactor: 1,
   } : {
     viewport: { width: 1280, height: 900 },
@@ -272,6 +286,14 @@ try {
       ),
     );
   });
+  const duplicates = await page.evaluate(async (paths) => {
+    const cached = new Set();
+    for (const name of await caches.keys())
+      for (const { url } of await (await caches.open(name)).keys()) cached.add(url.split("?")[0]);
+    return paths.filter((path) => cached.has(path));
+  }, otherResolution);
+  if (duplicates.length)
+    throw new Error("Both sheet resolutions were cached: " + duplicates.join(", "));
   if (archiveCached) throw new Error("Reference-only artwork was precached");
   const phoneInstall = await page.evaluate(async () => {
     const manifestLink = document.querySelector('link[rel="manifest"]');
