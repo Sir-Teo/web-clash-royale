@@ -262,6 +262,7 @@ import { CARDS, CARD_MAP, cardsForRules, PRESETS, cardArt } from "./game/cards";
 import type { CardId } from "./game/cards";
 import {
   loadProfile,
+  repairTimers,
   readProfileUpdate,
   HISTORY_UPGRADE_COST,
   historyCapacity,
@@ -334,6 +335,7 @@ const clock = (seconds: number) =>
     .padStart(2, "0")}`;
 const profile = loadProfile(),
   audio = new GameAudio();
+repairTimers(profile);
 function saveProfile(value: Profile) {
   persistProfile(value);
   network.updatePlayer({ name: value.name, deck: value.deck });
@@ -366,6 +368,7 @@ let endingFrameTime = 0;
 let roomError = "";
 let connectionStatus = "";
 let networkBattleCode = "";
+let friendWaiting = false;
 let opponentName = "Royal Trainer";
 let practiceMatch: PracticeOpponent | null = null;
 let practiceRewind: PracticeRewind | null = null;
@@ -3067,8 +3070,10 @@ function enterLobby(keepPeerConnection: boolean) {
   practiceOpponentSearch = "";
   clearKeyboardAim(true);
   resetEnding();
-  if (!keepPeerConnection && initialized && (network.room || multiplayer))
+  // A friend who connects while a replay plays is still waiting in the room.
+  if (!keepPeerConnection && initialized && (multiplayer || (network.room && screen !== "replay")))
     network.leave();
+  friendWaiting = false;
   multiplayer = false;
   networkBattleCode = "";
   networkReplay = undefined;
@@ -3978,8 +3983,8 @@ function syncPracticeSpeedCaption() {
     : "Browser kingdom";
 }
 /** Rebuild transient visuals and skip sounds from the restored past. */
-function restoreBattlePresentation() {
-  arena.setBattle(battle);
+function restoreBattlePresentation(arrivals?: ReturnType<ReplayTimeline["steps"]>) {
+  arena.setBattle(battle, "match", arrivals);
   eventCursor = battle.events.at(-1)?.id ?? 0;
   combatAudio.skip(battle.audioEvents);
   elixir.reset(battle.time, battle.players.blue.elixir, battle.multiplier);
@@ -4505,7 +4510,7 @@ function playReplay(
   clearKeyboardAim(true);
   const playerName = ownerName ?? record.playerName ?? profile.name;
   resetEnding();
-  if (network.room) network.leave();
+  if (network.room && screen !== "replay") network.leave();
   multiplayer = false;
   peerStatusEl.classList.add("hidden");
   $(".competitor.enemy div > span").textContent = record.practice
@@ -4999,8 +5004,10 @@ function showPeerMultiplayer() {
     (draft) => (peerDraft = draft),
     async (draft) => {
       await peer.answer(draft, player());
+      if (peer.setup !== "answer") return;
       // The invite has been used. A reload should return to the lobby.
-      if (peer.setup === "answer" && linkedInvite())
+      peerDraft = "";
+      if (linkedInvite())
         history.replaceState(history.state, "", location.pathname + location.search);
     },
   );
@@ -5195,6 +5202,10 @@ network.onMessage = (message) => {
       showMultiplayer();
     }
     syncPeerRematch();
+    if (screen === "replay" && message.room.phase === "waiting" && !friendWaiting) {
+      friendWaiting = true;
+      toast("Your friend connected. Leave the replay to get ready.");
+    }
     if (screen === "lobby" && message.room.phase === "waiting")
       network.updatePlayer({ name: profile.name, deck: profile.deck });
     if (screen === "lobby" && modalKey === "room" && !refreshPeerRoom())
@@ -8978,7 +8989,10 @@ $("#replay-speed").onclick = () => {
 $("#replay-exit").onclick = () => {
   const returnTo = replayReturn;
   lobby();
-  returnTo?.restore();
+  if (network.room) {
+    network.updatePlayer({ name: profile.name, deck: profile.deck });
+    showMultiplayer();
+  } else returnTo?.restore();
 };
 function replayFrameControlsHTML() {
   const duration = replayData?.duration ?? 0;
@@ -9087,7 +9101,7 @@ function seekReplay(targetTick: number, announceFrame = false) {
     announcements.reset();
     intro.skip();
     battle = timeline.display(replayData.perspective);
-    restoreBattlePresentation();
+    restoreBattlePresentation(timeline.steps(replayData.perspective));
     updateBattleUI(true);
     if (announceFrame && paused)
       setText(
@@ -9185,6 +9199,9 @@ aboutButton.onclick = () =>
     aboutButton,
   );
 document.addEventListener("keydown", (e) => {
+  // Escape, Tab and Enter belong to the input method while it composes a word.
+  // Safari reports only the key code for the press that ends a composition.
+  if (e.isComposing || e.keyCode === 229) return;
   if (
     !e.defaultPrevented &&
     !e.altKey &&
@@ -9258,7 +9275,7 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "Tab") {
       const focusables = Array.from(
         document.querySelectorAll<HTMLElement>(
-          ".modal button:not(:disabled),.modal input:not(:disabled),.modal select:not(:disabled),.modal textarea:not(:disabled),.modal a[href],.modal summary",
+          ".modal button:not(:disabled),.modal input:not(:disabled),.modal select:not(:disabled),.modal textarea:not(:disabled),.modal a[href],.modal summary,.modal [tabindex='0']:not(:disabled)",
         ),
       ).filter(
         (element) =>
@@ -9353,9 +9370,12 @@ document.addEventListener("keydown", (e) => {
       );
     return;
   }
-  if (["1", "2", "3", "4"].includes(e.key)) {
+  // French keyboards type symbols on the unshifted number row.
+  const digit = /^[1-4]$/.test(e.key) ? e.key
+    : e.shiftKey ? undefined : /^Digit([1-4])$/.exec(e.code)?.[1];
+  if (digit) {
     if (!e.repeat) {
-      const slot = Number(e.key) - 1;
+      const slot = Number(digit) - 1;
       if (screen === "replay") inspectReplayCard(slot);
       else selectCard(slot, true);
     }
@@ -9502,6 +9522,7 @@ function frame(now: number) {
     staticEnding:
       endingBattle === battle && (ending.clock.finished || ending.clock.hold),
     modal: modalKey,
+    resultShown: resultShown && !pendingResult,
     reducedMotion: reduceArenaMotion.matches,
   });
   if (policy.advance) {
@@ -9581,6 +9602,12 @@ function frame(now: number) {
     arena.repaintNeeded ||
     renderedBattle !== battle ||
     renderedTick !== battle.tick;
+  if (presentationPaused) {
+    // Paused frames draw at a lower rate and say nothing about this device.
+    fpsFrames = 0;
+    lastFpsTime = now;
+    arena.adaptResolution(0, false);
+  }
   if (frozen && !frozenChanged) {
     lastRenderTime = lastFpsTime = now;
     renderPacer.reset(now);

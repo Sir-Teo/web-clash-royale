@@ -63,7 +63,7 @@ let upload: ((texture: Texture) => void) | undefined;
 // Phones decode two sheets at a time. More would delay the sounds that load
 // alongside them. Desktops have the cores to decode every sheet on arrival.
 const PHONE_DECODES = 2;
-let decodes: AssetQueue<Blob> | undefined;
+let decodes: AssetQueue<object> | undefined;
 
 async function probeBitmaps(gl: WebGLRenderingContext | WebGL2RenderingContext) {
   const png = Uint8Array.from(atob(PROBE), (char) => char.charCodeAt(0));
@@ -118,7 +118,8 @@ function releaseBitmap(texture: Texture) {
 async function decodeSheet(blob: Blob) {
   if (!decodes) return createImageBitmap(blob, BITMAP_OPTIONS);
   let bitmap!: ImageBitmap;
-  await decodes.request(blob, async () => {
+  // Each caller owns its bitmap, so overlapping restores must not share a job.
+  await decodes.request({}, async () => {
     bitmap = await createImageBitmap(blob, BITMAP_OPTIONS);
   });
   return bitmap;
@@ -147,12 +148,15 @@ export async function restoreTextures() {
     [...encoded].map(async ([texture, blob]) => {
       if (texture.image instanceof ImageBitmap) return;
       try {
-        const bitmap = await createImageBitmap(blob, BITMAP_OPTIONS);
+        const bitmap = await decodeSheet(blob);
         // Another loss or a deck change can overlap the decode.
         if (!encoded.has(texture) || texture.image instanceof ImageBitmap)
           return bitmap.close();
         texture.image = bitmap;
         texture.needsUpdate = true;
+        // Release each decoded sheet before the next one. A phone that lost its
+        // context to memory pressure could lose it again holding all of them.
+        upload?.(texture);
       } catch (error) {
         console.warn("Could not restore artwork", error);
       }

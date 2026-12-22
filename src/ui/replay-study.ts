@@ -43,7 +43,8 @@ export function studyStops(replay: Replay, mode: StudyMode) {
     const play =
       (side === "viewed" ? "Viewed" : "Opponent") +
       " · " +
-      CARD_MAP[action.card].name;
+      CARD_MAP[action.card].name +
+      (action.ability ? " ability" : "");
     const previous = stops.get(frame);
     stops.set(frame, previous ? previous + "  /  " + play : play);
   }

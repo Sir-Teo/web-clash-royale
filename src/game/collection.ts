@@ -150,6 +150,53 @@ export function validInventory(value: unknown): value is Inventory {
         })))
   );
 }
+
+/** Keep everything this build understands. One unknown card or a lowered limit
+ * must not cost a player the rest of the collection on the next save. */
+export function recoverInventory(value: unknown): Inventory | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return;
+  const saved = value as Record<string, unknown>;
+  const bag = emptyInventory();
+  const set = (field: string, next: unknown) => {
+    const trial = { ...bag, [field]: next };
+    if (!validInventory(trial)) return false;
+    Object.assign(bag, trial);
+    return true;
+  };
+  // Keep as much of a count as the limit allows. Dropping it would let its
+  // rewards be earned again.
+  const keep = (n: unknown, fits: (n: number) => boolean) => {
+    if (!amount(n) || fits(n) || !fits(0)) return;
+    let low = 0, high = n;
+    while (high - low > 1) {
+      const middle = Math.floor((low + high) / 2);
+      if (fits(middle)) low = middle;
+      else high = middle;
+    }
+    fits(low);
+  };
+  for (const field of [
+    "gems", "prestige", "crystals", "bank", "copies", "levels", "wild", "shards",
+    "wins", "mastery", "tower", "towerLevels", "opponentTower", "lessonChests",
+    "lessonNameConfirmed", "shop",
+    // The last field of each pair depends on the first.
+    "claimed", "roadChoices", "collectionClaimed", "equipped",
+  ] satisfies (keyof Inventory)[]) {
+    const item = saved[field];
+    if (item === undefined || set(field, item)) continue;
+    if (Array.isArray(item)) {
+      if (field === "claimed") for (const at of item) set(field, [...bag.claimed, at]);
+    } else if (item && typeof item === "object") {
+      if (field === "shop") continue;
+      for (const [key, entry] of Object.entries(item)) {
+        const fits = (next: unknown) => set(field, { ...(bag[field] as object | undefined), [key]: next });
+        if (!fits(entry)) keep(entry, fits);
+      }
+    } else keep(item, n => set(field, n));
+  }
+  return bag;
+}
+
 export function inventory(p: Profile) {
   return (p.inventory ??= emptyInventory());
 }

@@ -14,6 +14,7 @@ const running = {
   seeking: false,
   staticEnding: false,
   modal: null,
+  resultShown: false,
   reducedMotion: false,
 };
 it("suspends stepping during a seek or graphics loss and resumes on recovery", () => {
@@ -41,4 +42,12 @@ it("preserves the remaining 2x steps after a 400ms stall and bounds excessive de
   const next = simulationBudget(first.pending - MAX_TICKS_PER_FRAME / 30, 0);
   expect(next.pending).toBeCloseTo(0.3);
   expect(simulationBudget(0.5, 2)).toEqual({ pending: 1, discarded: 1.5 });
+});
+it("rests behind the result and any dialog opened from it", () => {
+  const finished = { ...running, screen: "battle" as const, finished: true, resultShown: true };
+  for (const modal of ["result", "draft", "battle-mastery"])
+    expect(framePolicy({ ...finished, modal }).frozen).toBe(true);
+  expect(framePolicy({ ...finished, modal: null }).frozen).toBe(false);
+  // A friendly battle can end under an open dialog. Its last moments still play.
+  expect(framePolicy({ ...finished, modal: "pause", resultShown: false }).frozen).toBe(false);
 });

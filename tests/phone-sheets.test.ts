@@ -85,10 +85,12 @@ it("frees decoded sheets after upload and rebuilds them for a new context", asyn
   expect(texture.version).toBe(version);
 
   await restoreTextures();
-  expect(texture.image).toBe(bitmaps[2]);
+  // The new context receives the sheet at once, so its pixels are freed again.
+  expect(initTexture).toHaveBeenCalledTimes(2);
   expect(texture.version).toBe(version + 1);
-  texture.dispose();
   expect(bitmaps[2].closed).toBe(true);
+  expect(texture.image).toMatchObject({ width: 64, height: 32 });
+  texture.dispose();
   await restoreTextures();
   expect(bitmaps).toHaveLength(3);
 });

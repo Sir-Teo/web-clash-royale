@@ -26,6 +26,36 @@ export function startMotion(tick: number, x: number, y: number): Motion {
   return { tick, x, y, rawX: 0, rawY: 0, vx: 0, vy: 0, headingX: 0, headingY: 0 };
 }
 
+/** What a body did on its last drawn step. */
+export interface Stride {
+  moving: boolean;
+  dx: number;
+  dz: number;
+}
+
+/** A seek rebuilds every body. Start from the step it arrived with, if known. */
+export function startStride(step?: { x: number; y: number }): Stride {
+  const dx = step?.x ?? 0, dz = step?.y ?? 0;
+  return { moving: Math.abs(dx) + Math.abs(dz) > 0.002, dx, dz };
+}
+
+/** A pause redraws without advancing, so every body looks still. Repeat the
+ * last step to keep a walking troop on its walk. */
+export function trackStride(
+  s: Stride,
+  dt: number,
+  dx: number,
+  dz: number,
+  settling: boolean,
+) {
+  if (!(dt > 0)) return;
+  s.dx = dx;
+  s.dz = dz;
+  // Slow motion covers less ground per frame. A fixed distance would stop the
+  // walk of a troop that is slowed and poisoned at quarter speed.
+  s.moving = Math.abs(dx) + Math.abs(dz) > Math.min(0.002, 0.12 * dt) && !settling;
+}
+
 const steady = (a: number, b: number) =>
   a * b <= 0 ? 0 : Math.abs(a) < Math.abs(b) ? a : b;
 

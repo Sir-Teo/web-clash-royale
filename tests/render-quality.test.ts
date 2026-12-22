@@ -245,3 +245,16 @@ it("changes the battle target while keeping texture budgets and resetting old pe
   expect(q.textureLimit).toBe(1024);
   expect(q.maximumRatio).toBe(2);
 });
+
+it("follows a page zoom or a move to another display", () => {
+  const q = new RenderQuality(false, 1);
+  expect(q.setDeviceRatio(2, 1)).toBe(2);
+  expect(q.maximumRatio).toBe(2);
+  // A ratio lowered for performance rises only when the frame rate allows it.
+  expect(q.setDeviceRatio(1.5, 1)).toBe(1);
+  expect(q.setDeviceRatio(1, 1)).toBe(1);
+  expect(q.setDeviceRatio(0.5, 1)).toBe(0.5);
+  expect(q.minimumRatio).toBe(0.5);
+  expect(q.setDeviceRatio(3, 0.5)).toBe(2);
+  expect(q.minimumRatio).toBe(0.625);
+});

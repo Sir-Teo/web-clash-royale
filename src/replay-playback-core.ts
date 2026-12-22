@@ -60,6 +60,9 @@ export class ReplayTimeline {
   private redViewTick = -1;
   private redViewWinner: Battle["winner"] = null;
   private redViewActions = -1;
+  /** Where bodies stood one tick before the latest seek's destination. */
+  private before = new Map<number, { x: number; y: number }>();
+  private beforeTick = -1;
 
   constructor(
     private readonly replay: Replay,
@@ -168,8 +171,9 @@ export class ReplayTimeline {
   seek(tick: number) {
     this.cancelSeek();
     const target = seekTarget(this.replay, tick);
+    // Arrive with a real step, so a paused frame can show who was walking.
     const index = Math.min(
-      Math.floor(target / CHECKPOINT_TICKS),
+      Math.floor(Math.max(0, target - 1) / CHECKPOINT_TICKS),
       this.checkpoints.length - 1,
     );
     if (
@@ -179,7 +183,26 @@ export class ReplayTimeline {
       this.checkpoints[index]();
       this.redViewTick = -1;
     }
-    while (this.source.tick < target && !this.source.winner) this.step();
+    while (this.source.tick < target && !this.source.winner) {
+      if (this.source.tick === target - 1) {
+        this.before.clear();
+        for (const { id, x, y } of this.source.entities) this.before.set(id, { x, y });
+        this.beforeTick = target;
+      }
+      this.step();
+    }
+  }
+
+  /** Each body's movement during the tick that a seek arrived with. */
+  steps(team: Replay["perspective"]) {
+    const steps = new Map<number, { x: number; y: number }>();
+    if (this.beforeTick !== this.source.tick) return steps;
+    const sign = team === "red" ? -1 : 1;
+    for (const { id, x, y } of this.source.entities) {
+      const from = this.before.get(id);
+      if (from) steps.set(id, { x: (x - from.x) * sign, y: (y - from.y) * sign });
+    }
+    return steps;
   }
 
   display(team: Replay["perspective"]) {

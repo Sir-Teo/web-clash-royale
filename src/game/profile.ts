@@ -22,6 +22,7 @@ import {
   equipCosmetic,
   claimMilestone,
   upgrade,
+  recoverInventory,
 } from "./collection";
 import {
   arenaAt,
@@ -29,6 +30,7 @@ import {
   chestName,
   chestSpeedUp, type ChestQuote,
   unlockRemaining,
+  unlockSeconds,
   cycleLength,
   ladderResult,
   startingGold,
@@ -143,6 +145,7 @@ const base = (): Profile => ({
   chests: [],
   chestCursor: undefined,
   history: [],
+  deferredHistory: undefined,
   sound: true,
   music: false,
   soundVolume: undefined,
@@ -287,6 +290,34 @@ export function loadProfile(): Profile {
   return readProfile(true) ?? base();
 }
 
+/** Timers store the moment they end. After a fast device clock is corrected,
+ * that moment can be years away, so restart the wait from now. */
+export function repairTimers(p: Profile, now = Date.now()) {
+  let changed = false;
+  for (const slot of p.chests) {
+    if (typeof slot === "string" || !slot.readyAt) continue;
+    const latest = now + unlockSeconds(slot) * 1000;
+    if (slot.readyAt <= latest) continue;
+    slot.readyAt = latest;
+    changed = true;
+  }
+  const { lessonChests, shop } = p.inventory ?? {};
+  lessonChests?.forEach((at, i) => {
+    const latest = now + lessons[i].reward.seconds * 1000;
+    if (at <= latest) return;
+    lessonChests[i] = latest;
+    changed = true;
+  });
+  // Offers already taken stay sold for today.
+  const day = Math.floor(now / 86400000);
+  if (shop && shop.day > day) {
+    shop.day = day;
+    changed = true;
+  }
+  if (changed) saveProfile(p);
+  return changed;
+}
+
 /** Passive updates and backups require a complete, unrepaired snapshot. */
 export function readSavedProfile(): Profile | null {
   return readProfile(false);
@@ -369,9 +400,12 @@ function decodeProfile(value: unknown, recover = false): Profile | null {
   if (
     Array.isArray(saved.decks) &&
     saved.decks.length === 3 &&
-    saved.decks.every(validDeck)
+    (recover || saved.decks.every(validDeck))
   )
-    p.decks = saved.decks;
+    p.decks = p.decks.map((deck, i) => {
+      const own = (saved.decks as unknown[])[i];
+      return validDeck(own) ? own : deck;
+    });
   else if (!recover) return null;
   const active = saved.activeDeck;
   if (
@@ -419,7 +453,8 @@ function decodeProfile(value: unknown, recover = false): Profile | null {
   }
   if (saved.inventory !== undefined) {
     if (validInventory(saved.inventory)) p.inventory = saved.inventory;
-    else if (!recover) return null;
+    else if (recover) p.inventory = recoverInventory(saved.inventory);
+    else return null;
   }
   const chests = savedList(saved.chests, CHEST_SLOTS, validChest, recover);
   if (!chests) return null;

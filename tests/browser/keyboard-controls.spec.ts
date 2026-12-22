@@ -210,3 +210,34 @@ test("held battle shortcuts act once and focused emote buttons keep native Space
   expect((await state(page)).paused).toBe(false);
   await page.keyboard.up("Escape");
 });
+
+test("an input method keeps its own Escape and Tab while composing", async ({ page }) => {
+  await page.locator("#arena-settings").click();
+  const name = page.locator("#player-name");
+  await name.fill("にほん");
+  const press = (init: { key: string; isComposing?: boolean; keyCode?: number }) =>
+    name.evaluate((field, init) => field.dispatchEvent(
+      new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init })), init);
+  await name.focus();
+  // dispatchEvent returns false only when the page cancels the key.
+  expect(await press({ key: "Tab", isComposing: true })).toBe(true);
+  expect(await press({ key: "Escape", isComposing: true })).toBe(true);
+  expect(await press({ key: "Escape", keyCode: 229 })).toBe(true);
+  await expect(name).toHaveValue("にほん");
+  await expect(name).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(name).toHaveCount(0);
+});
+
+test("the unshifted number row selects cards on a French keyboard", async ({ page }) => {
+  await page.locator("#battle-button").click();
+  await waitForOpening(page);
+  const press = (key: string, shiftKey = false) => page.evaluate(([key, shiftKey]) =>
+    document.body.dispatchEvent(new KeyboardEvent("keydown", {
+      key: key as string, code: "Digit2", shiftKey: shiftKey as boolean, bubbles: true, cancelable: true,
+    })), [key, shiftKey]);
+  await press("@", true);
+  expect((await state(page)).selected).toBe(-1);
+  await press("é");
+  await expect.poll(async () => (await state(page)).selected).toBe(1);
+});

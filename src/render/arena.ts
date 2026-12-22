@@ -62,7 +62,7 @@ import { NativeContinuousEffects } from "./continuous-effects";
 import type { MovementBurst } from "./movement-effects";
 import { canJumpRiver } from "../game/river";
 import { RiverCrossing } from "./river-jump";
-import { startMotion, trackMotion, type Motion } from "./motion";
+import { startMotion, trackMotion, startStride, trackStride, type Motion, type Stride } from "./motion";
 import { NativeChargeMarkers } from "./charge-marker";
 import { NativeChargeFilter } from "./charge-filter";
 import { NativeDeployFilter } from "./deploy-filter";
@@ -94,6 +94,7 @@ const noopUpdateMatrixWorld = () => {};
 interface Visual {
   crossing?: RiverCrossing;
   motion?: Motion;
+  stride: Stride;
   object: T.Group;
   model?: Model;
   sprite?: AnimatedSprite;
@@ -136,6 +137,8 @@ export class Arena {
     if (!material) {
       const map = new T.TextureLoader().load(
         `${import.meta.env.BASE_URL}assets/ui/cards/portrait-${portrait}.webp`,
+        // A paused replay sleeps until something asks for another frame.
+        () => this.requestFrame(),
       );
       map.colorSpace = T.SRGBColorSpace;
       map.repeat.set(0.94, 0.74);
@@ -155,6 +158,7 @@ export class Arena {
     face.add(new T.Mesh(new T.RingGeometry(radius * 0.99, radius + 0.095, 32), rim));
     return face;
   }
+  private arrivals?: Map<number, { x: number; y: number }>;
   private units = new Map<number, Visual>();
   private unitArr: (Visual | undefined)[] = [];
   private visualList: Visual[] = [];
@@ -466,6 +470,7 @@ export class Arena {
     this.block.visible = false;
     this.scene.add(this.block);
     this.observer = new ResizeObserver(() => this.resize());
+    this.watchPixelRatio();
     this.observer.observe(host);
     this.resize();
     this.preloadAll = options.stream === false;
@@ -1414,7 +1419,9 @@ export class Arena {
     this.renderer.domElement.dataset.battlefield = String(id);
     this.requestFrame();
   }
-  setBattle(battle: Battle, scope: ArtScope = "match") {
+  /** `arrivals` holds each body's latest step, for a battle rebuilt mid-walk. */
+  setBattle(battle: Battle, scope: ArtScope = "match", arrivals?: Map<number, { x: number; y: number }>) {
+    this.arrivals = arrivals;
     void this.selectField(battle.battlefield ?? (battle.mode === "training" ? 0 : 1));
     this.requestFrame();
     this.spriteBatcher.clear();
@@ -1728,6 +1735,8 @@ export class Arena {
   private resize() {
     const { width, height } = this.host.getBoundingClientRect();
     if (!width || !height) return;
+    // A page zoom changes both. The size can report it before the query does.
+    this.onPixelRatio();
     if (this.resized && width === this.width && height === this.height) return;
     this.resized = true;
     this.width = width;
@@ -1778,6 +1787,25 @@ export class Arena {
       this.requestFrame();
     }
   }
+  /** Zooming the page or moving the window to another display changes how many
+   * device pixels a CSS pixel covers. The canvas can keep its CSS size. */
+  private watchPixelRatio() {
+    if (this.watchedRatio === window.devicePixelRatio) return;
+    this.watchedRatio = window.devicePixelRatio;
+    this.pixelRatioQuery?.removeEventListener("change", this.onPixelRatio);
+    this.pixelRatioQuery = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+    this.pixelRatioQuery.addEventListener("change", this.onPixelRatio);
+  }
+  private watchedRatio?: number;
+  private pixelRatioQuery?: MediaQueryList;
+  private readonly onPixelRatio = () => {
+    this.watchPixelRatio();
+    const current = this.bufferRatio;
+    const target = this.quality.setDeviceRatio(window.devicePixelRatio, current);
+    if (target === current) return;
+    this.pendingBufferRatio = target;
+    this.requestFrame();
+  };
   setHighFrameRate(enabled: boolean) {
     this.quality.setHighFrameRate(enabled);
   }
@@ -2244,6 +2272,7 @@ export class Arena {
         this.scene.add(object);
         v = {
           object,
+          stride: startStride(this.arrivals?.get(e.id)),
           model,
           sprite,
           shadow,
@@ -3126,12 +3155,12 @@ export class Arena {
     }
     o.position.x = ox;
     o.position.z = oz;
-    const dx = ox - oldX,
-      dz = oz - oldZ;
-    const moving = (dx < 0 ? -dx : dx) + (dz < 0 ? -dz : dz) > 0.002 &&
-      // Settling back after a sudden stop is not a step in the other direction.
-      !(motion && !motion.rawX && !motion.rawY &&
-        dx * motion.headingX + dz * motion.headingY < 0);
+    const stride = v.stride;
+    const stepX = ox - oldX, stepZ = oz - oldZ;
+    // Settling back after a sudden stop is not a step in the other direction.
+    trackStride(stride, dt, stepX, stepZ, !!motion && !motion.rawX && !motion.rawY &&
+      stepX * motion.headingX + stepZ * motion.headingY < 0);
+    const { moving, dx, dz } = stride;
     const jump = v.crossing?.heightAt(ox + 9, oz + 16) ?? 0;
     const animationTime = e.animationTime ?? time;
     const oy =
@@ -3406,6 +3435,7 @@ export class Arena {
       this.onReducedMotionChange,
     );
     this.observer.disconnect();
+    this.pixelRatioQuery?.removeEventListener("change", this.onPixelRatio);
     this.spriteBatcher.clear();
     this.groundBatcher.clear();
     for (const material of this.portraitMaterials.values()) {

@@ -76,3 +76,30 @@ it("finishes downloaded sheets on a phone while the page is hidden", async () =>
   finish[3].resolve();
   expect(await Promise.all(loads)).toHaveLength(4);
 });
+
+it("restores a phone's lost sheets two at a time and releases each after its upload", async () => {
+  const uploads = vi.spyOn(renderer, "initTexture").mockImplementation((texture) => {
+    texture.onUpdate?.(texture);
+  });
+  const { finish, loads } = await setup(true);
+  for (let i = 0; i < 4; i++) {
+    await vi.waitFor(() => expect(finish.length).toBeGreaterThan(i));
+    finish[i].resolve();
+  }
+  const textures = await Promise.all(loads);
+  // A real upload closes the bitmap and leaves only its size.
+  for (const texture of textures) texture.image = { width: 1, height: 1, complete: false };
+  const { restoreTextures } = await import("../src/render/texture");
+  // A second loss can start another restore before the first one ends.
+  const restored = Promise.all([restoreTextures(), restoreTextures()]);
+  for (let i = 4; i < 12; i++) {
+    await vi.waitFor(() => expect(finish.length).toBeGreaterThan(i));
+    expect(finish.length - i).toBeLessThanOrEqual(2);
+    finish[i].resolve();
+    await settle();
+  }
+  await restored;
+  expect(uploads.mock.calls.length).toBeGreaterThanOrEqual(4);
+  for (const texture of textures) expect(texture.image).toBeTruthy();
+  uploads.mockRestore();
+});

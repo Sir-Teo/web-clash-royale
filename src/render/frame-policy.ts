@@ -9,6 +9,8 @@ interface FrameState {
   seeking: boolean;
   staticEnding: boolean;
   modal: string | null;
+  /** False while the final moments still play towards the result dialog. */
+  resultShown: boolean;
   reducedMotion: boolean;
 }
 
@@ -22,7 +24,8 @@ export function framePolicy(state: FrameState) {
     : state.finished
       ? replay
         ? state.paused && state.staticEnding
-        : state.modal === "result"
+        // The result and every dialog opened from it cover a finished arena.
+        : state.resultShown && !!state.modal
       : state.paused && !state.multiplayer;
   return {
     advance:

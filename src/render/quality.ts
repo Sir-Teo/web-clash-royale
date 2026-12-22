@@ -41,10 +41,10 @@ export class RenderQuality {
     this.patience = PATIENCE;
   }
 
-  private readonly densityLimit: number;
+  private densityLimit!: number;
   private areaLimit = Infinity;
   get maximumRatio() { return Math.min(this.densityLimit, this.areaLimit); }
-  readonly minimumRatio: number;
+  minimumRatio!: number;
   readonly textureLimit: number;
   private slow = 0;
   private fast = 0;
@@ -57,12 +57,23 @@ export class RenderQuality {
     readonly mobile: boolean,
     deviceRatio: number,
   ) {
+    this.highFrameRate = !mobile;
+    this.limitDensity(deviceRatio);
+    this.textureLimit = mobile ? 1024 : Infinity;
+  }
+
+  private limitDensity(deviceRatio: number) {
     const ratio =
       Number.isFinite(deviceRatio) && deviceRatio > 0 ? deviceRatio : 1;
-    this.highFrameRate = !mobile;
     this.densityLimit = Math.min(ratio, DETAIL_RATIO);
-    this.minimumRatio = Math.min(this.densityLimit, mobile ? 0.65 : 0.625);
-    this.textureLimit = mobile ? 1024 : Infinity;
+    this.minimumRatio = Math.min(this.densityLimit, this.mobile ? 0.65 : 0.625);
+  }
+
+  /** Returns the ratio to use after a page zoom or a move to another display. */
+  setDeviceRatio(deviceRatio: number, current: number) {
+    const full = current >= this.maximumRatio;
+    this.limitDensity(deviceRatio);
+    return full ? this.maximumRatio : Math.min(current, this.maximumRatio);
   }
 
   /** Returns the ratio to use for a canvas of this size in CSS pixels. */

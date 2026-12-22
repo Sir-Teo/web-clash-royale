@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Battle, STEP } from "../src/game/engine";
 import { CARDS } from "../src/game/cards";
-import { leadFlight, MAX_LEAD, SnapshotClock, startMotion, trackMotion } from "../src/render/motion";
+import { leadFlight, MAX_LEAD, SnapshotClock, startMotion, startStride, trackMotion, trackStride } from "../src/render/motion";
 
 describe("bodies between ticks", () => {
   it("continues a steady walk and ignores a single jump", () => {
@@ -108,4 +108,29 @@ describe("friendly battle clock", () => {
     clock.reset();
     expect(clock.lead(0, 0.016)).toBe(0);
   });
+});
+
+it("keeps a body on its walk while a paused frame redraws", () => {
+  const stride = startStride();
+  expect(stride.moving).toBe(false);
+  trackStride(stride, 1 / 60, 0.02, 0, false);
+  expect(stride).toEqual({ moving: true, dx: 0.02, dz: 0 });
+  trackStride(stride, 0, 0, 0, false);
+  expect(stride).toEqual({ moving: true, dx: 0.02, dz: 0 });
+  trackStride(stride, 1 / 60, 0, 0, false);
+  expect(stride.moving).toBe(false);
+  trackStride(stride, 1 / 60, 0.02, 0, true);
+  expect(stride.moving).toBe(false);
+  expect(startStride({ x: 0, y: -0.03 })).toEqual({ moving: true, dx: 0, dz: -0.03 });
+});
+
+it("recognizes the slowest walk at quarter speed", () => {
+  // Speed 0.75 while slowed and poisoned, at 60 frames per second.
+  const step = 0.75 * 0.7 * 0.85 / 240;
+  const stride = startStride();
+  trackStride(stride, 1 / 240, step, 0, false);
+  expect(stride.moving).toBe(true);
+  // The settling tail of a stop at normal speed stays below the threshold.
+  trackStride(stride, 1 / 60, 0.0019, 0, false);
+  expect(stride.moving).toBe(false);
 });

@@ -50,3 +50,13 @@ it("bounds decorative timeline marks independently of exact stop frames", () => 
   expect(html.match(/<i /g)?.length).toBeLessThanOrEqual(201);
   expect(stops.size).toBe(1000);
 });
+it("tells an ability apart from the card play", () => {
+  const replay = recording();
+  replay.actions = [
+    { team: "blue", card: "golden-knight", x: 4, y: 22, tick: 0 },
+    { team: "blue", card: "golden-knight", x: 4, y: 22, tick: 60, ability: true },
+  ];
+  expect([...studyStops(replay, "both")!.values()]).toEqual([
+    "Viewed · Golden Knight", "Viewed · Golden Knight ability",
+  ]);
+});

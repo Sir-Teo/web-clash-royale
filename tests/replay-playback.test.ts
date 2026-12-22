@@ -221,3 +221,35 @@ it("keeps levels and lesson requirements with the owner when projecting an oppon
     expect(replay.deck).toEqual(b.deck);
   }
 });
+
+it("reports each body's last step after a seek, including at a checkpoint", () => {
+  const start = new Battle({ seed: 3, ai: false });
+  const card = start.players.blue.hand.find(id => id === "knight" || id === "giant" || id === "archers")!;
+  const replay = { ...start.exportReplay(), duration: 240,
+    actions: [{ team: "blue" as const, card, x: 4, y: 20, tick: 5 }] };
+  const timeline = new ReplayTimeline(replay, options => new Battle(options));
+  // Jump past the checkpoint at tick 120 first, so returning restores one.
+  timeline.seek(200);
+  for (const tick of [120, 121, 150, 60]) {
+    timeline.seek(tick);
+    const before = new Battle({ replay });
+    while (before.tick < tick - 1) before.step();
+    const from = new Map(before.entities.map(({ id, x, y }) => [id, { x, y }]));
+    before.step();
+    expect(timeline.source.tick).toBe(tick);
+    const blue = timeline.steps("blue"), red = timeline.steps("red");
+    const shared = before.entities.filter(e => from.has(e.id));
+    expect(blue.size).toBe(shared.length);
+    for (const e of shared) {
+      const step = { x: e.x - from.get(e.id)!.x, y: e.y - from.get(e.id)!.y };
+      expect(blue.get(e.id)).toEqual(step);
+      expect(red.get(e.id)!.x).toBeCloseTo(-step.x);
+      expect(red.get(e.id)!.y).toBeCloseTo(-step.y);
+    }
+  }
+  timeline.seek(150);
+  expect([...timeline.steps("blue").values()].some(step => step.x || step.y)).toBe(true);
+  // Ordinary playback has moved on, so the recorded step no longer applies.
+  timeline.step();
+  expect(timeline.steps("blue").size).toBe(0);
+});
