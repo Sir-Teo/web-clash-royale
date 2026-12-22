@@ -40,7 +40,7 @@ import { replayEntity } from "./replay-entities";
 import type { CardId } from "./cards";
 import { cloneForRules, cloneParentY, clonePosition, cloneShield, deployedBody, deploymentRadius, mortarMinimum, deploymentPositions, deploymentTime, deploymentVisualDelay, deploymentBody } from "./deployment";
 import { BRIDGE_HALF_WIDTH, bridgeCenter, canJumpRiver, overWater, NORTH_BANK, passedRider, SOUTH_BANK } from "./river";
-import { displacedY, deploymentYBounds } from "./placement-bounds";
+import { displacedY, deploymentYBounds, HOME_SPELL_LIMIT, isHomeSpell } from "./placement-bounds";
 import { sparkyLoadRate } from "./sparky-preload";
 import { freezeDamage, freezeTargetWasHit } from "./freeze";
 import { pendingAttackInRange } from "./pending-range";
@@ -71,7 +71,7 @@ import {
   CURRENT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
-  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES, FIELD_RULES, TUNNEL_RULES, OPPONENT_EVOLUTION_RULES, MOUNTED_RULES, CARD_EFFECT_RULES, COMBAT_FIX_RULES,
+  LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES, FIELD_RULES, TUNNEL_RULES, OPPONENT_EVOLUTION_RULES, MOUNTED_RULES, CARD_EFFECT_RULES, COMBAT_FIX_RULES, ARENA_EDGE_RULES,
   FORM_RULES,
   HERO_RULES,
   EVOLUTION_RULES,
@@ -1560,7 +1560,7 @@ export class Battle {
       return { ok: false, reason: "Unknown card." };
     const c = this.cards[id];
     if (c.kind === "spell") {
-      if ((id === "log" || id === "barbarian-barrel" || id === "royal-delivery") && (team === "blue" ? y < 17.5 : y > 14.5))
+      if (isHomeSpell(id) && (team === "blue" ? y < HOME_SPELL_LIMIT.blue : y > HOME_SPELL_LIMIT.red))
         return {
           ok: false,
           reason: `Deploy ${c.name} on your side of the arena.`,
@@ -6238,6 +6238,11 @@ export class Battle {
           x += (index - (profile.count - 1) / 2) * 0.44;
         if (e.card === "furnace") deploy = furnace.spiritDeployTime;
         if (e.card === "barbarian-hut") deploy = barbarianHut.unitDeployTime;
+        // A hut on the outer tile must not release a troop beyond the edge.
+        if (this.rulesVersion >= ARENA_EDGE_RULES) {
+          x = clamp(x, 0.6, 17.4);
+          y = clamp(y, 0.8, 31.2);
+        }
       }
       const child=this.spawnChild(e, profile.child as CardId, x, y, true, deploy);
       if(e.evolved && e.card==="witch") child.witchId=e.id;
@@ -7722,8 +7727,9 @@ export class Battle {
         }
       }
       if (moved) {
-        unit.x = ux;
-        unit.y = uy;
+        // A building beside the edge can only push a body along the edge.
+        unit.x = this.rulesVersion >= ARENA_EDGE_RULES ? clamp(ux, 0.5, 17.5) : ux;
+        unit.y = this.rulesVersion >= ARENA_EDGE_RULES ? clamp(uy, 0.6, 31.4) : uy;
       }
     }
   }

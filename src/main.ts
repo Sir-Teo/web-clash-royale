@@ -78,6 +78,7 @@ import { network, signalLink } from "./network/session";
 import { applySnapshot } from "./network/perspective";
 import { NativeIntro, INTRO_ACTION_TIME } from "./ui/intro";
 import { canAfford, CURRENT_RULES, isMode, MODES } from "./game/match-pacing";
+import { isHomeSpell } from "./game/placement-bounds";
 import { NativeElixir, displayElixir, elixirMarkup } from "./ui/elixir";
 import { NativeBattleHud } from "./ui/hud";
 import "./ui/elixir.css";
@@ -3778,7 +3779,7 @@ function beginKeyboardAim() {
   hover = { ...keyboardTarget };
 }
 function placementHint(id: CardId) {
-  if (id === "log" || id === "royal-delivery" || id === "barbarian-barrel") return "Deploy on your side";
+  if (isHomeSpell(id)) return "Deploy on your side";
   if (id === "miner" || id === "goblin-drill") return "Deploy on either half";
   return CARD_MAP[id].kind === "spell"
     ? "Target anywhere"

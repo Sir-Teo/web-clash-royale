@@ -11,6 +11,19 @@ concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
+  # A failing test keeps the previous release online.
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx tsc -p tests/browser
   build:
     runs-on: ubuntu-latest
     steps:
@@ -32,7 +45,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    needs: build
+    needs: [test, build]
     steps:
       - name: Deploy
         id: deployment

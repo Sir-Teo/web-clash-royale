@@ -1,8 +1,12 @@
 # APK comparison · 17.456.261206
 
-## Current status · rules 129
+## Current status · rules 130
 
-Rules 129 correct temporary flight after grounding, mounted targeting of invisible troops, Recruit charge handling, abilities during capture and copied Firecracker damage. Friendly matches require protocol 74. Rules 128 recordings also get a finite visual clock when an evolved Inferno Dragon changes targets. The retained damage counter remains independent of that clock.
+Rules 130 keep troops inside the arena when a Barbarian Hut on the outer tile releases them or a building beside the edge pushes them. The solo opponent aims Barbarian Barrel, Royal Delivery and The Log no further than its own last legal row, so a troop at the river no longer makes it waste a play. Friendly matches require protocol 75. Replays through rules 129 retain their earlier behavior.
+
+### Rules 129
+
+Rules 129 correct temporary flight after grounding, mounted targeting of invisible troops, Recruit charge handling, abilities during capture and copied Firecracker damage. Rules 128 recordings also get a finite visual clock when an evolved Inferno Dragon changes targets. The retained damage counter remains independent of that clock.
 
 ### Rules 128
 
@@ -33,7 +37,7 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 | Levels | Opt-in ranked solo levels use rarity power curves for primary health, shields, damage, summons, death effects and Clone damage. Rules 108 include The Log, Rage, Lumberjack bottles, charge damage and Evolution shields. Mirror uses its own level plus one, through level 17. Pause, replay, battle log and shared deck windows use the recorded levels and forms. Archived matches show the recorded level and the archived tournament comparison. | Tournament 11 remains the default. Opponent and King levels use deck averages. Some secondary effects retain fixed stats. |
 | UI and art | Six package fonts, 22 dialog paths checked at eight viewport sizes, all 124 card details checked in desktop Chromium and mobile WebKit, compact dialogs, searchable forms, 32 ladder icons, 110 base animation families and 44 Evolution sets, 39 Hero sets and 138 selected cues for the 50 added cards. | Three base units and the Hero rigs use sampled poses. Native window layouts, localization, animation layers, scale and sound mixing need comparison. |
 | Battlefields | Solo play uses the current ladder field or Training Camp. All 33 field IDs survive replay file export and import. Reversing the view keeps collector towers on the recorded owner’s side. | Scenery is static. Ten layouts reference unresolved decorative clips. Older recordings without a field ID use Goblin Stadium or Training Camp. Private 1v1 uses Goblin Stadium. |
-| Modes | Local solo, practice, replays, private 1v1 (protocol 73), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
+| Modes | Local solo, practice, replays, private 1v1 (protocol 75), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
 
 ### Lobby navigation
 

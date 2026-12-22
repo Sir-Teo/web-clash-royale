@@ -100,3 +100,8 @@ export function displacedY(
     return e.y < 16 ? NORTH_BANK : SOUTH_BANK;
   return Math.max(0.6, Math.min(31.4, y));
 }
+
+/** Spells that land on their owner's side, and the last row each team may aim at. */
+export const isHomeSpell = (id: CardId) =>
+  id === "log" || id === "barbarian-barrel" || id === "royal-delivery";
+export const HOME_SPELL_LIMIT = { blue: 17.5, red: 14.5 } as const;

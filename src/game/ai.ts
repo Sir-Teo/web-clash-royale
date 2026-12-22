@@ -25,8 +25,9 @@ import { launchedKingDeadline } from "./king-damage";
 import { createMatchFinisher, MATCH_DAMAGE_HORIZON } from "./match-finisher";
 import { tornadoCrownDamage } from "./tornado-clock";
 import { freezeDamage } from "./freeze";
-import { LOG_RULES, PRODUCTION_RULES, REGULATION_SECONDS, canAfford, TORNADO_RULES } from "./match-pacing";
+import { ARENA_EDGE_RULES, LOG_RULES, PRODUCTION_RULES, REGULATION_SECONDS, canAfford, TORNADO_RULES } from "./match-pacing";
 import { hasFriendlyLightning } from "./lightning-followup";
+import { HOME_SPELL_LIMIT, isHomeSpell } from "./placement-bounds";
 import { cardsForRules, type Card, type CardId } from "./cards";
 import type { Battle, Point } from "./battle-core";
 
@@ -492,6 +493,10 @@ export function thinkAI(battle: Battle) {
     if (!target) return;
     x = target.x;
     y = target.y;
+    // A troop at the river can stand beyond the last legal row. These spells
+    // still reach it from there, while a rejected play wastes the decision.
+    if (rulesVersion >= ARENA_EDGE_RULES && isHomeSpell(a.played))
+      y = Math.min(y, HOME_SPELL_LIMIT.red);
   }
   const pressurePoint =
     a.c.kind === "building" && pressurePlan?.id === a.id
