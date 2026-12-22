@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import {
+  combatAudioReady,
   observeCombatAudio,
   playedCombatAudio,
   decodeAudioFiles,
@@ -123,6 +124,10 @@ test("a recorded Musketeer shot sounds at launch and impact, follows replay spee
     ),
   );
   expect(await playedCombatAudio(page, files)).toEqual([]);
+  // A sound still loading at the shot plays late. Test the order once both load.
+  await expect
+    .poll(() => combatAudioReady(page, files), { timeout: 30000 })
+    .toBe(true);
   await page.locator("#replay-speed").click();
   await page.locator("#replay-speed").click();
   await page

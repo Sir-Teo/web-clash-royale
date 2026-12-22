@@ -329,7 +329,7 @@ export class Arena {
       alpha: true,
       powerPreference: "high-performance",
     });
-    enableBitmaps(this.renderer);
+    enableBitmaps(this.renderer, Number.isFinite(this.quality.textureLimit));
     // Skip synchronous getProgramInfoLog/getShaderInfoLog validation stalls on
     // mid-battle shader compiles; shader syntax is covered by tests.
     this.renderer.debug.checkShaderErrors = false;

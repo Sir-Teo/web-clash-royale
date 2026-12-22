@@ -82,7 +82,8 @@ function render(now: number) {
   $("#status").textContent =
     `${arena.loadedHealth} health clips · ${battle.time.toFixed(1)}s · Kings ${kings} · ${arena.healthState.length} troop HUDs`;
   $("#units").dataset.positions = JSON.stringify(
-    arena.healthState.map((s) => [s.x, s.y]),
+    // Bars attach in the order their artwork arrives.
+    arena.healthState.map((s) => [s.x, s.y]).sort((a, b) => a[1] - b[1] || a[0] - b[0]),
   );
   $("#units").textContent = arena.healthState
     .map((s) => `${s.name.replace("hp_", "")}:${s.fill}`)

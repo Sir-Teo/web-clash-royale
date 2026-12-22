@@ -303,11 +303,13 @@ test("a new touch selection clears a rejected target without playing either card
   await expect(next).toHaveAttribute("aria-pressed", "true");
   await expect(label).toBeHidden();
   expect((await state(page)).placement).toMatchObject({card:id,point:null});
-  expect((await state(page)).actions).toBe(before.actions);
+  // The opponent can act meanwhile, so check only the player's plays.
+  expect((await state(page)).lastPlayed).toBe(before.lastPlayed);
+  expect((await state(page)).hand).toEqual(before.hand);
   await knight.tap();
   const friendly = await page.evaluate(() => (window as any).__arena.project(5, 23));
   await page.touchscreen.tap(friendly.x, friendly.y);
-  await expect.poll(async () => (await state(page)).actions).toBe(before.actions + 1);
+  await expect.poll(async () => (await state(page)).lastPlayed).toBe("knight");
   await expect(label).toBeHidden();
 });
 

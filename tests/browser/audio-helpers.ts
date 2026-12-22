@@ -15,6 +15,7 @@ type EffectPlay = {
 type AudioProbeWindow = Window & {
   __arena?: { time: number };
   __combatAudioLog?: EffectPlay[];
+  __combatAudioReady?: Set<string>;
 };
 
 export async function observeCombatAudio(page: Page) {
@@ -25,6 +26,8 @@ export async function observeCombatAudio(page: Page) {
     const gains = new WeakMap<AudioBufferSourceNode, GainNode>();
     const log: EffectPlay[] = [];
     Object.defineProperty(window, "__combatAudioLog", { value: log });
+    const ready = new Set<string>();
+    Object.defineProperty(window, "__combatAudioReady", { value: ready });
     const fetchResponse = window.fetch.bind(window);
     window.fetch = async (...args) => {
       const input = args[0];
@@ -52,6 +55,7 @@ export async function observeCombatAudio(page: Page) {
         void result.then(
           (buffer) => {
             bufferPaths.set(buffer, path);
+            ready.add(path);
           },
           () => {},
         );
@@ -111,6 +115,15 @@ export const playedCombatAudio = (page: Page, files?: string[]) =>
     (paths) =>
       (window as AudioProbeWindow).__combatAudioLog!.filter(
         (entry) => !paths || paths.includes(entry.path),
+      ),
+    files,
+  );
+
+export const combatAudioReady = (page: Page, files: string[]) =>
+  page.evaluate(
+    (paths) =>
+      paths.every((path) =>
+        (window as AudioProbeWindow).__combatAudioReady!.has(path),
       ),
     files,
   );

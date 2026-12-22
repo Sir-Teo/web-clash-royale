@@ -45,6 +45,9 @@ for (const reduced of [false, true])
     });
     const now = await page.evaluate(() => Date.now());
     await page.clock.pauseAt(new Date(now + 1000));
+    // Finish catching up with the clock jump before timing the reveal.
+    for (let i = 0; i < 40 && (await state()).pendingSimulationSeconds > 1 / 30; i++)
+      await page.clock.runFor(35);
     const slot = (await state()).hand.indexOf("skeletons");
     expect(slot).toBeGreaterThanOrEqual(0);
     await page.keyboard.press(String(slot + 1));

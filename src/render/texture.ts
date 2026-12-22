@@ -60,6 +60,10 @@ const PROBE =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAACCAYAAACZgbYnAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEklEQVQI12M4kWLUwMDA8P8/ABGNA917KrVeAAAAAElFTkSuQmCC";
 let bitmapUploads: Promise<boolean> | undefined;
 let upload: ((texture: Texture) => void) | undefined;
+// Phones decode two sheets at a time. More would delay the sounds that load
+// alongside them. Desktops have the cores to decode every sheet on arrival.
+const PHONE_DECODES = 2;
+let decodes: AssetQueue<Blob> | undefined;
 
 async function probeBitmaps(gl: WebGLRenderingContext | WebGL2RenderingContext) {
   const png = Uint8Array.from(atob(PROBE), (char) => char.charCodeAt(0));
@@ -88,8 +92,12 @@ async function probeBitmaps(gl: WebGLRenderingContext | WebGL2RenderingContext) 
 }
 
 /** Check once per page. Image elements remain the fallback on any mismatch. */
-export function enableBitmaps(renderer: Pick<WebGLRenderer, "getContext" | "initTexture">) {
+export function enableBitmaps(
+  renderer: Pick<WebGLRenderer, "getContext" | "initTexture">,
+  phone: boolean,
+) {
   if (typeof createImageBitmap !== "function") return;
+  decodes = phone ? new AssetQueue(PHONE_DECODES) : undefined;
   upload = (texture) => renderer.initTexture(texture);
   bitmapUploads ??= probeBitmaps(renderer.getContext()).catch(() => false);
 }
@@ -106,12 +114,21 @@ function releaseBitmap(texture: Texture) {
   image.close();
 }
 
+async function decodeSheet(blob: Blob) {
+  if (!decodes) return createImageBitmap(blob, BITMAP_OPTIONS);
+  let bitmap!: ImageBitmap;
+  await decodes.request(blob, async () => {
+    bitmap = await createImageBitmap(blob, BITMAP_OPTIONS);
+  });
+  return bitmap;
+}
+
 export async function loadTexture(url: string): Promise<Texture> {
   if (!(await bitmapUploads)) return new TextureLoader().loadAsync(url);
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Missing artwork ${url} (${response.status})`);
   const blob = await response.blob();
-  const texture = new Texture(await createImageBitmap(blob, BITMAP_OPTIONS));
+  const texture = new Texture(await decodeSheet(blob));
   texture.flipY = false;
   texture.needsUpdate = true;
   encoded.set(texture, blob);

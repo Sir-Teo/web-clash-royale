@@ -1,3 +1,4 @@
+import { waitForOpening } from "./battle-ready";
 import { test, expect } from "@playwright/test";
 import { CARDS } from "../../src/game/cards";
 
@@ -232,11 +233,17 @@ test("unavailable native cards retain usable fallback artwork and deployment con
 });
 
 test("a replacement counts down while other slots remain playable", async ({ page }, info) => {
+  // A slow renderer can outlast the one-second draw, so drive the clock by hand.
+  await page.clock.install();
   await page.goto("/");
   await page.locator("#battle-button").click();
   const hand = page.locator("#hand .hand-card");
   await expect(hand.first()).toBeEnabled({ timeout: 15000 });
   await expect(page.locator("#opponent-elixir")).toBeHidden();
+  await waitForOpening(page);
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+  const pending = () => page.evaluate(() => (window as any).__arena.state.pendingSimulationSeconds);
+  for (let i = 0; i < 40 && await pending() > 1 / 30; i++) await page.clock.runFor(35);
   const slot = await hand.evaluateAll((nodes) =>
     nodes.findIndex((e) => Number(e.getAttribute("data-card-cost")) <= 5),
   );
@@ -246,20 +253,21 @@ test("a replacement counts down while other slots remain playable", async ({ pag
   await card.click();
   const point = await page.evaluate(() => (window as any).__arena.project(4, 23));
   await page.mouse.click(point.x, point.y);
+  await page.clock.runFor(100);
   await expect(card).toHaveAttribute("data-native-card", next!);
   await expect(card).toBeDisabled();
   await expect(card).toHaveAccessibleName(/drawing/);
   await page.keyboard.press(String(slot + 1));
   await expect(card).toHaveAttribute("aria-pressed", "false");
   await expect(hand.nth((slot + 1) % 4)).toBeEnabled();
-  // Pause first: a slow screenshot can outlast the one-second draw.
-  await page.locator("#pause-button").click();
   await page.screenshot({ path: info.outputPath("draw.png") });
+  await page.locator("#pause-button").click();
   const frozen = await card.getAttribute("style");
-  await page.waitForTimeout(250);
+  await page.clock.runFor(1500);
   expect(await card.getAttribute("style")).toBe(frozen);
   await expect(card).toBeDisabled();
   await page.locator("#resume-button").click();
+  await page.clock.runFor(1500);
   await expect(card).toBeEnabled();
   await expect(card).not.toHaveAttribute("data-draw-seconds", /.+/);
   await page.keyboard.press(String(slot + 1));

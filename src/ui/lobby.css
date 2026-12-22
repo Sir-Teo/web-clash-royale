@@ -799,7 +799,7 @@ body:not(.in-battle) {
 @media (max-width: 360px) {
   body:not(.in-battle) {
     .arena-heading h1 {
-      font: 18px var(--display);
+      font: clamp(14px, 4.7vw, 18px) var(--display);
     }
     .arena-heading .mode-select {
       padding-inline: 4px;
