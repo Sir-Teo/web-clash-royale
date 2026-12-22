@@ -28,7 +28,7 @@ Browser Arena is a static TypeScript + Three.js + Vite application with zero bac
 
 The lobby and deck editor compare the current profile with the text in browser storage before decoding an external update. The profile can change in place, so this check uses its current contents. Failed writes keep session progress authoritative until a save succeeds.
 
-Startup recovers valid fields from damaged saves. Other tabs and imported backups must supply complete snapshots. The package’s `MAX_CHEST_COUNT` sets the reward, storage and lobby capacity. The ten-match history limit is a local browser choice.
+Startup recovers valid fields from damaged saves. The collection recovers entry by entry, and a count above the current limit is lowered to it, so one unknown card cannot erase the rest. Chest, lesson and shop timers that a corrected device clock left too far ahead restart from now. Other tabs and imported backups must supply complete snapshots. The package’s `MAX_CHEST_COUNT` sets the reward, storage and lobby capacity. The ten-match history limit is a local browser choice.
 
 Progress and shared replays use compact version 1 JSON. Older indented files still load within the byte limits. Both download and import enforce 2,000,000 UTF-8 bytes for progress and 512,000 for one replay. A shared replay includes only its public match fields and commands, excluding private room IDs and account rewards.
 
@@ -63,6 +63,7 @@ The renderer indexes entity slots during its existing visual feature pass. Units
 - **Initial load**: `main`, `game`, `render`, and tree-shaken `three`.
 - The lobby prefetches AI and card details. Solo and practice starts wait for a callable opponent. Friendly sessions load the peer code through `src/network/session.ts`.
 - **Build-time data compaction**: `scripts/lib/pack-data.ts` compacts static combat, audio, destruction, filter-timeline, charge-marker, screen-shake, and placement-bounds JSONs at build time with lazy first-use hydration, leaving source JSONs untouched on disk.
+- **Offline seeking** — The worker answers `Range` requests from the cached file with status 206. Seeking the battle music needs this.
 - **Packed artwork** — Vite converts the current scenery and fallback card PNGs to lossless WebP in the production output. The original PNGs stay in the development tree. The build rewrites the output layout, card paths, sizes and hashes before generating the offline cache.
 - **Phone sheets** — `scripts/lib/phone-sheets.ts` writes 1024-pixel copies of larger animation, building and effect sheets to `assets/phone`. Results are cached in `node_modules/.cache`. Development uses the original sheets.
 - **Offline PWA**: `scripts/build-sw.mjs` hashes and deduplicates all runtime assets into a content-addressed service worker manifest, excluding archive-only files.

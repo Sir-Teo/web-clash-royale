@@ -103,7 +103,9 @@ class LazyPeerSession {
         })
         .catch((error) => {
           this.loading = null;
-          throw error;
+          console.warn("Friendly battles unavailable", error);
+          // Players see this message. A release can also have replaced the file.
+          throw new Error("Couldn’t load friendly battles. Check your connection and reload the game.");
         });
     }
     return this.loading;

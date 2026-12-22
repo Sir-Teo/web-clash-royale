@@ -3150,7 +3150,7 @@ function startBattle(
         if (!current()) return;
         modal(
           "Opponent unavailable",
-          '<p class="room-note">Check your connection and try again. Your battle has not started.</p><button class="primary-button" id="retry-ai">Retry</button><button class="secondary-button" id="cancel-ai">Back to lobby</button>',
+          '<p class="room-note">Check your connection and try again. If this continues, reload the game. Your battle has not started.</p><button class="primary-button" id="retry-ai">Retry</button><button class="secondary-button" id="cancel-ai">Back to lobby</button>',
           "ai",
         );
         $("#retry-ai").onclick = () =>
@@ -8881,7 +8881,8 @@ document
   .forEach((button) => (button.onclick = () => showSettings(button)));
 $(".brand").onclick = (e) => {
   e.preventDefault();
-  if (screen === "lobby" || battle.winner) lobby();
+  if (screen === "replay" && battle.winner) leaveReplay(null);
+  else if (screen === "lobby" || battle.winner) lobby();
   else toast("Finish or leave your battle to return home.");
 };
 document.querySelectorAll<HTMLButtonElement>("[data-nav]").forEach(
@@ -8902,7 +8903,7 @@ document.querySelectorAll<HTMLButtonElement>("[data-nav]").forEach(
         if (screen === "lobby") {
           closeModal();
           window.scrollTo(0, 0);
-        } else if (screen === "replay") lobby();
+        } else if (screen === "replay") leaveReplay(null);
       }
     }),
 );
@@ -8986,14 +8987,14 @@ $("#replay-speed").onclick = () => {
             : 1;
   setReplaySpeed(next);
 };
-$("#replay-exit").onclick = () => {
-  const returnTo = replayReturn;
+function leaveReplay(returnTo: typeof replayReturn) {
   lobby();
   if (network.room) {
     network.updatePlayer({ name: profile.name, deck: profile.deck });
     showMultiplayer();
   } else returnTo?.restore();
-};
+}
+$("#replay-exit").onclick = () => leaveReplay(replayReturn);
 function replayFrameControlsHTML() {
   const duration = replayData?.duration ?? 0;
   const frame = Math.max(
