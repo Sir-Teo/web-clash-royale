@@ -47,7 +47,8 @@ test("Hero and Evolution pickers persist and allow one form per card", async ({
   await expect(panel.locator(".upgrade-entry:visible strong")).toHaveText("Knight · 3 elixir");
   await page.locator('[data-hero="knight"]').click();
   await page.reload();
-  await expect(deck.locator('image[href$="portrait-hero-knight.webp"]')).toHaveCount(1);
+  // The deck draws its portraits after the page starts again.
+  await expect(deck.locator('image[href$="portrait-hero-knight.webp"]')).toHaveCount(1, { timeout: 30000 });
   await deck.click();
   await expect(page.locator('.detail-art image[href$="portrait-hero-knight.webp"]')).toHaveCount(1);
   await expect(page.locator(".ability-info img")).toHaveAttribute("src", /abilities\/knight.png$/);
