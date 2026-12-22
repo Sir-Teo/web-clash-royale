@@ -475,3 +475,14 @@ it.each(["resolve", "reject"] as const)(
     expect(s.errors()).toEqual([]);
   },
 );
+
+it("reads an invite from a link and explains a broken one", () => {
+  const signal = {
+    version: 1 as const, type: "offer" as const, id: "ab".repeat(12), mode: "classic" as const,
+    sdp: "v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n",
+  };
+  const code = encodeSignal(signal);
+  expect(decodeSignal(`https://arena.test/game/#battle=${code}`)).toEqual(signal);
+  for (const broken of ["http://", "https://[", "https://arena.test/", "https://arena.test/#battle="])
+    expect(() => decodeSignal(broken)).toThrow("Paste the complete battle invite or reply.");
+});

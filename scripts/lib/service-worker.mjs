@@ -18,6 +18,23 @@ async function matchesRelease(response, hash) {
     byte.toString(16).padStart(2, '0')).join('') === hash;
 }
 
+// Media elements seek by requesting part of a file. Safari will not play a
+// response that ignores the range, and Chromium restarts the track.
+async function ranged(request, response) {
+  const range = /^bytes=(\\d*)-(\\d*)$/.exec(request.headers.get('range') ?? '');
+  if (!range || !(range[1] || range[2]) || response.status !== 200) return response;
+  const blob = await response.blob();
+  const start = range[1] ? Number(range[1]) : Math.max(0, blob.size - Number(range[2]));
+  const end = range[1] && range[2] ? Math.min(Number(range[2]) + 1, blob.size) : blob.size;
+  if (start >= end) return new Response(null,
+    { status: 416, headers: { 'Content-Range': 'bytes */' + blob.size } });
+  const headers = new Headers(response.headers);
+  headers.set('Accept-Ranges', 'bytes');
+  headers.set('Content-Range', 'bytes ' + start + '-' + (end - 1) + '/' + blob.size);
+  headers.set('Content-Length', String(end - start));
+  return new Response(blob.slice(start, end, blob.type), { status: 206, headers });
+}
+
 async function precache() {
   const cache = await caches.open(CACHE);
   const older = await Promise.all((await caches.keys())
@@ -149,13 +166,13 @@ self.addEventListener('fetch', (event) => {
   const key = keyFor(path, hash);
   event.respondWith(caches.open(CACHE).then(async (cache) => {
     const saved = await cache.match(key, { ignoreVary: true });
-    if (saved) return saved;
+    if (saved) return ranged(event.request, saved);
     // A partial eviction must never mix a new release into the active one.
     const response = await fetch(key, { cache: 'reload' });
     if (response.ok && hash && !(await matchesRelease(response, hash)))
       return new Response('Offline release unavailable', { status: 503 });
     if (response.ok) await cache.put(key, response.clone());
-    return response;
+    return ranged(event.request, response);
   }));
 });
 `;

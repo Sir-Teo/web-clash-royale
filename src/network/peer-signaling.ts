@@ -21,7 +21,7 @@ export function decodeSignal(input: string): PeerSignal {
   let value = input.trim();
   if (value.startsWith("http://") || value.startsWith("https://"))
     value =
-      new URLSearchParams(new URL(value).hash.slice(1)).get("battle") ?? "";
+      new URLSearchParams(value.slice(value.indexOf("#") + 1)).get("battle") ?? "";
   if (!value.startsWith(PREFIX) || value.length > 24000)
     throw new Error("Paste the complete battle invite or reply.");
   try {
