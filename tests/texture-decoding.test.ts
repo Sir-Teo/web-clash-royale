@@ -34,10 +34,10 @@ async function setup(phone: boolean) {
       finish.push({ resolve: () => resolve(bitmap), reject }),
     );
   });
-  const { enableBitmaps, loadTexture } = await import("../src/render/texture");
+  const { enableBitmaps, loadTexture, setArtworkPaused } = await import("../src/render/texture");
   enableBitmaps(renderer, phone);
   const loads = [1, 2, 3, 4].map((id) => loadTexture(`/${id}.webp`));
-  return { finish, loads };
+  return { finish, loads, setArtworkPaused };
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
@@ -62,5 +62,17 @@ it("decodes every arriving sheet at once on desktops", async () => {
   const { finish, loads } = await setup(false);
   await vi.waitFor(() => expect(finish).toHaveLength(4));
   for (const { resolve } of finish) resolve();
+  expect(await Promise.all(loads)).toHaveLength(4);
+});
+
+it("finishes downloaded sheets on a phone while the page is hidden", async () => {
+  const { finish, loads, setArtworkPaused } = await setup(true);
+  setArtworkPaused(true);
+  await vi.waitFor(() => expect(finish).toHaveLength(2));
+  finish[0].resolve();
+  finish[1].resolve();
+  await vi.waitFor(() => expect(finish).toHaveLength(4));
+  finish[2].resolve();
+  finish[3].resolve();
   expect(await Promise.all(loads)).toHaveLength(4);
 });

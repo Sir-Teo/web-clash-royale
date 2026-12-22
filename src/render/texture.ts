@@ -97,7 +97,8 @@ export function enableBitmaps(
   phone: boolean,
 ) {
   if (typeof createImageBitmap !== "function") return;
-  decodes = phone ? new AssetQueue(PHONE_DECODES) : undefined;
+  // A hidden page starts no downloads, but the sheets it already has can finish.
+  decodes = phone ? new AssetQueue(PHONE_DECODES, false) : undefined;
   upload = (texture) => renderer.initTexture(texture);
   bitmapUploads ??= probeBitmaps(renderer.getContext()).catch(() => false);
 }
@@ -252,7 +253,7 @@ export class AssetQueue<K> {
   private readonly waiting: Array<() => void> = [];
   private running = 0;
 
-  constructor(private readonly limit: number) {
+  constructor(private readonly limit: number, private readonly pauses = true) {
     if (!Number.isInteger(limit) || limit < 1) throw new RangeError("Invalid asset loading limit");
   }
 
@@ -264,7 +265,7 @@ export class AssetQueue<K> {
       start = async () => {
         this.running++;
         try {
-          while (paused) await paused;
+          while (this.pauses && paused) await paused;
           await load();
           resolve();
         } catch (error) {

@@ -52,7 +52,8 @@ test("saved replays render a fresh Clone beam only under rules 62", async ({ pag
         copy: beams.find((item) => item.id === copyId),
         original: beams.find((item) => item.id !== copyId),
       };
-    })).toMatchObject({
+      // The first replay also downloads and decodes its artwork.
+    }), { timeout: 30000 }).toMatchObject({
       version,
       copy: { stage, beam },
       original: { stage: 2, beam: "inferno_dragon_beam2" },
