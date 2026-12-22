@@ -95,7 +95,7 @@ test("locked emote previews respect mute and cannot grant or send the reward", a
   await page.locator("#road-arena").selectOption(String(arena.number));
   const row = page.locator('[data-threshold="2200"]');
   await row.locator("[data-road-emote]").click();
-  await expect(page.locator(".emote-preview")).toContainText("1,100 more trophies");
+  await expect(page.locator(".emote-preview")).toContainText("1,200 more trophies");
   await expect(page.locator(".emote-preview")).toContainText("Emotes muted");
   await expect(page.locator(".reward-reaction")).toHaveCount(0);
   await page.locator("#emote-preview-back").click();

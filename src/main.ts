@@ -36,7 +36,7 @@ import "./ui/battle-controls.css";
 import { exportFileName } from "./game/export-name";
 import { NativeConnectionWarning } from "./ui/connection";
 import { OfflineUpdates } from "./ui/offline-updates";
-import { ModalFocus } from "./ui/modal-focus";
+import { displayed, ModalFocus } from "./ui/modal-focus";
 import { replayDeckUsage } from "./ui/replay-deck-usage";
 import {
   studyChoices,
@@ -1175,9 +1175,9 @@ function showEmotePreview(button: HTMLElement, reward: RoadReward) {
   if (!isRewardEmote(key)) return;
   const restore = returnToModal(button);
   const owned = profile.inventory?.claimed.includes(at);
-  const remaining = at - Math.max(profile.best, profile.trophies);
-  const status = owned ? "Available in battle" : remaining > 0
-    ? `${fmt(remaining)} more trophies to unlock` : "Ready to claim on Trophy Road";
+  // Reaching the threshold once unlocks a reward. Until then, count from today.
+  const status = owned ? "Available in battle" : at > Math.max(profile.best, profile.trophies)
+    ? `${fmt(at - profile.trophies)} more trophies to unlock` : "Ready to claim on Trophy Road";
   const muted = profile.emotesMuted || !profile.sound || profile.soundVolume === 0;
   modal(esc(key), `<section class="emote-preview">
     <strong>Emote · ${fmt(at)} trophies</strong>
@@ -3281,8 +3281,7 @@ function startBattle(
   $(".lobby-bottom").classList.add("hidden");
   $("#lobby-footer").classList.add("hidden");
   $("#battle-tray").classList.remove("hidden");
-  $("#hand-caption").textContent =
-    "Select a card, then tap your side of the arena";
+  resetDeploymentHints();
   document
     .querySelectorAll(".match-top,.match-bottom,.match-crowns")
     .forEach((e) => e.classList.remove("hidden"));
@@ -4374,7 +4373,7 @@ function showResult() {
             <p class="result-reason">${esc(battle.reason)}</p>
             ${completedPractice ? "" : `<div class="result-rewards">
               <div>${lobbyIcon("trophy")}<b>${reward.trophies > 0 ? "+" : ""}${reward.trophies}</b><small>${resultText.TROPHIES}</small></div>
-              <div>${lobbyIcon("gold")}<b>+${fmt(reward.gold)}</b><small>${reward.gold ? "ROAD GOLD" : resultText.GOLD.toUpperCase()}</small></div>
+              <div>${lobbyIcon("gold")}<b>+${fmt(reward.gold + (reward.banked ?? 0))}</b><small>${reward.banked ? `${fmt(reward.banked)} TO BANK` : reward.gold ? "ROAD GOLD" : resultText.GOLD.toUpperCase()}</small></div>
               ${reward.chest ? `<div><img src="${import.meta.env.BASE_URL}assets/chests/${chestArt(reward.chest)}.png" alt="${chestTitle(reward.chest)}"/><b>+1</b><small>${chestTitle(reward.chest).toUpperCase()}</small></div>` : ""}
             </div>`}
             ${completedPractice ? `<p class="practice-result-note">${completedPractice.format ? formats[completedPractice.format] + " · " : ""}Practice AI · no trophies or rewards</p>` :
@@ -4804,7 +4803,8 @@ function showMultiplayer() {
   if (screen !== "lobby") return;
   showPeerMultiplayer();
 }
-let peerDraft = new URLSearchParams(location.hash.slice(1)).get("battle") ?? "";
+const linkedInvite = () => new URLSearchParams(location.hash.slice(1)).get("battle") ?? "";
+let peerDraft = linkedInvite();
 let peerReply = "";
 function setPeerFormError(field: HTMLTextAreaElement, message: string) {
   const feedback = $<HTMLElement>(`#${field.id}-error`);
@@ -4997,7 +4997,12 @@ function showPeerMultiplayer() {
   bindPeerForm(
     "peer-invite",
     (draft) => (peerDraft = draft),
-    (draft) => peer.answer(draft, player()),
+    async (draft) => {
+      await peer.answer(draft, player());
+      // The invite has been used. A reload should return to the lobby.
+      if (peer.setup === "answer" && linkedInvite())
+        history.replaceState(history.state, "", location.pathname + location.search);
+    },
   );
   bindPeerForm(
     "peer-reply",
@@ -7039,6 +7044,16 @@ interface DeckCodeView {
 function revealDeckPreview() {
   $("#shared-deck-preview [data-code-card]").focus({ preventScroll: true });
   $("#shared-deck-preview").scrollIntoView({ block: "start", inline: "nearest" });
+}
+/** An invite can arrive in a tab that already runs the game. */
+function openInviteLink() {
+  const invite = linkedInvite();
+  if (!invite) return;
+  peerDraft = invite;
+  if (screen === "lobby" && (!modalKey || (modalKey === "room" && network.setup === "idle" && !network.room)))
+    showPeerMultiplayer();
+  else if (modalKey !== "room")
+    toast("Invite saved. Open Friendly battle in the lobby to join.");
 }
 function openDeckLink() {
   if (screen !== "lobby" || modalKey || !location.hash.startsWith("#deck=")) return;
@@ -9247,7 +9262,7 @@ document.addEventListener("keydown", (e) => {
         ),
       ).filter(
         (element) =>
-          element.tabIndex >= 0 && element.getClientRects().length > 0,
+          element.tabIndex >= 0 && displayed(element),
       );
       const current = focusables.indexOf(document.activeElement as HTMLElement);
       const next =
@@ -9454,7 +9469,10 @@ lobby();
 initialized = true;
 if (peerDraft) showPeerMultiplayer();
 else openDeckLink();
-window.addEventListener("hashchange", openDeckLink);
+window.addEventListener("hashchange", () => {
+  openInviteLink();
+  openDeckLink();
+});
 if (!storageAvailable)
   toast("Browser storage is unavailable. Progress lasts for this session.");
 let uiSyncBattle: Battle | null = null;

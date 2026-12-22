@@ -161,3 +161,35 @@ test("an invalid invite preserves the focused text and selection", async ({
   await page.keyboard.press("Escape");
   await expect(friend).toBeFocused();
 });
+
+test("Tab passes closed sections in both directions", async ({ page }) => {
+  await activate(page.locator("#arena-settings"));
+  const summary = page.locator(".modal summary").first();
+  const next = page.locator("#settings-help");
+  await expect(summary.locator("..")).not.toHaveAttribute("open");
+  await summary.focus();
+  await page.keyboard.press("Tab");
+  await expect(next).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(summary).toBeFocused();
+  // An open section still offers its controls.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#smooth-edges")).toBeFocused();
+});
+
+test("an invite link opens in a tab that already runs the game", async ({ page }) => {
+  await page.evaluate(() => { location.hash = "battle=CR1.first"; });
+  await expect(page.locator("#peer-invite")).toHaveValue("CR1.first");
+  await page.evaluate(() => { location.hash = "battle=CR1.second"; });
+  await expect(page.locator("#peer-invite")).toHaveValue("CR1.second");
+  // Another dialog stays open and the invite waits.
+  await page.keyboard.press("Escape");
+  await activate(page.locator('[data-nav="cards"]'));
+  await page.evaluate(() => { location.hash = "battle=CR1.third"; });
+  await expect(page.locator("#toast")).toContainText("Invite saved");
+  await expect(page.locator("#deck-done")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await activate(page.locator("#friend-button"));
+  await expect(page.locator("#peer-invite")).toHaveValue("CR1.third");
+});

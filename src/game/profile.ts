@@ -530,7 +530,7 @@ export function recordBattle(
     matchId?: string;
     replay?: Replay;
   },
-): { trophies: number; gold: number; chest: ChestName | null; lessonChest?: number; masteryGold?: number; masteryChanges?: MasteryChange[] } {
+): { trophies: number; gold: number; banked?: number; chest: ChestName | null; lessonChest?: number; masteryGold?: number; masteryChanges?: MasteryChange[] } {
   if (
     !b.winner ||
     (options?.matchId && p.history.some((r) => r.matchId === options.matchId))
@@ -544,6 +544,8 @@ export function recordBattle(
   const trophies = result.trophies;
   const earnedArena = arenaAt(p.trophies);
   const gold = rewardGold(p, result.gold);
+  // A full wallet sends the rest of a milestone to the bank.
+  const banked = result.gold - gold;
   const masteryChanges = ranked && b.mastery ? settleMastery(p, b.deck, b.mastery) : [];
   if (win && ranked) {
     const played = b.actions.filter(a => a.team === "blue" && !a.ability).map(a => a.card);
@@ -590,7 +592,7 @@ export function recordBattle(
   if (p.history.length > historyCapacity(p))
     p.history.length = historyCapacity(p);
   saveProfile(p);
-  return { trophies, gold, chest, ...(lessonChest && { lessonChest }), ...(masteryGold && { masteryGold }), ...(masteryChanges.length && { masteryChanges }) };
+  return { trophies, gold, ...(banked && { banked }), chest, ...(lessonChest && { lessonChest }), ...(masteryGold && { masteryGold }), ...(masteryChanges.length && { masteryChanges }) };
 }
 function refreshProgress(p: Profile) {
   const saved = readProfileUpdate(p);

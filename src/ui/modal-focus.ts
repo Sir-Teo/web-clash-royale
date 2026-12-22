@@ -16,12 +16,18 @@ function identity(element: HTMLElement | null) {
   return null;
 }
 
+/** Closed details keep a layout box in current browsers, but cannot take focus. */
+export function displayed(element: Element) {
+  return element.getClientRects().length > 0 &&
+    !element.closest("details:not([open]) > :not(summary)");
+}
+
 function available(element: HTMLElement | null): element is HTMLElement {
   return (
     !!element?.isConnected &&
     !element.closest("[inert]") &&
     !element.matches(":disabled") &&
-    element.getClientRects().length > 0
+    displayed(element)
   );
 }
 

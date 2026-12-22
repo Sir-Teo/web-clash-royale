@@ -85,6 +85,21 @@ it("charges the quoted level once, including wild cards and explicit gem shortfa
   for (const c of CARDS)
     expect(upgradeInfo(inventory(p), c.id).required, c.name).toBeGreaterThan(0);
 });
+it("reports milestone gold that a full wallet sends to the bank", () => {
+  const results = [goldCap, goldCap - 150, 0].map(gold => {
+    const p = loadProfile();
+    p.gold = gold;
+    p.trophies = p.best = 60;
+    inventory(p).bank = 0;
+    const b = new Battle({ ai: false, seed: 7 });
+    b.finish("blue", "Victory");
+    return { ...recordBattle(p, b), bank: inventory(p).bank };
+  });
+  expect(results[0]).toMatchObject({ gold: 0, banked: 400, bank: 400 });
+  expect(results[1]).toMatchObject({ gold: 150, banked: 250, bank: 250 });
+  expect(results[2]).toMatchObject({ gold: 400, bank: 0 });
+  expect(results[2]).not.toHaveProperty("banked");
+});
 it("keeps surplus gold in the bank and pays each ranked win mastery once", () => {
   const p = loadProfile();
   p.gold = goldCap;
