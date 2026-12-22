@@ -21,6 +21,13 @@ export class FramePacer {
   }
 }
 
+// Two device pixels per CSS pixel on a phone match the detail in its 1024px
+// sheets. Tablets already reach that detail at a lower ratio, so an area limit
+// spends their fill rate and memory no further.
+const DETAIL_RATIO = 2;
+const TOUCH_PIXELS = 2_200_000;
+const PATIENCE = 10;
+
 /** Presentation budgets; simulation and authored animation clocks stay independent. */
 export class RenderQuality {
   private highFrameRate: boolean;
@@ -30,14 +37,21 @@ export class RenderQuality {
     if (enabled === this.highFrameRate) return;
     this.highFrameRate = enabled;
     this.slow = this.fast = this.cooldown = 0;
+    this.ceiling = Infinity;
+    this.patience = PATIENCE;
   }
 
-  readonly maximumRatio: number;
+  private readonly densityLimit: number;
+  private areaLimit = Infinity;
+  get maximumRatio() { return Math.min(this.densityLimit, this.areaLimit); }
   readonly minimumRatio: number;
   readonly textureLimit: number;
   private slow = 0;
   private fast = 0;
   private cooldown = 0;
+  // The ratio that last proved too slow, and the good seconds before retrying it.
+  private ceiling = Infinity;
+  private patience = PATIENCE;
 
   constructor(
     readonly mobile: boolean,
@@ -46,9 +60,25 @@ export class RenderQuality {
     const ratio =
       Number.isFinite(deviceRatio) && deviceRatio > 0 ? deviceRatio : 1;
     this.highFrameRate = !mobile;
-    this.maximumRatio = Math.min(ratio, mobile ? 1 : 2);
-    this.minimumRatio = Math.min(this.maximumRatio, mobile ? 0.65 : 0.625);
+    this.densityLimit = Math.min(ratio, DETAIL_RATIO);
+    this.minimumRatio = Math.min(this.densityLimit, mobile ? 0.65 : 0.625);
     this.textureLimit = mobile ? 1024 : Infinity;
+  }
+
+  /** Returns the ratio to use for a canvas of this size in CSS pixels. */
+  resize(width: number, height: number, current: number) {
+    const full = current >= this.maximumRatio;
+    if (this.mobile)
+      this.areaLimit = Math.max(1, Math.sqrt(TOUCH_PIXELS / (width * height)));
+    return full ? this.maximumRatio : Math.min(current, this.maximumRatio);
+  }
+
+  private reduce(current: number, next: number) {
+    this.patience = current >= this.ceiling ? Math.min(80, this.patience * 2) : PATIENCE;
+    this.ceiling = current;
+    this.slow = this.fast = 0;
+    this.cooldown = 2;
+    return Math.max(this.minimumRatio, next);
   }
 
   sample(fps: number, active: boolean, current: number): number {
@@ -57,26 +87,32 @@ export class RenderQuality {
       return current;
     }
     // Recover quickly from an overloaded phone, including during a cooldown.
-    if (fps < this.targetFps * 0.55 && current > this.minimumRatio) {
-      this.slow = this.fast = 0;
-      this.cooldown = 2;
-      return this.minimumRatio;
-    }
+    // Halving the ratio removes three quarters of the pixels. A loading hitch
+    // then costs less sharpness than dropping straight to the minimum.
+    if (fps < this.targetFps * 0.55 && current > this.minimumRatio)
+      return this.reduce(current, current / 2);
     if (this.cooldown > 0) {
       this.cooldown--;
       return current;
     }
     this.slow = fps < this.targetFps * 0.85 ? this.slow + 1 : 0;
     this.fast = fps >= this.targetFps * 0.95 ? this.fast + 1 : 0;
-    if (this.slow >= 2 && current > this.minimumRatio) {
-      this.slow = this.fast = 0;
-      this.cooldown = 2;
-      return Math.max(this.minimumRatio, current - 0.25);
+    if (this.slow >= 2 && current > this.minimumRatio)
+      return this.reduce(current, current - (current > 1 ? 0.5 : 0.25));
+    if (current < this.maximumRatio) {
+      const next = Math.min(this.maximumRatio, current + 0.25);
+      // Climb quickly to where the device last kept up. Trying the ratio that
+      // failed takes longer after each failure, so the image does not pulse.
+      if (this.fast >= (next < this.ceiling ? 3 : this.patience)) {
+        this.slow = this.fast = 0;
+        this.cooldown = 1;
+        return next;
+      }
     }
-    if (this.fast >= 10 && current < this.maximumRatio) {
-      this.slow = this.fast = 0;
-      this.cooldown = 6;
-      return Math.min(this.maximumRatio, current + 0.125);
+    // Holding the ratio that failed shows that the slowdown was temporary.
+    if (current >= this.ceiling && this.fast >= 20) {
+      this.ceiling = Infinity;
+      this.patience = PATIENCE;
     }
     return current;
   }

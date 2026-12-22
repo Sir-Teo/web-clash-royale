@@ -36,7 +36,37 @@ That snapshot already belongs to the host page, so it needs no further copy.
   - **Stage 2** loads effects and the current [match artwork](#match-artwork-loading). Concurrent jobs are limited to four character families and three buildings on mobile or twelve families and six buildings on desktop. Overlapping requests for a family share a single job.
   - Fallback 3D models (`src/render/models.ts`) use vertex-color batching (`batchSceneryColors`), dropping early fallback draw calls from 101 to 11.
 - **Instanced batching & zero-stall WebGL lifecycle**: `SpriteBatcher`, `GroundBatcher`, `SparkParticles`, and `DestructionEffects` batch identical frames/markers/particles with dirty-span instance matrix uploads. `Arena.resize()` and `adaptResolution()` guard against redundant `WebGLRenderer.setSize` / `setPixelRatio` backbuffer reallocations, and `prewarmShaders()` warms unique core, uninstanced shadow/ring, and effect/particle shader programs via `compileAsync`.
-- The animated lobby targets 15 FPS and sleeps under reduced motion or a modal. Active solo games and replays adapt resolution to delivered frames. Coarse-pointer devices target 30 FPS with a maximum pixel ratio of 1 and combat sheets up to 1024 pixels. The desktop target is 60 FPS. Paused solo play and static replay scores sleep until a redraw is requested.
+- The animated lobby targets 15 FPS and sleeps under reduced motion or a modal. Coarse-pointer devices target 30 FPS with combat sheets up to 1024 pixels. The desktop target is 60 FPS. Paused solo play and static replay scores sleep until a redraw is requested.
+- [Adaptive resolution](#adaptive-resolution) follows delivered frames, and [motion between ticks](#motion-between-ticks) keeps troops and shots moving at the display rate.
+
+## Presentation quality
+
+### Adaptive resolution
+
+The [resolution controller](../src/render/quality.ts) starts every device at up to two device pixels per CSS pixel. Phones used to stop at one, which blurred the 1024-pixel sheets on a dense screen. A 2.2-megapixel budget limits tablets, which reach the detail of those sheets at a lower ratio.
+
+- Two slow seconds lower the ratio by 0.5 above a ratio of 1 and by 0.25 below it. A severe slowdown halves it. It no longer drops straight to the minimum, so one loading hitch costs less sharpness.
+- Three good seconds raise it by 0.25 until it reaches the ratio that last proved too slow. Retrying that ratio takes ten good seconds, and the wait doubles after each failure up to 80 seconds. This stops the image from pulsing between two levels.
+- A still lobby draws once, so it uses the full ratio even after a slow battle. The next battle resumes at the ratio the device sustained.
+
+### Motion between ticks
+
+The simulation advances 30 times a second and a friendly guest receives 15 updates. [Motion tracking](../src/render/motion.ts) draws moving bodies at their position now instead of at the latest tick. It never changes the simulation.
+
+- Shots continue with the simulation's own flight rule and stop at their target. A unit test compares the prediction with the next tick for every card.
+- Troops continue at the speed shared by their last two measurements. Knockback, warps and crowd jostling are not carried forward.
+- Friendly battles estimate the time since the latest snapshot from the promptest arrivals and look at most three ticks ahead.
+
+A model of the drawing code at 60 FPS gave these variations in on-screen speed for a body moving at constant speed. Zero is perfectly even.
+
+| Movement | Before | After |
+| --- | ---: | ---: |
+| Shots, solo | 100% | 0% |
+| Shots, friendly battle | 171% | 0% |
+| Troops, solo | 27% | 1% |
+| Troops, friendly battle | 47% | 1% |
+
+Troops also trail the simulation by 32 ms, down from 50 ms in solo play and 68 ms in a friendly battle. In one live practice battle on software rendering, the share of frames in which a flying shot stood still fell from 46% to 0%. These runs do not measure physical devices or Safari.
 
 ## Native SVG UI & bundle delivery
 

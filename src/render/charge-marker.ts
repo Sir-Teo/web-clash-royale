@@ -77,7 +77,12 @@ export class NativeChargeMarkers {
       lastY: NaN,
     });
   }
-  update(entities: readonly Entity[], time: number, width: number) {
+  update(
+    entities: readonly Entity[],
+    time: number,
+    width: number,
+    drawn: (id: number) => { x: number; z: number } | undefined = () => undefined,
+  ) {
     if (this.markers.size === 0) return;
     const { data, clip, life } = getChargeMarkerData();
     const actors = this.actorsById;
@@ -131,7 +136,10 @@ export class NativeChargeMarkers {
         marker.host.style.width = `${size}px`;
         marker.host.style.height = `${size / 3}px`;
       }
-      const point = this.project(actor.x, actor.y, 3.05);
+      const body = drawn(id);
+      const point = body
+        ? this.project(body.x + 9, body.z + 16, 3.05)
+        : this.project(actor.x, actor.y, 3.05);
       if (point.x !== marker.lastX) {
         marker.lastX = point.x;
         marker.host.style.left = `${point.x}px`;

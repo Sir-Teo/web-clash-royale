@@ -40,7 +40,13 @@ export class NativeInfernoBeams {
     }));
   }
 
-  update(frame: FrameEntities, camera: T.Camera, version?: number) {
+  update(
+    frame: FrameEntities,
+    camera: T.Camera,
+    version?: number,
+    /** Ground position of the drawn body, in world units. */
+    drawn: (id: number) => { x: number; z: number } | undefined = () => undefined,
+  ) {
     const stamp = ++this.frame;
     let active = 0;
     let invReady = false;
@@ -82,13 +88,18 @@ export class NativeInfernoBeams {
         tmpInvQuat.copy(camera.quaternion).invert();
         invReady = true;
       }
+      const from = drawn(entity.id), to = drawn(target.id);
       tmpSource.set(
-        entity.x - 9,
+        from?.x ?? entity.x - 9,
         entityProjectileStartHeight(entity) ??
           (tower ? infernoTower.projectileStartHeight : 2.3),
-        entity.y - 16,
+        from?.z ?? entity.y - 16,
       );
-      tmpDest.set(target.x - 9, projectileHitHeight(target, version), target.y - 16);
+      tmpDest.set(
+        to?.x ?? target.x - 9,
+        projectileHitHeight(target, version),
+        to?.z ?? target.y - 16,
+      );
       tmpProj.copy(tmpDest).sub(tmpSource).applyQuaternion(tmpInvQuat);
       const angle = Math.atan2(tmpProj.y, tmpProj.x);
       const bounds = (this.effects.asset!.data.clips[actor.beam.name] as unknown as { bounds: number[] }).bounds;

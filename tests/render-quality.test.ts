@@ -35,7 +35,7 @@ describe("phone rendering budgets", () => {
       phone.maximumRatio,
       phone.minimumRatio,
       phone.textureLimit,
-    ]).toEqual([30, 1, 0.65, 1024]);
+    ]).toEqual([30, 2, 0.65, 1024]);
     expect([
       desktop.targetFps,
       desktop.maximumRatio,
@@ -57,7 +57,26 @@ describe("phone rendering budgets", () => {
   });
   it("reacts to severe overload in the first active sample", () => {
     expect(new RenderQuality(true, 3).sample(10, true, 1)).toBe(0.65);
-    expect(new RenderQuality(false, 2).sample(20, true, 2)).toBe(0.625);
+    const desktop = new RenderQuality(false, 2);
+    expect(desktop.sample(20, true, 2)).toBe(1);
+    expect(desktop.sample(20, true, 1)).toBe(0.625);
+  });
+  it("spends the touch pixel budget on phones before tablets", () => {
+    const phone = new RenderQuality(true, 3), tablet = new RenderQuality(true, 2),
+      desktop = new RenderQuality(false, 2);
+    expect(phone.resize(390, 700, 2)).toBe(2);
+    expect(phone.resize(844, 390, 2)).toBe(2);
+    const ratio = tablet.resize(1024, 1366, 2);
+    expect(ratio).toBeGreaterThan(1.2);
+    expect(1024 * 1366 * ratio ** 2).toBeCloseTo(2_200_000);
+    expect(tablet.resize(3000, 3000, ratio)).toBe(1);
+    expect(desktop.resize(3000, 3000, 2)).toBe(2);
+  });
+  it("keeps a lowered ratio across a rotation and a full ratio at the new limit", () => {
+    const tablet = new RenderQuality(true, 2);
+    const wide = tablet.resize(1366, 1024, 2);
+    expect(tablet.resize(600, 600, wide)).toBe(2);
+    expect(tablet.resize(1366, 1024, 1.1)).toBe(1.1);
   });
   it("can lower a standard-density desktop below 0.75 under sustained load", () => {
     const quality = new RenderQuality(false, 1);
@@ -73,28 +92,51 @@ describe("phone rendering budgets", () => {
       () => (ratio = quality.sample(24, true, ratio)),
     );
     expect(samples).toEqual([1, 0.75, 0.75, 0.75, 0.75, 0.65]);
+    ratio = 2;
+    const dense = new RenderQuality(true, 3);
+    expect(Array.from({ length: 6 }, () => (ratio = dense.sample(24, true, ratio))))
+      .toEqual([2, 1.5, 1.5, 1.5, 1.5, 1]);
   });
   it("treats a stable 30 FPS phone as healthy", () => {
     const quality = new RenderQuality(true, 3);
-    let ratio = 1;
+    let ratio = 2;
     for (let i = 0; i < 60; i++) ratio = quality.sample(30, true, ratio);
-    expect(ratio).toBe(1);
+    expect(ratio).toBe(2);
   });
-  it("recovers gradually after sustained headroom and respects the maximum", () => {
+  it("returns to a sharp image within a minute of a single hitch", () => {
     const quality = new RenderQuality(true, 3);
-    let ratio = quality.sample(10, true, 1);
-    for (let i = 0; i < 11; i++) ratio = quality.sample(30, true, ratio);
-    expect(ratio).toBe(0.65);
-    ratio = quality.sample(30, true, ratio);
-    expect(ratio).toBeCloseTo(0.775);
-    for (let i = 0; i < 80; i++) ratio = quality.sample(30, true, ratio);
+    let ratio = quality.sample(10, true, 2);
     expect(ratio).toBe(1);
+    const seen = Array.from({ length: 30 }, () => (ratio = quality.sample(30, true, ratio)));
+    expect([...new Set(seen)]).toEqual([1, 1.25, 1.5, 1.75, 2]);
+    expect(quality.sample(30, true, 2)).toBe(2);
+  });
+  it("settles below a ratio the device cannot sustain", () => {
+    const quality = new RenderQuality(true, 3);
+    let ratio = 2, changes = 0, tooHigh = 0;
+    // This device holds 30 FPS up to a ratio of 1.5.
+    for (let i = 0; i < 600; i++) {
+      const next = quality.sample(ratio > 1.5 ? 22 : 30, true, ratio);
+      if (next !== ratio) changes++;
+      ratio = next;
+      if (i >= 300 && ratio > 1.5) tooHigh++;
+    }
+    expect(tooHigh).toBeLessThan(20);
+    expect(changes).toBeLessThan(40);
+  });
+  it("tries full resolution again once a slow stretch has passed", () => {
+    const quality = new RenderQuality(true, 3);
+    let ratio = 2;
+    for (let i = 0; i < 30; i++) ratio = quality.sample(15, true, ratio);
+    expect(ratio).toBe(0.65);
+    for (let i = 0; i < 90; i++) ratio = quality.sample(30, true, ratio);
+    expect(ratio).toBe(2);
   });
   it("permits emergency reduction even while recovering in a cooldown", () => {
     const quality = new RenderQuality(true, 3);
     let ratio = 0.75;
-    for (let i = 0; i < 10; i++) ratio = quality.sample(30, true, ratio);
-    expect(ratio).toBe(0.875);
+    for (let i = 0; i < 3; i++) ratio = quality.sample(30, true, ratio);
+    expect(ratio).toBe(1);
     expect(quality.sample(10, true, ratio)).toBe(0.65);
   });
   it("resets sample history while paused and ignores invalid FPS", () => {
@@ -201,5 +243,5 @@ it("changes the battle target while keeping texture budgets and resetting old pe
   q.setHighFrameRate(true);
   expect(q.sample(24, true, 0.75)).toBe(0.65);
   expect(q.textureLimit).toBe(1024);
-  expect(q.maximumRatio).toBe(1);
+  expect(q.maximumRatio).toBe(2);
 });

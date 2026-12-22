@@ -199,6 +199,7 @@ import {
   MAX_TICKS_PER_FRAME,
 } from "./render/frame-policy";
 import { FramePacer } from "./render/quality";
+import { SnapshotClock } from "./render/motion";
 import {
   completeRecordedReplay,
   replayComplete,
@@ -388,6 +389,8 @@ let soundPaused = false;
 let modalPausedBattle = false;
 let speed = 1;
 let accumulator = 0;
+// Time a friendly battle has run past its latest snapshot.
+const snapshotClock = new SnapshotClock();
 let discardedSimulationSeconds = 0;
 let frameTime = performance.now();
 let frameHandle: number | undefined;
@@ -5210,6 +5213,7 @@ network.onMessage = (message) => {
     else if (intro.clock.blocking) intro.clock.time = INTRO_ACTION_TIME;
     if (joining) {
       arena.setBattle(battle, "peer");
+      snapshotClock.reset();
       preloadBattleEffects();
       if (battle.tick > 0) {
         eventCursor = battle.events.at(-1)?.id ?? 0;
@@ -9542,6 +9546,18 @@ function frame(now: number) {
   }
   const idle = presentationPaused || !!battle.winner;
   const frozen = policy.frozen;
+  // Keep the still stadium tile idle between invalidations. The live preview
+  // and matches continue to animate, and opening either wakes the renderer.
+  const stillLobby =
+    screen === "lobby" && arenaPreview.getAttribute("aria-pressed") !== "true";
+  arena.setStill(stillLobby);
+  // Draw moving bodies where they are now instead of at their latest tick. A
+  // pause holds the same lead, and a seek clears the accumulator.
+  const lead = screen === "lobby" || battle.winner
+    ? 0
+    : multiplayer
+      ? snapshotClock.lead(battle.tick, presentationPaused || intro.clock.blocking ? 0 : elapsed)
+      : Math.min(accumulator, STEP);
   const frozenChanged =
     !renderedFrozen ||
     arena.repaintNeeded ||
@@ -9578,6 +9594,7 @@ function frame(now: number) {
           : presentationPaused
             ? 0
             : renderElapsed * speed,
+      lead,
     );
     renderedBattle = battle;
     renderedTick = battle.tick;
@@ -9677,10 +9694,6 @@ function frame(now: number) {
     fpsFrames = fps = 0;
     arena.adaptResolution(0, false);
   }
-  // Keep the still stadium tile idle between invalidations. The live preview
-  // and matches continue to animate, and opening either wakes the renderer.
-  const stillLobby =
-    screen === "lobby" && arenaPreview.getAttribute("aria-pressed") !== "true";
   if (
     (!frozen && !stillLobby) ||
     multiplayer ||

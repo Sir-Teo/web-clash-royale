@@ -1,6 +1,9 @@
 import * as T from "three";
 import type { Projectile } from "../game/engine";
 import type { EffectLibrary, EffectSprite } from "./effects";
+import { leadFlight } from "./motion";
+
+const point = { x: 0, y: 0 };
 
 /** Keep the archived digging trail attached to Miner's moving underground path. */
 export class NativeMinerTrails {
@@ -13,7 +16,7 @@ export class NativeMinerTrails {
     return [...this.trails.keys()];
   }
 
-  update(projectiles: readonly Projectile[], camera: T.Camera) {
+  update(projectiles: readonly Projectile[], camera: T.Camera, lead = 0) {
     if (projectiles.length === 0 && this.trails.size === 0) return;
     const active = this.activeIds;
     active.clear();
@@ -28,9 +31,10 @@ export class NativeMinerTrails {
         this.scene.add(sprite.mesh);
       }
       active.add(projectile.id);
-      sprite.mesh.position.set(projectile.flight.x - 9, 0.25, projectile.flight.y - 16);
+      leadFlight(projectile, lead, point);
+      sprite.mesh.position.set(point.x - 9, 0.25, point.y - 16);
       sprite.mesh.quaternion.copy(camera.quaternion);
-      this.effects.animate(sprite, projectile.elapsed ?? 0, true);
+      this.effects.animate(sprite, (projectile.elapsed ?? 0) + lead, true);
     }
     if (this.trails.size > active.size) {
       for (const [id, sprite] of this.trails)

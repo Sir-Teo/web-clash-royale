@@ -62,6 +62,7 @@ import { NativeContinuousEffects } from "./continuous-effects";
 import type { MovementBurst } from "./movement-effects";
 import { canJumpRiver } from "../game/river";
 import { RiverCrossing } from "./river-jump";
+import { startMotion, trackMotion, type Motion } from "./motion";
 import { NativeChargeMarkers } from "./charge-marker";
 import { NativeChargeFilter } from "./charge-filter";
 import { NativeDeployFilter } from "./deploy-filter";
@@ -92,6 +93,7 @@ const noopUpdateMatrixWorld = () => {};
 
 interface Visual {
   crossing?: RiverCrossing;
+  motion?: Motion;
   object: T.Group;
   model?: Model;
   sprite?: AnimatedSprite;
@@ -209,6 +211,10 @@ export class Arena {
     ((id >>> 0) < 8192 && (id | 0) === id
       ? this.unitArr[id]
       : this.units.get(id))?.sprite;
+  private readonly drawnPosition = (id: number) =>
+    ((id >>> 0) < 8192 && (id | 0) === id
+      ? this.unitArr[id]
+      : this.units.get(id))?.object.position;
   private readonly getColdStructureParts = (id: number) =>
     this.coldStructureParts(id);
   private shake = new NativeScreenShake();
@@ -290,6 +296,8 @@ export class Arena {
   private height = 1;
   private resized = false;
   private pendingBufferRatio?: number;
+  private still = false;
+  private battleRatio?: number;
   private warmedCoreShaders = false;
   private warmedEffectShaders = false;
   private labels: HTMLDivElement;
@@ -1728,7 +1736,7 @@ export class Arena {
     this.placementFeedback.style.setProperty("--placement-height", `${height}px`);
     // Resizing clears WebGL immediately. Keep the previous frame visible
     // until the next draw, even when a paused replay is asleep.
-    this.pendingBufferRatio ??= this.renderer.getPixelRatio();
+    this.pendingBufferRatio = this.quality.resize(width, height, this.bufferRatio);
     const ratio = width / height;
     const h = Math.max(34, 24 / ratio),
       w = h * ratio;
@@ -1742,8 +1750,23 @@ export class Arena {
     this.pixelsToWorld = (this.camera.right - this.camera.left) / this.width;
     this.requestFrame();
   }
+  private get bufferRatio() {
+    return this.pendingBufferRatio ?? this.renderer.getPixelRatio();
+  }
+  /** A still lobby draws once, so a ratio lowered to keep a battle smooth would
+   * only blur it. The next battle resumes at the ratio the device sustained. */
+  setStill(still: boolean) {
+    if (still === this.still) return;
+    this.still = still;
+    const current = this.bufferRatio, full = this.quality.maximumRatio;
+    if (still) this.battleRatio = current < full ? current : undefined;
+    const target = still ? full : Math.min(this.battleRatio ?? full, full);
+    if (target === current) return;
+    this.pendingBufferRatio = target;
+    this.requestFrame();
+  }
   adaptResolution(fps: number, active: boolean) {
-    const current = this.renderer.getPixelRatio();
+    const current = this.bufferRatio;
     const target = this.quality.sample(fps, active, current);
     if (target !== current) {
       if (
@@ -1896,7 +1919,9 @@ export class Arena {
       this.placementFeedback.style.setProperty("--placement-y", `${y}px`);
     }
   }
-  render(dt: number, time: number, effectDelta = dt) {
+  /** The simulation advances 30 times a second. `lead` is the time since its
+   * latest tick, so moving bodies and shots continue at the display rate. */
+  render(dt: number, time: number, effectDelta = dt, lead = 0) {
     if (this.destroyed || this.contextLost) return;
     // Consume before drawing so callbacks can request a subsequent frame.
     this.frameRequested = false;
@@ -2298,7 +2323,7 @@ export class Arena {
         e.team,
         landing.age,
       );
-      this.updateUnit(v, e, aim, dt, dampAlpha, time);
+      this.updateUnit(v, e, aim, dt, dampAlpha, time, lead);
       if (e.card === "mighty-miner") {
         // The sprite and shadow batchers draw independently of the parent.
         v.object.visible = !e.tunneling;
@@ -2330,8 +2355,8 @@ export class Arena {
       }
     }
     if (frame.infernos.length || this.infernoBeams.hasActive)
-      this.infernoBeams.update(frame, this.camera, b.rulesVersion);
-    this.minerTrails.update(b.projectiles, this.camera);
+      this.infernoBeams.update(frame, this.camera, b.rulesVersion, this.drawnPosition);
+    this.minerTrails.update(b.projectiles, this.camera, lead);
     const liveShots = this.liveShots;
     liveShots.clear();
     const projectiles = b.projectiles;
@@ -2353,7 +2378,7 @@ export class Arena {
             0,
             b.seed ^ p.id,
             p.team,
-            p.elapsed ?? 0,
+            (p.elapsed ?? 0) + lead,
           );
           this.trailCycles.set(p.id, 0);
         }
@@ -2368,7 +2393,7 @@ export class Arena {
       }
       const candidate = frame.get(p.target);
       const target = candidate && candidate.hp > 0 ? candidate : undefined;
-      updateProjectile(shot, p, this.effects, this.camera, target);
+      updateProjectile(shot, p, this.effects, this.camera, target, lead);
       if (p.style === "rocket" && p.speed && this.effects.asset) {
         const age = p.elapsed ?? 0;
         const cycle = Math.floor((age + 1e-8) / 0.8);
@@ -2382,7 +2407,7 @@ export class Arena {
             i * 0.8,
             b.seed ^ p.id ^ Math.imul(i, 0x9e3779b9),
             p.team,
-            age,
+            age + lead,
           );
         this.trailCycles.set(p.id, cycle);
       }
@@ -2398,7 +2423,7 @@ export class Arena {
             i * 0.8,
             b.seed ^ p.id ^ Math.imul(i, 0x9e3779b9),
             p.team,
-            age,
+            age + lead,
           );
         this.trailCycles.set(p.id, cycle);
       }
@@ -2414,7 +2439,7 @@ export class Arena {
             i * 0.36,
             b.seed ^ p.id ^ Math.imul(i, 0x9e3779b9),
             p.team,
-            age,
+            age + lead,
           );
         this.trailCycles.set(p.id, cycle);
       }
@@ -2424,7 +2449,7 @@ export class Arena {
           "trail:executioner",
           (seconds) => executionerFlightPoint(p, seconds),
           executionerFlightSeconds(p),
-          0, b.seed ^ p.id, p.team, p.elapsed ?? 0,
+          0, b.seed ^ p.id, p.team, (p.elapsed ?? 0) + lead,
         );
         this.trailCycles.set(p.id, 0);
       }
@@ -2433,7 +2458,7 @@ export class Arena {
         this.destruction.burstAlong(
           "trail:sparky",
           (seconds) => curvedFlightPoint(p, seconds),
-          p.duration, 0, b.seed ^ p.id, p.team, p.elapsed ?? 0,
+          p.duration, 0, b.seed ^ p.id, p.team, (p.elapsed ?? 0) + lead,
         );
         this.trailCycles.set(p.id, 0);
       }
@@ -2449,7 +2474,7 @@ export class Arena {
             0,
             b.seed ^ p.id,
             p.team,
-            p.elapsed ?? 0,
+            (p.elapsed ?? 0) + lead,
           );
           this.trailCycles.set(p.id, 0);
         }
@@ -2467,7 +2492,7 @@ export class Arena {
             0,
             b.seed ^ p.id,
             p.team,
-            p.elapsed ?? 0,
+            (p.elapsed ?? 0) + lead,
           );
           this.trailCycles.set(p.id, 0);
         }
@@ -2477,7 +2502,7 @@ export class Arena {
         this.destruction.burstAlong(
           p.style === "lava-hound" ? "trail:lava-hound" : "trail:lava-pup",
           (seconds) => curvedFlightPoint(p, seconds),
-          p.duration, 0, b.seed ^ p.id, p.team, p.elapsed ?? 0,
+          p.duration, 0, b.seed ^ p.id, p.team, (p.elapsed ?? 0) + lead,
         );
         this.trailCycles.set(p.id, 0);
       }
@@ -2491,7 +2516,7 @@ export class Arena {
             0,
             b.seed ^ p.id,
             p.team,
-            p.elapsed ?? 0,
+            (p.elapsed ?? 0) + lead,
           );
           this.trailCycles.set(p.id, 0);
         }
@@ -2957,7 +2982,7 @@ export class Arena {
         );
       }
     }
-    this.chargeMarkers.update(entities, this.destruction.time, this.width);
+    this.chargeMarkers.update(entities, this.destruction.time, this.width, this.drawnPosition);
     if ((entityFlags & 2) !== 0 || this.deployFilter.hasActive)
       this.deployFilter.update(entities, this.getUnitSprite);
     if ((entityFlags & 4) !== 0 || this.batWiggle.hasActive)
@@ -3073,14 +3098,21 @@ export class Arena {
     dt: number,
     dampAlpha: number,
     time: number,
+    lead: number,
   ) {
     const o = v.object;
     const y = entityVisualHeight(e, this.battle?.rulesVersion) + (e.hurlHeight ?? 0);
-    const jump = v.crossing?.height ?? 0;
     const oldX = o.position.x,
       oldZ = o.position.z;
-    const tx = e.x - 9;
-    const tz = e.y - 16;
+    let tx = e.x - 9;
+    let tz = e.y - 16;
+    const motion = e.kind === "tower" ? undefined
+      : (v.motion ??= startMotion(this.battle!.tick, e.x, e.y));
+    if (motion) {
+      trackMotion(motion, this.battle!.tick, e.x, e.y);
+      tx += motion.vx * lead;
+      tz += motion.vy * lead;
+    }
     let ox: number, oz: number;
     if (e.age < 0.1 || e.kind === "tower") {
       ox = tx;
@@ -3096,14 +3128,18 @@ export class Arena {
     o.position.z = oz;
     const dx = ox - oldX,
       dz = oz - oldZ;
-    const moving = (dx < 0 ? -dx : dx) + (dz < 0 ? -dz : dz) > 0.002;
+    const moving = (dx < 0 ? -dx : dx) + (dz < 0 ? -dz : dz) > 0.002 &&
+      // Settling back after a sudden stop is not a step in the other direction.
+      !(motion && !motion.rawX && !motion.rawY &&
+        dx * motion.headingX + dz * motion.headingY < 0);
+    const jump = v.crossing?.heightAt(ox + 9, oz + 16) ?? 0;
     const animationTime = e.animationTime ?? time;
     const oy =
       y +
       (e.air
-        ? Math.sin(animationTime * 4 + e.id) * 0.12
+        ? Math.sin((animationTime + lead) * 4 + e.id) * 0.12
         : moving && e.kind === "troop"
-          ? Math.abs(Math.sin(animationTime * 9 + e.id)) * 0.05
+          ? Math.abs(Math.sin((animationTime + lead) * 9 + e.id)) * 0.05
           : 0);
     o.position.y = v.model ? oy + jump : oy;
     if ((v.shadow || v.ring) && (v.groundX !== ox || v.groundZ !== oz)) {

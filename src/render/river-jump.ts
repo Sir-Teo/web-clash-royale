@@ -9,7 +9,9 @@ const HEIGHT = riverJump.height * 0.55;
 
 /** Owned by a rider's visual. A new match or seek drops the previous sample. */
 export class RiverCrossing {
+  /** Height at the simulated position. */
   height = 0;
+  private airborne = false;
   private x = 0;
   private y = 0;
   private time = -Infinity;
@@ -21,12 +23,17 @@ export class RiverCrossing {
     this.modern = version >= RIVER_JUMP_RULES;
   }
 
-  advance(e: Entity, seed: number, now: number) {
-    const { x, y } = e;
-    const alive = e.hp > 0 && e.deploy <= 0;
-    this.height = alive && y > NORTH_BANK && y < SOUTH_BANK &&
+  /** Follow the drawn rider, which moves between simulation ticks. */
+  heightAt(x: number, y: number) {
+    return this.airborne && y > NORTH_BANK && y < SOUTH_BANK &&
       (!this.modern || !onBridge(x))
       ? HEIGHT * Math.sin(Math.PI * (y - NORTH_BANK) / WIDTH) : 0;
+  }
+
+  advance(e: Entity, seed: number, now: number) {
+    const { x, y } = e;
+    const alive = this.airborne = e.hp > 0 && e.deploy <= 0;
+    this.height = this.heightAt(x, y);
     const fromX = this.x, fromY = this.y;
     const elapsed = now - this.time;
     const moved = e.move > this.moved;

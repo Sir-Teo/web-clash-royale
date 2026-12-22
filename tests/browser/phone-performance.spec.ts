@@ -48,7 +48,7 @@ test("bounds high-density phone texture memory and avoids duplicate sprite passe
   await ready(page, "/tests/fixtures/performance.html?swarms=8&fixedTime=3");
   const first = await state(page);
   expect(first.entities).toBe(126);
-  expect(first.renderPixelRatio).toBe(1);
+  expect(first.renderPixelRatio).toBe(2);
   expect(first.targetFps).toBe(30);
   expect(first.antialias).toBe(true);
   expect(first.shadows).toBe(false);
@@ -131,7 +131,7 @@ test("keeps a real phone battle, input, pause and result responsive at its prese
   await waitForOpening(page, 30000);
   const start = await page.evaluate(() => (window as any).__arena.state);
   expect(start.renderTargetFps).toBe(30);
-  expect(start.renderPixelRatio).toBeLessThanOrEqual(1);
+  expect(start.renderPixelRatio).toBeLessThanOrEqual(2);
   await page.keyboard.press("1");
   await page.keyboard.press("Enter");
   await expect

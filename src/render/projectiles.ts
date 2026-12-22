@@ -6,6 +6,7 @@ import { sphere } from "./models";
 import { EffectLibrary } from "./effects";
 import type { EffectSprite } from "./effects";
 import { arrowOffsets } from "./arrow-volley";
+import { leadFlight } from "./motion";
 
 export interface ProjectileVisual {
   object: T.Group;
@@ -15,6 +16,7 @@ export interface ProjectileVisual {
   groundDrop: boolean;
 }
 const tmpTangent = new T.Vector3();
+const tmpFlight = { x: 0, y: 0 };
 const tmpInvQuat = new T.Quaternion();
 let cachedCamQx = NaN;
 let cachedCamQy = NaN;
@@ -187,15 +189,20 @@ export function updateProjectile(
   library: EffectLibrary,
   camera: T.Camera,
   target?: Entity,
+  lead = 0,
 ) {
   v.object.visible =
     !(p.delay && p.delay > 1e-8) && p.style !== "zap" && p.style !== "tesla";
-  const progress = T.MathUtils.clamp(1 - p.remaining / p.duration, 0, 1);
+  // A Cadet falls on its own curve. Other shots continue between ticks.
+  if (p.dropHeight !== undefined || !v.object.visible) lead = 0;
+  const progress = T.MathUtils.clamp(1 - (p.remaining - lead) / p.duration, 0, 1);
+  const elapsed = p.elapsed === undefined ? undefined : p.elapsed + lead;
   // Version-1 replays do not have a flight point; preserve their visual path.
   const tx = p.flight ? p.tx : (target?.x ?? p.tx),
     ty = p.flight ? p.ty : (target?.y ?? p.ty);
-  const x = (p.flight?.x ?? T.MathUtils.lerp(p.x, tx, progress)) - 9;
-  const z = (p.flight?.y ?? T.MathUtils.lerp(p.y, ty, progress)) - 16;
+  const flight = p.flight && leadFlight(p, lead, tmpFlight);
+  const x = (flight?.x ?? T.MathUtils.lerp(p.x, tx, progress)) - 9;
+  const z = (flight?.y ?? T.MathUtils.lerp(p.y, ty, progress)) - 16;
   const cq = camera.quaternion;
   if (v.groundDrop) {
     // The clip includes the fall. Draw the billboard one tile toward the
@@ -204,7 +211,7 @@ export function updateProjectile(
     const sprite = v.sprites[0];
     sprite.mesh.quaternion.copy(cq);
     sprite.mesh.position.set(0, 0, 1).applyQuaternion(cq);
-    library.animate(sprite, p.elapsed ?? progress * p.duration);
+    library.animate(sprite, elapsed ?? progress * p.duration);
     return;
   }
   const fromHeight = p.fromHeight ?? 1,
@@ -244,7 +251,7 @@ export function updateProjectile(
     const directional = p.style === "heal";
     const index = directional
       ? Math.round(((angle / (2 * Math.PI) + 1) % 1) * frames.length) % frames.length
-      : Math.floor((p.elapsed ?? progress * p.duration) * fps) % frames.length;
+      : Math.floor((elapsed ?? progress * p.duration) * fps) % frames.length;
     const frame = frames[index];
     if (frame !== sprite.lastFrame) {
       sprite.mesh.geometry = spriteGeometry(sprite.asset, frame);
@@ -275,7 +282,7 @@ export function updateProjectile(
     } else if (p.style === "firecracker") {
       sprite.mesh.rotateZ(angle);
     } else if (p.style === "ram-rider") {
-      sprite.mesh.rotateZ(angle + (p.elapsed ?? progress * p.duration) * 6 * Math.PI);
+      sprite.mesh.rotateZ(angle + (elapsed ?? progress * p.duration) * 6 * Math.PI);
     } else if (p.style === "goblin-machine") {
       sprite.mesh.rotateZ(angle - Math.PI / 2);
     } else if (p.style === "minion-giant") {
@@ -301,31 +308,31 @@ export function updateProjectile(
       sprite.mesh.rotateZ(angle - Math.PI / 2);
       sprite.mesh.scale.setScalar(1.25);
     } else if (p.style === "giant-snowball") {
-      library.animate(sprite,p.elapsed ?? progress*p.duration,true);
+      library.animate(sprite,elapsed ?? progress*p.duration,true);
       sprite.mesh.rotateZ(angle-Math.PI/2);
     } else if (name === "spell_goblin_barrel_projectile") {
-      library.animate(sprite, p.elapsed ?? progress * p.duration, true);
+      library.animate(sprite, elapsed ?? progress * p.duration, true);
       sprite.mesh.rotateZ(angle - Math.PI / 2);
       sprite.mesh.scale.setScalar(1.35);
     } else if (name.startsWith("log_roll_projectile")) {
-      library.animate(sprite, p.elapsed ?? 0, true);
+      library.animate(sprite, elapsed ?? 0, true);
       sprite.mesh.rotateZ(Math.PI / 2);
       sprite.mesh.scale.setScalar(1.4);
     } else if (name === "bowler_projectile") {
-      library.animate(sprite, p.elapsed ?? 0, true);
+      library.animate(sprite, elapsed ?? 0, true);
       sprite.mesh.scale.setScalar(1.3);
     } else if (name === "catapult_projectile1") {
-      library.animate(sprite, p.elapsed ?? 0, true);
+      library.animate(sprite, elapsed ?? 0, true);
       sprite.mesh.scale.setScalar(1.1);
     } else if (name === "executioner_projectile") {
-      library.animate(sprite, p.elapsed ?? 0, true);
+      library.animate(sprite, elapsed ?? 0, true);
       sprite.mesh.scale.setScalar(1.1);
     } else if (name === "zapMachine_projectile") {
-      library.animate(sprite, p.elapsed ?? 0, true);
+      library.animate(sprite, elapsed ?? 0, true);
       sprite.mesh.rotateZ(angle);
       sprite.mesh.scale.setScalar(1.1);
     } else if (name === "fireball_small" || name === "Tower_projectile1") {
-      library.animate(sprite, p.elapsed ?? progress * p.duration, true);
+      library.animate(sprite, elapsed ?? progress * p.duration, true);
       sprite.mesh.rotateZ(angle);
       sprite.mesh.scale.setScalar(0.45);
     } else if (
@@ -333,11 +340,11 @@ export function updateProjectile(
       name === "projectile_icespirit" ||
       name === "projectile_firespirit"
     ) {
-      library.animate(sprite, p.elapsed ?? progress * p.duration, true);
+      library.animate(sprite, elapsed ?? progress * p.duration, true);
       sprite.mesh.rotateZ(angle);
       sprite.mesh.scale.setScalar(0.65);
     } else if (name === "projectile_princess") {
-      library.animate(sprite, p.elapsed ?? progress * p.duration, true);
+      library.animate(sprite, elapsed ?? progress * p.duration, true);
       sprite.mesh.rotateZ(angle);
       sprite.mesh.scale.setScalar(0.8);
     } else if (name === "projectile_bomb") {
@@ -348,8 +355,8 @@ export function updateProjectile(
       );
       sprite.mesh.scale.setScalar(p.style === "balloon" ? 0.85 : 0.6);
     } else if (name === "particle_coal1") {
-      library.animate(sprite, p.elapsed ?? progress * p.duration, true);
+      library.animate(sprite, elapsed ?? progress * p.duration, true);
       sprite.mesh.scale.setScalar(p.style === "lava-hound" ? 0.7 : 0.45);
-    } else library.animate(sprite, p.elapsed ?? progress * p.duration, true);
+    } else library.animate(sprite, elapsed ?? progress * p.duration, true);
   }
 }
