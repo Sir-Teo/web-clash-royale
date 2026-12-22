@@ -165,11 +165,12 @@ test("an invalid invite preserves the focused text and selection", async ({
 test("Tab passes closed sections in both directions", async ({ page }) => {
   await activate(page.locator("#arena-settings"));
   const summary = page.locator(".modal summary").first();
-  const next = page.locator("#settings-help");
   await expect(summary.locator("..")).not.toHaveAttribute("open");
   await summary.focus();
   await page.keyboard.press("Tab");
-  await expect(next).toBeFocused();
+  // Production builds add the offline controls here.
+  await expect(page.locator(".modal button:focus")).toBeVisible();
+  await expect(page.locator(".modal details :focus")).toHaveCount(0);
   await page.keyboard.press("Shift+Tab");
   await expect(summary).toBeFocused();
   // An open section still offers its controls.
