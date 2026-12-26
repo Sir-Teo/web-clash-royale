@@ -26,7 +26,7 @@ import {
   road,
   trophyCap,
 } from "./game/progression";
-import { abilities, abilityCharges, isChampion, type Champion } from "./game/champions";
+import { abilities, abilityCharges, exceedsChampionLimit, isChampion, type Champion } from "./game/champions";
 import { mirrorBoost } from "./game/mirror";
 import { deckAverageCostLabel } from "./ui/deck-average-cost";
 import "./ui/deck-elixir-curve.css";
@@ -2828,15 +2828,25 @@ function syncIdleProfile() {
     revealLobbyDeckControl(replacement);
   }
 }
+const practiceDeckNote = "Ranked decks allow up to two Champions. This deck plays in practice without trophies or rewards.";
+function rankedSolo() {
+  return mode !== "training" && !exceedsChampionLimit(profile.deck);
+}
+
 function soloEvolution(id?: Evolution) {
-  if (!id || mode === "training") return id;
+  if (!id || !rankedSolo()) return id;
   return (profile.inventory?.shards[id] ?? 0) >= 6 ? id : undefined;
 }
 
 function refreshBattleFormNote() {
   const note = $("#battle-form-note");
   const id = profile.evolution;
-  if (id && profile.deck.includes(id) && !soloEvolution(id)) {
+  if (mode !== "training" && exceedsChampionLimit(profile.deck)) {
+    setText(note, "Practice · No trophies");
+    note.hidden = false;
+    battleButtonEl.title = practiceDeckNote;
+    battleButtonEl.setAttribute("aria-describedby", note.id);
+  } else if (id && profile.deck.includes(id) && !soloEvolution(id)) {
     const shards = profile.inventory?.shards[id] ?? 0;
     setText(note, `Evo locked · ${shards}/6`);
     note.hidden = false;
@@ -2891,11 +2901,12 @@ function refreshDeck() {
   });
   setText(tabs.querySelector("span")!, deckName);
   const preview = $("#deck-preview");
-  const deckKey = [profile.hero, profile.evolution, ...profile.deck, ...profile.deck.map(rankedLevel)].join(",");
+  const level = rankedSolo() ? rankedLevel : () => undefined;
+  const deckKey = [profile.hero, profile.evolution, ...profile.deck, ...profile.deck.map(level)].join(",");
   if (preview.dataset.deckCards !== deckKey) {
     preview.dataset.deckCards = deckKey;
     preview.innerHTML = profile.deck
-      .map((id) => cardHTML(id, `data-card-info="${id}"`, "", CURRENT_RULES, equippedForm(profile,id), rankedLevel(id)))
+      .map((id) => cardHTML(id, `data-card-info="${id}"`, "", CURRENT_RULES, equippedForm(profile,id), level(id)))
       .join("");
     preview
       .querySelectorAll<HTMLButtonElement>("[data-card-info]")
@@ -2906,7 +2917,7 @@ function refreshDeck() {
             allowUpgrade: true,
             allowPracticeTrial: isHero(e.dataset.cardInfo) || isEvolution(e.dataset.cardInfo),
             form: equippedForm(profile,e.dataset.cardInfo as CardId),
-            level: rankedLevel(e.dataset.cardInfo as CardId),
+            level: level(e.dataset.cardInfo as CardId),
           });
       });
     nativeCards.hydrate(preview);
@@ -3068,7 +3079,7 @@ function refreshLobbyBattle(force = false) {
   const collectorSkin = profile.inventory?.equipped?.skin ? true : undefined;
   const towerTroop = profile.towerTroop ?? "princess";
   const opponentTower = profile.inventory?.opponentTower ?? "princess";
-  const ranked = profile.useLevels && mode !== "training";
+  const ranked = profile.useLevels && rankedSolo();
   const levels = ranked ? deckLevels(profile.deck, profile.inventory?.levels ?? {}) : undefined;
   const towerLevel = ranked ? towerUpgradeInfo(profile.inventory ?? emptyInventory(), towerTroop).level : undefined;
   const key = [battlefield, collectorSkin, towerTroop, opponentTower, towerLevel,
@@ -3207,6 +3218,12 @@ function startBattle(
   networkReplay = undefined;
   replayTimeline = null;
   closeModal();
+  if (!online && !practice && !lesson && mode !== "training" && exceedsChampionLimit(profile.deck)) {
+    // Retain the chosen pace and opponent draw, and use ordinary practice
+    // controls, tournament levels and reward handling.
+    openingSeed ??= Math.floor(Math.random() * 2147483646) + 1;
+    practice = { ...soloOpponent(openingSeed, mode, previousSoloOpponent(profile.history)), mode };
+  }
   practiceMatch =
     !online && practice
       ? {
@@ -5410,8 +5427,7 @@ function showModes() {
   for (const { id } of choices)
     $(`[data-mode="${id}"]`).onclick = () => {
       mode = id;
-      refreshBattleFormNote();
-      if (arenaPreview.getAttribute("aria-pressed") === "true") refreshLobbyBattle();
+      refreshDeck();
       $("#mode-name").textContent = modeNames[mode];
       $(".mode-select .mode-art").outerHTML = modeIcon(id);
       closeModal();
@@ -6714,7 +6730,7 @@ function renderDeckBuilder(opener?: HTMLElement) {
       </div>
       ${deckElixirCurveHTML(profile.deck)}
     </div>
-    <div class="builder-tools"><div class="builder-notice"><p class="${deckEditNotice ? "" : "sr-only"}" id="deck-edit-status" role="status" aria-live="polite">${esc(deckEditNotice || "Undo and redo deck edits made during this visit.")}</p><small class="sr-only">Undo: Ctrl/Cmd + Z · Redo: Ctrl/Cmd + Shift + Z</small></div>
+    <div class="builder-tools"><div class="builder-notice">${exceedsChampionLimit(profile.deck) ? `<p class="deck-practice-note">${practiceDeckNote}</p>` : ""}<p class="${deckEditNotice ? "" : "sr-only"}" id="deck-edit-status" role="status" aria-live="polite">${esc(deckEditNotice || "Undo and redo deck edits made during this visit.")}</p><small class="sr-only">Undo: Ctrl/Cmd + Z · Redo: Ctrl/Cmd + Shift + Z</small></div>
     <div class="builder-history" role="group" aria-label="Deck edit history"><div class="builder-history-actions"><button class="secondary-button" id="deck-undo" aria-describedby="deck-edit-status" aria-keyshortcuts="Control+z Meta+z" title="${esc(deckEdits.undoLabel ? `Undo: ${deckEdits.undoLabel}` : "No deck edit to undo")}" ${deckEdits.undoLabel ? "" : "disabled"}>Undo</button><button class="secondary-button" id="deck-redo" aria-describedby="deck-edit-status" aria-keyshortcuts="Control+Shift+z Meta+Shift+z Control+y" title="${esc(deckEdits.redoLabel ? `Redo: ${deckEdits.redoLabel}` : "No deck edit to redo")}" ${deckEdits.redoLabel ? "" : "disabled"}>Redo</button></div></div>
     <div class="builder-sharing"><button class="secondary-button" id="copy-saved-deck" aria-haspopup="dialog">Copy deck</button><button class="secondary-button" id="deck-codes" aria-describedby="sharing-help">Deck codes</button><p id="sharing-help" class="sr-only">Copy your deck or preview a shared code.</p></div>
     </div>`;
@@ -7136,6 +7152,7 @@ function showDeckCodes(back: () => void, state: Partial<DeckCodeView> = {}) {
       <textarea class="name-input deck-code-text" id="shared-deck-code" rows="3" maxlength="${MAX_DECK_CODE_BYTES}" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Paste a deck code or link">${esc(view.code)}</textarea>
       <button class="secondary-button" type="submit">Preview deck</button><p id="deck-code-error" class="deck-code-error" role="alert" hidden></p></form>
       ${view.preview ? `<section id="shared-deck-preview" class="match-deck-panel"><div class="match-deck-heading"><h3>Shared deck</h3><span><i class="tiny-drop"></i> ${deckAverageCostLabel(view.preview)} average</span></div>${deckCompositionHTML(view.preview)}
+      ${exceedsChampionLimit(view.preview) ? `<p class="deck-practice-note">${practiceDeckNote}</p>` : ""}
       <div class="match-deck-grid">${view.preview.map((id) => cardHTML(id, `data-code-card="${id}"`)).join("")}</div>
       <div class="deck-adoption"><div class="match-copy-target"><label for="code-deck-slot">Destination battle deck</label><div class="match-deck-choice"><select id="code-deck-slot" aria-describedby="code-deck-note">${profile.decks.map((_, slot) => `<option value="${slot}" ${slot === view.slot ? "selected" : ""}>Battle deck ${slot + 1}${slot === profile.activeDeck ? " (active)" : ""}</option>`).join("")}</select>${icon("chevron-down")}</div><p id="code-deck-note">Replaces battle deck ${view.slot + 1} and selects it.</p></div>
       <button class="primary-button" id="use-code-deck">Use this deck</button></div>

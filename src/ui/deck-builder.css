@@ -72,6 +72,7 @@
 }
 .builder-tools .builder-history, .builder-tools .builder-sharing { margin: 0; }
 .builder-notice { grid-column: 1 / -1; font-size: 12px; line-height: 1.4; }
+.builder-notice .deck-practice-note, .deck-codes .deck-practice-note { color: #ffdc89; margin: 4px 0; }
 .builder-notice:has(> .sr-only:first-child) { position: absolute; }
 .builder-tools .builder-history-actions { width: 100%; gap: 6px; }
 .builder-tools button.secondary-button {

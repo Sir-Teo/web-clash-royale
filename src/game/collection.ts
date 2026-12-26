@@ -61,6 +61,7 @@ export function emptyInventory(): Inventory {
 }
 const amount = (n: unknown): n is number =>
   typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+const shopSlot = (n: unknown): n is number => amount(n) && n <= 6;
 function counts(value: unknown, valid: (key: string, n: number) => boolean) {
   return (
     !!value &&
@@ -101,7 +102,7 @@ export function validInventory(value: unknown): value is Inventory {
       (!!bag.shop &&
         amount(bag.shop.day) &&
         Array.isArray(bag.shop.slots) &&
-        bag.shop.slots.every((i) => amount(i) && i <= 6) &&
+        bag.shop.slots.every(shopSlot) &&
         new Set(bag.shop.slots).size === bag.shop.slots.length)) &&
     (bag.collectionClaimed === undefined ||
       (amount(bag.collectionClaimed) &&
@@ -184,10 +185,26 @@ export function recoverInventory(value: unknown): Inventory | undefined {
   ] satisfies (keyof Inventory)[]) {
     const item = saved[field];
     if (item === undefined || set(field, item)) continue;
+    if (field === "shop") {
+      // A new or repeated slot must not put today's purchases back on sale.
+      const shop = item as Inventory["shop"];
+      if (shop && amount(shop.day) && Array.isArray(shop.slots))
+        set(field, { day: shop.day, slots: [...new Set(shop.slots.filter(shopSlot))] });
+      continue;
+    }
+    if (field === "lessonChests" && Array.isArray(item)) {
+      // The index identifies the lesson. Never shift a reward across a bad entry.
+      const chests: number[] = [];
+      for (const at of item) {
+        if (!amount(at) || chests.length === lessons.length) break;
+        chests.push(at);
+      }
+      if (chests.length) set(field, chests);
+      continue;
+    }
     if (Array.isArray(item)) {
       if (field === "claimed") for (const at of item) set(field, [...bag.claimed, at]);
     } else if (item && typeof item === "object") {
-      if (field === "shop") continue;
       for (const [key, entry] of Object.entries(item)) {
         const fits = (next: unknown) => set(field, { ...(bag[field] as object | undefined), [key]: next });
         if (!fits(entry)) keep(entry, fits);

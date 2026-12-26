@@ -11,4 +11,9 @@ export const drillStats = {
 export type Champion = keyof typeof abilities;
 export const isChampion = (id: CardId | "tower"): id is Champion =>
   Object.hasOwn(abilities, id);
+// Saved decks, replays and friendly battles can use any eight distinct cards.
+export const MAX_RANKED_CHAMPIONS = 2;
+export const exceedsChampionLimit = (deck: readonly CardId[]) =>
+  deck.filter(isChampion).length > MAX_RANKED_CHAMPIONS;
+
 export const abilityCharges = (id: Champion) => settings.casts[id].charges;

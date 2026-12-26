@@ -70,6 +70,7 @@ import {
   PROJECTILE_HEIGHT_RULES,
   CURRENT_RULES,
   RIDER_AND_ABILITY_RULES,
+  LEVEL_EFFECT_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
   LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES, FIELD_RULES, TUNNEL_RULES, OPPONENT_EVOLUTION_RULES, MOUNTED_RULES, CARD_EFFECT_RULES, COMBAT_FIX_RULES, ARENA_EDGE_RULES,
@@ -1811,7 +1812,7 @@ export class Battle {
       case "barbarian-king":
         for (const v of enemies) if (v.kind === "troop" && dist(v, actor) <= 5.5) {
           this.displace(v, actor, -Math.max(0, dist(v, actor) - 1));
-          this.hitFrom(actor, v, 435);
+          this.hitFrom(actor, v, this.rulesVersion >= LEVEL_EFFECT_RULES ? this.secondaryAmount(actor, 435) : 435);
         }
         break;
     }
@@ -1898,7 +1899,7 @@ export class Battle {
         if (current) {
           configure(cadet, heroStats.cadet);
           this.extraBlast(cadet, Math.floor(heroStats.landing.BaseDamage * 2.56),
-            heroStats.landingArea.Radius / 1000, 0, false, Math.floor(heroStats.landing.TowerDamage * 2.56));
+            heroStats.landingArea.Radius / 1000, 0, false, { towerDamage: Math.floor(heroStats.landing.TowerDamage * 2.56) });
         } else {
           cadet.hp = cadet.maxHp = 473;
           cadet.damage = 204;
@@ -1947,7 +1948,7 @@ export class Battle {
       case "dark-prince": {
         const blast = heroStats.dismount;
         if (current) this.extraBlast(a, Math.floor(blast.Damage * 2.56), blast.Radius / 1000,
-          0, false, Math.floor(blast.Damage * 2.56 * (100 + blast.CrownTowerDamagePercent) / 100));
+          0, false, { towerDamage: Math.floor(blast.Damage * 2.56 * (100 + blast.CrownTowerDamagePercent) / 100) });
         else this.extraBlast(a,307,3);
         const mount = summon("battle-ram");
         if (current) {
@@ -3628,9 +3629,9 @@ export class Battle {
         if (tower) damage = 10;
         if (e.kind === "troop") e.goblinCurseUntil = this.time + 1;
       }
-      if(id==="royal-delivery" && !area.mirrorBoost && area.team==="blue" && e.kind==="troop")this.mastery?.add(id,"HitUnitsWithSpawn");
       const scaled = this.scaled(area.roll?.owner ?? area.team,id,mirrorAmount(damage, area.mirrorBoost),area.mirrorBoost);
-      this.hitFrom(area.mirrorBoost ? "mirror" : id,e,scaled,false,id==="earthquake");
+      if (id === "royal-delivery" && !area.mirrorBoost) this.arrivalHit(id, e, scaled);
+      else this.hitFrom(area.mirrorBoost ? "mirror" : id,e,scaled,false,id==="earthquake");
       if (e.hp <= 0) continue;
       if (id === "vines") {
         // area.struck admits a target only once. Damage pulses are not new debuffs.
@@ -5212,7 +5213,7 @@ export class Battle {
     switch(e.card) {
       case "royal-giant":
         if (this.cardEffects) this.extraBlast(e, Math.floor(effects.recoil.BaseDamage*2.56),3,
-          effects.recoil.Pushback/1000,false,effects.recoil.TowerDamage);
+          effects.recoil.Pushback/1000, false, { towerDamage: effects.recoil.TowerDamage });
         else this.extraBlast(e,81,3,1);
         break;
       case "bomber": {
@@ -5692,14 +5693,14 @@ export class Battle {
             e.cadetLanding = undefined;
             const {landing,landingArea} = heroStats;
             this.extraBlast(e,Math.floor(landing.BaseDamage*256/100),landingArea.Radius/1000,
-              0,false,Math.floor(landing.TowerDamage*256/100));
+              0, false, { towerDamage: Math.floor(landing.TowerDamage*256/100) });
           }
-          if (e.card === "mega-knight") this.extraBlast(e, 430, 2.2, 1);
+          if (e.card === "mega-knight") this.extraBlast(e, 430, 2.2, 1, false, { arrival: true });
           if (this.cardEffects && e.card === "battle-healer") this.healerBurst(e, true);
           if (e.card === "goblin-drill") {
             const d = effects.drill;
             if (this.cardEffects) this.extraBlast(e, Math.floor(d.BaseDamage*2.56), d.Radius/1000,
-              d.Pushback/1000, false, Math.floor(d.TowerDamage*2.56));
+              d.Pushback/1000, false, { towerDamage: Math.floor(d.TowerDamage*2.56) });
             else this.extraBlast(e, 84, 2, 0.5);
           }
         }
@@ -5778,7 +5779,8 @@ export class Battle {
             if (distLe(v.x, v.y, doctor.x + t * dx, doctor.y + t * dy, v.radius + 0.5))
             {
               if(e.team==="blue")this.mastery?.add("goblinstein","HitAnythingWithCharge");
-              this.hitFrom(e, v, v.kind === "tower" ? 23 : 94);
+              const damage = v.kind === "tower" ? 23 : 94;
+              this.hitFrom(e, v, rulesVersion >= LEVEL_EFFECT_RULES ? this.secondaryAmount(e, damage) : damage);
             }
           }
         }
@@ -6309,6 +6311,16 @@ export class Battle {
     else target.slow = { remaining: duration };
     this.stepHasBuffed = true;
   }
+  // Credit the deployment that actually dealt damage. Upgrades change the hit
+  // amount, and a shield can take the entire hit without a change in health.
+  private arrivalHit(source: Entity | "royal-delivery", target: Entity, damage: number) {
+    const before = target.hp + (target.shield ?? 0);
+    this.hitFrom(source, target, damage);
+    if (!this.mastery || target.team !== "red" || target.kind !== "troop" ||
+        target.hp + (target.shield ?? 0) >= before) return;
+    if (typeof source === "string") this.mastery.add(source, "HitUnitsWithSpawn");
+    else if (!source.mirrorBoost && !source.clone) this.mastery.add(source.card, "HitUnitsWithSpawn");
+  }
   private wizardArrival(e: Entity) {
     const shock = e.card === "ice-wizard" ? wizards.spawn : deploymentShock(this.rulesVersion);
     const { radius } = shock;
@@ -6319,8 +6331,7 @@ export class Battle {
         continue;
       const hit = target.kind === "tower" && "towerDamage" in shock
         ? this.secondaryAmount(e,shock.towerDamage) : projectileCrownDamage("zap", target, damage, 0.4);
-      if (hit > 0 && e.team==="blue" && target.kind==="troop")this.mastery?.add(e.card,"HitUnitsWithSpawn");
-      if (hit > 0) this.hitFrom(e, target, hit);
+      if (hit > 0) this.arrivalHit(e, target, hit);
       if (target.hp <= 0 || target.dash) continue;
       if ("stun" in shock) {
         target.stun = Math.max(target.stun, shock.stun);
@@ -7303,7 +7314,7 @@ export class Battle {
                 e,
                 { x: e.x, y: e.y + (p.team === "blue" ? 1 : -1) },
                 log.knockback,
-                pushesAllTroops(p), "log",
+                pushesAllTroops(p), p,
               );
             }
           }
@@ -7344,7 +7355,7 @@ export class Battle {
               this.knockback(victim, {
                 x: victim.x - (p.tx - p.x) / p.duration / profile.speed,
                 y: victim.y - (p.ty - p.y) / p.duration / profile.speed,
-              }, p.knockback ?? 0,false,style);
+              }, p.knockback ?? 0, false, p);
           }
           if (p.remaining > 1e-8) continue;
           if (!axe) {
@@ -7584,12 +7595,11 @@ export class Battle {
       this.projectiles.length = activeProjectiles;
     }
   }
-  private knockback(e: Entity, origin: Point, distance: number, pushAll = false, source?:string) {
+  private knockback(e: Entity, origin: Point | Entity, distance: number, pushAll = false, shot?: Projectile) {
     if (e.kind !== "troop" || (!pushAll && combatTraits(e, this.rulesVersion).ignoresKnockback)) return;
-    if (this.mastery && e.team==="red" && distance>0) {
-      const id = source ?? ("card" in origin ? String(origin.card) : "");
-      this.mastery.add(id,"KnockbackUnits");
-      this.mastery.add(id,"KnockbackUnitsSingleDeploy",1,"id" in origin?Number(origin.id):undefined);
+    if (this.mastery && e.team === "red" && distance > 0) {
+      if (shot) this.mastery.knockback(shot);
+      else if ("card" in origin) this.mastery.knockback(origin);
     }
     this.displace(e, origin, distance);
     this.cancelAttack(e);
@@ -7909,17 +7919,24 @@ export class Battle {
     return true;
   }
 
-  private extraBlast(e: Entity, damage: number, radius: number, push = 0, air = false, towerDamage?: number) {
-    if (towerDamage !== undefined && e.levelSource) towerDamage = this.scaled(e.team,e.levelSource,towerDamage);
+  private extraBlast(e: Entity, damage: number, radius: number, push = 0, air = false,
+    options?: { towerDamage?: number; arrival?: boolean }) {
     const copied = e.mirrorBoost && this.rulesVersion >= MIRROR_LEVEL_RULES;
+    let towerDamage = options?.towerDamage;
+    if (towerDamage !== undefined) {
+      if (copied && this.rulesVersion >= LEVEL_EFFECT_RULES)
+        towerDamage = this.secondaryAmount(e, towerDamage);
+      else if (e.levelSource) towerDamage = this.scaled(e.team, e.levelSource, towerDamage);
+    }
     if (copied) damage = this.secondaryAmount(e,damage);
     else if (e.levelSource) damage = this.scaled(e.team,e.levelSource,damage);
     for (const v of this.entities) {
       if (v.hp <= 0 || v.team === e.team || (v.air && !air) || !distLe(e.x, e.y, v.x, v.y, radius + v.radius)) continue;
       if(e.team==="blue"&&e.card==="little-prince")this.mastery?.add(e.card,"HitAnythingWithCharge");
-      if(e.team==="blue"&&v.kind==="troop"&&e.card==="mega-knight"&&damage===430)this.mastery?.add(e.card,"HitUnitsWithSpawn");
       const dealt = v.kind === "tower" ? towerDamage ?? damage : damage;
-      if (dealt) this.hitFrom(e, v, copied ? dealt : mirrorAmount(dealt, e.mirrorBoost));
+      const hit = copied ? dealt : mirrorAmount(dealt, e.mirrorBoost);
+      if (hit && options?.arrival) this.arrivalHit(e, v, hit);
+      else if (hit) this.hitFrom(e, v, hit);
       if (push && v.hp > 0 && v.kind === "troop") this.knockback(v, e, push);
     }
     this.emit("hit", e.team, e.x, e.y, e.card, damage);
@@ -8146,7 +8163,7 @@ export class Battle {
         const { brokenBarrel,runner } = effects;
         const damage = Math.floor(brokenBarrel.Damage*2.56);
         this.extraBlast(e,damage,brokenBarrel.Radius/1000,0,true,
-          nativeCrownAmount(damage,brokenBarrel.CrownTowerDamagePercent));
+          { towerDamage: nativeCrownAmount(damage,brokenBarrel.CrownTowerDamagePercent) });
         const unit = this.spawnChild(e,"wall-breakers",e.x,e.y,true,runner.DeployTime/1000);
         unit.runner = true;
         unit.hp = unit.maxHp = unit.clone ? 1 : this.effectAmount(e,runner.Hitpoints);

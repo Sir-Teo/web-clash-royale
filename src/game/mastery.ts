@@ -102,6 +102,16 @@ export class MasteryTally {
     });
     if (typeof origin !== "string") this.add(id, "SpawnUnits");
   }
+  knockback(source: Entity | Projectile) {
+    if (source.team !== "blue") return;
+    const shot = "style" in source;
+    const attacker = shot ? source.source : source.id;
+    const owner = this.sources.get(attacker);
+    const id = owner?.id ?? (source.mirrorBoost ? "mirror" : shot ? source.style : source.card);
+    // A rolling spell has no shooter. Keep its pushes on that one projectile.
+    this.add(id, "KnockbackUnits");
+    this.add(id, "KnockbackUnitsSingleDeploy", 1, owner?.group ?? (attacker || source.id));
+  }
   rage(area: number, source?: number) {
     this.rageOwners.set(area, {
       id: source ? "lumberjack" : "rage",
@@ -206,7 +216,7 @@ export class MasteryTally {
       }
     }
     if (
-      actor?.inferno?.stage === 2 ||
+      (unit && actor?.inferno?.stage === 2) ||
       (actor?.card === "mighty-miner" && (actor.combo ?? 0) > 10)
     )
       this.add(id, "HitUnitsWithMaxStrength");

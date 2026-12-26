@@ -38,7 +38,7 @@ import {
   type Chest,
   type ChestName,
 } from "./progression";
-import { isChampion } from "./champions";
+import { exceedsChampionLimit, isChampion } from "./champions";
 import { EXTRA_CARDS } from "./extra-card-ids";
 import { ROSTER_RULES } from "./match-pacing";
 import settings from "./apk-battle-settings.json" with { type: "json" };
@@ -419,7 +419,8 @@ function decodeProfile(value: unknown, recover = false): Profile | null {
   if (validDeck(saved.deck)) p.deck = saved.deck;
   else if (recover) p.deck = [...p.decks[p.activeDeck]];
   else return null;
-  if (saved.expandedHistory === true) p.expandedHistory = true;
+  if (typeof saved.expandedHistory === "boolean") p.expandedHistory = saved.expandedHistory;
+  else if (saved.expandedHistory !== undefined && !recover) return null;
   if (
     typeof saved.rankedWins === "number" &&
     Number.isSafeInteger(saved.rankedWins) &&
@@ -427,6 +428,7 @@ function decodeProfile(value: unknown, recover = false): Profile | null {
     saved.rankedWins <= p.wins
   )
     p.rankedWins = saved.rankedWins;
+  else if (saved.rankedWins !== undefined && !recover) return null;
   if (saved.chestCursor !== undefined) {
     if (
       typeof saved.chestCursor === "number" &&
@@ -468,7 +470,7 @@ function decodeProfile(value: unknown, recover = false): Profile | null {
   p.chests = chests;
   p.history = history;
   const capacity = historyCapacity(p);
-  const deferred = savedList(saved.deferredHistory ?? [], capacity, (item): item is RecordEntry =>
+  const deferred = savedList(saved.deferredHistory === undefined ? [] : saved.deferredHistory, capacity, (item): item is RecordEntry =>
     validRecordEntry(item) || futureRecording(item), recover);
   if (!deferred) return null;
   if (recover && Array.isArray(saved.history)) {
@@ -571,8 +573,10 @@ export function recordBattle(
     (options?.matchId && p.history.some((r) => r.matchId === options.matchId))
   )
     return { trophies: 0, gold: 0, chest: null };
-  const win = b.winner === "blue",
-    ranked = !options?.friendly && !options?.practice && b.mode !== "training";
+  // Check the deck that played, even if another tab selected a new deck meanwhile.
+  const solo = !options?.friendly && b.mode !== "training";
+  const practice = options?.practice || (solo && exceedsChampionLimit(b.deck));
+  const win = b.winner === "blue", ranked = solo && !practice;
   const result = ranked
     ? ladderResult(p.trophies, p.best, b.winner)
     : { trophies: 0, gold: 0 };
@@ -619,7 +623,7 @@ export function recordBattle(
     replay: options?.replay ?? b.exportReplay(),
     opponent: options?.opponent,
     opponentType: options?.opponentType,
-    ...(options?.practice ? { practice: true as const } : {}),
+    ...(practice ? { practice: true as const } : {}),
     ...(options?.practice && options.practiceFormat ? { practiceFormat: options.practiceFormat } : {}),
     matchId: options?.matchId,
     date: new Date().toISOString(),

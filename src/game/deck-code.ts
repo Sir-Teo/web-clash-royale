@@ -1,6 +1,6 @@
 import { exceedsUtf8Bytes } from "./utf8-size";
 import type { CardId } from "./cards";
-import { isChampion } from "./champions";
+import { isChampion, MAX_RANKED_CHAMPIONS } from "./champions";
 import { validDeck } from "./playable-cards";
 import cardIds from "./apk-deck-ids.json" with { type: "json" };
 
@@ -24,7 +24,7 @@ export function encodeDeckCode(deck: readonly CardId[]): string {
 /** The external link format is more restrictive than local practice decks. */
 export function gameLinkProblem(deck: readonly CardId[]): string {
   const count = deck.filter(isChampion).length;
-  return count > 2
+  return count > MAX_RANKED_CHAMPIONS
     ? `This deck has ${count} Champions. Clash Royale links support up to two. Use a Browser Arena link or deck code for all eight cards.`
     : "";
 }
