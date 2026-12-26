@@ -1,6 +1,6 @@
 import { WIND_RULES, CARD_EFFECT_RULES, REROLL_RULES, WARP_RULES, CADET_RULES, CUBE_RULES, HURL_RULES, SURGE_RULES, WHIRLWIND_RULES, STORM_RULES, ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
 import { beamStages } from "../game/inferno";
-import { drillStats } from "../game/champions";
+import { championHits, isChampion } from "../game/champions";
 import { copyLevel } from "../game/mirror";
 import { nativeCrownAmount } from "../game/crown-damage";
 import { surgeTowerDamage } from "../game/electro-bolts";
@@ -205,8 +205,7 @@ export function collectionStats(id: CardId, level: number, form: CardForm = ""):
     body("goblins","Goblin · ");
   }
   if (id==="vines") rows.push(["Tower damage per hit",fields.vines.TowerDamage]);
-  if (id === "mighty-miner") rows.push(["Stage 2 damage", drillStats.middle],
-    ["Stage 3 damage", drillStats.maximum], ["Bomb damage", drillStats.bomb]);
+  if (isChampion(id)) rows.push(...championHits(id));
   if (form === "hero" && id === "wizard") {
     rows.push(["Air shot damage", fireVortex.shot], ["Vortex per hit", fireVortex.damage]);
   }

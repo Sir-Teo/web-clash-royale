@@ -799,3 +799,55 @@ body:not(.in-battle) .modal[data-view="deck"] {
   box-shadow: inset 0 2px #fff4;
 }
 .beam-preview p { color: #cce2ff; font-size: 12px; line-height: 1.35; margin: 0; }
+
+.card-overview .ability-info:has(+ .ability-preview) {
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  margin-bottom: 0;
+}
+.ability-preview {
+  padding: 10px 12px;
+  border: 1px solid #bf8ce978;
+  border-radius: 0 0 10px 10px;
+  margin-bottom: 12px;
+  background: #221e46;
+  color: #e8e1ff;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.ability-preview strong, .ability-preview dt { color: #ffda74; }
+.cast-labels, .ability-preview dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  justify-content: space-between;
+}
+.cast-track {
+  margin: 7px 4px 3px;
+  height: 7px;
+  border-radius: 6px;
+  background: linear-gradient(to right, #ffca56 var(--trigger), #9266e5 var(--trigger));
+  box-shadow: 0 0 0 2px #100f2e;
+}
+.cast-track::after {
+  content: "";
+  display: block;
+  position: relative;
+  top: -2px;
+  left: var(--trigger);
+  width: 11px;
+  height: 11px;
+  border: 2px solid #fff5b8;
+  border-radius: 3px;
+  background: #f89c21;
+  transform: translateX(-50%) rotate(45deg);
+}
+.ability-preview p { margin: 9px 0 0; }
+.ability-preview dl {
+  margin: 8px 0 0;
+  padding: 7px 10px;
+  background: #10122c85;
+  border-radius: 7px;
+}
+.ability-preview dd { margin: 2px 0 0; }
+.ability-preview b { color: white; font-variant-numeric: tabular-nums; }

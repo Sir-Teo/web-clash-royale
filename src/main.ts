@@ -7,6 +7,8 @@ import { playChestOpening } from "./ui/chest-opening";
 import { levelComparison } from "./ui/level-comparison";
 import type { UpgradeTarget } from "./game/collection";
 import { beamPreview } from "./ui/beam-preview";
+import { championStatus, soulHint, type ChampionStatus } from "./ui/champion-status";
+import { abilityPreview } from "./ui/ability-preview";
 import { windPreview } from "./ui/wind-preview";
 import { collectionStats, upgradeStats, heroDetails, type CardForm } from "./ui/upgrade-stats";
 import {deckLevels, levelAmount} from "./game/battle-levels";
@@ -3602,6 +3604,30 @@ function updateDrawClock(slot: HandSlotCache, index: number, ticks: number) {
 const abilityBar = $("#champion-abilities");
 const abilityButtons = new Map<Hero | Champion, HTMLButtonElement>();
 const visibleAbilities = new Set<string>();
+const activeEffects = new Map<Champion, HTMLElement>();
+const visibleEffects = new Set<Champion>();
+
+function showChampionStatus(id: Champion, status: ChampionStatus, button?: HTMLButtonElement) {
+  let node: HTMLElement | undefined = button ?? activeEffects.get(id);
+  if (!node) {
+    node = document.createElement("div");
+    node.dataset.activeAbility = id;
+    node.setAttribute("role", "img");
+    node.innerHTML = abilityIcon(id) + "<span></span><b></b>";
+    activeEffects.set(id, node);
+    abilityBar.append(node);
+  }
+  if (!button) visibleEffects.add(id);
+  const name = CARD_MAP[id].name + " — " + abilities[id].name;
+  setAttribute(node, "data-phase", status.phase);
+  setAttribute(node, "aria-label", name + ", " + status.label + " " + status.badge);
+  setText(node.querySelector("span")!, status.label);
+  setText(node.querySelector("b")!, status.badge);
+  const fill = Math.round(status.fraction * 100) + "%";
+  if (node.style.getPropertyValue("--ability-fill") !== fill)
+    node.style.setProperty("--ability-fill", fill);
+}
+
 function abilityButton(id: Hero | Champion) {
   const existing = abilityButtons.get(id);
   if (existing) return existing;
@@ -3620,7 +3646,7 @@ function abilityButton(id: Hero | Champion) {
       if (!result.ok) toast(result.reason);
     }
   };
-  abilityBar.append(button);
+  abilityBar.insertBefore(button, abilityBar.querySelector("[data-active-ability]"));
   abilityButtons.set(id, button);
   return button;
 }
@@ -3628,22 +3654,43 @@ function abilityButton(id: Hero | Champion) {
 function updateAbilities() {
   const ready = visibleAbilities;
   ready.clear();
+  visibleEffects.clear();
   const active = screen === "battle" && !battle.winner;
   if (active && battle.precastBarrel("blue") && !battle.abilityActor("blue","barbarian-barrel")) {
     const id = "barbarian-barrel";
     const button = abilityButton(id);
     ready.add(id);
     setAttribute(button,"aria-label",button.title + ", queue before deployment");
-    button.toggleAttribute("disabled", paused || battle.players.blue.elixir < heroes[id].cost);
+    button.toggleAttribute("disabled", paused || !canAfford(battle.players.blue.elixir, heroes[id].cost));
   }
   if (active) for (const unit of battle.entities) {
     const id = unit.hero ?? unit.card;
     if (unit.team !== "blue" || unit.hp <= 0 || unit.clone || unit.queuedBarrel || ready.has(id) ||
         !(isChampion(id) || (unit.hero && isHero(id))) ||
-        (isChampion(id) && !battle.ownsChampionAbility(unit)) ||
-        unit.whirlwindPaidAt === undefined && !unit.hurlPending && unit.cubeScanAt === undefined &&
+        (isChampion(id) && !battle.ownsChampionAbility(unit))) continue;
+    if (isChampion(id)) {
+      const status = championStatus(id, unit, battle);
+      if ((unit.abilityUses ?? 0) >= abilityCharges(id)) {
+        if (status) showChampionStatus(id, status);
+        continue;
+      }
+      const button = abilityButton(id);
+      if (status) {
+        ready.add(id);
+        button.toggleAttribute("disabled", true);
+        button.removeAttribute("data-charges");
+        showChampionStatus(id, status, button);
+        continue;
+      }
+      if (button.hasAttribute("data-phase")) {
+        button.removeAttribute("data-phase");
+        button.style.removeProperty("--ability-fill");
+        setText(button.querySelector("span")!, abilities[id].name);
+        setText(button.querySelector("b")!, String(abilities[id].cost));
+      }
+    } else if (unit.whirlwindPaidAt === undefined && !unit.hurlPending && unit.cubeScanAt === undefined &&
         !(unit.hero === "electro-wizard" && battle.rulesVersion >= SURGE_RULES) &&
-        (unit.abilityUses ?? 0) >= (isHero(id) ? heroes[id].charges : abilityCharges(id))) continue;
+        (unit.abilityUses ?? 0) >= heroes[id].charges) continue;
     const definition = isHero(id) ? heroes[id] : abilities[id];
     ready.add(id);
     const button = abilityButton(id);
@@ -3658,18 +3705,25 @@ function updateAbilities() {
     const seconds = surge ? Math.max(0, Math.ceil(unit.heroUntil! - battle.time))
       : actor?.banner ? Math.ceil(actor.bannerUntil! - battle.time) : 0;
     const pending = !actor && (unit.whirlwindPaidAt !== undefined || unit.hurlPending || unit.cubeScanAt !== undefined);
-    if (pending) setAttribute(button, "data-charges", "…");
+    if (id === "skeleton-king") setAttribute(button, "data-charges", String(unit.souls ?? 0));
+    else if (pending) setAttribute(button, "data-charges", "…");
     else if (seconds) setAttribute(button, "data-charges", seconds + "s");
     else if (boost || remaining) setAttribute(button, "data-charges", boost ? "+" + boost : String(remaining));
     else button.removeAttribute("data-charges");
     const spent = !actor && unit.hero === "electro-wizard" && unit.abilityUses;
     const marked = id === "mega-minion" && unit.warpSearchAt !== undefined ? battle.warpMark(actor ?? unit) : undefined;
-    const hint = id === "mega-minion" && unit.warpSearchAt !== undefined ?
+    const hint = id === "skeleton-king" ? ", " + soulHint(unit) :
+      id === "mega-minion" && unit.warpSearchAt !== undefined ?
       (marked && marked.card !== "tower" ? ", target " + CARD_MAP[marked.card].name : ", no target") :
       spent && !seconds ? ", used" : pending ? (unit.cubeScanAt !== undefined ? ", waiting for a slowed enemy" : unit.hurlPending ? ", waiting for an enemy troop" : ", waiting for a ground target") : seconds ? `, ${seconds} seconds left` : boost ? `, +${boost} ${boost === 1 ? "level" : "levels"}` : towerInRange ? ", Crown Tower in range" :
       remaining ? `, ${remaining} ${remaining===1 ? "use" : "uses"} left` : "";
     setAttribute(button, "aria-label", button.title + hint);
-    button.toggleAttribute("disabled", paused || !actor || battle.players.blue.elixir < definition.cost);
+    button.toggleAttribute("disabled", paused || !actor || !canAfford(battle.players.blue.elixir, definition.cost));
+  }
+  for (const [id, node] of activeEffects) {
+    if (visibleEffects.has(id)) continue;
+    node.remove();
+    activeEffects.delete(id);
   }
   for (const [id, button] of abilityButtons) {
     if (ready.has(id)) continue;
@@ -6382,7 +6436,7 @@ function showCard(
     const progress = allowUpgrade && screen === "lobby" ? cardUpgradeHTML(id, upgradeReceipt) : "";
     const overview = `<div class="card-overview">
       <div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-card-level="${level ?? 11}" data-native-card="${id}" data-card-form="${form}" data-card-version="${version}" data-card-variant="deck">${cardPicture(id, version, c.name, form)}<span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${esc(c.description)}</p>${level ? "" : `<span class="level-pill">${version < CURRENT_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span>`}</div></div>
-      ${picker}${abilityInfo}${beamPreview(id, form, version, level ?? 11)}${windPreview(id, form, version, level ?? 11)}${trialHTML}
+      ${picker}${abilityInfo}${abilityPreview(id, form, version, level ?? 11)}${beamPreview(id, form, version, level ?? 11)}${windPreview(id, form, version, level ?? 11)}${trialHTML}
     </div>`;
     const numbers = `<div class="card-numbers">
       ${levelStats}

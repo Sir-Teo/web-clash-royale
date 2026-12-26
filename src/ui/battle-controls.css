@@ -114,11 +114,54 @@
   opacity: .85;
   filter: grayscale(1) brightness(.8);
 }
-#champion-abilities:has(button + button) span {
-  display: none;
-}
 @media (max-width: 350px), (orientation: landscape) and (max-height: 540px) {
   #champion-abilities span {
     display: none;
   }
+}
+
+/* Keep the same footprint as an ability button. Spent abilities have no
+   hit target or elixir tag. Only Boss Bandit's second use re-enables. */
+#champion-abilities [data-phase] {
+  --phase-color: #ffcf60;
+  display: flex;
+  position: relative;
+  align-items: center;
+  flex: none;
+  min-width: 48px;
+  height: 52px;
+  color: #fff;
+  font: 11px var(--display);
+  text-shadow: 0 1px 2px #07182f;
+}
+#champion-abilities [data-phase="effect"] { --phase-color: #6dffc3; }
+#champion-abilities [data-phase="cooldown"] { --phase-color: #90e0ff; }
+#champion-abilities button[data-phase]:disabled { opacity: 1; filter: none; }
+#champion-abilities [data-phase]::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto auto 2px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #162641 84%, transparent 87%),
+    conic-gradient(var(--phase-color) var(--ability-fill), #102036cf 0);
+  box-shadow: inset 0 0 0 1px #07172a, 0 2px 3px #07172a88;
+}
+#champion-abilities [data-phase] img { width: 28px; height: 28px; margin: 0 10px 9px; }
+#champion-abilities [data-phase] b {
+  left: 3px;
+  width: 42px;
+  border-radius: 6px;
+  color: var(--phase-color);
+  background: #0e1b32;
+  border: 1px solid #607593;
+  font-variant-numeric: tabular-nums;
+}
+#champion-abilities:has(> :nth-child(2)) span { display: none; }
+#champion-abilities [data-ability="skeleton-king"][data-charges]::after {
+  bottom: 2px;
+  left: 0;
+  background: #134462;
+  color: #93fff4;
 }

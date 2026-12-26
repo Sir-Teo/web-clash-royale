@@ -5,7 +5,7 @@ import { heroes, heroStats, isHero, type Hero } from "./heroes";
 import { evolvedBatHp, firstForms, evo, isEvolution, type Evolution } from "./evolutions";
 import {cook,towers,tickDaggers,isTowerTroop,type TowerTroop} from "./tower-troops";
 import interaction from "./apk-interactions.json" with { type: "json" };
-import { abilities, abilityCharges, isChampion, type Champion } from "./champions";
+import { abilities, abilityCharges, championStats, drillStats, skeletonCount, isChampion, type Champion } from "./champions";
 import { durations, fields, fieldPulses, isExtraSpell, pulses, type ExtraSpell } from "./extra-spells";
 import { TroopSeparation } from "./troop-separation";
 import { TeamSpatialIndex } from "./team-spatial-index";
@@ -74,6 +74,7 @@ import {
   HEALING_RULES,
   WIND_RULES,
   BEAM_RULES,
+  CHAMPION_LEVEL_RULES, TICKS_PER_SECOND,
   INTERACTION_RULES,
   SUPPORT_RULES,
   LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES, FIELD_RULES, TUNNEL_RULES, OPPONENT_EVOLUTION_RULES, MOUNTED_RULES, CARD_EFFECT_RULES, COMBAT_FIX_RULES, ARENA_EDGE_RULES,
@@ -1709,7 +1710,9 @@ export class Battle {
       return {ok:true,reason:""};
     }
     actor.abilityUses = (actor.abilityUses ?? 0) + 1;
-    actor.abilityReady = this.time + 3;
+    actor.abilityReady = this.rulesVersion >= CHAMPION_LEVEL_RULES && card === "boss-bandit"
+      ? (this.tick + championStats.cooldown * TICKS_PER_SECOND) * STEP
+      : this.time + championStats.cooldown;
     if (isHero(card)) {
       const timing = heroes[card];
       if (this.rulesVersion >= HURL_RULES && Object.hasOwn(heroStats.refundMs,card)) {
@@ -1756,7 +1759,7 @@ export class Battle {
         if (live) {
           const bomb=interaction.miner;
           const fuse=bomb.deploy/1000;
-          const damage=this.rulesVersion>=CHAIN_RULES?this.championDamage(actor,bomb.BaseDamage):332;
+          const damage=this.rulesVersion>=CHAIN_RULES?this.championDamage(actor, drillStats.bomb):332;
           this.projectiles.push({
             id: this.nextId++, team, x: actor.x, y: actor.y, tx: actor.x, ty: actor.y,
             target: null, damage, remaining:fuse, duration:fuse, splash:bomb.Radius/1000, air: true,
@@ -1793,7 +1796,7 @@ export class Battle {
         }
         break;
       case "skeleton-king": {
-        const count = Math.min(16, 6 + (actor.souls ?? 0));
+        const count = skeletonCount(actor.souls);
         const spawn = { spawnRandomState: areaRandomSeed(this.seed, actor.id) };
         for (let i = 0; i < count; i++) {
           const angle = i * Math.PI * 2 / count;
@@ -1824,13 +1827,13 @@ export class Battle {
       }
       case "goblinstein":
         if (!this.doctorFor(actor)) break;
-        actor.linkUntil = this.time + 3.5;
+        actor.linkUntil = this.time + championStats.linkSeconds;
         actor.linkAt = this.time;
         break;
       case "barbarian-king":
-        for (const v of enemies) if (v.kind === "troop" && dist(v, actor) <= 5.5) {
+        for (const v of enemies) if (v.kind === "troop" && dist(v, actor) <= championStats.grabRadius) {
           this.displace(v, actor, -Math.max(0, dist(v, actor) - 1));
-          this.hitFrom(actor, v, this.rulesVersion >= LEVEL_EFFECT_RULES ? this.secondaryAmount(actor, 435) : 435);
+          this.hitFrom(actor, v, this.championEffect(actor, championStats.grab));
         }
         break;
     }
@@ -2509,7 +2512,7 @@ export class Battle {
         actor.guardianTick = undefined;
         this.spawnChild(actor, "champion-guard", actor.x,
           clamp(actor.y + (actor.team === "blue" ? -2 : 2), 0.8, 31.2), true, 0.3);
-        this.extraBlast(actor, 320, interaction.guardRadius / 1000, interaction.guardPush / 1000);
+        this.extraBlast(actor, championStats.rescue, interaction.guardRadius / 1000, interaction.guardPush / 1000);
       }
     }
   }
@@ -5807,7 +5810,7 @@ export class Battle {
       if (e.card === "royal-ghost" && (e.specialAt ?? 0) <= this.time && !e.pendingAttack)
         e.invisibleUntil = 1e6;
       if (e.linkUntil && e.linkUntil > this.time && e.linkAt! <= this.time) {
-        e.linkAt! += 0.5;
+        e.linkAt! += championStats.linkInterval;
         const doctor = this.doctorFor(e);
         if (doctor) {
           const dx = e.x - doctor.x, dy = e.y - doctor.y;
@@ -5817,8 +5820,8 @@ export class Battle {
             if (distLe(v.x, v.y, doctor.x + t * dx, doctor.y + t * dy, v.radius + 0.5))
             {
               if(e.team==="blue")this.mastery?.add("goblinstein","HitAnythingWithCharge");
-              const damage = v.kind === "tower" ? 23 : 94;
-              this.hitFrom(e, v, rulesVersion >= LEVEL_EFFECT_RULES ? this.secondaryAmount(e, damage) : damage);
+              const damage = v.kind === "tower" ? championStats.linkTower : championStats.link;
+              this.hitFrom(e, v, this.championEffect(e, damage));
             }
           }
         }
@@ -6775,7 +6778,8 @@ export class Battle {
       e.combo = e.comboTarget === target.id ? (e.combo ?? 0) + 1 : 1;
       e.comboTarget = target.id;
       if (e.card === "monk" && e.combo % 3 === 0) {
-        damage = this.secondaryAmount(e,422);
+        damage = this.rulesVersion >= CHAMPION_LEVEL_RULES ? this.releaseAmount(e, championStats.punch)
+          : this.secondaryAmount(e, championStats.punch);
         this.knockback(target, e, 1.8, true);
       }
       if (e.card === "mighty-miner") {
@@ -6784,7 +6788,7 @@ export class Battle {
         if(this.rulesVersion>=CHAIN_RULES){
           if(elapsed>=miner.VariableDamageTime1)
             damage=this.championDamage(e,elapsed>=miner.VariableDamageTime1+miner.VariableDamageTime2?
-              miner.VariableDamage3:miner.VariableDamage2);
+              drillStats.maximum:drillStats.middle);
         } else if(e.combo>5) damage = mirrorAmount(e.combo > 10 ? 409 : 204, e.mirrorBoost);
       }
       if (e.card === "little-prince") e.interval = e.combo >= 6 ? 0.4 : e.combo >= 3 ? 0.6 : 1.2;
@@ -7841,8 +7845,15 @@ export class Battle {
       }
     }
   }
-  private championDamage(actor:Entity, base:number) {
-    const damage=Math.floor(base*256/100);
+  private championEffect(actor: Entity, damage: number) {
+    if (this.rulesVersion >= CHAMPION_LEVEL_RULES) return this.releaseAmount(actor, damage);
+    return this.rulesVersion >= LEVEL_EFFECT_RULES ? this.secondaryAmount(actor, damage) : damage;
+  }
+
+  // Older dashes and drill hits used only the deck level. Other ability
+  // damage followed the separate secondary-effect rules above.
+  private championDamage(actor: Entity, damage: number) {
+    if (this.rulesVersion >= CHAMPION_LEVEL_RULES) return this.releaseAmount(actor, damage);
     return actor.levelSource ? this.scaled(actor.team,actor.levelSource,damage) : damage;
   }
   // The charge waits for a target. Reacquire after each landing, since targets
@@ -7930,7 +7941,7 @@ export class Battle {
     chain.visited.push(target.id);
     chain.target=undefined;
     chain.ready=this.tick+Math.ceil(cfg.DashLandingTime/(STEP*1000));
-    const damage=this.championDamage(e,cfg.DashDamage);
+    const damage=this.championDamage(e, championStats.goldenDash);
     this.hitFrom(e,target,damage);
     this.emit("hit",e.team,target.x,target.y,e.card,damage);
     this.emitImpactAudio(e,damage);
@@ -7962,7 +7973,7 @@ export class Battle {
       if(gap>travel+1e-8)return true;
       e.specialTarget=undefined;
       e.bossNextDash=this.time+cfg.DashCooldown/1000;
-      const damage=this.championDamage(e,cfg.DashDamage);
+      const damage=this.championDamage(e, championStats.bossDash);
       this.hitFrom(e,target,damage);
       this.emit("hit",e.team,target.x,target.y,e.card,damage);
       this.mastery?.creditBody(e, "HitAnythingWithCharge");
@@ -7998,7 +8009,9 @@ export class Battle {
         towerDamage = this.secondaryAmount(e, towerDamage);
       else if (e.levelSource) towerDamage = this.scaled(e.team, e.levelSource, towerDamage);
     }
-    if (copied) damage = this.secondaryAmount(e,damage);
+    if (e.card === "little-prince" && this.rulesVersion >= CHAMPION_LEVEL_RULES)
+      damage = this.releaseAmount(e, damage);
+    else if (copied) damage = this.secondaryAmount(e,damage);
     else if (e.levelSource) damage = this.scaled(e.team,e.levelSource,damage);
     for (const v of this.entities) {
       if (v.hp <= 0 || v.team === e.team || (v.air && !air) || !distLe(e.x, e.y, v.x, v.y, radius + v.radius)) continue;
@@ -8191,7 +8204,7 @@ export class Battle {
     if (e.cursedHogUntil && e.cursedHogUntil >= this.time)
       this.scaledSpawn("mother-witch","voodoo-hog", e.team === "blue" ? "red" : "blue", e.x, e.y, true, 0.5, { onDeath: true });
     if (e.kind === "troop") for (const king of this.entities)
-      if (king.card === "skeleton-king" && king.hp > 0) king.souls = Math.min(10, (king.souls ?? 0) + 1);
+      if (king.card === "skeleton-king" && king.hp > 0) king.souls = Math.min(championStats.soulLimit, (king.souls ?? 0) + 1);
     if (e.card === "rune-giant") {
       for (const ally of this.entities)
         if (ally.runeSource === e.id) ally.runeSource = ally.runeHits = undefined;

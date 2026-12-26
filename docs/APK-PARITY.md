@@ -1,6 +1,14 @@
 # APK comparison · 17.456.261206
 
-## Current status · rules 135
+## Current status · rules 136
+
+All nine Champions and 18 Heroes show the trigger delay and total cast time from the package in their card windows. The [Champion importer](../scripts/import-apk-interactions.py) reads both times from the character definitions. The two clocks run together. The simulation checks the first tick at or after each deadline. The live Champion indicators use the actual battle state, including delayed casts, target searches, paired Doctor survival, protection and Boss Bandit’s second use. Skeleton King’s badge counts souls.
+
+Ranked upgrades and level comparisons now include Champion hits such as Lightning Link, Royal Rescue and both dash attacks. Rules 136 use the deployed level at each hit or bomb placement. Earlier recordings retain their original scaling and cooldown rounding. Friendly battles require protocol 81.
+
+The timing display, three-second interval between Getaway Grenade uses, soul limits and the existing base values for the grab, link, rescue and third punch are browser choices. The drill, bomb and dash damage columns come from package data. The HUD layout and these combat assumptions still need device comparison.
+
+### Rules 135
 
 Inferno Dragon and Inferno Tower now use the body’s current level for each pulse. The King-defense forecast also accounts for level, Mirror and the Evolution’s retained hits. The browser computes the seven-second expiry as 210 simulation ticks. Earlier recordings keep the previous level calculation, timer rounding and visual stages. Friendly matches require protocol 80.
 
@@ -81,7 +89,7 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 | Levels | Opt-in ranked solo levels use rarity power curves for primary health, shields, damage, summons, death effects and Clone damage. Rules 108 include The Log, Rage, Lumberjack bottles, charge damage and Evolution shields. Mirror uses its own level plus one, through level 17. Pause, replay, battle log and shared deck windows use the recorded levels and forms. Archived matches show the recorded level and the archived tournament comparison. | Tournament 11 remains the default. Opponent and King levels use deck averages. Some secondary effects retain fixed stats. |
 | UI and art | Six package fonts, 22 dialog paths checked at eight viewport sizes, all 124 card details checked in desktop Chromium and mobile WebKit, compact dialogs, searchable forms, 32 ladder icons, 110 base animation families and 44 Evolution sets, 39 Hero sets and 138 selected cues for the 50 added cards. | Three base units and the Hero rigs use sampled poses. Native window layouts, localization, animation layers, scale and sound mixing need comparison. |
 | Battlefields | Solo play uses the current ladder field or Training Camp. All 33 field IDs survive replay file export and import. Reversing the view keeps collector towers on the recorded owner’s side. | Scenery is static. Ten layouts reference unresolved decorative clips. Older recordings without a field ID use Goblin Stadium or Training Camp. Private 1v1 uses Goblin Stadium. |
-| Modes | Local solo, practice, replays, private 1v1 (protocol 80), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
+| Modes | Local solo, practice, replays, private 1v1 (protocol 81), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
 
 ### Lobby navigation
 
