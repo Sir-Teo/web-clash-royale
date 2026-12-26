@@ -30,7 +30,7 @@ import { acquisitionSight, nativeSightRange, resolvedSight } from "./sight-range
 import { canPauseAttack, hasOrdinaryStunPause, resumeAttackTarget } from "./attack-stun";
 import { electroExtraTarget, surgeTowerDamage } from "./electro-bolts";
 import { advanceSummonClock, collectorProfile, firingInterval, summonProfile, type SummonProfile } from "./summon-clock";
-import { deathBombFor, deathEffects } from "./death-effects";
+import { barrelDrop, deathBlastFor, deathBombFor, deathEffects } from "./death-effects";
 import { recruitCharge } from "./movement-step";
 import { chargeRange, chargedAttackDamage, ramBreakup, resetMovement } from "./charge";
 import { advanceMovement } from "./movement";
@@ -76,7 +76,7 @@ import {
   HEALING_RULES,
   WIND_RULES,
   BEAM_RULES,
-  CHAMPION_LEVEL_RULES, PRODUCTION_EXPIRY_RULES, TICKS_PER_SECOND,
+  CHAMPION_LEVEL_RULES, PRODUCTION_EXPIRY_RULES, DEATH_LEVEL_RULES, TICKS_PER_SECOND,
   INTERACTION_RULES,
   SUPPORT_RULES,
   LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES, FIELD_RULES, TUNNEL_RULES, OPPONENT_EVOLUTION_RULES, MOUNTED_RULES, CARD_EFFECT_RULES, COMBAT_FIX_RULES, ARENA_EDGE_RULES,
@@ -1465,6 +1465,12 @@ export class Battle {
     return deployedAmount(e, amount);
   }
 
+  private deathAmount(e: Entity, base: number) {
+    if (this.rulesVersion >= DEATH_LEVEL_RULES) return this.releaseAmount(e, base);
+    if (this.rulesVersion >= MIRROR_LEVEL_RULES) return this.secondaryAmount(e, base);
+    return mirrorAmount(e.levelSource ? this.scaled(e.team, e.levelSource, base) : base, e.mirrorBoost);
+  }
+
   private queueHeal(ally: Entity, amount: number, delay: number, healer = false) {
     const heals = ally.heals ??= [];
     heals.push({ at: this.time + delay, amount, ...(healer && { healer: true as const }) });
@@ -2602,7 +2608,7 @@ export class Battle {
         return { ok: true, reason: "" };
       }
       if (id === "rage" && this.rulesVersion >= RAGE_RULES) {
-        this.dropRage(team, x, y, 0, boosted);
+        this.dropRage(team, x, y, boosted);
         return { ok: true, reason: "" };
       }
       if (id === "goblin-barrel") {
@@ -2804,7 +2810,7 @@ export class Battle {
           if(id==="witch") deployed.healingLimit=Math.floor(deployed.maxHp*(this.cardEffects ? effects.witch.MaxHealPercent/100 : 1.73));
           if (this.cardEffects) {
             if (id === "mortar") deployed.interval = effects.mortarInterval/1000;
-            if (id === "skeleton-barrel") deployed.hp = deployed.maxHp = this.effectAmount(deployed, effects.skeletonBarrel.Hitpoints);
+            if (id === "skeleton-barrel") deployed.hp = deployed.maxHp = this.secondaryAmount(deployed, barrelDrop.hp);
             const initial = id === "elite-barbarians" ? rageSpear.first :
               id === "hunter" ? hunterNet.first :
               id === "electro-giant" ? levelPulse.first : undefined;
@@ -7111,7 +7117,9 @@ export class Battle {
     this.emitAudio("cast", team, "heal", undefined, undefined, { x, y });
   }
 
-  private dropRage(team: Team, x: number, y: number, source: number, boosted = false) {
+  private dropRage(team: Team, x: number, y: number, boosted = false, lumberjack?: Entity) {
+    const source = lumberjack?.id ?? 0;
+    const liveLevel = lumberjack && this.rulesVersion >= DEATH_LEVEL_RULES && lumberjack.battleLevel !== undefined;
     const id = this.nextId++;
     const card = this.cards.rage;
     const live = this.rulesVersion >= RAGE_RULES;
@@ -7119,12 +7127,13 @@ export class Battle {
     const leveled = this.levels && this.rulesVersion >= UPGRADE_RULES;
     const owner = source ? "lumberjack" : "rage";
     const amount = (value: number) => {
+      if (liveLevel) return this.releaseAmount(lumberjack, value);
       const hit = mirrorAmount(value, boosted);
       return leveled ? this.scaled(team,owner,hit,boosted) : hit;
     };
     this.projectiles.push({
       id, team, x, y, tx: x, ty: y, target: null, damage: amount(card.damage),
-      ...((boosted || leveled) && { towerDamage: amount(bottle.towerDamage) }),
+      ...((boosted || leveled || liveLevel) && { towerDamage: amount(bottle.towerDamage) }),
       remaining: duration, duration, splash: live ? card.radius! : 0,
       ...(this.combatFixes && boosted && { mirrorBoost: true as const }),
       air: live, style: "rage-bottle", stun: 0, source, flight: { x, y },
@@ -7996,7 +8005,7 @@ export class Battle {
   }
 
   private extraBlast(e: Entity, damage: number, radius: number, push = 0, air = false,
-    options?: { towerDamage?: number; arrival?: boolean }) {
+    options?: { towerDamage?: number; arrival?: boolean; death?: boolean }) {
     const copied = e.mirrorBoost && this.rulesVersion >= MIRROR_LEVEL_RULES;
     let towerDamage = options?.towerDamage;
     if (towerDamage !== undefined) {
@@ -8004,7 +8013,8 @@ export class Battle {
         towerDamage = this.secondaryAmount(e, towerDamage);
       else if (e.levelSource) towerDamage = this.scaled(e.team, e.levelSource, towerDamage);
     }
-    if (e.card === "little-prince" && this.rulesVersion >= CHAMPION_LEVEL_RULES)
+    if ((e.card === "little-prince" && this.rulesVersion >= CHAMPION_LEVEL_RULES) ||
+        (options?.death && this.rulesVersion >= DEATH_LEVEL_RULES))
       damage = this.releaseAmount(e, damage);
     else if (copied) damage = this.secondaryAmount(e,damage);
     else if (e.levelSource) damage = this.scaled(e.team,e.levelSource,damage);
@@ -8021,12 +8031,12 @@ export class Battle {
   }
 
   private dropSkeletons(e: Entity) {
-    const b = effects.barrel;
-    this.extraBlast(e,Math.floor(b.BaseDamage*2.56),b.Radius/1000,b.Pushback/1000);
-    for (let i=0; i<b.Count; i++) {
-      const a = 2*Math.PI*i/b.Count;
-      this.spawnChild(e,"skeletons",clamp(e.x+b.SpawnRadius/1000*Math.cos(a),0.6,17.4),
-        clamp(e.y+b.SpawnRadius/1000*Math.sin(a),0.8,31.2),true,0.5);
+    const b = barrelDrop;
+    this.extraBlast(e, b.damage, b.radius, b.knockback, b.air, { death: true });
+    for (let i=0; i<b.count; i++) {
+      const a = 2*Math.PI*i/b.count;
+      this.spawnChild(e,"skeletons",clamp(e.x+b.radiusOfSpawn*Math.cos(a),0.6,17.4),
+        clamp(e.y+b.radiusOfSpawn*Math.sin(a),0.8,31.2),true,b.deploy);
     }
   }
 
@@ -8049,18 +8059,15 @@ export class Battle {
         break;
       case "suspicious-bush": split("bush-goblin", 2, 0.5); break;
       case "goblin-demolisher":
+      case "phoenix": {
         if (this.cardEffects) {
-          const d = effects.demolisher;
-          this.extraBlast(e, Math.floor(d.Damage*2.56), d.Radius/1000, d.Pushback/1000, true);
-        } else this.extraBlast(e, 404, 2.5);
+          const d = deathBlastFor(e.card)!;
+          this.extraBlast(e, d.damage, d.radius, d.knockback, d.air, { death: true });
+        } else if (e.card === "phoenix") this.extraBlast(e, 163, 2, 0.5, true);
+        else this.extraBlast(e, 404, 2.5);
+        if (e.card === "phoenix") split("phoenix-egg", 1, 0, 0);
         break;
-      case "phoenix":
-        if (this.cardEffects) {
-          const d = effects.phoenix;
-          this.extraBlast(e, Math.floor(d.Damage*2.56), d.Radius/1000, d.Pushback/1000, true);
-        } else this.extraBlast(e, 163, 2, 0.5, true);
-        split("phoenix-egg", 1, 0, 0);
-        break;
+      }
       case "elixir-golem":
       case "elixir-golem2":
       case "elixir-golem4": {
@@ -8130,7 +8137,7 @@ export class Battle {
         this.time - (e.decoyHitAt ?? -Infinity) >= heroStats.decoyReaction.TimeThreshold/1000)
       e.decoyHitAt = this.time;
     if (this.cardEffects && e.evolved && e.card === "skeleton-barrel" && !e.shots &&
-        e.hp <= e.maxHp*effects.skeletonBarrel.HealthPercentages[0]/100) {
+        e.hp <= e.maxHp*barrelDrop.threshold/100) {
       e.shots = 1;
       this.dropSkeletons(e);
     } else if(!this.cardEffects && e.evolved && e.card==="skeleton-barrel" && !e.shots && e.hp<=e.maxHp/2) {
@@ -8311,7 +8318,7 @@ export class Battle {
       const id = this.nextId++;
       this.projectiles.push({
         id, team: e.team, x: e.x, y: e.y, tx: e.x, ty: e.y, target: null,
-        damage: this.rulesVersion >= MIRROR_LEVEL_RULES ? this.secondaryAmount(e,bomb.damage) : mirrorAmount(e.levelSource ? this.scaled(e.team,e.levelSource,bomb.damage) : bomb.damage, e.mirrorBoost), remaining: bomb.delay, duration: bomb.delay,
+        damage: this.deathAmount(e, bomb.damage), remaining: bomb.delay, duration: bomb.delay,
         splash: bomb.radius, air: bomb.air,
         style: falling ? "bomb" : "giant-skeleton-bomb", stun: 0, source: e.id,
         ...(!falling || this.rulesVersion >= 2 ? {
@@ -8330,7 +8337,7 @@ export class Battle {
       const blast = e.card === "ice-golem" ? undefined : effects.blasts[e.card];
       const { radius } = blast ?? effects.ice;
       const base = (blast ?? effects.ice).damage;
-      const damage = this.rulesVersion >= MIRROR_LEVEL_RULES ? this.secondaryAmount(e,base) : mirrorAmount(e.levelSource ? this.scaled(e.team,e.levelSource,base) : base, e.mirrorBoost);
+      const damage = this.deathAmount(e, base);
       if (!blast) {
         const { duration, slow } = effects.ice;
         this.areas.push({
@@ -8375,7 +8382,7 @@ export class Battle {
       }
     }
     if (e.card === "lumberjack" && !e.fadeAt) {
-      this.dropRage(e.team, e.x, e.y, e.id, e.mirrorBoost);
+      this.dropRage(e.team, e.x, e.y, e.mirrorBoost, e);
       this.emitAudio("death-spawn", e.team, "lumberjack", e.id);
     }
     if (e.card === "night-witch" && this.rulesVersion < PRODUCTION_RULES) {

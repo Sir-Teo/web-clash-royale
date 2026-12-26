@@ -17,7 +17,7 @@ import { barrelDeployTime } from "../game/barrel-formation";
 import { minerCrownDamage, projectileCrownDamage } from "../game/crown-damage";
 import { poisonTickDamage } from "../game/poison-damage";
 import { collectorProfile, firingInterval, summonProfile, summonCycle } from "../game/summon-clock";
-import { deathBombFor, deathEffects } from "../game/death-effects";
+import { barrelDrop, deathBlastFor, deathBombFor, deathEffects } from "../game/death-effects";
 import { canJumpRiver, riverJump } from "../game/river";
 import { drillStats } from "../game/champions";
 import { TUNNEL_RULES, ROLL_RULES, FIELD_RULES, INTERACTION_RULES, RIVER_JUMP_RULES, CURRENT_RULES, SQUAD_RULES, RAGE_RULES, DIRECT_RULES, STRIKE_RULES, POISON_RULES, TORNADO_RULES, WIZARD_RULES, MIRROR_RULES } from "../game/match-pacing";
@@ -583,10 +583,13 @@ export function cardDetails(id: CardId, version = CURRENT_RULES, evolved = false
   const summoned = wave && cards[wave.child as CardId];
   const deathBomb = deathBombFor(id, version);
   const showEvolution = evolved && version >= HEALING_RULES;
-  const hp = showEvolution && id === "bats" ? evolvedBatHp(c.hp) : c.hp;
+  const blast = version >= CARD_EFFECT_RULES ? deathBlastFor(id) : undefined;
+  const doubleDrop = aim && id === "skeleton-barrel";
+  const hp = doubleDrop ? barrelDrop.hp : showEvolution && id === "bats" ? evolvedBatHp(c.hp) : c.hp;
   const healer = id === "battle-healer" && version >= CARD_EFFECT_RULES ? cardEffects.healer : undefined;
   const isSquad = id === "three-musketeers" && version >= SQUAD_RULES;
   const note = [
+    doubleDrop ? "Releases Skeletons once at the health threshold and again on destruction. Each drop deals its own ground damage." : "",
     pellets ? "Each pellet stops at the first enemy it hits. The full volley assumes all pellets connect." : "",
     aim && id === "hunter" ? "The net fires independently at the closest eligible troop. On impact it stuns the target and grounds it if airborne. A full bar means the net can fire when a target is available." : "",
     aim && id === "elite-barbarians" ? "Each Barbarian has a separate spear timer. A spear needs a distant ground target and leaves a trail of Rage." : "",
@@ -810,6 +813,23 @@ export function cardDetails(id: CardId, version = CURRENT_RULES, evolved = false
         stat("Death radius", tiles(effects.ice.radius), "scan"),
         stat("Slow field duration", seconds(effects.ice.duration), "timer"),
         stat("Slow duration", seconds(effects.ice.slow), "timer"),
+      ] : []),
+      ...(blast ? [
+        stat(id === "skeleton-barrel" ? "Damage per drop" : "Death damage", blast.damage, "swords"),
+        stat("Blast radius", tiles(blast.radius), "scan"),
+        stat("Blast targets", blast.air ? "Air & ground" : "Ground", "crosshair"),
+        stat("Blast knockback", tiles(blast.knockback), "scan"),
+      ] : []),
+      ...(id === "skeleton-barrel" && blast ? [
+        ...(doubleDrop ? [
+          stat("First drop", barrelDrop.threshold + "% HP", "heart"),
+          stat("First drop HP", Math.floor(hp * barrelDrop.threshold / 100), "heart"),
+        ] : []),
+        stat("Drops", doubleDrop ? 2 : 1, "users"),
+        stat("Skeletons per drop", barrelDrop.count, "users"),
+        stat("Spawn hitpoints", cards.skeletons.hp, "heart"),
+        stat("Spawn damage per hit", cards.skeletons.damage, "swords"),
+        stat("Spawn deploy time", seconds(barrelDrop.deploy), "timer"),
       ] : []),
       ...(deathBomb ? [
         stat("Death bomb damage", deathBomb.damage, "swords"),

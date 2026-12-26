@@ -1,3 +1,4 @@
+import effects from "./apk-card-effects.json" with { type: "json" };
 import defense from "./apk-defense-settings.json" with { type: "json" };
 import apk from "./apk-death-settings.json" with { type: "json" };
 import balloon from "./balloon-bomb-data.json" with { type: "json" };
@@ -7,6 +8,32 @@ import lava from "./lava-hound-data.json" with { type: "json" };
 import ice from "./ice-golem-data.json" with { type: "json" };
 import spirit from "./ice-spirit-data.json" with { type: "json" };
 import { CURRENT_RULES, DEATH_RULES, DEFENSE_RULES } from "./match-pacing";
+
+// The effect table contains base damage and distances in thousandths of a tile.
+// Keep the original tournament conversion before applying any level curve.
+function blast(base: number, effect: { Radius: number; Pushback: number }, air: boolean) {
+  return { damage: Math.floor(base * 2.56), radius: effect.Radius / 1000,
+    knockback: effect.Pushback / 1000, air };
+}
+
+export const barrelDrop = {
+  ...blast(effects.barrel.BaseDamage, effects.barrel, false),
+  hp: Math.floor(effects.skeletonBarrel.Hitpoints * 256 / 100),
+  threshold: effects.skeletonBarrel.HealthPercentages[0],
+  count: effects.barrel.Count,
+  radiusOfSpawn: effects.barrel.SpawnRadius / 1000,
+  deploy: 0.5,
+};
+
+const demolisherBlast = blast(effects.demolisher.Damage, effects.demolisher, true);
+const phoenixBlast = blast(effects.phoenix.Damage, effects.phoenix, true);
+export function deathBlastFor(id: string) {
+  switch (id) {
+    case "skeleton-barrel": return barrelDrop;
+    case "goblin-demolisher": return demolisherBlast;
+    case "phoenix": return phoenixBlast;
+  }
+}
 
 function split(card: "golemite" | "lava-pup", profile: typeof apk.splits.golem) {
   const { count, radius } = profile;

@@ -1,6 +1,14 @@
 # APK comparison · 17.456.261206
 
-## Current status · rules 137
+## Current status · rules 138
+
+The [bomb indicators](../src/render/bomb-fuses.ts) follow the actual projectile’s position, splash radius and remaining combat ticks. The [death table](../src/game/apk-death-settings.json) and [defense table](../src/game/apk-defense-settings.json) supply three-second bombs for Balloon, Giant Skeleton and Bomb Tower. [Explosive Escape](../src/game/apk-interactions.json) leaves a one-second bomb. All four have a three-tile radius. A target’s body can overlap that circle even when its center lies outside. The countdown rounds up to tenths. The rings, colors and labels are local UI choices.
+
+Rules 138 use the dying body’s current level for bombs, Golem and Golemite blasts, Ice Golem’s burst, Phoenix, Goblin Demolisher, Skeleton Barrel drops and Lumberjack’s bottle. The bottle’s Tower damage scales separately. Child troops still use their source card’s purchased level. Archived rules retain the previous calculations. Friendly battles require protocol 83.
+
+The [card effects table](../src/game/apk-card-effects.json) gives evolved Skeleton Barrel 260 base hitpoints and a 75% threshold. At level 11 the browser uses 665 HP and releases seven Skeletons at 498 HP or less, then seven more on destruction. The two markers track unused drops. Lethal damage crossing the threshold triggers both drops. That ordering, the current-level interpretation and the half-second Skeleton deployment need device verification.
+
+### Rules 137
 
 The [production preview](../src/ui/production-preview.ts) covers the two huts, Tombstone, Elixir Collector, Witch, Night Witch and Furnace. It uses the [wave and payout data](../src/game/apk-production-settings.json), [Furnace timings](../src/game/apk-furnace-settings.json), [faster attack cycle](../src/game/apk-card-effects.json) and the same speed multipliers as battle. The slider counts completed production ticks and shows the final payout separately. Upgrade comparisons use the source card’s level for each summon.
 
@@ -113,7 +121,7 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 | Levels | Opt-in ranked solo levels use rarity power curves for primary health, shields, damage, summons, death effects and Clone damage. Rules 108 include The Log, Rage, Lumberjack bottles, charge damage and Evolution shields. Mirror uses its own level plus one, through level 17. Pause, replay, battle log and shared deck windows use the recorded levels and forms. Archived matches show the recorded level and the archived tournament comparison. | Tournament 11 remains the default. Opponent and King levels use deck averages. Some secondary effects retain fixed stats. |
 | UI and art | Six package fonts, 22 dialog paths checked at eight viewport sizes, all 124 card details checked in desktop Chromium and mobile WebKit, compact dialogs, searchable forms, 32 ladder icons, 110 base animation families and 44 Evolution sets, 39 Hero sets and 138 selected cues for the 50 added cards. | Three base units and the Hero rigs use sampled poses. Native window layouts, localization, animation layers, scale and sound mixing need comparison. |
 | Battlefields | Solo play uses the current ladder field or Training Camp. All 33 field IDs survive replay file export and import. Reversing the view keeps collector towers on the recorded owner’s side. | Scenery is static. Ten layouts reference unresolved decorative clips. Older recordings without a field ID use Goblin Stadium or Training Camp. Private 1v1 uses Goblin Stadium. |
-| Modes | Local solo, practice, replays, private 1v1 (protocol 82), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
+| Modes | Local solo, practice, replays, private 1v1 (protocol 83), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
 
 ### Lobby navigation
 

@@ -1,0 +1,53 @@
+.bomb-fuse {
+  --edge: #79edff;
+  --ink: #123d66;
+  --wash: #3eb6ff18;
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+  border-radius: 50%;
+  background: var(--wash);
+  box-shadow:
+    0 0 0 1px #132437a8,
+    inset 0 0 0 1px #ffffffe0;
+}
+.bomb-fuse[data-team="red"] {
+  --edge: #ff7963;
+  --ink: #842a2a;
+  --wash: #ef30251c;
+}
+.bomb-fuse::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: conic-gradient(var(--edge) var(--arc), transparent var(--arc));
+  mask-image: radial-gradient(
+    ellipse closest-side,
+    transparent calc(100% - 3px),
+    black calc(100% - 2px)
+  );
+}
+.bomb-fuse span {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 1px 5px;
+  border-radius: 9px;
+  color: white;
+  background: var(--ink);
+  border: 1px solid var(--edge);
+  box-shadow: 0 1px 2px #181323cf;
+  font:
+    800 11px/1.1 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.bomb-fuse.below span {
+  top: 100%;
+}
+.bomb-fuse.urgent span {
+  color: #ffeb93;
+  border-color: #ffd45b;
+}

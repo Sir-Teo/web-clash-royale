@@ -46,7 +46,7 @@ export function evolutionStatus(e: Body, now: number, version: number) {
     fill: Math.max(0, Math.min(1, 1 - remaining / cooldown)),
     description: name + (tenths > 0 ? " in " + tenths / 10 + " s" : " ready"),
   });
-  const stock = (kind: "sniper" | "drill", name: string, capacity: number) => {
+  const stock = (kind: "sniper" | "drill" | "barrel", name: string, capacity: number) => {
     const count = Math.max(0, capacity - (e.shots ?? 0));
     const loading = kind === "sniper" && count > 0 && tenths > 0;
     return {
@@ -67,6 +67,8 @@ export function evolutionStatus(e: Body, now: number, version: number) {
   switch (e.card) {
     case "musketeer":
       return stock("sniper", "sniper shot", sniper.rounds);
+    case "skeleton-barrel":
+      return stock("barrel", "Skeleton drop", 2);
     case "goblin-drill":
       return stock("drill", "relocation", relocation.thresholds.length);
     case "hunter":

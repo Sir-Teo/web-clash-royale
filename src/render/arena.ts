@@ -43,6 +43,7 @@ import type { ProjectileVisual } from "./projectiles";
 import { DeploymentPreview } from "./deployment";
 import { evolutionStatus } from "../ui/evolution-status";
 import { productionStatus } from "../ui/production-status";
+import { BombFuses } from "./bomb-fuses";
 import { UnitMeters } from "./unit-meter";
 import { EvolutionGuide } from "./evolution-guide";
 import { BlindSpotIndicator } from "./blind-spot";
@@ -286,6 +287,7 @@ export class Arena {
   private rangeRing: T.Mesh;
   private guide = new EvolutionGuide();
   private unitMeters = new UnitMeters();
+  private bombFuses = new BombFuses((x, y) => this.screen(x, y, 0.09));
   private blindSpot = new BlindSpotIndicator();
   private block = new T.Group();
   private blockedLanes: T.Mesh[] = [];
@@ -1472,6 +1474,7 @@ export class Arena {
     this.showPlacement(null, null);
     this.deployment.clear();
     this.unitMeters.clear();
+    this.bombFuses.clear();
     for (const v of this.units.values()) {
       this.scene.remove(v.object);
       v.label?.remove();
@@ -2446,6 +2449,7 @@ export class Arena {
         }
         continue;
       }
+      this.bombFuses.show(p, this.labels);
       liveShots.add(p.id);
       let shot = this.shots.get(p.id);
       if (!shot) {
@@ -2598,6 +2602,7 @@ export class Arena {
           0.4,
         );
     }
+    this.bombFuses.finishFrame();
     for (const [id, s] of this.shots)
       if (!liveShots.has(id)) {
         this.scene.remove(s.object);
@@ -3547,6 +3552,7 @@ export class Arena {
     this.blindSpot.dispose();
     this.guide.dispose();
     this.unitMeters.clear();
+    this.bombFuses.clear();
     this.deployment.clear();
     this.destruction.clear();
     this.crowns.clear();

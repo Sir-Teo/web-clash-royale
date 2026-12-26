@@ -1,4 +1,6 @@
 import { barrage, closeAxe, hunterVolley, powerShot, rageSpear, sniper } from "../game/evolution-aim";
+import { barrelDrop, deathBlastFor, deathBombFor, deathEffects } from "../game/death-effects";
+import charge from "../game/apk-charge-settings.json" with { type: "json" };
 import { summonProfile } from "../game/summon-clock";
 import { breakfastStages } from "../game/breakfast";
 import { HERO_COMBAT_RULES, WIND_RULES, CARD_EFFECT_RULES, REROLL_RULES, WARP_RULES, CADET_RULES, CUBE_RULES, HURL_RULES, SURGE_RULES, WHIRLWIND_RULES, STORM_RULES, ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
@@ -166,7 +168,8 @@ export function collectionStats(id: CardId, level: number, form: CardForm = ""):
   const rows: Values = [];
   function body(member: CardId, prefix = "") {
     const card = CARD_MAP[member];
-    rows.push([prefix + "Hitpoints", card.hp], [member === "hunter" ? "Damage per pellet" : prefix + "Damage", card.damage],
+    const hp = member === "skeleton-barrel" && form === "evo" ? barrelDrop.hp : card.hp;
+    rows.push([prefix + "Hitpoints", hp], [member === "hunter" ? "Damage per pellet" : prefix + "Damage", card.damage],
       [prefix + "Shield", cardShieldHitpoints(member)]);
   }
   const shot = directShot(id);
@@ -217,9 +220,24 @@ export function collectionStats(id: CardId, level: number, form: CardForm = ""):
     body("goblins","Goblin · ");
   }
   if (id==="vines") rows.push(["Tower damage per hit",fields.vines.TowerDamage]);
-  const wave = summonProfile(id);
-  if (wave) {
-    const child = CARD_MAP[wave.child as CardId];
+  const death = deathEffects();
+  const bomb = deathBombFor(id);
+  if (bomb) rows.push(["Death bomb damage", bomb.damage]);
+  const blast = deathBlastFor(id);
+  if (blast) rows.push([id === "skeleton-barrel" ? "Damage per drop" : "Death damage", blast.damage]);
+  if (id === "golem")
+    rows.push(["Death damage", death.blasts.golem.damage], ["Golemite death damage", death.blasts.golemite.damage]);
+  if (id === "ice-golem") rows.push(["Death damage", death.ice.damage]);
+  if (id === "lumberjack")
+    rows.push(["Bottle damage", CARD_MAP.rage.damage], ["Bottle Crown Tower damage", bottle.towerDamage]);
+  if (id === "battle-ram" || id === "prince" || id === "dark-prince")
+    rows.push(["Charge damage", charge.chargeDamage[id]]);
+  const spawn = id === "golem" || id === "lava-hound" ? death[id].card
+    : id === "battle-ram" ? "barbarians"
+    : id === "skeleton-barrel" ? "skeletons"
+    : summonProfile(id)?.child as CardId | undefined;
+  if (spawn) {
+    const child = CARD_MAP[spawn];
     rows.push(["Spawn hitpoints", child.hp], ["Spawn damage per hit", child.damage]);
   }
   if (isChampion(id)) rows.push(...championHits(id));
@@ -236,6 +254,8 @@ export function collectionStats(id: CardId, level: number, form: CardForm = ""):
     rows.push(["Barrage per shell", barrage.damage], ["Tower per shell", barrage.towerDamage]);
   const values: Values = rows.filter(([, amount]) => amount > 0)
     .map(([label, amount]) => [label, levelAmount(id, level, amount)]);
+  if (id === "skeleton-barrel" && form === "evo")
+    values.push(["First drop HP", Math.floor(levelAmount(id, level, barrelDrop.hp) * barrelDrop.threshold / 100)]);
   if (id === "hunter")
     values.push(["Full volley", levelAmount(id, level, CARD_MAP[id].damage) * hunterVolley.pellets]);
   if (form === "evo" && (id === "archers" || id === "musketeer" || id === "executioner")) {
