@@ -150,9 +150,16 @@ for (const reverse of [false, true])
           timeout: 30000,
         });
         await expect(p.locator(".room-players")).toContainText("Red Ahead");
+        await expect(p.locator(".room-note")).toContainText(
+          "Base cards and Tower Princess only. Solo Heroes and Evolutions stay off.",
+        );
       }
       await expect.poll(() => confirmed(page)).toEqual(PRESETS[1].deck);
       await expect.poll(() => confirmed(friend)).toEqual(PRESETS[2].deck);
+      const previousSize = page.viewportSize()!;
+      await page.setViewportSize({ width: 320, height: 568 });
+      await expect(page.locator("#room-ready")).toBeInViewport({ ratio: 1 });
+      await page.setViewportSize(previousSize);
       await page.locator("#room-ready").click();
       await expect(page.locator("#room-ready")).toHaveText("Cancel ready");
       // A guest change must clear the already-ready host.

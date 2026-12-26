@@ -69,6 +69,7 @@ import {
   HIT_RESPONSE_RULES,
   PROJECTILE_HEIGHT_RULES,
   CURRENT_RULES,
+  RIDER_AND_ABILITY_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
   LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES, FIELD_RULES, TUNNEL_RULES, OPPONENT_EVOLUTION_RULES, MOUNTED_RULES, CARD_EFFECT_RULES, COMBAT_FIX_RULES, ARENA_EDGE_RULES,
@@ -1281,6 +1282,7 @@ export class Battle {
   private sepBldgX = emptyCoordinates;
   private sepBldgY = emptyCoordinates;
   private sepBldgR = emptyCoordinates;
+  private sepBldgTeam: Team[] = [];
   private readonly troopSeparation = new TroopSeparation();
   private readonly runThink?: (battle: Battle) => void;
   constructor(options: EngineOptions = {}) {
@@ -1630,6 +1632,15 @@ export class Battle {
     return this.combatFixes && e?.capturedBy !== undefined && (this.findEntity(e.capturedBy)?.hp ?? 0) > 0;
   }
 
+  // Choose ownership before checking availability. Stun, deployment and
+  // spent charges must not send an activation to the other lane.
+  ownsChampionAbility(unit: Entity) {
+    if (this.rulesVersion < RIDER_AND_ABILITY_RULES) return true;
+    return unit.hp > 0 && !unit.clone &&
+      !this.entities.some(other => other.id > unit.id && other.team === unit.team &&
+        other.card === unit.card && other.hp > 0 && !other.clone);
+  }
+
   abilityActor(team: Team, card: Champion | Hero) {
     if (isHero(card)) return this.entities.find(e => e.hero === card && e.team === team && !this.captive(e) &&
       e.hp > 0 && e.deploy <= 0 && !e.clone && !e.abilityUses && !e.queuedBarrel &&
@@ -1638,7 +1649,8 @@ export class Battle {
       (e.banner ? this.time < e.bannerUntil! : e.stun <= 0 || e.freezeTick === this.tick));
     return this.entities.find(e => {
       if (e.team !== team || e.card !== card || e.hp <= 0 || e.clone || e.deploy > 0 || this.captive(e) ||
-          (e.abilityUses ?? 0) >= abilityCharges(card) || (e.abilityReady ?? 0) > this.time) return false;
+          (e.abilityUses ?? 0) >= abilityCharges(card) || (e.abilityReady ?? 0) > this.time ||
+          !this.ownsChampionAbility(e)) return false;
       const caster = card === "goblinstein" && this.rulesVersion >= INTERACTION_RULES ? this.doctorFor(e) : e;
       return caster && !this.captive(caster) && (caster.stun <= 0 || (caster.freezeTick === this.tick && caster.stun <= STEP + 1e-8));
     });
@@ -3405,6 +3417,7 @@ export class Battle {
       if (this.aiTimer <= 0) {
         if (this.runThink) for (const actor of this.entities) {
           if (actor.team === "red" && isChampion(actor.card) && actor.target !== null &&
+              this.ownsChampionAbility(actor) &&
               this.activateAbility("red", actor.card).ok) break;
         }
         this.runThink?.(this);
@@ -7671,6 +7684,7 @@ export class Battle {
         bldgX[buildingCount] = bx;
         bldgY[buildingCount] = by;
         bldgR[buildingCount] = br;
+        this.sepBldgTeam[buildingCount] = e.team;
         buildingCount++;
         if (bx - br < bldgMinX) bldgMinX = bx - br;
         if (bx + br > bldgMaxX) bldgMaxX = bx + br;
@@ -7710,8 +7724,22 @@ export class Battle {
           if (dx * dx + dy * dy > min * min * (1 + 1e-12)) continue;
           const d = Math.hypot(dx, dy);
           if (d > 0.001 && d < min) {
-            ux = bldgX[j] + (dx / d) * min;
-            uy = bldgY[j] + (dy / d) * min;
+            // A straight approach behind a friendly building loses its entire
+            // step to radial separation. Slide that blocked distance along the
+            // rim instead. Break exact ties toward midfield on either lane.
+            if (this.rulesVersion >= RIDER_AND_ABILITY_RULES &&
+                this.sepBldgTeam[j] === unit.team && unit.move > 0 && unit.stun <= 0 &&
+                (unit.team === "blue" ? dy > 0 : dy < 0) && Math.abs(dx) < ur &&
+                canJumpRiver(unit.card, this.rulesVersion)) {
+              const inward = bldgX[j] === 9 ? (unit.team === "blue" ? 1 : -1) : Math.sign(9 - bldgX[j]);
+              const side = Math.sign(dx) || inward;
+              const offset = dx + side * (min - d);
+              ux = bldgX[j] + offset;
+              uy = bldgY[j] + Math.sign(dy) * Math.sqrt(Math.max(0, min * min - offset * offset));
+            } else {
+              ux = bldgX[j] + (dx / d) * min;
+              uy = bldgY[j] + (dy / d) * min;
+            }
             moved = true;
           }
         }

@@ -150,6 +150,18 @@ describe("shared deck links", () => {
       "26000017;26000021;27000010;28000016;27000000;28000025;28000006;26000108",
     );
   });
+  it("applies the two-Champion limit only to external links", () => {
+    const two: CardId[] = ["archer-queen", "monk", ...STARTER_DECK.slice(2)];
+    expect(decodeDeckCode(encodeGameDeckLink(two))).toEqual(two);
+    const extra: CardId[] = ["boss-bandit", ...STARTER_DECK.slice(1)];
+    const three: CardId[] = ["boss-bandit", ...two.slice(0, 7)];
+    const extraId = encodeGameDeckLink(extra).split("deck=")[1].split(";")[0];
+    const incoming = encodeGameDeckLink(two).replace(/;[0-9]+$/, ";" + extraId);
+    expect(() => encodeGameDeckLink(three)).toThrow("3 Champions");
+    expect(() => decodeDeckCode(incoming)).toThrow("3 Champions");
+    expect(decodeDeckCode(encodeDeckCode(three))).toEqual(three);
+    expect(decodeDeckCode(encodeArenaDeckLink(three, page), page)).toEqual(three);
+  });
   it("accepts localized, escaped and native links with optional loadout metadata", () => {
     for (const link of [
       deep,

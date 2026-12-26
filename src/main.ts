@@ -255,6 +255,7 @@ import {
   encodeDeckCode,
   encodeArenaDeckLink,
   encodeGameDeckLink,
+  gameLinkProblem,
   MAX_DECK_CODE_BYTES,
 } from "./game/deck-code";
 import type { DeckSelection } from "./game/match-decks";
@@ -577,7 +578,7 @@ $("#app").innerHTML = `
     <div class="arena-stage" id="arena-stage"><div class="arena-vignette"></div><div class="arena-canvas" id="arena-canvas"></div><p class="keyboard-deployment-a11y" id="keyboard-deployment-instructions">Battle controls: keys 1 through 4 select a card. Arrow keys aim in half-tile steps. Hold Shift for two-tile steps. Enter deploys. Escape cancels a selection or pauses. Space pauses. M toggles sound effects. Question mark opens controls. Tab leaves the battlefield.</p><p class="keyboard-deployment-a11y" id="keyboard-deployment-status" role="status" aria-live="polite" aria-atomic="true"></p>
      <div class="arena-corner top-left"></div><div class="arena-corner bottom-right"></div>
      <div class="lobby-bottom">
-      <div class="battle-button-wrap"><button id="battle-button" class="battle-button">${icon("swords")} Battle</button></div>
+      <div class="battle-button-wrap"><button id="battle-button" class="battle-button" aria-label="Battle">${icon("swords")}<span>Battle<small id="battle-form-note" hidden></small></span></button></div>
       <button id="friend-button" class="friend-button" aria-label="Play with a friend">${icon("users")}<span>Friendly <br/>battle</span></button>
      </div>
      <button class="arena-preview" aria-label="Show battlefield" aria-pressed="false" aria-controls="arena-canvas">
@@ -2827,7 +2828,30 @@ function syncIdleProfile() {
     revealLobbyDeckControl(replacement);
   }
 }
+function soloEvolution(id?: Evolution) {
+  if (!id || mode === "training") return id;
+  return (profile.inventory?.shards[id] ?? 0) >= 6 ? id : undefined;
+}
+
+function refreshBattleFormNote() {
+  const note = $("#battle-form-note");
+  const id = profile.evolution;
+  if (id && profile.deck.includes(id) && !soloEvolution(id)) {
+    const shards = profile.inventory?.shards[id] ?? 0;
+    setText(note, `Evo locked · ${shards}/6`);
+    note.hidden = false;
+    battleButtonEl.title = `${CARD_MAP[id].name} will use its base form. Collect six shards or switch to Training.`;
+    battleButtonEl.setAttribute("aria-describedby", note.id);
+  } else {
+    note.hidden = true;
+    setText(note, "");
+    battleButtonEl.removeAttribute("title");
+    battleButtonEl.removeAttribute("aria-describedby");
+  }
+}
+
 function refreshDeck() {
+  refreshBattleFormNote();
   if (screen === "lobby" && arenaPreview.getAttribute("aria-pressed") === "true") refreshLobbyBattle();
   const tabs = $("#deck-tabs");
   const disabled = screen !== "lobby";
@@ -3241,9 +3265,8 @@ function startBattle(
     levels: !online && !practiceMatch && mode !== "training" && profile.useLevels
       ? deckLevels(profile.deck,profile.inventory?.levels??{}) : undefined,
     hero: online || practiceMatch?.format || practiceMatch?.openingSeed !== undefined ? undefined : forms.hero,
-    evolution: !online && !practiceMatch?.format && practiceMatch?.openingSeed === undefined && forms.evolution &&
-      (practiceMatch || mode === "training" || (profile.inventory?.shards[forms.evolution] ?? 0) >= 6)
-      ? forms.evolution : undefined,
+    evolution: online || practiceMatch?.format || practiceMatch?.openingSeed !== undefined
+      ? undefined : practiceMatch ? forms.evolution : soloEvolution(forms.evolution),
     opponentEvolution: practiceMatch?.recordedEvolution,
     ...classicEvos,
     opponentTower: online || practiceMatch?.format || practiceMatch?.openingSeed !== undefined ? undefined : profile.inventory?.opponentTower,
@@ -3477,6 +3500,7 @@ function updateAbilities() {
     const id = unit.hero ?? unit.card;
     if (unit.team !== "blue" || unit.hp <= 0 || unit.clone || unit.queuedBarrel || ready.has(id) ||
         !(isChampion(id) || (unit.hero && isHero(id))) ||
+        (isChampion(id) && !battle.ownsChampionAbility(unit)) ||
         unit.whirlwindPaidAt === undefined && !unit.hurlPending && unit.cubeScanAt === undefined &&
         !(unit.hero === "electro-wizard" && battle.rulesVersion >= SURGE_RULES) &&
         (unit.abilityUses ?? 0) >= (isHero(id) ? heroes[id].charges : abilityCharges(id))) continue;
@@ -4929,10 +4953,13 @@ function bindDeckCodeCopy(
   const copy = $<HTMLButtonElement>(buttonSelector);
   const status = $(statusSelector);
   const format = $<HTMLSelectElement>("#deck-share-format");
+  const linkProblem = gameLinkProblem(deck);
   format.value = state.format ?? "code";
   const render = () => {
     state.format = format.value;
-    field.value = format.value === "game" ? encodeGameDeckLink(deck)
+    const incompatible = format.value === "game" && !!linkProblem;
+    copy.disabled = incompatible;
+    field.value = incompatible ? "" : format.value === "game" ? encodeGameDeckLink(deck)
       : format.value === "arena" ? encodeArenaDeckLink(deck, location.href)
       : encodeDeckCode(deck);
     if (field.id === "battle-deck-code-value")
@@ -4940,7 +4967,7 @@ function bindDeckCodeCopy(
     field.scrollTop = 0;
     field.setSelectionRange(0, 0);
     copy.innerHTML = icon("copy") + (format.value === "code" ? " Copy deck code" : " Copy deck link");
-    setText(status, "");
+    setText(status, incompatible ? linkProblem : "");
   };
   format.onchange = render;
   render();
@@ -4965,7 +4992,7 @@ function showPeerMultiplayer() {
     '<p class="modal-footnote">Keep both game tabs open. Battles pause when either player switches apps. Some remote networks block direct play; try the same Wi-Fi if connecting fails.</p>';
   let content = "";
   if (room) {
-    content = `<div class="room-banner">${icon("swords")}<span>${modeNames[room.mode]} · Level 11</span></div><p class="room-note">Connected directly. Deck or name changes clear both Ready checks.</p><div class="room-players">${room.players.map((p) => `<div class="room-player ${p.team}">${icon("shield")}<div><b>${esc(p.name)}</b><span>${p.ready ? "Ready for battle" : "Preparing deck"}</span></div>${icon(p.ready ? "check" : "swords")}</div>`).join("")}</div>${loadout ? `<section class="room-deck" data-peer-deck="${loadout.deck.join(",")}" aria-label="Your confirmed battle deck"><h3>Your battle deck</h3><div class="match-deck-grid">${loadout.deck.map((id) => cardHTML(id, `data-peer-card="${id}"`)).join("")}</div></section>` : ""}<button id="room-ready" class="primary-button" ${!peer.connected ? "disabled" : ""}>${room.players.find((p) => p.team === peer.team)?.ready ? "Cancel ready" : "Ready for battle"}</button>`;
+    content = `<div class="room-banner">${icon("swords")}<span>${modeNames[room.mode]} · Level 11</span></div><p class="room-note">Base cards and Tower Princess only. Solo Heroes and Evolutions stay off. Deck or name changes clear both Ready checks.</p><div class="room-players">${room.players.map((p) => `<div class="room-player ${p.team}">${icon("shield")}<div><b>${esc(p.name)}</b><span>${p.ready ? "Ready for battle" : "Preparing deck"}</span></div>${icon(p.ready ? "check" : "swords")}</div>`).join("")}</div>${loadout ? `<section class="room-deck" data-peer-deck="${loadout.deck.join(",")}" aria-label="Your confirmed battle deck"><h3>Your battle deck</h3><div class="match-deck-grid">${loadout.deck.map((id) => cardHTML(id, `data-peer-card="${id}"`)).join("")}</div></section>` : ""}<button id="room-ready" class="primary-button" ${!peer.connected ? "disabled" : ""}>${room.players.find((p) => p.team === peer.team)?.ready ? "Cancel ready" : "Ready for battle"}</button>`;
   } else if (peer.setup === "gathering" || peer.setup === "connecting") {
     content = `<div class="room-banner">${icon("users")}<span>${peer.setup === "gathering" ? "Preparing your connection…" : "Connecting to your friend…"}</span></div><p class="room-note" role="status">${peer.setup === "gathering" ? "This usually takes a few seconds." : "Keep this tab open on both devices."}</p>`;
   } else if (peer.setup === "offer" || peer.setup === "answer") {
@@ -4980,7 +5007,7 @@ function showPeerMultiplayer() {
       : peer.signal;
     content = `<div class="room-banner">${icon("users")}<span>${hosting ? "1. Send your invite" : "2. Send your reply"}</span></div><p class="room-note">${hosting ? (localHost ? "On the other phone, open this game at your computer's Wi-Fi address, then paste this invite code." : "Send this invite to your friend. They can open it or paste it into Play with a friend.") : "Send this reply back to the player who invited you. Keep this tab open while they paste it."}</p><div class="peer-sharing"><label class="field-label" for="peer-share">${hosting ? (localHost ? "INVITE CODE" : "INVITE LINK") : "CONNECTION REPLY"}</label><textarea id="peer-share" class="name-input peer-code" readonly rows="2" spellcheck="false">${esc(shareValue)}</textarea><div class="peer-share-actions"><button class="secondary-button" id="copy-peer">${hosting ? "Copy invite" : "Copy reply"}</button>${typeof navigator.share === "function" ? `<button class="secondary-button" id="share-peer">${hosting ? "Share invite" : "Share reply"}</button>` : ""}</div><p id="peer-share-status" role="status"></p></div>${hosting ? `<div class="room-divider">2. CONNECT YOUR FRIEND</div><form id="peer-accept-form"><label class="field-label" for="peer-reply">PASTE THEIR REPLY</label><textarea id="peer-reply" class="name-input peer-code" rows="2" placeholder="CR1.…" spellcheck="false" required>${esc(peerReply)}</textarea><button class="primary-button" type="submit">Connect friend</button><p class="peer-form-error" id="peer-reply-error" role="status"></p></form>` : '<p class="room-note" role="status">Waiting for your friend to connect…</p>'}`;
   } else {
-    content = `<div class="room-banner">${icon("users")}<span>Two players. One crown.</span></div><p class="room-note">Play directly between two browsers on Wi-Fi or online. Create an invite, then exchange one reply to connect.</p><button class="primary-button" id="create-peer">Create an invite</button><div class="room-divider">OR JOIN A FRIEND</div><form id="peer-join-form"><label class="field-label" for="peer-invite">PASTE THEIR INVITE</label><textarea id="peer-invite" class="name-input peer-code" rows="2" placeholder="Invite link or CR1.…" spellcheck="false" required>${esc(peerDraft)}</textarea><button class="secondary-button" type="submit">Join friend</button><p class="peer-form-error" id="peer-invite-error" role="status"></p></form>`;
+    content = `<div class="room-banner">${icon("users")}<span>Two players. One crown.</span></div><p class="room-note">Play directly between browsers at level 11 with base cards and Tower Princess. Create an invite, then exchange one reply to connect.</p><button class="primary-button" id="create-peer">Create an invite</button><div class="room-divider">OR JOIN A FRIEND</div><form id="peer-join-form"><label class="field-label" for="peer-invite">PASTE THEIR INVITE</label><textarea id="peer-invite" class="name-input peer-code" rows="2" placeholder="Invite link or CR1.…" spellcheck="false" required>${esc(peerDraft)}</textarea><button class="secondary-button" type="submit">Join friend</button><p class="peer-form-error" id="peer-invite-error" role="status"></p></form>`;
   }
   modal(
     "Play with a friend",
@@ -5383,6 +5410,7 @@ function showModes() {
   for (const { id } of choices)
     $(`[data-mode="${id}"]`).onclick = () => {
       mode = id;
+      refreshBattleFormNote();
       if (arenaPreview.getAttribute("aria-pressed") === "true") refreshLobbyBattle();
       $("#mode-name").textContent = modeNames[mode];
       $(".mode-select .mode-art").outerHTML = modeIcon(id);

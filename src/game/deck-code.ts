@@ -1,5 +1,6 @@
 import { exceedsUtf8Bytes } from "./utf8-size";
 import type { CardId } from "./cards";
+import { isChampion } from "./champions";
 import { validDeck } from "./playable-cards";
 import cardIds from "./apk-deck-ids.json" with { type: "json" };
 
@@ -20,10 +21,20 @@ export function encodeDeckCode(deck: readonly CardId[]): string {
   return DECK_CODE_PREFIX + deck.join(",");
 }
 
+/** The external link format is more restrictive than local practice decks. */
+export function gameLinkProblem(deck: readonly CardId[]): string {
+  const count = deck.filter(isChampion).length;
+  return count > 2
+    ? `This deck has ${count} Champions. Clash Royale links support up to two. Use a Browser Arena link or deck code for all eight cards.`
+    : "";
+}
+
 /** Share just the eight cards. Player identity and saved loadouts stay local. */
 export function encodeGameDeckLink(deck: readonly CardId[]): string {
   if (!validDeck(deck))
     throw new Error("Choose eight different supported cards.");
+  const problem = gameLinkProblem(deck);
+  if (problem) throw new Error(problem);
   const ids = deck.map((id) => cardIds[id as keyof typeof cardIds]);
   return (
     "https://link.clashroyale.com/en/?" + nativePrefix + "deck=" + ids.join(";")
@@ -63,6 +74,8 @@ function readGameLink(link: string): CardId[] {
       : [];
   if (!validDeck(cards))
     throw new Error("Choose a link with eight different supported cards.");
+  const problem = gameLinkProblem(cards);
+  if (problem) throw new Error(problem);
   return cards;
 }
 

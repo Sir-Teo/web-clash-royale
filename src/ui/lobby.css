@@ -515,6 +515,14 @@ body:not(.in-battle) {
     0 6px var(--edge);
   font-size: clamp(21px, 3.4svh, 30px);
 }
+#battle-form-note:not([hidden]) {
+  display: block;
+  margin-top: 2px;
+  font: 700 clamp(10px, 1.4svh, 13px)/1.15 var(--display);
+  color: #4b2a00;
+  text-shadow: 0 1px #ffdc72;
+  white-space: nowrap;
+}
 .lobby-bottom button svg {
   width: 1.2em;
   height: 1.2em;
