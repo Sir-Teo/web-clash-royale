@@ -1814,7 +1814,7 @@ export class Battle {
           const v = targets.shift();
           if (!v || dist(actor, v) > 5 + v.radius) break;
           this.displace(actor, v, -Math.max(0, dist(actor, v) - v.radius - actor.radius));
-          if(actor.team==="blue")this.mastery?.add(actor.card,"HitAnythingWithCharge");
+          this.mastery?.creditBody(actor, "HitAnythingWithCharge");
           this.hitFrom(actor, v, 335);
           if (v.kind !== "troop") break;
         }
@@ -4916,7 +4916,7 @@ export class Battle {
   }
   private collect(e: Entity, amount: number) {
     const owner = this.players[e.team];
-    if(e.team==="blue")this.mastery?.add("elixir-collector","GenerateElixir",amount);
+    this.mastery?.creditBody(e, "GenerateElixir", amount);
     owner.elixir = Math.min(MAX_ELIXIR, owner.elixir + amount);
     this.emitAudio("collect", e.team, "elixir-collector", e.id, undefined, { x: e.x, y: e.y });
   }
@@ -6238,7 +6238,7 @@ export class Battle {
       { effect: "dash-end:bandit" });
     if (target && hit) {
       const damage = this.secondaryAmount(e,dashProfile(this.rulesVersion).damage);
-      if(e.team==="blue")this.mastery?.add(e.card,"HitAnythingWithCharge");
+      this.mastery?.creditBody(e, "HitAnythingWithCharge");
       this.hitFrom(e, target, damage, false, false, !!e.nativeBanditGoal);
       this.emit("hit", e.team, target.x, target.y, "bandit", damage,
         { effect: "hit-special:bandit" });
@@ -6481,7 +6481,7 @@ export class Battle {
   // Resolve each ray against the front of the nearest eligible body. A piercing
   // arrow can cross several bodies. Hunter pellets stop at the first one.
   private launchPellets(team: Team, source: number, origin: Point, aim: Point, damage: number,
-    style: "hunter" | "firecracker", evolved = false, boosted?: true) {
+    style: "hunter" | "firecracker", parent?: Projectile) {
     const hunter = style === "hunter";
     const profile = hunter ? effects.trap : effects.fragments;
     const count = hunter ? effects.trap.MultipleProjectiles : effects.fragments.SpawnCount;
@@ -6497,8 +6497,9 @@ export class Battle {
         delay:hunter ? i*effects.trap.RandomDelay/(count-1)/1000 : 0,
         target:null,speed,homing:false,remaining:duration,duration,stun:0,splash:0,
         arrowRadius:profile.ProjectileRadius/1000,rollHits:[],pellet:true,
-        ...(boosted && { mirrorBoost: boosted }),
-        ...(evolved && {evolved:true as const})});
+        ...(parent?.mirrorBoost && this.combatFixes && { mirrorBoost: true as const }),
+        ...(parent?.evolved && {evolved:true as const})});
+      if (parent) this.mastery?.trackFragment(this.projectiles.at(-1)!, parent);
     }
   }
 
@@ -6626,9 +6627,8 @@ export class Battle {
       e.invisibleUntil = e.warpBoostUntil = undefined;
     }
     if(e.team==="blue" && this.mastery) {
-      this.mastery.add(e.card,"AttackSingleDeploy",1,e.id);
-      if(e.card==="royal-ghost" && target?.kind === "troop" && (e.invisibleUntil??0)>this.time)this.mastery.add(e.card,"SneakAttack");
-      if(e.chargeDistance!==undefined&&damage>e.damage)this.mastery.add(e.card,"HitAnythingWithCharge");
+      if(e.card==="royal-ghost" && target?.kind === "troop" && (e.invisibleUntil??0)>this.time)this.mastery.creditBody(e, "SneakAttack");
+      if(e.chargeDistance!==undefined&&damage>e.damage)this.mastery.creditBody(e, "HitAnythingWithCharge");
     }
     if(e.evolved && this.rulesVersion>=FORM_RULES) damage=this.formAttack(e,aim,target,damage);
     if (e.hero === "mini-pekka" && (this.rulesVersion < BREAKFAST_RULES ||
@@ -7132,7 +7132,7 @@ export class Battle {
     const { team, tx: x, ty: y } = p;
     const card = p.source ? "lumberjack" : "rage";
     const duration = leveledAreaDuration(card, this.rulesVersion);
-    if(team==="blue")this.mastery?.rage(this.nextId,p.source);
+    if (team === "blue" && !p.mirrorBoost) this.mastery?.rage(this.nextId, p.source);
     this.areas.push({
       id: this.nextId++, team, card: "rage", x, y,
       radius: this.cards.rage.radius!, duration, remaining: duration,
@@ -7467,7 +7467,7 @@ export class Battle {
         continue;
       }
       if (p.burst) {
-        this.launchPellets(p.team,p.source,{x:ptx,y:pty},{x:2*ptx-p.x,y:2*pty-p.y},p.damage,"firecracker",p.evolved, this.combatFixes ? p.mirrorBoost : undefined);
+        this.launchPellets(p.team,p.source,{x:ptx,y:pty},{x:2*ptx-p.x,y:2*pty-p.y},p.damage,"firecracker",p);
         if (this.combatFixes) this.projectileAudio(p);
         else this.audioProjectiles.delete(p.id);
         if (p.evolved) this.leaveSparks(p,{x:ptx,y:pty});
@@ -7928,7 +7928,7 @@ export class Battle {
     this.hitFrom(e,target,damage);
     this.emit("hit",e.team,target.x,target.y,e.card,damage);
     this.emitImpactAudio(e,damage);
-    if(e.team==="blue")this.mastery?.add(e.card,"HitAnythingWithCharge");
+    this.mastery?.creditBody(e, "HitAnythingWithCharge");
     if(target.hp>0)this.knockback(target,e,cfg.DashPushBack/1000);
     if(target.kind!=="troop"||chain.visited.length>=cfg.DashCount){
       e.chain=undefined;
@@ -7959,7 +7959,7 @@ export class Battle {
       const damage=this.championDamage(e,cfg.DashDamage);
       this.hitFrom(e,target,damage);
       this.emit("hit",e.team,target.x,target.y,e.card,damage);
-      if(e.team==="blue")this.mastery?.add(e.card,"HitAnythingWithCharge");
+      this.mastery?.creditBody(e, "HitAnythingWithCharge");
       e.cooldown=e.interval;
       return true;
     }
@@ -7976,7 +7976,7 @@ export class Battle {
     if (pull) this.chill(target, 2.5);
     if (leap) this.extraBlast(e, 537, 2.2, 1);
     if (!hook && !leap) {
-      if(e.team==="blue")this.mastery?.add(e.card,"HitAnythingWithCharge");
+      this.mastery?.creditBody(e, "HitAnythingWithCharge");
       this.hitFrom(e, target, this.secondaryAmount(e,491));
     }
     e.cooldown = hook ? 0 : e.interval;
@@ -7996,7 +7996,7 @@ export class Battle {
     else if (e.levelSource) damage = this.scaled(e.team,e.levelSource,damage);
     for (const v of this.entities) {
       if (v.hp <= 0 || v.team === e.team || (v.air && !air) || !distLe(e.x, e.y, v.x, v.y, radius + v.radius)) continue;
-      if(e.team==="blue"&&e.card==="little-prince")this.mastery?.add(e.card,"HitAnythingWithCharge");
+      if (e.card === "little-prince") this.mastery?.creditBody(e, "HitAnythingWithCharge");
       const dealt = v.kind === "tower" ? towerDamage ?? damage : damage;
       const hit = copied ? dealt : mirrorAmount(dealt, e.mirrorBoost);
       if (hit && options?.arrival) this.arrivalHit(e, v, hit);

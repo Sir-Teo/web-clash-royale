@@ -10,8 +10,9 @@ import {deckLevels, levelAmount} from "./game/battle-levels";
 import {heroes, heroStats, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution, type Evolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
-import {masteryProgress, masteryText} from "./game/mastery";
-import {upgradeAvailable, towerChances, victoryCardInfo, type Inventory,type CosmeticSlot,type MasteryChange,type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopDay,shopOffers,collectionTrack,collectionScore,maxLevelBonus,emptyInventory,cardCrystals,milestoneLabel,roadChest,milestones,upgradeInfo} from "./game/collection";
+import { masteryProgress } from "./game/mastery";
+import { battleMastery } from "./ui/battle-mastery";
+import {upgradeAvailable, towerChances, victoryCardInfo, type Inventory,type CosmeticSlot,type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopDay,shopOffers,collectionTrack,collectionScore,maxLevelBonus,emptyInventory,cardCrystals,milestoneLabel,roadChest,milestones,upgradeInfo} from "./game/collection";
 import {updateInventory,type InventoryAction} from "./game/profile";
 import {
   arenaAt,
@@ -4339,25 +4340,40 @@ function syncReplayControl() {
         : "Pause replay",
   );
 }
-function showBattleMastery(changes: MasteryChange[], back: () => void) {
-  const ids = [...new Set(changes.map(change => change.id))];
+function showBattleMastery(report: ReturnType<typeof battleMastery>, back: () => void) {
+  const { cards, gold } = report;
   modal("Card Mastery", `<div class="battle-mastery">
-    <p>${ids.length === 1 ? "1 card progressed" : ids.length + " cards progressed"} this battle</p>
-    ${ids.map(id => `<section>
-      <h3><img src="${cardArt(id)}" alt="">${esc(CARD_MAP[id].name)}</h3>
-      ${changes.filter(change => change.id === id).map(change => {
-        const title = masteryText(id, change.kind).title;
-        return `<div class="battle-task">
-          <strong>${esc(title)}</strong><b>+${fmt(change.after - change.before)}</b>
-          <progress aria-label="${esc(title)}" value="${change.after}" max="${change.goal}"></progress>
-          <span>${fmt(change.after)} / ${fmt(change.goal)}</span>
-          ${change.gold ? `<small>+${fmt(change.gold)} gold banked</small>` : ""}
-        </div>`;
-      }).join("")}
+    <div class="battle-mastery-summary">
+      <span>${cards.length} ${cards.length === 1 ? "card" : "cards"} progressed</span>
+      ${gold ? `<strong>${lobbyIcon("gold")}+${fmt(gold)} banked</strong>` : ""}
+    </div>
+    ${cards.map(({id, level, progress, tasks}) => `<section data-mastery-card="${id}">
+      <h3><img src="${cardArt(id)}" alt="">${esc(CARD_MAP[id].name)}<span>Lv. ${level}</span></h3>
+      ${tasks.map(({kind, title, before, after, target, earned}) => `
+        <div class="battle-task" data-earned="${kind}">
+          <div><strong>${esc(title)}</strong><b>+${fmt(after - before)}</b></div>
+          ${earned.map(tier => `<div class="battle-tier">
+            <span>✓ ${tier.label}${kind === "WinMatches" ? " unlocked" : " · " + fmt(tier.goal)}</span>
+            <small>+${fmt(tier.gold)} gold banked</small>
+          </div>`).join("")}
+          <div class="battle-meter" role="progressbar" aria-label="${esc(title)} · ${target.label}"
+            aria-valuenow="${after}" aria-valuemin="0" aria-valuemax="${target.goal}">
+            <span style="width:${100 * before / target.goal}%"></span><b style="width:${100 * (after - before) / target.goal}%"></b>
+          </div>
+          <div class="battle-target"><span>${fmt(after)} / ${fmt(target.goal)}</span>
+            <span>${target.earned ? "Complete" : target.label + " · " + fmt(target.gold) + " gold"}</span>
+          </div>
+          ${target.earned ? "" : `<p>${esc(target.description)}</p>`}
+        </div>`).join("")}
+      <details class="mastery-list">
+        <summary>All tasks <strong>${progress.earned} / ${progress.total} tiers</strong></summary>
+        ${masteryTasks(progress)}
+      </details>
     </section>`).join("")}
-    ${changes.some(c => c.gold) ? "<p>Collect banked gold in Card upgrades.</p>" : ""}
+    ${gold ? "<p>Collect banked gold in Card upgrades.</p>" : ""}
     <button class="secondary-button" data-dismiss-back>${icon("arrow-left")} Back to result</button>
   </div>`, "battle-mastery");
+  bindMastery($(".battle-mastery"));
   $(".battle-mastery [data-dismiss-back]").onclick = back;
 }
 
@@ -4398,6 +4414,9 @@ function showResult() {
     ),
     win = battle.winner === "blue",
     draw = battle.winner === "draw";
+  const masteryReport = reward.masteryChanges
+    ? battleMastery(reward.masteryChanges, profile.inventory ?? emptyInventory())
+    : undefined;
   const completedRecord = wasMultiplayer && completedMatchId
     ? profile.history.find((record) => record.matchId === completedMatchId)
     : profile.history[0];
@@ -4450,10 +4469,9 @@ function showResult() {
         </div>`,
         "result",
       );
-      const changes = reward.masteryChanges;
-      if (changes) {
+      if (masteryReport) {
         const button = $(".mastery-payout");
-        button.onclick = () => showBattleMastery(changes, returnToModal(button));
+        button.onclick = () => showBattleMastery(masteryReport, returnToModal(button));
       }
       if (completedBattle.lesson) {
         const name = lessons[completedBattle.lesson-1].reward.seconds === 1 ? "Wooden" : "Silver";

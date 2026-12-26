@@ -22,6 +22,8 @@ The lobby loads shared graphics and each match loads the art it needs. In **Batt
 
 **Inspect a Daily Deal.** Tap a card portrait in **Shop** to check the stats and see how the offer changes your collection. **Back to Daily Deals** returns to the offer. Only the price button starts a purchase, and **Free** collects a gift immediately.
 
+**Review mastery after a battle.** Tap **Card Mastery** on a ranked solo result. Blue shows earlier progress and green shows what you added. Each completed tier lists the gold sent to the bank. Expand **All tasks** under a card to check its level requirements and select another tier. Use **Back to result** to return, then collect banked gold in **Card upgrades**.
+
 **Check area damage.** Open Tornado in the collection, or select the Hero form of Wizard or the Evolution of Valkyrie. Each diamond marks a possible hit. The total assumes the target stays inside the ring for every hit. Wizard’s shot adds damage in a smaller area around the impact. Switch to Wizard’s Evolution to compare the shield and its blast.
 
 **Compare healing.** Inspect Heal Spirit to see healing per pulse and the total across four pulses. Battle Healer lists separate totals for deployment and each attack. Select **Evolution** on Bats, Witch or P.E.K.K.A. to check how much health they can gain above their starting hitpoints. You can preview a locked Evolution. Upgrading the base card leaves the shard requirement unchanged.

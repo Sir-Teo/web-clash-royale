@@ -8,6 +8,12 @@ Evolved Valkyrie’s five-tile whirlwind follows her swing and scales both troop
 
 The card window shows the hit schedule and potential damage at the selected level. Wizard’s Evolution shows shield and blast values separately from his Hero ability. [Combat tests](../tests/wind-effects.test.ts) exercise these values and replay seeking. Rules 133 and earlier preserve single-impact fire and fixed whirlwind damage. Friendly matches require protocol 79.
 
+### Ranked mastery
+
+The [task instructions](../src/game/apk-mastery-text.json) for Efficient Attacker require landed attacks from a single deployment. Dart Goblin, Flying Machine, Princess and Firecracker now earn credit on the first damaging hit of a shot. The browser counts a shield hit, treats splash and fragments from one attack as a single success, and keeps the deployment identity after the shooter dies. These counting choices need device verification. Copied attacks, Elixir Collector production and Rage effects no longer advance the original card’s corresponding tasks.
+
+The [battle report](../src/ui/battle-mastery.ts) lists each newly earned reward separately, including when a single battle crosses several thresholds. All tasks opens a read-only view of the collection level, locks and tier objectives. The report snapshots the result when the game settles rewards. Previously earned rewards, combat, replay rules and protocol are unchanged.
+
 ### Rules 133
 
 Heal Spirit, evolved Bats and evolved P.E.K.K.A. use the card level for each heal. The Spirit carries the amount from launch through impact, even for Mirror and Clone. Level changes from Royal Chef and evolved Electro Giant affect subsequent heals and adjust the maximum health available through healing. Earlier recordings retain their previous calculations.

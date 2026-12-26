@@ -276,41 +276,85 @@
   border-radius: 9px;
 }
 .mastery-payout svg { width: 17px; flex: none; }
-.battle-mastery { display: grid; gap: 12px; font-size: 13px; }
+.battle-mastery {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
 .battle-mastery p { color: #c6def7; margin: 0; line-height: 1.5; }
-.battle-mastery section { background: #112c4e; border-radius: 12px; padding: 12px; }
-.battle-mastery h3 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 16px; }
-.battle-mastery img { width: 44px; height: 54px; object-fit: contain; }
-.battle-task {
+.battle-mastery-summary, .battle-task > div {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px 10px;
+}
+.battle-mastery-summary strong { display: flex; align-items: center; gap: 5px; color: #ffdf7a; }
+.battle-mastery-summary .lobby-icon { width: 22px; height: 22px; }
+.battle-mastery section {
+  background: #112c4e;
+  border: 1px solid #41638b;
+  border-radius: 12px;
+  padding: 12px 12px 0;
+}
+.battle-mastery h3 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 16px; }
+.battle-mastery h3 span { margin-left: auto; font-size: 12px; color: #c6def7; white-space: nowrap; }
+.battle-mastery h3 img { width: 44px; height: 54px; object-fit: contain; }
+.battle-task {
+  display: grid;
+  gap: 7px;
   margin-top: 10px;
   border-top: 1px solid #ffffff26;
   padding-top: 10px;
 }
-.battle-task progress { width: 100%; height: 12px; accent-color: #74df6e; }
 .battle-task b { color: #96f6ad; }
-.battle-task small { color: #ffe286; font-size: 12px; }
-.battle-mastery button { min-height: 44px; }
+.battle-task .battle-tier {
+  padding: 6px 8px;
+  background: #184b46;
+  border: 1px solid #448477;
+  border-radius: 7px;
+  color: #a5ffbb;
+  font-size: 12px;
+}
+.battle-tier small { color: #ffe286; font-size: 12px; }
+.battle-task .battle-meter {
+  height: 12px;
+  background: #071c35;
+  border-radius: 5px;
+  overflow: hidden;
+  gap: 0;
+  flex-wrap: nowrap;
+  justify-content: start;
+}
+.battle-meter span, .battle-meter b { height: 100%; background: #37a4ec; }
+.battle-meter b { background: #80e44d; min-width: 2px; }
+.battle-target, .battle-task p { font-size: 12px; }
+.battle-target span:last-child { color: #ffdc73; }
+.battle-mastery .mastery-list { margin-top: 9px; border-top: 1px solid #ffffff26; }
+.battle-mastery .mastery-list[open] { padding-bottom: 10px; }
+.battle-mastery summary { min-height: 44px; line-height: 24px; }
+.battle-mastery summary strong { float: right; color: #f0f8ff; font-size: 12px; }
 #modal-root .modal[data-view="battle-mastery"] {
   padding-bottom: 0;
-  scroll-padding-bottom: 60px;
+  scroll-padding-bottom: 64px;
 }
-.battle-mastery button {
+.battle-mastery > button {
   position: sticky;
   bottom: 0;
+  min-height: 44px;
   background: #284e76;
   box-shadow: 0 8px #1a2a40, 0 -5px #1a2a40;
   margin-bottom: 8px;
 }
 @media (max-height: 420px) {
   .battle-mastery { gap: 7px; }
-  .battle-mastery section { padding: 8px; }
+  .battle-mastery section { padding: 8px 8px 0; }
   .battle-mastery h3 { font-size: 14px; }
-  .battle-mastery img { width: 28px; height: 34px; }
-  .battle-task { margin-top: 5px; padding-top: 5px; gap: 3px; }
+  .battle-mastery h3 img { width: 28px; height: 34px; }
+  .battle-task { margin-top: 5px; padding-top: 5px; gap: 4px; }
 }
 
 /* The recording scrolls between the title and the playback controls. */

@@ -2,6 +2,8 @@
 
 Browser Arena validates deterministic simulation rules, asset integrity, build-time data compaction, offline service-worker upgrades, and cross-browser UI/WebGL behavior through automated suites.
 
+[Attack mastery tests](../tests/mastery-attacks.test.ts) cover missed shots, multi-target attacks, hits after death and copied effects. [Battle report tests](../tests/battle-mastery.test.ts) check all 822 objective tiers plus the win unlock. Run `npx playwright test result-rendering.spec.ts -g "ranked victory" --project=mobile --project=desktop` with the development server to exercise the deterministic result fixtures, reward totals, focus restoration and compact tier controls. The production suite `ARENA_PRODUCTION=1 npx playwright test mastery.spec.ts --project=mobile` checks existing upgrades and bank claims.
+
 [Wind tests](../tests/wind-effects.test.ts) cover pulse timing, range changes, shielding, mastery, ranked damage, old recordings and checkpoint restores. [Spell clip tests](../tests/spell-clips.test.ts) check the arena ring sizes. After building, run `ARENA_PRODUCTION=1 npx playwright test card-upgrade.spec.ts --project=desktop --project=mobile -g "wind previews"` to check the collection and upgrade windows.
 
 [Healing tests](../tests/ranked-healing.test.ts) cover ranked healing, copied and overlapping effects, mastery ownership, level changes and rules 132 playback. Run `ARENA_PRODUCTION=1 npx playwright test card-upgrade.spec.ts --project=desktop --project=mobile -g "healing previews"` after building to verify the form and shard notices and confirm that previews leave progress unchanged.

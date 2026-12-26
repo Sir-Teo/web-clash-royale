@@ -5,8 +5,9 @@ import type { CardId } from "./cards";
 import type { AreaEffect, Entity, Projectile } from "./battle-core";
 
 // Delayed area hits keep the shooter's ID without retaining the full projectile.
-export type HitSource = Entity | string | (Pick<Projectile, "style" | "source"> &
-  Partial<Pick<Projectile, "mirrorBoost" | "slow" | "stun">>);
+type ShotSource = Pick<Projectile, "style" | "source"> &
+  Partial<Pick<Projectile, "mirrorBoost" | "slow" | "stun">>;
+export type HitSource = Entity | string | ShotSource;
 
 export type Task = (typeof data.mastery.knight)[number];
 export function objectives(id: string): Task[] {
@@ -63,6 +64,10 @@ export class MasteryTally {
   private casts = new Map<string, number>();
   private rageOwners = new Map<number, { id: string; affected: Set<number> }>();
   private ragedUntil = new Map<number, number>();
+  // A splash and the fragments of a burst can hit many targets. Only the
+  // first damaging hit of the original shot counts as a landed attack.
+  private volley = new WeakMap<ShotSource, Projectile>();
+  private landed = new WeakSet<ShotSource>();
   private spiritRecipients = new WeakMap<AreaEffect, Set<number>>();
   private healed = new Map<number, number>();
   private frozen = new Map<number, number>();
@@ -107,6 +112,14 @@ export class MasteryTally {
     });
     if (typeof origin !== "string") this.add(id, "SpawnUnits");
   }
+  creditBody(e: Entity, kind: string, amount = 1) {
+    if (e.team !== "blue" || e.mirrorBoost || e.clone) return;
+    const owner = this.sources.get(e.id);
+    if (!owner || owner.id === e.card) this.add(e.card, kind, amount, owner?.group);
+  }
+  trackFragment(shot: Projectile, parent: Projectile) {
+    if (shot.team === "blue") this.volley.set(shot, parent);
+  }
   knockback(source: Entity | Projectile) {
     if (source.team !== "blue") return;
     const shot = "style" in source;
@@ -118,6 +131,8 @@ export class MasteryTally {
     this.add(id, "KnockbackUnitsSingleDeploy", 1, owner?.group ?? (attacker || source.id));
   }
   rage(area: number, source?: number) {
+    const owner = source && this.sources.get(source);
+    if (owner && owner.id !== "lumberjack") return;
     this.rageOwners.set(area, {
       id: source ? "lumberjack" : "rage",
       affected: new Set(),
@@ -190,6 +205,13 @@ export class MasteryTally {
     }
     const dealt = Math.min(damage, v.shield || v.hp),
       kill = !v.shield && v.hp <= damage;
+    if (shot && owner && shot.style === id && limits.has(id + "/AttackSingleDeploy")) {
+      const attack = this.volley.get(shot) ?? shot;
+      if (!this.landed.has(attack)) {
+        this.landed.add(attack);
+        this.add(id, "AttackSingleDeploy", 1, owner.group);
+      }
+    }
     this.add(id, "DealDamage", dealt);
     if (attacker && (this.ragedUntil.get(attacker) ?? 0) > time)
       this.add("rage", "BuffedUnitsDealDamage", dealt);

@@ -29,10 +29,10 @@ const framebuffer = (page: Page) =>
       viewport: Array.from(gl.getParameter(gl.VIEWPORT) as Int32Array).slice(2),
     };
   });
-async function result(page: Page, victory = false, firstWin = false) {
+async function result(page: Page, victory = false, rewardCase: "first" | "unlock" | "tiers" = "unlock") {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.addInitScript(
-    ({ key, victory, firstWin }) => {
+    ({ key, victory, rewardCase }) => {
       localStorage.setItem(
         key,
         JSON.stringify({
@@ -42,15 +42,17 @@ async function result(page: Page, victory = false, firstWin = false) {
           music: false,
           wins: victory ? 7 : 0,
           inventory: victory ? {
-            wins: firstWin ? {} : { knight:2, archers:2, giant:2, musketeer:2, "mini-pekka":2, fireball:2, arrows:2, goblins:2 },
-            levels:{}, copies:{}, tower:{}, claimed:[], wild:{}, shards:{}, bank:0, prestige:0, gems:0,
+            wins: rewardCase === "tiers" ? { knight: 3 } : rewardCase === "first" ? {} : { knight:2, archers:2, giant:2, musketeer:2, "mini-pekka":2, fireball:2, arrows:2, goblins:2 },
+            levels:rewardCase === "tiers" ? { knight: 9 } : {},
+            mastery:rewardCase === "tiers" ? { "knight/DealDamage": 36999, "knight/ReceiveHits": 1399 } : undefined,
+            copies:{}, tower:{}, claimed:[], wild:{}, shards:{}, bank:0, prestige:0, gems:0,
           } : undefined,
           trophies: victory ? 60 : 0,
           best: victory ? 60 : 0,
         }),
       );
     },
-    { key, victory, firstWin },
+    { key, victory, rewardCase },
   );
   await page.goto("/");
   await expect
@@ -69,7 +71,7 @@ async function result(page: Page, victory = false, firstWin = false) {
     )
     .toEqual([0, expectedCards, expectedEffects, 5, false]);
   if (victory)
-    await page.evaluate(async firstWin => {
+    await page.evaluate(async rewardCase => {
       const path = "/src/game/battle-core.ts";
       const { Battle } = (await import(
         path
@@ -78,14 +80,17 @@ async function result(page: Page, victory = false, firstWin = false) {
       Battle.prototype.step = function (this: InstanceType<typeof Battle>) {
         step.call(this);
         Battle.prototype.step = step;
-        for (let i = 0; i < (firstWin ? 4 : 1); i++) {
+        if (rewardCase === "tiers") {
+          this.mastery!.add("knight", "DealDamage", 73002);
+          this.mastery!.add("knight", "ReceiveHits");
+        } else for (let i = 0; i < (rewardCase === "first" ? 4 : 1); i++) {
           this.players.blue.elixir = 10;
           this.play("blue", i, 4 + i * 2, 21);
         }
         this.players.blue.crowns = 3;
         this.finish("blue", "King Tower destroyed");
       };
-    }, firstWin);
+    }, rewardCase);
   await page.locator("#battle-button").click();
   await waitForOpening(page, 30000);
   if (!victory) {
@@ -372,7 +377,7 @@ test("a result survives WebGL recovery, then Play Again starts a live arena", as
 test("ranked victory shows progress before payouts and keeps the last card reachable", async ({page}) => {
   test.skip(!!process.env.ARENA_PRODUCTION, "Uses a deterministic development battle outcome");
   await page.setViewportSize({width:568, height:320});
-  await result(page, true, true);
+  await result(page, true, "first");
   const opener = page.locator(".mastery-payout");
   await expect(opener).toContainText("View progress");
   await opener.click();
@@ -387,4 +392,54 @@ test("ranked victory shows progress before payouts and keeps the last card reach
   expect(finalRow!.y + finalRow!.height).toBeLessThanOrEqual((await back.boundingBox())!.y);
   await page.getByRole("button", {name:"Close dialog"}).click();
   await expect(opener).toBeFocused();
+});
+
+test("ranked victory itemizes crossed tiers and opens all tasks without awarding twice", async ({page}, info) => {
+  test.skip(!!process.env.ARENA_PRODUCTION, "Uses a deterministic development battle outcome");
+  const phone = info.project.name !== "desktop";
+  if (phone) await page.setViewportSize({width:320, height:568});
+  await result(page, true, "tiers");
+  const opener = page.locator(".mastery-payout");
+  const saved = () => page.evaluate(k => localStorage.getItem(k)!, key);
+  const before = await saved();
+  expect(JSON.parse(before).inventory.bank).toBe(14000);
+  await expect(opener).toContainText("+14,000 gold banked");
+  await opener.click();
+  const panel = page.getByRole("dialog", {name:"Card Mastery"});
+  await expect(panel.locator("h3")).toContainText("Lv. 10");
+  await expect(panel.locator(".battle-tier small")).toHaveText([
+    "+4,000 gold banked", "+4,000 gold banked", "+6,000 gold banked",
+  ]);
+  const damage = panel.locator('[data-earned="DealDamage"]');
+  await expect(damage).toContainText("+73,002");
+  await expect(damage).toContainText("110,001 / 170,000");
+  await expect(damage.getByRole("progressbar")).toHaveAttribute("aria-valuenow","110001");
+  await expect(damage.getByRole("progressbar")).toHaveAttribute("aria-valuemax","170000");
+  await expect(panel.locator('[data-earned="ReceiveHits"]')).toContainText("1,400 / 3,500");
+  const back = panel.getByRole("button",{name:"Back to result"});
+  await expect(back).toBeInViewport({ratio:1});
+  await panel.screenshot({path:info.outputPath("tiers.png"), animations:"disabled"});
+  const summary = panel.locator("summary");
+  await expect(summary).toContainText("4 / 7 tiers");
+  await summary.press("Enter");
+  const task = panel.locator('[data-task="ReceiveHits"]');
+  const tier = task.locator('[data-tier="2"]');
+  await tier.click();
+  await expect(tier).toHaveAttribute("aria-pressed","true");
+  await expect(task.locator(".mastery-target > span:visible")).toContainText("1,400 / 5,900");
+  if (phone) await page.setViewportSize({width:568, height:320});
+  await tier.scrollIntoViewIfNeeded();
+  await panel.evaluate(el => el.scrollTop = el.scrollHeight);
+  await expect(tier).toBeInViewport({ratio:1});
+  expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  const box = await tier.boundingBox();
+  expect(box!.y + box!.height).toBeLessThanOrEqual((await back.boundingBox())!.y);
+  await panel.screenshot({path:info.outputPath("all-tasks.png"), animations:"disabled"});
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await expect(panel.locator(".battle-tier")).toHaveCount(3);
+  await back.click();
+  await expect(opener).toBeFocused();
+  expect(await saved()).toBe(before);
 });
