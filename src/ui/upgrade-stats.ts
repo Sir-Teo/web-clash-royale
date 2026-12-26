@@ -1,6 +1,8 @@
 import { WIND_RULES, CARD_EFFECT_RULES, REROLL_RULES, WARP_RULES, CADET_RULES, CUBE_RULES, HURL_RULES, SURGE_RULES, WHIRLWIND_RULES, STORM_RULES, ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
 import { drillStats } from "../game/champions";
 import { copyLevel } from "../game/mirror";
+import { nativeCrownAmount } from "../game/crown-damage";
+import { surgeTowerDamage } from "../game/electro-bolts";
 import { levelAmount } from "../game/battle-levels";
 import { CARD_MAP, type CardId } from "../game/cards";
 import { cardShieldHitpoints } from "../game/combat";
@@ -35,11 +37,38 @@ const heroValues: Partial<Record<Hero, Values>> = {
   wizard: [["Tornado damage", stats.tornado.BaseDamage]],
 };
 
-function heroAmounts(id: Hero): Values {
-  return (heroValues[id] ?? []).map(([label, base]) => [label, Math.floor(base * 256 / 100)]);
+function heroAmounts(id: Hero, level: number): Values {
+  const amount = (base: number) => levelAmount(id, level, Math.floor(base * 256 / 100));
+  const rows: Values = (heroValues[id] ?? []).map(([label, base]) => [label, amount(base)]);
+  // Crown modifiers on these projectiles apply after level scaling. Other
+  // effects have their own authored tower amounts, scaled independently.
+  switch (id) {
+    case "bowler":
+      rows.push(["Siege tower damage", nativeCrownAmount(amount(stats.siegeShot.Damage), stats.siegeShot.CrownTowerDamagePercent)]);
+      break;
+    case "electro-wizard":
+      rows.push(["Tower damage per beam", surgeTowerDamage(amount(stats.surge.Damage))]);
+      break;
+    case "balloon":
+      rows.push(["Landing tower damage", amount(stats.landing.TowerDamage)],
+        ["Cadet damage", amount(stats.cadet.Damage)],
+        ["Cadet tower damage", Math.floor(amount(stats.cadet.Damage) * (100 + stats.cadet.CrownTowerDamagePercent) / 100)]);
+      break;
+    case "ice-wizard":
+      rows.push(["Freeze tower damage", amount(stats.freeze.TowerDamage)]);
+      break;
+    case "musketeer":
+      rows.push(["Turret deploy damage", amount(stats.turretDeploy.Damage)]);
+      break;
+    case "dark-prince":
+      rows.push(["Dismount damage", amount(stats.dismount.Damage)],
+        ["Rider hitpoints", amount(stats.walker.Hitpoints)], ["Rider damage", amount(stats.walker.Damage)]);
+      break;
+  }
+  return rows;
 }
 
-export function heroDetails(id: Hero, version: number = CURRENT_RULES) {
+export function heroDetails(id: Hero, version: number = CURRENT_RULES, level = 11) {
   if (id === "electro-wizard" && version < SURGE_RULES) return [];
   if (id === "valkyrie" && version < WHIRLWIND_RULES) return [];
   if (id === "ice-golem" && version < STORM_RULES) return [];
@@ -69,7 +98,9 @@ export function heroDetails(id: Hero, version: number = CURRENT_RULES) {
     `Flight · ${stats.flight.SpawnTime / 1000} s`,
     "Each shot leaves a fire vortex at the point of impact.",
   ];
-  const rows = heroAmounts(id).map(([label, amount]) => label + " · " + amount);
+  const amounts: Values = version === CURRENT_RULES ? heroAmounts(id, level)
+    : (heroValues[id] ?? []).map(([label, base]) => [label, Math.floor(base * 256 / 100)]);
+  const rows = amounts.map(([label, amount]) => label + " · " + amount);
   if (id === "barbarian-barrel" && version >= REROLL_RULES) rows.push(
     `Restores ${stats.rerollHeal.DefaultValue}% of missing hitpoints`,
     `Second roll · ${stats.rerollShot.ProjectileRange/1000} tiles · ${stats.rerollShot.CrownTowerDamagePercent}% Crown Tower damage`,
@@ -174,13 +205,14 @@ export function collectionStats(id: CardId, level: number, form: CardForm = ""):
     ["Stage 3 damage", drillStats.maximum], ["Bomb damage", drillStats.bomb]);
   if (form === "hero" && id === "wizard") {
     rows.push(["Air shot damage", fireVortex.shot], ["Vortex per hit", fireVortex.damage]);
-  } else if (form === "hero" && isHero(id)) rows.push(...heroAmounts(id));
+  }
   if (form === "evo" && id === "valkyrie")
     rows.push(["Whirlwind per hit", whirlwind.damage], ["Tower per hit", whirlwind.towerDamage]);
   if (form === "evo" && id === "wizard")
     rows.push(["Shield", evo.shield], ["Shield blast", evo.burst]);
   const values: Values = rows.filter(([, amount]) => amount > 0)
     .map(([label, amount]) => [label, levelAmount(id, level, amount)]);
+  if (form === "hero" && id !== "wizard" && isHero(id)) values.push(...heroAmounts(id, level));
   // Single troops start with the per-body HP row. Apply the Bat bonus
   // after leveling, in the same order as deployment.
   if (id === "bats" && form === "evo") values[0][1] = evolvedBatHp(values[0][1]);

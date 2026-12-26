@@ -4,6 +4,8 @@ import { lessons, lessonOptions } from "./game/training";
 import {classicDeckName,classicEvolution,classicLabels,classicRotation,Draft,draftDescriptions,formats,type ClassicPool,type Format} from "./game/draft";
 import { HERO_COMBAT_RULES, SURGE_RULES } from "./game/match-pacing";
 import { playChestOpening } from "./ui/chest-opening";
+import { levelComparison } from "./ui/level-comparison";
+import type { UpgradeTarget } from "./game/collection";
 import { windPreview } from "./ui/wind-preview";
 import { collectionStats, upgradeStats, heroDetails, type CardForm } from "./ui/upgrade-stats";
 import {deckLevels, levelAmount} from "./game/battle-levels";
@@ -2057,7 +2059,12 @@ function inspectTower(id: TowerTroop) {
   info.querySelector("summary")!.focus({preventScroll:true});
   const entry = info.closest(".tower-entry")!;
   const available = $(".modal").clientHeight - $(".modal-heading").offsetHeight - 12;
+  // A long ability description can extend below the fold. Keep the portrait
+  // and the upgrade figures together whenever that part of the entry fits.
+  const stats = info.querySelector(".tower-stats")!;
+  const throughStats = stats.getBoundingClientRect().bottom - entry.getBoundingClientRect().top;
   if (entry.clientHeight <= available) entry.scrollIntoView({block:"center"});
+  else if (throughStats <= available) entry.scrollIntoView({block:"start"});
   else info.scrollIntoView({block:"start"});
 }
 function showTowers(receipt="",target?:TowerTroop,onBack?:()=>void,fromInventory=false){
@@ -2122,7 +2129,9 @@ function showTowers(receipt="",target?:TowerTroop,onBack?:()=>void,fromInventory
           <small>Tournament Lv. 11 · ${stats(11)}</small>
           ${id===opponent && opponentLevel!==11 ? `<small>Opponent Lv. ${opponentLevel} · ${stats(opponentLevel)}</small>` : ""}
           ${u.crystals ? `<small>Extra copies convert to ${fmt(u.crystals)} Crystals.</small>` : ""}
-        </div><p>${esc(t.description)}</p>
+        </div>
+          <button data-compare-tower="${id}" class="secondary-button" aria-haspopup="dialog">Compare levels</button>
+          <p>${esc(t.description)}</p>
           ${id==="duchess"?`<small>${towers.duchess.charges} daggers · ${towers.duchess.recharge}s per refill charge</small>`:""}
         </details></div>`
     }).join("")}
@@ -2131,6 +2140,8 @@ function showTowers(receipt="",target?:TowerTroop,onBack?:()=>void,fromInventory
   if (onBack) setText($(".modal-heading .eyebrow"), "ALL SOLO DECKS");
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-inspect-tower]"))
     button.onclick = () => inspectTower(button.dataset.inspectTower as TowerTroop);
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-compare-tower]"))
+    button.onclick = () => compareLevels(button, { tower: button.dataset.compareTower as TowerTroop });
   const select=$<HTMLSelectElement>("#opponent-tower");
   select.onchange=()=>{
     redraw(spend({type:"opponentTower",id:select.value as TowerTroop}));
@@ -2257,6 +2268,16 @@ function upgradeShortfall(u: ReturnType<typeof upgradeInfo>, bag: Inventory) {
   ].filter(Boolean);
 }
 
+function compareLevels(opener: HTMLElement, target: UpgradeTarget, form: CardForm = "") {
+  const restore = returnToModal(opener);
+  const name = "card" in target ? CARD_MAP[target.card].name : towers[target.tower].name;
+  const portrait = "card" in target ? formArt(target.card, CURRENT_RULES, form) : towerPortrait(target.tower);
+  const preview = levelComparison(target, profile.inventory ?? emptyInventory(), profile.gold,
+    form, esc(name), portrait, { gold: lobbyIcon("gold"), gems: lobbyIcon("gems") });
+  modal("Compare levels", preview.html, "compare-levels");
+  preview.bind($(".modal"), restore);
+}
+
 function cardUpgradeHTML(id: CardId, receipt: string) {
   const bag = profile.inventory ?? emptyInventory();
   const u = upgradeInfo(bag,id);
@@ -2269,6 +2290,7 @@ function cardUpgradeHTML(id: CardId, receipt: string) {
       Upgrade · ${upgradePrice(u)}</button>` : "<strong>Max level</strong>"}
     ${missing.length ? `<small id="upgrade-needed">Still needed · ${missing.join(" and ")}</small>
       <button id="preview-upgrade" class="secondary-button" aria-haspopup="dialog" aria-describedby="upgrade-needed">Preview upgrade</button>` : ""}
+    <button id="compare-levels" class="secondary-button" aria-haspopup="dialog">Compare levels</button>
     ${receipt ? `<small role="status" tabindex="-1">${esc(receipt)} · ${fmt(profile.gold)} gold · ${fmt(bag.gems)} gems</small>` : ""}
   </section>${cardMasteryHTML(id, bag, u.level)}`;
 }
@@ -6342,7 +6364,7 @@ function showCard(
     const levelStats = level ? `<section class="ranked-stats"><strong>${collectionLevel ? "Collection" : version !== CURRENT_RULES ? "Recorded" : previewing ? "Preview" : "Ranked"} · Level ${level}</strong><dl>${ranked.map(([label, value]) =>
       `<div><dt>${esc(label)}</dt><dd>${fmt(value)}</dd></div>`).join("")}</dl></section>` : "";
     const abilityInfo = form === "hero" && isHero(id)
-      ? `<div class="ability-info"><strong>${abilityIcon(id)}${esc(heroes[id].name)}</strong><span>Hero · ${heroes[id].cost} elixir</span><p>${esc(heroes[id].description)}</p>${version >= HERO_COMBAT_RULES ? heroDetails(id, version).map(row => `<span class="hero-detail">${esc(row)}</span>`).join("") : ""}</div>`
+      ? `<div class="ability-info"><strong>${abilityIcon(id)}${esc(heroes[id].name)}</strong><span>Hero · ${heroes[id].cost} elixir${level && version === CURRENT_RULES ? " · Lv. " + level : ""}</span><p>${esc(heroes[id].description)}</p>${version >= HERO_COMBAT_RULES ? heroDetails(id, version, level).map(row => `<span class="hero-detail">${esc(row)}</span>`).join("") : ""}</div>`
       : form === "evo" && isEvolution(id)
       ? `<div class="ability-info"><strong>Evolution</strong><span>${evo.cycles[id]} cycle${evo.cycles[id] === 1 ? "" : "s"}</span><p>${esc(evo.descriptions[id])}</p></div>`
       : isChampion(id)
@@ -6393,6 +6415,8 @@ function showCard(
     };
     const bank = document.getElementById("mastery-bank");
     if (bank) bank.onclick = () => showReceipt(spend({type:"bank"}));
+    const compare = document.getElementById("compare-levels");
+    if (compare) compare.onclick = () => compareLevels(compare, { card: id }, form);
     const upgrade = document.getElementById("preview-upgrade") ?? document.getElementById("card-upgrade");
     if (upgrade) upgrade.onclick = () => {
       if (!upgrade.isConnected || screen !== "lobby") return;

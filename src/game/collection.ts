@@ -252,6 +252,12 @@ export function masteryWins(p: Profile, played: readonly CardId[]): MasteryChang
   }
   return changes;
 }
+function upgradeMaterials(required: number, owned: number, availableWild: number, gemRate: number) {
+  const wild = Math.min(availableWild, Math.max(0, required - owned));
+  const missing = Math.max(0, required - owned - wild);
+  return { wild, missing, gems: Math.ceil((missing * gemRate) / 100000) };
+}
+
 export function upgradeInfo(bag: Inventory, id: CardId) {
   const rarity = CARD_MAP[id].rarity;
   const steps = data.upgrades[rarity],
@@ -262,9 +268,6 @@ export function upgradeInfo(bag: Inventory, id: CardId) {
   // tutorial upgrade only, without adding a tradable copy to the inventory.
   const starter = id === "knight" && lessonRequirement(bag) === "FuseSpell" ? 1 : 0;
   const owned = (bag.copies[id] ?? 0) + starter;
-  const wild = Math.min(bag.wild[rarity] ?? 0, Math.max(0, required - owned));
-  const missing = Math.max(0, required - owned - wild);
-  const gems = Math.ceil((missing * gemRate) / 100000);
   return {
     rarity,
     level: steps.first + index,
@@ -274,9 +277,7 @@ export function upgradeInfo(bag: Inventory, id: CardId) {
     cost,
     prestige,
     owned,
-    wild,
-    missing,
-    gems,
+    ...upgradeMaterials(required, owned, bag.wild[rarity] ?? 0, gemRate),
   };
 }
 export function upgradeAvailable(u: ReturnType<typeof upgradeInfo>, gold: number) {
@@ -905,6 +906,41 @@ export function towerUpgradeInfo(bag: Inventory, id: TowerTroop) {
     owned: bag.tower[towerKey(id)] ?? 0,
   };
 }
+// A troop card and a tower troop may share an ID (Princess). Keep their
+// copy balances separate and never apply wild cards or gems to a tower.
+export type UpgradeTarget = { card: CardId } | { tower: TowerTroop };
+
+export function upgradePath(bag: Inventory, target: UpgradeTarget, gold: number) {
+  const rarity = "card" in target ? CARD_MAP[target.card].rarity : towers[target.tower].rarity as Rarity;
+  const { first, steps } = data.upgrades[rarity];
+  const { level, owned } = "card" in target ? upgradeInfo(bag, target.card) : towerUpgradeInfo(bag, target.tower);
+  const total = { cost: 0, required: 0, copies: 0, wild: 0, missing: 0, gems: 0, prestige: 0, crystals: 0 };
+  const path = [];
+  let reachable = level;
+  // Each purchase spends actual copies first. Round the gem price at each
+  // step, since the rate can change even within one rarity.
+  for (let i = level - first; i < steps.length; i++) {
+    const [required, cost, prestige, gemRate] = steps[i];
+    const copies = Math.min(owned - total.copies, required);
+    const { wild, missing, gems } = "card" in target
+      ? upgradeMaterials(required, copies, (bag.wild[rarity] ?? 0) - total.wild, gemRate)
+      : { wild: 0, missing: required - copies, gems: 0 };
+    total.cost += cost;
+    total.required += required;
+    total.copies += copies;
+    total.wild += wild;
+    total.missing += missing;
+    total.gems += gems;
+    total.prestige += prestige;
+    total.crystals = conversion(rarity, i + 1, owned - total.copies);
+    const next = first + i + 1;
+    if (total.cost <= gold && total.gems <= bag.gems && ("card" in target || !total.missing))
+      reachable = next;
+    path.push({ level: next, required, cost, wild, gems, total: { ...total } });
+  }
+  return { first, level, max: first + steps.length, reachable, path, rarity };
+}
+
 export function upgradeTower(p: Profile, id: TowerTroop, level: number) {
   if (!isTowerTroop(id)) return null;
   const bag = inventory(p),

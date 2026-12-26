@@ -4,6 +4,7 @@ import { projectAreaFrames } from "../src/game/tornado-pull";
 import { projectileDamagePackets } from "../src/game/projectile-impacts";
 import { expect, it } from "vitest";
 import { Battle } from "../src/game/engine";
+import { collectionStats } from "../src/ui/upgrade-stats";
 import { deckLevels } from "../src/game/battle-levels";
 import { STARTER_DECK } from "../src/game/cards";
 import { chargedAttackDamage } from "../src/game/charge";
@@ -23,6 +24,39 @@ function deploy(hero: Hero, upgrades?: number, legacy = false) {
   const cast = () => b["resolveHero"](actor, hero);
   return { b, actor, cast };
 }
+
+it("previews Hero deployments and tower hits at the same level as ranked combat", () => {
+  for (const upgrades of [0, 1, 4]) {
+    const musketeer = deploy("musketeer", upgrades);
+    const { actor, b } = musketeer;
+    const victim = b["spawn"]("knight", "red", actor.x, actor.y - 1, false, 0);
+    const hp = victim.hp;
+    musketeer.cast();
+    const turret = b.entities.find(e => e.heroAppearance === "musketeer-turret")!;
+    expect(Object.fromEntries(collectionStats("musketeer", actor.battleLevel!, "hero"))).toMatchObject({
+      "Turret hitpoints": turret.maxHp, "Turret damage": turret.damage, "Turret deploy damage": hp - victim.hp,
+    });
+
+    const siege = deploy("bowler", upgrades);
+    const tower = siege.b.entities.find(e => e.kind === "tower" && e.team === "red" && !e.king)!;
+    siege.actor.x = tower.x;
+    siege.actor.y = tower.y + 10;
+    siege.cast();
+    siege.b["releaseAttack"](siege.actor, tower, siege.actor.damage);
+    const shot = siege.b.projectiles[0];
+    expect(Object.fromEntries(collectionStats("bowler", siege.actor.battleLevel!, "hero"))).toMatchObject({
+      "Siege damage": shot.damage, "Siege tower damage": shot.towerDamage,
+    });
+
+    const surge = deploy("electro-wizard", upgrades);
+    const king = surge.b.entities.find(e => e.king && e.team === "red")!;
+    Object.assign(king, { x: surge.actor.x, y: surge.actor.y - 3, cooldown: 100 });
+    surge.cast();
+    for (let i = 0; i < 6; i++) surge.b.step();
+    const stats = Object.fromEntries(collectionStats("electro-wizard", surge.actor.battleLevel!, "hero"));
+    expect(king.maxHp - king.hp).toBe(2 * stats["Tower damage per beam"]);
+  }
+});
 
 it("applies the Knight level curve and separate taunt and shield clocks", () => {
   for (const legacy of [true,false]) {
