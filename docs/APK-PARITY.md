@@ -2,6 +2,10 @@
 
 ## Current status · rules 136
 
+Placement previews use the equipped Hero or charged Evolution artwork as it loads, including the shielded Wizard, the Skeleton General and evolved buildings. Four gold guides share their [measurements](../src/game/evolution-aim.ts) with combat and the card windows. The [Evolution table](../src/game/apk-evolutions.json) sets the Archer range, Power Shot threshold and damage multiplier. The [effect table](../src/game/apk-card-effects.json) sets the Musketeer’s lane, ammunition and projectile speed, the Executioner’s close hits and the Cannon’s shell pattern, delays and damage.
+
+The gold overlays and wording are browser presentation choices. They show the formation at placement. Moving units and target radii can change which attacks connect. The Musketeer still uses the local 1.8× damage multiplier and 1.1-second interval. These choices need a device comparison. This change preserves combat rules and peer protocol.
+
 Dagger Duchess has a separate eight-segment meter under each side tower. Royal Chef has a single meter per team. Both use the [tower data](../src/game/apk-towers.json) and the current battle state. The Chef countdown assumes the number of idle towers stays constant. It includes the initial seven seconds and excludes delivery. Launch follows the 250 ms delay and the 900 ms flight tracks the chosen troop. The HUD drops the flight marker if that troop dies. A surviving recipient keeps its level badge even at full health.
 
 The meter positions, the arc from the King, the use of the existing Breakfast Boost icon for a pancake and the persistent badge are local presentation choices. Smaller fields move cooking progress to the left edge. Exact native artwork, launch origin and layout still need a device comparison. These displays preserve combat rules, replay data and peer protocol.

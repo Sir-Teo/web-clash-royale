@@ -60,3 +60,35 @@ it("selects each deployed body and updates a stationary preview when elixir chan
   expect(preview.count).toBe(standard + 1);
   preview.clear();
 });
+
+it("refreshes the art of a stationary body as its active form changes", () => {
+  const make = vi.fn((id: string) => ({ mesh: new Group(), asset: {data: {textures: [{file: id}]}} }));
+  const building = vi.fn(() => new Group());
+  const preview = new DeploymentPreview({ make } as unknown as SpriteLibrary, building);
+  const point = { x: 9, y: 22 };
+  const aim = (id: Parameters<typeof preview.show>[0], evolved = true, hero?: Parameters<typeof preview.show>[8]) => {
+    preview.show(id, point, true, CURRENT_RULES, undefined, undefined, 3, evolved, hero);
+    return preview.artwork;
+  };
+  expect(aim("knight", false, "knight")).toEqual(["hero-knight"]);
+  expect(aim("knight")).toEqual(["evo-knight"]);
+  expect(aim("knight", false)).toEqual(["knight"]);
+  expect(aim("wizard")).toEqual(["evo-wizard-shield"]);
+  expect(aim("minion-horde")).toEqual(Array(6).fill("evo-minion-horde"));
+  const [general, ...followers] = aim("skeleton-army");
+  expect(general).toBe("evo-skeleton-army-shield");
+  expect(new Set(followers)).toEqual(new Set(["skeleton-army"]));
+  expect(aim("tombstone", false, "tombstone")).toEqual(["hero-tombstone"]);
+  expect(aim("goblin-cage")).toEqual(["evo-goblin-cage"]);
+  expect(aim("goblin-drill")).toEqual(["evo-goblin-drill"]);
+  expect(building).not.toHaveBeenCalled();
+  aim("cannon");
+  expect(building).toHaveBeenLastCalledWith("cannon", true);
+  aim("cannon", false);
+  expect(building).toHaveBeenLastCalledWith("cannon", false);
+  aim("royal-hogs", false);
+  const ground = preview.object.children[0].position.y;
+  aim("royal-hogs");
+  expect(preview.object.children[0].position.y).toBeGreaterThan(ground);
+  preview.clear();
+});

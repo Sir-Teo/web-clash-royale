@@ -4123,7 +4123,7 @@ function refreshPlacement() {
     !place.ok ? place.reason : !affordable ? `You need ${cost} elixir` : "",
     mirrorBoost(id, battle.rulesVersion),
     cost,
-    battleForm(id) === "evo",
+    battleForm(id) === "evo" && isEvolution(repeated ?? id),
   );
 }
 function playDropError(unaffordable = false) {

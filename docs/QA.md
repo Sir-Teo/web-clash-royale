@@ -2,6 +2,8 @@
 
 Browser Arena validates deterministic simulation rules, asset integrity, build-time data compaction, offline service-worker upgrades, and cross-browser UI/WebGL behavior through automated suites.
 
+[Evolution aiming tests](../tests/evolution-aim.test.ts) compare level 6, 11 and 16 attacks with card values and placement geometry. [Deployment previews](../tests/deployment-preview.test.ts) check stationary form changes, shields, special buildings and airborne Hogs. Run `npx playwright test evolution-aim.spec.ts form-drag.spec.ts --project=mobile --project=desktop` on the development build to check guide visibility, late artwork, drag cancellation, the card and comparison windows and a full practice cycle.
+
 [Tower meter tests](../tests/tower-status.test.ts) cover partial dagger refills, stun, idle and destroyed towers, the initial delay and interrupted delivery. The [browser replay](../tests/browser/tower-meters.spec.ts) switches sides while a pancake is in flight, seeks through a level gain and an empty dagger stock, then rotates through phone layouts. It checks the meters against the timer, opponent elixir and battle controls. The same test holds the health library until playback is asleep at three seconds, then checks that all six fallback labels upgrade and rendering sleeps again at the original tick.
 
 [Hero status tests](../tests/hero-status.test.ts) check all 18 abilities, including detached effects, early endings and the boost at every collection level. After a build, run `ARENA_PRODUCTION=1 npx playwright test hero-status.spec.ts --project=desktop --project=mobile` to check the capped level comparison, cooking indicator, shield and practice undo.

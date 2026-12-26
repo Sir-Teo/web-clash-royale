@@ -3,6 +3,7 @@ import { MasteryTally, type HitSource } from "./mastery";
 import { lessons, validLesson, waveAt } from "./training";
 import { validTowerLevel, powerRatio, levelAmount, deployedAmount, validLevels, type DeckLevels } from "./battle-levels";
 import { heroes, heroStats, isHero, type Hero } from "./heroes";
+import { barrage, barrageTargets, closeAxe, powerShot, sniper } from "./evolution-aim";
 import { evolvedBatHp, firstForms, evo, isEvolution, type Evolution } from "./evolutions";
 import {cook,towers,tickDaggers,isTowerTroop,type TowerTroop} from "./tower-troops";
 import interaction from "./apk-interactions.json" with { type: "json" };
@@ -2831,7 +2832,7 @@ export class Battle {
           }
           if (id === "pekka") deployed.healingLimit = Math.floor(deployed.hp * evo.soulCap / 100);
           if (id === "archers") {
-            deployed.range *= evo.range / 100;
+            deployed.range = powerShot.range(deployed.range);
             if (deployed.sightRange) deployed.sightRange *= evo.sight / 100;
           }
           if (id === "knight") deployed.fortifyAt = this.time + deploy + evo.fortify / 1000;
@@ -5361,20 +5362,19 @@ export class Battle {
         }
         break;
       case "musketeer": {
-        const sniper = effects.musketeer;
-        if((e.shots??0)>=(this.cardEffects ? sniper.AmmoCount : 3)) break;
+        if((e.shots??0)>=(this.cardEffects ? sniper.rounds : 3)) break;
         const forward = e.team === "blue" ? -1 : 1;
         const v=this.entities.filter(v=>v.hp>0 && v.team!==e.team && v.kind!=="tower" &&
-          Math.abs(v.x-e.x)<(this.cardEffects ? sniper.SnipeSideClip/1000 : 1.1)+v.radius &&
-          forward*(v.y-e.y)>(this.cardEffects ? sniper.SnipeMinRange/1000 : e.range) && !this.isHidden(v) &&
-          (!this.cardEffects || (dist(e,v)<=sniper.SnipeMaxRange/1000 && !v.dash && (v.invisibleUntil??0)<=now)))
+          Math.abs(v.x-e.x)<(this.cardEffects ? sniper.halfWidth : 1.1)+v.radius &&
+          forward*(v.y-e.y)>(this.cardEffects ? sniper.minimum : e.range) && !this.isHidden(v) &&
+          (!this.cardEffects || (dist(e,v)<=sniper.maximum && !v.dash && (v.invisibleUntil??0)<=now)))
           .sort((a,b)=>forward*(a.y-b.y))[0];
         if(v) {
           const traits = combatTraits(e,this.rulesVersion);
-          this.releaseProjectileAttack(e,v,v,Math.floor(e.damage*1.8),this.cardEffects && traits.projectile
-            ? {...traits,projectile:{...traits.projectile,speed:sniper.Speed/60}} : traits);
+          this.releaseProjectileAttack(e,v,v,sniper.damage(e.damage),this.cardEffects && traits.projectile
+            ? {...traits,projectile:{...traits.projectile,speed:sniper.speed}} : traits);
           e.shots=(e.shots??0)+1;
-          e.formAt=now+1.1;
+          e.formAt=now+sniper.interval;
           e.cooldown=e.interval;
         }
         break;
@@ -5392,13 +5392,11 @@ export class Battle {
       }
       case "cannon":
         if (this.cardEffects) {
-          const c = effects.cannon, direction = e.team === "blue" ? -1 : 1;
-          c.BombAbsoluteHorizontalOffsets.forEach((x,i) => {
-            const y = clamp(e.y + direction*c.BombVerticalOffsets[i]/2,0.5,31.5);
-            this.evolutionHit(e.team,{x:x/2,y},"cannon",this.effectAmount(e,c.BaseDamage),
-              effects.cannonShot.Radius/1000,effects.cannonDelays[i]/1000,
-              {knockback:c.Pushback/1000,towerDamage:this.effectAmount(e,c.TowerDamage)});
-          });
+          const damage = this.secondaryAmount(e, barrage.damage);
+          const towerDamage = this.secondaryAmount(e, barrage.towerDamage);
+          for (const point of barrageTargets(e.y, e.team))
+            this.evolutionHit(e.team, point, "cannon", damage, barrage.radius, point.delay,
+              { knockback: barrage.push, towerDamage });
           e.formAt=Infinity;
           break;
         }
@@ -6059,8 +6057,8 @@ export class Battle {
           }
           const surge = e.normalInterval !== undefined;
           const damage = surge ? this.heroStat(e.team,"electro-wizard",heroStats.surge.Damage)
-            : e.evolved && e.card === "archers" && dist(e, target) >= evo.distance / 1000
-            ? Math.floor(e.damage * evo.power / 100)
+            : e.evolved && e.card === "archers" && dist(e, target) >= powerShot.threshold
+            ? powerShot.damage(e.damage)
             : e.squadSlot !== undefined ? beginSquadAttack(e, target) :
             this.cardEffects && e.card === "royal-recruits" && e.evolved &&
               (e.chargeDistance ?? 0) >= recruitCharge.range ?
@@ -7403,11 +7401,11 @@ export class Battle {
                 !touchesSegment(prevFx, prevFy, dx, dy, segment, victim.x, victim.y, profile.radius + victim.radius) ||
                 this.isHidden(victim) || hits.includes(victim.id)) continue;
             hits.push(victim.id);
-            const close=axe && p.evolved && dist(victim,p)<=(this.cardEffects ? effects.axe.StrongDamageRange/1000 : 3.5);
-            const damage = close ? Math.floor(p.damage*(this.cardEffects ? effects.axe.StrongDamage/effects.axe.Damage : 1.5)) : p.damage;
+            const close=axe && p.evolved && dist(victim,p)<=(this.cardEffects ? closeAxe.range : 3.5);
+            const damage = close ? (this.cardEffects ? closeAxe.damage(p.damage) : Math.floor(p.damage * 1.5)) : p.damage;
             this.hitFrom(p, victim, damage);
             if(close && victim.kind==="troop" && victim.hp>0 && (!this.cardEffects || !p.returning))
-              this.knockback(victim,p,this.cardEffects ? effects.axe.FirstStrongHitPushback/1000 : 1.5);
+              this.knockback(victim,p,this.cardEffects ? closeAxe.push : 1.5);
             this.emit("hit", p.team, victim.x, victim.y, style, this.cardEffects ? damage : p.damage);
             this.emitAudio("impact", p.team, style, p.source);
             if (!axe && victim.hp > 0 && victim.kind === "troop")

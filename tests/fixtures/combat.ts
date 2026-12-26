@@ -1451,13 +1451,15 @@ document.querySelector("#defeat")!.addEventListener("click", () => {
   for (const v of victims)
     cast("zap", v.team === "red" ? "blue" : "red", v.x, v.y);
 });
+const previewEvolved = new URL(location.href).searchParams.get("form") === "evo";
 document.querySelector("#preview-formation")!.addEventListener("click", () => {
   const card = (document.querySelector("#death-card") as HTMLSelectElement).value as CardId;
-  arena.showPlacement(card, sceneSelect.value === "ground-deployment" ? { x: 4, y: 17.8 } : { x: 9, y: 22 });
+  arena.showPlacement(card, sceneSelect.value === "ground-deployment" ? { x: 4, y: 17.8 } : { x: 9, y: 22 },
+    true, "", false, null, previewEvolved);
 });
 document.querySelector("#preview-invalid")!.addEventListener("click", () => {
   const card = (document.querySelector("#death-card") as HTMLSelectElement).value as CardId;
-  arena.showPlacement(card, { x: 9, y: 22 }, false, "Not enough elixir");
+  arena.showPlacement(card, { x: 9, y: 22 }, false, "Not enough elixir", false, null, previewEvolved);
 });
 document.querySelector("#open-deployment")!.addEventListener("click", () => {
   for (const body of battle.entities) if (body.kind === "tower" && !body.king && body.team === "red" && body.x < 9) body.hp = 0;

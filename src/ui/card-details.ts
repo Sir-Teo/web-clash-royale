@@ -5,8 +5,9 @@ import wizards from "../game/apk-wizard-settings.json" with { type: "json" };
 import { specialAttacks } from "../game/special-attacks";
 import squad from "../game/apk-musketeers-settings.json" with { type: "json" };
 import { healingStats } from "./healing-stats";
+import { barrage, closeAxe, powerShot, sniper } from "../game/evolution-aim";
 import { evolvedBatHp, evo } from "../game/evolutions";
-import { CARD_EFFECT_RULES, HEALING_RULES, WIND_RULES } from "../game/match-pacing";
+import { EVOLUTION_RULES, CARD_EFFECT_RULES, HEALING_RULES, WIND_RULES } from "../game/match-pacing";
 import cardEffects from "../game/apk-card-effects.json" with { type: "json" };
 import { spiritHealing } from "../game/spirit-healing";
 import { dashProfile } from "../game/bandit-startup";
@@ -549,6 +550,8 @@ export function cardDetails(id: CardId, version = CURRENT_RULES, evolved = false
             : "Knockback applies to eligible troops.",
     };
   }
+  const aim = evolved && version >= CARD_EFFECT_RULES;
+  const powered = evolved && id === "archers" && version >= EVOLUTION_RULES;
   const windForm = evolved && version >= WIND_RULES;
   const shield = windForm && id === "wizard" ? evo.shield : cardShieldHitpoints(id, version);
   const charge = id === "royal-recruits" ? Infinity : chargeRange(id, version);
@@ -576,6 +579,10 @@ export function cardDetails(id: CardId, version = CURRENT_RULES, evolved = false
   const healer = id === "battle-healer" && version >= CARD_EFFECT_RULES ? cardEffects.healer : undefined;
   const isSquad = id === "three-musketeers" && version >= SQUAD_RULES;
   const note = [
+    powered ? "Each Archer checks the distance to the target when drawing the bow. The outer band shows Power Shot range at deployment." : "",
+    aim && id === "executioner" ? "Close hits are measured from the throw point on both passes. Only the outgoing axe pushes troops." : "",
+    aim && id === "musketeer" ? "The sniper lane starts beyond normal range. The nearest visible enemy ahead in that lane takes priority. Sniper shots ignore Crown Towers." : "",
+    aim && id === "cannon" ? "Moving the Cannon forward shifts both rows of shells. Their columns stay fixed. Each shell hits air and ground targets." : "",
     healer ? `Heals nearby friendly troops in ${healer.BuffTime / healer.HitFrequency} pulses on deployment and each attack. Buildings and Battle Healers are unaffected.` : "",
     showEvolution && id === "bats" ? `Each hit starts ${evo.batDuration / evo.batInterval} healing pulses per Bat. Healing can raise each Bat’s maximum hitpoints up to the cap.` : "",
     showEvolution && id === "witch" ? "Each fallen Skeleton she summoned sends her a soul. Healing can raise her maximum hitpoints up to the cap." : "",
@@ -701,7 +708,32 @@ export function cardDetails(id: CardId, version = CURRENT_RULES, evolved = false
           ]
         : []),
       stat("Hit interval", seconds(c.interval), "timer"),
-      stat("Range", tiles(c.range), "scan"),
+      stat("Range", tiles(powered ? powerShot.range(c.range) : c.range), "scan"),
+      ...(powered ? [
+        stat("Power Shot", powerShot.damage(c.damage), "swords"),
+        stat("Power Shot from", tiles(powerShot.threshold), "scan"),
+      ] : []),
+      ...(aim && id === "executioner" ? [
+        stat("Close hit", closeAxe.damage(c.damage), "swords"),
+        stat("Close range", tiles(closeAxe.range), "scan"),
+        stat("First pass push", tiles(closeAxe.push), "scan"),
+      ] : []),
+      ...(aim && id === "musketeer" ? [
+        stat("Sniper damage", sniper.damage(c.damage), "swords"),
+        stat("Sniper ammo", sniper.rounds, "crosshair"),
+        stat("Sniper range", `${sniper.minimum}–${tiles(sniper.maximum)}`, "scan"),
+        stat("Lane width", tiles(2 * sniper.halfWidth), "scan"),
+        stat("Sniper interval", seconds(sniper.interval), "timer"),
+        stat("Sniper speed", speed(sniper.speed), "timer"),
+      ] : []),
+      ...(aim && id === "cannon" ? [
+        stat("Barrage shells", barrage.shells.length, "crosshair"),
+        stat("Barrage per shell", barrage.damage, "swords"),
+        stat("Tower per shell", barrage.towerDamage, "swords"),
+        stat("Blast radius", tiles(barrage.radius), "scan"),
+        stat("Pushback", tiles(barrage.push), "scan"),
+        stat("Shell delays", [...new Set(barrage.shells.map(s => s.delay))].sort().join(" / ") + " s", "timer"),
+      ] : []),
       ...(id === "bowler" || id === "executioner" ? [
         stat("Projectile range", tiles(specialAttacks(version)[id].fields.projectileRange / 1000), "scan"),
         stat("Hit radius", tiles(specialAttacks(version)[id].radius), "scan"),

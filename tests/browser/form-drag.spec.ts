@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { waitForOpening } from "./battle-ready";
 
+test.use({ serviceWorkers: "block" });
+
 for (const fallback of [false, true]) {
   test(`a Hero keeps its ${fallback ? "fallback" : "native"} portrait from deck to drag and deployment`, async ({ page }) => {
     await page.addInitScript(() => {
@@ -8,7 +10,16 @@ for (const fallback of [false, true]) {
         version: 1, seenTutorial: true, sound: false, music: false, hero: "knight",
       }));
     });
-    if (fallback) await page.route("**/assets/ui/cards/cards.json", route => route.abort());
+    let release!: () => void;
+    const waiting = new Promise<void>(resolve => { release = resolve; });
+    if (fallback) {
+      await page.addInitScript(() => localStorage.removeItem("browser-royale.artwork"));
+      await page.route("**/assets/ui/cards/cards.json", route => route.abort());
+      await page.route("**/assets/animations/hero-knight.json", async route => {
+        await waiting;
+        await route.continue();
+      });
+    }
     await page.goto("/");
     await page.evaluate(() => { Math.random = () => 0; });
     const art = fallback ? 'img[src$="portrait-hero-knight.webp"]' : 'image[href$="portrait-hero-knight.webp"]';
@@ -28,6 +39,13 @@ for (const fallback of [false, true]) {
     const point = await page.evaluate(() => (window as any).__arena.project(9, 22));
     await page.mouse.move(point.x, point.y);
     await expect(floating).toBeHidden();
+    const artwork = () => page.evaluate(() => (window as any).__arena.state.placement?.artwork);
+    try {
+      if (fallback) await expect.poll(artwork, { timeout: 20000 }).toEqual(["knight-0.webp"]);
+    } finally {
+      release();
+    }
+    await expect.poll(artwork, { timeout: 20000 }).toEqual(["hero-knight-0.webp"]);
     await page.mouse.up();
     await expect(page.locator('[data-ability="knight"]')).toBeEnabled({ timeout: 15000 });
   });

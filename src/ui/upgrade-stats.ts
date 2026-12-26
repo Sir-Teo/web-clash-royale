@@ -1,3 +1,4 @@
+import { barrage, closeAxe, powerShot, sniper } from "../game/evolution-aim";
 import { breakfastStages } from "../game/breakfast";
 import { HERO_COMBAT_RULES, WIND_RULES, CARD_EFFECT_RULES, REROLL_RULES, WARP_RULES, CADET_RULES, CUBE_RULES, HURL_RULES, SURGE_RULES, WHIRLWIND_RULES, STORM_RULES, ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
 import { beamStages } from "../game/inferno";
@@ -223,8 +224,16 @@ export function collectionStats(id: CardId, level: number, form: CardForm = ""):
     rows.push(["Whirlwind per hit", whirlwind.damage], ["Tower per hit", whirlwind.towerDamage]);
   if (form === "evo" && id === "wizard")
     rows.push(["Shield", evo.shield], ["Shield blast", evo.burst]);
+  if (form === "evo" && id === "cannon")
+    rows.push(["Barrage per shell", barrage.damage], ["Tower per shell", barrage.towerDamage]);
   const values: Values = rows.filter(([, amount]) => amount > 0)
     .map(([label, amount]) => [label, levelAmount(id, level, amount)]);
+  if (form === "evo" && (id === "archers" || id === "musketeer" || id === "executioner")) {
+    const hit = levelAmount(id, level, CARD_MAP[id].damage);
+    if (id === "archers") values.push(["Power Shot", powerShot.damage(hit)]);
+    if (id === "musketeer") values.push(["Sniper damage", sniper.damage(hit)]);
+    if (id === "executioner") values.push(["Close hit", closeAxe.damage(hit)]);
+  }
   if (form === "hero" && id !== "wizard" && isHero(id)) values.push(...heroAmounts(id, level));
   // Single troops start with the per-body HP row. Apply the Bat bonus
   // after leveling, in the same order as deployment.

@@ -41,6 +41,7 @@ import {
 } from "./projectiles";
 import type { ProjectileVisual } from "./projectiles";
 import { DeploymentPreview } from "./deployment";
+import { EvolutionGuide } from "./evolution-guide";
 import { BlindSpotIndicator } from "./blind-spot";
 import { placementRanges } from "./placement-ranges";
 import { MatchArt, type ArtScope } from "./match-art";
@@ -280,6 +281,7 @@ export class Arena {
   private floor = new T.Plane(new T.Vector3(0, 1, 0), 0);
   private cursor = new T.Group();
   private rangeRing: T.Mesh;
+  private guide = new EvolutionGuide();
   private blindSpot = new BlindSpotIndicator();
   private block = new T.Group();
   private blockedLanes: T.Mesh[] = [];
@@ -395,10 +397,10 @@ export class Arena {
     this.placementFeedback.setAttribute("aria-live", "polite");
     this.placementFeedback.setAttribute("aria-atomic", "true");
     host.append(this.placementFeedback);
-    this.deployment = new DeploymentPreview(this.sprites, (id) =>
-      this.previewBuilding(id),
+    this.deployment = new DeploymentPreview(this.sprites, (id, evolved) =>
+      this.previewBuilding(id, evolved),
     );
-    this.scene.add(this.deployment.object);
+    this.scene.add(this.deployment.object, this.guide.object);
     this.camera = new T.OrthographicCamera(-12, 12, 18, -18, 0.1, 160);
     this.camera.position.set(0, 40, 29);
     this.camera.lookAt(0, 0, 0);
@@ -531,7 +533,8 @@ export class Arena {
     const placement = this.placement;
     if (!placement?.point || !this.deployment.object.visible) return;
     const { card, point, valid, reason, boosted, cost, evolved } = placement;
-    if (id !== card && !["goblin-gang", "rascals", "goblinstein", "spirit-empress", "skeleton-army"].includes(card) &&
+    if (id !== card && id !== "hero-" + card && id !== "evo-" + card &&
+        id !== "evo-" + card + "-shield" && !["goblin-gang", "rascals", "goblinstein", "spirit-empress", "skeleton-army"].includes(card) &&
         id !== troopSpriteId(card, true) && id !== troopSpriteId(card)) return;
     this.deployment.clear();
     this.showPlacement(card, point, valid, reason, boosted, cost, evolved);
@@ -1733,6 +1736,8 @@ export class Arena {
             : 0,
           blockedUntil: this.blockedLanes.map((o) => o.scale.y),
           riverBlocked: this.block.visible && this.riverBlock.visible,
+          guide: this.guide.object.visible,
+          artwork: this.deployment.object.visible ? this.deployment.artwork : [],
           minimumRange: this.blindSpot.radius,
           maximumRange: this.rangeRing.scale.x,
         }
@@ -1837,11 +1842,12 @@ export class Arena {
       y: ((-v.y + 1) / 2) * this.height,
     };
   }
-  private previewBuilding(id: CardId) {
-    const native = this.buildings.make(id, "blue");
+  private previewBuilding(id: CardId, evolved: boolean) {
+    const native = (evolved && this.buildings.make("evo-" + id, "blue")) || this.buildings.make(id, "blue");
     if (native) {
       const group = new T.Group();
       native.mesh.quaternion.copy(this.camera.quaternion);
+      group.userData.artwork = native.asset.data.textures[0].file;
       group.add(native.mesh);
       return group;
     }
@@ -1906,6 +1912,7 @@ export class Arena {
     });
     if (!id || !point) {
       this.deployment.object.visible = false;
+      this.guide.show();
       return;
     }
     this.cursor.position.set(point.x - 9, 0.2, point.y - 16);
@@ -1917,9 +1924,16 @@ export class Arena {
     );
     const yBounds = this.battle?.nativeGroundDeployment
       ? deploymentYBounds(id, this.battle.entities, "blue", point.x, this.battle.nativeArmyViewMirrored, previewVersion) : undefined;
-    if (card.kind !== "spell") this.deployment.show(id, point, valid, previewVersion, this.battle?.nativeArmyViewMirrored, yBounds, cost, evolved);
+    // An evolved Mirror can request a family that was absent at match start.
+    if (evolved && this.art.includeEvolution(id)) this.loadMatchArt();
+    const hero = !boosted && this.battle?.hero === id ? this.battle.hero : undefined;
+    if (card.kind !== "spell") this.deployment.show(id, point, valid, previewVersion, this.battle?.nativeArmyViewMirrored, yBounds, cost, evolved, hero);
     else this.deployment.object.visible = false;
+    const aim = valid && evolved && card.kind !== "spell"
+      ? this.guide.show(card, this.deployment.positions, previewVersion)
+      : this.guide.show();
     this.placementFeedback.classList.toggle("invalid", !valid);
+    this.placementFeedback.classList.toggle("with-guide", !!aim);
     // Use the quoted hand cost, including Mirror and variable-cost cards.
     const amount = valid && cost !== null ? String(cost) : undefined;
     if (this.placementFeedback.dataset.cost !== amount) {
@@ -1930,7 +1944,7 @@ export class Arena {
       ? boosted ? copyLevel(this.battle.battleLevel("blue","mirror")) : this.battle.battleLevel("blue",id)
       : boosted ? copiedLevel : baseLevel;
     const feedback = valid
-      ? `${card.name}${card.count > 1 ? ` ×${card.count}` : ""} · Level ${level}${id === "mortar" ? ` · Blind spot radius: ${ranges.inner} tiles` : ""}`
+      ? `${card.name}${card.count > 1 ? ` ×${card.count}` : ""} · Level ${level}${id === "mortar" ? ` · Blind spot radius: ${ranges.inner} tiles` : ""}${aim ? "\n" + aim.label : ""}`
       : reason || "Cannot deploy here";
     if (this.placementFeedback.textContent !== feedback)
       this.placementFeedback.textContent = feedback;
@@ -1939,11 +1953,11 @@ export class Arena {
     const placement = this.placement;
     if (!placement?.point) return;
     const { card, point } = placement;
-    const { x, y } = this.screen(
-      point.x,
-      point.y,
-      CARD_MAP[card].air ? entityVisualHeight({ card, air: true }, this.battle?.rulesVersion) + 3.2 : 3.2,
-    );
+    const airborne = CARD_MAP[card].air || (placement.evolved && card === "royal-hogs");
+    const height = airborne ? entityVisualHeight({ card, air: true }, this.battle?.rulesVersion) + 3.2 : 3.2;
+    const { x, y } = this.guide.labelY === undefined
+      ? this.screen(point.x, point.y, height)
+      : this.screen(point.x, this.guide.labelY, this.guide.object.position.y);
     if (x !== this.placementFeedbackX) {
       this.placementFeedbackX = x;
       this.placementFeedback.style.setProperty("--placement-x", `${x}px`);
@@ -3511,6 +3525,7 @@ export class Arena {
         o.geometry.dispose();
     });
     this.blindSpot.dispose();
+    this.guide.dispose();
     this.deployment.clear();
     this.destruction.clear();
     this.crowns.clear();
