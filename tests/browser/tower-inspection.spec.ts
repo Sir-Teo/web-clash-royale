@@ -25,6 +25,10 @@ test("all tower balances open the right stats and return to the filtered invento
     await entry.click();
     const info = page.locator("#tower-info-"+id);
     await expect(info.locator("summary")).toBeFocused();
+    if (id === "chef") {
+      await expect(info).toContainText("23s with both towers idle");
+      await expect(info).toContainText("Requires at least 33% HP");
+    }
     await expect(info.locator(".tower-next")).toBeInViewport();
     const portrait = page.locator(`[data-tower-stats="${id}"] .offer-inspect`);
     await expect.poll(async () => (await portrait.boundingBox())!.y -
@@ -41,6 +45,11 @@ test("tower inspection survives rotation, spending and equipping", async ({ page
   await page.locator("#opponent-tower").selectOption("duchess");
   await page.locator(".tower-matchup button").last().click();
   await expect(page.locator("#tower-info-duchess")).toContainText("daggers");
+  await page.locator('[data-compare-tower="duchess"]').click();
+  await page.getByLabel("Compare with level").selectOption("11");
+  const row = page.getByRole("row", {name: /8 dagger hits/});
+  await expect(row.getByRole("cell").nth(1)).toHaveText("728");
+  await page.keyboard.press("Escape");
   await expect(page.locator("#tower-info-duchess")).toContainText("4,500 more gold");
   await expect(page.locator('[data-tower-upgrade="duchess"]')).toBeDisabled();
   await page.locator('[data-tower-stats="princess"] .offer-inspect').click();

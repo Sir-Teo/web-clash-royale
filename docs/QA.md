@@ -2,6 +2,8 @@
 
 Browser Arena validates deterministic simulation rules, asset integrity, build-time data compaction, offline service-worker upgrades, and cross-browser UI/WebGL behavior through automated suites.
 
+[Tower meter tests](../tests/tower-status.test.ts) cover partial dagger refills, stun, idle and destroyed towers, the initial delay and interrupted delivery. The [browser replay](../tests/browser/tower-meters.spec.ts) switches sides while a pancake is in flight, seeks through a level gain and an empty dagger stock, then rotates through phone layouts. It checks the meters against the timer, opponent elixir and battle controls. The same test holds the health library until playback is asleep at three seconds, then checks that all six fallback labels upgrade and rendering sleeps again at the original tick.
+
 [Hero status tests](../tests/hero-status.test.ts) check all 18 abilities, including detached effects, early endings and the boost at every collection level. After a build, run `ARENA_PRODUCTION=1 npx playwright test hero-status.spec.ts --project=desktop --project=mobile` to check the capped level comparison, cooking indicator, shield and practice undo.
 
 [Champion tests](../tests/champion-abilities.test.ts) compare card timings and damage with combat, including Royal Chef boosts, the second escape at tick 90, replay seeking, peer views and archived rules. Run `ARENA_PRODUCTION=1 npx playwright test champion-abilities.spec.ts --project=desktop --project=mobile` after building to check card windows, ability use, cooldown, pause and practice undo.

@@ -17,6 +17,7 @@ import { collectionStats, upgradeStats, heroDetails, type CardForm } from "./ui/
 import {deckLevels, levelAmount} from "./game/battle-levels";
 import {heroes, heroStats, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution, type Evolution} from "./game/evolutions";
+import { towerDetails } from "./ui/tower-status";
 import {towers, type TowerTroop} from "./game/tower-troops";
 import { masteryProgress } from "./game/mastery";
 import { battleMastery } from "./ui/battle-mastery";
@@ -1975,7 +1976,7 @@ function towerRewardStats(id: TowerTroop) {
   return `<div class="received-stats">${stats(level)}
     ${required ? stats(level + 1) : "<strong>Max level</strong>"}
     <span>${tower.range} tiles · ${tower.interval}s per hit</span>
-    ${id === "duchess" ? `<span>${towers.duchess.charges} daggers · ${towers.duchess.recharge}s per refill charge</span>` : ""}
+    ${towerDetails(id).map(note => `<span>${esc(note)}</span>`).join("")}
     </div><p>${esc(tower.description)}</p>`;
 }
 
@@ -2138,7 +2139,7 @@ function showTowers(receipt="",target?:TowerTroop,onBack?:()=>void,fromInventory
         </div>
           <button data-compare-tower="${id}" class="secondary-button" aria-haspopup="dialog">Compare levels</button>
           <p>${esc(t.description)}</p>
-          ${id==="duchess"?`<small>${towers.duchess.charges} daggers · ${towers.duchess.recharge}s per refill charge</small>`:""}
+          ${towerDetails(id).map(note => `<small>${esc(note)}</small>`).join("")}
         </details></div>`
     }).join("")}
     <button class="secondary-button" id="tower-back" ${onBack && !pending?"data-dismiss-back":""}>${fromInventory?"Back to upgrades":onBack?"Back to deck":"Trophy Road"}</button>
@@ -4492,7 +4493,7 @@ function bindDeckTowers(root: HTMLElement, backLabel: string) {
       if (tabs.length > 1) tabs.forEach((tab, i) => tab.setAttribute("aria-pressed", String(i === index)));
       $("#tower-ability").innerHTML = `<strong>${t.name} · ${t.rarity}</strong>
         <small>${t.range} tiles · ${t.interval}s per hit</small>
-        ${id === "duchess" ? `<small>${towers.duchess.charges} daggers · ${towers.duchess.recharge}s per refill charge</small>` : ""}
+        ${towerDetails(id).map(note => `<small>${esc(note)}</small>`).join("")}
         <p>${esc(t.description)}</p>`;
     }
     tabs.forEach((tab, i) => tab.onclick = () => select(i));

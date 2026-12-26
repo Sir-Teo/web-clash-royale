@@ -2,6 +2,10 @@
 
 ## Current status · rules 136
 
+Dagger Duchess has a separate eight-segment meter under each side tower. Royal Chef has a single meter per team. Both use the [tower data](../src/game/apk-towers.json) and the current battle state. The Chef countdown assumes the number of idle towers stays constant. It includes the initial seven seconds and excludes delivery. Launch follows the 250 ms delay and the 900 ms flight tracks the chosen troop. The HUD drops the flight marker if that troop dies. A surviving recipient keeps its level badge even at full health.
+
+The meter positions, the arc from the King, the use of the existing Breakfast Boost icon for a pancake and the persistent badge are local presentation choices. Smaller fields move cooking progress to the left edge. Exact native artwork, launch origin and layout still need a device comparison. These displays preserve combat rules, replay data and peer protocol.
+
 The [Hero importer](../scripts/import-apk-heroes.py) reads the Breakfast Boost delay, intervals, hit credit, button values and extended Rare power curve. The [shared calculation](../src/game/breakfast.ts) drives the in-battle meter and the four rows in the card window. Both level 15 and level 16 reach the cap of 20. The comparison shows the same final damage and hitpoints for those two starting levels. The schedule assumes no strikes and no further level changes.
 
 The Hero HUD follows active casts, effects and summons in the local battle. Timers use simulation time or the active object's own clock. Shield loss ends the Knight indicator. A Snowstorm stays visible after its caster dies. Summon badges show remaining health for the turret, Rhino and Tomb Queen. To limit clutter the browser shows one effect per equipped Hero, prioritizing the most recently spawned relevant body. The layout, badge choices and wording still need comparison on a device. These interface changes preserve rules 136 and protocol 81.

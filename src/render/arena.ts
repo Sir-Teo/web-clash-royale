@@ -83,6 +83,7 @@ import { VineWraps } from "./vine-wraps";
 import { NativeSpellAreas } from "./spell-areas";
 import { arrowOffsets } from "./arrow-volley";
 import { CrownEffects } from "./crowns";
+import { TowerMeter } from "./tower-meter";
 import { HealthLibrary, type HealthSprite } from "./health";
 import { NativeScreenShake } from "./screen-shake";
 import { RenderQuality } from "./quality";
@@ -104,6 +105,8 @@ interface Visual {
   building?: BuildingSprite;
   art?: T.Mesh;
   label?: HTMLDivElement;
+  meter?: TowerMeter;
+  labelCenter?: Point;
   labelTransform?: string;
   labelProjVersion?: number;
   labelX?: number;
@@ -494,9 +497,12 @@ export class Arena {
   }
   private async loadArenaAssets() {
     const loader = new T.TextureLoader();
-    // Queue health atlas and fallback tower art concurrently without blocking
-    // Stage 1 scenery/native towers or waking paused replays before Stage 2 finishes.
-    const healthTask = this.health.load();
+    // Tower labels upgrade in place. With no troops in a paused replay,
+    // replacing fallback models may never request a frame for the new atlas.
+    const healthTask = this.health.load().then(() => {
+      if (!this.destroyed && this.health.loaded && this.labels.querySelector(".tower-health:not(.native-health-ready)"))
+        this.requestFrame();
+    });
     const fallbackTask = this.streamLobby ? undefined : this.loadFallbackArtwork(loader);
     // Stage 1: load king/princess towers immediately so the arena transitions
     // to native rendering within hundreds of milliseconds, before loading
@@ -1967,6 +1973,7 @@ export class Arena {
     const dampAlpha = dt > 0 ? 1 - Math.exp(-25 * dt) : 0;
     const frame = this.frameEntities;
     frame.begin(b.entities);
+    let blueChef = false, redChef = false;
     let liveTowers = 0;
     let towerMask = 0;
     // Bitmask of active visual features found during this single entity pass:
@@ -1981,6 +1988,10 @@ export class Arena {
       const card = entity.card;
       if (kind === "tower") {
         liveTowers++;
+        if (entity.towerTroop === "chef" || entity.cooking !== undefined) {
+          if (entity.team === "blue") blueChef = true;
+          else redChef = true;
+        }
         const bit =
           (entity.team === "red" ? 3 : 0) +
           (entity.king ? 0 : entity.lane === "left" ? 1 : 2);
@@ -2289,6 +2300,8 @@ export class Arena {
           label.innerHTML = "<span></span><i><b></b></i>";
           this.labels.append(label);
           v.label = label;
+          if (e.towerTroop === "duchess" || (e.king && (e.team === "blue" ? blueChef : redChef)))
+            v.meter = new TowerMeter(label, !!e.king);
         } else {
           const ring = new T.Mesh(this.ringGeometry, this.ringMaterials[e.team]);
           ring.scale.setScalar(e.radius);
@@ -3395,11 +3408,41 @@ export class Arena {
         v.labelY = e.y;
         v.labelNative = native;
         const p = this.screen(e.x, e.y, native && e.team === "blue" ? 0.25 : e.towerTroop ? 5.8 : 4);
-        const y = native ? Math.min(this.height - 48, Math.max(18, p.y)) : p.y;
+        let y = native ? Math.min(this.height - 48, Math.max(18, p.y)) : p.y;
+        if (native && !e.king) {
+          // Keep both tower badges clear of the central crown and the controls
+          // when the hand and replay timeline compress the battlefield.
+          const half = this.width / 2;
+          const spread = Math.min(57, half - 45);
+          p.x = e.x < 9 ? Math.min(p.x, half - spread) : Math.max(p.x, half + spread);
+          if (e.team === "blue") y = Math.min(y, this.height - 73);
+          else if (this.width < 365) y = Math.max(y, 59);
+        }
+        if (v.meter && e.king) {
+          v.labelCenter = { x: p.x, y };
+          v.meter.place(v.labelCenter, this.height, e.team);
+        }
         const transform = `translate(${p.x}px,${y}px) translate(-50%,-50%)`;
         if (v.labelTransform !== transform) {
           v.label.style.transform = transform;
           v.labelTransform = transform;
+        }
+      }
+      if (v.meter) {
+        if (!e.king) v.meter.daggers(e);
+        else {
+          const b = this.battle!;
+          const { progress, target: unit } = v.meter.cook(e, b.entities, b.time);
+          if (unit && progress !== undefined && progress >= 0) {
+            const t = this.reducedMotionValue ? 1 : Math.min(1, progress);
+            const position = this.screen(
+              e.x + (unit.x - e.x) * t, e.y + (unit.y - e.y) * t,
+              4 + (entityVisualHeight(unit, b.rulesVersion) - 2) * t + 16 * t * (1 - t),
+            );
+            position.x -= v.labelCenter!.x;
+            position.y -= v.labelCenter!.y;
+            v.meter.serve(position);
+          } else v.meter.serve();
         }
       }
       if (!native) {

@@ -37,3 +37,115 @@
     height: 39px;
   }
 }
+
+.tower-meter {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  z-index: 1;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 100%;
+  background: #121827;
+  border: 1px solid #080f19;
+  border-radius: 4px;
+  box-shadow: 0 1px 1px #0006;
+}
+.tower-meter-bar {
+  position: relative;
+  height: 100%;
+  flex: 1;
+  background: #364559;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.tower-meter-bar::before {
+  content: "";
+  display: block;
+  width: var(--fill);
+  height: 100%;
+  background: linear-gradient(#efffff, #6beaee 45%, #23b9e1 55%, #408ee2);
+}
+.dagger-meter {
+  width: 64px;
+  height: 7px;
+  margin-top: -4px;
+  margin-left: 5px;
+  transform: translateX(-50%) skewX(-10deg);
+}
+.dagger-meter .tower-meter-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, #101929 1px, transparent 1px) 0 0 / calc(100% / var(--charges)) 100%;
+}
+.dagger-meter.paused .tower-meter-bar::before {
+  background: #a5adca;
+}
+.chef-meter {
+  width: 82px;
+  height: 15px;
+  gap: 2px;
+  border-radius: 9px;
+  padding: 0 4px 0 0;
+  margin-top: -5px;
+}
+.chef-meter > img {
+  width: 20px;
+  margin-left: -3px;
+  filter: drop-shadow(0 1px 1px #211205);
+}
+.chef-meter .tower-meter-bar {
+  height: 7px;
+}
+.chef-meter .tower-meter-bar::before {
+  background: linear-gradient(#fff7a4, #ffca41 48%, #ff9220 52%, #ffb135);
+}
+.chef-meter[data-phase="ready"] .tower-meter-bar::before {
+  background: #99f351;
+}
+.cook-time {
+  color: #fff;
+  text-align: center;
+  white-space: nowrap;
+  min-width: 21px;
+  font: 8px/1 "Supercell Magic", sans-serif;
+}
+.pancake-throw {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  width: 23px;
+  filter: drop-shadow(0 1px 2px #4b230c);
+}
+
+.chef-meter.compact {
+  width: 58px;
+  height: 25px;
+  padding: 0 3px 7px 0;
+  margin: 0;
+  transform: translateY(-50%);
+  border-radius: 6px;
+}
+.chef-meter.compact .tower-meter-bar {
+  position: absolute;
+  inset: auto 3px 3px;
+  height: 5px;
+}
+.chef-meter.compact .cook-time {
+  flex: 1;
+}
+.red .dagger-meter { margin-top: -7px; }
+.blue .dagger-meter { margin-top: -6px; }
+.in-battle .arena-stage {
+  container: battlefield / size;
+}
+@container battlefield (max-height: 440px) {
+  .in-replay .match-top .competitor .mini-shield,
+  .in-replay .match-top .competitor div > span { display: none; }
+  .in-replay .match-top .competitor { max-width: 22cqw; }
+  .in-replay .match-top #opponent-elixir { width: 72px; }
+  .in-battle .arena-stage .match-top { top: 2px; left: 6px; right: 4px; }
+}

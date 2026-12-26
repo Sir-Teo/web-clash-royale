@@ -19,10 +19,16 @@ function values(
 ): [string, number][] {
   if ("card" in target) return collectionStats(target.card, level, form);
   const tower = towers[target.tower];
-  return [
+  const damage = levelAmount("tower", level, tower.damage);
+  const rows: [string, number][] = [
     ["Hitpoints", levelAmount("tower", level, tower.hp)],
-    ["Damage", levelAmount("tower", level, tower.damage)],
+    ["Damage", damage],
   ];
+  if (target.tower === "duchess") {
+    const count = towers.duchess.charges;
+    rows.push([`${count} dagger hits`, damage * count]);
+  }
+  return rows;
 }
 
 export function levelComparison(

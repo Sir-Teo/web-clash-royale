@@ -17,6 +17,20 @@ export function tickDaggers(tower: Entity) {
   }
 }
 
+export function cookingRate(team: Entity["team"], units: readonly Entity[]) {
+  const cfg = towers.chef;
+  let rate = cfg.ContributionBaseline;
+  for (const tower of units)
+    if (
+      tower.team === team &&
+      tower.towerTroop === "chef" &&
+      tower.hp > 0 &&
+      tower.target === null
+    )
+      rate += cfg.ContributionIdle;
+  return rate;
+}
+
 // One shared cook clock per side, anchored on the King so a lost tower
 // cannot orphan a pending throw. Both living side towers contribute.
 export function cook(
@@ -55,15 +69,7 @@ export function cook(
     target.chefBoosts = (target.chefBoosts ?? 0) + 1;
     return target;
   }
-  let rate = cfg.ContributionBaseline;
-  for (const tower of units)
-    if (
-      tower.team === king.team &&
-      tower.towerTroop === "chef" &&
-      tower.hp > 0 &&
-      tower.target === null
-    )
-      rate += cfg.ContributionIdle;
+  const rate = cookingRate(king.team, units);
   king.cooking = Math.min(
     cfg.ContributionNeeded,
     (king.cooking ?? 0) + rate * COMBAT_STEP,

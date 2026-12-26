@@ -111,7 +111,7 @@ export function healthSelection(data: HealthData, e: Entity) {
     e.hp > 0 &&
     (e.kind === "tower" ||
       ((!e.burrow || e.burrow.exposure > 0) &&
-        (e.hp < e.maxHp || (shielded && e.shield! < e.maxShield!) || e.age < 2.5)));
+        (e.hp < e.maxHp || (shielded && e.shield! < e.maxShield!) || (!!e.chefBoosts && e.battleLevel !== undefined) || e.age < 2.5)));
   return {
     name: shielded ? `hp_shield_${side}_${kind}` : `hp_${side}_${kind}`,
     frame,
