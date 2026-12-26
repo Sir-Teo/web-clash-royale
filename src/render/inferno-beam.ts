@@ -7,7 +7,7 @@ import infernoTower from "../game/inferno-tower-data.json" with { type: "json" }
 interface BeamActor {
   frame: number;
   target: number;
-  stage: 0 | 1 | 2;
+  stage: number;
   beam: EffectSprite;
   muzzle: EffectSprite;
   hit: EffectSprite;
@@ -59,16 +59,19 @@ export class NativeInfernoBeams {
       const target = frame.get(lock.target);
       if (!target || target.hp <= 0) continue;
       let actor = this.actors.get(entity.id);
-      if (!actor || actor.stage !== lock.stage) {
-        const beamName = tower ? infernoTower.beamArt[lock.stage] : BEAMS[lock.stage];
-        const muzzleName = tower ? infernoTower.muzzleArt[lock.stage]
-          : lock.stage === 2 ? "inferno_shoot_st2" : "inferno_shoot";
+      const stage = lock.tankStage ?? lock.stage;
+      if (!actor || actor.stage !== stage) {
+        // There are three beam clips. Widen the hottest one for the fourth hit tier.
+        const clip = Math.min(stage, BEAMS.length - 1);
+        const beamName = tower ? infernoTower.beamArt[clip] : BEAMS[clip];
+        const muzzleName = tower ? infernoTower.muzzleArt[clip]
+          : clip === 2 ? "inferno_shoot_st2" : "inferno_shoot";
         if (!actor) {
           const beam = this.effects.make(beamName);
           const muzzle = this.effects.make(muzzleName);
           const hit = this.effects.make("inferno_hit_lines");
           if (!beam || !muzzle || !hit) continue;
-          actor = { frame: stamp, target: lock.target, stage: lock.stage, beam, muzzle, hit };
+          actor = { frame: stamp, target: lock.target, stage, beam, muzzle, hit };
           this.actors.set(entity.id, actor);
           this.scene.add(beam.mesh, muzzle.mesh, hit.mesh);
         } else {
@@ -76,7 +79,7 @@ export class NativeInfernoBeams {
           // the new geometry below, including when a shield resets the beam.
           const clips = this.effects.asset?.data.clips;
           if (!clips?.[beamName] || !clips[muzzleName]) continue;
-          actor.stage = lock.stage;
+          actor.stage = stage;
           actor.beam.name = beamName;
           actor.muzzle.name = muzzleName;
         }
@@ -112,7 +115,7 @@ export class NativeInfernoBeams {
       actor.beam.mesh.position.copy(tmpSource).add(tmpOffset);
       actor.beam.mesh.quaternion.copy(camera.quaternion);
       actor.beam.mesh.rotateZ(angle);
-      actor.beam.mesh.scale.set(scaleX, 1, 1);
+      actor.beam.mesh.scale.set(scaleX, stage === 3 ? 1.45 : 1, 1);
       actor.muzzle.mesh.position.copy(tmpSource);
       actor.muzzle.mesh.quaternion.copy(camera.quaternion);
       actor.muzzle.mesh.rotateZ(angle);

@@ -1,6 +1,12 @@
 # APK comparison · 17.456.261206
 
-## Current status · rules 134
+## Current status · rules 135
+
+Inferno Dragon and Inferno Tower now use the body’s current level for each pulse. The King-defense forecast also accounts for level, Mirror and the Evolution’s retained hits. The browser computes the seven-second expiry as 210 simulation ticks. Earlier recordings keep the previous level calculation, timer rounding and visual stages. Friendly matches require protocol 80.
+
+The [effect importer](../scripts/import-apk-card-effects.py) reads four damage amounts and the attack-count thresholds 4, 9 and 49 from the supplied Inferno Dragon Evolution definition. Counting completed hits gives 35, 120, 422 and 844 damage at level 11, starting on hits 1, 5, 10 and 50. The card window compares these stages with the standard timed beam. The browser tracks the current charge across target switches, stuns and shield breaks. It counts only the fourth tier for Inferno Master on an evolved Dragon. These interpretations and the wider rendering of the last beam using the third clip still need device comparison.
+
+### Rules 134
 
 Hero Wizard’s airborne shot now leaves a four-tile fire vortex. The [effect table](../src/game/apk-card-effects.json) specifies a 200 ms hit interval and a 500 ms lifetime. The browser counts impact as the first hit and checks range again at 200 and 400 ms. The first-hit offset still needs a device comparison. The direct shot and vortex keep the level at launch, even after landing.
 
@@ -75,7 +81,7 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 | Levels | Opt-in ranked solo levels use rarity power curves for primary health, shields, damage, summons, death effects and Clone damage. Rules 108 include The Log, Rage, Lumberjack bottles, charge damage and Evolution shields. Mirror uses its own level plus one, through level 17. Pause, replay, battle log and shared deck windows use the recorded levels and forms. Archived matches show the recorded level and the archived tournament comparison. | Tournament 11 remains the default. Opponent and King levels use deck averages. Some secondary effects retain fixed stats. |
 | UI and art | Six package fonts, 22 dialog paths checked at eight viewport sizes, all 124 card details checked in desktop Chromium and mobile WebKit, compact dialogs, searchable forms, 32 ladder icons, 110 base animation families and 44 Evolution sets, 39 Hero sets and 138 selected cues for the 50 added cards. | Three base units and the Hero rigs use sampled poses. Native window layouts, localization, animation layers, scale and sound mixing need comparison. |
 | Battlefields | Solo play uses the current ladder field or Training Camp. All 33 field IDs survive replay file export and import. Reversing the view keeps collector towers on the recorded owner’s side. | Scenery is static. Ten layouts reference unresolved decorative clips. Older recordings without a field ID use Goblin Stadium or Training Camp. Private 1v1 uses Goblin Stadium. |
-| Modes | Local solo, practice, replays, private 1v1 (protocol 79), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
+| Modes | Local solo, practice, replays, private 1v1 (protocol 80), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
 
 ### Lobby navigation
 

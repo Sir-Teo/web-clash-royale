@@ -1,6 +1,6 @@
 import { MasteryTally, type HitSource } from "./mastery";
 import { lessons, validLesson, waveAt } from "./training";
-import { validTowerLevel, powerRatio, levelAmount, validLevels, type DeckLevels } from "./battle-levels";
+import { validTowerLevel, powerRatio, levelAmount, deployedAmount, validLevels, type DeckLevels } from "./battle-levels";
 import { heroes, heroStats, isHero, type Hero } from "./heroes";
 import { evolvedBatHp, firstForms, evo, isEvolution, type Evolution } from "./evolutions";
 import {cook,towers,tickDaggers,isTowerTroop,type TowerTroop} from "./tower-troops";
@@ -73,6 +73,7 @@ import {
   LEVEL_EFFECT_RULES,
   HEALING_RULES,
   WIND_RULES,
+  BEAM_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
   LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES, FIELD_RULES, TUNNEL_RULES, OPPONENT_EVOLUTION_RULES, MOUNTED_RULES, CARD_EFFECT_RULES, COMBAT_FIX_RULES, ARENA_EDGE_RULES,
@@ -121,7 +122,7 @@ import scheduled from "./apk-graveyard-settings.json" with { type: "json" };
 import mirror from "./apk-mirror-settings.json" with { type: "json" };
 import { copiedAmount, copyLevel, mirrorAmount, mirrorBoost } from "./mirror";
 import iceWizard from "./ice-wizard-data.json" with { type: "json" };
-import { advanceInfernoClock, infernoDamage } from "./inferno";
+import { advanceInfernoClock, infernoDamage, retainedHits, tankDeadline, tankDuration, tankDamage, tankStage } from "./inferno";
 import { attackClockRate, nativeAttackRate } from "./attack-clock";
 import { barrelTargetScoreBias, comparePrimaryScores, primaryTargetScore, SCORE_EPSILON } from "./primary-score";
 import { CROWN_SIGHT_EXTRA, primaryCandidateVisibleWithScore, primaryViewerProfile } from "./primary-geometry";
@@ -354,6 +355,8 @@ export interface Entity extends Point {
     elapsed: number;
     hitTimer: number;
     stage: 0 | 1 | 2;
+    /** Current Evolution pulse. The underlying elapsed clock still drives animation. */
+    tankStage?: number;
   };
   sparkyCharge?: number;
   /** Rules 37: passive Sparky preload advances in real time. */
@@ -1453,8 +1456,7 @@ export class Battle {
   private releaseAmount(e: Entity, amount: number) {
     if (this.rulesVersion < HEALING_RULES || e.battleLevel === undefined)
       return this.secondaryAmount(e, amount);
-    if (e.mirrorBoost) return copiedAmount(mirrorAmount(amount, true), copyLevel(e.battleLevel));
-    return levelAmount(e.levelSource ?? e.card, e.battleLevel, amount);
+    return deployedAmount(e, amount);
   }
 
   private queueHeal(ally: Entity, amount: number, delay: number, healer = false) {
@@ -6325,15 +6327,19 @@ export class Battle {
     }
     const lock = e.inferno;
     resetMovement(e);
-    if (!advanceInfernoClock(lock, STEP, STEP * hitSpeed, e.interval, this.rulesVersion)) return;
+    const pulse = advanceInfernoClock(lock, STEP, STEP * hitSpeed, e.interval, this.rulesVersion);
+    const tank = this.cardEffects && e.evolved && card === "inferno-dragon";
+    const hits = tank ? retainedHits(e.beamHits, e.tankUntil, this.time) : 0;
+    // A new lock should show its retained strength even before the first pulse.
+    if (tank && this.rulesVersion >= BEAM_RULES) lock.tankStage = tankStage(hits);
+    if (!pulse) return;
     e.attack = e.interval;
-    let damage = this.secondaryAmount(e,infernoDamage(card, lock.stage, this.rulesVersion));
-    if (this.cardEffects && e.evolved && card === "inferno-dragon") {
-      const hits = (e.tankUntil ?? 0) > this.time ? e.beamHits ?? 0 : 0;
-      const stage = effects.beamThresholds.filter(threshold => hits >= threshold).length;
-      damage = this.effectAmount(e,effects.beamDamage[stage]);
+    const base = tank ? tankDamage[lock.tankStage ?? tankStage(hits)]
+      : infernoDamage(card, lock.stage, this.rulesVersion);
+    const damage = this.rulesVersion >= BEAM_RULES ? deployedAmount(e, base) : this.secondaryAmount(e, base);
+    if (tank) {
       e.beamHits = hits + 1;
-      e.tankUntil = this.time + effects.tank.DefaultValue/1000;
+      e.tankUntil = this.rulesVersion >= BEAM_RULES ? tankDeadline(this.tick) : this.time + tankDuration;
     }
     this.hitFrom(e, target, damage);
     this.emit("hit", e.team, target.x, target.y, e.card, damage, {

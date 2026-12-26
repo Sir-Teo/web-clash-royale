@@ -1172,6 +1172,16 @@ function setup() {
         clockModes.set(attacker.id, mode);
         attackClockTargets.set(attacker.id, target.id);
       }
+  } else if (scenario === "inferno-tank") {
+    for (const [index, beamHits] of [0, 4, 9, 49].entries()) {
+      const x = index % 2 ? 11 : 2;
+      const y = index < 2 ? 12 : 20;
+      const attacker = unit("inferno-dragon", "blue", x, y)[0];
+      Object.assign(attacker, { evolved: true, beamHits, tankUntil: 7 });
+      const target = unit("giant", "red", x + 3.5, y)[0];
+      target.active = false;
+      target.hp = target.maxHp = 100000;
+    }
   } else if (scenario === "inferno-clock") {
     const selected = (document.querySelector("#attack-card") as HTMLSelectElement).value;
     const card = selected === "inferno-tower" ? "inferno-tower" : "inferno-dragon";

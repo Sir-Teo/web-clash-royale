@@ -1,9 +1,10 @@
 import { mirrorAmount } from "./mirror";
-import { CURRENT_RULES } from "./match-pacing";
+import { deployedAmount } from "./battle-levels";
+import { BEAM_RULES, CURRENT_RULES } from "./match-pacing";
 import { attackReach } from "./attack-range";
 import { COMBAT_STEP } from "./combat";
 import type { AreaEffect, Entity, Point } from "./engine";
-import { advanceInfernoClock, infernoDamage } from "./inferno";
+import { advanceInfernoClock, infernoDamage, retainedHits, tankDeadline, tankDamage, tankStage } from "./inferno";
 import type { DamagePacket } from "./projectile-impacts";
 import {
   currentAttackAreas,
@@ -12,8 +13,8 @@ import {
 } from "./tornado-pull";
 import { attackClockDelta, nativeAttackRate } from "./attack-clock";
 
-/** Project the current King target for two seconds. A stun clears charge,
- * but a surviving shooter can restart at stage one if still in range. */
+/** Project the current King target for two seconds. Stun resets the lock
+ * clock. The Evolution keeps its separate hit count until the tank expires. */
 export function infernoKingPackets(
   attacker: Entity,
   king: Entity,
@@ -22,6 +23,7 @@ export function infernoKingPackets(
   health: WindupHealthEvaluator,
   proposed?: Point,
   version = CURRENT_RULES,
+  tick = 0,
 ): DamagePacket[] {
   const card = attacker.card;
   const lock = attacker.inferno;
@@ -41,6 +43,8 @@ export function infernoKingPackets(
     proposed ? clouds.length - 1 : undefined,
   );
   const clock = { ...lock };
+  const tank = version >= BEAM_RULES && card === "inferno-dragon" && attacker.evolved;
+  let hits = attacker.beamHits, until = attacker.tankUntil;
   let shotSlow = 0;
   let shotStun = 0;
   const packets: DamagePacket[] = [];
@@ -62,9 +66,17 @@ export function infernoKingPackets(
       ? COMBAT_STEP * nativeAttackRate(raged, slowed, version)
       : attackClockDelta(attacker, COMBAT_STEP, raged, slowed, version);
     if (!shotStun && advanceInfernoClock(clock, COMBAT_STEP, delta, attacker.interval, version)) {
+      let base = infernoDamage(card, clock.stage, version);
+      if (tank) {
+        const now = (tick + index + 1) * COMBAT_STEP;
+        const prior = retainedHits(hits, until, now);
+        base = tankDamage[tankStage(prior)];
+        hits = prior + 1;
+        until = tankDeadline(tick + index + 1);
+      }
       packets.push({
         step: index + 1,
-        damage: mirrorAmount(infernoDamage(card, clock.stage, version), attacker.mirrorBoost),
+        damage: version >= BEAM_RULES ? deployedAmount(attacker, base) : mirrorAmount(base, attacker.mirrorBoost),
         phase: 0.75,
         born: 0,
         order,

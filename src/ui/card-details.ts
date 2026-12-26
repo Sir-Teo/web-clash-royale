@@ -46,7 +46,7 @@ import tombstone from "../game/tombstone-data.json" with { type: "json" };
 import furnace from "../game/furnace-data.json" with { type: "json" };
 import barbarianHut from "../game/barbarian-hut-data.json" with { type: "json" };
 import nightWitch from "../game/night-witch-data.json" with { type: "json" };
-import { infernoDamage, INFERNO_STAGE_SECONDS } from "../game/inferno";
+import { beamStages, INFERNO_STAGE_SECONDS, tankDuration, tankThresholds } from "../game/inferno";
 import electroWizard from "../game/electro-wizard-data.json" with { type: "json" };
 
 const buildingSpawns = {
@@ -555,6 +555,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES, evolved = false
   const jumps = version >= RIVER_JUMP_RULES && canJumpRiver(id, version);
   const dash = id === "bandit" ? dashProfile(version) : undefined;
   const inferno = id === "inferno-tower" || id === "inferno-dragon" ? id : undefined;
+  const tank = evolved && id === "inferno-dragon" && version >= CARD_EFFECT_RULES;
   const effects = deathEffects(version);
   const spawn = id === "golem"
     ? { ...effects.golem, name: "Golemite",
@@ -597,6 +598,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES, evolved = false
     id === "miner" ? "The Miner starts deploying when he surfaces. Longer tunnels take more time." : "",
     id === "mortar" ? "Cannot target enemies inside the minimum range. Larger enemies can be targeted closer to the Mortar." : "",
     id === "electro-wizard" ? "Fires two bolts per attack. Both hit one opponent when no second target qualifies; otherwise each target takes one bolt." : "",
+    tank ? `Damage rises with each hit threshold. The Evolution keeps its charge across targets until ${tankDuration} seconds pass without a hit.` :
     inferno ? "Damage is per hit. Stage times use the attack clock: Rage accelerates the ramp and slow delays it. Stun, losing range or changing targets resets the beam." : "",
     id === "witch" && wave?.start ? "Skeletons appear together after deployment. Rage and slow affect the spawn clock. Spawn hitpoints and damage are per Skeleton." : id === "witch" ? "The first Skeleton wave starts as deployment finishes. Skeletons appear separately at the listed spacing. Rage and slow affect the spawn clock. Spawn hitpoints and damage are per Skeleton." : "",
     id === "bomb-tower" && deathBomb
@@ -640,8 +642,8 @@ export function cardDetails(id: CardId, version = CURRENT_RULES, evolved = false
             ),
           ]
         : []),
-      ...(inferno ? ([0, 1, 2] as const).map((stage) =>
-        stat(`Stage ${stage + 1} damage`, infernoDamage(inferno, stage, version), "swords"),
+      ...(inferno ? beamStages(inferno, evolved, version).map((damage, stage) =>
+        stat(`Stage ${stage + 1} damage`, damage, "swords"),
       ) : [stat(
         id === "electro-wizard" ? "Damage per bolt" : c.count > 1 ? "Damage per troop" : "Damage per hit",
         c.damage,
@@ -682,7 +684,10 @@ export function cardDetails(id: CardId, version = CURRENT_RULES, evolved = false
         stat("Deploy Crown Tower damage", direct.spawn.towerDamage, "swords"),
       ] : []),
       ...(id === "electro-wizard" ? [stat("Bolts per attack", electroWizard.targets, "crosshair")] : []),
-      ...(inferno ? [
+      ...(tank ? [
+        ...tankThresholds.map((hits,i) => stat(`Stage ${i + 2} after`, `${hits} hits`, "crosshair")),
+        stat("Charge retained", seconds(tankDuration), "timer"),
+      ] : inferno ? [
         stat("Stage 2 after", seconds(INFERNO_STAGE_SECONDS), "timer"),
         stat("Stage 3 after", seconds(2 * INFERNO_STAGE_SECONDS), "timer"),
       ] : []),

@@ -116,7 +116,7 @@ function zapRescue(
     const shots = [...projectiles];
     appendDirectShots(shots, -1, zap, team, point, version, boosted);
     const deathStep = createKingDefense(
-      team, entities, shots, areas, defense.endingStep, version,
+      team, entities, shots, areas, defense.endingStep, version, defense.tick,
     ).baseline;
     if (deathStep <= defense.baseline) continue;
     const result = { baseline: defense.baseline, deathStep, improves: true, worsens: false };
@@ -145,6 +145,7 @@ export function damageSpellTarget(
   rulesVersion = CURRENT_RULES,
   boosted = false,
   kingDefense?: KingDefense,
+  tick = 0,
 ): SpellTarget | undefined {
   if (card === "log")
     return logSpellTarget(
@@ -208,7 +209,7 @@ export function damageSpellTarget(
     ));
   const rescue = canInterrupt
     ? zapRescue(
-        kingDefense ?? createKingDefense(team, entities, projectiles, areas, finisher?.baseline?.step, rulesVersion),
+        kingDefense ?? createKingDefense(team, entities, projectiles, areas, finisher?.baseline?.step, rulesVersion, tick),
         team, entities, projectiles, areas, cost, rulesVersion, boosted,
       )
     : undefined;

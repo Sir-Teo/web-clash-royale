@@ -1,3 +1,4 @@
+import { tankDamage } from "./inferno";
 import data from "./apk-collection.json" with { type: "json" };
 import labels from "./apk-mastery-text.json" with { type: "json" };
 import type { Inventory } from "./collection";
@@ -254,7 +255,8 @@ export class MasteryTally {
       }
     }
     if (
-      (unit && actor?.inferno?.stage === 2) ||
+      (unit && actor?.inferno && (actor.inferno.tankStage === undefined
+        ? actor.inferno.stage === 2 : actor.inferno.tankStage === tankDamage.length - 1)) ||
       (actor?.card === "mighty-miner" && (actor.combo ?? 0) > 10)
     )
       this.add(id, "HitUnitsWithMaxStrength");

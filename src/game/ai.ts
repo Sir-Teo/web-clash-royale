@@ -143,6 +143,7 @@ export function thinkAI(battle: Battle) {
         areas,
         finisher?.baseline?.step,
         rulesVersion,
+        battle.tick,
       )
     : undefined;
 
@@ -168,6 +169,7 @@ export function thinkAI(battle: Battle) {
             rulesVersion,
             boosted,
             kingDefense,
+            battle.tick,
           )
         : areaSpellTarget(
             a.played,

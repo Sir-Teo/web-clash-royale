@@ -126,6 +126,7 @@ export function createKingDefense(
   areas: readonly AreaEffect[] = [],
   knownEndingStep = Infinity,
   version = CURRENT_RULES,
+  tick = 0,
 ) {
   areas = withPendingRage(areas, projectiles);
   let king: Entity | undefined;
@@ -231,6 +232,7 @@ export function createKingDefense(
               h,
               undefined,
               version,
+              tick,
             )
           : pendingKingPackets(
               attacker, king,
@@ -267,6 +269,7 @@ export function createKingDefense(
     return {
       baseline,
       endingStep,
+      tick,
       attempts: EMPTY_ATTEMPTS,
       threats: EMPTY_ATTEMPTS,
       evaluate: (
@@ -376,6 +379,7 @@ export function createKingDefense(
             health,
             undefined,
             version,
+            tick,
           )
         : pendingKingPackets(
             a.attacker,
@@ -415,6 +419,6 @@ export function createKingDefense(
     if (!lumberjacks || card !== "tornado") cache.set(key, result);
     return result;
   };
-  return { baseline, endingStep, attempts, threats, evaluate };
+  return { baseline, endingStep, tick, attempts, threats, evaluate };
 }
 export type KingDefense = ReturnType<typeof createKingDefense>;

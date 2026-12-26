@@ -1,4 +1,5 @@
 import { WIND_RULES, CARD_EFFECT_RULES, REROLL_RULES, WARP_RULES, CADET_RULES, CUBE_RULES, HURL_RULES, SURGE_RULES, WHIRLWIND_RULES, STORM_RULES, ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
+import { beamStages } from "../game/inferno";
 import { drillStats } from "../game/champions";
 import { copyLevel } from "../game/mirror";
 import { nativeCrownAmount } from "../game/crown-damage";
@@ -177,6 +178,9 @@ export function collectionStats(id: CardId, level: number, form: CardForm = ""):
       const group = ["One target","2–4 targets","5+ targets"][i];
       rows.push([group,tier.BaseDamage],[group+" · Tower",tier.TowerDamage]);
     });
+  } else if (id === "inferno-dragon" || id === "inferno-tower") {
+    rows.push(["Hitpoints", CARD_MAP[id].hp]);
+    beamStages(id, form === "evo").forEach((damage, i) => rows.push([`Stage ${i + 1} damage`, damage]));
   } else if (id === "goblin-gang") {
     body("goblins", "Goblin · ");
     body("spear-goblins", "Spear Goblin · ");

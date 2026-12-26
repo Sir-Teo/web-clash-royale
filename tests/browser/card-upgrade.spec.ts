@@ -357,3 +357,36 @@ test("wind previews follow the active form, level and timing without saving", as
   await page.locator("#card-back").click();
   expect(await saved(page)).toEqual(before);
 });
+
+test("Inferno previews compare timed locks with retained Evolution damage", async ({page}, info) => {
+  await start(page);
+  if (info.project.name === "desktop") await page.setViewportSize({width:1200,height:800});
+  await page.locator('[data-nav="cards"]').click();
+  await page.locator("#card-search").fill("inferno");
+  const before = await saved(page);
+  await page.locator('[data-collection="inferno-dragon"]').click();
+  const preview = page.locator(".beam-preview");
+  await expect(preview.locator("dt")).toHaveText(["0–2 s", "2–4 s", "4 s+"]);
+  await expect(preview.locator("b")).toHaveText(["29","99","349"]);
+  await page.locator("#preview-evo").click();
+  await expect(preview.locator("dt")).toHaveText(["Hits 1–4","Hits 5–9","Hits 10–49","Hit 50+"]);
+  await expect(preview.locator("b")).toHaveText(["29","99","349","698"]);
+  await expect(preview).toContainText("7 s");
+  await expect(page.locator('[data-card-stat="Stage 4 damage"] b')).toHaveText("844");
+  await expect(page.locator(".card-rule-note")).not.toContainText("changing targets resets");
+  await preview.evaluate(el=>el.scrollIntoView({block:"center"}));
+  await expect(preview).toBeInViewport({ratio:1});
+  expect(await page.locator(".modal").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.screenshot({path:info.outputPath("tank.png"), animations:"disabled"});
+  await page.locator("#compare-levels").click();
+  await page.getByLabel("Compare with level").selectOption("11");
+  await expect(page.getByRole("row",{name:/Stage 4 damage/}).locator("td")).toHaveText(["698","844","+146"]);
+  await page.keyboard.press("Escape");
+  await page.locator("#preview-base").click();
+  await expect(page.locator('[data-card-stat="Stage 4 damage"]')).toHaveCount(0);
+  await page.locator("#card-back").click();
+  await page.locator('[data-collection="inferno-tower"]').click();
+  await expect(preview.locator("b")).toHaveText(["20","75","400"]);
+  await page.locator("#card-back").click();
+  expect(await saved(page)).toEqual(before);
+});

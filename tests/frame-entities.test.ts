@@ -57,6 +57,16 @@ it("reuses all beam meshes across stage changes and releases them when the targe
   expect(beams.state[0].beam).toBe("inferno_beam");
   objects.forEach((mesh, i) => expect(scene.children[i]).toBe(mesh));
   expect((objects[0] as T.Mesh).geometry).not.toBe(geometry);
+  source.card = "inferno-dragon";
+  source.inferno.tankStage = 3;
+  draw([source, target]);
+  expect(beams.state[0]).toMatchObject({ stage: 3, beam: "inferno_dragon_beam2" });
+  expect(objects[0].scale.y).toBeGreaterThan(1);
+  source.inferno.tankStage = 2;
+  draw([source, target]);
+  expect(beams.state[0]).toMatchObject({ stage: 2, beam: "inferno_dragon_beam2" });
+  expect(objects[0].scale.y).toBe(1);
+  objects.forEach((mesh, i) => expect(scene.children[i]).toBe(mesh));
   draw([source]);
   expect(scene.children).toHaveLength(0);
   expect(beams.hasActive).toBe(false);
