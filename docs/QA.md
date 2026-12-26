@@ -2,6 +2,8 @@
 
 Browser Arena validates deterministic simulation rules, asset integrity, build-time data compaction, offline service-worker upgrades, and cross-browser UI/WebGL behavior through automated suites.
 
+[Hero status tests](../tests/hero-status.test.ts) check all 18 abilities, including detached effects, early endings and the boost at every collection level. After a build, run `ARENA_PRODUCTION=1 npx playwright test hero-status.spec.ts --project=desktop --project=mobile` to check the capped level comparison, cooking indicator, shield and practice undo.
+
 [Champion tests](../tests/champion-abilities.test.ts) compare card timings and damage with combat, including Royal Chef boosts, the second escape at tick 90, replay seeking, peer views and archived rules. Run `ARENA_PRODUCTION=1 npx playwright test champion-abilities.spec.ts --project=desktop --project=mobile` after building to check card windows, ability use, cooldown, pause and practice undo.
 
 [Inferno tests](../tests/inferno-tank.test.ts) cover four damage tiers, expiry at the exact tick, archived rules, level changes, mastery, peer views, replay seeking and King-defense projections. Run `npx playwright test inferno-dragon-card.spec.ts --project=desktop --project=mobile` on the development server to compare standard beams with the four retained tiers. After building, run `ARENA_PRODUCTION=1 npx playwright test card-upgrade.spec.ts -g "Inferno previews" --project=desktop --project=mobile` to check the card and level windows.

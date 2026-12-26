@@ -7,7 +7,10 @@ import { playChestOpening } from "./ui/chest-opening";
 import { levelComparison } from "./ui/level-comparison";
 import type { UpgradeTarget } from "./game/collection";
 import { beamPreview } from "./ui/beam-preview";
-import { championStatus, soulHint, type ChampionStatus } from "./ui/champion-status";
+import { championStatus, soulHint } from "./ui/champion-status";
+import type { AbilityStatus } from "./ui/ability-status";
+import { heroStatus } from "./ui/hero-status";
+import { breakfastProgress } from "./game/breakfast";
 import { abilityPreview } from "./ui/ability-preview";
 import { windPreview } from "./ui/wind-preview";
 import { collectionStats, upgradeStats, heroDetails, type CardForm } from "./ui/upgrade-stats";
@@ -596,7 +599,7 @@ $("#app").innerHTML = `
      </button>
      <div class="match-top hidden"><div class="competitor enemy"><span class="mini-shield red">${icon("shield")}</span><div><b>Royal Trainer</b><span>Training guild</span><div id="opponent-elixir" role="meter" aria-label="Opponent elixir" aria-valuemin="0" aria-valuemax="10" aria-valuenow="5"><strong>5</strong><i></i></div></div></div><div class="match-timer"><span id="phase-label">TIME LEFT</span><b id="match-clock">3:00</b></div><div id="connection-status" class="connection-status hidden" role="status"></div></div>
      <div class="match-crowns hidden"><div class="red">${icon("crown")}<b id="red-crowns">0</b></div><span>:</span><div class="blue"><b id="blue-crowns">0</b>${icon("crown")}</div></div>
-     <div class="match-bottom hidden"><div class="competitor"><span class="mini-shield blue">${icon("shield")}</span><div><b class="player-name">${esc(profile.name)}</b><span>Browser kingdom</span></div></div><div id="champion-abilities" role="group" aria-label="Champion abilities"></div><div class="battle-tools"><button id="battle-sound-button" class="small-icon" aria-label="${profile.sound ? "Mute sound effects" : "Enable sound effects"}" aria-keyshortcuts="m" title="Sound effects (M)">${icon(profile.sound ? "volume-2" : "volume-x")}</button><button id="emote-button" class="small-icon" aria-label="King emotes">${icon("smile")}</button><button id="pause-button" class="small-icon" aria-label="Pause battle">${icon("pause")}</button></div></div>
+     <div class="match-bottom hidden"><div class="competitor"><span class="mini-shield blue">${icon("shield")}</span><div><b class="player-name">${esc(profile.name)}</b><span>Browser kingdom</span></div></div><div id="champion-abilities" role="group" aria-label="Hero and Champion abilities"></div><div class="battle-tools"><button id="battle-sound-button" class="small-icon" aria-label="${profile.sound ? "Mute sound effects" : "Enable sound effects"}" aria-keyshortcuts="m" title="Sound effects (M)">${icon(profile.sound ? "volume-2" : "volume-x")}</button><button id="emote-button" class="small-icon" aria-label="King emotes">${icon("smile")}</button><button id="pause-button" class="small-icon" aria-label="Pause battle">${icon("pause")}</button></div></div>
     <div id="lesson-target" hidden aria-hidden="true"></div>
      <div class="battle-announcements hidden" id="battle-announcements" role="img" aria-label="Battle announcement"></div>
      <div class="battle-intro hidden" id="battle-intro" role="img" aria-label="Battle introduction"></div>
@@ -3604,10 +3607,10 @@ function updateDrawClock(slot: HandSlotCache, index: number, ticks: number) {
 const abilityBar = $("#champion-abilities");
 const abilityButtons = new Map<Hero | Champion, HTMLButtonElement>();
 const visibleAbilities = new Set<string>();
-const activeEffects = new Map<Champion, HTMLElement>();
-const visibleEffects = new Set<Champion>();
+const activeEffects = new Map<Hero | Champion, HTMLElement>();
+const visibleEffects = new Set<Hero | Champion>();
 
-function showChampionStatus(id: Champion, status: ChampionStatus, button?: HTMLButtonElement) {
+function showAbilityStatus(id: Hero | Champion, status: AbilityStatus, button?: HTMLButtonElement) {
   let node: HTMLElement | undefined = button ?? activeEffects.get(id);
   if (!node) {
     node = document.createElement("div");
@@ -3618,7 +3621,7 @@ function showChampionStatus(id: Champion, status: ChampionStatus, button?: HTMLB
     abilityBar.append(node);
   }
   if (!button) visibleEffects.add(id);
-  const name = CARD_MAP[id].name + " — " + abilities[id].name;
+  const name = CARD_MAP[id].name + " — " + (isHero(id) ? heroes[id] : abilities[id]).name;
   setAttribute(node, "data-phase", status.phase);
   setAttribute(node, "aria-label", name + ", " + status.label + " " + status.badge);
   setText(node.querySelector("span")!, status.label);
@@ -3651,11 +3654,20 @@ function abilityButton(id: Hero | Champion) {
   return button;
 }
 
+function restoreAbilityButton(button: HTMLButtonElement, definition: { name: string; cost: number }) {
+  if (!button.hasAttribute("data-phase")) return;
+  button.removeAttribute("data-phase");
+  button.style.removeProperty("--ability-fill");
+  setText(button.querySelector("span")!, definition.name);
+  setText(button.querySelector("b")!, String(definition.cost));
+}
+
 function updateAbilities() {
   const ready = visibleAbilities;
   ready.clear();
   visibleEffects.clear();
   const active = screen === "battle" && !battle.winner;
+  let effect = active && battle.hero ? heroStatus(battle.hero, battle) : undefined;
   if (active && battle.precastBarrel("blue") && !battle.abilityActor("blue","barbarian-barrel")) {
     const id = "barbarian-barrel";
     const button = abilityButton(id);
@@ -3671,22 +3683,16 @@ function updateAbilities() {
     if (isChampion(id)) {
       const status = championStatus(id, unit, battle);
       if ((unit.abilityUses ?? 0) >= abilityCharges(id)) {
-        if (status) showChampionStatus(id, status);
+        if (status) showAbilityStatus(id, status);
         continue;
       }
-      const button = abilityButton(id);
       if (status) {
+        const button = abilityButton(id);
         ready.add(id);
         button.toggleAttribute("disabled", true);
         button.removeAttribute("data-charges");
-        showChampionStatus(id, status, button);
+        showAbilityStatus(id, status, button);
         continue;
-      }
-      if (button.hasAttribute("data-phase")) {
-        button.removeAttribute("data-phase");
-        button.style.removeProperty("--ability-fill");
-        setText(button.querySelector("span")!, abilities[id].name);
-        setText(button.querySelector("b")!, String(abilities[id].cost));
       }
     } else if (unit.whirlwindPaidAt === undefined && !unit.hurlPending && unit.cubeScanAt === undefined &&
         !(unit.hero === "electro-wizard" && battle.rulesVersion >= SURGE_RULES) &&
@@ -3700,7 +3706,8 @@ function updateAbilities() {
       Math.hypot(t.x-actor.x,t.y-actor.y) <= heroStats.siegeAttack.CustomRange / 1000);
     button.classList.toggle("tower-in-range", towerInRange);
     const remaining = id === "boss-bandit" ? abilityCharges(id) - (actor?.abilityUses ?? unit.abilityUses ?? 0) : 0;
-    const boost = id === "mini-pekka" ? battle.breakfastBoost(actor ?? unit) : 0;
+    const cooking = id === "mini-pekka" ? breakfastProgress(actor ?? unit) : undefined;
+    const boost = cooking?.gain ?? 0;
     const surge = !actor && unit.normalInterval !== undefined;
     const seconds = surge ? Math.max(0, Math.ceil(unit.heroUntil! - battle.time))
       : actor?.banner ? Math.ceil(actor.bannerUntil! - battle.time) : 0;
@@ -3711,15 +3718,41 @@ function updateAbilities() {
     else if (boost || remaining) setAttribute(button, "data-charges", boost ? "+" + boost : String(remaining));
     else button.removeAttribute("data-charges");
     const spent = !actor && unit.hero === "electro-wizard" && unit.abilityUses;
+    if (spent && effect) {
+      showAbilityStatus(id, effect, button);
+      effect = undefined;
+      button.toggleAttribute("disabled", true);
+      continue;
+    }
+    restoreAbilityButton(button, definition);
+    let cookingHint = "";
+    if (cooking) {
+      const seconds = Math.ceil(cooking.remaining / 1000);
+      const label = seconds ? "+" + cooking.next + " in " + seconds + "s" : "Max boost";
+      setAttribute(button, "data-cooking", String(cooking.gain));
+      setAttribute(button.querySelector("span")!, "data-progress", label);
+      const fill = Math.floor(cooking.fraction * 100) + "%";
+      if (button.style.getPropertyValue("--cooked") !== fill)
+        button.style.setProperty("--cooked", fill);
+      cookingHint = seconds ? `, +${cooking.next} in ${seconds} ${seconds === 1 ? "second" : "seconds"} without hits` : ", maximum boost";
+    }
+    if (isHero(id)) {
+      const label = pending ? (unit.cubeScanAt !== undefined ? "Needs slowed foe" : unit.hurlPending ? "Seeking troop" : "Seeking ground troop")
+        : spent ? "Used" : id === "goblins" && !actor ? "Await banner" : definition.name;
+      setText(button.querySelector("span")!, label);
+    }
     const marked = id === "mega-minion" && unit.warpSearchAt !== undefined ? battle.warpMark(actor ?? unit) : undefined;
     const hint = id === "skeleton-king" ? ", " + soulHint(unit) :
+      id === "goblins" && !actor ? ", waiting for the banner" :
       id === "mega-minion" && unit.warpSearchAt !== undefined ?
       (marked && marked.card !== "tower" ? ", target " + CARD_MAP[marked.card].name : ", no target") :
       spent && !seconds ? ", used" : pending ? (unit.cubeScanAt !== undefined ? ", waiting for a slowed enemy" : unit.hurlPending ? ", waiting for an enemy troop" : ", waiting for a ground target") : seconds ? `, ${seconds} seconds left` : boost ? `, +${boost} ${boost === 1 ? "level" : "levels"}` : towerInRange ? ", Crown Tower in range" :
       remaining ? `, ${remaining} ${remaining===1 ? "use" : "uses"} left` : "";
-    setAttribute(button, "aria-label", button.title + hint);
+    setAttribute(button, "aria-label", button.title + hint + cookingHint);
     button.toggleAttribute("disabled", paused || !actor || !canAfford(battle.players.blue.elixir, definition.cost));
   }
+  if (effect && battle.hero)
+    showAbilityStatus(battle.hero, effect);
   for (const [id, node] of activeEffects) {
     if (visibleEffects.has(id)) continue;
     node.remove();
@@ -6419,7 +6452,7 @@ function showCard(
     const levelStats = level ? `<section class="ranked-stats"><strong>${collectionLevel ? "Collection" : version !== CURRENT_RULES ? "Recorded" : previewing ? "Preview" : "Ranked"} · Level ${level}</strong><dl>${ranked.map(([label, value]) =>
       `<div><dt>${esc(label)}</dt><dd>${fmt(value)}</dd></div>`).join("")}</dl></section>` : "";
     const abilityInfo = form === "hero" && isHero(id)
-      ? `<div class="ability-info"><strong>${abilityIcon(id)}${esc(heroes[id].name)}</strong><span>Hero · ${heroes[id].cost} elixir${level && version === CURRENT_RULES ? " · Lv. " + level : ""}</span><p>${esc(heroes[id].description)}</p>${version >= HERO_COMBAT_RULES ? heroDetails(id, version, level).map(row => `<span class="hero-detail">${esc(row)}</span>`).join("") : ""}</div>`
+      ? `<div class="ability-info"><strong>${abilityIcon(id)}${esc(heroes[id].name)}</strong><span>Hero · ${heroes[id].cost} elixir${level && version === CURRENT_RULES ? " · Lv. " + level : ""}</span><p>${esc(heroes[id].description)}</p>${version >= HERO_COMBAT_RULES ? heroDetails(id, version, level, { boostTable: true }).map(row => `<span class="hero-detail">${esc(row)}</span>`).join("") : ""}</div>`
       : form === "evo" && isEvolution(id)
       ? `<div class="ability-info"><strong>Evolution</strong><span>${evo.cycles[id]} cycle${evo.cycles[id] === 1 ? "" : "s"}</span><p>${esc(evo.descriptions[id])}</p></div>`
       : isChampion(id)

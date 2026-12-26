@@ -9,27 +9,7 @@ import { COMBAT_STEP } from "../game/match-pacing";
 import settings from "../game/apk-interactions.json" with { type: "json" };
 import effects from "../game/apk-card-effects.json" with { type: "json" };
 
-export interface ChampionStatus {
-  phase: "cast" | "effect" | "cooldown" | "waiting";
-  label: string;
-  badge: string;
-  fraction: number;
-}
-
-function clock(
-  phase: ChampionStatus["phase"],
-  label: string,
-  left: number,
-  duration: number,
-): ChampionStatus {
-  const tenths = Math.max(1, Math.ceil(left * 10 - 1e-8));
-  return {
-    phase,
-    label,
-    badge: (tenths / 10).toFixed(1) + "s",
-    fraction: Math.min(1, left / duration),
-  };
-}
+import { clock, type AbilityStatus } from "./ability-status";
 
 // No local timers. Snapshots, practice rewinds and suspended casts all
 // carry the deadlines needed to paint the player's current ability.
@@ -37,7 +17,7 @@ export function championStatus(
   id: Champion,
   unit: Entity,
   battle: Pick<Battle, "time" | "tick" | "entities">,
-): ChampionStatus | undefined {
+): AbilityStatus | undefined {
   const { time, tick } = battle;
   const used = unit.abilityUses ?? 0;
   if (!used) return;

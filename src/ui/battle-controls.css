@@ -165,3 +165,32 @@
   background: #134462;
   color: #93fff4;
 }
+
+/* The boost badge stays visible even when there is only room for icons. */
+#champion-abilities button[data-cooking][data-charges]::after {
+  left: 0;
+  top: 0;
+  bottom: auto;
+  width: 20px;
+  border-radius: 6px;
+  background: #234838;
+  color: #adff9e;
+}
+#champion-abilities [data-cooking] span {
+  white-space: nowrap;
+  max-width: none;
+  padding: 4px 6px;
+}
+#champion-abilities [data-cooking] span::after {
+  content: attr(data-progress);
+  display: block;
+  margin-top: 4px;
+  padding-bottom: 4px;
+  color: #ffda74;
+  background: linear-gradient(to right, #92e873 var(--cooked), #52617c var(--cooked)) bottom / 100% 3px no-repeat;
+}
+#champion-abilities button[data-phase]::after { display: none; }
+#champion-abilities button[data-cooking]::before {
+  background: linear-gradient(to right, #92e873 var(--cooked), #24384a var(--cooked)) right 4px top 1px / 24px 4px no-repeat,
+    url("/assets/ui/lobby/ability-button.webp") center / 124% 100% no-repeat;
+}

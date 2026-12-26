@@ -44,6 +44,10 @@ The lobby loads shared graphics and each match loads the art it needs. In **Batt
 
 **Ability timing.** Open a Champion or switch to a Hero in the card window. The gold marker shows when the ability triggers during the full cast. Both times start together. Some effects have a second delay. For example, the Guardian arrives 0.8 seconds after Royal Rescue triggers.
 
+**Hero controls.** After you spend elixir, the icon tracks the cast and its effect. Timers count down in battle time. A percentage beside the turret, Rhino or Tomb Queen shows remaining health. The Knight’s shield can break before its five seconds run out. A queued Barbarian Barrel waits for its first roll and deployment before rolling again.
+
+**Breakfast Boost.** In **Cards**, choose Mini P.E.K.K.A and preview the Hero. The table shows the resulting level, hitpoints and damage without extra hits. The first boost is ready on deployment. Each successful strike counts as eight seconds of cooking. During battle, the green badge shows the boost available now. The bar tracks the next stage. Spending the elixir locks in the boost. Level 16 gains at most four levels because the limit is 20.
+
 **Champion controls.** The number on Skeleton King counts souls. Six Skeletons appear even with no souls, and each soul adds one up to a total of 16. After you use a Champion ability, the icon tracks the cast or active effect. Boss Bandit’s blue ring counts down to her second use. Wait for the elixir cost to return before tapping again. Pausing practice freezes these timers. Undoing the activation restores the charge.
 
 **Ranked decks.** Choose up to two Champions for ranked solo play. If your deck has more, the Battle button shows **Practice · No trophies**. You can still play the full deck at level 11. The result goes into your battle log as practice and grants no ranked rewards. Switch to a deck with two or fewer Champions to return to ranked play outside Training.

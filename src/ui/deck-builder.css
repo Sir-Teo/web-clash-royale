@@ -851,3 +851,23 @@ body:not(.in-battle) .modal[data-view="deck"] {
 }
 .ability-preview dd { margin: 2px 0 0; }
 .ability-preview b { color: white; font-variant-numeric: tabular-nums; }
+.breakfast-stages {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.breakfast-stages caption {
+  margin: 9px 0 4px;
+  color: #ffda74;
+  text-align: left;
+}
+.breakfast-stages th, .breakfast-stages td {
+  padding: 4px;
+  font-size: clamp(10px, 3vw, 12px);
+  white-space: nowrap;
+}
+.breakfast-stages th:first-child { text-align: left; }
+.breakfast-stages th { color: #cfc5ea; }
+.breakfast-stages tbody tr:nth-child(odd) { background: #10122c85; }
+.breakfast-stages small { color: #94ef9f; font-size: inherit; }

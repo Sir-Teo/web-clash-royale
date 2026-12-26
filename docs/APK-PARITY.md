@@ -2,6 +2,10 @@
 
 ## Current status · rules 136
 
+The [Hero importer](../scripts/import-apk-heroes.py) reads the Breakfast Boost delay, intervals, hit credit, button values and extended Rare power curve. The [shared calculation](../src/game/breakfast.ts) drives the in-battle meter and the four rows in the card window. Both level 15 and level 16 reach the cap of 20. The comparison shows the same final damage and hitpoints for those two starting levels. The schedule assumes no strikes and no further level changes.
+
+The Hero HUD follows active casts, effects and summons in the local battle. Timers use simulation time or the active object's own clock. Shield loss ends the Knight indicator. A Snowstorm stays visible after its caster dies. Summon badges show remaining health for the turret, Rhino and Tomb Queen. To limit clutter the browser shows one effect per equipped Hero, prioritizing the most recently spawned relevant body. The layout, badge choices and wording still need comparison on a device. These interface changes preserve rules 136 and protocol 81.
+
 All nine Champions and 18 Heroes show the trigger delay and total cast time from the package in their card windows. The [Champion importer](../scripts/import-apk-interactions.py) reads both times from the character definitions. The two clocks run together. The simulation checks the first tick at or after each deadline. The live Champion indicators use the actual battle state, including delayed casts, target searches, paired Doctor survival, protection and Boss Bandit’s second use. Skeleton King’s badge counts souls.
 
 Ranked upgrades and level comparisons now include Champion hits such as Lightning Link, Royal Rescue and both dash attacks. Rules 136 use the deployed level at each hit or bomb placement. Earlier recordings retain their original scaling and cooldown rounding. Friendly battles require protocol 81.

@@ -1,3 +1,4 @@
+import { breakfastProgress, breakfastStats } from "./breakfast";
 import { MasteryTally, type HitSource } from "./mastery";
 import { lessons, validLesson, waveAt } from "./training";
 import { validTowerLevel, powerRatio, levelAmount, deployedAmount, validLevels, type DeckLevels } from "./battle-levels";
@@ -1677,11 +1678,7 @@ export class Battle {
   }
 
   breakfastBoost(actor: Entity) {
-    const { delay, hit, interval, boosts, first, power } = heroStats.breakfast;
-    const elapsed = Math.max(0, Math.round(actor.age * 1000) - delay);
-    const stage = Math.floor((elapsed + (actor.cooked ?? 0) * hit) / interval);
-    const available = first + power.length - 1 - (actor.battleLevel ?? 11);
-    return Math.min(available, boosts[Math.min(stage, boosts.length - 1)]);
+    return breakfastProgress(actor).gain;
   }
 
   precastBarrel(team: Team) {
@@ -2094,15 +2091,12 @@ export class Battle {
       }
       case "mini-pekka": {
         if (this.rulesVersion >= BREAKFAST_RULES) {
-          const { first, power } = heroStats.breakfast;
           const gain = a.breakfastLevels ?? this.breakfastBoost(a);
-          const level = Math.min(first + power.length - 1, (a.battleLevel ?? 11) + gain);
-          const ratio = power[level - first] / power[11 - first];
-          const base = CARD_MAP["mini-pekka"];
+          const stats = breakfastStats(a.battleLevel ?? 11, gain);
           const missing = a.maxHp - a.hp;
-          a.battleLevel = level;
-          a.damage = Math.round(base.damage * ratio);
-          a.maxHp = Math.round(base.hp * ratio);
+          a.battleLevel = stats.level;
+          a.damage = stats.damage;
+          a.maxHp = stats.maxHp;
           a.hp = a.maxHp - missing + Math.floor(missing * heroStats.breakfastHeal.DefaultValue / 100);
           break;
         }

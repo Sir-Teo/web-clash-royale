@@ -1,3 +1,4 @@
+import { breakfastCap, breakfastStages } from "../game/breakfast";
 import { levelAmount } from "../game/battle-levels";
 import type { CardId } from "../game/cards";
 import {
@@ -38,6 +39,22 @@ function championNote(id: Champion) {
   }
 }
 
+function breakfastTable(level: number) {
+  const stages = breakfastStages(level);
+  return `<table class="breakfast-stages">
+    <caption>Breakfast Boost · Lv. ${level}</caption>
+    <thead><tr><th scope="col">Time</th><th scope="col">Level</th><th scope="col">HP</th><th scope="col">Damage</th></tr></thead>
+    <tbody>${stages
+      .map(
+        (stage) => `<tr>
+      <th scope="row">${stage.at ? stage.at + " s" : "Ready"}</th>
+      <td>${stage.level} <small>+${stage.gain}</small></td><td>${stage.maxHp}</td><td>${stage.damage}</td>
+    </tr>`,
+      )
+      .join("")}</tbody>
+    </table><p>Times assume no hits. Tapping locks in the boost.${stages.at(-1)!.level === breakfastCap ? " Level " + breakfastCap + " is the cap." : ""}</p>`;
+}
+
 // Both clocks start together. Show the authored times here, while the HUD
 // follows the actual simulation ticks, including delays while held in a cage.
 export function abilityPreview(
@@ -62,6 +79,7 @@ export function abilityPreview(
       <div class="cast-track" aria-hidden="true" style="--trigger:${(100 * trigger) / cast}%"></div>`
         : "<strong>No cast delay</strong>"
     }
+    ${id === "mini-pekka" ? breakfastTable(level) : ""}
     ${isChampion(id) ? `<p>${championNote(id)}</p>` : ""}
     ${
       hits.length

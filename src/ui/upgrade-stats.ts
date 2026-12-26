@@ -1,4 +1,5 @@
-import { WIND_RULES, CARD_EFFECT_RULES, REROLL_RULES, WARP_RULES, CADET_RULES, CUBE_RULES, HURL_RULES, SURGE_RULES, WHIRLWIND_RULES, STORM_RULES, ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
+import { breakfastStages } from "../game/breakfast";
+import { HERO_COMBAT_RULES, WIND_RULES, CARD_EFFECT_RULES, REROLL_RULES, WARP_RULES, CADET_RULES, CUBE_RULES, HURL_RULES, SURGE_RULES, WHIRLWIND_RULES, STORM_RULES, ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
 import { beamStages } from "../game/inferno";
 import { championHits, isChampion } from "../game/champions";
 import { copyLevel } from "../game/mirror";
@@ -44,6 +45,11 @@ function heroAmounts(id: Hero, level: number): Values {
   // Crown modifiers on these projectiles apply after level scaling. Other
   // effects have their own authored tower amounts, scaled independently.
   switch (id) {
+    case "mini-pekka": {
+      const max = breakfastStages(level).at(-1)!;
+      rows.push(["Max boost level", max.level], ["Max boost HP", max.maxHp], ["Max boost damage", max.damage]);
+      break;
+    }
     case "bowler":
       rows.push(["Siege tower damage", nativeCrownAmount(amount(stats.siegeShot.Damage), stats.siegeShot.CrownTowerDamagePercent)]);
       break;
@@ -69,7 +75,7 @@ function heroAmounts(id: Hero, level: number): Values {
   return rows;
 }
 
-export function heroDetails(id: Hero, version: number = CURRENT_RULES, level = 11) {
+export function heroDetails(id: Hero, version: number = CURRENT_RULES, level = 11, { boostTable = false } = {}) {
   if (id === "electro-wizard" && version < SURGE_RULES) return [];
   if (id === "valkyrie" && version < WHIRLWIND_RULES) return [];
   if (id === "ice-golem" && version < STORM_RULES) return [];
@@ -81,8 +87,10 @@ export function heroDetails(id: Hero, version: number = CURRENT_RULES, level = 1
     return [`Banner · ${window/1000} s`, `Reinforcements · ${offsets.length} Goblins`, `Deploy time · ${deploy/1000} s`];
   }
   if (id === "mini-pekka" && version >= BREAKFAST_RULES) {
-    const { boosts, interval, hit } = stats.breakfast;
-    return [`Levels · +${boosts.join(" / +")}`, `Cooking time · ${interval/1000} s per stage`,
+    const { delay, interval, hit } = stats.breakfast;
+    const boosts = breakfastStages(level).map(stage => stage.gain);
+    const maxStats = version === CURRENT_RULES && !boostTable ? heroAmounts(id, level).map(([label,n]) => label + " · " + n) : [];
+    return [...maxStats, `Levels · +${boosts.join(" / +")}`, `Cooking starts after ${delay/1000} s`, `Cooking time · ${interval/1000} s per stage`,
       `Progress per hit · ${hit/1000} s`, `Heal · ${stats.breakfastHeal.DefaultValue}% of missing health`];
   }
   const clocks: Partial<Record<Hero, [string, number]>> = {
@@ -144,6 +152,8 @@ export function heroDetails(id: Hero, version: number = CURRENT_RULES, level = 1
     `Triple shot · ${stats.triple.ProjectileRange/1000} tiles within ${stats.tripleWindow.ActionDuration/1000} s`);
   if (id === "bowler") rows.push("Range · " + stats.siegeAttack.CustomRange / 1000 + " tiles",
     "Blast radius · " + stats.siegeShot.Radius / 1000 + " tiles");
+  if (id === "knight" && version >= HERO_COMBAT_RULES)
+    rows.push(`Shield duration · Up to ${stats.shieldBuff.SpawnTime/1000} s`, `Taunt radius · ${stats.tauntArea.Radius/1000} tiles`);
   if (clock) rows.push(clock[0] + " · " + clock[1] / 1000 + " s");
   return rows;
 }
