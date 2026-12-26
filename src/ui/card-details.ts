@@ -4,6 +4,10 @@ import { durations, fields, fieldPulses, isExtraSpell, pulses } from "../game/ex
 import wizards from "../game/apk-wizard-settings.json" with { type: "json" };
 import { specialAttacks } from "../game/special-attacks";
 import squad from "../game/apk-musketeers-settings.json" with { type: "json" };
+import { healingStats } from "./healing-stats";
+import { evolvedBatHp, evo } from "../game/evolutions";
+import { CARD_EFFECT_RULES, HEALING_RULES } from "../game/match-pacing";
+import cardEffects from "../game/apk-card-effects.json" with { type: "json" };
 import { spiritHealing } from "../game/spirit-healing";
 import { dashProfile } from "../game/bandit-startup";
 import barrel from "../game/goblin-barrel-data.json" with { type: "json" };
@@ -99,7 +103,7 @@ function attackStats(card: Card, version: number, member?: string): CardStat[] {
 }
 
 /** Current normalized arena stats, including effect data consumed by Battle. */
-export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardStat[]; note?: string } {
+export function cardDetails(id: CardId, version = CURRENT_RULES, evolved = false): { stats: CardStat[]; note?: string } {
   const cards = cardsForRules(version);
   const c = cards[id];
   const cost = stat("Elixir", c.cost, "droplet");
@@ -256,8 +260,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
         ...attackStats(c, version),
         stat("Move speed", speed(c.speed), "timer"),
         stat("Deploy time", seconds(deploymentTime(id, version)), "timer"),
-        stat("Total healing", spiritHealing.amount * spiritHealing.duration / spiritHealing.interval, "heart"),
-        stat("Healing per pulse", spiritHealing.amount, "heart"),
+        ...healingStats(id, 11, false, c.hp).map(([label, value]) => stat(label, value, "heart")),
         stat("Pulse interval", seconds(spiritHealing.interval), "timer"),
         stat("Heal duration", seconds(spiritHealing.duration), "timer"),
         stat("Heal radius", tiles(spiritHealing.radius), "scan"),
@@ -566,8 +569,15 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
   const wave = summonProfile(id, version);
   const summoned = wave && cards[wave.child as CardId];
   const deathBomb = deathBombFor(id, version);
+  const showEvolution = evolved && version >= HEALING_RULES;
+  const hp = showEvolution && id === "bats" ? evolvedBatHp(c.hp) : c.hp;
+  const healer = id === "battle-healer" && version >= CARD_EFFECT_RULES ? cardEffects.healer : undefined;
   const isSquad = id === "three-musketeers" && version >= SQUAD_RULES;
   const note = [
+    healer ? `Heals nearby friendly troops in ${healer.BuffTime / healer.HitFrequency} pulses on deployment and each attack. Buildings and Battle Healers are unaffected.` : "",
+    showEvolution && id === "bats" ? `Each hit starts ${evo.batDuration / evo.batInterval} healing pulses per Bat. Healing can raise each Bat’s maximum hitpoints up to the cap.` : "",
+    showEvolution && id === "witch" ? "Each fallen Skeleton she summoned sends her a soul. Healing can raise her maximum hitpoints up to the cap." : "",
+    showEvolution && id === "pekka" ? `Defeated troops give a small soul below ${number(evo.soulThresholds[0])} maximum hitpoints, a medium soul from there and a large soul at ${number(evo.soulThresholds[1])} or more. Shields count toward the total.` : "",
     isSquad ? "Each Musketeer chooses a melee attack against nearby ground targets. Air targets always take ranged damage. The second Musketeer to deploy has the longer windup." : "",
     c.count > 1
       ? "Each troop has its own hitpoints. Damage is per troop, per hit."
@@ -602,7 +612,16 @@ export function cardDetails(id: CardId, version = CURRENT_RULES): { stats: CardS
     .join(" ");
   return {
     stats: [
-      stat(c.count > 1 ? "Hitpoints per troop" : "Hitpoints", c.hp, "heart"),
+      stat(c.count > 1 ? "Hitpoints per troop" : "Hitpoints", hp, "heart"),
+      ...(healer || showEvolution ? healingStats(id, 11, showEvolution, hp)
+        .map(([label, value]) => stat(label, value, "heart")) : []),
+      ...(healer ? [
+        stat("Heal radius", tiles(healer.Radius / 1000), "scan"),
+        stat("Pulse interval", seconds(healer.HitFrequency / 1000), "timer"),
+      ] : []),
+      ...(showEvolution && id === "bats" ? [stat("Pulse interval", seconds(evo.batInterval / 1000), "timer")] : []),
+      ...(showEvolution && id === "witch" ? [stat("Soul delay", seconds(cardEffects.witch.ConstantFlightDuration / 1000), "timer")] : []),
+      ...(showEvolution && id === "pekka" ? [stat("Soul delay", seconds(evo.soulDelay / 1000), "timer")] : []),
       ...(shield > 0
         ? [
             stat(

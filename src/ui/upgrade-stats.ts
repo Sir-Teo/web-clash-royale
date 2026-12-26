@@ -13,7 +13,10 @@ import { fields, isExtraSpell } from "../game/extra-spells";
 import bottle from "../game/apk-rage-settings.json" with { type: "json" };
 import { directShot } from "../game/direct-spells";
 import { heroStats as stats, isHero, type Hero } from "../game/heroes";
+import { healingStats } from "./healing-stats";
+import { evolvedBatHp } from "../game/evolutions";
 
+export type CardForm = "hero" | "evo" | "";
 type Values = [string, number][];
 const heroValues: Partial<Record<Hero, Values>> = {
   bowler: [["Siege damage", stats.siegeShot.Damage]],
@@ -111,7 +114,7 @@ export function heroDetails(id: Hero, version: number = CURRENT_RULES) {
 
 // Show per-body values, and per-wave spell hits. All members of a mixed
 // squad use the purchased card's rarity curve.
-export function collectionStats(id: CardId, level: number, hero: boolean): Values {
+export function collectionStats(id: CardId, level: number, form: CardForm = ""): Values {
   const rows: Values = [];
   function body(member: CardId, prefix = "") {
     const card = CARD_MAP[member];
@@ -165,14 +168,19 @@ export function collectionStats(id: CardId, level: number, hero: boolean): Value
   if (id==="vines") rows.push(["Tower damage per hit",fields.vines.TowerDamage]);
   if (id === "mighty-miner") rows.push(["Stage 2 damage", drillStats.middle],
     ["Stage 3 damage", drillStats.maximum], ["Bomb damage", drillStats.bomb]);
-  if (hero && isHero(id)) rows.push(...heroAmounts(id));
-  return rows.filter(([, amount]) => amount > 0)
+  if (form === "hero" && isHero(id)) rows.push(...heroAmounts(id));
+  const values: Values = rows.filter(([, amount]) => amount > 0)
     .map(([label, amount]) => [label, levelAmount(id, level, amount)]);
+  // Single troops start with the per-body HP row. Apply the Bat bonus
+  // after leveling, in the same order as deployment.
+  if (id === "bats" && form === "evo") values[0][1] = evolvedBatHp(values[0][1]);
+  values.push(...healingStats(id, level, form === "evo", values[0]?.[1] ?? 0));
+  return values;
 }
 
-export function upgradeStats(id: CardId, level: number, hero: boolean) {
-  const next = collectionStats(id, level + 1, hero);
-  return collectionStats(id, level, hero).map(([label, before], index) => ({
+export function upgradeStats(id: CardId, level: number, form: CardForm = "") {
+  const next = collectionStats(id, level + 1, form);
+  return collectionStats(id, level, form).map(([label, before], index) => ({
     label, before, after: next[index][1],
   })).filter(row => row.after > row.before);
 }

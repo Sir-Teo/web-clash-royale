@@ -4,7 +4,7 @@ import { lessons, lessonOptions } from "./game/training";
 import {classicDeckName,classicEvolution,classicLabels,classicRotation,Draft,draftDescriptions,formats,type ClassicPool,type Format} from "./game/draft";
 import { HERO_COMBAT_RULES, SURGE_RULES } from "./game/match-pacing";
 import { playChestOpening } from "./ui/chest-opening";
-import { collectionStats, upgradeStats, heroDetails } from "./ui/upgrade-stats";
+import { collectionStats, upgradeStats, heroDetails, type CardForm } from "./ui/upgrade-stats";
 import {deckLevels, levelAmount} from "./game/battle-levels";
 import {heroes, heroStats, isHero, type Hero} from "./game/heroes";
 import {evo, evolutions, isEvolution, type Evolution} from "./game/evolutions";
@@ -487,7 +487,6 @@ function cardPicture(id: CardId, version: number, alt: string, form: CardForm) {
   if (nativeCards.hasPortrait(id)) return nativeCardArt;
   return `<img src="${formArt(id, version, form)}" alt="${alt}" draggable="false"/>${nativeCardArt}`;
 }
-type CardForm = "hero" | "evo" | "";
 function updateFormPortrait(element: HTMLElement, id: CardId, form: CardForm, version: number) {
   element.dataset.cardForm = form;
   if (nativeCards.hasPortrait(id)) return;
@@ -2186,7 +2185,12 @@ function confirmCardUpgrade(
   const u = upgradeInfo(bag, id);
   const missing = upgradeShortfall(u, bag);
   const quote = upgradeQuote(profile,{type:"upgrade",id});
-  const changes = upgradeStats(id, u.level, form === "hero");
+  const changes = upgradeStats(id, u.level, form);
+  const shards = bag.shards[id] ?? 0;
+  const locked = form === "evo" && shards < 6;
+  const upgradeMode = !profile.useLevels ? "Tournament battles stay at level 11."
+    : form && !locked && equippedForm(profile, id) !== form ? "Equip this form to use its stats in ranked battles."
+    : "Ranked battles use your collection level.";
   const copies = Math.min(u.required, u.owned);
   const materials = [
     fmt(u.cost) + " gold",
@@ -2215,6 +2219,7 @@ function confirmCardUpgrade(
     `<section class="road-details upgrade-quote">
  <div class="upgrade-comparison"><div class="upgrade-card-heading"><img src="${formArt(id, CURRENT_RULES, form)}" alt="">
    <div><h3>Level ${u.level} → ${u.level + 1}</h3><small>${form ? formName(form) + " preview · " : ""}${u.finalUpgrade ? "Max level · +" + maxLevelBonus + " bonus collection points" : "+" + fmt(u.prestige) + " prestige"}</small></div></div>
+ ${locked ? `<small id="upgrade-form-note">Upgrades the base card. Ranked Evolution needs ${6 - shards} more shard${shards === 5 ? "" : "s"}.</small>` : ""}
  ${changes.length ? `<ul class="upgrade-stats" aria-label="Collection level changes">${changes.map(row =>
    `<li><span>${esc(row.label)}</span><b>${fmt(row.before)} → <strong>${fmt(row.after)}</strong></b></li>`).join("")}</ul>` : ""}
  </div><div class="upgrade-payment">
@@ -2226,10 +2231,10 @@ function confirmCardUpgrade(
    <div class="upgrade-rewards">${rewards.join(" · ")}</div>
  </div>
  </div>
- <small class="upgrade-mode">${profile.useLevels?"Applies in your next ranked battle.":"Tournament battles stay at level 11."}</small>
+ <small class="upgrade-mode">${upgradeMode}</small>
  </section><div class="upgrade-decisions"><strong id="upgrade-price">${materials.map(item => `<span>${item}</span>`).join(" · ")}</strong>
  ${missing.length ? `<span class="upgrade-shortfall">Short by ${missing.join(" and ")}</span>` :
-   `<button class="primary-button" id="confirm-upgrade" data-payment="${upgradePayment(u, bag.gems)}" aria-describedby="upgrade-price">Confirm upgrade</button>`}
+   `<button class="primary-button" id="confirm-upgrade" data-payment="${upgradePayment(u, bag.gems)}" aria-describedby="upgrade-price${locked ? " upgrade-form-note" : ""}">Confirm upgrade</button>`}
  <button class="secondary-button" id="cancel-upgrade" data-dismiss-back>${missing.length ? "Back" : "Cancel"}</button></div>`,
     "confirm-upgrade",
     false,
@@ -6217,10 +6222,12 @@ function showCard(
     resolveDetails: typeof import("./ui/card-details").cardDetails,
   ) => {
     const c = cardsForRules(version)[id];
-    const details = resolveDetails(id, version);
+    const details = resolveDetails(id, version, form === "evo");
     if (collectionLevel) level = upgradeInfo(profile.inventory ?? emptyInventory(), id).level;
-    const ranked = level && version === CURRENT_RULES ? collectionStats(id, level, form === "hero") : [];
-    const levelStats = level ? `<section class="ranked-stats"><strong>${collectionLevel ? "Collection" : version === CURRENT_RULES ? "Ranked" : "Recorded"} · Level ${level}</strong><dl>${ranked.map(([label, value]) =>
+    const ranked = level && version === CURRENT_RULES ? collectionStats(id, level, form) : [];
+    const previewing = screen === "lobby" && (allowPracticeTrial || compareForms) && (form !== equippedForm(profile, id) ||
+      (form === "evo" && (profile.inventory?.shards[id] ?? 0) < 6));
+    const levelStats = level ? `<section class="ranked-stats"><strong>${collectionLevel ? "Collection" : version !== CURRENT_RULES ? "Recorded" : previewing ? "Preview" : "Ranked"} · Level ${level}</strong><dl>${ranked.map(([label, value]) =>
       `<div><dt>${esc(label)}</dt><dd>${fmt(value)}</dd></div>`).join("")}</dl></section>` : "";
     const abilityInfo = form === "hero" && isHero(id)
       ? `<div class="ability-info"><strong>${abilityIcon(id)}${esc(heroes[id].name)}</strong><span>Hero · ${heroes[id].cost} elixir</span><p>${esc(heroes[id].description)}</p>${version >= HERO_COMBAT_RULES ? heroDetails(id, version).map(row => `<span class="hero-detail">${esc(row)}</span>`).join("") : ""}</div>`
@@ -6399,7 +6406,7 @@ function compareReplacement(
       form: variant, level: levels[id],
       afterRender: () => $("#card-back").setAttribute("data-dismiss-back", ""),
     });
-    return { panel, stats: new Map(collectionStats(id, lv, variant === "hero")) };
+    return { panel, stats: new Map(collectionStats(id, lv, variant)) };
   }
   const added = preview(incoming, "Incoming");
   pair.append(added.panel);

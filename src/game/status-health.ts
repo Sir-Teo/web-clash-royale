@@ -1,7 +1,7 @@
 import { tornadoDamage, tornadoRules } from "./tornado-clock";
 import { freezeDamage } from "./freeze";
 import { advanceDeploy, decayDamage } from "./building-clock";
-import { spiritHealing } from "./spirit-healing";
+import { spiritHealing, spiritPulseAmount } from "./spirit-healing";
 import { poisonRules, type PoisonStatus } from "./poison-clock";
 import { poisonTickDamage } from "./poison-damage";
 import { COMBAT_STEP, HEAL_PER_TICK } from "./combat";
@@ -64,7 +64,7 @@ export function healthPackets(
         for (let at = a.hitAt ?? spiritHealing.interval; at <= a.duration + 1e-8; at += spiritHealing.interval) {
           const step = Math.ceil((at - age - 1e-8) / COMBAT_STEP);
           if (step > last) break;
-          packets.push({ step, damage: spiritHealing.amount, healing: true,
+          packets.push({ step, damage: spiritPulseAmount(a), healing: true,
             phase: -0.5, born: 0, order: i });
         }
         continue;

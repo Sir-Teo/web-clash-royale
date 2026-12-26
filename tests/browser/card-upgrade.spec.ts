@@ -264,3 +264,47 @@ test("changed copy and Wild Card balances reject a stale upgrade with the same g
   await expect(row.locator("[data-buy]")).toHaveText("Upgrade · 5 gold");
   expect(await saved(page)).toEqual(newer);
 });
+
+test("healing previews follow the selected form and leave the collection unchanged", async ({ page }, info) => {
+  await start(page);
+  if (info.project.name === "desktop") await page.setViewportSize({ width: 1200, height: 800 });
+  await page.locator('[data-nav="cards"]').click();
+  const before = await saved(page);
+  const ranked = page.locator(".ranked-stats");
+  const quote = page.locator(".upgrade-stats");
+  const inspect = async (id: string, name: string) => {
+    await page.locator("#card-search").fill(name);
+    await page.locator(`[data-collection="${id}"]`).click();
+  };
+  const preview = async () => {
+    await page.locator("#preview-upgrade, #card-upgrade:enabled").click();
+    await expect(quote).toBeVisible();
+    expect(await page.locator(".modal").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  };
+  await inspect("heal", "Heal Spirit");
+  await expect(ranked).toContainText("Total healing188");
+  await expect(page.locator('[data-card-stat="Total healing"] b')).toHaveText("396");
+  await preview();
+  await expect(quote).toContainText("Total healing188 → 204");
+  await page.locator("#cancel-upgrade").click();
+  await page.locator("#card-back").click();
+
+  await inspect("bats", "Bats");
+  await expect(ranked).not.toContainText("Healing cap");
+  await page.locator("#preview-evo").click();
+  await expect(ranked).toContainText("Preview · Level 1");
+  await expect(ranked).toContainText("Healing per pulse15");
+  await expect(page.locator('[data-card-stat="Healing per pulse"] b')).toHaveText("38");
+  await ranked.scrollIntoViewIfNeeded();
+  await page.screenshot({path:info.outputPath("evolved-bats.png")});
+  await preview();
+  await expect(quote).toContainText("Healing per pulse15 → 16");
+  await expect(page.locator("#upgrade-form-note")).toBeInViewport({ratio:1});
+  await expect(page.locator("#confirm-upgrade")).toHaveAccessibleDescription(/Ranked Evolution needs 6 more shards/);
+  await page.screenshot({path:info.outputPath("upgrade.png")});
+  await page.locator("#cancel-upgrade").click();
+  await page.locator("#preview-base").click();
+  await expect(ranked).not.toContainText("Healing per pulse");
+  await expect(page.locator('[data-card-stat="Healing cap"]')).toHaveCount(0);
+  expect(await saved(page)).toEqual(before);
+});

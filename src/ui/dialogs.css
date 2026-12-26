@@ -766,6 +766,14 @@ button[data-payment="gems"]::before { background-image: url("/assets/ui/lobby/ge
   .upgrade-quote .upgrade-rewards { padding-top: 3px; margin-top: 3px; }
   .upgrade-mode { font-size: 12px; color: #c7e4ff; }
 }
+#upgrade-form-note {
+  padding: 6px 9px;
+  border-inline-start: 3px solid #d99cff;
+  border-radius: 4px;
+  background: #48206688;
+  color: #f4e8ff;
+  line-height: 1.4;
+}
 #upgrade-price span { white-space: nowrap; }
 
 .upgrade-entry > .mastery-list { grid-column: 1/-1; }

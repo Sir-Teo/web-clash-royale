@@ -270,7 +270,7 @@ it("replays an upgraded Explosive Escape and mirrors the tunnel and bomb indepen
   expect(b.activateAbility("blue", "mighty-miner").ok).toBe(true);
   step(b, 25);
   const miner = b.entities.find(e => e.card === "mighty-miner")!;
-  const projected = Object.fromEntries(collectionStats("mighty-miner", miner.battleLevel!, false));
+  const projected = Object.fromEntries(collectionStats("mighty-miner", miner.battleLevel!));
   const bomb = b.projectiles.find(p => p.style === "giant-skeleton-bomb")!;
   expect(bomb.damage).toBe(projected["Bomb damage"]);
   expect(bomb.damage).toBeGreaterThan(332);

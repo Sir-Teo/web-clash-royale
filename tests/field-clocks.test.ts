@@ -101,5 +101,5 @@ it("quotes the per-target and tower values used by the field clocks",()=>{
   expect(rows("void")).toMatchObject({"First strike":"1.5 s","One target":"696 / 97","5+ targets":"153 / 35"});
   expect(rows("vines")).toMatchObject({"Hits per target":"2","Snare duration":"2 s"});
   expect(rows("barbarian-barrel")).toMatchObject({"Rolling range":"4.5 tiles","Width":"2.6 tiles"});
-  expect(Object.fromEntries(collectionStats("earthquake",11,false))).toMatchObject({"Tower damage per hit":48,"Building damage per hit":286});
+  expect(Object.fromEntries(collectionStats("earthquake",11))).toMatchObject({"Tower damage per hit":48,"Building damage per hit":286});
 });

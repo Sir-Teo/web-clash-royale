@@ -1,7 +1,7 @@
 import towers from "./apk-towers.json" with { type: "json" };
 import type { Entity } from "./battle-core";
 import collection from "./apk-collection.json" with { type: "json" };
-import { COMBAT_STEP, CURRENT_RULES, CUBE_RULES, MIRROR_LEVEL_RULES, SUMMON_LEVEL_RULES } from "./match-pacing";
+import { COMBAT_STEP, CURRENT_RULES, CUBE_RULES, HEALING_RULES, MIRROR_LEVEL_RULES, SUMMON_LEVEL_RULES } from "./match-pacing";
 
 export type TowerTroop = keyof typeof towers;
 export const isTowerTroop = (key: unknown): key is TowerTroop =>
@@ -42,6 +42,8 @@ export function cook(
       const hp = Math.round(target.maxHp * ratio);
       target.hp += hp - target.maxHp;
       target.maxHp = hp;
+      if (version >= HEALING_RULES && target.healingLimit)
+        target.healingLimit = Math.max(hp, Math.round(target.healingLimit * ratio));
       target.damage = Math.round(target.damage * ratio);
       target.battleLevel = level + 1;
     } else {

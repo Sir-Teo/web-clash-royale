@@ -1,3 +1,4 @@
+import { levelAmount } from "./battle-levels";
 import { mirrorAmount, mirrorBoost } from "./mirror";
 import { spiritHealing } from "./spirit-healing";
 import { areaSpellTarget, isAreaSpell } from "./area-spell-targeting";
@@ -25,7 +26,7 @@ import { launchedKingDeadline } from "./king-damage";
 import { createMatchFinisher, MATCH_DAMAGE_HORIZON } from "./match-finisher";
 import { tornadoCrownDamage } from "./tornado-clock";
 import { freezeDamage } from "./freeze";
-import { ARENA_EDGE_RULES, LOG_RULES, PRODUCTION_RULES, REGULATION_SECONDS, canAfford, TORNADO_RULES } from "./match-pacing";
+import { ARENA_EDGE_RULES, HEALING_RULES, LOG_RULES, PRODUCTION_RULES, REGULATION_SECONDS, canAfford, TORNADO_RULES } from "./match-pacing";
 import { hasFriendlyLightning } from "./lightning-followup";
 import { HOME_SPELL_LIMIT, isHomeSpell } from "./placement-bounds";
 import { cardsForRules, type Card, type CardId } from "./cards";
@@ -288,7 +289,10 @@ export function thinkAI(battle: Battle) {
   // enemy to leap at, and must start on a legal tile behind its own troops.
   let escort: Point | undefined;
   if (hasSpirit && !threat) {
-    let missing = spiritHealing.amount - 1;
+    const pulse = battle.levels && rulesVersion >= HEALING_RULES
+      ? levelAmount("heal", battle.battleLevel("red", "heal"), spiritHealing.amount)
+      : spiritHealing.amount;
+    let missing = pulse - 1;
     for (const ally of entities) {
       if (ally.team !== "red" || ally.kind !== "troop" || ally.hp <= 0 ||
           ally.y < 9 || ally.y > 18 || ally.maxHp - ally.hp <= missing) continue;

@@ -1,6 +1,14 @@
 # APK comparison · 17.456.261206
 
-## Current status · rules 132
+## Current status · rules 133
+
+Heal Spirit, evolved Bats and evolved P.E.K.K.A. use the card level for each heal. The Spirit carries the amount from launch through impact, even for Mirror and Clone. Level changes from Royal Chef and evolved Electro Giant affect subsequent heals and adjust the maximum health available through healing. Earlier recordings retain their previous calculations.
+
+The [healing tests](../tests/ranked-healing.test.ts) compare these effects with card details and upgrade previews. Battle Healer and evolved Witch also show their healing values. Heal Spirit mastery counts each troop once per original leap that restores health. Copied heals and Witch souls cannot award Battle Healer mastery.
+
+The base amounts, timing and caps come from the checked-in Android tables. Applying the browser's level curves, rounding each pulse, and assigning mastery credit are local interpretations pending device comparison. Friendly matches require protocol 78.
+
+### Rules 132
 
 Ranked ability hits from Barbarian King and Goblinstein use the deployed level. A mirrored tower splash uses the copy’s level. Replays recorded under rules 131 and earlier retain their original damage calculations.
 
@@ -47,7 +55,7 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 | Levels | Opt-in ranked solo levels use rarity power curves for primary health, shields, damage, summons, death effects and Clone damage. Rules 108 include The Log, Rage, Lumberjack bottles, charge damage and Evolution shields. Mirror uses its own level plus one, through level 17. Pause, replay, battle log and shared deck windows use the recorded levels and forms. Archived matches show the recorded level and the archived tournament comparison. | Tournament 11 remains the default. Opponent and King levels use deck averages. Some secondary effects retain fixed stats. |
 | UI and art | Six package fonts, 22 dialog paths checked at eight viewport sizes, all 124 card details checked in desktop Chromium and mobile WebKit, compact dialogs, searchable forms, 32 ladder icons, 110 base animation families and 44 Evolution sets, 39 Hero sets and 138 selected cues for the 50 added cards. | Three base units and the Hero rigs use sampled poses. Native window layouts, localization, animation layers, scale and sound mixing need comparison. |
 | Battlefields | Solo play uses the current ladder field or Training Camp. All 33 field IDs survive replay file export and import. Reversing the view keeps collector towers on the recorded owner’s side. | Scenery is static. Ten layouts reference unresolved decorative clips. Older recordings without a field ID use Goblin Stadium or Training Camp. Private 1v1 uses Goblin Stadium. |
-| Modes | Local solo, practice, replays, private 1v1 (protocol 77), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
+| Modes | Local solo, practice, replays, private 1v1 (protocol 78), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
 
 ### Lobby navigation
 

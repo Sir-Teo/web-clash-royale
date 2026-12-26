@@ -2,7 +2,7 @@ import data from "./apk-collection.json" with { type: "json" };
 import labels from "./apk-mastery-text.json" with { type: "json" };
 import type { Inventory } from "./collection";
 import type { CardId } from "./cards";
-import type { Entity, Projectile } from "./battle-core";
+import type { AreaEffect, Entity, Projectile } from "./battle-core";
 
 export type Task = (typeof data.mastery.knight)[number];
 export function objectives(id: string): Task[] {
@@ -59,6 +59,7 @@ export class MasteryTally {
   private casts = new Map<string, number>();
   private rageOwners = new Map<number, { id: string; affected: Set<number> }>();
   private ragedUntil = new Map<number, number>();
+  private spiritRecipients = new WeakMap<AreaEffect, Set<number>>();
   private healed = new Map<number, number>();
   private frozen = new Map<number, number>();
   private enemyTroops = new Set<number>();
@@ -131,7 +132,18 @@ export class MasteryTally {
         Math.max(this.ragedUntil.get(entity) ?? 0, until),
       );
   }
+  trackSpirit(shot: Projectile, area: AreaEffect) {
+    if (shot.team === "blue" && this.sources.get(shot.source)?.id === "heal")
+      this.spiritRecipients.set(area, new Set());
+  }
+  spiritHeal(area: AreaEffect, id: number) {
+    const recipients = this.spiritRecipients.get(area);
+    if (!recipients || recipients.has(id)) return;
+    recipients.add(id);
+    this.add("heal", "HealUnits");
+  }
   heal(id: number, time: number, amount: number) {
+    if (amount <= 0) return;
     this.add("battle-healer", "HealAmount", amount);
     this.healed.set(id, time + 1);
   }

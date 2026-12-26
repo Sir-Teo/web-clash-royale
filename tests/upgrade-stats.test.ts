@@ -10,12 +10,12 @@ it("shows only stat increases attainable on the rarity curve", () => {
   const noStats = [];
   for (const c of CARDS) {
     const {first,steps} = config.upgrades[c.rarity];
-    if(!upgradeStats(c.id,first,false).length) noStats.push(c.id);
-    const maxStats = collectionStats(c.id,first+steps.length,true);
+    if(!upgradeStats(c.id,first).length) noStats.push(c.id);
+    const maxStats = collectionStats(c.id,first+steps.length, "hero");
     expect(maxStats.length,c.id).toBeGreaterThan(0);
     expect(maxStats.every(([,value])=>Number.isInteger(value) && value>0),c.id).toBe(true);
     for(let i=0; i<steps.length;i++) {
-      const changes = upgradeStats(c.id,first+i,true);
+      const changes = upgradeStats(c.id,first+i, "hero");
       expect(changes.every(row=>row.before>0 && row.after>row.before && Number.isInteger(row.after)),c.id).toBe(true);
     }
   }
@@ -24,7 +24,7 @@ it("shows only stat increases attainable on the rarity curve", () => {
 
 it("matches the upgraded Knight body and shield at each collection level", () => {
   for(let i=0; i<15; i++) {
-    const rows = upgradeStats("knight", i+1, true);
+    const rows = upgradeStats("knight", i+1, "hero");
     const b = new Battle({ai:false,hero:"knight",levels:deckLevels(STARTER_DECK,{knight:i+1})});
     b.players.blue.elixir = 10;
     b.play("blue",stageCard(b,"blue","knight"),4,22);
@@ -43,7 +43,7 @@ it("describes the two active banner waves and cooking quest only in matching rep
 });
 
 it("reports both Empress bodies and the versioned Berserker health floor", () => {
-  const labels = collectionStats("spirit-empress", 11, false).map(([label]) => label);
+  const labels = collectionStats("spirit-empress", 11).map(([label]) => label);
   expect(labels).toContain("Ground · Hitpoints");
   expect(labels).toContain("Flying · Hitpoints");
   expect(heroDetails("berserker", 127).join()).toContain("Invulnerability");

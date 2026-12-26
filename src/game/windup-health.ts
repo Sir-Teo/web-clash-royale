@@ -1,9 +1,8 @@
-import { mirrorAmount } from "./mirror";
 import { pushesAllTroops } from "./log-roll";
 import { freezeDamage } from "./freeze";
 import { advanceDeploy, decayDamage } from "./building-clock";
 import { advanceAreaClock, stormDue } from "./area-clock";
-import { spiritHealing, spiritPulseDue } from "./spirit-healing";
+import { spiritPulseAmount, spiritPulseDue } from "./spirit-healing";
 import { canPauseAttack } from "./attack-stun";
 import { COMBAT_STEP, HEAL_PER_TICK, combatTraits } from "./combat";
 import type { AreaEffect, Entity, Point, Projectile, Team } from "./engine";
@@ -125,9 +124,10 @@ function healthProjection(
         record(step, freezeDamage(attacker, area.mirrorBoost), -1, areaIndex, false, true);
       if (area.card === "heal" && area.struck) {
         if (spiritPulseDue(area, age) && hp > 0 && area.struck.includes(attacker.id)) {
-          if (collect) events.push({ step, damage: mirrorAmount(spiritHealing.amount, area.mirrorBoost), healing: true,
+          const amount = spiritPulseAmount(area);
+          if (collect) events.push({ step, damage: amount, healing: true,
             phase: -0.5, born: 0, order: areaIndex });
-          hp = Math.min(attacker.maxHp, hp + mirrorAmount(spiritHealing.amount, area.mirrorBoost));
+          hp = Math.min(attacker.maxHp, hp + amount);
         }
       } else if (area.card === "poison") {
         if (poisonPulse(area, age) && inside && !hidden && area.team !== attacker.team)

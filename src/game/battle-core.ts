@@ -2,7 +2,7 @@ import {MasteryTally} from "./mastery";
 import { lessons, validLesson, waveAt } from "./training";
 import { validTowerLevel, powerRatio, levelAmount, validLevels, type DeckLevels } from "./battle-levels";
 import { heroes, heroStats, isHero, type Hero } from "./heroes";
-import { firstForms, evo, isEvolution, type Evolution } from "./evolutions";
+import { evolvedBatHp, firstForms, evo, isEvolution, type Evolution } from "./evolutions";
 import {cook,towers,tickDaggers,isTowerTroop,type TowerTroop} from "./tower-troops";
 import interaction from "./apk-interactions.json" with { type: "json" };
 import { abilities, abilityCharges, isChampion, type Champion } from "./champions";
@@ -12,7 +12,7 @@ import { TeamSpatialIndex } from "./team-spatial-index";
 import wizards from "./apk-wizard-settings.json" with { type: "json" };
 import { advanceDeploy, decayDamage } from "./building-clock";
 import defense from "./apk-defense-settings.json" with { type: "json" };
-import { spiritHealing, spiritPulseDue } from "./spirit-healing";
+import { spiritHealing, spiritPulseAmount, spiritPulseDue } from "./spirit-healing";
 import effects from "./apk-card-effects.json" with { type: "json" };
 import mountedData from "./apk-mounted.json" with { type: "json" };
 import { nativeCrownAmount, minerCrownDamage, projectileCrownDamage, splashDamage } from "./crown-damage";
@@ -71,6 +71,7 @@ import {
   CURRENT_RULES,
   RIDER_AND_ABILITY_RULES,
   LEVEL_EFFECT_RULES,
+  HEALING_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
   LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES, FIELD_RULES, TUNNEL_RULES, OPPONENT_EVOLUTION_RULES, MOUNTED_RULES, CARD_EFFECT_RULES, COMBAT_FIX_RULES, ARENA_EDGE_RULES,
@@ -249,7 +250,7 @@ export interface Entity extends Point {
   gustUntil?: number;
   quickSpawn?: number;
   snowball?: number;
-  heals?: { at: number; amount: number }[];
+  heals?: { at: number; amount: number; healer?: true }[];
   captive?: number;
   capturedBy?: number;
   witchId?: number;
@@ -435,6 +436,7 @@ export interface Entity extends Point {
   };
 }
 export interface Projectile extends Point {
+  healPerPulse?: number;
   fireVortex?: true;
   net?: true;
   previousChain?: number;
@@ -483,6 +485,7 @@ export interface Projectile extends Point {
   turn?: Point;
 }
 export interface AreaEffect extends Point {
+  healPerPulse?: number;
   mirrorBoost?: true;
   id: number;
   team: Team;
@@ -1442,20 +1445,30 @@ export class Battle {
     return this.secondaryAmount(e, Math.floor(base * 256 / 100));
   }
 
-  private queueHeal(ally: Entity, amount: number, delay: number) {
+  // Use the level at release, including Royal Chef boosts. A copied body
+  // stores the Mirror level before its +1 bonus.
+  private healingAmount(e: Entity, amount: number) {
+    if (this.rulesVersion < HEALING_RULES || e.battleLevel === undefined)
+      return this.secondaryAmount(e, amount);
+    if (e.mirrorBoost) return copiedAmount(mirrorAmount(amount, true), copyLevel(e.battleLevel));
+    return levelAmount(e.levelSource ?? e.card, e.battleLevel, amount);
+  }
+
+  private queueHeal(ally: Entity, amount: number, delay: number, healer = false) {
     const heals = ally.heals ??= [];
-    heals.push({ at: this.time + delay, amount });
+    heals.push({ at: this.time + delay, amount, ...(healer && { healer: true as const }) });
     heals.sort((a,b) => a.at - b.at);
   }
 
   private healerBurst(e: Entity, arrival: boolean) {
     const { Radius, HitFrequency, BuffTime } = effects.healer;
-    const amount = this.effectAmount(e, (arrival ? effects.arrival : effects.healing).BaseHealing);
+    const base = (arrival ? effects.arrival : effects.healing).BaseHealing;
+    const amount = this.healingAmount(e, Math.floor(base * 256 / 100));
     for (const ally of this.entities) {
       if (ally.team !== e.team || ally.kind !== "troop" || ally.hp <= 0 ||
           ally.card === "battle-healer" || dist(e, ally) > Radius / 1000 + ally.radius) continue;
       for (let ms = HitFrequency; ms <= BuffTime; ms += HitFrequency)
-        this.queueHeal(ally, amount, ms / 1000);
+        this.queueHeal(ally, amount, ms / 1000, !e.mirrorBoost && !e.clone);
     }
   }
 
@@ -2801,7 +2814,7 @@ export class Battle {
           if (id === "skeletons") deployed.evolutionGroup = squadId;
           if (id === "wizard") deployed.shield = deployed.maxShield = this.rulesVersion >= UPGRADE_RULES ? this.scaled(team,id,evo.shield) : evo.shield;
           if (id === "bats") {
-            deployed.hp = deployed.maxHp = Math.floor(deployed.hp * evo.batHealth / 100);
+            deployed.hp = deployed.maxHp = evolvedBatHp(deployed.hp);
             deployed.healingLimit = Math.floor(deployed.hp * evo.batCap / 100);
           }
           if (id === "pekka") deployed.healingLimit = Math.floor(deployed.hp * evo.soulCap / 100);
@@ -4002,8 +4015,10 @@ export class Battle {
         if (spiritPulseDue(area, age)) {
           for (const id of area.struck) {
             const body = this.findEntity(id);
-            if (body && body.hp > 0)
-              body.hp = Math.min(body.maxHp, body.hp + mirrorAmount(spiritHealing.amount, area.mirrorBoost));
+            if (body && body.hp > 0 && body.hp < body.maxHp) {
+              body.hp = Math.min(body.maxHp, body.hp + spiritPulseAmount(area));
+              this.mastery?.spiritHeal(area, id);
+            }
           }
         }
         continue;
@@ -5469,6 +5484,8 @@ export class Battle {
           v.deleveled=true;
           v.damage=Math.floor(v.damage/1.1);
           v.maxHp=Math.max(1,Math.floor(v.maxHp/1.1));
+          if (this.rulesVersion >= HEALING_RULES && v.healingLimit)
+            v.healingLimit = Math.max(v.maxHp, Math.floor(v.healingLimit / 1.1));
           v.hp=Math.min(v.hp,v.maxHp);
           if (this.cardEffects) {
             if (v.battleLevel) v.battleLevel=Math.max(1,v.battleLevel-1);
@@ -5517,9 +5534,10 @@ export class Battle {
       if (e.heals) {
         while (e.heals.length && e.heals[0].at <= now + 1e-8) {
           const before = e.hp;
-          e.hp = Math.min(e.healingLimit ?? e.maxHp, e.hp + e.heals.shift()!.amount);
+          const pulse = e.heals.shift()!;
+          e.hp = Math.min(e.healingLimit ?? e.maxHp, e.hp + pulse.amount);
           e.maxHp = Math.max(e.maxHp, e.hp);
-          if (e.team === "blue") this.mastery?.heal(e.id, now, e.hp - before);
+          if (pulse.healer && e.team === "blue") this.mastery?.heal(e.id, now, e.hp - before);
         }
         if (!e.heals.length) e.heals = undefined;
       }
@@ -6884,7 +6902,7 @@ export class Battle {
         if (e.card === "skeletons") e.duplicateAt = this.time + evo.duplicate / 1000;
         if (e.card === "bats") {
           e.healingAt ??= this.time + evo.batInterval / 1000;
-          e.healingAmount = evo.batHeal;
+          e.healingAmount = this.rulesVersion >= HEALING_RULES ? this.healingAmount(e, evo.batHeal) : evo.batHeal;
           e.healingLeft = evo.batDuration / evo.batInterval;
         }
         if (e.card === "pekka" && target.kind === "troop" && target.hp <= 0) {
@@ -6892,7 +6910,8 @@ export class Battle {
           const tier = evo.soulThresholds.filter((threshold) => health >= threshold).length;
           e.healingAt = this.time + evo.soulDelay / 1000;
           e.healingLeft = 1;
-          e.healingAmount = evo.soulHealing[tier];
+          const heal = evo.soulHealing[tier];
+          e.healingAmount = this.rulesVersion >= HEALING_RULES ? this.healingAmount(e, heal) : heal;
         }
       }
       if (target.card === "electro-giant") this.reflectHit(target, e);
@@ -6954,6 +6973,8 @@ export class Battle {
       style: e.kind === "tower" ? (e.king || e.towerTroop === "cannoneer" ? "cannonball" : "arrow") : e.card,
       stun: e.card === "ice-spirit" ? (special ? effects.ice.BuffTime/1000 : deathEffects(this.rulesVersion).freeze) : 0,
       ...(special && e.card === "princess" && e.formAttacks! % 2 === 0 && { slow:effects.princess.BuffTime/1000 }),
+      ...(e.card === "heal" && e.battleLevel !== undefined && this.rulesVersion >= HEALING_RULES &&
+        { healPerPulse: this.healingAmount(e, spiritHealing.amount) }),
       ...((e.card === "heal" || (this.cardEffects && e.evolved)) && e.mirrorBoost && { mirrorBoost: true as const }),
       source: e.id,
       ...(e.evolved && {evolved:true as const}),
@@ -7032,7 +7053,8 @@ export class Battle {
     this.emit("hit", e.team, e.x, e.y, e.card, damage);
     this.emitImpactAudio(e, damage);
   }
-  private healSpiritImpact(team: Team, x: number, y: number, boosted?: true) {
+  private healSpiritImpact(shot: Projectile, x: number, y: number) {
+    const { team, mirrorBoost, healPerPulse } = shot;
     const { radius, duration } = spiritHealing;
     // Each impact grants its own buff. Capture recipients once, so movement
     // cannot transfer later pulses to a different troop.
@@ -7044,10 +7066,13 @@ export class Battle {
       if (e.team === team && e.kind === "troop" && e.hp > 0 &&
           distLt(e.x, e.y, x, y, radius + e.radius)) struck.push(e.id);
     }
-    if(team==="blue")this.mastery?.add("heal","HealUnits",struck.length);
-    if (struck.length)
-      this.areas.push({ id: this.nextId++, team, card: "heal", x, y, radius,
-        duration, remaining: duration, struck, ...(boosted && { mirrorBoost: boosted }) });
+    if (struck.length) {
+      const area: AreaEffect = { id: this.nextId++, team, card: "heal", x, y, radius,
+        duration, remaining: duration, struck, ...(mirrorBoost && { mirrorBoost }),
+        ...(healPerPulse !== undefined && { healPerPulse }) };
+      this.areas.push(area);
+      this.mastery?.trackSpirit(shot, area);
+    }
     this.emitAudio("cast", team, "heal", undefined, undefined, { x, y });
   }
 
@@ -7552,7 +7577,7 @@ export class Battle {
         this.landRage(p);
         continue;
       }
-      if (p.style === "heal") this.healSpiritImpact(p.team, ptx, pty, p.mirrorBoost);
+      if (p.style === "heal") this.healSpiritImpact(p, ptx, pty);
       this.emit(
         "hit",
         p.team,
@@ -8152,7 +8177,8 @@ export class Battle {
     if(e.witchId!==undefined) {
       const witch=this.findEntity(e.witchId);
       if (this.cardEffects && witch && witch.hp > 0) {
-        this.queueHeal(witch,this.effectAmount(witch,effects.witch.BaseHealing),effects.witch.ConstantFlightDuration/1000);
+        this.queueHeal(witch, this.healingAmount(witch, Math.floor(effects.witch.BaseHealing * 256 / 100)),
+          effects.witch.ConstantFlightDuration / 1000);
       } else if(witch && witch.hp>0) {
         witch.hp=Math.min(witch.healingLimit!,witch.hp+153);
         witch.maxHp=Math.max(witch.maxHp,witch.hp);

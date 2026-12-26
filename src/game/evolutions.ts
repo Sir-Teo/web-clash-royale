@@ -15,4 +15,7 @@ export const evolutions = Object.keys(data.cycles) as Evolution[];
 export function isEvolution(id: unknown): id is Evolution {
   return evolutions.some((card) => card === id);
 }
+export function evolvedBatHp(hp: number) {
+  return Math.floor(hp * data.batHealth / 100);
+}
 export { data as evo };
