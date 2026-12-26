@@ -871,3 +871,85 @@ body:not(.in-battle) .modal[data-view="deck"] {
 .breakfast-stages th { color: #cfc5ea; }
 .breakfast-stages tbody tr:nth-child(odd) { background: #10122c85; }
 .breakfast-stages small { color: #94ef9f; font-size: inherit; }
+
+.production-preview {
+  --produce: #74ecd7;
+  margin-block: 10px;
+  padding: 10px;
+  border: 1px solid #39858b;
+  background: linear-gradient(135deg, #174656, #152843 75%);
+  border-radius: 11px;
+  color: #effaff;
+  font: 600 13px/1.35 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.production-preview.collector {
+  --produce: #f5acff;
+  background: linear-gradient(135deg, #492957, #202340 75%);
+  border-color: #915dad;
+}
+.production-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.production-heading h3 {
+  flex: 1;
+  min-width: min-content;
+  margin: 0;
+  font: 14px var(--display);
+}
+.production-heading img { width: 32px; height: 39px; object-fit: contain; }
+.production-heading select {
+  padding: 5px;
+  color: white;
+  border: 1px solid #6286ad;
+  border-radius: 7px;
+  font: inherit;
+  min-height: 36px;
+  background: #132744;
+}
+.production-preview dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 9px 0;
+  padding: 6px 0;
+  border-radius: 7px;
+  text-align: center;
+  background: #091b33a3;
+}
+.production-preview dl > div + div { border-left: 1px solid #fff2; }
+.production-preview dt { color: #c1d7f2; font-size: 12px; }
+.production-preview dd { margin: 2px 0 0; font: 16px var(--display); }
+.production-preview dl > div:last-child dd, .production-preview b { color: var(--produce); }
+.production-preview label { display: block; }
+.production-preview b { float: right; }
+.production-preview input { accent-color: var(--produce); }
+.production-preview .production-firing { display: flex; gap: 6px; align-items: center; min-height: 36px; }
+.production-preview input[type="checkbox"] { width: 18px; height: 18px; }
+.production-preview input[type="range"] {
+  display: block;
+  cursor: pointer;
+  width: 100%;
+  margin: 0 0 4px;
+  height: 32px;
+  padding: 0;
+}
+.production-preview input[type="range"]:focus-visible { outline-offset: -1px; border-radius: 5px; }
+.production-track {
+  display: block;
+  position: relative;
+  height: 20px;
+  margin: 0 8px;
+}
+.production-track i {
+  position: absolute;
+  bottom: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: #63728e;
+  transform: translateX(-50%);
+}
+.production-track i.elapsed { background: var(--produce); }
+.production-preview p { font: 12px/1.35 system-ui, sans-serif; color: #d1e3fc; margin: 0; }

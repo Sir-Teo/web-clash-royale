@@ -6,6 +6,7 @@ import { HERO_COMBAT_RULES, SURGE_RULES } from "./game/match-pacing";
 import { playChestOpening } from "./ui/chest-opening";
 import { levelComparison } from "./ui/level-comparison";
 import type { UpgradeTarget } from "./game/collection";
+import { bindProductionPreview, productionPreview } from "./ui/production-preview";
 import { beamPreview } from "./ui/beam-preview";
 import { championStatus, soulHint } from "./ui/champion-status";
 import type { AbilityStatus } from "./ui/ability-status";
@@ -6470,7 +6471,7 @@ function showCard(
     const progress = allowUpgrade && screen === "lobby" ? cardUpgradeHTML(id, upgradeReceipt) : "";
     const overview = `<div class="card-overview">
       <div class="card-detail"><div class="detail-art ${c.rarity.toLowerCase()}" data-card-level="${level ?? 11}" data-native-card="${id}" data-card-form="${form}" data-card-version="${version}" data-card-variant="deck">${cardPicture(id, version, c.name, form)}<span class="cost">${c.cost}</span></div><div><span class="rarity-label ${c.rarity.toLowerCase()}">${c.rarity} · ${c.kind}</span><p>${esc(c.description)}</p>${level ? "" : `<span class="level-pill">${version < CURRENT_RULES ? "ARCHIVED" : "CURRENT"} ARENA STATS · LEVEL 11</span>`}</div></div>
-      ${picker}${abilityInfo}${abilityPreview(id, form, version, level ?? 11)}${beamPreview(id, form, version, level ?? 11)}${windPreview(id, form, version, level ?? 11)}${trialHTML}
+      ${picker}${abilityInfo}${abilityPreview(id, form, version, level ?? 11)}${beamPreview(id, form, version, level ?? 11)}${windPreview(id, form, version, level ?? 11)}${productionPreview(id, form, version)}${trialHTML}
     </div>`;
     const numbers = `<div class="card-numbers">
       ${levelStats}
@@ -6486,6 +6487,8 @@ function showCard(
       true,
       opener,
     );
+    const production = document.querySelector<HTMLElement>(".card-sheet .production-preview");
+    if (production) bindProductionPreview(production, id);
     const mastery = document.querySelector(".card-mastery");
     if (mastery) bindMastery(mastery);
     const showReceipt = (message: string) => {

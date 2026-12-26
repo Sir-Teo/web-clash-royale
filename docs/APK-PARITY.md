@@ -1,6 +1,14 @@
 # APK comparison · 17.456.261206
 
-## Current status · rules 136
+## Current status · rules 137
+
+The [production preview](../src/ui/production-preview.ts) covers the two huts, Tombstone, Elixir Collector, Witch, Night Witch and Furnace. It uses the [wave and payout data](../src/game/apk-production-settings.json), [Furnace timings](../src/game/apk-furnace-settings.json), [faster attack cycle](../src/game/apk-card-effects.json) and the same speed multipliers as battle. The slider counts completed production ticks and shows the final payout separately. Upgrade comparisons use the source card’s level for each summon.
+
+Tournament buildings now use the same expiry check as leveled buildings. Previously, a fraction of a hitpoint kept an undamaged Barbarian Hut alive for a seventh scheduled Barbarian, then the death spawn made eight. Rules 137 give both modes six scheduled Barbarians and one on destruction at normal speed. Replay rules through 136 keep their earlier behavior. Friendly matches require protocol 82.
+
+The [live indicators](../src/ui/production-status.ts) read the current spawn clock, including partial waves, stuns, Goblin Hut activation and the evolved Furnace’s separate attack clock. The final payout estimate assumes current speed and no further hits. The display, 30-second troop preview, continuous speed effects and expiry interpretation are local choices pending Android comparison.
+
+### Rules 136
 
 The browser tracks remaining sniper shots and Drill moves, plus the net, spear and level pulse clocks, using the deployed unit’s [combat state](../src/ui/evolution-status.ts). Meter positions, colors and grouping are local choices. The browser waits for an eligible target after the net and spear clocks expire. The three-tile inner spear limit and five-tile Drill tower check retain the existing browser interpretation. These details still need a device comparison.
 
@@ -105,7 +113,7 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 | Levels | Opt-in ranked solo levels use rarity power curves for primary health, shields, damage, summons, death effects and Clone damage. Rules 108 include The Log, Rage, Lumberjack bottles, charge damage and Evolution shields. Mirror uses its own level plus one, through level 17. Pause, replay, battle log and shared deck windows use the recorded levels and forms. Archived matches show the recorded level and the archived tournament comparison. | Tournament 11 remains the default. Opponent and King levels use deck averages. Some secondary effects retain fixed stats. |
 | UI and art | Six package fonts, 22 dialog paths checked at eight viewport sizes, all 124 card details checked in desktop Chromium and mobile WebKit, compact dialogs, searchable forms, 32 ladder icons, 110 base animation families and 44 Evolution sets, 39 Hero sets and 138 selected cues for the 50 added cards. | Three base units and the Hero rigs use sampled poses. Native window layouts, localization, animation layers, scale and sound mixing need comparison. |
 | Battlefields | Solo play uses the current ladder field or Training Camp. All 33 field IDs survive replay file export and import. Reversing the view keeps collector towers on the recorded owner’s side. | Scenery is static. Ten layouts reference unresolved decorative clips. Older recordings without a field ID use Goblin Stadium or Training Camp. Private 1v1 uses Goblin Stadium. |
-| Modes | Local solo, practice, replays, private 1v1 (protocol 81), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
+| Modes | Local solo, practice, replays, private 1v1 (protocol 82), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
 
 ### Lobby navigation
 

@@ -29,7 +29,7 @@ import { areaRandom, areaRandomSeed } from "./area-random";
 import { acquisitionSight, nativeSightRange, resolvedSight } from "./sight-range";
 import { canPauseAttack, hasOrdinaryStunPause, resumeAttackTarget } from "./attack-stun";
 import { electroExtraTarget, surgeTowerDamage } from "./electro-bolts";
-import { advanceSummonClock, collectorProfile, summonProfile, type SummonProfile } from "./summon-clock";
+import { advanceSummonClock, collectorProfile, firingInterval, summonProfile, type SummonProfile } from "./summon-clock";
 import { deathBombFor, deathEffects } from "./death-effects";
 import { recruitCharge } from "./movement-step";
 import { chargeRange, chargedAttackDamage, ramBreakup, resetMovement } from "./charge";
@@ -76,7 +76,7 @@ import {
   HEALING_RULES,
   WIND_RULES,
   BEAM_RULES,
-  CHAMPION_LEVEL_RULES, TICKS_PER_SECOND,
+  CHAMPION_LEVEL_RULES, PRODUCTION_EXPIRY_RULES, TICKS_PER_SECOND,
   INTERACTION_RULES,
   SUPPORT_RULES,
   LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES, FIELD_RULES, TUNNEL_RULES, OPPONENT_EVOLUTION_RULES, MOUNTED_RULES, CARD_EFFECT_RULES, COMBAT_FIX_RULES, ARENA_EDGE_RULES,
@@ -971,7 +971,10 @@ function createUnitEntity(
     chargeDistance: meta.isCharger ? 0 : undefined,
     active: true,
     lifetime: c.lifetime,
-    decayStep: meta.decayStep,
+    // Ranked buildings already use decayDamage's residue guard. Match them
+    // before processing the last wave, without changing shared replay metadata.
+    decayStep: version >= PRODUCTION_EXPIRY_RULES && c.lifetime && (meta.summon || id === "elixir-collector")
+      ? (hp / c.lifetime) * STEP : meta.decayStep,
     spawnIndex: meta.summon ? 0 : undefined,
     spawnTimer: meta.spawnTimer,
     burrow: isTesla
@@ -5878,7 +5881,7 @@ export class Battle {
           if (e.pendingAttack || e.attack>0) {
             e.quickSpawn = (e.quickSpawn ?? 0) - delta;
             if (e.quickSpawn <= 1e-8) {
-              e.quickSpawn += effects.furnace.Interval/1000;
+              e.quickSpawn += firingInterval;
               this.emitSummon(e,summoner,{index:0,count:1,startsWave:true});
             }
           } else {
@@ -6241,11 +6244,12 @@ export class Battle {
       this.emitAudio("impact-special", e.team, "bandit", e.id);
     }
   }
-  private hasNearbyTroop(hut: Entity, reach: number) {
-    const enemies = hut.team === "blue" ? this.redEntities : this.blueEntities;
+  // The renderer reads completed snapshots, outside the step's team index.
+  hasNearbyTroop(hut: Entity, reach: number) {
+    const enemies = !this.stepActive ? this.entities : hut.team === "blue" ? this.redEntities : this.blueEntities;
     for (let i = 0; i < enemies.length; i++) {
       const target = enemies[i];
-      if (target.hp > 0 && target.kind === "troop" && !target.dash &&
+      if (target.team !== hut.team && target.hp > 0 && target.kind === "troop" && !target.dash &&
           !this.isHidden(target) && distLe(hut.x, hut.y, target.x, target.y, reach + target.radius))
         return true;
     }

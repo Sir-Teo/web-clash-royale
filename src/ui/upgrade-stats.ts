@@ -1,4 +1,5 @@
 import { barrage, closeAxe, hunterVolley, powerShot, rageSpear, sniper } from "../game/evolution-aim";
+import { summonProfile } from "../game/summon-clock";
 import { breakfastStages } from "../game/breakfast";
 import { HERO_COMBAT_RULES, WIND_RULES, CARD_EFFECT_RULES, REROLL_RULES, WARP_RULES, CADET_RULES, CUBE_RULES, HURL_RULES, SURGE_RULES, WHIRLWIND_RULES, STORM_RULES, ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
 import { beamStages } from "../game/inferno";
@@ -216,6 +217,11 @@ export function collectionStats(id: CardId, level: number, form: CardForm = ""):
     body("goblins","Goblin · ");
   }
   if (id==="vines") rows.push(["Tower damage per hit",fields.vines.TowerDamage]);
+  const wave = summonProfile(id);
+  if (wave) {
+    const child = CARD_MAP[wave.child as CardId];
+    rows.push(["Spawn hitpoints", child.hp], ["Spawn damage per hit", child.damage]);
+  }
   if (isChampion(id)) rows.push(...championHits(id));
   if (form === "hero" && id === "wizard") {
     rows.push(["Air shot damage", fireVortex.shot], ["Vortex per hit", fireVortex.damage]);

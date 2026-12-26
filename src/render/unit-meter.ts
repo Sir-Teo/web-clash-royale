@@ -1,15 +1,18 @@
 import type { Entity, Point } from "../game/battle-core";
 import { CARD_MAP } from "../game/cards";
 import type { evolutionStatus } from "../ui/evolution-status";
-import "./evolution-meter.css";
+import type { productionStatus } from "../ui/production-status";
+import "./unit-meter.css";
 
-type Status = NonNullable<ReturnType<typeof evolutionStatus>>;
+type Status = NonNullable<
+  ReturnType<typeof evolutionStatus | typeof productionStatus>
+>;
 
 // Keep the meter attached to the combat ID. Streamed art may replace the
 // rendered body between frames while its last image is still on screen.
-export class EvolutionMeters {
-  private meters = new Map<number, EvolutionMeter>();
-  private active: EvolutionMeter[] = [];
+export class UnitMeters {
+  private meters = new Map<number, UnitMeter>();
+  private active: UnitMeter[] = [];
 
   update(
     host: HTMLElement,
@@ -19,8 +22,9 @@ export class EvolutionMeters {
     clearance: number,
   ) {
     let meter = this.meters.get(e.id);
-    if (!meter) {
-      meter = new EvolutionMeter(host, status);
+    if (!meter || meter.root.dataset.kind !== status.kind) {
+      meter?.root.remove();
+      meter = new UnitMeter(host, status);
       this.meters.set(e.id, meter);
     }
     meter.update(e, status, center, clearance);
@@ -36,7 +40,7 @@ export class EvolutionMeters {
         this.meters.delete(id);
       }
     }
-    EvolutionMeter.layout(this.active, width);
+    UnitMeter.layout(this.active, width);
     this.active.length = 0;
   }
 
@@ -47,7 +51,7 @@ export class EvolutionMeters {
   }
 }
 
-class EvolutionMeter {
+class UnitMeter {
   readonly root = document.createElement("div");
   private bar = document.createElement("span");
   private x = 0;
@@ -58,7 +62,10 @@ class EvolutionMeter {
   private label = "";
 
   constructor(host: HTMLElement, status: Status) {
-    this.root.className = "evolution-meter";
+    this.root.className =
+      "phase" in status
+        ? "unit-meter production-meter"
+        : "unit-meter evolution-meter";
     this.root.dataset.kind = status.kind;
     this.root.setAttribute("role", "img");
     if ("capacity" in status)
@@ -69,7 +76,7 @@ class EvolutionMeter {
 
   // Keep nearby spears on one row beside each other. For larger clusters,
   // reserve one extra row per overlap without measuring the DOM mid-frame.
-  static layout(meters: EvolutionMeter[], width: number) {
+  static layout(meters: UnitMeter[], width: number) {
     for (let i = 0; i < meters.length; i++) {
       const meter = meters[i];
       if (meter.root.dataset.kind !== "spear") continue;
@@ -119,6 +126,11 @@ class EvolutionMeter {
   update(e: Entity, status: Status, center: Point, clearance: number) {
     this.x = center.x;
     this.y = center.y - clearance;
+    if ("phase" in status && this.root.dataset.phase !== status.phase) {
+      this.root.dataset.phase = status.phase;
+      if (status.final) this.root.dataset.final = "+" + status.final;
+      else delete this.root.dataset.final;
+    }
     const count = "count" in status ? status.count : undefined;
     if (count !== undefined && this.root.dataset.count !== String(count))
       this.root.dataset.count = String(count);

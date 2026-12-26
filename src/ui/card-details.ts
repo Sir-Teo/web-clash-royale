@@ -16,7 +16,7 @@ import miner from "../game/miner-data.json" with { type: "json" };
 import { barrelDeployTime } from "../game/barrel-formation";
 import { minerCrownDamage, projectileCrownDamage } from "../game/crown-damage";
 import { poisonTickDamage } from "../game/poison-damage";
-import { collectorProfile, summonProfile, summonCycle } from "../game/summon-clock";
+import { collectorProfile, firingInterval, summonProfile, summonCycle } from "../game/summon-clock";
 import { deathBombFor, deathEffects } from "../game/death-effects";
 import { canJumpRiver, riverJump } from "../game/river";
 import { drillStats } from "../game/champions";
@@ -182,6 +182,9 @@ export function cardDetails(id: CardId, version = CURRENT_RULES, evolved = false
         stat("Spawns", quantity(wave.count, child.name), "users"),
         stat("First spawn delay", seconds(wave.start), "timer"),
         stat("Spawn interval", seconds(summonCycle(wave)), "timer"),
+        ...(evolved && version >= CARD_EFFECT_RULES ? [stat("While attacking", seconds(firingInterval), "timer")] : []),
+        stat("Spawn hitpoints", child.hp, "heart"),
+        stat("Spawn damage per hit", child.damage, "swords"),
         stat("Troop deploy time", seconds(wave.deploy!), "timer"),
         stat("Deploy time", seconds(deploymentTime(id, version)), "timer"),
         cost,
@@ -192,11 +195,15 @@ export function cardDetails(id: CardId, version = CURRENT_RULES, evolved = false
   if (c.kind === "building" && Object.hasOwn(buildingSpawns, id)) {
     const spawn = buildingSpawns[id as keyof typeof buildingSpawns];
     const wave = summonProfile(id, version)!;
+    const child = cards[wave.child as CardId];
     const deathCount = wave.deathCount ?? (id === "tombstone" ? tombstone.deathSpawnCount : 0);
     return {
       stats: [
         stat("Hitpoints", c.hp, "heart"),
         stat("Spawns", quantity(wave.count, spawn.name), "users"),
+        stat("Spawn hitpoints", child.hp, "heart"),
+        stat("Spawn damage per hit", child.damage, "swords"),
+        stat("Spawn hit interval", seconds(child.interval), "timer"),
         stat("First spawn delay", seconds(wave.start), "timer"),
         stat(wave.interval ? "Wave interval" : "Spawn interval",
           seconds(summonCycle(wave)), "timer"),

@@ -42,7 +42,8 @@ import {
 import type { ProjectileVisual } from "./projectiles";
 import { DeploymentPreview } from "./deployment";
 import { evolutionStatus } from "../ui/evolution-status";
-import { EvolutionMeters } from "./evolution-meter";
+import { productionStatus } from "../ui/production-status";
+import { UnitMeters } from "./unit-meter";
 import { EvolutionGuide } from "./evolution-guide";
 import { BlindSpotIndicator } from "./blind-spot";
 import { placementRanges } from "./placement-ranges";
@@ -284,7 +285,7 @@ export class Arena {
   private cursor = new T.Group();
   private rangeRing: T.Mesh;
   private guide = new EvolutionGuide();
-  private evolutionMeters = new EvolutionMeters();
+  private unitMeters = new UnitMeters();
   private blindSpot = new BlindSpotIndicator();
   private block = new T.Group();
   private blockedLanes: T.Mesh[] = [];
@@ -1470,7 +1471,7 @@ export class Arena {
     this.lastTowerLayout = undefined;
     this.showPlacement(null, null);
     this.deployment.clear();
-    this.evolutionMeters.clear();
+    this.unitMeters.clear();
     for (const v of this.units.values()) {
       this.scene.remove(v.object);
       v.label?.remove();
@@ -2414,7 +2415,7 @@ export class Arena {
         for (const v of this.units.values()) this.visualList.push(v);
       }
     }
-    this.evolutionMeters.finishFrame(this.width);
+    this.unitMeters.finishFrame(this.width);
     if (frame.infernos.length || this.infernoBeams.hasActive)
       this.infernoBeams.update(frame, this.camera, b.rulesVersion, this.drawnPosition);
     this.minerTrails.update(b.projectiles, this.camera, lead);
@@ -3380,14 +3381,14 @@ export class Arena {
       v.healthFill.scale.x = e.hp / e.maxHp;
       v.healthFill.position.x = -(1 - e.hp / e.maxHp) * 0.425;
     }
-    if (e.evolved) {
+    if (e.evolved || e.spawnIndex !== undefined || e.card === "elixir-collector") {
       const battle = this.battle!;
-      const status = evolutionStatus(e, battle.time, battle.rulesVersion);
+      const status = evolutionStatus(e, battle.time, battle.rulesVersion) ?? productionStatus(e, battle);
       if (status) {
         const native = v.nativeHealth;
         const height = native?.mesh.visible ? native.lastPosY! : oy + jump + this.healthHeight(v, e);
         const center = this.screen(ox + 9, oz + 16, height);
-        this.evolutionMeters.update(this.labels, e, status, center, native?.mesh.visible ? 11 : v.health?.visible ? 5 : 0);
+        this.unitMeters.update(this.labels, e, status, center, native?.mesh.visible ? 11 : v.health?.visible ? 5 : 0);
       }
     }
     if (e.kind !== "tower" && !v.sprite && !v.art && !v.building) {
@@ -3545,7 +3546,7 @@ export class Arena {
     });
     this.blindSpot.dispose();
     this.guide.dispose();
-    this.evolutionMeters.clear();
+    this.unitMeters.clear();
     this.deployment.clear();
     this.destruction.clear();
     this.crowns.clear();

@@ -1,8 +1,11 @@
+import effects from "./apk-card-effects.json" with { type: "json" };
 import mobileFurnace from "./apk-furnace-settings.json" with { type: "json" };
 import production from "./apk-production-settings.json" with { type: "json" };
 import collector from "./elixir-collector-data.json" with { type: "json" };
 import { CURRENT_RULES, PRODUCTION_RULES, FURNACE_RULES } from "./match-pacing";
 import profiles from "./summon-clock-data.json" with { type: "json" };
+
+export const firingInterval = effects.furnace.Interval / 1000;
 
 export type SummonerCard = keyof typeof profiles;
 export type SummonProfile = (typeof profiles)[SummonerCard] & {
