@@ -13,6 +13,7 @@
     "test:fast": "vitest run --no-isolate",
     "test:e2e": "playwright test",
     "test:workflows": "playwright test --config tests/workflows/playwright.config.ts",
+    "check:apk": "python3 -B scripts/check-apk-data.py",
     "check": "npm test && tsc -p tests/browser && npm run build && node scripts/check-packed-artwork.mjs",
     "assets": "node scripts/fetch-assets.mjs",
     "assets:app-icons": "node scripts/build-app-icons.mjs",

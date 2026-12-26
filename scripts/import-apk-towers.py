@@ -1,26 +1,32 @@
 """Extract enabled tower troop art and tournament stats from the pinned XAPK."""
+import csv
+import io
 import json
 import lzma
 import re
 import runpy
 from lib.apk import ROOT, run, require
 
-texture = runpy.run_path(str(ROOT / "scripts/import-apk-sprites.py"))["texture"]
-
 
 def extract(pack):
-    def read(path):
-        data = pack.read("csv_logic/" + path + ".toml")
+    if not pack.data_only:
+        texture = runpy.run_path(str(ROOT / "scripts/import-apk-sprites.py"))["texture"]
+
+    def text(path):
+        data = pack.read(path)
         return lzma.decompress(data[:9] + bytes(4) + data[9:], format=lzma.FORMAT_ALONE,
                                memlimit=64 << 20).decode("utf-8-sig")
+
+    def read(path):
+        return text("csv_logic/" + path + ".toml")
 
     def fields(text, section):
         block = re.search(r"^ *\[" + re.escape(section) + r"\](.*?)(?=^ *\[|\Z)", text, re.M | re.S)[1]
         return {k: v.strip().strip("'") for k, v in re.findall(r"^ *(\w+)=(.+)$", block, re.M)}
 
     support = read("support_cards")
-    rows = runpy.run_path(str(ROOT / "scripts/import-apk-fields.py"))["rows"]
-    texts = {row[0]: row[1] for row in rows(pack, "csv_client/texts.csv") if len(row) > 1}
+    rows = csv.reader(io.StringIO(text("csv_client/texts.csv")))
+    texts = {row[0]: row[1] for row in rows if len(row) > 1}
     portraits = {}
     stats = {}
     # Match the package Crown scaling rather than the mobile troop multiplier.
@@ -49,7 +55,8 @@ def extract(pack):
             for attr in ("StartCookingDelay","ContributionNeeded","ContributionBaseline","ContributionIdle",
                          "MinCurrentHpPercentageThreshold","PancakeThrowDelay","PancakeThrowDuration"):
                 stats[key][attr] = int(re.search(r"\b"+attr+r"=(\d+)", source)[1])
-        portraits["public/assets/ui/cards/portrait-tower-"+key+".webp"] = texture(pack.read(item["HighresImage"]+".sctx"),4)[0]
+        if not pack.data_only:
+            portraits["public/assets/ui/cards/portrait-tower-"+key+".webp"] = texture(pack.read(item["HighresImage"]+".sctx"),4)[0]
     require(all(stats["princess"][k] == v for k,v in crown.items()),"Tower Princess settings changed")
     portraits["src/game/apk-towers.json"] = json.dumps(stats,indent=2)+"\n"
     return portraits

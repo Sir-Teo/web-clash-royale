@@ -102,23 +102,25 @@ def extract(pack):
     heroes = {}
     stats = {"refundMs":{}}
     files = {}
-    sc = runpy.run_path(str(ROOT / "scripts/import-apk-sprites.py"))
+    if not pack.data_only:
+        sc = runpy.run_path(str(ROOT / "scripts/import-apk-sprites.py"))
     for path in sorted(pack.hashes):
         if not path.startswith("csv_logic/characters/hero_form/") or not path.endswith("_hero_spell.toml"):
             continue
         spell = read(path)
         key = ids[re.search(r"\[SPELL_HERO\.(\w+)_hero\]", spell, re.I)[1]]
-        icon = re.search(r"IconSWF='([^']+)'", spell)[1]
-        clip = re.search(r"IconFile='([^']+)'", spell)[1]
-        parts = sc["animation"](pack.read(icon), 0, 0, None, still={clip})[clip]
-        # Some portraits trim the transparent corners with an octagon.
-        u, v = zip(*parts[0][0]["uv"])
-        require(len(parts) == 1 and parts[0][0]["sheet"] == 0 and
-                min(u) == min(v) == 0 and max(u) > .995 and max(v) == 1,
-                "Hero card no longer fills its texture")
-        face, w, h = sc["texture"](pack.read(icon[:-3]+"_0.sctx"), 8)
-        require((w,h) == (197,250), "Unexpected Hero card dimensions")
-        files["public/assets/ui/cards/portrait-hero-"+key+".webp"] = face
+        if not pack.data_only:
+            icon = re.search(r"IconSWF='([^']+)'", spell)[1]
+            clip = re.search(r"IconFile='([^']+)'", spell)[1]
+            parts = sc["animation"](pack.read(icon), 0, 0, None, still={clip})[clip]
+            # Some portraits trim the transparent corners with an octagon.
+            u, v = zip(*parts[0][0]["uv"])
+            require(len(parts) == 1 and parts[0][0]["sheet"] == 0 and
+                    min(u) == min(v) == 0 and max(u) > .995 and max(v) == 1,
+                    "Hero card no longer fills its texture")
+            face, w, h = sc["texture"](pack.read(icon[:-3]+"_0.sctx"), 8)
+            require((w,h) == (197,250), "Unexpected Hero card dimensions")
+            files["public/assets/ui/cards/portrait-hero-"+key+".webp"] = face
         unit = read(path.replace("_spell.toml",".toml"))
         if key == "barbarian-barrel":
             require("CanBePreCasted=true" in unit and "StateToSet='Ready'" in unit and
@@ -134,7 +136,7 @@ def extract(pack):
                 speed=int(re.search(r"Speed=(\d+)",launch)[1]),
                 reflectedTowerPercent=next(int(r["NumberValue"]) for r in globals_rows
                                            if r["Name"]=="DEFLECTED_SPELL_TOWERS_DMG_MUL"))
-            stats["barrel"] = {field:int(re.search(r"^ +"+field+"=(\d+)$",base,re.M)[1])
+            stats["barrel"] = {field:int(re.search(r"^ +"+field+r"=(\d+)$",base,re.M)[1])
                                for field in ("Speed","ProjectileRange","ProjectileRadius","ProjectileRadiusY","SpawnCharacterDeployTime")}
         if key == "mega-minion":
             require("Filter='default_targets_no_towers'" in unit and
@@ -144,12 +146,13 @@ def extract(pack):
                 start=int(re.search(r"SubActionsDelay=\[(\d+),1500,0\]",unit)[1]),
                 search=int(re.search(r"DelayBeforeSearchForNextTarget=(\d+)",unit)[1]),
                 reach=int(re.search(r"target_in_range\((\d+)\)",unit)[1]))
-            source = re.search(r"SpellTargetIndicatorFilename='([^']+)'",unit)[1]
-            indicator = re.search(r"SpellTargetIndicatorClipName='([^']+)'",unit)[1]
-            parts = sc["animation"](pack.read(source),0,0,None,still={indicator})[indicator]
-            require(parts and all(p[0]["sheet"]==0 for p in parts), "Unexpected Warp marker sheets")
-            fields = runpy.run_path(str(ROOT/"scripts/import-apk-fields.py"))
-            files["public/assets/ui/abilities/warp-target.png"] = fields["rasterize"](pack,[(source,0)],parts)
+            if not pack.data_only:
+                source = re.search(r"SpellTargetIndicatorFilename='([^']+)'",unit)[1]
+                indicator = re.search(r"SpellTargetIndicatorClipName='([^']+)'",unit)[1]
+                parts = sc["animation"](pack.read(source),0,0,None,still={indicator})[indicator]
+                require(parts and all(p[0]["sheet"]==0 for p in parts), "Unexpected Warp marker sheets")
+                fields = runpy.run_path(str(ROOT/"scripts/import-apk-fields.py"))
+                files["public/assets/ui/abilities/warp-target.png"] = fields["rasterize"](pack,[(source,0)],parts)
         if key == "balloon":
             require("TargetFilter='default_targets_no_towers_no_flying'" in unit
                     and "DeflectBehaviour='NoDeflect'" in unit and "RefundUntilDelivered=true" in unit
@@ -191,7 +194,7 @@ def extract(pack):
                     and "SubActionsDelay=[50,50,0,0,0,0,0,7000]" in unit, "Review Triple Threat actions")
             base = read("csv_logic/characters/elitearcher.toml")
             arrow = base.split("[PROJECTILE.EliteArcherArrow]")[1]
-            stats["magicArrow"] = {field:int(re.search(r"^ +"+field+"=(\d+)$",arrow,re.M)[1])
+            stats["magicArrow"] = {field:int(re.search(r"^ +"+field+r"=(\d+)$",arrow,re.M)[1])
                                    for field in ("ProjectileRange","ProjectileRadius","Speed","ConstantHeight")}
             stats["magicArrow"]["start"] = int(re.search(r"ProjectileStartRadius=(\d+)",base)[1])
             stats["magicArrow"]["heroStart"] = int(re.search(r"ProjectileStartRadius=(\d+)",unit)[1])

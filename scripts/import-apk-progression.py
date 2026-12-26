@@ -57,8 +57,13 @@ def extract(pack):
     data = dict(version=VERSION, chestGemsPerHour=rate, startingGold=int(settings["STARTING_GOLD"]),
                 goldCap=int(gold["Cap"]), trophyCap=int(settings["TROPHY_ROAD_TROPHY_CAP"]),
                 arenas=arenas, road=road, cycle=cycle, chests=chests)
-    return {
+    output = {
         "src/game/apk-progression.json": json.dumps(data, indent=2, ensure_ascii=False) + "\n",
+    }
+    if pack.data_only:
+        return output
+    return {
+        **output,
         "public/assets/ui/magic-17.ttf": pack.read("font/supercell-magic_0.ttf"),
         "public/assets/ui/naskh.ttf": pack.read("font/notonaskharabic-bold.ttf"),
         "public/assets/ui/sgb.ttf": pack.read("font/sgb_20170216.ttf"),

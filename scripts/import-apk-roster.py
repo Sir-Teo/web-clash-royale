@@ -8,7 +8,6 @@ import runpy
 from functools import lru_cache
 from lib.apk import ROOT, VERSION, require, run
 
-texture = runpy.run_path(str(ROOT / "scripts/import-apk-sprites.py"))["texture"]
 children = {
     "WitchMother": ["VoodooHog"], "MovingCannon": ["BrokenCannon"],
     "Rascals": ["RascalGirl"], "Goblinstein": ["goblinstein_doctor"],
@@ -26,6 +25,9 @@ def slug(name):
 
 
 def extract(pack):
+    if not pack.data_only:
+        texture = runpy.run_path(str(ROOT / "scripts/import-apk-sprites.py"))["texture"]
+
     @lru_cache(None)
     def read(path):
         data = pack.read("csv_" + path, 16 << 20)
@@ -62,9 +64,10 @@ def extract(pack):
             title = texts[row["TID"]]
             key = slug(title)
             mapping[key] = name
-            image = (row["HighresImage"] or {"Snowball": "image/chr_evolution/snowball_evolution_dl",
-                    "Ronin": "image/chr/ronin", "MinionGiant": "image/chr/miniongiant"}[name]) + ".sctx"
-            output["public/assets/ui/cards/portrait-" + key + ".webp"] = texture(pack.read(image), 4)[0]
+            if not pack.data_only:
+                image = (row["HighresImage"] or {"Snowball": "image/chr_evolution/snowball_evolution_dl",
+                        "Ronin": "image/chr/ronin", "MinionGiant": "image/chr/miniongiant"}[name]) + ".sctx"
+                output["public/assets/ui/cards/portrait-" + key + ".webp"] = texture(pack.read(image), 4)[0]
             base = dict(name=title, cost=int(row["ManaCost"]), rarity=row["Rarity"], portrait=key,
                         description=texts.get(row["TID_INFO"], title).replace("\\n", " "))
             if name in spells:

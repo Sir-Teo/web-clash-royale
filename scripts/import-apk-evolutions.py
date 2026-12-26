@@ -7,10 +7,11 @@ import re
 import runpy
 from lib.apk import ROOT, require, run
 
-texture = runpy.run_path(str(ROOT / "scripts/import-apk-sprites.py"))["texture"]
-
 
 def extract(pack):
+    if not pack.data_only:
+        texture = runpy.run_path(str(ROOT / "scripts/import-apk-sprites.py"))["texture"]
+
     def text(path):
         data = pack.read(path if path.startswith("csv_client/") else "csv_logic/" + path)
         return lzma.decompress(data[:9] + bytes(4) + data[9:], format=lzma.FORMAT_ALONE,
@@ -38,10 +39,10 @@ def extract(pack):
             if override:
                 cycles[key] = int(override[1])
         descriptions[key] = texts[row["TID_INFO"]]
-        if row["HighresImage"]:
+        if not pack.data_only and row["HighresImage"]:
             files["public/assets/ui/cards/portrait-evo-"+key+".webp"] = texture(
                 pack.read(row["HighresImage"]+".sctx"), 4)[0]
-    require(len(cycles) == 45 and len(files) == 45, "Evolution roster changed")
+    require(len(cycles) == 45 and (pack.data_only or len(files) == 45), "Evolution roster changed")
 
     def value(unit, field):
         source = text("characters/"+unit+"_ev1.toml")
