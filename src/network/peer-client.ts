@@ -25,6 +25,17 @@ const INCOMPATIBLE_PEER =
 const CONNECTION_TIMEOUT =
   "The browsers could not connect. Try the same Wi-Fi or another network; some networks require a relay.";
 
+// Invites carry a single SDP exchange, with no later candidate updates. A
+// candidate on either side can still allow ICE to discover a return path.
+function checkIceRoutes(local: string, remote: string) {
+  const empty = (sdp: string) =>
+    /^a=ice-ufrag:\S/m.test(sdp) && !/^a=candidate:\S/m.test(sdp);
+  if (empty(local) && empty(remote))
+    throw new Error(
+      "Neither browser found a network address for direct play. Try another network or browser and create a new invite.",
+    );
+}
+
 export type PeerSetup =
   "idle" | "gathering" | "offer" | "answer" | "connecting" | "connected";
 export class PeerRoomClient {
@@ -130,6 +141,20 @@ export class PeerRoomClient {
       if (generation === this.generation && !this.connected) this.fail(message);
     }, 25000);
   }
+  private waitForGuestChannel(pc: RTCPeerConnection) {
+    // Copying a reply has no deadline. Once the transport connects, the
+    // channel must open even if the browser never fires a failure event.
+    if (
+      this.pc === pc &&
+      this.setup === "answer" &&
+      pc.connectionState === "connected" &&
+      this.timeout === undefined
+    )
+      this.waitForConnection(
+        this.generation,
+        "The browsers connected, but the game channel did not open. Create a new invite and try again.",
+      );
+  }
   private post(message: PeerHostCommand) {
     this.worker?.postMessage(message);
   }
@@ -148,6 +173,10 @@ export class PeerRoomClient {
     });
     this.pc = pc;
     const generation = this.generation;
+    pc.oniceconnectionstatechange = () => {
+      if (generation === this.generation && !this.joined && pc.iceConnectionState === "failed")
+        this.fail(CONNECTION_TIMEOUT);
+    };
     pc.onconnectionstatechange = () => {
       if (generation !== this.generation) return;
       if (pc.connectionState === "failed")
@@ -155,8 +184,10 @@ export class PeerRoomClient {
           "The direct connection ended. Create a new invite; this network may need a relay.",
         );
       else if (pc.connectionState === "disconnected") this.connection(false);
-      else if (pc.connectionState === "connected" && this.joined)
-        this.connection(true);
+      else if (pc.connectionState === "connected") {
+        if (this.joined) this.connection(true);
+        else this.waitForGuestChannel(pc);
+      }
     };
     pc.ondatachannel = (event) => {
       if (generation !== this.generation || this.channel) {
@@ -248,6 +279,7 @@ export class PeerRoomClient {
       await pc.setLocalDescription(await pc.createAnswer());
       await this.gather(pc);
       if (generation !== this.generation || this.setup !== "gathering") return;
+      checkIceRoutes(pc.localDescription!.sdp, signal.sdp);
       this.signal = encodeSignal({
         ...signal,
         type: "answer",
@@ -255,6 +287,7 @@ export class PeerRoomClient {
       });
       this.clearDeadline();
       this.changed("answer");
+      this.waitForGuestChannel(pc);
     } catch (error) {
       if (generation === this.generation) this.setupError(error);
     }
@@ -274,6 +307,8 @@ export class PeerRoomClient {
     const generation = this.generation;
     if (this.connected || this.setup === "connecting") return;
     const pc = this.pc;
+    // The browser may have collected extra candidates since the invite was sent.
+    checkIceRoutes(decodeSignal(this.signal).sdp, signal.sdp);
     this.waitForConnection(generation, CONNECTION_TIMEOUT);
     this.changed("connecting");
     try {

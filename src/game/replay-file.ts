@@ -1,7 +1,7 @@
 import { exceedsUtf8Bytes } from "./utf8-size";
 import { Battle } from "./battle-core";
 import { exportFileName } from "./export-name";
-import type { Replay } from "./engine";
+import type { Action, Replay } from "./engine";
 import { validRecordEntry, type RecordEntry } from "./profile";
 
 export const MAX_REPLAY_BYTES = 512_000;
@@ -196,6 +196,20 @@ export function exportReplayFile(
   return output;
 }
 
+function samePlay(actual: Action, recorded: Action) {
+  // Ability origins come from simulated movement, so allow tiny differences
+  // between browsers. Deployment coordinates are direct player input.
+  const tolerance = actual.ability ? 1e-6 : 0;
+  return (
+    actual.tick === recorded.tick &&
+    actual.team === recorded.team &&
+    actual.card === recorded.card &&
+    actual.ability === recorded.ability &&
+    Math.abs(actual.x - recorded.x) <= tolerance &&
+    Math.abs(actual.y - recorded.y) <= tolerance
+  );
+}
+
 /** Validate shared files independently of the recoverable local history format.
  * Interrupted games can have a declared winner without a natural ending. */
 export async function verifyReplay(
@@ -213,12 +227,15 @@ export async function verifyReplay(
       start = performance.now();
     }
   }
+  if (battle.tick !== replay.duration)
+    throw new Error("The replay duration extends past the end of the battle.");
   const own = replay.perspective ?? "blue";
   const opponent = own === "blue" ? "red" : "blue";
   const winner =
     battle.winner === "draw" ? "draw" : battle.winner === own ? "blue" : "red";
   if (
     battle.actions.length !== replay.actions.length ||
+    battle.actions.some((play, i) => !samePlay(play, replay.actions[i])) ||
     battle.players[own].crowns !== record.crowns[0] ||
     battle.players[opponent].crowns !== record.crowns[1] ||
     (battle.winner && winner !== record.winner)

@@ -296,6 +296,16 @@ export function perspective(s: BattleSnapshot, team: Team): BattleSnapshot {
     if (e.returnY !== undefined) rotated.returnY = 32 - e.returnY;
     if (e.mountAim) rotated.mountAim = e.mountAim.map(rotatePoint);
     if (e.cubeAim) rotated.cubeAim = rotatePoint(e.cubeAim);
+    if (e.poisonTeam) rotated.poisonTeam = e.poisonTeam === "blue" ? "red" : "blue";
+    if (e.hurl) {
+      const { team, direction, from } = e.hurl;
+      rotated.hurl = {
+        ...e.hurl,
+        team: team === "blue" ? "red" : "blue",
+        direction: -direction,
+        ...(from !== undefined && { from: 18 - from }),
+      };
+    }
     const pa = e.pendingAttack;
     if (pa && (pa.lastPoint || pa.recovery)) {
       const nextPa = { ...pa };
@@ -335,6 +345,17 @@ export function perspective(s: BattleSnapshot, team: Team): BattleSnapshot {
       ra.x = 18 - area.x;
       ra.y = 32 - area.y;
       ra.team = area.team === "blue" ? "red" : "blue";
+      if (area.roll) {
+        // Deflection changes the current team, but the original owner stays
+        // attached to the path. Rotate the two independently.
+        const { owner, originY, turnY } = area.roll;
+        ra.roll = {
+          ...area.roll,
+          owner: owner === "blue" ? "red" : "blue",
+          originY: 32 - originY,
+          ...(turnY !== undefined && { turnY: 32 - turnY }),
+        };
+      }
       areas[i] = ra;
     }
   }

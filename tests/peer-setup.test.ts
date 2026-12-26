@@ -318,6 +318,110 @@ it.each(["offer", "answer"] as const)(
   },
 );
 
+const emptyIce = sdp + "a=ice-ufrag:example\r\na=ice-options:trickle\r\n";
+const localIce = emptyIce +
+  "a=candidate:1 1 udp 2113937151 example.local 5000 typ host\r\n";
+
+it("rejects an unroutable exchange before the guest shares a useless reply", async () => {
+  const s = fixture();
+  const code = encodeSignal({ ...decodeSignal(invite), sdp: emptyIce });
+  const work = s.c.answer(code, player);
+  s.peers[0].createAnswer.mockResolvedValue({ type: "answer", sdp: emptyIce });
+  await work;
+  expect(s.c.setup).toBe("idle");
+  expect(s.c.signal).toBe("");
+  expect(s.errors()).toEqual([
+    expect.objectContaining({ message: expect.stringContaining("network address") }),
+  ]);
+  expect(s.peers[0].close).toHaveBeenCalledOnce();
+  expect(vi.getTimerCount()).toBe(0);
+
+  const retry = s.c.answer(code, player);
+  s.peers[1].createAnswer.mockResolvedValue({ type: "answer", sdp: localIce });
+  await retry;
+  expect(s.c.setup).toBe("answer");
+  expect(decodeSignal(s.c.signal).sdp).toBe(localIce);
+});
+
+it("lets the host retry a reply with a route after an older guest sent none", async () => {
+  const s = fixture();
+  const work = s.offer();
+  s.peers[0].setLocalDescription.mockImplementation(async () => {
+    s.peers[0].localDescription = { type: "offer", sdp: emptyIce };
+  });
+  await work;
+  const reply = decodeSignal(s.reply());
+  // A candidate arriving after the invite is unavailable to the guest.
+  s.peers[0].localDescription.sdp = localIce;
+  await expect(s.c.accept(encodeSignal(reply))).rejects.toThrow("network address");
+  expect(s.c.setup).toBe("offer");
+  expect(s.peers[0].setRemoteDescription).not.toHaveBeenCalled();
+  expect(vi.getTimerCount()).toBe(0);
+  await s.c.accept(encodeSignal({ ...reply, sdp: localIce }));
+  expect(s.c.setup).toBe("connecting");
+});
+
+it("accepts an invite with a route even if the guest could not gather one", async () => {
+  const s = fixture();
+  const code = encodeSignal({ ...decodeSignal(invite), sdp: localIce });
+  const work = s.c.answer(code, player);
+  s.peers[0].createAnswer.mockResolvedValue({ type: "answer", sdp: emptyIce });
+  await work;
+  expect(s.c.setup).toBe("answer");
+  expect(decodeSignal(s.c.signal).sdp).toBe(emptyIce);
+});
+
+it("ends a guest's wait when ICE fails without a connection state event", async () => {
+  const s = fixture();
+  await s.answer();
+  const pc = s.peers[0];
+  pc.iceConnectionState = "disconnected";
+  pc.oniceconnectionstatechange?.();
+  expect(s.c.setup).toBe("answer");
+  pc.iceConnectionState = "failed";
+  pc.oniceconnectionstatechange?.();
+  expect(s.c.setup).toBe("idle");
+  expect(s.errors()).toHaveLength(1);
+  expect(pc.close).toHaveBeenCalledOnce();
+  await s.offer();
+  pc.oniceconnectionstatechange?.();
+  expect(s.c.setup).toBe("offer");
+  expect(s.errors()).toHaveLength(1);
+});
+
+it("bounds a guest's wait for a data channel once the browser connects", async () => {
+  const s = fixture();
+  await s.answer();
+  const pc = s.peers[0];
+  pc.connectionState = "connected";
+  pc.onconnectionstatechange();
+  await vi.advanceTimersByTimeAsync(24999);
+  expect(s.errors()).toEqual([]);
+  pc.onconnectionstatechange();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(s.c.setup).toBe("idle");
+  expect(s.errors()[0].message).toContain("channel");
+  expect(pc.close).toHaveBeenCalledOnce();
+});
+
+it("starts a fresh handshake deadline when a late guest channel opens", async () => {
+  const s = fixture();
+  const work = s.answer();
+  const pc = s.peers[0];
+  pc.connectionState = "connected";
+  pc.onconnectionstatechange();
+  await work;
+  await vi.advanceTimersByTimeAsync(24000);
+  s.open();
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(s.c.setup).toBe("connecting");
+  s.welcome();
+  s.document.hidden = true;
+  await vi.advanceTimersByTimeAsync(30000);
+  expect(s.errors()).toEqual([]);
+  expect(s.c.connected).toBe(true);
+});
+
 it("bounds a host's pending remote-description call and ignores its late success", async () => {
   const s = fixture();
   await s.offer();
