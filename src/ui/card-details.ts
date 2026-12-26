@@ -5,7 +5,7 @@ import wizards from "../game/apk-wizard-settings.json" with { type: "json" };
 import { specialAttacks } from "../game/special-attacks";
 import squad from "../game/apk-musketeers-settings.json" with { type: "json" };
 import { healingStats } from "./healing-stats";
-import { barrage, closeAxe, powerShot, sniper } from "../game/evolution-aim";
+import { barrage, closeAxe, hunterNet, hunterVolley, levelPulse, powerShot, rageSpear, relocation, sniper } from "../game/evolution-aim";
 import { evolvedBatHp, evo } from "../game/evolutions";
 import { EVOLUTION_RULES, CARD_EFFECT_RULES, HEALING_RULES, WIND_RULES } from "../game/match-pacing";
 import cardEffects from "../game/apk-card-effects.json" with { type: "json" };
@@ -96,7 +96,7 @@ function attackStats(card: Card, version: number, member?: string): CardStat[] {
     stats.push(stat(member ? member + " windup" : "Attack windup",
       seconds(attackWindup(card.interval, traits)), "timer"));
   }
-  if (traits.projectile) {
+  if (traits.projectile && !(id === "hunter" && version >= CARD_EFFECT_RULES)) {
     stats.push(stat(member ? member + " shot speed" : "Projectile speed",
       speed(traits.projectile.speed), "timer"));
   }
@@ -551,6 +551,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES, evolved = false
     };
   }
   const aim = evolved && version >= CARD_EFFECT_RULES;
+  const pellets = id === "hunter" && version >= CARD_EFFECT_RULES;
   const powered = evolved && id === "archers" && version >= EVOLUTION_RULES;
   const windForm = evolved && version >= WIND_RULES;
   const shield = windForm && id === "wizard" ? evo.shield : cardShieldHitpoints(id, version);
@@ -579,9 +580,14 @@ export function cardDetails(id: CardId, version = CURRENT_RULES, evolved = false
   const healer = id === "battle-healer" && version >= CARD_EFFECT_RULES ? cardEffects.healer : undefined;
   const isSquad = id === "three-musketeers" && version >= SQUAD_RULES;
   const note = [
+    pellets ? "Each pellet stops at the first enemy it hits. The full volley assumes all pellets connect." : "",
+    aim && id === "hunter" ? "The net fires independently at the closest eligible troop. On impact it stuns the target and grounds it if airborne. A full bar means the net can fire when a target is available." : "",
+    aim && id === "elite-barbarians" ? "Each Barbarian has a separate spear timer. A spear needs a distant ground target and leaves a trail of Rage." : "",
+    aim && id === "electro-giant" ? "Each pulse affects nearby enemy troops. A troop can lose a level only once, even if several pulses reach it." : "",
+    aim && id === "goblin-drill" ? "At each health threshold the Drill can move around a nearby enemy Crown Tower. Each mark above it represents a remaining move." : "",
     powered ? "Each Archer checks the distance to the target when drawing the bow. The outer band shows Power Shot range at deployment." : "",
     aim && id === "executioner" ? "Close hits are measured from the throw point on both passes. Only the outgoing axe pushes troops." : "",
-    aim && id === "musketeer" ? "The sniper lane starts beyond normal range. The nearest visible enemy ahead in that lane takes priority. Sniper shots ignore Crown Towers." : "",
+    aim && id === "musketeer" ? "The sniper lane starts beyond normal range. The nearest visible enemy ahead in that lane takes priority. Sniper shots ignore Crown Towers. Each mark above the Musketeer represents one remaining sniper shot." : "",
     aim && id === "cannon" ? "Moving the Cannon forward shifts both rows of shells. Their columns stay fixed. Each shell hits air and ground targets." : "",
     healer ? `Heals nearby friendly troops in ${healer.BuffTime / healer.HitFrequency} pulses on deployment and each attack. Buildings and Battle Healers are unaffected.` : "",
     showEvolution && id === "bats" ? `Each hit starts ${evo.batDuration / evo.batInterval} healing pulses per Bat. Healing can raise each Bat’s maximum hitpoints up to the cap.` : "",
@@ -652,7 +658,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES, evolved = false
       ...(inferno ? beamStages(inferno, evolved, version).map((damage, stage) =>
         stat(`Stage ${stage + 1} damage`, damage, "swords"),
       ) : [stat(
-        id === "electro-wizard" ? "Damage per bolt" : c.count > 1 ? "Damage per troop" : "Damage per hit",
+        pellets ? "Damage per pellet" : id === "electro-wizard" ? "Damage per bolt" : c.count > 1 ? "Damage per troop" : "Damage per hit",
         c.damage,
         "swords",
       )]),
@@ -709,6 +715,40 @@ export function cardDetails(id: CardId, version = CURRENT_RULES, evolved = false
         : []),
       stat("Hit interval", seconds(c.interval), "timer"),
       stat("Range", tiles(powered ? powerShot.range(c.range) : c.range), "scan"),
+      ...(pellets ? [
+        stat("Pellets per volley", hunterVolley.pellets, "crosshair"),
+        stat("Full volley", c.damage * hunterVolley.pellets, "swords"),
+        stat("Pellet range", tiles(hunterVolley.range), "scan"),
+        stat("Pellet speed", speed(hunterVolley.speed), "timer"),
+        stat("Volley duration", seconds(hunterVolley.duration), "timer"),
+      ] : []),
+      ...(aim && id === "hunter" ? [
+        stat("Net range", tiles(hunterNet.range), "scan"),
+        stat("First net", seconds(hunterNet.first), "timer"),
+        stat("Net cooldown", seconds(hunterNet.cooldown), "timer"),
+        stat("Net cast", seconds(hunterNet.cast), "timer"),
+        stat("Net speed", speed(hunterNet.speed), "timer"),
+        stat("Net stun", seconds(hunterNet.duration), "timer"),
+      ] : []),
+      ...(aim && id === "elite-barbarians" ? [
+        stat("Spear damage", rageSpear.damage, "swords"),
+        stat("Spear range", rageSpear.minimum + "–" + tiles(rageSpear.range), "scan"),
+        stat("First spear", seconds(rageSpear.first), "timer"),
+        stat("Spear cooldown", seconds(rageSpear.cooldown), "timer"),
+        stat("Rage radius", tiles(rageSpear.radius), "scan"),
+        stat("Rage duration", seconds(rageSpear.duration), "timer"),
+      ] : []),
+      ...(aim && id === "electro-giant" ? [
+        stat("Pulse radius", tiles(levelPulse.range), "scan"),
+        stat("First pulse", seconds(levelPulse.first), "timer"),
+        stat("Pulse interval", seconds(levelPulse.cooldown), "timer"),
+      ] : []),
+      ...(aim && id === "goblin-drill" ? [
+        stat("Tower proximity", tiles(relocation.range), "scan"),
+        stat("Move at", relocation.thresholds.join("% / ") + "% HP", "heart"),
+        stat("Time hidden", seconds(relocation.duration), "timer"),
+        stat("Goblins per move", relocation.guards.map(group => group.length).join(" / "), "users"),
+      ] : []),
       ...(powered ? [
         stat("Power Shot", powerShot.damage(c.damage), "swords"),
         stat("Power Shot from", tiles(powerShot.threshold), "scan"),
@@ -744,7 +784,7 @@ export function cardDetails(id: CardId, version = CURRENT_RULES, evolved = false
           stat("Recoil", tiles(specialAttacks(version).sparky.recoil), "scan"),
         ] : []),
       ] : []),
-      ...(c.splash && id !== "executioner" && id !== "bowler" ? [
+      ...(c.splash && !pellets && id !== "executioner" && id !== "bowler" ? [
         stat("Damage radius", tiles(c.splash), "scan"),
       ] : []),
       ...(id === "mortar" ? [

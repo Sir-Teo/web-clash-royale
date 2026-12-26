@@ -41,6 +41,8 @@ import {
 } from "./projectiles";
 import type { ProjectileVisual } from "./projectiles";
 import { DeploymentPreview } from "./deployment";
+import { evolutionStatus } from "../ui/evolution-status";
+import { EvolutionMeters } from "./evolution-meter";
 import { EvolutionGuide } from "./evolution-guide";
 import { BlindSpotIndicator } from "./blind-spot";
 import { placementRanges } from "./placement-ranges";
@@ -282,6 +284,7 @@ export class Arena {
   private cursor = new T.Group();
   private rangeRing: T.Mesh;
   private guide = new EvolutionGuide();
+  private evolutionMeters = new EvolutionMeters();
   private blindSpot = new BlindSpotIndicator();
   private block = new T.Group();
   private blockedLanes: T.Mesh[] = [];
@@ -1467,6 +1470,7 @@ export class Arena {
     this.lastTowerLayout = undefined;
     this.showPlacement(null, null);
     this.deployment.clear();
+    this.evolutionMeters.clear();
     for (const v of this.units.values()) {
       this.scene.remove(v.object);
       v.label?.remove();
@@ -2410,6 +2414,7 @@ export class Arena {
         for (const v of this.units.values()) this.visualList.push(v);
       }
     }
+    this.evolutionMeters.finishFrame(this.width);
     if (frame.infernos.length || this.infernoBeams.hasActive)
       this.infernoBeams.update(frame, this.camera, b.rulesVersion, this.drawnPosition);
     this.minerTrails.update(b.projectiles, this.camera, lead);
@@ -3147,6 +3152,20 @@ export class Arena {
     marker.style.transform = `translate(${point.x}px,${point.y}px) translate(-50%,-59%)`;
   }
 
+  private healthHeight(v: Visual, e: Entity) {
+    let height = 1.9;
+    if (e.burrow) height = 0.65 + e.burrow.exposure * 2.05;
+    else if (v.sprite) {
+      const { data, scale } = v.sprite.asset;
+      const offset = this.health.data?.profiles[e.card]?.offsetY ?? 0;
+      const top = (data.anchor[1] - data.bounds[1]) * scale;
+      // Sprites face the camera. A world-Y offset alone is foreshortened
+      // by the camera tilt, so the badge can hide a small troop entirely.
+      const clearance = (top + 6 * this.pixelsToWorld) / this.camRot[5];
+      height = Math.max(clearance, top + 0.35 + offset * scale * 0.5);
+    }
+    return height;
+  }
   private updateUnit(
     v: Visual,
     e: Entity,
@@ -3327,17 +3346,7 @@ export class Arena {
       ) {
         // Hidden health bar with unchanged vitals needs no position or transform update.
       } else {
-        let height = 1.9;
-        if (e.burrow) height = 0.65 + e.burrow.exposure * 2.05;
-        else if (v.sprite) {
-          const { data, scale } = v.sprite.asset;
-          const offset = this.health.data?.profiles[e.card]?.offsetY ?? 0;
-          const top = (data.anchor[1] - data.bounds[1]) * scale;
-          // Sprites face the camera. A world-Y offset alone is foreshortened
-          // by the camera tilt, so the badge can hide a small troop entirely.
-          const clearance = (top + 6 * this.pixelsToWorld) / this.camRot[5];
-          height = Math.max(clearance, top + 0.35 + offset * scale * 0.5);
-        }
+        const height = this.healthHeight(v, e);
         this.healthPosition.set(ox, oy + height + jump, oz);
         this.health.update(
           nh,
@@ -3370,6 +3379,16 @@ export class Arena {
         q.copy(cq);
       v.healthFill.scale.x = e.hp / e.maxHp;
       v.healthFill.position.x = -(1 - e.hp / e.maxHp) * 0.425;
+    }
+    if (e.evolved) {
+      const battle = this.battle!;
+      const status = evolutionStatus(e, battle.time, battle.rulesVersion);
+      if (status) {
+        const native = v.nativeHealth;
+        const height = native?.mesh.visible ? native.lastPosY! : oy + jump + this.healthHeight(v, e);
+        const center = this.screen(ox + 9, oz + 16, height);
+        this.evolutionMeters.update(this.labels, e, status, center, native?.mesh.visible ? 11 : v.health?.visible ? 5 : 0);
+      }
     }
     if (e.kind !== "tower" && !v.sprite && !v.art && !v.building) {
       const targetAngle = target
@@ -3526,6 +3545,7 @@ export class Arena {
     });
     this.blindSpot.dispose();
     this.guide.dispose();
+    this.evolutionMeters.clear();
     this.deployment.clear();
     this.destruction.clear();
     this.crowns.clear();

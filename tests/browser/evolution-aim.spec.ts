@@ -26,7 +26,13 @@ test("evolved placement tracks streamed artwork, directs aim and clears on cance
         .locator("#destruction")
         .getAttribute("data-placement-range"))!,
     ).placement;
-  for (const [card, hint] of forms) {
+  for (const [card, hint] of [
+    ...forms,
+    ["hunter", "Net within 4 tiles"],
+    ["elite-barbarians", "Spears at 3–4.5 tiles"],
+    ["electro-giant", "Level pulse · 6 tiles"],
+    ["goblin-drill", "Moves near towers · 5 tiles"],
+  ] as const) {
     await page.locator("#death-card").selectOption(card);
     await page.locator("#preview-formation").click();
     await expect(page.locator(".placement-feedback")).toContainText(hint);
@@ -34,7 +40,9 @@ test("evolved placement tracks streamed artwork, directs aim and clears on cance
       card,
       guide: true,
       evolved: true,
-      artwork: Array(card === "archers" ? 2 : 1).fill(`evo-${card}-0.webp`),
+      artwork: Array(
+        card === "archers" || card === "elite-barbarians" ? 2 : 1,
+      ).fill(`evo-${card}-0.webp`),
     });
     await page
       .locator("#arena")
@@ -187,7 +195,9 @@ test("cycling the Executioner in practice changes his drag preview on the next d
   await expect(page.locator(".placement-feedback")).toContainText(
     "Close hits within 2.5 tiles",
   );
-  const top = await page.evaluate(() => (window as any).__arena.project(9, 19.5));
+  const top = await page.evaluate(() =>
+    (window as any).__arena.project(9, 19.5),
+  );
   const label = (await page.locator(".placement-feedback").boundingBox())!;
   expect(label.y + label.height).toBeLessThan(top.y);
   expect(label.height).toBeLessThan(45);

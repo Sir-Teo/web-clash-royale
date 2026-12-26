@@ -1,4 +1,4 @@
-import { barrage, closeAxe, powerShot, sniper } from "../game/evolution-aim";
+import { barrage, closeAxe, hunterVolley, powerShot, rageSpear, sniper } from "../game/evolution-aim";
 import { breakfastStages } from "../game/breakfast";
 import { HERO_COMBAT_RULES, WIND_RULES, CARD_EFFECT_RULES, REROLL_RULES, WARP_RULES, CADET_RULES, CUBE_RULES, HURL_RULES, SURGE_RULES, WHIRLWIND_RULES, STORM_RULES, ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
 import { beamStages } from "../game/inferno";
@@ -165,7 +165,7 @@ export function collectionStats(id: CardId, level: number, form: CardForm = ""):
   const rows: Values = [];
   function body(member: CardId, prefix = "") {
     const card = CARD_MAP[member];
-    rows.push([prefix + "Hitpoints", card.hp], [prefix + "Damage", card.damage],
+    rows.push([prefix + "Hitpoints", card.hp], [member === "hunter" ? "Damage per pellet" : prefix + "Damage", card.damage],
       [prefix + "Shield", cardShieldHitpoints(member)]);
   }
   const shot = directShot(id);
@@ -224,10 +224,14 @@ export function collectionStats(id: CardId, level: number, form: CardForm = ""):
     rows.push(["Whirlwind per hit", whirlwind.damage], ["Tower per hit", whirlwind.towerDamage]);
   if (form === "evo" && id === "wizard")
     rows.push(["Shield", evo.shield], ["Shield blast", evo.burst]);
+  if (form === "evo" && id === "elite-barbarians")
+    rows.push(["Spear damage", rageSpear.damage]);
   if (form === "evo" && id === "cannon")
     rows.push(["Barrage per shell", barrage.damage], ["Tower per shell", barrage.towerDamage]);
   const values: Values = rows.filter(([, amount]) => amount > 0)
     .map(([label, amount]) => [label, levelAmount(id, level, amount)]);
+  if (id === "hunter")
+    values.push(["Full volley", levelAmount(id, level, CARD_MAP[id].damage) * hunterVolley.pellets]);
   if (form === "evo" && (id === "archers" || id === "musketeer" || id === "executioner")) {
     const hit = levelAmount(id, level, CARD_MAP[id].damage);
     if (id === "archers") values.push(["Power Shot", powerShot.damage(hit)]);

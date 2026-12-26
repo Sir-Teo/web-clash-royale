@@ -5,6 +5,10 @@ import {
   barrage,
   barrageTargets,
   closeAxe,
+  hunterNet,
+  levelPulse,
+  rageSpear,
+  relocation,
   powerShot,
   sniper,
 } from "../game/evolution-aim";
@@ -18,6 +22,38 @@ export function aimGuide(
   if (!points.length || version < CARD_EFFECT_RULES) return;
   const first = points[0];
   switch (card.id) {
+    case "elite-barbarians":
+      return {
+        kind: "spear",
+        points,
+        inner: rageSpear.minimum,
+        outer: rageSpear.range,
+        label: `Spears at ${rageSpear.minimum}–${rageSpear.range} tiles`,
+      } as const;
+    case "hunter":
+      return {
+        kind: "net",
+        points,
+        inner: 0,
+        outer: hunterNet.range,
+        label: `Net within ${hunterNet.range} tiles`,
+      } as const;
+    case "electro-giant":
+      return {
+        kind: "pulse",
+        points,
+        inner: 0,
+        outer: levelPulse.range,
+        label: `Level pulse · ${levelPulse.range} tiles`,
+      } as const;
+    case "goblin-drill":
+      return {
+        kind: "drill",
+        points,
+        inner: 0,
+        outer: relocation.range,
+        label: `Moves near towers · ${relocation.range} tiles`,
+      } as const;
     case "archers":
       return {
         kind: "band",
@@ -69,6 +105,10 @@ export class EvolutionGuide {
       1,
       64,
     ),
+    0.17,
+  );
+  private spears = this.layer(
+    new T.RingGeometry(rageSpear.minimum / rageSpear.range, 1, 64),
     0.17,
   );
   private edge = this.layer(new T.RingGeometry(0.955, 1, 64), 0.87);
@@ -130,7 +170,14 @@ export class EvolutionGuide {
         : undefined;
     this.object.visible = !!guide;
     if (!guide) return;
-    for (const mesh of [this.fill, this.band, this.edge, this.marks, this.lane])
+    for (const mesh of [
+      this.fill,
+      this.band,
+      this.spears,
+      this.edge,
+      this.marks,
+      this.lane,
+    ])
       mesh.count = 0;
     if (guide.kind === "lane") {
       const { x, start, end, halfWidth } = guide;
@@ -143,8 +190,14 @@ export class EvolutionGuide {
       for (let y = start - 1; y > end + 0.4; y -= 2)
         this.add(this.marks, x, y, 0.12, 0.66);
     } else {
+      const layer =
+        guide.kind === "spear"
+          ? this.spears
+          : guide.inner
+            ? this.band
+            : this.fill;
       for (const { x, y } of guide.points) {
-        this.add(guide.inner ? this.band : this.fill, x, y, guide.outer);
+        this.add(layer, x, y, guide.outer);
         this.add(this.edge, x, y, guide.outer);
         if (guide.inner) this.add(this.edge, x, y, guide.inner);
         if (guide.kind === "barrage") {
@@ -160,6 +213,7 @@ export class EvolutionGuide {
     for (const mesh of [
       this.fill,
       this.band,
+      this.spears,
       this.edge,
       this.marks,
       this.lane,

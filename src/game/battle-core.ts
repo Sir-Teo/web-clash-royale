@@ -3,7 +3,7 @@ import { MasteryTally, type HitSource } from "./mastery";
 import { lessons, validLesson, waveAt } from "./training";
 import { validTowerLevel, powerRatio, levelAmount, deployedAmount, validLevels, type DeckLevels } from "./battle-levels";
 import { heroes, heroStats, isHero, type Hero } from "./heroes";
-import { barrage, barrageTargets, closeAxe, powerShot, sniper } from "./evolution-aim";
+import { barrage, barrageTargets, closeAxe, hunterNet, hunterVolley, levelPulse, powerShot, rageSpear, relocation, sniper } from "./evolution-aim";
 import { evolvedBatHp, firstForms, evo, isEvolution, type Evolution } from "./evolutions";
 import {cook,towers,tickDaggers,isTowerTroop,type TowerTroop} from "./tower-troops";
 import interaction from "./apk-interactions.json" with { type: "json" };
@@ -2802,10 +2802,10 @@ export class Battle {
           if (this.cardEffects) {
             if (id === "mortar") deployed.interval = effects.mortarInterval/1000;
             if (id === "skeleton-barrel") deployed.hp = deployed.maxHp = this.effectAmount(deployed, effects.skeletonBarrel.Hitpoints);
-            const initial = id === "elite-barbarians" ? effects.spearClock.StartCounterAt :
-              id === "hunter" ? effects.net.InitialCooldown :
-              id === "electro-giant" ? effects.pulse.StartCounterAt : undefined;
-            if (initial !== undefined) deployed.formAt = this.time + deploy + initial/1000;
+            const initial = id === "elite-barbarians" ? rageSpear.first :
+              id === "hunter" ? hunterNet.first :
+              id === "electro-giant" ? levelPulse.first : undefined;
+            if (initial !== undefined) deployed.formAt = this.time + deploy + initial;
           }
           if(id==="skeleton-army") {
             if(this.cardEffects && index === 0) {
@@ -5380,14 +5380,14 @@ export class Battle {
         break;
       }
       case "elite-barbarians": {
-        const v=this.entities.find(v=>v.team!==e.team && v.hp>0 && !v.air && dist(e,v)>(this.cardEffects ? 3 : 2) && dist(e,v)<(this.cardEffects ? effects.spear.CustomRange/1000+v.radius : 7));
+        const v=this.entities.find(v=>v.team!==e.team && v.hp>0 && !v.air && dist(e,v)>(this.cardEffects ? rageSpear.minimum : 2) && dist(e,v)<(this.cardEffects ? rageSpear.range+v.radius : 7));
         if(!v) break;
         for(let i=0;i<=3;i++) this.areas.push({id:this.nextId++,team:e.team,
           x:e.x+(v.x-e.x)*i/3,y:e.y+(v.y-e.y)*i/3,card:"rage",
-          radius:this.cardEffects ? effects.spear.Radius/1000 : 1.4,
-          duration:effects.spear.LifeDuration/1000,remaining:effects.spear.LifeDuration/1000,rageAffectsStructures:true});
-        this.hitFrom(e, v,this.cardEffects ? this.effectAmount(e,effects.spearHit.Damage) : Math.floor(e.damage/2));
-        e.formAt=now+effects.spearClock.Interval/1000;
+          radius:this.cardEffects ? rageSpear.radius : 1.4,
+          duration:rageSpear.duration,remaining:rageSpear.duration,rageAffectsStructures:true});
+        this.hitFrom(e, v,this.cardEffects ? this.secondaryAmount(e,rageSpear.damage) : Math.floor(e.damage/2));
+        e.formAt=now+rageSpear.cooldown;
         break;
       }
       case "cannon":
@@ -5424,17 +5424,16 @@ export class Battle {
         break;
       case "hunter": {
         if (!this.cardEffects) break;
-        const net = effects.net;
         const prey = this.entities.filter(v => v.team !== e.team && v.kind === "troop" &&
-          this.validTarget(e,v) && !v.dash && dist(e,v) <= net.Range/1000 + v.radius)
+          this.validTarget(e,v) && !v.dash && dist(e,v) <= hunterNet.range + v.radius)
           .sort((a,b) => dist(e,a)-dist(e,b) || a.id-b.id)[0];
         if (!prey) break;
-        const speed = net.Speed/60, duration = Math.max(STEP,dist(e,prey)/speed);
+        const speed = hunterNet.speed, duration = Math.max(STEP,dist(e,prey)/speed);
         this.projectiles.push({id:this.nextId++,team:e.team,source:e.id,style:"hunter",net:true,
           target:prey.id,x:e.x,y:e.y,tx:prey.x,ty:prey.y,flight:{x:e.x,y:e.y},speed,homing:true,
-          damage:0,stun:net.TotalDuration/1000,splash:0,air:true,duration,remaining:duration,
-          delay:net.TrapCastTime/1000,elapsed:0});
-        e.formAt=now+net.Cooldown/1000;
+          damage:0,stun:hunterNet.duration,splash:0,air:true,duration,remaining:duration,
+          delay:hunterNet.cast,elapsed:0});
+        e.formAt=now+hunterNet.cooldown;
         break;
       }
       case "goblin-cage": {
@@ -5478,16 +5477,16 @@ export class Battle {
       }
       case "goblin-drill": {
         const digs=e.shots??0;
-        if(digs>=2 || e.hp>e.maxHp*(this.cardEffects ? effects.drillEvo.HideHpThresholds[digs]/100 : (2-digs)/3)) break;
-        const crown=this.entities.find(v=>v.hp>0 && v.team!==e.team && v.kind==="tower" && dist(v,e)<5);
+        if(digs>=relocation.thresholds.length || e.hp>e.maxHp*(this.cardEffects ? relocation.thresholds[digs]/100 : (2-digs)/3)) break;
+        const crown=this.entities.find(v=>v.hp>0 && v.team!==e.team && v.kind==="tower" && dist(v,e)<relocation.range);
         if(crown) {
           if (this.cardEffects) {
-            for (const spawn of digs ? effects.drillGuards.slice(2) : effects.drillGuards.slice(0,2))
+            for (const spawn of relocation.guards[digs])
               this.spawnChild(e,"goblins",clamp(e.x+spawn.RelativeX/2,0.6,17.4),e.y,true,spawn.DeployTime/1000);
           } else this.spawnChild(e,"goblins",e.x,e.y,true,0.2);
           e.x=clamp(crown.x+(digs?2.5:-2.5),0.6,17.4);
           e.y=crown.y;
-          e.deploy=this.cardEffects ? effects.drillEvo.HideTime/1000 : 0.6;
+          e.deploy=this.cardEffects ? relocation.duration : 0.6;
           e.shots=digs+1;
           this.stepPositionsDirty=true;
         }
@@ -5495,7 +5494,7 @@ export class Battle {
       }
       case "electro-giant":
         for(const v of this.entities) if(v.team!==e.team && v.kind==="troop" && v.hp>0 &&
-          dist(e,v)<=(this.cardEffects ? effects.pulse.MaxRadius/1000 : 5) && !v.deleveled) {
+          dist(e,v)<=(this.cardEffects ? levelPulse.range : 5) && !v.deleveled) {
           v.deleveled=true;
           v.damage=Math.floor(v.damage/1.1);
           v.maxHp=Math.max(1,Math.floor(v.maxHp/1.1));
@@ -5506,7 +5505,7 @@ export class Battle {
             if (v.battleLevel) v.battleLevel=Math.max(1,v.battleLevel-1);
           } else this.shock(v);
         }
-        e.formAt=now+(this.cardEffects ? effects.pulse.Interval/1000 : 3);
+        e.formAt=now+(this.cardEffects ? levelPulse.cooldown : 3);
         break;
     }
   }
@@ -6485,9 +6484,9 @@ export class Battle {
     style: "hunter" | "firecracker", parent?: Projectile) {
     const hunter = style === "hunter";
     const profile = hunter ? effects.trap : effects.fragments;
-    const count = hunter ? effects.trap.MultipleProjectiles : effects.fragments.SpawnCount;
-    const speed = (hunter ? effects.pellet : effects.fragments).Speed/60;
-    const range = profile.ProjectileRange/1000, duration = range/speed;
+    const count = hunter ? hunterVolley.pellets : effects.fragments.SpawnCount;
+    const speed = hunter ? hunterVolley.speed : effects.fragments.Speed/60;
+    const range = hunter ? hunterVolley.range : profile.ProjectileRange/1000, duration = range/speed;
     const facing = Math.atan2(aim.y-origin.y,aim.x-origin.x);
     for (let i=0;i<count;i++) {
       // Keep the fan symmetric and stagger pellets without consuming the match RNG.

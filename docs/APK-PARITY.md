@@ -2,7 +2,11 @@
 
 ## Current status · rules 136
 
-Placement previews use the equipped Hero or charged Evolution artwork as it loads, including the shielded Wizard, the Skeleton General and evolved buildings. Four gold guides share their [measurements](../src/game/evolution-aim.ts) with combat and the card windows. The [Evolution table](../src/game/apk-evolutions.json) sets the Archer range, Power Shot threshold and damage multiplier. The [effect table](../src/game/apk-card-effects.json) sets the Musketeer’s lane, ammunition and projectile speed, the Executioner’s close hits and the Cannon’s shell pattern, delays and damage.
+The browser tracks remaining sniper shots and Drill moves, plus the net, spear and level pulse clocks, using the deployed unit’s [combat state](../src/ui/evolution-status.ts). Meter positions, colors and grouping are local choices. The browser waits for an eligible target after the net and spear clocks expire. The three-tile inner spear limit and five-tile Drill tower check retain the existing browser interpretation. These details still need a device comparison.
+
+Hunter’s card window now reports the ten pellet flights separately from his net. The [effect table](../src/game/apk-card-effects.json) supplies pellet count, range, possible delay and speed. Combat spaces the pellets evenly over 200 ms. Full volley damage sums individually leveled pellets. The spear damage comparison uses the same rounding as the deployed Barbarian.
+
+Placement previews use the equipped Hero or charged Evolution artwork as it loads, including the shielded Wizard, the Skeleton General and evolved buildings. Eight gold guides share their [measurements](../src/game/evolution-aim.ts) with combat and the card windows. The [Evolution table](../src/game/apk-evolutions.json) sets the Archer range, Power Shot threshold and damage multiplier. The [effect table](../src/game/apk-card-effects.json) sets the Musketeer’s lane, ammunition and projectile speed, the Executioner’s close hits and the Cannon’s shell pattern, delays and damage.
 
 The gold overlays and wording are browser presentation choices. They show the formation at placement. Moving units and target radii can change which attacks connect. The Musketeer still uses the local 1.8× damage multiplier and 1.1-second interval. These choices need a device comparison. This change preserves combat rules and peer protocol.
 

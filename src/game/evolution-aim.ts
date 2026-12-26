@@ -49,3 +49,43 @@ export function barrageTargets(y: number, team: Team) {
     delay: shell.delay,
   }));
 }
+
+const { net, spear, spearClock, pulse, drillEvo, trap } = effects;
+export const hunterNet = {
+  range: net.Range / 1000,
+  first: net.InitialCooldown / 1000,
+  cooldown: net.Cooldown / 1000,
+  cast: net.TrapCastTime / 1000,
+  duration: net.TotalDuration / 1000,
+  speed: net.Speed / 60,
+};
+
+export const hunterVolley = {
+  pellets: trap.MultipleProjectiles,
+  range: trap.ProjectileRange / 1000,
+  speed: effects.pellet.Speed / 60,
+  duration: trap.RandomDelay / 1000,
+};
+
+export const rageSpear = {
+  minimum: 3,
+  range: spear.CustomRange / 1000,
+  damage: Math.floor((effects.spearHit.Damage * 256) / 100),
+  first: spearClock.StartCounterAt / 1000,
+  cooldown: spearClock.Interval / 1000,
+  radius: spear.Radius / 1000,
+  duration: spear.LifeDuration / 1000,
+};
+
+export const levelPulse = {
+  range: pulse.MaxRadius / 1000,
+  first: pulse.StartCounterAt / 1000,
+  cooldown: pulse.Interval / 1000,
+};
+
+export const relocation = {
+  range: 5,
+  thresholds: drillEvo.HideHpThresholds,
+  duration: drillEvo.HideTime / 1000,
+  guards: [effects.drillGuards.slice(0, 2), effects.drillGuards.slice(2)],
+};
