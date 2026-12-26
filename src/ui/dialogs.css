@@ -1224,12 +1224,103 @@ button[data-payment="gems"]::before { background-image: url("/assets/ui/lobby/ge
     flex-wrap: wrap;
     gap: 5px;
   }
-  .chest-cards:has(li:nth-child(4)) li { flex-basis: calc((100% - 10px) / 3); }
-  .chest-cards:has(li:nth-child(4):last-child) li { flex-basis: calc((100% - 5px) / 2); }
-  .chest-cards:has(li:nth-child(4)) small { font-size: 10px; }
+  .chest-reward .chest-cards:has(li:nth-child(4)) li { flex-basis: calc((100% - 10px) / 3); }
+  .chest-reward .chest-cards:has(li:nth-child(4):last-child) li { flex-basis: calc((100% - 5px) / 2); }
+  .chest-reward .chest-cards:has(li:nth-child(4)) small { font-size: 10px; }
 }
 @media (max-width: 399px) and (min-height: 540px) and (max-height: 659px) {
   .chest-reward:has(.chest-cards li:nth-child(4)) { gap: 6px; }
   .chest-reward:has(.chest-cards li:nth-child(4)) .reward-chest { height: 65px; }
-  .chest-cards:has(li:nth-child(4)) img { height: 42px; }
+  .chest-reward .chest-cards:has(li:nth-child(4)) img { height: 42px; }
+}
+
+/* Temporary reward receipts share the victory chest's inspectable stacks. */
+.road-receipt .review-rewards {
+  width: 100%;
+  margin-top: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #186451;
+  border: 1px solid #6cdeaf;
+  border-radius: 8px;
+  color: white;
+  font-size: 13px;
+  padding: 6px;
+}
+.road-receipt .review-rewards svg { width: 16px; height: 16px; }
+.road-receipt .review-rewards:is(:hover, :focus-visible) { background: #287c67; }
+#modal-root .modal[data-view="chest-receipt"] {
+  padding-bottom: 0;
+  scroll-padding-bottom: 72px;
+}
+.chest-receipt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  text-align: center;
+  padding-bottom: 16px;
+}
+.chest-receipt .reward-chest { height: clamp(68px, 16dvh, 136px); }
+.chest-receipt h3 { font: 18px/1.3 var(--display); margin: 0; }
+.chest-receipt .chest-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  gap: 6px;
+}
+.chest-receipt .chest-cards li { flex: 0 1 calc((100% - 13px) / 3); max-width: 100px; }
+.chest-receipt .chest-cards button { padding: 6px 3px; }
+.chest-receipt .chest-cards small { font-size: 11px; }
+.chest-gold, .lucky-history {
+  background: #102d50;
+  border: 1px solid #446591;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.chest-gold { display: grid; padding: 7px; gap: 4px; color: #cde5ff; }
+.chest-gold strong { display: flex; align-items: center; justify-content: center; gap: 7px; color: #ffdd67; font-size: 16px; }
+.chest-gold .lobby-icon { width: 24px; height: 24px; }
+.lucky-history summary { min-height: 44px; padding: 12px 6px; cursor: pointer; }
+.lucky-final, .lucky-history summary { color: #ffe18c; font-size: 13px; }
+.lucky-history ol { list-style: none; padding: 0 12px 6px; margin: 0; }
+.lucky-history li {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 6px 0;
+  border-top: 1px solid #ffffff21;
+  color: #c6def7;
+}
+.lucky-history .raised b { color: #95ffa4; }
+#receipt-done {
+  position: sticky;
+  bottom: 0;
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 12px;
+  box-shadow: 0 4px #b66418, 0 12px #1b3660, 0 -5px #1b3660;
+}
+@media (max-width: 464px) {
+  .chest-receipt .chest-cards:has(li:nth-child(4):last-child) li { flex-basis: calc((100% - 7px) / 2); max-width: 136px; }
+}
+@media (min-width: 465px) {
+  .chest-receipt .chest-cards:has(li:nth-child(5):last-child) li { flex-basis: calc((100% - 25px) / 5); }
+  .chest-receipt .chest-cards:has(li:nth-child(7)) li { flex-basis: calc((100% - 19px) / 4); }
+}
+@media (max-height: 660px) {
+  .chest-receipt:has(.chest-cards li:nth-child(4)) { gap: 6px; padding-bottom: 10px; }
+  .chest-receipt:has(.chest-cards li:nth-child(4)) .reward-chest { height: 64px; }
+  .chest-receipt .chest-cards:has(li:nth-child(4)) img { height: 40px; }
+}
+@media (max-height: 460px) and (min-width: 485px) {
+  .chest-receipt { grid-template-columns: 96px minmax(0, 1fr); gap: 6px; }
+  .chest-receipt .reward-art { grid-row: 1 / span 2; }
+  .chest-receipt h3 { font-size: 15px; }
+  .chest-receipt .chest-cards, .chest-receipt .lucky-history + .chest-gold { grid-column: 1 / -1; }
+  .chest-receipt .chest-cards li { flex-basis: 78px; }
 }

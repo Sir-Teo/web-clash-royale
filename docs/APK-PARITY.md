@@ -8,6 +8,12 @@ Evolved Valkyrie’s five-tile whirlwind follows her swing and scales both troop
 
 The card window shows the hit schedule and potential damage at the selected level. Wizard’s Evolution shows shield and blast values separately from his Hero ability. [Combat tests](../tests/wind-effects.test.ts) exercise these values and replay seeking. Rules 133 and earlier preserve single-impact fire and fixed whirlwind damage. Friendly matches require protocol 79.
 
+### Chest receipts
+
+**View rewards** opens an itemized receipt after a Training Camp chest, a free chest in Daily Deals, any of the 61 Trophy Road chests and boxes, or any of the 47 collection boxes. The receipt shows gold sent to the wallet and bank, grouped drops, and the source of each Crystal conversion. Selecting a stack opens its details. Multi-spin Lucky Chests show the starting tier and the outcome of each existing roll. A roll tier describes the reward pool and can differ from a card’s rarity.
+
+The browser reuses the checked-in [chest art and titles](../src/game/apk-road-art.json), [training rewards](../src/game/apk-training.json) and [collection tables](../src/game/apk-collection.json). The receipt layout and spin history are local controls. The existing browser reward draws, chest timers, save format and combat rules are unchanged. Matching device animation timing and server payouts remains open.
+
 ### Ranked mastery
 
 The [task instructions](../src/game/apk-mastery-text.json) for Efficient Attacker require landed attacks from a single deployment. Dart Goblin, Flying Machine, Princess and Firecracker now earn credit on the first damaging hit of a shot. The browser counts a shield hit, treats splash and fragments from one attack as a single success, and keeps the deployment identity after the shooter dies. These counting choices need device verification. Copied attacks, Elixir Collector production and Rage effects no longer advance the original card’s corresponding tasks.

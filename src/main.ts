@@ -12,8 +12,8 @@ import {evo, evolutions, isEvolution, type Evolution} from "./game/evolutions";
 import {towers, type TowerTroop} from "./game/tower-troops";
 import { masteryProgress } from "./game/mastery";
 import { battleMastery } from "./ui/battle-mastery";
-import {upgradeAvailable, towerChances, victoryCardInfo, type Inventory,type CosmeticSlot,type ChestStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopDay,shopOffers,collectionTrack,collectionScore,maxLevelBonus,emptyInventory,cardCrystals,milestoneLabel,roadChest,milestones,upgradeInfo} from "./game/collection";
-import {updateInventory,type InventoryAction} from "./game/profile";
+import {upgradeAvailable, towerChances, victoryCardInfo, type Inventory,type CosmeticSlot,type RewardStack,lessonRequirement,cosmetic,upgradeQuote,towerUpgradeInfo,shopDay,shopOffers,collectionTrack,collectionScore,maxLevelBonus,emptyInventory,cardCrystals,milestoneLabel,roadChest,milestones,upgradeInfo} from "./game/collection";
+import { settleInventory, type InventoryAction, type ChestReceipt } from "./game/profile";
 import {
   arenaAt,
   arenas,
@@ -1024,12 +1024,16 @@ const milestone = $(".next-arena");
 const wallet = $("#open-road");
 wallet.onclick = () => showRoad();
 
-function applyInventoryAction(action: InventoryAction) {
-  const receipt = updateInventory(profile, action);
+function inventoryResult(action: InventoryAction) {
+  const receipt = settleInventory(profile, action);
   applyProfilePreferences();
   refreshProfile();
   if (receipt) audio.play("gold_chest_open_01");
   return receipt;
+}
+
+function applyInventoryAction(action: InventoryAction) {
+  return inventoryResult(action)?.message ?? null;
 }
 
 function purchaseError() {
@@ -1049,7 +1053,7 @@ function collectionRewardReady() {
   return !!prize && collectionScore(bag) >= prize.at;
 }
 
-function showLessons(receipt = "", backToPractice?: () => void) {
+function showLessons(receipt = "", backToPractice?: () => void, chest?: ChestReceipt) {
   const chests = profile.inventory?.lessonChests ?? [];
   const requirement = lessonRequirement(profile.inventory);
   const previous = profile.name;
@@ -1123,8 +1127,12 @@ function showLessons(receipt = "", backToPractice?: () => void) {
       if (seconds > 0) setTimeout(update, nextChestTick(chests[id-1], seconds, false));
     };
     update();
-    button.onclick = () => showLessons(spend({type:"lessonChest",id}), backToPractice);
+    button.onclick = () => {
+      const result = inventoryResult({ type: "lessonChest", id });
+      showLessons(result?.message ?? purchaseError(), backToPractice, result?.chest);
+    };
   }
+  if (chest) attachRewardReview($(".lesson .road-receipt"), chest);
   if (chests.length) {
     const lesson = document.querySelectorAll<HTMLElement>(".lesson")[current];
     const step = lesson.querySelector<HTMLElement>(".lesson-step");
@@ -1206,7 +1214,7 @@ function showEmotePreview(button: HTMLElement, reward: RoadReward) {
 // from the current profile and keep only the navigation state across visits.
 let roadReturn: { arena: number; control: string; scroll: number } | null = null;
 
-function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, claimedAt?: number) {
+function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, claimedAt?: number, chest?: ChestReceipt) {
   if (screen !== "lobby") return;
   const returning = roadReturn;
   roadReturn = null;
@@ -1336,7 +1344,8 @@ function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, cla
           if (state === "ready")
             return `<button class="primary-button" data-claim="${at}" data-choice="${esc(key)}" aria-describedby="reward-${at}">${label}</button>`;
           if (done && message && keys.length === 1) {
-            const extra = message === milestoneLabel(reward, key) ? "" : `<small>${esc(message)}</small>`;
+            const summary = chest && chest.stacks.length > 1 ? chestSummary(chest) : message;
+            const extra = summary === milestoneLabel(reward, key) ? "" : `<small>${esc(summary)}</small>`;
             return `<p tabindex="-1" class="road-receipt road-award" role="status">${label}${extra}</p>`;
           }
           return `<span>${label}</span>`;
@@ -1353,6 +1362,8 @@ function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, cla
       <div><h3>${esc(target.name)}</h3><strong>${fmt(target.floor)} – ${fmt(target.upper)} trophies</strong>
       <small>${peak < target.floor ? fmt(target.floor - profile.trophies) + " more to unlock" : number === arena.number ? "Current arena" : "Unlocked"} · ${ready.get(number) ?? 0} ready</small></div>
       </div><ol>${rows.join("")}</ol>`;
+    const award = track.querySelector<HTMLElement>(".road-award");
+    if (chest && award) attachRewardReview(award, chest);
     for (const button of track.querySelectorAll<HTMLButtonElement>("[data-road-emote]")) {
       button.onclick = () => showEmotePreview(button, previews.get(Number(button.dataset.previewAt))!);
     }
@@ -1384,7 +1395,8 @@ function showRoad(receipt = "", selected = arenaAt(profile.trophies).number, cla
     for (const button of track.querySelectorAll<HTMLButtonElement>("[data-claim]")) {
       button.onclick = () => {
         const at = Number(button.dataset.claim);
-        showRoad(spend({ type: "claim", at, choice: button.dataset.choice! }), number, at);
+        const result = inventoryResult({ type: "claim", at, choice: button.dataset.choice! });
+        showRoad(result?.message ?? purchaseError(), number, at, result?.chest);
       };
     }
   };
@@ -1695,7 +1707,7 @@ function shopCopyMeter(progress: ReturnType<typeof rewardCardProgress>) {
     style="--owned:${Math.min(100, 100 * owned / required)}%">${text}</span>`;
 }
 
-function showShop(opener = wallet, receipt = "", purchasedSlot?: number) {
+function showShop(opener = wallet, receipt = "", purchasedSlot?: number, chest?: ChestReceipt) {
   const day = shopDay();
   const offers = shopOffers(profile, day);
   const gold = profile.gold;
@@ -1752,6 +1764,7 @@ function showShop(opener = wallet, receipt = "", purchasedSlot?: number) {
   const panel = $(".modal");
   if (receipt) {
     const status = $(".shop-details .road-receipt");
+    if (chest) attachRewardReview(status, chest, update);
     status.focus({ preventScroll: true });
     (status.closest(".settled") ?? status).scrollIntoView({ block: "nearest" });
   }
@@ -1836,7 +1849,7 @@ function showShop(opener = wallet, receipt = "", purchasedSlot?: number) {
         return;
       }
       const quotedBalance = o.gold ? gold : o.gems ? gems : undefined;
-      const result = applyInventoryAction({ type: "shop", token: o.token, quotedBalance });
+      const result = inventoryResult({ type: "shop", token: o.token, quotedBalance });
       if (!result) {
         showShop(opener, purchaseError());
         return;
@@ -1847,15 +1860,83 @@ function showShop(opener = wallet, receipt = "", purchasedSlot?: number) {
         : o.kind === "gems" ? `${fmt(profile.inventory!.gems)} gems in wallet` : "";
       const payout = o.banked ? `${fmt(o.count - o.banked)} to wallet · ${fmt(o.banked)} banked`
         : o.crystals ? `${fmt(o.crystals)} Crystals received`
-        : o.kind === "chest" ? result : "";
-      showShop(opener, [payout, balance].filter(Boolean).join(" · ") || result, o.slot);
+        : o.kind === "chest" ? result.message : "";
+      showShop(opener, [payout, balance].filter(Boolean).join(" · ") || result.message, o.slot, result.chest);
     };
   }
   update();
 }
 
 const wildArt = (rarity: string) => `${import.meta.env.BASE_URL}assets/ui/cards/wild-${rarity.toLowerCase()}.png`;
-function rewardPortrait(s: ChestStack) {
+function chestSummary({ stacks, gold, banked }: ChestReceipt) {
+  const cards = stacks.reduce((n, s) => n + (s.kind === "card" || s.kind === "wild" ? s.count : 0), 0);
+  const crystals = stacks.find(s => s.kind === "crystals")?.count;
+  return [
+    gold + banked > 0 && fmt(gold + banked) + " gold",
+    cards && fmt(cards) + (cards === 1 ? " card" : " cards"),
+    crystals && fmt(crystals) + " Crystals",
+  ].filter(Boolean).join(" · ");
+}
+
+function attachRewardReview(status: HTMLElement, chest: ChestReceipt, resume?: () => void) {
+  const button = document.createElement("button");
+  button.className = "review-rewards";
+  button.type = "button";
+  button.setAttribute("aria-haspopup", "dialog");
+  button.innerHTML = `View rewards ${icon("arrow-right")}`;
+  button.onclick = () => {
+    const restore = returnToModal(button);
+    showChestReceipt(chest, () => {
+      restore();
+      resume?.();
+    });
+  };
+  status.append(button);
+}
+
+function luckyHistory(tiers: string[]) {
+  const final = tiers.at(-1)!;
+  if (final === "EVO_Shard_5Star") return "";
+  if (tiers.length === 2) return `<strong class="lucky-final">Tier · ${esc(final)}</strong>`;
+  return `<details class="lucky-history">
+    <summary>Tier · ${esc(final)} · ${tiers.length - 1} spins</summary>
+    <ol>${tiers.map((tier, i) => `<li ${i && tiers[i-1] !== tier ? 'class="raised"' : ""}>
+      <span>${i ? "Spin " + i : "Start"}</span>
+      <b>${i && tiers[i-1] !== tier ? "↑ " : ""}${esc(tier)}</b>
+    </li>`).join("")}</ol>
+  </details>`;
+}
+
+function showChestReceipt(chest: ChestReceipt, back: () => void) {
+  const { key, stacks, gold, banked, tiers } = chest;
+  const type = key === "wooden" || key === "silver" ? key : undefined;
+  const art = roadChest(key);
+  const title = type ? chestTitle(type) : art?.title ?? "Chest";
+  const image = art ? `road-${art.art}.webp` : chestArt(type ?? "wooden") + ".png";
+  const total = gold + banked;
+  modal("Rewards", `<section class="chest-receipt">
+    <div class="reward-art"><img class="reward-chest" src="${import.meta.env.BASE_URL}assets/chests/${image}" alt=""></div>
+    <h3>${esc(title)}</h3>
+    ${tiers ? luckyHistory(tiers) : ""}
+    ${total ? `<div class="chest-gold">
+      <strong>${lobbyIcon("gold")}+${fmt(total)} gold</strong>
+      <span>${banked ? fmt(gold) + " to wallet · " + fmt(banked) + " banked" : "Added to wallet"}</span>
+    </div>` : ""}
+    ${stacks.length ? `<ul class="chest-cards" aria-label="Rewards received">${stacks.map(chestStackHTML).join("")}</ul>` : ""}
+  </section>
+  <button class="primary-button" data-dismiss-back id="receipt-done">Done ${icon("check")}</button>`, "chest-receipt");
+  bindChestStacks(stacks);
+  if (type) void playChestOpening(type, $<HTMLImageElement>(".reward-chest"), reduceArenaMotion);
+  $("#receipt-done").onclick = back;
+}
+
+function bindChestStacks(stacks: RewardStack[]) {
+  document.querySelectorAll<HTMLButtonElement>(".chest-cards li button").forEach((button, i) => {
+    button.onclick = () => inspectChestStack(stacks[i], button);
+  });
+}
+
+function rewardPortrait(s: RewardStack) {
   if (s.kind === "crystals") return crystalArt;
   if (s.kind === "wild") return wildArt(s.id);
   if (s.kind === "tower") return towerPortrait(s.id);
@@ -1864,7 +1945,7 @@ function rewardPortrait(s: ChestStack) {
 function towerPortrait(id: TowerTroop) {
   return `${import.meta.env.BASE_URL}assets/ui/cards/portrait-tower-${id}.webp`;
 }
-function chestStackHTML(s: ChestStack) {
+function chestStackHTML(s: RewardStack) {
   const wide = s.name.split(" ").some(word => word.length >= 9);
   return `<li data-reward-kind="${s.kind}" data-reward-id="${s.id}"${wide ? ' class="wide-label"' : ""}>
     <button aria-haspopup="dialog" aria-label="Inspect ${esc(s.name)}, ×${fmt(s.count)}">
@@ -1890,7 +1971,7 @@ function towerRewardStats(id: TowerTroop) {
     </div><p>${esc(tower.description)}</p>`;
 }
 
-function inspectChestStack(stack: ChestStack, button: HTMLButtonElement) {
+function inspectChestStack(stack: RewardStack, button: HTMLButtonElement) {
   const back = returnToModal(button);
   const bag = profile.inventory ?? emptyInventory();
   const received = (total: number) => `<div class="received-balance">
@@ -1899,6 +1980,20 @@ function inspectChestStack(stack: ChestStack, button: HTMLButtonElement) {
   const copies = (level: number, owned: number, required: number) =>
     `<div class="received-copies">Collection Lv. ${level} · ${fmt(owned)} / ${fmt(required)} copies
        <progress aria-label="Copies for Level ${level + 1}" value="${Math.min(owned, required)}" max="${required}"></progress></div>`;
+  if (stack.kind === "shards") {
+    const total = bag.shards[stack.id] ?? 0;
+    const enabled = isEvolution(stack.id);
+    showCard(stack.id, back, "Back to rewards", {
+      level: rankedLevel(stack.id),
+      form: enabled ? "evo" : "",
+      afterRender: () => {
+        $("#card-back").setAttribute("data-dismiss-back", "");
+        $(".card-detail").insertAdjacentHTML("afterend", `<section class="received-card" aria-label="Evolution shards">
+          ${received(total)}<p>${enabled ? "Evolution available · " + fmt(total) + " shards" : "Shards saved. This Evolution is unavailable."}</p></section>`);
+      },
+    });
+    return;
+  }
   if (stack.kind === "card") {
     const { level, owned, required } = upgradeInfo(bag, stack.id);
     const total = bag.copies[stack.id] ?? 0;
@@ -2573,10 +2668,11 @@ function showInventory(receipt = "", query = "", opener = wallet, scope: Upgrade
     else if (button?.dataset.cosmetic) changeStyle(button.dataset.cosmetic, button.getAttribute("aria-pressed") !== "true");
   };
   if (prize) $("#claim-collection").onclick = () => {
-    const message = spend({ type: "collection", at: prize.at });
-    redraw(message);
+    const result = inventoryResult({ type: "collection", at: prize.at });
+    redraw(result?.message ?? purchaseError());
     const receipt = $(".road-receipt");
     $(".collection-prize strong").after(receipt);
+    if (result?.chest) attachRewardReview(receipt, result.chest);
     receipt.tabIndex = -1;
     receipt.focus({ preventScroll: true });
     receipt.scrollIntoView({ block: "center" });
@@ -3071,10 +3167,7 @@ function claimChest(index: number, quote?: ChestQuote) {
     false,
     returnTarget,
   );
-  document.querySelectorAll(".chest-cards li").forEach((tile, i) => {
-    const button = tile.querySelector("button")!;
-    button.onclick = () => inspectChestStack(reward.stacks[i], button);
-  });
+  bindChestStacks(reward.stacks);
   void playChestOpening(reward.type, $<HTMLImageElement>(".reward-chest"), reduceArenaMotion);
   $("#claim-done").onclick = closeModal;
 }

@@ -124,6 +124,15 @@ test("second win requests a name before the next claim on a short screen", async
   await expect(third).toBeEnabled();
   await expect(third).toBeInViewport({ratio:1});
   await expect(page.locator(".lesson [role=status]")).toContainText("24 gold");
+  const review = page.getByRole("button", {name: "View rewards"});
+  await review.click();
+  const drops = page.locator(".chest-receipt .chest-cards button");
+  await expect(drops).toHaveCount(4);
+  const rows = await drops.evaluateAll(buttons =>
+    new Set(buttons.map(b => b.getBoundingClientRect().top)).size);
+  expect(rows).toBe(2);
+  await page.locator("#receipt-done").click();
+  await expect(review).toBeFocused();
   await expect(page.locator("#open-road")).not.toHaveAttribute(
     "aria-label",
     /chest ready/,

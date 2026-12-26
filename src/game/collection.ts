@@ -350,7 +350,7 @@ export function finishLesson(p: Profile, id: number) {
   return id;
 }
 
-export function openLessonChest(p: Profile, id: number) {
+export function openLessonChest(p: Profile, id: number, capture?: CaptureChest) {
   const chests = p.inventory?.lessonChests;
   if (!validLesson(id) || !chests) return null;
   if (id === chests.length && lessonRequirement(p.inventory) === "EnterName") return null;
@@ -373,12 +373,13 @@ export function openLessonChest(p: Profile, id: number) {
   }
   chests[id-1] = 0;
   rewardGold(p, gold);
-  const items: Counts = {};
-  for (const card of cards) {
-    const stack = grantCard(inventory(p),card,1);
-    increment(items, stack.name, stack.count);
+  const stacks: ChestStack[] = [];
+  for (const id of new Set(cards)) {
+    const count = cards.filter(card => card === id).length;
+    appendReward(stacks, grantCard(inventory(p), id, count));
   }
-  return [gold+" gold", ...Object.entries(items).map(([name,n])=>n+" × "+name)].join(" · ");
+  capture?.({ key: reward.seconds === 1 ? "wooden" : "silver", stacks });
+  return [gold + " gold", ...stacks.map(stackLabel)].join(" · ");
 }
 
 function randomCard(
@@ -397,6 +398,27 @@ type CrystalSource = { copies: number; crystals: number } & (
 export type ChestStack = { count: number; name: string } & (
   { kind: "crystals"; id: "crystals"; sources: CrystalSource[] } | { kind: "card"; id: CardId } | { kind: "wild"; id: Rarity } | { kind: "tower"; id: TowerTroop }
 );
+export type RewardStack = ChestStack | { kind: "shards"; id: CardId; count: number; name: string };
+// A transient record of the actual draws. Only the inventory changes are saved.
+export interface ChestLoot {
+  key: string;
+  stacks: RewardStack[];
+  tiers?: string[];
+}
+type CaptureChest = (loot: ChestLoot) => void;
+
+function appendReward(stacks: ChestStack[], stack: ChestStack) {
+  if (stack.kind === "crystals") {
+    const currency = stacks.find(s => s.kind === "crystals");
+    if (currency) {
+      currency.count += stack.count;
+      currency.sources.push(...stack.sources);
+      return;
+    }
+  }
+  stacks.push(stack);
+}
+
 function conversion(rarity: Rarity, upgrades: number, copies: number) {
   return upgrades >= data.upgrades[rarity].steps.length ? data.crystals[rarity] * copies : 0;
 }
@@ -517,16 +539,7 @@ function chestContents(
     }
     const pool = pools.get(rarity)!;
     const [card] = pool.splice(roll(pool.length),1);
-    const stack = grantCard(bag,card.id,copies);
-    if (stack.kind === "crystals") {
-      const currency = rewards.find(s => s.kind === "crystals");
-      if (currency) {
-        currency.count += stack.count;
-        currency.sources.push(...stack.sources);
-        continue;
-      }
-    }
-    rewards.push(stack);
+    appendReward(rewards, grantCard(bag, card.id, copies));
   }
   stacksOut?.push(...rewards);
   return [...Object.entries(items).map(([name, n]) => n + " × " + name), ...rewards.map(stackLabel)];
@@ -580,18 +593,24 @@ export function victoryCards(p: Profile, chest: Chest, stacksOut?: ChestStack[])
   );
 }
 
-function lucky(p: Profile, r: Pick<Milestone, "key" | "at">, arena: number) {
+function lucky(p: Profile, r: Pick<Milestone, "key" | "at">, arena: number, capture?: CaptureChest) {
   const bag = inventory(p),
     box = data.rolls[r.key as keyof typeof data.rolls],
     roll = roller(Math.imul(r.at, 2654435761));
   let i = 0;
-  for (let spin = 0; spin < box.spins; spin++)
+  const tiers = [box.tiers[i]];
+  for (let spin = 0; spin < box.spins; spin++) {
     if (roll(100) < box.chances[i]) i++;
+    tiers.push(box.tiers[i]);
+  }
+  const record = (stacks: RewardStack[]) => capture?.({ key: r.key, stacks, tiers });
   const tier = box.tiers[i];
   if (tier === "EVO_Shard_5Star") {
-    const id = data.shardPool[roll(data.shardPool.length)];
+    const id = data.shardPool[roll(data.shardPool.length)] as CardId;
     increment(bag.shards, id, 6);
-    return "6 × " + CARD_MAP[id as CardId].name + " shards";
+    const name = CARD_MAP[id].name + " shards";
+    record([{ kind: "shards", id, name, count: 6 }]);
+    return "6 × " + name;
   }
   const choices: Record<string, Counts> = data.amounts[tier as Rarity];
   while (!choices[arena] && arena > 0) arena--;
@@ -602,15 +621,19 @@ function lucky(p: Profile, r: Pick<Milestone, "key" | "at">, arena: number) {
   const [kind, n] = options[roll(options.length)];
   if (kind === "Gold") {
     rewardGold(p, n);
+    record([]);
     return n + " gold";
   }
   if (kind.startsWith("Wildcard")) {
-    const rarity = kind.slice(8);
+    const rarity = kind.slice(8) as Rarity;
     increment(bag.wild, rarity, n);
+    record([{ kind: "wild", id: rarity, name: rarity + " Wild Card", count: n }]);
     return n + " × " + rarity + " Wild Card";
   }
   const card = randomCard(arena, kind.slice(4), roll);
-  return stackLabel(grantCard(bag,card.id,n));
+  const stack = grantCard(bag, card.id, n);
+  record([stack]);
+  return stackLabel(stack);
 }
 
 export function roadChest(key: string) {
@@ -647,7 +670,7 @@ export function milestoneLabel(r: Omit<Milestone, "alt">, key = r.key) {
       );
   }
 }
-export function claimMilestone(p: Profile, at: number, choice: string) {
+export function claimMilestone(p: Profile, at: number, choice: string, capture?: CaptureChest) {
   const r = milestones.find((m) => m.at === at);
   if (
     !r ||
@@ -672,17 +695,20 @@ export function claimMilestone(p: Profile, at: number, choice: string) {
     case "gems":
       bag.gems += r.amount;
       break;
-    case "chest":
+    case "chest": {
+      const stacks: ChestStack[] = [];
       receipt = chestContents(
         p,
         choice as Drop,
         arena,
         Math.imul(at, 2654435761),
-        true,
+        true, stacks,
       ).join(", ");
+      capture?.({ key: choice, stacks });
       break;
+    }
     case "box":
-      receipt = lucky(p, r, arena);
+      receipt = lucky(p, r, arena, capture);
       break;
     case "emote":
       break; // The milestone ID is the permanent entitlement.
@@ -716,7 +742,7 @@ export function collectionScore(bag: Inventory) {
   return score;
 }
 
-export function claimCollection(p: Profile, at: number) {
+export function claimCollection(p: Profile, at: number, capture?: CaptureChest) {
   const bag = inventory(p);
   const index = bag.collectionClaimed ?? 0;
   const reward = collectionTrack[index];
@@ -725,7 +751,7 @@ export function claimCollection(p: Profile, at: number) {
   if (reward.kind === "gems") bag.gems += reward.amount;
   if (reward.kind === "wild") increment(bag.wild, reward.key, reward.amount);
   if (reward.kind === "box")
-    receipt = lucky(p, { ...reward, at: -at }, reward.arena);
+    receipt = lucky(p, { ...reward, at: -at }, reward.arena, capture);
   // Banners and skins are owned by virtue of the saved cursor.
   bag.collectionClaimed = index + 1;
   return receipt;
@@ -832,7 +858,7 @@ export function shopOffers(p: Profile, day = shopDay()) {
   });
 }
 
-export function buyOffer(p: Profile, token: string, quotedBalance?: number) {
+export function buyOffer(p: Profile, token: string, quotedBalance?: number, capture?: CaptureChest) {
   const o = shopOffers(p).find((x) => x.token === token);
   if (
     !o ||
@@ -851,14 +877,12 @@ export function buyOffer(p: Profile, token: string, quotedBalance?: number) {
   if (o.kind === "card") grantCard(bag,o.card!,o.count);
   else if (o.kind === "gold") rewardGold(p, o.count);
   else if (o.kind === "gems") bag.gems += o.count;
-  else
-    return chestContents(
-      p,
-      "FreeNoUnlock",
-      o.arena,
-      Math.imul(o.day, 2654435761),
-      true,
-    ).join(" · ");
+  else {
+    const stacks: ChestStack[] = [];
+    const items = chestContents(p, "FreeNoUnlock", o.arena, Math.imul(o.day, 2654435761), true, stacks);
+    capture?.({ key: "wooden", stacks });
+    return items.join(" · ");
+  }
   return o.banked ? `${o.label} · ${o.banked} banked` : o.label;
 }
 

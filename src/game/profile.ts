@@ -10,7 +10,7 @@ import {
   validInventory,
   masteryWins, settleMastery,
   rewardGold,
-  victoryCards, type ChestStack,
+  victoryCards, type ChestStack, type ChestLoot,
   takeBank,
   inventory,
   upgradeTower, upgradeQuote,
@@ -770,9 +770,16 @@ export type InventoryAction =
   | { type: "bank" }
   | { type: "upgrade"; id: CardId; level: number; gems: number; quote?: string };
 
-/** Re-read before spending and only publish a successful durable transaction. */
+export type ChestReceipt = ChestLoot & { gold: number; banked: number };
 export function updateInventory(p: Profile, action: InventoryAction) {
+  return settleInventory(p, action)?.message ?? null;
+}
+
+/** Capture the payout from the same transaction as the save, never a second roll. */
+export function settleInventory(p: Profile, action: InventoryAction): { message: string; chest?: ChestReceipt } | null {
   refreshProgress(p);
+  let loot: ChestLoot | undefined;
+  function capture(value: ChestLoot) { loot = value; }
   const next = {
     ...p,
     inventory: p.inventory ? structuredClone(p.inventory) : undefined,
@@ -804,7 +811,7 @@ export function updateInventory(p: Profile, action: InventoryAction) {
     inventory(next).opponentTower=action.id;
     receipt="Opponent tower equipped";
   } else if (action.type === "shop") {
-    receipt = buyOffer(next, action.token, action.quotedBalance);
+    receipt = buyOffer(next, action.token, action.quotedBalance, capture);
   } else if (action.type === "cosmetic") {
     receipt = equipCosmetic(inventory(next), action.id, action.enabled);
   } else if (action.type === "lessonName") {
@@ -814,14 +821,14 @@ export function updateInventory(p: Profile, action: InventoryAction) {
     inventory(next).lessonNameConfirmed = true;
     receipt = "Welcome, " + next.name + "!";
   } else if (action.type === "lessonChest") {
-    receipt = openLessonChest(next, action.id);
+    receipt = openLessonChest(next, action.id, capture);
   } else if (action.type === "collection") {
-    receipt = claimCollection(next, action.at);
+    receipt = claimCollection(next, action.at, capture);
   } else if (action.type === "bank") {
     const gold = takeBank(next);
     if (gold) receipt = gold.toLocaleString("en-US") + " gold collected";
   } else if (action.type === "claim")
-    receipt = claimMilestone(next, action.at, action.choice);
+    receipt = claimMilestone(next, action.at, action.choice, capture);
   else if (upgrade(next, action.id, action.level, action.gems))
     receipt = "Upgraded to level " + (action.level + 1);
   if (!receipt) return null;
@@ -831,6 +838,11 @@ export function updateInventory(p: Profile, action: InventoryAction) {
   }
   saveProfile(next);
   if (!storageAvailable) return null;
+  const chest = loot && {
+    ...loot,
+    gold: next.gold - p.gold,
+    banked: (next.inventory?.bank ?? 0) - (p.inventory?.bank ?? 0),
+  };
   Object.assign(p, next);
-  return receipt;
+  return { message: receipt, ...(chest && { chest }) };
 }

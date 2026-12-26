@@ -2,6 +2,8 @@
 
 Browser Arena validates deterministic simulation rules, asset integrity, build-time data compaction, offline service-worker upgrades, and cross-browser UI/WebGL behavior through automated suites.
 
+[Chest receipt tests](../tests/chest-receipts.test.ts) compare the displayed payouts with saved inventory changes across all Trophy Road and collection boxes. They also check grouped training drops, stale shop balances, repeated attempts and failed writes. After building, run `ARENA_PRODUCTION=1 npx playwright test chest-receipts.spec.ts --project=mobile --project=desktop` to check the nested reward windows, Lucky spin history, 12-stack scrolling, return focus and shop clock.
+
 [Attack mastery tests](../tests/mastery-attacks.test.ts) cover missed shots, multi-target attacks, hits after death and copied effects. [Battle report tests](../tests/battle-mastery.test.ts) check all 822 objective tiers plus the win unlock. Run `npx playwright test result-rendering.spec.ts -g "ranked victory" --project=mobile --project=desktop` with the development server to exercise the deterministic result fixtures, reward totals, focus restoration and compact tier controls. The production suite `ARENA_PRODUCTION=1 npx playwright test mastery.spec.ts --project=mobile` checks existing upgrades and bank claims.
 
 [Wind tests](../tests/wind-effects.test.ts) cover pulse timing, range changes, shielding, mastery, ranked damage, old recordings and checkpoint restores. [Spell clip tests](../tests/spell-clips.test.ts) check the arena ring sizes. After building, run `ARENA_PRODUCTION=1 npx playwright test card-upgrade.spec.ts --project=desktop --project=mobile -g "wind previews"` to check the collection and upgrade windows.
