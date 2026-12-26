@@ -6,7 +6,7 @@ import { specialAttacks } from "../game/special-attacks";
 import squad from "../game/apk-musketeers-settings.json" with { type: "json" };
 import { healingStats } from "./healing-stats";
 import { evolvedBatHp, evo } from "../game/evolutions";
-import { CARD_EFFECT_RULES, HEALING_RULES } from "../game/match-pacing";
+import { CARD_EFFECT_RULES, HEALING_RULES, WIND_RULES } from "../game/match-pacing";
 import cardEffects from "../game/apk-card-effects.json" with { type: "json" };
 import { spiritHealing } from "../game/spirit-healing";
 import { dashProfile } from "../game/bandit-startup";
@@ -38,7 +38,7 @@ import { graveyardRules } from "../game/graveyard";
 import { logForRules, logTowerDamage } from "../game/log-roll";
 import { lightningDamage, lightningRules } from "../game/strike-spells";
 import { freezeDamage } from "../game/freeze";
-import { tornadoForRules, tornadoRules } from "../game/tornado-clock";
+import { tornadoForRules, tornadoRules, whirlwind } from "../game/tornado-clock";
 import heal from "../game/heal-data.json" with { type: "json" };
 import { chargeRange, chargedAttackDamage, ramBreakup } from "../game/charge";
 import { cloneForRules, deployedBody, deploymentTime, mortarMinimum } from "../game/deployment";
@@ -549,7 +549,8 @@ export function cardDetails(id: CardId, version = CURRENT_RULES, evolved = false
             : "Knockback applies to eligible troops.",
     };
   }
-  const shield = cardShieldHitpoints(id, version);
+  const windForm = evolved && version >= WIND_RULES;
+  const shield = windForm && id === "wizard" ? evo.shield : cardShieldHitpoints(id, version);
   const charge = id === "royal-recruits" ? Infinity : chargeRange(id, version);
   const jumps = version >= RIVER_JUMP_RULES && canJumpRiver(id, version);
   const dash = id === "bandit" ? dashProfile(version) : undefined;
@@ -613,6 +614,14 @@ export function cardDetails(id: CardId, version = CURRENT_RULES, evolved = false
   return {
     stats: [
       stat(c.count > 1 ? "Hitpoints per troop" : "Hitpoints", hp, "heart"),
+      ...(windForm && id === "wizard" ? [
+        stat("Shield blast", evo.burst, "swords"),
+        stat("Blast radius", tiles(evo.burstRadius / 1000), "scan"),
+      ] : []),
+      ...(windForm && id === "valkyrie" ? [
+        stat("Whirlwind per hit", whirlwind.damage, "swords"),
+        stat("Tower per hit", whirlwind.towerDamage, "swords"),
+      ] : []),
       ...(healer || showEvolution ? healingStats(id, 11, showEvolution, hp)
         .map(([label, value]) => stat(label, value, "heart")) : []),
       ...(healer ? [

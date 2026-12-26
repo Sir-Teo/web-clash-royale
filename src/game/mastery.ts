@@ -4,6 +4,10 @@ import type { Inventory } from "./collection";
 import type { CardId } from "./cards";
 import type { AreaEffect, Entity, Projectile } from "./battle-core";
 
+// Delayed area hits keep the shooter's ID without retaining the full projectile.
+export type HitSource = Entity | string | (Pick<Projectile, "style" | "source"> &
+  Partial<Pick<Projectile, "mirrorBoost" | "slow" | "stun">>);
+
 export type Task = (typeof data.mastery.knight)[number];
 export function objectives(id: string): Task[] {
   return Object.hasOwn(data.mastery, id)
@@ -153,7 +157,7 @@ export class MasteryTally {
   hit(
     v: Entity,
     damage: number,
-    source: Entity | Projectile | string,
+    source: HitSource,
     time: number,
   ) {
     if (damage <= 0) return;

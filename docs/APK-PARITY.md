@@ -1,6 +1,14 @@
 # APK comparison · 17.456.261206
 
-## Current status · rules 133
+## Current status · rules 134
+
+Hero Wizard’s airborne shot now leaves a four-tile fire vortex. The [effect table](../src/game/apk-card-effects.json) specifies a 200 ms hit interval and a 500 ms lifetime. The browser counts impact as the first hit and checks range again at 200 and 400 ms. The first-hit offset still needs a device comparison. The direct shot and vortex keep the level at launch, even after landing.
+
+Evolved Valkyrie’s five-tile whirlwind follows her swing and scales both troop and Crown Tower damage. The [Evolution table](../src/game/apk-evolutions.json) gives a 400 ms interval over 500 ms. With the existing 50 ms initial delay, hits fall on combat ticks 2 and 14. Ranked Tornado forecasts now use the cast’s actual damage, including Mirror. The arena sizes each effect ring to its radius.
+
+The card window shows the hit schedule and potential damage at the selected level. Wizard’s Evolution shows shield and blast values separately from his Hero ability. [Combat tests](../tests/wind-effects.test.ts) exercise these values and replay seeking. Rules 133 and earlier preserve single-impact fire and fixed whirlwind damage. Friendly matches require protocol 79.
+
+### Rules 133
 
 Heal Spirit, evolved Bats and evolved P.E.K.K.A. use the card level for each heal. The Spirit carries the amount from launch through impact, even for Mirror and Clone. Level changes from Royal Chef and evolved Electro Giant affect subsequent heals and adjust the maximum health available through healing. Earlier recordings retain their previous calculations.
 
@@ -55,7 +63,7 @@ The sections under **Original audit** preserve the findings from rules 97. Use t
 | Levels | Opt-in ranked solo levels use rarity power curves for primary health, shields, damage, summons, death effects and Clone damage. Rules 108 include The Log, Rage, Lumberjack bottles, charge damage and Evolution shields. Mirror uses its own level plus one, through level 17. Pause, replay, battle log and shared deck windows use the recorded levels and forms. Archived matches show the recorded level and the archived tournament comparison. | Tournament 11 remains the default. Opponent and King levels use deck averages. Some secondary effects retain fixed stats. |
 | UI and art | Six package fonts, 22 dialog paths checked at eight viewport sizes, all 124 card details checked in desktop Chromium and mobile WebKit, compact dialogs, searchable forms, 32 ladder icons, 110 base animation families and 44 Evolution sets, 39 Hero sets and 138 selected cues for the 50 added cards. | Three base units and the Hero rigs use sampled poses. Native window layouts, localization, animation layers, scale and sound mixing need comparison. |
 | Battlefields | Solo play uses the current ladder field or Training Camp. All 33 field IDs survive replay file export and import. Reversing the view keeps collector towers on the recorded owner’s side. | Scenery is static. Ten layouts reference unresolved decorative clips. Older recordings without a field ID use Goblin Stadium or Training Camp. Private 1v1 uses Goblin Stadium. |
-| Modes | Local solo, practice, replays, private 1v1 (protocol 78), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
+| Modes | Local solo, practice, replays, private 1v1 (protocol 79), Draft, Mega Draft and 33 Classic presets. | Practice picks use local AI. Live events, 2v2, clans, wars, public matchmaking and server-backed progression are absent. |
 
 ### Lobby navigation
 

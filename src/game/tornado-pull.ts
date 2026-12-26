@@ -140,7 +140,7 @@ export function projectAreaFrames(
           boost = Math.max(boost, Math.min(rage.buffDuration, cloud.remaining));
       } else if (cloud.card === "tornado" && pullDue(cloud, cloud.duration - cloud.remaining)) {
         if (canPull && cloud.team !== body.team && distance(position, cloud) < cloud.radius + body.radius)
-          position = tornadoPull({ ...position, speed: body.speed }, cloud, !!cloud.nativeTornado) ?? position;
+          position = tornadoPull({ ...position, speed: body.speed }, cloud, !!cloud.nativeTornado, cloud.wind?.attraction) ?? position;
       }
       advanceAreaClock(cloud);
     }

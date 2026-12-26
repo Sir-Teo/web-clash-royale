@@ -308,3 +308,52 @@ test("healing previews follow the selected form and leave the collection unchang
   await expect(page.locator('[data-card-stat="Healing cap"]')).toHaveCount(0);
   expect(await saved(page)).toEqual(before);
 });
+
+test("wind previews follow the active form, level and timing without saving", async ({ page }, info) => {
+  await start(page);
+  if (info.project.name === "desktop") await page.setViewportSize({ width: 1200, height: 800 });
+  await page.locator('[data-nav="cards"]').click();
+  const before = await saved(page);
+  const open = async (id: string) => {
+    await page.locator("#card-search").fill(id);
+    await page.locator(`[data-collection="${id}"]`).click();
+  };
+  const preview = page.locator(".wind-preview");
+  const check = async (id: string, hits: number, radius: number, level: number) => {
+    await expect(preview).toHaveAttribute("data-wind", id);
+    await expect(preview.locator(".wind-track i")).toHaveCount(hits);
+    await expect(preview).toContainText(`Radius · ${radius} tiles`);
+    await expect(preview).toContainText(`Lv. ${level}`);
+    await preview.evaluate(el => el.scrollIntoView({ block: "center" }));
+    await expect(preview).toBeInViewport({ ratio: 1 });
+    expect(await page.locator(".modal").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: info.outputPath(id + ".png"), animations: "disabled" });
+  };
+  await open("wizard");
+  await page.locator("#preview-hero").click();
+  await check("wizard", 3, 4, 3);
+  await expect(preview).toContainText("First hit on impact · Every 0.2 s for 0.5 s");
+  await expect(preview).toContainText("Shot adds 123 damage within 1.5 tiles");
+  await expect(preview.locator(".wind-damage b")).toHaveText("= 60");
+  await page.locator("#preview-evo").click();
+  await expect(preview).toHaveCount(0);
+  await expect(page.locator(".ranked-stats")).toContainText("Shield blast133");
+  await expect(page.locator(".ranked-stats")).not.toContainText("Vortex per hit");
+  await page.locator("#card-back").click();
+
+  await open("valkyrie");
+  await page.locator("#preview-evo").click();
+  await check("valkyrie", 2, 5, 3);
+  await expect(preview).toContainText("First hit at 0.05 s · Every 0.4 s for 0.5 s");
+  await expect(preview.locator(".wind-damage b")).toHaveText(["= 38", "= 10"]);
+  await page.locator("#preview-upgrade, #card-upgrade:enabled").click();
+  await expect(page.locator(".upgrade-stats")).toContainText("Whirlwind per hit19 → 21");
+  await page.locator("#cancel-upgrade").click();
+  await page.locator("#card-back").click();
+
+  await open("tornado");
+  await check("tornado", 2, 5.5, 6);
+  await expect(preview.locator(".wind-damage b")).toHaveText(["= 106", "= 28"]);
+  await page.locator("#card-back").click();
+  expect(await saved(page)).toEqual(before);
+});

@@ -1,6 +1,7 @@
 import * as T from "three";
 import layers from "./apk-spell-layers.json" with {type:"json"};
 import { isExtraSpell, type ExtraSpell } from "../game/extra-spells";
+import cloud from "../game/apk-cloud-settings.json" with { type: "json" };
 import freezeArt from "../game/freeze-data.json" with { type: "json" };
 import graveyardArt from "../game/graveyard-data.json" with { type: "json" };
 import type { AreaEffect } from "../game/engine";
@@ -55,7 +56,7 @@ export class NativeSpellAreas {
       frame: visual.frame,
       ...(isExtraSpell(visual.card) && {clip:visual.radius.name,visible:visual.radius.mesh.visible,
         y:visual.radius.mesh.position.z+16,height:visual.radius.mesh.position.y}),
-      ...(visual.card === "graveyard" || visual.card === "ice-golem" ? { scale: visual.radius.mesh.scale.x } : {}),
+      ...(visual.card === "graveyard" || visual.card === "ice-golem" || visual.card === "tornado" ? { scale: visual.radius.mesh.scale.x } : {}),
     }));
   }
 
@@ -140,6 +141,9 @@ export class NativeSpellAreas {
         visual = { team: area.team, card: area.card, ground, radius, frame: 0 };
         this.visuals.set(area.id, visual);
       }
+      // A rewind can reuse the same area ID for a different size of vortex.
+      if (area.card === "tornado" && area.nativeTornado)
+        visual.radius.mesh.scale.setScalar(area.radius / cloud.cards.tornado.radius);
       const age = Math.max(0, area.duration - area.remaining);
       const frame = Math.floor(age * 30 + 1e-6);
       const px = area.x - 9;

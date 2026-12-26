@@ -114,3 +114,20 @@ it("selects wrap size by type before radius, follows movement and cleans up afte
   expect(scene.children).toHaveLength(0);
   effects.destroy();
 });
+
+it("fits the Tornado ring to both vortex sizes when seeking reuses an area ID", () => {
+  const { effects } = library();
+  const scene = new T.Scene();
+  const areas = new NativeSpellAreas(scene, effects);
+  for (const radius of [5.5, 4, 5, 5.5]) {
+    areas.update([{id:1, card:"tornado", team:"blue", x:5, y:19, radius,
+      duration:0.5, remaining:0.25, nativeTornado:true}]);
+    expect(scene.children).toHaveLength(1);
+    expect(scene.children[0].visible).toBe(true);
+    expect((scene.children[0] as T.Mesh).geometry.getAttribute("position").count).toBeGreaterThan(0);
+    expect(scene.children[0].scale.x).toBeCloseTo(radius / 5.5);
+    expect(scene.children[0].scale.y).toBeCloseTo(radius / 5.5);
+  }
+  areas.clear();
+  effects.destroy();
+});

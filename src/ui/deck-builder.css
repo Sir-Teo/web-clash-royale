@@ -702,3 +702,63 @@ body:not(.in-battle) .modal[data-view="deck"] {
   #compare-impact { font-size: 12px; }
   #compare-impact .deck-composition { font-size: 11px; }
 }
+
+/* Spell and form details share a timeline scaled to the field lifetime. */
+.wind-preview {
+  --wind-accent: #81d9ff;
+  margin-block: 10px;
+  padding: 10px 12px;
+  border: 1px solid #537cac;
+  border-radius: 10px;
+  background: #112944;
+  color: #f0f7ff;
+  font-size: 13px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.wind-preview[data-wind="wizard"] { --wind-accent: #ffbd65; }
+.wind-preview[data-wind="valkyrie"] { --wind-accent: #e1acff; }
+.wind-preview header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.wind-preview header b { font: 12px var(--display); color: var(--wind-accent); }
+.wind-track {
+  position: relative;
+  margin: 11px 5px 8px;
+  height: 4px;
+  border-radius: 2px;
+  background: #416281;
+}
+.wind-track i {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: var(--wind-accent);
+  border: 1px solid #ffffffac;
+  border-radius: 2px;
+  box-shadow: 1px 1px 0 #071525;
+}
+.wind-time, .wind-preview small, .wind-preview header span { font-size: 12px; color: #bad3eb; }
+.wind-time { text-wrap: balance; }
+.wind-damage { margin-top: 6px; }
+.wind-damage > div {
+  display: grid;
+  grid-template-columns: 1fr auto 3.6em;
+  align-items: baseline;
+  gap: 5px;
+  padding-block: 3px;
+  border-top: 1px solid #ffffff21;
+}
+/* The display font draws the two math operators as a star and a colon. */
+.wind-damage > div > :not(:first-child) {
+  font-family: system-ui, sans-serif;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.wind-damage b { text-align: right; color: var(--wind-accent); }

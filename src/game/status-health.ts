@@ -200,7 +200,8 @@ export function areaDamagePackets(
           !(target.deploy <= 0 && target.burrow?.phase === "hidden") &&
           Math.hypot(a.x - tx, a.y - ty) < a.radius + tr) {
         const age = a.duration - a.remaining;
-        for (let at = a.damageAt ?? tornadoRules.areaHitInterval; at <= a.duration + 1e-8; at += tornadoRules.damageInterval)
+        const interval = a.wind?.interval ?? tornadoRules.damageInterval;
+        for (let at = a.damageAt ?? tornadoRules.areaHitInterval; at <= a.duration + 1e-8; at += interval)
           packets.push({ step: Math.max(1, ticks(at - age)), damage: tornadoDamage(target, a),
             phase: -1, born: 0, order: i });
         continue;

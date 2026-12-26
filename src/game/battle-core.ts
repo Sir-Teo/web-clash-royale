@@ -1,4 +1,4 @@
-import {MasteryTally} from "./mastery";
+import { MasteryTally, type HitSource } from "./mastery";
 import { lessons, validLesson, waveAt } from "./training";
 import { validTowerLevel, powerRatio, levelAmount, validLevels, type DeckLevels } from "./battle-levels";
 import { heroes, heroStats, isHero, type Hero } from "./heroes";
@@ -72,6 +72,7 @@ import {
   RIDER_AND_ABILITY_RULES,
   LEVEL_EFFECT_RULES,
   HEALING_RULES,
+  WIND_RULES,
   INTERACTION_RULES,
   SUPPORT_RULES,
   LEVEL_RULES, TOWER_LEVEL_RULES, SUMMON_LEVEL_RULES, CHAIN_RULES, HERO_COMBAT_RULES, UPGRADE_RULES, MIRROR_LEVEL_RULES, SIEGE_RULES, BREAKFAST_RULES, BANNER_RULES, ARCHER_HERO_RULES, STORM_RULES, WHIRLWIND_RULES, SURGE_RULES, HURL_RULES, CUBE_RULES, CADET_RULES, WARP_RULES, REROLL_RULES, BARREL_QUEUE_RULES, ROLL_RULES, FIELD_RULES, TUNNEL_RULES, OPPONENT_EVOLUTION_RULES, MOUNTED_RULES, CARD_EFFECT_RULES, COMBAT_FIX_RULES, ARENA_EDGE_RULES,
@@ -112,7 +113,7 @@ import heal from "./heal-data.json" with { type: "json" };
 import rage from "./rage-data.json" with { type: "json" };
 import { appendDirectShots, deploymentShock } from "./direct-spells";
 import { logForShot, logHit, logSpellProjectile, pushesAllTroops, rollingLog } from "./log-roll";
-import { pullDue, tornadoClocks, tornadoDamage, tornadoForRules, tornadoHitDue } from "./tornado-clock";
+import { fireVortex, pullDue, tornadoClocks, tornadoDamage, tornadoForRules, tornadoHitDue, tornadoRules, whirlwind, type WindPulse } from "./tornado-clock";
 import goblinBarrel from "./goblin-barrel-data.json" with { type: "json" };
 import { graveyardRules, graveyardX, graveyardY } from "./graveyard";
 import graveyard from "./graveyard-data.json" with { type: "json" };
@@ -437,6 +438,7 @@ export interface Entity extends Point {
 }
 export interface Projectile extends Point {
   healPerPulse?: number;
+  vortexDamage?: number;
   fireVortex?: true;
   net?: true;
   previousChain?: number;
@@ -520,6 +522,7 @@ export interface AreaEffect extends Point {
   fieldContacts?: Record<number,{until:number;next:number}>;
   roll?: { owner: Team; launch: number; originY: number; turnY?: number };
   sparks?: { damage:number; towerDamage:number };
+  wind?: WindPulse;
   vortexOwner?: number;
   fireVortex?: true;
   /** Ice Golem fields before rules 76 retain their original slow and expiry. */
@@ -1447,7 +1450,7 @@ export class Battle {
 
   // Use the level at release, including Royal Chef boosts. A copied body
   // stores the Mirror level before its +1 bonus.
-  private healingAmount(e: Entity, amount: number) {
+  private releaseAmount(e: Entity, amount: number) {
     if (this.rulesVersion < HEALING_RULES || e.battleLevel === undefined)
       return this.secondaryAmount(e, amount);
     if (e.mirrorBoost) return copiedAmount(mirrorAmount(amount, true), copyLevel(e.battleLevel));
@@ -1463,7 +1466,7 @@ export class Battle {
   private healerBurst(e: Entity, arrival: boolean) {
     const { Radius, HitFrequency, BuffTime } = effects.healer;
     const base = (arrival ? effects.arrival : effects.healing).BaseHealing;
-    const amount = this.healingAmount(e, Math.floor(base * 256 / 100));
+    const amount = this.releaseAmount(e, Math.floor(base * 256 / 100));
     for (const ally of this.entities) {
       if (ally.team !== e.team || ally.kind !== "troop" || ally.hp <= 0 ||
           ally.card === "battle-healer" || dist(e, ally) > Radius / 1000 + ally.radius) continue;
@@ -2697,7 +2700,17 @@ export class Battle {
           ...(id === "lightning"
             ? { hitAt: lightningRules(this.rulesVersion).strikeInterval, struck: [] }
             : id === "tornado"
-              ? tornadoClocks(this.rulesVersion)
+              ? {
+                  ...tornadoClocks(this.rulesVersion),
+                  ...(this.levels && this.rulesVersion >= WIND_RULES && {
+                    wind: {
+                      style: "tornado" as const, source: 0,
+                      damage: this.scaled(team, id, mirrorAmount(tornadoRules.damage, boosted), boosted),
+                      towerDamage: this.scaled(team, id, mirrorAmount(tornadoRules.towerDamage, boosted), boosted),
+                      interval: tornadoRules.damageInterval, attraction: tornadoRules.attractPercentage,
+                    },
+                  }),
+                }
               : id === "graveyard"
                 ? this.rulesVersion >= GRAVEYARD_RULES
                   ? { spawnIndex: 0 }
@@ -3944,8 +3957,8 @@ export class Battle {
         }
         const pull = pullDue(area, age);
         const due = area.damageAt;
-        const damage = !area.fireVortex && tornadoHitDue(area, age);
-        if (damage && vortex) area.damageAt = due! + evo.windInterval / 1000;
+        const damage = (!area.fireVortex || !!area.wind) && tornadoHitDue(area, age);
+        if (damage && vortex && !area.wind) area.damageAt = due! + evo.windInterval / 1000;
         if (pull || damage) {
           const targets = this.stepActive
             ? area.team === "blue"
@@ -3965,7 +3978,7 @@ export class Battle {
             if (pull && entity.kind === "troop") {
               if (entity.nativeBanditStartup) entity.dashAttraction = tornadoForRules(this.rulesVersion).buffDuration;
               const position = tornadoPull(entity, area, !!area.nativeTornado,
-                area.fireVortex ? effects.wizard.AttractPercentage / 100 : vortex ? evo.pull / 100 : undefined);
+                area.wind?.attraction ?? (area.fireVortex ? fireVortex.attraction : vortex ? whirlwind.attraction : undefined));
               if (position) {
                 entity.x = position.x;
                 entity.y = position.y;
@@ -3973,9 +3986,14 @@ export class Battle {
                 this.stepPositionsDirty = true;
               }
             }
-            if (damage) this.hitFrom(area.mirrorBoost ? "mirror" : vortex?"valkyrie":"tornado",entity, vortex
-              ? entity.kind === "tower" ? evo.windTower : evo.windDamage
-              : this.scaled(area.team,"tornado",tornadoDamage(entity, area),area.mirrorBoost));
+            if (!damage) continue;
+            if (area.wind) {
+              this.hitFrom(area.mirrorBoost ? "mirror" : area.wind, entity, tornadoDamage(entity, area));
+            } else {
+              this.hitFrom(area.mirrorBoost ? "mirror" : vortex ? "valkyrie" : "tornado", entity, vortex
+                ? entity.kind === "tower" ? evo.windTower : evo.windDamage
+                : this.scaled(area.team, "tornado", tornadoDamage(entity, area), area.mirrorBoost));
+            }
           }
         }
         continue;
@@ -6620,7 +6638,9 @@ export class Battle {
       if (target?.kind === "tower") damage = Math.floor(damage * effects.bear.CharacterCrownTowerDamagePercent / 100);
     }
     if (this.cardEffects && e.hero === "wizard" && e.air)
-      damage = this.heroStat(e.team, "wizard", effects.airShot.Damage);
+      damage = this.rulesVersion >= WIND_RULES
+        ? this.releaseAmount(e, fireVortex.shot)
+        : this.heroStat(e.team, "wizard", effects.airShot.Damage);
     if(!this.cardEffects && e.hero==="wizard" && e.air && target) {
       for(const v of this.entities) if(v.team!==e.team && v.hp>0 && dist(target,v)<4) {
         this.hitFrom(e, v,this.rulesVersion >= HERO_COMBAT_RULES ? this.heroStat(e.team,"wizard",heroStats.tornado.BaseDamage) : 44);
@@ -6902,7 +6922,7 @@ export class Battle {
         if (e.card === "skeletons") e.duplicateAt = this.time + evo.duplicate / 1000;
         if (e.card === "bats") {
           e.healingAt ??= this.time + evo.batInterval / 1000;
-          e.healingAmount = this.rulesVersion >= HEALING_RULES ? this.healingAmount(e, evo.batHeal) : evo.batHeal;
+          e.healingAmount = this.rulesVersion >= HEALING_RULES ? this.releaseAmount(e, evo.batHeal) : evo.batHeal;
           e.healingLeft = evo.batDuration / evo.batInterval;
         }
         if (e.card === "pekka" && target.kind === "troop" && target.hp <= 0) {
@@ -6911,7 +6931,7 @@ export class Battle {
           e.healingAt = this.time + evo.soulDelay / 1000;
           e.healingLeft = 1;
           const heal = evo.soulHealing[tier];
-          e.healingAmount = this.rulesVersion >= HEALING_RULES ? this.healingAmount(e, heal) : heal;
+          e.healingAmount = this.rulesVersion >= HEALING_RULES ? this.releaseAmount(e, heal) : heal;
         }
       }
       if (target.card === "electro-giant") this.reflectHit(target, e);
@@ -6974,11 +6994,14 @@ export class Battle {
       stun: e.card === "ice-spirit" ? (special ? effects.ice.BuffTime/1000 : deathEffects(this.rulesVersion).freeze) : 0,
       ...(special && e.card === "princess" && e.formAttacks! % 2 === 0 && { slow:effects.princess.BuffTime/1000 }),
       ...(e.card === "heal" && e.battleLevel !== undefined && this.rulesVersion >= HEALING_RULES &&
-        { healPerPulse: this.healingAmount(e, spiritHealing.amount) }),
+        { healPerPulse: this.releaseAmount(e, spiritHealing.amount) }),
       ...((e.card === "heal" || (this.cardEffects && e.evolved)) && e.mirrorBoost && { mirrorBoost: true as const }),
       source: e.id,
       ...(e.evolved && {evolved:true as const}),
-      ...(this.cardEffects && e.hero === "wizard" && e.air && { fireVortex: true as const }),
+      ...(this.cardEffects && e.hero === "wizard" && e.air && {
+        fireVortex: true as const,
+        ...(this.rulesVersion >= WIND_RULES && { vortexDamage: this.releaseAmount(e, fireVortex.damage) }),
+      }),
       ...(e.card === "ice-wizard" ? { slow: this.rulesVersion >= WIZARD_RULES ? wizards.slowDuration : iceWizard.slowDuration } : {}),
       flight: { x: launchX, y: launchY },
       speed,
@@ -7033,11 +7056,18 @@ export class Battle {
   }
   private releaseAreaAttack(e: Entity, damage: number, splash: number) {
     if (e.evolved && e.card === "valkyrie") {
-      const duration = evo.windDuration / 1000;
+      const { duration, radius, interval, attraction } = whirlwind;
       this.areas.push({
-        id: this.nextId++, team:e.team, card:"tornado", x:e.x, y:e.y,
-        radius:evo.windRadius / 1000, duration, remaining:duration,
-        vortexOwner:e.id, ...tornadoClocks(this.rulesVersion),
+        id: this.nextId++, team: e.team, card: "tornado", x: e.x, y: e.y,
+        radius, duration, remaining: duration,
+        vortexOwner: e.id, ...tornadoClocks(this.rulesVersion),
+        ...(this.rulesVersion >= WIND_RULES && {
+          wind: {
+            style: "valkyrie" as const, source: e.id, interval, attraction,
+            damage: this.releaseAmount(e, whirlwind.damage),
+            towerDamage: this.releaseAmount(e, whirlwind.towerDamage),
+          },
+        }),
       });
     }
     const enemies = this.stepActive
@@ -7465,12 +7495,21 @@ export class Battle {
         continue;
       }
       if (p.fireVortex) {
-        const duration = effects.vortex.LifeDuration / 1000, radius = effects.wizard.Radius / 1000;
-        this.areas.push({id:this.nextId++, team:p.team, card:"tornado", x:ptx, y:pty,
-          radius, duration, remaining:duration, fireVortex:true, ...tornadoClocks(this.rulesVersion)});
-        const damage = this.heroStat(p.team, "wizard", effects.wizard.BaseDamage);
+        const { duration, radius, interval, attraction } = fireVortex;
+        const damage = p.vortexDamage ?? this.heroStat(p.team, "wizard", effects.wizard.BaseDamage);
+        // The impact below is the first hit. Start the next deadline one
+        // full damage interval later, independently of the 50 ms pull clock.
+        this.areas.push({
+          id: this.nextId++, team: p.team, card: "tornado", x: ptx, y: pty,
+          radius, duration, remaining: duration, fireVortex: true, ...tornadoClocks(this.rulesVersion),
+          ...(this.rulesVersion >= WIND_RULES && {
+            damageAt: interval,
+            wind: { style: "wizard" as const, source: p.source, damage, towerDamage: damage, interval, attraction },
+          }),
+        });
+        const inside = this.rulesVersion >= WIND_RULES ? distLt : distLe;
         for (const v of this.entities.slice()) if (v.team !== p.team && v.hp > 0 &&
-            distLe(v.x,v.y,ptx,pty,radius+v.radius)) this.hitFrom(p,v,damage);
+            inside(v.x, v.y, ptx, pty, radius + v.radius)) this.hitFrom(p, v, damage);
       }
       if (this.cardEffects && p.evolved && style === "bomber") {
         const b = effects.bomber, d = Math.max(0.1,dist(p,{x:ptx,y:pty}));
@@ -8019,10 +8058,10 @@ export class Battle {
     }
   }
 
-  private hitFrom(source: Entity|Projectile|string, target:Entity, amount:number, decay=false, bypassHidden=false, bypassDash=false) {
+  private hitFrom(source: HitSource, target:Entity, amount:number, decay=false, bypassHidden=false, bypassDash=false) {
     this.hurt(target,amount,decay,bypassHidden,bypassDash,source);
   }
-  private hurt(e: Entity, amount: number, decay = false, bypassHidden = false, bypassDash = false, source?:Entity|Projectile|string) {
+  private hurt(e: Entity, amount: number, decay = false, bypassHidden = false, bypassDash = false, source?:HitSource) {
     if (e.tunneling || e.rerollStart !== undefined || e.banner || e.hp <= 0 || (!decay && ((!bypassHidden && this.isHidden(e)) || (!bypassDash && e.dash)))) return;
     if (!decay && (e.invincibleUntil??0)>this.time) return;
     if(!decay && amount>0 && e.veil) {
@@ -8177,7 +8216,7 @@ export class Battle {
     if(e.witchId!==undefined) {
       const witch=this.findEntity(e.witchId);
       if (this.cardEffects && witch && witch.hp > 0) {
-        this.queueHeal(witch, this.healingAmount(witch, Math.floor(effects.witch.BaseHealing * 256 / 100)),
+        this.queueHeal(witch, this.releaseAmount(witch, Math.floor(effects.witch.BaseHealing * 256 / 100)),
           effects.witch.ConstantFlightDuration / 1000);
       } else if(witch && witch.hp>0) {
         witch.hp=Math.min(witch.healingLimit!,witch.hp+153);

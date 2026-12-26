@@ -1,4 +1,4 @@
-import { CARD_EFFECT_RULES, REROLL_RULES, WARP_RULES, CADET_RULES, CUBE_RULES, HURL_RULES, SURGE_RULES, WHIRLWIND_RULES, STORM_RULES, ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
+import { WIND_RULES, CARD_EFFECT_RULES, REROLL_RULES, WARP_RULES, CADET_RULES, CUBE_RULES, HURL_RULES, SURGE_RULES, WHIRLWIND_RULES, STORM_RULES, ARCHER_HERO_RULES, BANNER_RULES, BREAKFAST_RULES, CURRENT_RULES, SIEGE_RULES } from "../game/match-pacing";
 import { drillStats } from "../game/champions";
 import { copyLevel } from "../game/mirror";
 import { levelAmount } from "../game/battle-levels";
@@ -6,7 +6,7 @@ import { CARD_MAP, type CardId } from "../game/cards";
 import { cardShieldHitpoints } from "../game/combat";
 import { freezeDamage } from "../game/freeze";
 import { lightningDamage } from "../game/strike-spells";
-import { tornadoRules } from "../game/tornado-clock";
+import { fireVortex, tornadoRules, whirlwind } from "../game/tornado-clock";
 import { poisonRules } from "../game/poison-clock";
 import { logTowerDamage } from "../game/log-roll";
 import { fields, isExtraSpell } from "../game/extra-spells";
@@ -14,7 +14,7 @@ import bottle from "../game/apk-rage-settings.json" with { type: "json" };
 import { directShot } from "../game/direct-spells";
 import { heroStats as stats, isHero, type Hero } from "../game/heroes";
 import { healingStats } from "./healing-stats";
-import { evolvedBatHp } from "../game/evolutions";
+import { evo, evolvedBatHp } from "../game/evolutions";
 
 export type CardForm = "hero" | "evo" | "";
 type Values = [string, number][];
@@ -65,6 +65,10 @@ export function heroDetails(id: Hero, version: number = CURRENT_RULES) {
     wizard: ["Flight", stats.flight.SpawnTime],
   };
   const clock = clocks[id];
+  if (id === "wizard" && version >= WIND_RULES) return [
+    `Flight · ${stats.flight.SpawnTime / 1000} s`,
+    "Each shot leaves a fire vortex at the point of impact.",
+  ];
   const rows = heroAmounts(id).map(([label, amount]) => label + " · " + amount);
   if (id === "barbarian-barrel" && version >= REROLL_RULES) rows.push(
     `Restores ${stats.rerollHeal.DefaultValue}% of missing hitpoints`,
@@ -168,7 +172,13 @@ export function collectionStats(id: CardId, level: number, form: CardForm = ""):
   if (id==="vines") rows.push(["Tower damage per hit",fields.vines.TowerDamage]);
   if (id === "mighty-miner") rows.push(["Stage 2 damage", drillStats.middle],
     ["Stage 3 damage", drillStats.maximum], ["Bomb damage", drillStats.bomb]);
-  if (form === "hero" && isHero(id)) rows.push(...heroAmounts(id));
+  if (form === "hero" && id === "wizard") {
+    rows.push(["Air shot damage", fireVortex.shot], ["Vortex per hit", fireVortex.damage]);
+  } else if (form === "hero" && isHero(id)) rows.push(...heroAmounts(id));
+  if (form === "evo" && id === "valkyrie")
+    rows.push(["Whirlwind per hit", whirlwind.damage], ["Tower per hit", whirlwind.towerDamage]);
+  if (form === "evo" && id === "wizard")
+    rows.push(["Shield", evo.shield], ["Shield blast", evo.burst]);
   const values: Values = rows.filter(([, amount]) => amount > 0)
     .map(([label, amount]) => [label, levelAmount(id, level, amount)]);
   // Single troops start with the per-body HP row. Apply the Bat bonus

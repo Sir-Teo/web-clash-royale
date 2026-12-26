@@ -1,3 +1,5 @@
+import { evo } from "./evolutions";
+import effects from "./apk-card-effects.json" with { type: "json" };
 import { mirrorAmount } from "./mirror";
 import cloud from "./apk-cloud-settings.json" with { type: "json" };
 import archived from "./tornado-data.json" with { type: "json" };
@@ -9,6 +11,34 @@ export const tornadoRules = {
   ...cloud.tornado,
   ...cloud.cards.tornado,
   damageInterval: cloud.cards.tornado.interval,
+};
+
+// Capture a cast's damage when it leaves the attacker. The caster may
+// change levels, land or die before a later pulse reaches its target.
+export type WindPulse = Readonly<{
+  style: "tornado" | "wizard" | "valkyrie";
+  source: number;
+  damage: number;
+  towerDamage: number;
+  interval: number;
+  attraction: number;
+}>;
+
+export const fireVortex = {
+  duration: effects.vortex.LifeDuration / 1000,
+  radius: effects.wizard.Radius / 1000,
+  interval: effects.wizard.HitFrequency / 1000,
+  attraction: effects.wizard.AttractPercentage / 100,
+  damage: Math.floor(effects.wizard.BaseDamage * 256 / 100),
+  shot: Math.floor(effects.airShot.Damage * 256 / 100),
+};
+export const whirlwind = {
+  duration: evo.windDuration / 1000,
+  radius: evo.windRadius / 1000,
+  interval: evo.windInterval / 1000,
+  attraction: evo.pull / 100,
+  damage: evo.windDamage,
+  towerDamage: evo.windTower,
 };
 
 export const tornadoHits = 1 + Math.floor(
@@ -49,11 +79,12 @@ export function pullDue(area: AreaEffect, age: number) {
 export function tornadoHitDue(area: AreaEffect, age: number) {
   const due = area.damageAt ?? (area.nativeTornado ? tornadoRules.areaHitInterval : archived.damageInterval);
   if (age + (area.nativeTornado ? COMBAT_STEP : 0) + 1e-8 < due) return false;
-  area.damageAt = due + (area.nativeTornado ? tornadoRules : archived).damageInterval;
+  area.damageAt = due + (area.wind?.interval ?? (area.nativeTornado ? tornadoRules : archived).damageInterval);
   return true;
 }
 
 export function tornadoDamage(target: Pick<Entity, "kind">, area: AreaEffect) {
+  if (area.wind) return target.kind === "tower" ? area.wind.towerDamage : area.wind.damage;
   if (!area.nativeTornado) return cardsForRules(TORNADO_RULES - 1).tornado.damage;
   return mirrorAmount(target.kind === "tower" ? tornadoRules.towerDamage : tornadoRules.damage, area.mirrorBoost);
 }
